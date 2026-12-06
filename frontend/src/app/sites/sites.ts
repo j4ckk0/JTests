@@ -112,7 +112,7 @@ export class Sites {
 
   protected save(): void {
     const first = this.workspace.sites().length === 0;
-    this.call.run('Saving…', this.api.saveSite(this.editing()?.id ?? '', this.name(), this.url()), (site) => {
+    this.call.send('Saving…', this.api.saveSite(this.editing()?.id ?? '', this.name(), this.url()), (site) => {
       this.workspace.updated(site);
       if (first) this.workspace.select(site.id);
       this.edit(undefined);
@@ -120,7 +120,7 @@ export class Sites {
   }
 
   protected setLogin(site: string): void {
-    this.call.run('…', this.api.setLogin(site, this.username(), this.password()), (saved) => {
+    this.call.send('…', this.api.setLogin(site, this.username(), this.password()), (saved) => {
       this.workspace.updated(saved);
       this.password.set('');
       this.loginFor.set('');
@@ -128,11 +128,11 @@ export class Sites {
   }
 
   protected forget(site: string): void {
-    this.call.run('…', this.api.forgetLogin(site), (saved) => this.workspace.updated(saved));
+    this.call.send('…', this.api.forgetLogin(site), (saved) => this.workspace.updated(saved));
   }
 
   protected remove(site: Site): void {
     if (!confirm(`Remove ${site.name} from the sites?`)) return;
-    this.call.run('Removing…', this.api.deleteSite(site.id), () => this.workspace.refreshSites());
+    this.call.send('Removing…', this.api.deleteSite(site.id), () => this.workspace.refreshSites());
   }
 }

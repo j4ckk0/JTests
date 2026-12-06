@@ -63,6 +63,8 @@ public final class TestRun implements TestExecutor.Listener {
     private String running = "";
     private String endedAt = "";
     private String error = "";
+    /** The run's JVM, once started: stopped with the run. */
+    private TestExecutor.Execution execution;
 
     TestRun(String id, String siteId, String title, List<String> classes, Credentials credentials) {
         this.id = id;
@@ -96,7 +98,24 @@ public final class TestRun implements TestExecutor.Listener {
         if (output.size() > MAX_OUTPUT_LINES) output.removeFirst();
     }
 
+    /** The run's JVM, started: a run stopped before it was attached stops it at once. */
+    synchronized void attach(TestExecutor.Execution started) {
+        if (status != Status.RUNNING) started.cancel();
+        else execution = started;
+    }
+
+    /** Stops the run under way, its JVM and what it started with it; false if it had ended already. */
+    synchronized boolean cancel(String why) {
+        if (status != Status.RUNNING) return false;
+        end(Status.CANCELLED, why);
+        if (execution != null) execution.cancel();
+        return true;
+    }
+
+    /** Ends the run — the first end told is the one kept: a run stopped stays stopped, whatever its JVM does after. */
     synchronized void end(Status ended, String why) {
+        if (status != Status.RUNNING) return;
+        execution = null;
         status = ended;
         error = why == null ? "" : credentials.scrub(why);
         running = "";

@@ -44,7 +44,7 @@ import org.jtools.jtests.core.JTestsException;
 public final class Workspace {
 
     private static final Pattern SITE_ID = Pattern.compile("[a-z0-9][a-z0-9-]{0,39}");
-    private static final Pattern CLASS_NAME = Pattern.compile("[A-Z][A-Za-z0-9]{0,63}");
+    private static final Pattern CLASS_NAME = org.jtools.jtests.core.script.JavaNames.CLASS_NAME;
     private static final Pattern RUN_ID = Pattern.compile("[0-9]{8}-[0-9]{6}-[a-z0-9]{4}");
     private static final String JAVA = ".java", JSON = ".json";
 
@@ -85,7 +85,7 @@ public final class Workspace {
     /** The folder of a site's Java classes, its tests' and suites'. */
     public Path javaFolder(String siteId) { return site(siteId).resolve("java"); }
 
-    /** The folder a run compiles into, removed once it ends. */
+    /** The folder a run, or a save's compile check, compiles into; removed once it is done. */
     public Path buildFolder(String siteId, String runId) { return site(siteId).resolve("build").resolve(checked(RUN_ID, runId, "run")); }
 
     /** Every class of the site's Java folder, by name. */
@@ -159,7 +159,8 @@ public final class Workspace {
     /** Whether a run's id is one this workspace makes: it names a file. */
     public static boolean isRunId(String id) { return id != null && RUN_ID.matcher(id).matches(); }
 
-    public static boolean isSiteId(String id) { return id != null && SITE_ID.matcher(id).matches(); }
+    /** Removes a site's folder — its runs and builds — once it is out of the list. */
+    public void deleteSiteFolder(String siteId) { deleteTree(site(siteId)); }
 
     /** Removes a folder and what it holds: a run's build. */
     public static void deleteTree(Path folder) {

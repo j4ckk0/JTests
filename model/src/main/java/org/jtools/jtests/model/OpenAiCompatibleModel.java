@@ -49,14 +49,17 @@ public final class OpenAiCompatibleModel implements LanguageModel {
     private static final String CHAT_ROUTE = "/v1/chat/completions";
 
     private final String name;
+    /** Whether the server is Ollama: its refusals are then said with Ollama's own remedies (ollama serve, ollama pull). */
+    private final boolean ollama;
     private final URI chatUrl;
     private final String model;
     private final String apiKey;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
-    /** {@code name} says what the server is, for the user's messages: Ollama, or the server. */
-    public OpenAiCompatibleModel(String name, String url, String model, String apiKey) {
+    /** {@code name} says what the server is, for the user's messages: Ollama, the server, or the integrated model. */
+    public OpenAiCompatibleModel(String name, String url, String model, String apiKey, boolean ollama) {
         this.name = name;
+        this.ollama = ollama;
         this.chatUrl = URI.create(base(url) + CHAT_ROUTE);
         this.model = model;
         this.apiKey = apiKey;
@@ -83,7 +86,7 @@ public final class OpenAiCompatibleModel implements LanguageModel {
         } catch (HttpTimeoutException slow) {
             throw new ModelException(name + " gave no answer within " + TIMEOUT.toSeconds() + " s: a smaller model answers faster.");
         } catch (ConnectException refused) {
-            throw new ModelException(name + " does not answer at " + chatUrl.resolve("/") + (name.equals("Ollama")
+            throw new ModelException(name + " does not answer at " + chatUrl.resolve("/") + (ollama
                     ? ": is Ollama started (ollama serve)?" : ": is the server started, and is this its address?"));
         } catch (IOException failed) {
             throw new ModelException(name + " could not be reached at " + chatUrl.resolve("/") + ": " + failed.getMessage(), failed);
@@ -105,7 +108,7 @@ public final class OpenAiCompatibleModel implements LanguageModel {
             json = null;
         }
         if (response.statusCode() == 404) {
-            throw new ModelException(name + " has no model \"" + model + "\"" + (name.equals("Ollama") ? ": ollama pull " + model + "." : "."));
+            throw new ModelException(name + " has no model \"" + model + "\"" + (ollama ? ": ollama pull " + model + "." : "."));
         }
         if (withScreenshot && response.statusCode() == 400 && response.body().toLowerCase(java.util.Locale.ROOT).matches("(?s).*(multimodal|image|vision).*")) {
             throw new ModelException(model + " does not read images: choose a model that does (llama3.2-vision, qwen2.5vl…), or analyse the DOM instead.");

@@ -17,9 +17,6 @@ import { Component, computed, input } from '@angular/core';
     .bar {
       margin-bottom: 0.5rem;
     }
-    .grow {
-      flex: 1;
-    }
     .number {
       display: inline-block;
       width: 2.5rem;

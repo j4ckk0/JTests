@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What every macos distribution holds: the program as JToolsFramework's dist profile made it — the jar, the launchers,
+     the .ini, README, LICENSE and NOTICE, the runtime jlink linked — and the Node.js Playwright's driver runs on
+     (MIT, its licence beside it). No browser: a distribution drives the Chrome or Edge installed on the computer. -->
+<component xmlns="http://maven.apache.org/ASSEMBLY-COMPONENT/2.2.0"
+           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+           xsi:schemaLocation="http://maven.apache.org/ASSEMBLY-COMPONENT/2.2.0 http://maven.apache.org/xsd/assembly-component-2.2.0.xsd">
+  <files>
+    <file>
+      <source>${maven.multiModuleProjectDirectory}/LICENSE</source>
+      <outputDirectory>licences</outputDirectory>
+      <destName>Apache-2.0.txt</destName>
+      <fileMode>0644</fileMode>
+    </file>
+    <file>
+      <source>${project.build.directory}/${project.build.finalName}.jar</source>
+      <destName>${jtools.app.id}.jar</destName>
+      <fileMode>0644</fileMode>
+    </file>
+    <file>
+      <source>${project.build.directory}/jtools-dist-work/unix/app.sh</source>
+      <destName>${jtools.app.id}.sh</destName>
+      <fileMode>0755</fileMode>
+    </file>
+    <file>
+      <source>${project.build.directory}/jtools-dist-work/unix/app.ini</source>
+      <destName>${jtools.app.id}.ini</destName>
+      <fileMode>0644</fileMode>
+    </file>
+    <file>
+      <source>${jtests.dist.unpacked}/node/macos/bin/node</source>
+      <outputDirectory>node</outputDirectory>
+      <destName>node</destName>
+      <fileMode>0755</fileMode>
+    </file>
+    <file>
+      <source>${jtests.dist.unpacked}/node/macos/LICENSE</source>
+      <outputDirectory>node</outputDirectory>
+      <destName>LICENSE</destName>
+      <fileMode>0644</fileMode>
+    </file>
+  </files>
+  <fileSets>
+    <!-- the licences of what the jar carries (app/src/licences/README.md) -->
+    <fileSet>
+      <directory>${jtests.dist.unpacked}/licences</directory>
+      <outputDirectory>licences</outputDirectory>
+      <fileMode>0644</fileMode>
+      <directoryMode>0755</directoryMode>
+    </fileSet>
+    <fileSet>
+      <directory>${project.basedir}/src/licences</directory>
+      <outputDirectory>licences</outputDirectory>
+      <fileMode>0644</fileMode>
+      <directoryMode>0755</directoryMode>
+    </fileSet>
+    <fileSet>
+      <directory>${project.build.directory}/jtools-dist-work/unix</directory>
+      <outputDirectory></outputDirectory>
+      <includes>
+        <include>README.md</include>
+        <include>LICENSE</include>
+        <include>NOTICE</include>
+      </includes>
+      <fileMode>0644</fileMode>
+    </fileSet>
+    <!-- the runtime jlink linked: its executables 0755, the rest 0644 -->
+    <fileSet>
+      <directory>${project.build.directory}/runtime/macos</directory>
+      <outputDirectory>jre</outputDirectory>
+      <includes>
+        <include>bin/**</include>
+        <include>lib/jspawnhelper</include>
+        <include>lib/jexec</include>
+      </includes>
+      <fileMode>0755</fileMode>
+      <directoryMode>0755</directoryMode>
+    </fileSet>
+    <fileSet>
+      <directory>${project.build.directory}/runtime/macos</directory>
+      <outputDirectory>jre</outputDirectory>
+      <excludes>
+        <exclude>bin/**</exclude>
+        <exclude>lib/jspawnhelper</exclude>
+        <exclude>lib/jexec</exclude>
+      </excludes>
+      <fileMode>0644</fileMode>
+      <directoryMode>0755</directoryMode>
+    </fileSet>
+  </fileSets>
+</component>

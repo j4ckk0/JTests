@@ -55,8 +55,6 @@ final class GuideApi {
     static final String SAVE = WebServer.API + "/chat/save";
     static final String DOM = WebServer.API + "/chat/page/dom";
     static final String ANALYSE = WebServer.API + "/chat/page/analyse";
-    /** The pause before each step of a replay when the page names none, and the longest it may name. */
-    static final long REPLAY_PAUSE_MS = 1500, MAX_REPLAY_PAUSE_MS = 10_000;
 
     private GuideApi() {}
 
@@ -75,7 +73,9 @@ final class GuideApi {
                 .get(DOM, ex -> dom(guide.readDom()))
                 .post(ANALYSE, ex -> {
                     Map<String, Object> body = ex.jsonObject();
-                    return Map.of("answer", guide.analysePage(text(body, "question"), view(text(body, "view"))));
+                    String question = text(body, "question");
+                    return Map.of("question", PagePrompt.asked(question),
+                            "answer", guide.analysePage(question, PagePrompt.View.fromJsonName(text(body, "view"))));
                 });
     }
 
@@ -104,6 +104,7 @@ final class GuideApi {
         out.put("target", step.target() == null ? null : step.target().describe());
         out.put("value", step.value());
         out.put("caption", step.caption());
+        out.put("shown", step.describe());
         out.put("check", step.action().isCheck());
         return out;
     }
@@ -112,21 +113,14 @@ final class GuideApi {
         Map<String, Object> out = Json.obj();
         out.put("url", dom.url());
         out.put("frames", dom.frames().stream().map(frame -> Map.of("url", frame.url(), "html", frame.html())).toList());
+        out.put("text", dom.asText());
         return out;
-    }
-
-    static PagePrompt.View view(String name) {
-        return switch (name) {
-            case "", "screenshot" -> PagePrompt.View.SCREENSHOT;
-            case "dom" -> PagePrompt.View.DOM;
-            default -> throw new IllegalArgumentException("view: screenshot or dom");
-        };
     }
 
     private static Duration replayPause(Exchange ex) throws IOException {
         Object pause = ex.jsonObject().get("pauseMs");
-        long ms = pause instanceof Number number ? number.longValue() : REPLAY_PAUSE_MS;
-        if (ms < 0 || ms > MAX_REPLAY_PAUSE_MS) throw new IllegalArgumentException("pauseMs: from 0 to " + MAX_REPLAY_PAUSE_MS);
-        return Duration.ofMillis(ms);
+        if (pause == null) return GuideSession.DEFAULT_REPLAY_PAUSE;
+        if (pause instanceof Number ms) return Duration.ofMillis(ms.longValue());
+        throw new IllegalArgumentException("pauseMs: a number of milliseconds");
     }
 }

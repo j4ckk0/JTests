@@ -22,7 +22,7 @@ import { WorkspaceService } from '../workspace.service';
         </p>
       }
       <div class="row">
-        <button type="button" (click)="runIt()" [disabled]="!!call.busy()">Run</button>
+        <button type="button" (click)="startRun()" [disabled]="!!call.busy()">Run</button>
         <label class="inline"><input type="checkbox" [checked]="watch()" (change)="watch.set($any($event.target).checked)" /> watch the browser</label>
         <button type="button" class="danger" (click)="remove()" [disabled]="!!call.busy()">Delete</button>
       </div>
@@ -54,19 +54,19 @@ export class TestDetail {
       const site = this.workspace.selectedId();
       const name = this.name();
       if (!site) return;
-      this.call.run('Loading…', this.api.source(site, name), (answer) => this.source.set(answer.source));
+      this.call.send('Loading…', this.api.source(site, name), (answer) => this.source.set(answer.source));
       this.api.tests(site).subscribe((tests) => this.test.set(tests.find((test) => test.name === name)));
     });
   }
 
-  protected runIt(): void {
-    this.call.run('Starting the run…', this.api.startRun(this.workspace.selectedId(), [this.name()], '', this.watch()), (run) =>
+  protected startRun(): void {
+    this.call.send('Starting the run…', this.api.startRun(this.workspace.selectedId(), [this.name()], '', this.watch()), (run) =>
       void this.router.navigate(['/runs', run.id]),
     );
   }
 
   protected remove(): void {
     if (!confirm(`Delete ${this.name()}? Its Java file goes too.`)) return;
-    this.call.run('Deleting…', this.api.deleteTest(this.workspace.selectedId(), this.name()), () => void this.router.navigate(['/tests']));
+    this.call.send('Deleting…', this.api.deleteTest(this.workspace.selectedId(), this.name()), () => void this.router.navigate(['/tests']));
   }
 }

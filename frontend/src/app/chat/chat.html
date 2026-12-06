@@ -42,7 +42,7 @@
               <span class="badge passed">check</span>
             }
             {{ step.caption }}
-            <code>{{ step.action }} {{ step.target }}{{ step.value && step.action !== 'fill' ? ' ' + step.value : '' }}</code>
+            <code>{{ step.shown }}</code>
           </li>
         }
         @if (state.proposal; as next) {
@@ -52,7 +52,7 @@
               <span class="badge passed">check</span>
             }
             {{ next.caption }}
-            <code>{{ next.action }} {{ next.target }}{{ next.value ? ' ' + next.value : '' }}</code>
+            <code>{{ next.shown }}</code>
             <p class="muted">Highlighted in the browser window.</p>
             <div class="row">
               <button type="button" (click)="perform()" [disabled]="!!call.busy()">Do it</button>
@@ -136,7 +136,7 @@
         <div class="row"><h2>The page's DOM</h2><span class="grow"></span><button type="button" class="secondary" (click)="readDom()" [disabled]="!!call.busy()">Read it</button></div>
         <p class="muted">Read through the browser JTests drives: nothing is installed in the site nor in the browser.</p>
         @if (dom(); as dom) {
-          <app-code-view [source]="domText(dom)" fileName="page.html" />
+          <app-code-view [source]="dom.text" fileName="page.html" />
         }
       </section>
     }

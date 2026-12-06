@@ -25,17 +25,24 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Which language model JTests asks, as the user set it: none until they choose; a local one (Ollama, or any
- * OpenAI-compatible server) by its address and model; or Claude, whose use sends the page's structure and screenshots
- * to Anthropic. The API key is kept in memory only, never with the rest ({@link ModelSettingsStore}).
+ * Which language model JTests asks, as the user set it: none until they choose; the one a "with model" distribution
+ * carries; a local one (Ollama, or any OpenAI-compatible server) by its address and model; or Claude, whose use sends
+ * the page's structure, its DOM and screenshots to Anthropic. The API key is kept in memory only, never with the rest
+ * ({@link ModelSettingsStore}).
  */
 public record ModelSettings(Provider provider, String url, String model, String apiKey) {
 
+    /** The integrated model, which nothing has to say more of. */
+    public static ModelSettings embedded() { return new ModelSettings(Provider.EMBEDDED, "", "", ""); }
+
     /** Where the model runs. */
     public enum Provider {
-        NONE, OLLAMA, OPENAI_COMPATIBLE, CLAUDE;
+        NONE,
+        /** The model a "with model" distribution carries, run by llama.cpp beside the program: nothing to set. */
+        EMBEDDED,
+        OLLAMA, OPENAI_COMPATIBLE, CLAUDE;
 
-        /** The name in the JSON of the API: {@code none}, {@code ollama}, {@code openai-compatible}, {@code claude}. */
+        /** The name in the JSON of the API: {@code none}, {@code embedded}, {@code ollama}, {@code openai-compatible}, {@code claude}. */
         public String jsonName() { return name().toLowerCase(Locale.ROOT).replace('_', '-'); }
 
         public static Optional<Provider> fromJsonName(String name) {
@@ -65,6 +72,7 @@ public record ModelSettings(Provider provider, String url, String model, String 
     public boolean isComplete() {
         return switch (provider) {
             case NONE -> false;
+            case EMBEDDED -> true;
             case OLLAMA, OPENAI_COMPATIBLE -> !url.isEmpty() && !model.isEmpty();
             case CLAUDE -> !model.isEmpty();
         };

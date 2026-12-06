@@ -3,7 +3,7 @@ import { ApiService, Provider } from '../api.service';
 import { ViewCall, valueOf } from '../shared/view-call';
 import { WorkspaceService } from '../workspace.service';
 
-/** The language model the chat asks: none, Ollama, a server, or Claude — whose use sends the pages to Anthropic. */
+/** The language model the chat asks: none, the integrated one (a "with model" distribution), Ollama, a server, or Claude — whose use sends the pages to Anthropic. */
 @Component({
   selector: 'app-model-view',
   template: `
@@ -14,6 +14,9 @@ import { WorkspaceService } from '../workspace.service';
           Provider
           <select [value]="provider()" (change)="pick($any(value($event)))">
             <option value="none">None</option>
+            @if (workspace.model()?.embedded) {
+              <option value="embedded">The integrated model (Qwen3-1.7B, on this computer)</option>
+            }
             <option value="ollama">Ollama, on this computer</option>
             <option value="openai-compatible">A server (OpenAI-compatible: vLLM, llama.cpp, LM Studio…)</option>
             <option value="claude">Claude (Anthropic)</option>
@@ -22,7 +25,7 @@ import { WorkspaceService } from '../workspace.service';
         @if (provider() === 'ollama' || provider() === 'openai-compatible') {
           <label class="field">Address <input [value]="url()" (input)="url.set(value($event))" placeholder="http://127.0.0.1:11434" /></label>
         }
-        @if (provider() !== 'none') {
+        @if (provider() !== 'none' && provider() !== 'embedded') {
           <label class="field">Model <input [value]="model()" (input)="model.set(value($event))" placeholder="qwen2.5:7b" /></label>
           <label class="field">
             API key
@@ -31,6 +34,12 @@ import { WorkspaceService } from '../workspace.service';
           </label>
         }
       </div>
+      @if (provider() === 'embedded') {
+        <p class="muted">
+          Carried by this JTests and run on this computer by llama.cpp: nothing leaves it. A small model, on the
+          processor: it guides simple flows, answers in seconds to a minute, and does not read screenshots.
+        </p>
+      }
       @if (provider() === 'claude') {
         <p class="notice">
           With Claude, what JTests reads of the site — its pages' structure and DOM, the screenshots you analyse, your
@@ -76,12 +85,13 @@ export class ModelView {
   protected pick(provider: Provider): void {
     this.provider.set(provider);
     this.saved.set(false);
-    if (provider === 'ollama' && !this.url()) this.url.set('http://127.0.0.1:11434');
-    if (provider === 'claude' && !this.model()) this.model.set('claude-opus-5-5');
+    const defaults = this.workspace.model();
+    if (provider === 'ollama' && !this.url() && defaults) this.url.set(defaults.ollamaUrl);
+    if (provider === 'claude' && !this.model() && defaults) this.model.set(defaults.claudeModel);
   }
 
   protected save(): void {
-    this.call.run(
+    this.call.send(
       'Saving…',
       this.api.useModel({ provider: this.provider(), url: this.url(), model: this.model(), apiKey: this.apiKey() }),
       (model) => {

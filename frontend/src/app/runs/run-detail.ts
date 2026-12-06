@@ -66,9 +66,6 @@ import { WorkspaceService } from '../workspace.service';
     }
   `,
   styles: `
-    .grow {
-      flex: 1;
-    }
     summary {
       cursor: pointer;
     }
@@ -93,7 +90,7 @@ export class RunDetail {
   }
 
   protected cancel(id: string): void {
-    this.call.run('Stopping…', this.api.cancelRun(id), () => this.load(this.workspace.selectedId(), id));
+    this.call.send('Stopping…', this.api.cancelRun(id), () => this.load(this.workspace.selectedId(), id));
   }
 
   private load(site: string, id: string): void {

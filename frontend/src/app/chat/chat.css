@@ -22,10 +22,6 @@
   border-bottom: 1px solid var(--border);
 }
 
-.grow {
-  flex: 1;
-}
-
 .conversation {
   list-style: none;
   padding: 0;

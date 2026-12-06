@@ -45,7 +45,7 @@ import org.junit.platform.launcher.core.LauncherFactory;
 /**
  * The main class of a run's own JVM: the classes named on its command line run on the JUnit Platform — a test class
  * by Jupiter, a suite by the suite engine — and each test's start and end are told on standard output as one line
- * {@value #PREFIX} and a JSON object, which {@link JUnitTestExecutor} reads. Exits 0 when every test passed.
+ * {@value #PREFIX} and a JSON object, which {@link JUnitTestExecutor} reads. Exits 1 when a test, or a class's set-up, failed; else 0, skipped tests included.
  */
 public final class JUnitChildRunner {
 

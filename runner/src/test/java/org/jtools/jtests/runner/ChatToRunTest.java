@@ -141,7 +141,7 @@ class ChatToRunTest {
         try (FixtureApplication application = new FixtureApplication()) {
             Workbench workbench = new Workbench(new Workspace(folder), new JUnitTestExecutor(), ChatToRunTest::environment);
             Site site = workbench.saveSite("", "Public", application.url("/home").toString());
-            workbench.saveTest(site.id(), new PlaywrightTestWriter.TestSource("SignInIsOffered", "The sign-in is offered",
+            workbench.saveTest(site.id(), new PlaywrightTestWriter.GuidedTest("SignInIsOffered", "The sign-in is offered",
                     application.url("/home"), List.of(), false, null,
                     List.of(new GuideStep(StepAction.EXPECT_VISIBLE, Target.role("heading", "Sign in"), null, "A sign-in"))));
             assertTrue(!PlaywrightTestWriter.readsLogin(workbench.source(site.id(), "SignInIsOffered")));

@@ -169,7 +169,7 @@ public final class PlaywrightBrowser implements GuidedBrowser {
     }
 
     @Override
-    public void perform(GuideStep step, Credentials credentials) throws BrowserException {
+    public void perform(GuideStep step) throws BrowserException {
         onOwner(() -> {
             String value = credentials.fillIn(step.value());
             Locator element = step.target() == null ? null : locator(step.target()).first();
@@ -208,7 +208,7 @@ public final class PlaywrightBrowser implements GuidedBrowser {
     }
 
     /**
-     * The page's ARIA tree once it has settled: the network quiet (or 3 s), then the same tree twice in a row (or 2 s)
+     * The page's ARIA tree once it has settled: the network quiet (or 3 s), then the same tree twice in a row (or 3 s more)
      * — what a page's scripts draw after it has loaded must be in what the model reads.
      */
     private String settledAriaTree() {
@@ -248,7 +248,7 @@ public final class PlaywrightBrowser implements GuidedBrowser {
         return message.lines().filter(line -> !line.isBlank()).findFirst().orElse(message).strip();
     }
 
-    /** The target as PlaywrightTestWriter writes it in the script: exact names, the credentials in their placeholders. */
+    /** The target as PlaywrightTestWriter writes it in the test: exact names, its placeholders filled with the session's login. */
     Locator locator(Target target) {
         String text = credentials.fillIn(target.text());
         return switch (target.kind()) {

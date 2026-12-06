@@ -49,6 +49,9 @@ public final class StepParser {
     private static final Pattern KEY = Pattern.compile("[A-Za-z0-9]+(\\+[A-Za-z0-9]+)*");
     private static final int MAX_CAPTION = 300, MAX_TEXT = 500, MAX_VALUE = 2000;
     private static final String DONE = "done";
+    /** The closed sets, as the model is told them when it strays: from the enums, so that they never drift. */
+    private static final String ACTIONS = java.util.Arrays.stream(StepAction.values()).map(StepAction::jsonName).collect(java.util.stream.Collectors.joining(", "));
+    private static final String KINDS = java.util.Arrays.stream(Target.Kind.values()).map(Target.Kind::jsonName).collect(java.util.stream.Collectors.joining(", "));
 
     private StepParser() {}
 
@@ -65,13 +68,17 @@ public final class StepParser {
             if (summary == null) summary = string(json, "caption", MAX_CAPTION);
             return new NextStep.Finished(summary == null ? "" : summary);
         }
-        StepAction action = StepAction.fromJsonName(actionName).orElseThrow(() -> new InvalidStepException(
-                "\"" + actionName + "\" is not an action: use one of click, fill, select, tick, untick, press, hover, navigate, "
-                        + "expect_visible, expect_text, done."));
+        StepAction named = StepAction.fromJsonName(actionName).orElseThrow(() -> new InvalidStepException(
+                "\"" + actionName + "\" is not an action: use one of " + ACTIONS + ", done."));
+        // a small model writes a navigate's URL as its target — {"by": "url", "value": "/orders"} —, or names the link
+        // to follow as its target without a URL, which is a click on it
+        String urlAsTarget = named == StepAction.NAVIGATE && json.get("value") == null ? urlTarget(json.get("target")) : null;
+        StepAction action = named == StepAction.NAVIGATE && json.get("value") == null && urlAsTarget == null && json.get("target") != null
+                ? StepAction.CLICK : named;
         String caption = string(json, "caption", MAX_CAPTION);
         if (caption == null || caption.isBlank()) throw new InvalidStepException("The step has no \"caption\" for the user.");
         Target target = action.needsTarget() ? target(json.get("target")) : null;
-        String value = action.needsValue() ? string(json, "value", MAX_VALUE) : null;
+        String value = urlAsTarget != null ? urlAsTarget : action.needsValue() ? string(json, "value", MAX_VALUE) : null;
         if (action.needsValue() && (value == null || value.isEmpty())) {
             throw new InvalidStepException("A \"" + action.jsonName() + "\" step needs a \"value\".");
         }
@@ -85,6 +92,16 @@ public final class StepParser {
     /** The origin of a URL — scheme, host and port — which every page of a guide must share. */
     public static URI originOf(URI url) {
         return URI.create(url.getScheme() + "://" + url.getRawAuthority());
+    }
+
+    /** The URL of a target written {"by": "url", "value": "/orders"}, or null. */
+    private static String urlTarget(Object target) {
+        if (target instanceof Map<?, ?> map && "url".equals(map.get("by"))) {
+            for (String key : new String[] {"value", "text", "url", "name"}) {
+                if (map.get(key) instanceof String url && !url.isBlank() && url.length() <= MAX_VALUE) return url;
+            }
+        }
+        return null;
     }
 
     private static Map<?, ?> jsonObjectIn(String answer) throws InvalidStepException {
@@ -114,7 +131,10 @@ public final class StepParser {
             }
             return Target.role(role, text);
         }
-        throw new InvalidStepException("\"by\" is one of role, label, text, placeholder, testId, css; not \"" + by + "\".");
+        // a small model writes the role itself as "by" — {"by": "link", "name": "Orders"} —, or leaves "by" out for a role
+        if (by != null && ARIA_ROLES.contains(by)) return Target.role(by, text);
+        if (by == null && target.get("role") instanceof String role && ARIA_ROLES.contains(role)) return Target.role(role, text);
+        throw new InvalidStepException("\"by\" is one of " + KINDS + "; not \"" + by + "\".");
     }
 
     private static String sameOriginUrl(String value, URI applicationOrigin) throws InvalidStepException {

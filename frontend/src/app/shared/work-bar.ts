@@ -32,7 +32,7 @@ import { ViewCall, valueOf } from './view-call';
     }
     <span class="grow"></span>
     <a routerLink="/model" class="chip" [class.set]="workspace.model()?.ready">
-      {{ workspace.model()?.ready ? 'Model: ' + workspace.model()?.model : 'No language model' }}
+      {{ !workspace.model()?.ready ? 'No language model' : workspace.model()?.provider === 'embedded' ? 'Model: integrated' : 'Model: ' + workspace.model()?.model }}
     </a>
     @if (loginOpen() && workspace.site(); as site) {
       <form class="login panel" (submit)="$event.preventDefault(); saveLogin(site.id)">
@@ -66,9 +66,6 @@ import { ViewCall, valueOf } from './view-call';
       padding: 0.5rem 1.5rem;
       background: var(--surface);
       border-bottom: 1px solid var(--border);
-    }
-    .grow {
-      flex: 1;
     }
     .url {
       max-width: 22rem;
@@ -112,7 +109,7 @@ export class WorkBar {
   protected readonly value = valueOf;
 
   protected saveLogin(site: string): void {
-    this.call.run('…', this.api.setLogin(site, this.username(), this.password()), (saved) => {
+    this.call.send('…', this.api.setLogin(site, this.username(), this.password()), (saved) => {
       this.workspace.updated(saved);
       this.password.set('');
       this.loginOpen.set(false);
@@ -120,7 +117,7 @@ export class WorkBar {
   }
 
   protected forget(site: string): void {
-    this.call.run('…', this.api.forgetLogin(site), (saved) => {
+    this.call.send('…', this.api.forgetLogin(site), (saved) => {
       this.workspace.updated(saved);
       this.username.set('');
       this.loginOpen.set(false);

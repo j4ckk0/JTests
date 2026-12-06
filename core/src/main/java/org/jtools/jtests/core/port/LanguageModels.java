@@ -26,4 +26,7 @@ public interface LanguageModels {
 
     /** The model of complete settings ({@link ModelSettings#isComplete()}). */
     LanguageModel of(ModelSettings settings);
+
+    /** Whether this program can give a model of that provider: the integrated one only in a "with model" distribution. */
+    default boolean offers(ModelSettings.Provider provider) { return provider != ModelSettings.Provider.EMBEDDED; }
 }

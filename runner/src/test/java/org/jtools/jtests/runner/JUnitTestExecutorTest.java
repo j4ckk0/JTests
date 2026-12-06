@@ -70,7 +70,7 @@ class JUnitTestExecutorTest {
     }
 
     private static String orderTest(String className, String expected, FixtureApplication application) {
-        return PlaywrightTestWriter.write(new PlaywrightTestWriter.TestSource(className, "Order " + expected, application.url("/home"),
+        return PlaywrightTestWriter.write(new PlaywrightTestWriter.GuidedTest(className, "Order " + expected, application.url("/home"),
                 LOGIN, false, new GuideStep(StepAction.NAVIGATE, null, application.url("/orders").toString(), "Go to the orders"), List.of(
                 new GuideStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Product"), "Tea", "Name the product"),
                 new GuideStep(StepAction.CLICK, Target.role("button", "Save"), null, "Save"),
@@ -109,7 +109,7 @@ class JUnitTestExecutorTest {
     @Test
     void refusesWhatDoesNotCompileWithJavacsWords(@TempDir Path folder) throws Exception {
         Files.writeString(folder.resolve("Broken.java"), "class Broken { void x() { y(); } }");
-        TestExecutor.CompilationException refused = assertThrows(TestExecutor.CompilationException.class,
+        TestExecutor.TestExecutionException refused = assertThrows(TestExecutor.TestExecutionException.class,
                 () -> new JUnitTestExecutor().compile(folder, List.of("Broken"), folder.resolve("classes")));
         assertTrue(refused.getMessage().startsWith("Broken.java:1: cannot find symbol"), refused.getMessage());
     }

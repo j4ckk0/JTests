@@ -51,7 +51,7 @@ export class Chat {
   protected readonly onSelectedSite = computed(() => this.state()?.site === this.workspace.selectedId());
 
   constructor() {
-    this.call.run('Loading…', this.api.chat(), (state) => this.show(state));
+    this.call.send('Loading…', this.api.chat(), (state) => this.show(state));
     // a refusal stops the steps done without asking: the user reads it first
     effect(() => {
       if (this.call.error()) this.auto.set(false);
@@ -68,7 +68,7 @@ export class Chat {
   }
 
   protected connect(): void {
-    this.call.run('Opening the site and logging in…', this.api.connect(this.workspace.selectedId()), (state) => {
+    this.call.send('Opening the site and logging in…', this.api.connect(this.workspace.selectedId()), (state) => {
       this.answers.set([]);
       this.dom.set(undefined);
       this.show(state);
@@ -95,9 +95,9 @@ export class Chat {
         this.nextStep();
       });
     } else {
-      this.call.run(mode === 'screenshot' ? 'The model is looking at a screenshot…' : 'The model is reading the DOM…',
+      this.call.send(mode === 'screenshot' ? 'The model is looking at a screenshot…' : 'The model is reading the DOM…',
         this.api.analyse(text, mode), (result) => {
-          this.answers.update((answers) => [...answers, { question: text || 'Describe this page.', view: mode, answer: result.answer }]);
+          this.answers.update((answers) => [...answers, { question: result.question, view: mode, answer: result.answer }]);
           this.message.set('');
         });
     }
@@ -124,17 +124,13 @@ export class Chat {
   }
 
   protected save(): void {
-    this.call.run('Saving and compiling the test…', this.api.saveTest(this.testName()), (test) =>
+    this.call.send('Saving and compiling the test…', this.api.saveTest(this.testName()), (test) =>
       void this.router.navigate(['/tests', test.name]),
     );
   }
 
   protected readDom(): void {
-    this.call.run('Reading the DOM…', this.api.dom(), (dom) => this.dom.set(dom));
-  }
-
-  protected domText(dom: PageDom): string {
-    return dom.frames.map((frame) => `<!-- ${frame.url} -->\n${frame.html}`).join('\n');
+    this.call.send('Reading the DOM…', this.api.dom(), (dom) => this.dom.set(dom));
   }
 
   protected placeholder(): string {
@@ -149,7 +145,7 @@ export class Chat {
   }
 
   private chatCall(doing: string, request: Observable<ChatState>, then?: (state: ChatState) => void): void {
-    this.call.run(doing, request, (state) => {
+    this.call.send(doing, request, (state) => {
       this.show(state);
       then?.(state);
     });

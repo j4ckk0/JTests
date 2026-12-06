@@ -51,7 +51,7 @@ public interface TestExecutor {
 
     /** A run under way. */
     interface Execution {
-        /** Waits for the end; true when every test passed. */
+        /** Waits for the end; true when the run ended in time with no test failed — skipped ones do not count. */
         boolean await() throws InterruptedException;
 
         /** Stops the run: its JVM and every process it started. */
@@ -62,13 +62,13 @@ public interface TestExecutor {
      * Compiles these classes of the folder — what they use of it with them — into {@code classes}; refused with
      * javac's own words when they do not compile.
      */
-    void compile(Path sources, List<String> classNames, Path classes) throws CompilationException;
+    void compile(Path sources, List<String> classNames, Path classes) throws TestExecutionException;
 
     /** Starts a run of these classes (tests or suites) of {@code classes}, the environment added to the JVM's. */
-    Execution start(Path classes, List<String> classNames, Map<String, String> environment, Listener listener) throws CompilationException;
+    Execution start(Path classes, List<String> classNames, Map<String, String> environment, Listener listener) throws TestExecutionException;
 
-    /** Why saved tests cannot be compiled or run: javac's diagnostics, or a runtime without a compiler. */
-    class CompilationException extends Exception {
-        public CompilationException(String message) { super(message); }
+    /** Why saved tests cannot be compiled or run: javac's diagnostics, a runtime without a compiler, a JVM that would not start. */
+    class TestExecutionException extends Exception {
+        public TestExecutionException(String message) { super(message); }
     }
 }

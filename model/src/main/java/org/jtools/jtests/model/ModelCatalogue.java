@@ -20,30 +20,50 @@ package org.jtools.jtests.model;
  * #L%
  */
 
+import java.util.Optional;
+
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.LanguageModels;
 import org.jtools.jtests.core.port.ModelSettings;
 
 /**
- * The language models JTests can ask, made from the user's settings. The last one made is kept while the settings
- * stay the same: a Claude client holds its own connections, which every step would otherwise open again.
+ * The language models JTests can ask, made from the user's settings: the integrated one when this program carries it,
+ * Ollama, a server, Claude. The last one made is kept while the settings stay the same — a Claude client holds its own
+ * connections, which every step would otherwise open again; the integrated model is one for the program, its server
+ * started once. Closed with the program.
  */
-public final class ModelCatalogue implements LanguageModels {
+public final class ModelCatalogue implements LanguageModels, AutoCloseable {
 
+    private final Optional<EmbeddedModel> embedded = EmbeddedModel.find();
     private ModelSettings lastSettings;
     private LanguageModel lastModel;
 
     @Override
     public synchronized LanguageModel of(ModelSettings settings) {
         if (!settings.equals(lastSettings)) {
+            // the model it replaces lets go of its connections; the integrated one stays, the program's
+            if (lastModel instanceof ClaudeModel replaced) replaced.close();
             lastModel = switch (settings.provider()) {
-                case OLLAMA -> new OpenAiCompatibleModel("Ollama", settings.url(), settings.model(), settings.apiKey());
-                case OPENAI_COMPATIBLE -> new OpenAiCompatibleModel("The server", settings.url(), settings.model(), settings.apiKey());
+                case EMBEDDED -> embedded.orElseThrow(() -> new IllegalStateException("no integrated model in this program"));
+                case OLLAMA -> new OpenAiCompatibleModel("Ollama", settings.url(), settings.model(), settings.apiKey(), true);
+                case OPENAI_COMPATIBLE -> new OpenAiCompatibleModel("The server", settings.url(), settings.model(), settings.apiKey(), false);
                 case CLAUDE -> new ClaudeModel(settings.model(), settings.apiKey());
                 case NONE -> throw new IllegalArgumentException("no model chosen");
             };
             lastSettings = settings;
         }
         return lastModel;
+    }
+
+    @Override
+    public boolean offers(ModelSettings.Provider provider) {
+        return provider != ModelSettings.Provider.EMBEDDED || embedded.isPresent();
+    }
+
+    /** The program's end: the integrated model's server stopped. */
+    @Override
+    public synchronized void close() {
+        if (lastModel instanceof ClaudeModel claude) claude.close();
+        embedded.ifPresent(EmbeddedModel::close);
     }
 }

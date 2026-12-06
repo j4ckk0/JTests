@@ -26,7 +26,7 @@ import org.jtools.jtests.core.step.GuideStep;
 
 /**
  * The login the user gave for the application under guide: held in memory for the session only — never written to
- * disk, to the log, to a model's prompt or to the generated script. {@link #toString()} says nothing of it, so that
+ * disk, to the log, to a model's prompt or to the generated test. {@link #toString()} says nothing of it, so that
  * no log line or exception message can carry it by accident.
  */
 public final class Credentials {

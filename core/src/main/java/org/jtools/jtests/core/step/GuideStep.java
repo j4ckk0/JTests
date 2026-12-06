@@ -25,14 +25,14 @@ import java.util.Objects;
 /**
  * One action of a guide: what to do ({@link StepAction}), on which element ({@link Target}, none for
  * {@code navigate}), with which value, and the caption the user reads beside the highlighted element. A value may hold
- * the placeholders {@link #USERNAME} and {@link #PASSWORD}: the browser fills in the credentials, the script reads
+ * the placeholders {@link #USERNAME} and {@link #PASSWORD}: the browser fills in the credentials, the test reads
  * them from the environment, and neither the model nor the page ever sees them.
  */
 public record GuideStep(StepAction action, Target target, String value, String caption) {
 
-    /** Stands for the user's login in a value; the generated script reads {@code JTESTS_USERNAME} instead. */
+    /** Stands for the user's login in a value; the generated test reads {@code JTESTS_USERNAME} instead. */
     public static final String USERNAME = "{{username}}";
-    /** Stands for the user's password in a value; the generated script reads {@code JTESTS_PASSWORD} instead. */
+    /** Stands for the user's password in a value; the generated test reads {@code JTESTS_PASSWORD} instead. */
     public static final String PASSWORD = "{{password}}";
 
     public GuideStep {

@@ -254,3 +254,7 @@ pre.code {
 button.link + button.link {
   margin-left: 0.6rem;
 }
+
+.grow {
+  flex: 1;
+}

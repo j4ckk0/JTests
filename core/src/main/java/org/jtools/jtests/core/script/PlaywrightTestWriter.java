@@ -48,21 +48,21 @@ public final class PlaywrightTestWriter {
     public static final String SLOW_MO_VARIABLE = "JTESTS_SLOW_MO";
     /** {@code chrome} or {@code msedge}: this computer's browser instead of Playwright's Chromium. */
     public static final String CHANNEL_VARIABLE = "JTESTS_BROWSER_CHANNEL";
-    /** The field whose absence says the login went through. */
-    static final String PASSWORD_FIELD = "input[type=password]:visible";
+    /** The field whose absence says the login went through: the browser's login and the test's look for the same. */
+    public static final String PASSWORD_FIELD = "input[type=password]:visible";
     private static final Pattern PLACEHOLDER = Pattern.compile(Pattern.quote(GuideStep.USERNAME) + "|" + Pattern.quote(GuideStep.PASSWORD));
     private static final String BODY = "        ";
 
     /**
      * A test to write: its class name ({@link JavaNames}), what it does (the user's request), where it starts, how it
-     * logged in (by hand when there are no steps and a login was needed), the page it then went to, and its steps.
+     * logged in (its login steps, or by hand), the page it then went to, and its steps.
      */
-    public record TestSource(String className, String request, URI url, List<GuideStep> loginSteps, boolean loggedInByHand,
+    public record GuidedTest(String className, String request, URI url, List<GuideStep> loginSteps, boolean loggedInByHand,
                              GuideStep start, List<GuideStep> steps) {}
 
     private PlaywrightTestWriter() {}
 
-    public static String write(TestSource test) {
+    public static String write(GuidedTest test) {
         List<String> body = new ArrayList<>();
         boolean needsLogin = !test.loginSteps().isEmpty();
         body.add("page.navigate(" + literal(test.url().toString()) + ");");
@@ -193,7 +193,7 @@ public final class PlaywrightTestWriter {
         return found + ".first()";
     }
 
-    /** A value as a Java expression: literals joined with {@code username} and {@code password} where its placeholders are. */
+    /** A value as a Java expression: literals joined with the environment's login and password where its placeholders are. */
     static String valueExpression(String value) {
         List<String> parts = new ArrayList<>();
         Matcher placeholder = PLACEHOLDER.matcher(value);

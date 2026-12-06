@@ -31,9 +31,9 @@
   </licenses>
 
   <!-- The modules, each depending only on those above it (doc/ARCHITECTURE.md):
-         core       the business: pure Java, no HTTP — the guide, its steps, the script, the ports below
+         core       the business: pure Java, no HTTP — the chat, its steps, the JUnit test it writes, the workbench, the ports below
          browser    the browser core drives: Playwright for Java, on a thread of its own
-         model      the language models core asks: Ollama or an OpenAI-compatible server, or Claude
+         model      the language models core asks: the integrated one, Ollama or an OpenAI-compatible server, or Claude
          runner     the saved tests compiled and run: JUnit 5, in a JVM of their own
          api        the HTTP API over core: what the page may ask, as JSON
          frontend   the Angular page, a view only, as a jar of static/ resources
@@ -50,13 +50,13 @@
   </modules>
 
   <properties>
-    <revision>0.1.0</revision>
+    <revision>1.0.0</revision>
     <!-- the program (jtools-parent says what each is for) -->
     <jtools.app.id>jtests</jtools.app.id>
     <jtools.app.name>JTests</jtools.app.name>
     <jtools.app.mainClass>org.jtools.jtests.app.Launcher</jtools.app.mainClass>
     <jtools.app.port>8096</jtools.app.port>
-    <jtools.app.windowsVersion>0.1.0.0</jtools.app.windowsVersion>
+    <jtools.app.windowsVersion>1.0.0.0</jtools.app.windowsVersion>
     <!-- the modules no class names, which jdeps cannot see: jtools-parent's two, the zip file system Playwright
          unpacks its driver from the jar with, sun.misc.Unsafe that gson, Kotlin and Okio reach by reflection, and
          the compiler the saved tests are compiled with (javax.tools) -->
@@ -105,8 +105,8 @@
         <artifactId>jtests-frontend</artifactId>
         <version>${revision}</version>
       </dependency>
-      <!-- the driver-bundle (a Node.js for every platform, 230 MB) stays out: the program runs the driver with the
-           Node.js scripts/linux/setup.sh deploys (PlaywrightInstallation) -->
+      <!-- the driver-bundle (a Node.js for every platform, 230 MB) stays out: the program runs the driver with external/node
+           in a project, with the node/ a distribution carries otherwise (PlaywrightInstallation) -->
       <dependency>
         <groupId>com.microsoft.playwright</groupId>
         <artifactId>playwright</artifactId>

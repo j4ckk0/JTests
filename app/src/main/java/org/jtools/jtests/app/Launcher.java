@@ -42,17 +42,15 @@ import org.jtools.jtests.runner.JUnitTestExecutor;
 /**
  * The program: JToolsFramework's {@link WebApp} — the command line, jtests.ini, the browser, the stop once the last
  * page is closed — serving JTests's API, with the guide's browser (Playwright), the language models, the workspace and
- * the test runner wired in. {@code --help} lists the options; {@code --browser chrome|msedge} guides and runs the tests
- * in the Chrome or Edge of this computer instead of the project's Chromium, {@code --headless} guides without a
- * window (a trial, a machine with no display), {@code --workspace DIR} keeps the sites and tests elsewhere than
- * ~/.jtests/workspace.
+ * the test runner wired in. {@code --help} lists the options; {@link PlaywrightInstallation#channel} says which browser guides and tests run in.
  */
 public final class Launcher {
 
     /** The port when neither the command line, the Settings menu nor jtests.ini names one: the root pom's jtools.app.port (LauncherTest checks). */
     static final int DEFAULT_PORT = 8096;
 
-    private static PlaywrightBrowser.Channel channel = PlaywrightBrowser.Channel.CHROMIUM;
+    /** The browser asked for on the command line; none: the project's Chromium, else an installed Chrome or Edge. */
+    private static PlaywrightBrowser.Channel asked;
     private static boolean headless;
     private static Path workspace = Path.of(System.getProperty("user.home"), ".jtests", "workspace");
 
@@ -61,29 +59,45 @@ public final class Launcher {
     public static void main(String[] args) {
         AtomicReference<JTests> application = new AtomicReference<>();
         WebApp.named(JTests.NAME).id("jtests").defaultPort(DEFAULT_PORT)
-                .option("--browser", "NAME", "the browser guides and tests run in: chromium (the project's, by default), chrome or msedge (this computer's)",
-                        name -> channel = PlaywrightBrowser.Channel.named(name))
+                .option("--browser", "NAME", "the browser guides and tests run in: chrome or msedge (this computer's; by default Chrome, else Edge), or chromium (a project's own)",
+                        name -> asked = PlaywrightBrowser.Channel.named(name))
                 .flag("--headless", "guide without a browser window (a trial, a machine with no display)", () -> headless = true)
                 .option("--workspace", "DIR", "the folder of the sites and their tests (default: ~/.jtests/workspace)",
                         dir -> workspace = Path.of(dir))
                 // made once the command line is read: it names the workspace and the browser
                 .endpoints(server -> JTestsApi.endpoints(server, application.updateAndGet(made -> made != null ? made : application())))
+                // in the JVM's shutdown: what kills processes first, each on its own — one that fails stops not the rest
                 .onStop(() -> {
-                    if (application.get() != null) application.get().close();
+                    stopQuietly(MODELS::close);
+                    if (application.get() != null) stopQuietly(application.get()::close);
                 })
                 .launch(args);
     }
 
+    private static final ModelCatalogue MODELS = new ModelCatalogue();
+
+    private static void stopQuietly(Runnable stop) {
+        try {
+            stop.run();
+        } catch (RuntimeException failed) {
+            // the program is ending: what could not be closed goes with it
+        }
+    }
+
     private static JTests application() {
         Workbench workbench = new Workbench(new Workspace(workspace), new JUnitTestExecutor(), Launcher::testEnvironment);
-        return new JTests(() -> PlaywrightBrowser.launcher(PlaywrightInstallation.find(), headless, channel).launch(),
-                new ModelCatalogue(), new PreferencesModelSettingsStore(), workbench);
+        return new JTests(() -> {
+            PlaywrightInstallation installation = PlaywrightInstallation.find();
+            return PlaywrightBrowser.launcher(installation, headless, installation.channel(asked)).launch();
+        }, MODELS, new PreferencesModelSettingsStore(), workbench);
     }
 
     /** What the tests' JVM is given to find Playwright's driver and browser, and the browser to run in. */
     private static Map<String, String> testEnvironment() {
         try {
-            Map<String, String> environment = new HashMap<>(PlaywrightInstallation.find().environment());
+            PlaywrightInstallation installation = PlaywrightInstallation.find();
+            Map<String, String> environment = new HashMap<>(installation.environment());
+            PlaywrightBrowser.Channel channel = installation.channel(asked);
             if (channel != PlaywrightBrowser.Channel.CHROMIUM) {
                 environment.put(PlaywrightTestWriter.CHANNEL_VARIABLE, channel.name().toLowerCase(Locale.ROOT));
             }

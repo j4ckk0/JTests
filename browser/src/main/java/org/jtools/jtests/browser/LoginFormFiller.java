@@ -31,6 +31,7 @@ import com.microsoft.playwright.options.AriaRole;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.port.GuidedBrowser.Login;
+import org.jtools.jtests.core.script.PlaywrightTestWriter;
 import org.jtools.jtests.core.step.GuideStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
@@ -38,12 +39,12 @@ import org.jtools.jtests.core.step.Target;
 /**
  * Logs in on a page by its login form, the way most applications draw one: a password field, the login field before
  * it — on the same page, or on a first page of its own — and the button that sends them. Each field and button is
- * recorded as a step with a selector of its own (its id, else its name), for the script to log in the same way. A
+ * recorded as a step with a selector of its own (its id, else its name), for the test to log in the same way. A
  * form it cannot find or leave — single sign-on, a second factor, a captcha — is left to the user, in the window.
  */
 final class LoginFormFiller {
 
-    private static final String PASSWORD_FIELD = "input[type=password]:visible";
+    private static final String PASSWORD_FIELD = PlaywrightTestWriter.PASSWORD_FIELD;
     /**
      * A field that says it is a login, wherever it is: enough to type the username in when no password field is shown
      * yet (a two-step login). A search box or a newsletter's email field is not one.

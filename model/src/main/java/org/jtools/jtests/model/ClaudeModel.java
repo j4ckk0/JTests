@@ -56,7 +56,7 @@ import org.jtools.jtests.core.port.ModelRequest;
  * request, a refusal falls back server-side to another model ({@code fallbacks: "default"}); a refusal that stands is
  * said as such.
  */
-public final class ClaudeModel implements LanguageModel {
+public final class ClaudeModel implements LanguageModel, AutoCloseable {
 
     /** A step is a short JSON object, an analysis a few paragraphs: far below this. */
     static final long MAX_TOKENS = 16_000;
@@ -136,4 +136,11 @@ public final class ClaudeModel implements LanguageModel {
 
     @Override
     public String describe() { return "Claude " + model; }
+
+    /** Lets go of the client's connections and threads. */
+    @Override
+    public synchronized void close() {
+        if (client != null) client.close();
+        client = null;
+    }
 }

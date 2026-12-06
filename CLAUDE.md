@@ -15,23 +15,25 @@ business; an Angular page is its view only. It serves `http://127.0.0.1:8096/`, 
 | Module | Key files |
 |---|---|
 | `core/` the business, pure Java | `JTests.java` (the one entry point); `guide/` (the chat), `workbench/` (sites, tests, suites, runs, the workspace's files), `step/`, `prompt/`, `script/` (the JUnit test and suite writers), `port/` (doc/ARCHITECTURE.md) |
-| `browser/` Playwright | `PlaywrightBrowser.java` (one owner thread), `LoginFormFiller`, `StepHighlighter`, `DomReader`, `PlaywrightInstallation` |
-| `model/` | `OpenAiCompatibleModel` (Ollama, servers), `ClaudeModel` (Anthropic Java SDK), `ModelCatalogue` |
+| `browser/` Playwright | `PlaywrightBrowser.java` (one owner thread), `LoginFormFiller`, `StepHighlighter`, `DomReader`, `PlaywrightInstallation` (Node.js, browsers, which browser), `InstalledBrowsers` |
+| `model/` | `EmbeddedModel` (llama.cpp + Qwen3-1.7B in a with-model distribution's `llm/`), `OpenAiCompatibleModel` (Ollama, servers), `ClaudeModel` (Anthropic Java SDK), `ModelCatalogue` |
 | `runner/` JUnit | `JUnitTestExecutor` (javac, a JVM per run), `JUnitChildRunner` (that JVM's main) |
 | `api/` | `JTestsApi.java` (`endpoints(server, application)`), `GuideApi` (the chat), `WorkbenchApi` (sites, tests, suites, runs) |
-| `frontend/` Angular, signals, standalone, zoneless | `src/app/api.service.ts` (TS mirror of the API), `app.ts`, `app.routes.ts`, `home/`; `@jtools/web` is unpacked in `target/jtools-web` |
+| `frontend/` Angular, signals, standalone, zoneless | `src/app/api.service.ts` (TS mirror of the API), `app.ts`, `app.routes.ts`, ; `@jtools/web` is unpacked in `target/jtools-web` |
 | `frontend/src/app/` | the views `chat/`, `tests/`, `suites/`, `runs/`, `sites/`, `model/`; `shared/` (work bar, code view); `workspace.service.ts` |
 | `app/` | `Launcher.java` (a `WebApp` with the API's endpoints; `--browser`, `--headless`, `--workspace`) |
 
 ## Commands
 
 ```bash
-scripts/linux/setup.sh [--force]     # externals into external/ (JDK 25, Maven, Node 24, each platform's jmods)
+scripts/linux/setup.sh [--force] [--model]  # external/: JDK 25, Maven, Node 24, jmods, Playwright's driver + Chromium,
+                                     # dist/ (each platform's Node.js; --model: llama.cpp + Qwen3-1.7B)
 scripts/linux/build.sh [-DskipTests] # clean build, every test (JUnit + vitest)
 scripts/linux/ci.sh                  # quiet, npm ci; the pre-push hook runs it
 scripts/linux/run.sh [--rebuild] [--port N] [--no-browser] [--keep-alive]
 scripts/linux/stop.sh [--port N]
-scripts/linux/package.sh             # releases/jtests-<version>-{linux.tar.gz,windows.zip}
+scripts/linux/package.sh [--with-model]  # releases/jtests-<version>-{linux.tar.gz,windows.zip,macos.tar.gz}
+                                     # (+ -with-model); built on Linux
 ```
 
 ## Conventions
@@ -55,7 +57,9 @@ scripts/linux/package.sh             # releases/jtests-<version>-{linux.tar.gz,w
   output, run files); prompts and answers are not logged; a run's JVM loses the ANTHROPIC_ variables.
 - **Playwright** belongs to the thread that made it: every call goes through `PlaywrightBrowser.onOwner`. Its version
   is said twice — the pom's `playwright.version`, `externals.conf`'s `PLAYWRIGHT_DRIVER` (PlaywrightVersionTest).
-  Its driver runs with `external/node`, its Chromium in `external/playwright/browsers` (`setup.local.sh` / `.bat`).
+  Its driver runs with `external/node`, its Chromium in `external/playwright/browsers` (`setup.local.sh` / `.bat`);
+  in a distribution, with `node/` beside the jar and the installed Chrome or Edge — never a Chromium of ours
+  (Google's Chrome for Testing: not redistributable). What a distribution carries: doc/COMPONENTS.md, NOTICE.
 - **Third parties**: a new library, font, image or service goes in NOTICE and README ("Third-party resources") with
   its source and licence before it is used.
 - `tmp/` is gitignored scratch space. Test servers use port 0 or 18000+; the browser tests run Chromium headless.

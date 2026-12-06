@@ -21,7 +21,7 @@ package org.jtools.jtests.core.port;
  */
 
 /**
- * A language model as JTests asks it: one question, one answer in text. The model module implements it — a local
+ * A language model as JTests asks it: one question, one answer in text. The model module implements it — the integrated model, a local
  * Ollama or OpenAI-compatible server, or Claude — and {@link LanguageModels} chooses which from the user's settings.
  */
 public interface LanguageModel {
@@ -31,6 +31,9 @@ public interface LanguageModel {
 
     /** Which model this is, for the page and the log: {@code Ollama llama3.2 at http://127.0.0.1:11434}. */
     String describe();
+
+    /** How many characters of a page — its accessibility tree, its DOM — the model is given at most. */
+    default int maxPageChars() { return 60_000; }
 
     /** Why a model gave no answer: unreachable, refused, too slow, unconfigured. Its message is the user's to read. */
     class ModelException extends Exception {

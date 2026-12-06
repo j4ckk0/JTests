@@ -73,9 +73,6 @@ import { WorkspaceService } from '../workspace.service';
     }
   `,
   styles: `
-    .grow {
-      flex: 1;
-    }
   `,
 })
 export class Tests {
@@ -116,7 +113,7 @@ export class Tests {
 
   protected runChosen(): void {
     const site = this.workspace.selectedId();
-    this.call.run('Starting the run…', this.api.startRun(site, this.chosen(), '', this.watch()), (run) =>
+    this.call.send('Starting the run…', this.api.startRun(site, this.chosen(), '', this.watch()), (run) =>
       void this.router.navigate(['/runs', run.id]),
     );
   }
@@ -135,12 +132,12 @@ export class Tests {
         this.load(site);
         return;
       }
-      this.call.run('Deleting…', this.api.deleteTest(site, names[i]), () => next(i + 1));
+      this.call.send('Deleting…', this.api.deleteTest(site, names[i]), () => next(i + 1));
     };
     next(0);
   }
 
   private load(site: string): void {
-    this.call.run('Loading…', this.api.tests(site), (tests) => this.tests.set(tests));
+    this.call.send('Loading…', this.api.tests(site), (tests) => this.tests.set(tests));
   }
 }

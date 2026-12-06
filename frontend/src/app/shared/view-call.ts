@@ -10,7 +10,7 @@ export class ViewCall {
   readonly busy = signal<string | undefined>(undefined);
   readonly error = signal<string | undefined>(undefined);
 
-  run<T>(doing: string, request: Observable<T>, then?: (answer: T) => void): void {
+  send<T>(doing: string, request: Observable<T>, then?: (answer: T) => void): void {
     this.busy.set(doing);
     this.error.set(undefined);
     request.subscribe({

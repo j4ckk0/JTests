@@ -54,8 +54,8 @@ class JTestsApiTest {
         public void compile(Path sources, List<String> classNames, Path classes) {}
 
         @Override
-        public Execution start(Path classes, List<String> classNames, Map<String, String> environment, Listener listener) throws CompilationException {
-            throw new CompilationException("no runs in this test");
+        public Execution start(Path classes, List<String> classNames, Map<String, String> environment, Listener listener) throws TestExecutionException {
+            throw new TestExecutionException("no runs in this test");
         }
     }
 

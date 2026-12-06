@@ -32,13 +32,13 @@ import java.util.regex.Pattern;
  */
 public final class JavaNames {
 
-    private static final Pattern CLASS_NAME = Pattern.compile("[A-Z][A-Za-z0-9]{0,63}");
+    /** A test's or a suite's class name, which is also its file's name: the workspace checks names against it. */
+    public static final Pattern CLASS_NAME = Pattern.compile("[A-Z][A-Za-z0-9]{0,63}");
     /** What a generated test or suite imports, and java.lang's commonest: a test of that name would not compile. */
     static final Set<String> TAKEN = Set.of("Playwright", "Browser", "BrowserType", "BrowserContext", "Page", "Locator",
             "AriaRole", "PlaywrightAssertions", "Test", "BeforeAll", "AfterAll", "BeforeEach", "AfterEach", "DisplayName",
             "Assumptions", "Suite", "SuiteDisplayName", "SelectClasses", "String", "System", "Double", "Object", "Math",
             "Integer", "Boolean", "Override", "Exception", "Error", "Thread", "Class", "Record", "Enum");
-    private static final Set<String> KEYWORDS = Set.of("Record", "Var", "Yield", "Sealed", "Permits");
 
     private JavaNames() {}
 
@@ -47,11 +47,11 @@ public final class JavaNames {
         if (name == null || !CLASS_NAME.matcher(name).matches()) {
             return "\"" + name + "\" is not a name JTests can use: a capital letter, then letters and digits (OrderTea, LoginSmoke2).";
         }
-        if (TAKEN.contains(name) || KEYWORDS.contains(name)) return "\"" + name + "\" is the name of a class the tests use: choose another.";
+        if (TAKEN.contains(name)) return "\"" + name + "\" is the name of a class the tests use: choose another.";
         return null;
     }
 
-    /** A class name made of a request's first words: "Order 3 boxes of tea!" is OrderThreeBoxesOfTea, more or less. */
+    /** A class name made of a request's first words: "Order 3 boxes of tea!" is Order3BoxesOfTea. */
     public static String fromWords(String words) {
         String plain = Normalizer.normalize(words == null ? "" : words, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
         StringBuilder name = new StringBuilder();

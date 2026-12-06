@@ -30,10 +30,18 @@ import org.jtools.jtests.core.port.ModelRequest;
 public final class PagePrompt {
 
     /** How the model sees the page. */
-    public enum View { SCREENSHOT, DOM }
+    public enum View {
+        SCREENSHOT, DOM;
 
-    /** The DOM is cut beyond this many characters — and the model told so — to fit a small local model's context. */
-    static final int MAX_DOM = 100_000;
+        /** The view a JSON name names: {@code screenshot} (the default, when it names none) or {@code dom}. */
+        public static View fromJsonName(String name) {
+            return switch (name == null ? "" : name) {
+                case "", "screenshot" -> SCREENSHOT;
+                case "dom" -> DOM;
+                default -> throw new IllegalArgumentException("view: screenshot or dom");
+            };
+        }
+    }
 
     static final String SYSTEM = """
             You look at a web application a person is using and answer their question about the page.
@@ -51,15 +59,16 @@ public final class PagePrompt {
         return new ModelRequest(SYSTEM + "The page is given as a screenshot.", asked(question), png);
     }
 
-    /** The question with the page as its DOM, already scrubbed of the credentials. */
-    public static ModelRequest dom(String question, String dom) {
-        boolean cut = dom.length() > MAX_DOM;
+    /** The question with the page as its DOM, already scrubbed of the credentials, cut beyond {@code maxDom} characters. */
+    public static ModelRequest dom(String question, String dom, int maxDom) {
+        boolean cut = dom.length() > maxDom;
         return ModelRequest.text(SYSTEM + "The page is given as its HTML DOM.", asked(question) + "\n\nThe page's DOM"
-                + (cut ? " (cut after " + MAX_DOM + " characters)" : "") + ":\n<<<PAGE DATA\n"
-                + (cut ? dom.substring(0, MAX_DOM) : dom) + "\nPAGE DATA>>>");
+                + (cut ? " (cut after " + maxDom + " characters)" : "") + ":\n<<<PAGE DATA\n"
+                + (cut ? dom.substring(0, maxDom) : dom) + "\nPAGE DATA>>>");
     }
 
-    private static String asked(String question) {
+    /** The question the model is asked: the user's, or {@link #DEFAULT_QUESTION} when they ask none. */
+    public static String asked(String question) {
         return question == null || question.isBlank() ? DEFAULT_QUESTION : question.strip();
     }
 }

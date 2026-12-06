@@ -2,6 +2,8 @@
 # $force at hand): Playwright's driver, unpacked from the jar externals.conf names (PLAYWRIGHT_DRIVER), and the
 # Chromium it drives, installed by that driver with the project's own Node.js — both under external/playwright, never
 # in ~/.cache, so that the project uses nothing of the machine's. The program finds them there (PlaywrightInstallation).
+# Then what the distributions carry, in external/dist/ (app/pom.xml's dist and dist-model profiles): Node.js for each
+# platform, and with --model llama.cpp for each platform and the model.
 
 playwright_dir=$ext/playwright
 
@@ -21,3 +23,38 @@ fi
 # Chromium alone, of the revision this driver expects: the driver's own install, which skips what is already there
 PLAYWRIGHT_BROWSERS_PATH="$playwright_dir/browsers" "$ext/node/$node" "$playwright_dir/package/cli.js" install chromium || exit 1
 echo "== $playwright_dir/browsers ready"
+
+# What the distributions carry, under generic names in external/dist/ (hard links to the downloads): each platform's
+# Node.js always; with --model, llama.cpp for each platform, the model and their licences.
+dist_dir=$ext/dist
+mkdir -p "$dist_dir"
+keep() {   # keep <name> <URL>: the download, under that name, unless it is there from that URL already
+  if [ -s "$dist_dir/$1" ] && deployed_from "dist-$1" "$2" && ! $force; then echo "== $dist_dir/$1 present"; return 0; fi
+  local file
+  file=$(fetch "$2") || return 1
+  rm -f "$dist_dir/$1"
+  ln "$file" "$dist_dir/$1" 2>/dev/null || cp "$file" "$dist_dir/$1"
+  stamp "dist-$1" "$2"
+  echo "== $dist_dir/$1 deployed"
+}
+keep node-linux.tar.gz "$NODE_LINUX" || exit 1
+keep node-windows.zip "$NODE_WINDOWS" || exit 1
+keep node-macos.tar.gz "$NODE_MACOS" || exit 1
+
+with_model=false
+for arg in ${local_args[@]+"${local_args[@]}"}; do
+  case "$arg" in --model) with_model=true ;; *) echo "unknown option: $arg (try --force, --model)" >&2; exit 1 ;; esac
+done
+if $with_model; then
+  keep llm-linux.tar.gz "$LLM_LINUX" || exit 1
+  keep llm-windows.zip "$LLM_WINDOWS" || exit 1
+  keep llm-macos.tar.gz "$LLM_MACOS" || exit 1
+  # the licences: files all named LICENSE, which fetch would take for one another
+  for licence in "llm-LICENSE $LLM_LICENSE" "model-LICENSE $MODEL_LICENSE"; do
+    set -- $licence
+    curl -fsSL -o "$dist_dir/$1" "$2" || { echo "download failed: $2" >&2; exit 1; }
+  done
+  keep model.gguf "$MODEL" || exit 1
+  echo "$MODEL_SHA256  $dist_dir/model.gguf" | sha256sum -c --quiet - || { echo "$dist_dir/model.gguf is not the model externals.conf names (MODEL_SHA256)" >&2; rm -f "$dist_dir/model.gguf"; exit 1; }
+  echo "== the model checked (SHA-256)"
+fi

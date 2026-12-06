@@ -68,7 +68,7 @@ import { WorkspaceService } from '../workspace.service';
           <div class="row">
             <button type="button" (click)="save()" [disabled]="!!call.busy() || !name() || !picked().length">Save</button>
             @if (editing()) {
-              <button type="button" (click)="runIt()" [disabled]="!!call.busy()">Run</button>
+              <button type="button" (click)="startRun()" [disabled]="!!call.busy()">Run</button>
               <label class="inline"><input type="checkbox" [checked]="watch()" (change)="watch.set($any($event.target).checked)" /> watch the browser</label>
               <button type="button" class="danger" (click)="remove()" [disabled]="!!call.busy()">Delete</button>
             }
@@ -89,7 +89,7 @@ import { WorkspaceService } from '../workspace.service';
   styles: `
     .columns {
       display: grid;
-      grid-template-columns: minmax(14rem, 1fr) 3fr;
+      grid-template-columns: minmax(14rem, 1fr) minmax(0, 3fr);
       gap: 1rem;
       align-items: start;
     }
@@ -97,9 +97,6 @@ import { WorkspaceService } from '../workspace.service';
       .columns {
         grid-template-columns: 1fr;
       }
-    }
-    .grow {
-      flex: 1;
     }
     .suites {
       list-style: none;
@@ -191,14 +188,14 @@ export class Suites {
 
   protected save(): void {
     const site = this.workspace.selectedId();
-    this.call.run('Saving…', this.api.saveSuite(site, this.name(), this.title(), this.picked()), (suite) => {
+    this.call.send('Saving…', this.api.saveSuite(site, this.name(), this.title(), this.picked()), (suite) => {
       this.load(site);
       this.edit(suite);
     });
   }
 
-  protected runIt(): void {
-    this.call.run('Starting the run…', this.api.startRun(this.workspace.selectedId(), [], this.name(), this.watch()), (run) =>
+  protected startRun(): void {
+    this.call.send('Starting the run…', this.api.startRun(this.workspace.selectedId(), [], this.name(), this.watch()), (run) =>
       void this.router.navigate(['/runs', run.id]),
     );
   }
@@ -206,7 +203,7 @@ export class Suites {
   protected remove(): void {
     if (!confirm(`Delete the suite ${this.name()}? Its tests stay.`)) return;
     const site = this.workspace.selectedId();
-    this.call.run('Deleting…', this.api.deleteSuite(site, this.name()), () => {
+    this.call.send('Deleting…', this.api.deleteSuite(site, this.name()), () => {
       this.load(site);
       this.edit(undefined);
     });

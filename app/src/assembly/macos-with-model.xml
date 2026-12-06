@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- releases/jtests-<version>-macos-with-model.tar.gz: the macos distribution with the integrated model. -->
+<assembly xmlns="http://maven.apache.org/ASSEMBLY/2.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/ASSEMBLY/2.2.0 http://maven.apache.org/xsd/assembly-2.2.0.xsd">
+  <id>macos-with-model</id>
+  <formats>
+    <format>tar.gz</format>
+  </formats>
+  <baseDirectory>${jtools.app.id}-${project.version}</baseDirectory>
+  <componentDescriptors>
+    <componentDescriptor>src/assembly/base-macos.xml</componentDescriptor>
+    <componentDescriptor>src/assembly/llm-macos.xml</componentDescriptor>
+  </componentDescriptors>
+</assembly>

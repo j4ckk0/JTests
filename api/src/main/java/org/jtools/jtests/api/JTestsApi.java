@@ -65,12 +65,16 @@ public final class JTestsApi {
         out.put("remote", model.provider().isRemote());
         out.put("apiKeySet", application.apiKeySet());
         out.put("ready", model.isComplete());
+        out.put("embedded", application.offers(ModelSettings.Provider.EMBEDDED));
+        // what the page offers when the user picks a provider
+        out.put("ollamaUrl", ModelSettings.OLLAMA_URL);
+        out.put("claudeModel", ModelSettings.CLAUDE_MODEL);
         return out;
     }
 
     static ModelSettings modelSettings(Map<String, Object> body) {
         ModelSettings.Provider provider = ModelSettings.Provider.fromJsonName(text(body, "provider"))
-                .orElseThrow(() -> new IllegalArgumentException("provider: none, ollama, openai-compatible or claude"));
+                .orElseThrow(() -> new IllegalArgumentException("provider: none, embedded, ollama, openai-compatible or claude"));
         return new ModelSettings(provider, text(body, "url"), text(body, "model"), text(body, "apiKey"));
     }
 }

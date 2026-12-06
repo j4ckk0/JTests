@@ -40,7 +40,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /** What each model client sends and how it reads the answer, against a server of the test's own on port 0. */
-class LanguageModelsTest {
+class ModelClientsTest {
 
     private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G'};
 
@@ -71,7 +71,7 @@ class LanguageModelsTest {
     @Test
     void asksAnOpenAiCompatibleServerWithTheScreenshotAsAnImage() throws Exception {
         String url = serve(200, "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"A login page.\"}}]}");
-        OpenAiCompatibleModel model = new OpenAiCompatibleModel("Ollama", url + "/v1/", "llava", "");
+        OpenAiCompatibleModel model = new OpenAiCompatibleModel("Ollama", url + "/v1/", "llava", "", true);
         assertEquals("A login page.", model.answer(new ModelRequest("system", "What is it?", PNG)));
         Map<?, ?> sent = (Map<?, ?>) Json.parse(requestBody);
         assertEquals("llava", sent.get("model"));
@@ -85,7 +85,7 @@ class LanguageModelsTest {
     void saysWhichModelOllamaLacks() throws Exception {
         String url = serve(404, "{\"error\":{\"message\":\"model not found\"}}");
         ModelException missing = assertThrows(ModelException.class,
-                () -> new OpenAiCompatibleModel("Ollama", url, "qwen", "").answer(ModelRequest.text("s", "q")));
+                () -> new OpenAiCompatibleModel("Ollama", url, "qwen", "", true).answer(ModelRequest.text("s", "q")));
         assertTrue(missing.getMessage().contains("ollama pull qwen"), missing.getMessage());
     }
 
@@ -95,7 +95,7 @@ class LanguageModelsTest {
         String url = serve(400, "{\"error\":{\"message\":\"{\\\"error\\\":{\\\"code\\\":400,\\\"message\\\":\\\"Multimodal data provided, "
                 + "but model does not support multimodal requests.\\\"}}\",\"type\":\"invalid_request_error\"}}");
         ModelException textOnly = assertThrows(ModelException.class,
-                () -> new OpenAiCompatibleModel("Ollama", url, "qwen2.5:3b", "").answer(new ModelRequest("s", "q", PNG)));
+                () -> new OpenAiCompatibleModel("Ollama", url, "qwen2.5:3b", "", true).answer(new ModelRequest("s", "q", PNG)));
         assertTrue(textOnly.getMessage().startsWith("qwen2.5:3b does not read images"), textOnly.getMessage());
     }
 

@@ -55,7 +55,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * A whole guide in a real (headless) Chromium, on the fixture application, a scripted model answering: the login,
- * steps that cross pages, the refusals the model is told of, the script — which compiles — and a screenshot.
+ * steps that cross pages, the refusals the model is told of, the test class written — which compiles — and a screenshot.
  */
 class GuideInBrowserTest {
 
@@ -228,7 +228,7 @@ class GuideInBrowserTest {
         assertFalse(html.contains("wrong"), "the password typed is not read");
     }
 
-    /** The script as a person would run it: compiled against Playwright, the classpath of these tests. */
+    /** The test class as a person would compile it: against Playwright and JUnit, the classpath of these tests. */
     private static void assertCompiles(String script, String className, Path folder) throws Exception {
         Path source = folder.resolve(className + ".java");
         Files.writeString(source, script);

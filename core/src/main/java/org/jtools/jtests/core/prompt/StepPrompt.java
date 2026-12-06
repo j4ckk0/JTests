@@ -33,9 +33,6 @@ import org.jtools.jtests.core.step.GuideStep;
  */
 public final class StepPrompt {
 
-    /** The tree is cut beyond this many characters — and the model told so — to fit a small local model's context. */
-    static final int MAX_TREE = 60_000;
-
     static final String SYSTEM = """
             You guide a person through a web application, one step at a time, in a browser they watch.
             You are given their request, the steps already done, and the current page as an ARIA snapshot.
@@ -49,6 +46,7 @@ public final class StepPrompt {
             Examples of steps:
               {"action": "click", "target": {"by": "role", "role": "link", "name": "Orders"}, "caption": "Open the orders."}
               {"action": "fill", "target": {"by": "label", "text": "Product"}, "value": "Tea", "caption": "Name the product."}
+              {"action": "navigate", "value": "/orders", "caption": "Go to the orders."}
               {"action": "expect_text", "target": {"by": "text", "text": "Order saved: Tea"}, "value": "Order saved",
                "caption": "Check the order is saved."}
             Rules:
@@ -71,9 +69,10 @@ public final class StepPrompt {
 
     /**
      * The question for the next step. {@code feedback} is why the previous answer was refused, or empty; the tree is
-     * already scrubbed of the credentials.
+     * already scrubbed of the credentials, and cut beyond {@code maxTree} characters — the model told so — to fit its
+     * context.
      */
-    public static ModelRequest next(String request, List<GuideStep> done, PageSnapshot page, String feedback) {
+    public static ModelRequest next(String request, List<GuideStep> done, PageSnapshot page, String feedback, int maxTree) {
         StringBuilder question = new StringBuilder();
         question.append("Request of the person:\n").append(request.strip()).append("\n\n");
         question.append("Steps done so far:\n");
@@ -83,9 +82,9 @@ public final class StepPrompt {
         }
         question.append("\nCurrent page: ").append(page.title()).append(" — ").append(page.url()).append('\n');
         String tree = page.ariaTree();
-        boolean cut = tree.length() > MAX_TREE;
-        question.append("ARIA snapshot").append(cut ? " (cut after " + MAX_TREE + " characters)" : "").append(":\n")
-                .append("<<<PAGE DATA\n").append(cut ? tree.substring(0, MAX_TREE) : tree).append("\nPAGE DATA>>>\n");
+        boolean cut = tree.length() > maxTree;
+        question.append("ARIA snapshot").append(cut ? " (cut after " + maxTree + " characters)" : "").append(":\n")
+                .append("<<<PAGE DATA\n").append(cut ? tree.substring(0, maxTree) : tree).append("\nPAGE DATA>>>\n");
         if (!feedback.isEmpty()) {
             question.append("\nYour previous answer was refused: ").append(feedback).append("\nAnswer again.\n");
         }

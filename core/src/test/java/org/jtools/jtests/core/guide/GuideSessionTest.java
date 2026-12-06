@@ -1,0 +1,152 @@
+package org.jtools.jtests.core.guide;
+
+/*-
+ * #%L
+ * JTests core
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.net.URI;
+import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import org.jtools.jtests.core.Credentials;
+import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.port.GuidedBrowser;
+import org.jtools.jtests.core.port.LanguageModel;
+import org.jtools.jtests.core.port.ModelRequest;
+import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.Target;
+import org.junit.jupiter.api.Test;
+
+/** The chat's rules with a browser and a model of the test's own: no Chromium, no model server. */
+class GuideSessionTest {
+
+    /** A browser that answers at once, one link on its page, and counts what it is asked. */
+    static class FakeBrowser implements GuidedBrowser {
+        final AtomicInteger clears = new AtomicInteger(), highlights = new AtomicInteger();
+        volatile boolean closed;
+
+        @Override
+        public Login open(URI url, Credentials credentials) { return new Login(true, List.of(), "Logged in."); }
+
+        @Override
+        public PageSnapshot snapshot() { return new PageSnapshot("https://app.example/home", "Home", "- link \"Orders\""); }
+
+        @Override
+        public PageDom dom() { return new PageDom("https://app.example/home", List.of()); }
+
+        @Override
+        public byte[] screenshot() { return new byte[] {1}; }
+
+        @Override
+        public int count(Target target) { return 1; }
+
+        @Override
+        public void highlight(GuideStep step, int number) { highlights.incrementAndGet(); }
+
+        @Override
+        public void clearHighlight() { clears.incrementAndGet(); }
+
+        @Override
+        public void perform(GuideStep step) {}
+
+        @Override
+        public void close() { closed = true; }
+    }
+
+    private static final String CLICK_ORDERS = "{\"action\":\"click\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"Open\"}";
+
+    private static LanguageModel answering(String answer) {
+        return new LanguageModel() {
+            @Override
+            public String answer(ModelRequest request) { return answer; }
+
+            @Override
+            public String describe() { return "fake"; }
+        };
+    }
+
+    @Test
+    void forgetsTheSiteWhenItCannotBeOpened() {
+        GuideSession guide = new GuideSession(() -> { throw new GuidedBrowser.BrowserException("no browser"); }, () -> answering(CLICK_ORDERS));
+        assertThrows(JTestsException.class, () -> guide.connect("shop", "https://app.example/", Credentials.none()));
+        assertEquals(GuideSession.Connection.DISCONNECTED, guide.state().connection());
+        assertEquals("", guide.state().siteId());
+    }
+
+    @Test
+    void keepsTheStepOnOfferHighlightedWhenTheDomIsRead() {
+        FakeBrowser browser = new FakeBrowser();
+        GuideSession guide = new GuideSession(() -> browser, () -> answering(CLICK_ORDERS));
+        guide.connect("shop", "https://app.example/home", Credentials.none());
+        guide.startGuide("Open the orders");
+        guide.proposeNext();
+        int clears = browser.clears.get();
+        guide.readDom();
+        assertEquals(clears, browser.clears.get(), "the highlight is not cleared");
+    }
+
+    @Test
+    void closesTheBrowserWithoutWaitingForTheModel() throws Exception {
+        FakeBrowser browser = new FakeBrowser();
+        CountDownLatch asked = new CountDownLatch(1), release = new CountDownLatch(1);
+        LanguageModel slow = new LanguageModel() {
+            @Override
+            public String answer(ModelRequest request) {
+                asked.countDown();
+                try {
+                    release.await();
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+                return CLICK_ORDERS;
+            }
+
+            @Override
+            public String describe() { return "slow"; }
+        };
+        GuideSession guide = new GuideSession(() -> browser, () -> slow);
+        guide.connect("shop", "https://app.example/home", Credentials.none());
+        guide.startGuide("Open the orders");
+        Thread thinking = Thread.ofVirtual().start(() -> {
+            try {
+                guide.proposeNext();
+            } catch (RuntimeException ignored) {
+                // the browser closed under it
+            }
+        });
+        asked.await();
+        assertTimeoutPreemptively(Duration.ofSeconds(2), guide::close, "the stop does not wait for the model's answer");
+        assertTrue(browser.closed);
+        release.countDown();
+        thinking.join();
+    }
+
+    @Test
+    void refusesAReplayPauseBeyondTheLongest() {
+        GuideSession guide = new GuideSession(FakeBrowser::new, () -> answering(CLICK_ORDERS));
+        assertThrows(JTestsException.class, () -> guide.replay(GuideSession.MAX_REPLAY_PAUSE.plusSeconds(1)));
+    }
+}

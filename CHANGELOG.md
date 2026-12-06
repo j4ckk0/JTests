@@ -3,9 +3,21 @@
 What each version brought, newest first: `scripts/linux/release.sh` publishes a version with its "## <version>"
 section as the notes.
 
-## 0.1.0
+## 1.0.0
 
-- A guided browser (Playwright for Java, the project's Chromium or this computer's Chrome or Edge) that opens a web
+The first release, in two versions for Linux (x64), Windows (x64) and macOS (Apple silicon), each with its Java
+runtime and the Node.js Playwright's driver runs on, driving the Google Chrome or Microsoft Edge installed on the
+computer:
+
+- `jtests-1.0.0-<platform>`: JTests, its language model chosen in it — Ollama or an OpenAI-compatible server on your
+  computer or network, or Claude.
+- `jtests-1.0.0-<platform>-with-model`: the same, and an integrated model, Qwen3-1.7B run by llama.cpp on the
+  computer — nothing more to install than Chrome or Edge, and nothing leaving the computer. A small model: it guides simple flows, and reads no screenshots.
+
+What JTests does:
+
+- A guided browser (Playwright for Java, driving the Chrome or Edge of this computer — a build from source can
+  also use Playwright's Chromium) that opens a web
   application and logs in by its login form, or lets the user log in by hand.
 - A guide, one step at a time: the page read as its ARIA snapshot, a language model asked for the next step from a
   closed set, the step checked, highlighted with its caption, performed once the user agrees; a replay.
@@ -15,4 +27,6 @@ section as the notes.
   followed live, stopped, kept with their results.
 - A page of views: Chat, Tests, Suites, Runs, Sites, Language model, under a bar with the site, its login, the model.
 - The page's DOM read, frames included, and the page analysed by the model from a screenshot or from its DOM.
-- The language models: Ollama or any OpenAI-compatible server, or Claude (Anthropic's Java SDK).
+- The language models: the integrated one (with-model versions), Ollama or any OpenAI-compatible server, or Claude
+  (Anthropic's Java SDK). A small model's slips are read for what they mean: a navigate whose URL is written as its
+  target, a role written as the target's kind.

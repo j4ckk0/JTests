@@ -28,12 +28,12 @@ import org.jtools.jtests.core.step.GuideStep;
 import org.jtools.jtests.core.step.Target;
 
 /**
- * The browser a guide runs in, as {@code JTests} drives it: the browser module implements it with Playwright. One
+ * The browser a guide runs in, as {@code GuideSession} drives it: the browser module implements it with Playwright. One
  * window, one page, the user watching; every method waits until the browser has done it.
  */
 public interface GuidedBrowser extends AutoCloseable {
 
-    /** How a login went, and the steps that did it — the generated script repeats them, its credentials from the environment. */
+    /** How a login went, and the steps that did it — the generated test repeats them, its credentials from the environment. */
     record Login(boolean loggedIn, List<GuideStep> steps, String message) {}
 
     /** What a model reads of the page: its address, title, and accessibility tree as Playwright's ARIA snapshot (YAML). */
@@ -78,8 +78,8 @@ public interface GuidedBrowser extends AutoCloseable {
 
     void clearHighlight() throws BrowserException;
 
-    /** Does the step, the credentials replacing its placeholders. */
-    void perform(GuideStep step, Credentials credentials) throws BrowserException;
+    /** Does the step, the session's credentials (given to {@link #open}) replacing its placeholders. */
+    void perform(GuideStep step) throws BrowserException;
 
     @Override
     void close();

@@ -3,29 +3,30 @@ Copyright 2026 jtools.org
 
 This product is licensed under the Apache License, Version 2.0. The full text is in LICENSE.
 
-This product depends on the third-party resources below, each under its own terms. Each was taken from the source
-named, at the version named; the licences were read from each artifact's own pom.xml.
+This product depends on the third-party resources below, each under its own terms, at the version named and from
+the source named. The licences were read from each artifact's pom.xml and the licence files inside it. Every
+distribution carries their texts in licences/ (licences/README.md says which is where); doc/COMPONENTS.md in the
+source says what each component of a distribution is for.
 
 -------------------------------------------------------------------------------------------------------------------
-Bundled in the program's jar (app/target/jtests.jar) and its distributions
+Bundled in the program's jar (jtests.jar)
 -------------------------------------------------------------------------------------------------------------------
 
 JToolsFramework 1.7.1 (jtools-support, jtools-server, jtools-app, @jtools/web) — Maven Central, org.jtools.framework
   Apache License 2.0 — https://github.com/j4ckk0/JToolsFramework
 
 Playwright for Java 1.65.2 (com.microsoft.playwright:playwright, :driver — the driver jar carries playwright-core,
-its JavaScript) — Maven Central — Apache License 2.0 — https://github.com/microsoft/playwright-java
-  Its driver-bundle (a Node.js for each platform) is excluded and not redistributed.
+its JavaScript, with its own NOTICE and ThirdPartyNotices.txt) — Maven Central — Apache License 2.0 —
+https://github.com/microsoft/playwright-java. Its driver-bundle (a Node.js for every platform) is left out.
 
-Anthropic Java SDK 3.17.0 (com.anthropic:anthropic-java, -core, -client-okhttp) — Maven Central
-  Apache License 2.0 — https://github.com/anthropics/anthropic-sdk-java
+Anthropic Java SDK 3.17.0 (com.anthropic:anthropic-java, -core, -client-okhttp) — Maven Central — Apache License 2.0
+(and MIT for the contributions its LICENSE-MIT names) — https://github.com/anthropics/anthropic-sdk-java
 
-JUnit 5.12.2 — the saved tests' framework, to compile and run them (org.junit.jupiter: junit-jupiter, -api,
--engine, -params; org.junit.platform 1.12.2: junit-platform-commons, -engine, -launcher, -suite, -suite-api,
--suite-commons, -suite-engine) — Maven Central — Eclipse Public License 2.0 — https://junit.org/junit5/
-  Its source: https://github.com/junit-team/junit5 (its pom's <scm>), version 5.12.2. JUnit is carried unmodified; the EPL 2.0 covers
-  JUnit's files only. A distribution of JTests says where JUnit's source is (above) and keeps this notice.
-  The EPL 2.0: https://www.eclipse.org/legal/epl-2.0/
+JUnit 5.12.2 — to compile and run the saved tests (org.junit.jupiter: junit-jupiter, -api, -engine, -params;
+org.junit.platform 1.12.2: junit-platform-commons, -engine, -launcher, -suite, -suite-api, -suite-commons,
+-suite-engine) — Maven Central — Eclipse Public License 2.0 — https://junit.org/junit5/
+  Its source: https://github.com/junit-team/junit5 (its pom's <scm>), version 5.12.2. JUnit is carried unmodified;
+  the EPL 2.0 covers JUnit's files only. The EPL 2.0: https://www.eclipse.org/legal/epl-2.0/
 
 Their dependencies, from Maven Central:
   API Guardian 1.1.2 (org.apiguardian)                                 Apache License 2.0
@@ -43,35 +44,69 @@ Their dependencies, from Maven Central:
   Swagger annotations 2.2.50 (io.swagger.core.v3)                      Apache License 2.0
   Kotlin standard library and reflect 1.9.0 (org.jetbrains.kotlin)     Apache License 2.0
   JetBrains annotations 13.0 (org.jetbrains)                           Apache License 2.0
-  Standard Webhooks 1.2.0 (com.standardwebhooks)                       MIT License
+  Standard Webhooks 1.2.0 (com.standardwebhooks)                       MIT License — its text, which its jar does
+                                                                       not carry, from its source: libraries/java/
+                                                                       LICENSE of github.com/standard-webhooks/
+                                                                       standard-webhooks
   SLF4J API 2.0.16 (org.slf4j)                                         MIT License
 
-The Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0. The MIT License: https://opensource.org/license/mit.
-A distribution of the program must carry these licences' texts, the NOTICE files of the Apache-licensed libraries
-and the EPL 2.0's (README.md, "Third-party resources", says what remains to be done for that).
+What those artifacts carry inside them, each with its licence file in licences/:
+  jackson-core: FastDoubleParser and fast_float (MIT) — META-INF/FastDoubleParser-LICENSE, thirdparty-LICENSE
+  junit-jupiter-params: univocity-parsers — META-INF/LICENSE-univocity-parsers.md
+  Playwright's driver: the npm packages bundled in playwright-core — driver/package/ThirdPartyNotices.txt and
+  lib/*.LICENSE
+  OkHttp: the public suffix list — okhttp3/internal/publicsuffix/NOTICE
+  The page (jtests-frontend): Angular, RxJS, tslib — static/licences/3rdpartylicenses.txt
+
+-------------------------------------------------------------------------------------------------------------------
+Carried by the distributions beside the program, each with its licence
+-------------------------------------------------------------------------------------------------------------------
+
+A Java 25 runtime: Eclipse Temurin 25.0.5+8 (Adoptium), linked by jlink from its jmods to the modules the program
+uses — https://github.com/adoptium/temurin25-binaries/releases/tag/jdk-25.0.5%2B8 — GNU General Public License,
+version 2, with the "Classpath" exception, and the notices of what it embeds: jre/legal/. Built from the OpenJDK
+sources, which Adoptium publishes for each release.
+
+Node.js 24.21.0, for the distribution's platform — https://nodejs.org/dist/v24.21.0/ — MIT License, with the
+licences of what it embeds (V8, ICU, libuv, OpenSSL, zlib…): node/LICENSE. Playwright's driver runs on it.
+
+The "with model" distributions only:
+  llama.cpp b10896, for the distribution's platform — https://github.com/ggml-org/llama.cpp/releases/tag/b10896 —
+  MIT License: llm/LICENSE. Its release build, of which JTests runs llama-server, on the user's computer.
+  LLVM's OpenMP runtime (llm/libomp.dll), inside llama.cpp's Windows build — the licence its LICENSE-LLVM-OpenMP
+  gives (Apache License 2.0 with LLVM Exceptions): llm/LICENSE-LLVM-OpenMP.
+  Qwen3-1.7B, 8-bit GGUF (Qwen3-1.7B-Q8_0.gguf, SHA-256 061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a)
+  — https://huggingface.co/Qwen/Qwen3-1.7B-GGUF — Apache License 2.0: llm/model-LICENSE. Carried unmodified.
+
+A distribution carries no browser. The Chromium Playwright installs for the project's own tests is Google's
+"Chrome for Testing": its ABOUT file reads "Copyright Google LLC. All rights reserved", under Google's terms, and
+its WidevineCdm/LICENSE forbids distributing that component without a licence from Google. A distribution drives
+the Google Chrome or Microsoft Edge installed on the computer.
 
 -------------------------------------------------------------------------------------------------------------------
 Downloaded into external/ on the developer's computer (scripts/linux/setup.sh), not redistributed
 -------------------------------------------------------------------------------------------------------------------
 
-Chromium and Chrome Headless Shell, of the revision Playwright 1.65.2 names, downloaded by Playwright's own installer
-from Microsoft's Playwright CDN — BSD-style licence of the Chromium project and its third-party components
-(https://chromium.googlesource.com/chromium/src/+/main/LICENSE).
+Chrome for Testing, Chrome Headless Shell and Playwright's ffmpeg build, of the revisions Playwright 1.65.2 names,
+downloaded by Playwright's own installer for the project's own tests — under their owners' terms; never in a
+distribution.
 
-Node.js, JDK (Temurin), Maven: the devkit's externals, as JToolsFramework's README says.
+The devkit's build tools — the full JDK, Maven, and the Node.js and npm that build the page — stay on the
+developer's computer; the distributions carry only the Java runtime and the Node.js listed above.
 
 -------------------------------------------------------------------------------------------------------------------
-Services the user may choose to call (not bundled)
+Services and programs the user may choose to use (not bundled)
 -------------------------------------------------------------------------------------------------------------------
 
 Claude, through the Anthropic API — under Anthropic's terms and usage policy, with the user's own API key.
 Ollama, or any OpenAI-compatible server — the user's own installation.
+Google Chrome, Microsoft Edge — the user's own installations, which a distribution drives.
 
 -------------------------------------------------------------------------------------------------------------------
 Trademarks
 -------------------------------------------------------------------------------------------------------------------
 
-Playwright, Microsoft Edge and Microsoft are trademarks of Microsoft Corporation. Claude and Anthropic are trademarks
-of Anthropic, PBC. Google Chrome and Chromium are trademarks of Google LLC. Ollama and OpenAI are trademarks of their
-respective owners. JTests is not affiliated with, nor endorsed by, any of them; it names them only to
-say what it works with.
+Playwright, Claude, Anthropic, Google Chrome, Chrome for Testing, Chromium, Microsoft Edge, Ollama, OpenAI, Qwen,
+Node.js, Java, Temurin, Adoptium, Angular, JUnit, llama.cpp, Hugging Face, Linux, Windows and macOS are trademarks of
+their respective owners. JTests is not affiliated with, nor endorsed by, any of them; it names them only to say what
+it works with.

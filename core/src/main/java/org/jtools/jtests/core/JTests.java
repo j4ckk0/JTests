@@ -49,7 +49,9 @@ public final class JTests {
     public JTests(GuidedBrowser.Launcher browsers, LanguageModels models, ModelSettingsStore settingsStore, Workbench workbench) {
         this.models = models;
         this.settingsStore = settingsStore;
-        this.modelSettings = settingsStore.load().withApiKey("");
+        ModelSettings saved = settingsStore.load().withApiKey("");
+        // a "with model" distribution answers at once: its integrated model, until the user chooses another
+        this.modelSettings = !saved.isComplete() && models.offers(ModelSettings.Provider.EMBEDDED) ? ModelSettings.embedded() : saved;
         this.guide = new GuideSession(browsers, this::model);
         this.workbench = workbench;
     }
@@ -57,6 +59,9 @@ public final class JTests {
     public GuideSession guide() { return guide; }
 
     public Workbench workbench() { return workbench; }
+
+    /** Whether this program can give a model of that provider: the integrated one only in a "with model" distribution. */
+    public boolean offers(ModelSettings.Provider provider) { return models.offers(provider); }
 
     /** The model chosen, without its API key. */
     public ModelSettings modelSettings() { return modelSettings.withApiKey(""); }
@@ -68,6 +73,7 @@ public final class JTests {
      * provider at the same address, never sent to another — and the rest in the store.
      */
     public synchronized void useModel(ModelSettings settings) {
+        if (!models.offers(settings.provider())) throw new JTestsException("This JTests carries no integrated model: choose another, or take the \"with model\" version.");
         boolean sameService = settings.provider() == modelSettings.provider() && settings.url().equals(modelSettings.url());
         String key = settings.apiKey().isEmpty() && sameService ? modelSettings.apiKey() : settings.apiKey();
         modelSettings = settings.withApiKey(key);
@@ -82,20 +88,20 @@ public final class JTests {
 
     /** Saves the chat's guide as a test of its site, under that class name. */
     public SavedTest saveGuide(String className) {
-        String siteId = guide.siteId();
-        if (siteId.isEmpty()) throw new JTestsException("Open a site in the chat first.");
-        return workbench.saveTest(siteId, guide.testSource(className));
+        GuideSession.GuideToSave guide = this.guide.guideToSave(className);
+        if (guide.siteId().isEmpty()) throw new JTestsException("Open a site in the chat first.");
+        return workbench.saveTest(guide.siteId(), guide.test());
     }
 
     /** The program's end: the chat's browser closed, a run under way stopped. */
     public void close() {
-        guide.close();
         workbench.close();
+        guide.close();
     }
 
     private LanguageModel model() {
         ModelSettings settings = modelSettings;
-        if (!settings.isComplete()) throw new JTestsException("Choose a language model first: Ollama on this computer, a server, or Claude.");
+        if (!settings.isComplete()) throw new JTestsException("Choose a language model first: the integrated one, Ollama on this computer, a server, or Claude.");
         return models.of(settings);
     }
 }

@@ -65,6 +65,31 @@ class StepParserTest {
     }
 
     @Test
+    void readsANavigateToALinkAsAClickOnIt() throws Exception {
+        GuideStep step = ((NextStep.Proposed) parse(
+                "{\"action\":\"navigate\",\"target\":{\"by\":\"role\",\"role\":\"link\",\"name\":\"Orders\"},\"caption\":\"c\"}")).step();
+        assertEquals(StepAction.CLICK, step.action());
+        assertEquals(Target.role("link", "Orders"), step.target());
+    }
+
+    @Test
+    void readsANavigateWhoseUrlIsWrittenAsItsTarget() throws Exception {
+        GuideStep step = ((NextStep.Proposed) parse(
+                "{\"action\":\"navigate\",\"target\":{\"by\":\"url\",\"value\":\"/orders\"},\"caption\":\"c\"}")).step();
+        assertEquals(StepAction.NAVIGATE, step.action());
+        assertEquals("https://app.example:8443/orders", step.value());
+    }
+
+    @Test
+    void readsARoleWrittenAsBy() throws Exception {
+        GuideStep step = ((NextStep.Proposed) parse(
+                "{\"action\":\"click\",\"target\":{\"by\":\"link\",\"name\":\"Orders\"},\"caption\":\"c\"}")).step();
+        assertEquals(Target.role("link", "Orders"), step.target());
+        step = ((NextStep.Proposed) parse("{\"action\":\"click\",\"target\":{\"role\":\"button\",\"name\":\"Save\"},\"caption\":\"c\"}")).step();
+        assertEquals(Target.role("button", "Save"), step.target());
+    }
+
+    @Test
     void refusesWhatIsNotAStep() {
         assertRefused("no json here", "no JSON object");
         assertRefused("{\"action\":\"execute\",\"caption\":\"c\"}", "not an action");

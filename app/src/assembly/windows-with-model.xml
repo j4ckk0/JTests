@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- releases/jtests-<version>-windows-with-model.zip: the windows distribution with the integrated model. -->
+<assembly xmlns="http://maven.apache.org/ASSEMBLY/2.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/ASSEMBLY/2.2.0 http://maven.apache.org/xsd/assembly-2.2.0.xsd">
+  <id>windows-with-model</id>
+  <formats>
+    <format>zip</format>
+  </formats>
+  <baseDirectory>${jtools.app.id}-${project.version}</baseDirectory>
+  <componentDescriptors>
+    <componentDescriptor>src/assembly/base-windows.xml</componentDescriptor>
+    <componentDescriptor>src/assembly/llm-windows.xml</componentDescriptor>
+  </componentDescriptors>
+</assembly>

@@ -57,6 +57,8 @@ public final class JUnitTestExecutor implements TestExecutor {
 
     /** The longest a run may take before it is stopped. */
     static final long RUN_TIMEOUT_MINUTES = 30;
+    /** How long the output is still read once the run's JVM has ended. */
+    static final java.time.Duration OUTPUT_DRAIN = java.time.Duration.ofSeconds(10);
     private static final Logger LOG = Logger.getLogger(JUnitTestExecutor.class.getName());
     private static final String JAVA = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("windows") ? "java.exe" : "java";
 
@@ -66,9 +68,9 @@ public final class JUnitTestExecutor implements TestExecutor {
             .collect(Collectors.joining(File.pathSeparator));
 
     @Override
-    public void compile(Path sources, List<String> classNames, Path classes) throws CompilationException {
+    public void compile(Path sources, List<String> classNames, Path classes) throws TestExecutionException {
         JavaCompiler javac = ToolProvider.getSystemJavaCompiler();
-        if (javac == null) throw new CompilationException("This Java runtime has no compiler (jdk.compiler): the tests cannot be compiled.");
+        if (javac == null) throw new TestExecutionException("This Java runtime has no compiler (jdk.compiler): the tests cannot be compiled.");
         DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
         try (StandardJavaFileManager files = javac.getStandardFileManager(diagnostics, Locale.ENGLISH, StandardCharsets.UTF_8)) {
             Files.createDirectories(classes);
@@ -79,17 +81,17 @@ public final class JUnitTestExecutor implements TestExecutor {
             StringWriter javacOutput = new StringWriter();
             boolean compiled = javac.getTask(javacOutput, files, diagnostics, options, null, units).call();
             if (!compiled) {
-                throw new CompilationException(diagnostics.getDiagnostics().stream()
+                throw new TestExecutionException(diagnostics.getDiagnostics().stream()
                         .filter(diagnostic -> diagnostic.getKind() == Diagnostic.Kind.ERROR)
                         .map(JUnitTestExecutor::describe).limit(20).collect(Collectors.joining("\n")));
             }
         } catch (IOException failed) {
-            throw new CompilationException("The tests could not be compiled: " + failed.getMessage());
+            throw new TestExecutionException("The tests could not be compiled: " + failed.getMessage());
         }
     }
 
     @Override
-    public Execution start(Path classes, List<String> classNames, Map<String, String> environment, Listener listener) throws CompilationException {
+    public Execution start(Path classes, List<String> classNames, Map<String, String> environment, Listener listener) throws TestExecutionException {
         List<String> command = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", JAVA).toString(),
                 "-cp", classes.toAbsolutePath() + File.pathSeparator + classpath, JUnitChildRunner.class.getName()));
         command.addAll(classNames);
@@ -100,7 +102,7 @@ public final class JUnitTestExecutor implements TestExecutor {
         try {
             process = builder.start();
         } catch (IOException failed) {
-            throw new CompilationException("The tests' Java could not be started: " + failed.getMessage());
+            throw new TestExecutionException("The tests' Java could not be started: " + failed.getMessage());
         }
         LOG.info(() -> "run started: " + String.join(", ", classNames));
         Thread reader = Thread.ofVirtual().name("jtests-run-output").start(() -> read(process, listener));
@@ -112,7 +114,8 @@ public final class JUnitTestExecutor implements TestExecutor {
                     listener.output("The run took more than " + RUN_TIMEOUT_MINUTES + " minutes: stopped.");
                     cancel();
                 }
-                reader.join();
+                // a process the tests left behind may hold the output open: the run's end does not wait for it
+                reader.join(OUTPUT_DRAIN);
                 return ended && process.exitValue() == 0;
             }
 
@@ -130,21 +133,31 @@ public final class JUnitTestExecutor implements TestExecutor {
         try (BufferedReader lines = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
             String line;
             while ((line = lines.readLine()) != null) {
-                if (!line.startsWith(JUnitChildRunner.PREFIX)) {
+                try {
+                    report(line, listener);
+                } catch (RuntimeException unreadable) {
+                    // one line read wrong must not stop the reading: the child would block on a full pipe
                     listener.output(line);
-                } else if (Json.parse(line.substring(JUnitChildRunner.PREFIX.length())) instanceof Map<?, ?> event) {
-                    String testClass = String.valueOf(event.get("testClass")), name = String.valueOf(event.get("displayName"));
-                    if ("started".equals(event.get("event"))) {
-                        listener.testStarted(testClass, name);
-                    } else {
-                        listener.testFinished(new TestResult(testClass, name, Status.valueOf(String.valueOf(event.get("status"))),
-                                event.get("durationMs") instanceof Number ms ? ms.longValue() : 0,
-                                (String) event.get("message"), (String) event.get("trace")));
-                    }
                 }
             }
-        } catch (IOException | RuntimeException broken) {
+        } catch (IOException broken) {
             listener.output("The run's output could not be read: " + broken.getMessage());
+        }
+    }
+
+    /** One line of the child's: a report to the listener as a result, anything else as output. */
+    private static void report(String line, Listener listener) {
+        if (!line.startsWith(JUnitChildRunner.PREFIX)) {
+            listener.output(line);
+        } else if (Json.parse(line.substring(JUnitChildRunner.PREFIX.length())) instanceof Map<?, ?> event) {
+            String testClass = String.valueOf(event.get("testClass")), name = String.valueOf(event.get("displayName"));
+            if ("started".equals(event.get("event"))) {
+                listener.testStarted(testClass, name);
+            } else {
+                listener.testFinished(new TestResult(testClass, name, Status.valueOf(String.valueOf(event.get("status"))),
+                        event.get("durationMs") instanceof Number ms ? ms.longValue() : 0,
+                        (String) event.get("message"), (String) event.get("trace")));
+            }
         }
     }
 

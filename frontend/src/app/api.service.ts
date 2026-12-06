@@ -10,6 +10,8 @@ export interface Step {
   target: string | null;
   value: string | null;
   caption: string;
+  /** The step as a person reads it: click link "Orders" — a fill's value left out. */
+  shown: string;
   /** A check (expect_visible, expect_text): what makes the guide a test. */
   check: boolean;
 }
@@ -30,7 +32,7 @@ export interface ChatState {
   testSource: string;
 }
 
-export type Provider = 'none' | 'ollama' | 'openai-compatible' | 'claude';
+export type Provider = 'none' | 'embedded' | 'ollama' | 'openai-compatible' | 'claude';
 
 /** The language model chosen; never its API key, only whether one is set. */
 export interface ModelState {
@@ -41,6 +43,11 @@ export interface ModelState {
   remote: boolean;
   apiKeySet: boolean;
   ready: boolean;
+  /** Whether this JTests carries an integrated model (a "with model" distribution). */
+  embedded: boolean;
+  /** What the page offers when the user picks Ollama, or Claude. */
+  ollamaUrl: string;
+  claudeModel: string;
 }
 
 export interface ModelChoice {
@@ -112,6 +119,8 @@ export interface Run {
 export interface PageDom {
   url: string;
   frames: { url: string; html: string }[];
+  /** The documents as one text, each under a comment naming its address. */
+  text: string;
 }
 
 /**
@@ -256,7 +265,7 @@ export class ApiService {
   }
 
   /** The model's analysis of the page, seen as a screenshot or as its DOM. */
-  analyse(question: string, view: 'screenshot' | 'dom'): Observable<{ answer: string }> {
-    return this.http.post<{ answer: string }>('api/chat/page/analyse', { question, view });
+  analyse(question: string, view: 'screenshot' | 'dom'): Observable<{ question: string; answer: string }> {
+    return this.http.post<{ question: string; answer: string }>('api/chat/page/analyse', { question, view });
   }
 }
