@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>org.jtools</groupId>
+    <artifactId>jtests-parent</artifactId>
+    <version>${revision}</version>
+  </parent>
+  <artifactId>jtests-runner</artifactId>
+  <name>JTests runner</name>
+  <description>The saved tests compiled (javax.tools) and run in a JVM of their own on the JUnit Platform — Jupiter for the tests, the suite engine for the suites — their results reported line by line.</description>
+  <dependencies>
+    <dependency>
+      <groupId>org.jtools</groupId>
+      <artifactId>jtests-core</artifactId>
+    </dependency>
+    <!-- at compile scope, not the test scope jtools-parent gives junit-jupiter: the program carries them, to compile
+         and run the saved tests -->
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>compile</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.platform</groupId>
+      <artifactId>junit-platform-launcher</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.platform</groupId>
+      <artifactId>junit-platform-suite</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.microsoft.playwright</groupId>
+      <artifactId>playwright</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.jtools</groupId>
+      <artifactId>jtests-browser</artifactId>
+      <type>test-jar</type>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.jtools</groupId>
+      <artifactId>jtests-browser</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+</project>

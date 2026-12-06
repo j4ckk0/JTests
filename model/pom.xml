@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>org.jtools</groupId>
+    <artifactId>jtests-parent</artifactId>
+    <version>${revision}</version>
+  </parent>
+  <artifactId>jtests-model</artifactId>
+  <name>JTests model</name>
+  <description>The language models core asks: Ollama or any OpenAI-compatible server (the JDK's HttpClient), or Claude (Anthropic's Java SDK); text, and a screenshot for the models that read images.</description>
+  <dependencies>
+    <dependency>
+      <groupId>org.jtools</groupId>
+      <artifactId>jtests-core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.anthropic</groupId>
+      <artifactId>anthropic-java</artifactId>
+    </dependency>
+  </dependencies>
+</project>

@@ -1,0 +1,77 @@
+JTests
+Copyright 2026 jtools.org
+
+This product is licensed under the Apache License, Version 2.0. The full text is in LICENSE.
+
+This product depends on the third-party resources below, each under its own terms. Each was taken from the source
+named, at the version named; the licences were read from each artifact's own pom.xml.
+
+-------------------------------------------------------------------------------------------------------------------
+Bundled in the program's jar (app/target/jtests.jar) and its distributions
+-------------------------------------------------------------------------------------------------------------------
+
+JToolsFramework 1.7.1 (jtools-support, jtools-server, jtools-app, @jtools/web) — Maven Central, org.jtools.framework
+  Apache License 2.0 — https://github.com/j4ckk0/JToolsFramework
+
+Playwright for Java 1.65.2 (com.microsoft.playwright:playwright, :driver — the driver jar carries playwright-core,
+its JavaScript) — Maven Central — Apache License 2.0 — https://github.com/microsoft/playwright-java
+  Its driver-bundle (a Node.js for each platform) is excluded and not redistributed.
+
+Anthropic Java SDK 3.17.0 (com.anthropic:anthropic-java, -core, -client-okhttp) — Maven Central
+  Apache License 2.0 — https://github.com/anthropics/anthropic-sdk-java
+
+JUnit 5.12.2 — the saved tests' framework, to compile and run them (org.junit.jupiter: junit-jupiter, -api,
+-engine, -params; org.junit.platform 1.12.2: junit-platform-commons, -engine, -launcher, -suite, -suite-api,
+-suite-commons, -suite-engine) — Maven Central — Eclipse Public License 2.0 — https://junit.org/junit5/
+  Its source: https://github.com/junit-team/junit5 (its pom's <scm>), version 5.12.2. JUnit is carried unmodified; the EPL 2.0 covers
+  JUnit's files only. A distribution of JTests says where JUnit's source is (above) and keeps this notice.
+  The EPL 2.0: https://www.eclipse.org/legal/epl-2.0/
+
+Their dependencies, from Maven Central:
+  API Guardian 1.1.2 (org.apiguardian)                                 Apache License 2.0
+  Gson 2.15.0 (com.google.code.gson)                                   Apache License 2.0
+  Error Prone annotations 2.50.0 (com.google.errorprone)               Apache License 2.0
+  JSpecify 1.0.1 (org.jspecify)                                        Apache License 2.0
+  opentest4j 1.3.0 (org.opentest4j)                                    Apache License 2.0
+  Jackson 2.19.4 (core, annotations, databind, datatype-jdk8, datatype-jsr310, module-kotlin; com.fasterxml.jackson)
+                                                                       Apache License 2.0
+  ClassMate 1.7.0 (com.fasterxml)                                      Apache License 2.0
+  jsonschema-generator 4.38.0, -module-jackson, -module-swagger-2 (com.github.victools)
+                                                                       Apache License 2.0
+  OkHttp 4.12.0 (com.squareup.okhttp3), Okio 3.6.0 (com.squareup.okio) Apache License 2.0
+  OpenTelemetry API 1.62.0 (api, common, context; io.opentelemetry)   Apache License 2.0
+  Swagger annotations 2.2.50 (io.swagger.core.v3)                      Apache License 2.0
+  Kotlin standard library and reflect 1.9.0 (org.jetbrains.kotlin)     Apache License 2.0
+  JetBrains annotations 13.0 (org.jetbrains)                           Apache License 2.0
+  Standard Webhooks 1.2.0 (com.standardwebhooks)                       MIT License
+  SLF4J API 2.0.16 (org.slf4j)                                         MIT License
+
+The Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0. The MIT License: https://opensource.org/license/mit.
+A distribution of the program must carry these licences' texts, the NOTICE files of the Apache-licensed libraries
+and the EPL 2.0's (README.md, "Third-party resources", says what remains to be done for that).
+
+-------------------------------------------------------------------------------------------------------------------
+Downloaded into external/ on the developer's computer (scripts/linux/setup.sh), not redistributed
+-------------------------------------------------------------------------------------------------------------------
+
+Chromium and Chrome Headless Shell, of the revision Playwright 1.65.2 names, downloaded by Playwright's own installer
+from Microsoft's Playwright CDN — BSD-style licence of the Chromium project and its third-party components
+(https://chromium.googlesource.com/chromium/src/+/main/LICENSE).
+
+Node.js, JDK (Temurin), Maven: the devkit's externals, as JToolsFramework's README says.
+
+-------------------------------------------------------------------------------------------------------------------
+Services the user may choose to call (not bundled)
+-------------------------------------------------------------------------------------------------------------------
+
+Claude, through the Anthropic API — under Anthropic's terms and usage policy, with the user's own API key.
+Ollama, or any OpenAI-compatible server — the user's own installation.
+
+-------------------------------------------------------------------------------------------------------------------
+Trademarks
+-------------------------------------------------------------------------------------------------------------------
+
+Playwright, Microsoft Edge and Microsoft are trademarks of Microsoft Corporation. Claude and Anthropic are trademarks
+of Anthropic, PBC. Google Chrome and Chromium are trademarks of Google LLC. Ollama and OpenAI are trademarks of their
+respective owners. JTests is not affiliated with, nor endorsed by, any of them; it names them only to
+say what it works with.

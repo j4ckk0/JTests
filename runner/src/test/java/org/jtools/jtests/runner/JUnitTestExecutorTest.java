@@ -1,0 +1,116 @@
+package org.jtools.jtests.runner;
+
+/*-
+ * #%L
+ * JTests runner
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+import org.jtools.jtests.browser.FixtureApplication;
+import org.jtools.jtests.browser.PlaywrightInstallation;
+import org.jtools.jtests.core.port.TestExecutor;
+import org.jtools.jtests.core.script.PlaywrightTestWriter;
+import org.jtools.jtests.core.script.SuiteWriter;
+import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.StepAction;
+import org.jtools.jtests.core.step.Target;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * Tests as JTests writes them, compiled and run as JTests runs them — in a JVM of their own, headless — against the
+ * fixture application: one that passes, one whose check fails, the two as a suite.
+ */
+class JUnitTestExecutorTest {
+
+    private static final List<GuideStep> LOGIN = List.of(
+            new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#username"), GuideStep.USERNAME, ""),
+            new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#password"), GuideStep.PASSWORD, ""),
+            new GuideStep(StepAction.CLICK, Target.of(Target.Kind.CSS, "form button"), null, ""));
+
+    /** What a run told, in order. */
+    static final class Told implements TestExecutor.Listener {
+        final List<TestExecutor.TestResult> results = new CopyOnWriteArrayList<>();
+        final List<String> output = new CopyOnWriteArrayList<>();
+
+        @Override
+        public void testStarted(String testClass, String displayName) {}
+
+        @Override
+        public void testFinished(TestExecutor.TestResult result) { results.add(result); }
+
+        @Override
+        public void output(String line) { output.add(line); }
+    }
+
+    private static String orderTest(String className, String expected, FixtureApplication application) {
+        return PlaywrightTestWriter.write(new PlaywrightTestWriter.TestSource(className, "Order " + expected, application.url("/home"),
+                LOGIN, false, new GuideStep(StepAction.NAVIGATE, null, application.url("/orders").toString(), "Go to the orders"), List.of(
+                new GuideStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Product"), "Tea", "Name the product"),
+                new GuideStep(StepAction.CLICK, Target.role("button", "Save"), null, "Save"),
+                new GuideStep(StepAction.EXPECT_TEXT, Target.of(Target.Kind.CSS, "[role=status]"), "Order saved: " + expected, "Saved"))));
+    }
+
+    @Test
+    void runsTheTestsAndTheirSuiteInAJvmOfTheirOwn(@TempDir Path folder) throws Exception {
+        try (FixtureApplication application = new FixtureApplication()) {
+            Path sources = Files.createDirectories(folder.resolve("java"));
+            Files.writeString(sources.resolve("OrderTea.java"), orderTest("OrderTea", "Tea", application));
+            Files.writeString(sources.resolve("OrderCoffee.java"), orderTest("OrderCoffee", "Coffee", application));
+            Files.writeString(sources.resolve("Orders.java"), SuiteWriter.write("Orders", "The orders", List.of("OrderTea", "OrderCoffee")));
+
+            JUnitTestExecutor executor = new JUnitTestExecutor();
+            Path classes = folder.resolve("classes");
+            executor.compile(sources, List.of("Orders"), classes);
+            assertTrue(Files.exists(classes.resolve("OrderTea.class")), "a suite's tests are compiled with it");
+
+            Map<String, String> environment = new HashMap<>(PlaywrightInstallation.find().environment());
+            environment.put(PlaywrightTestWriter.USERNAME_VARIABLE, FixtureApplication.USERNAME);
+            environment.put(PlaywrightTestWriter.PASSWORD_VARIABLE, FixtureApplication.PASSWORD);
+            Told told = new Told();
+            boolean allPassed = executor.start(classes, List.of("Orders"), environment, told).await();
+
+            assertFalse(allPassed);
+            assertEquals(2, told.results.size(), told.results + "\n" + String.join("\n", told.output));
+            assertEquals(TestExecutor.Status.PASSED, told.results.get(0).status(), String.valueOf(told.results.get(0)));
+            assertEquals("OrderTea", told.results.get(0).testClass());
+            TestExecutor.TestResult coffee = told.results.get(1);
+            assertEquals(TestExecutor.Status.FAILED, coffee.status());
+            assertTrue(coffee.message().contains("Order saved: Coffee"), coffee.message());
+        }
+    }
+
+    @Test
+    void refusesWhatDoesNotCompileWithJavacsWords(@TempDir Path folder) throws Exception {
+        Files.writeString(folder.resolve("Broken.java"), "class Broken { void x() { y(); } }");
+        TestExecutor.CompilationException refused = assertThrows(TestExecutor.CompilationException.class,
+                () -> new JUnitTestExecutor().compile(folder, List.of("Broken"), folder.resolve("classes")));
+        assertTrue(refused.getMessage().startsWith("Broken.java:1: cannot find symbol"), refused.getMessage());
+    }
+}

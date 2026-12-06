@@ -1,0 +1,138 @@
+import { Component, inject, signal } from '@angular/core';
+import { ApiService, Site } from '../api.service';
+import { ViewCall, valueOf } from '../shared/view-call';
+import { WorkspaceService } from '../workspace.service';
+
+/** The sites under test: added, renamed, readdressed, removed; each one's login for this session; the one worked on. */
+@Component({
+  selector: 'app-sites',
+  template: `
+    <h1>Sites</h1>
+    <div class="stack">
+      <section class="panel">
+        <h2>{{ editing() ? 'Change ' + editing()!.name : 'Add a site' }}</h2>
+        <form class="grid" (submit)="$event.preventDefault(); save()">
+          <label class="field">Name <input [value]="name()" (input)="name.set(value($event))" placeholder="My shop" /></label>
+          <label class="field">
+            Address
+            <input type="url" [value]="url()" (input)="url.set(value($event))" placeholder="https://shop.example.com/login" />
+          </label>
+          <div class="row end">
+            <button type="submit" [disabled]="!!call.busy() || !name() || !url()">{{ editing() ? 'Save' : 'Add' }}</button>
+            @if (editing()) {
+              <button type="button" class="link" (click)="edit(undefined)">Cancel</button>
+            }
+          </div>
+        </form>
+      </section>
+
+      @if (call.error(); as error) {
+        <p class="error" role="alert">{{ error }}</p>
+      }
+
+      <section class="panel">
+        <table class="list">
+          <thead>
+            <tr><th>Site</th><th>Address</th><th>Login</th><th></th></tr>
+          </thead>
+          <tbody>
+            @for (site of workspace.sites(); track site.id) {
+              <tr>
+                <td>
+                  <strong>{{ site.name }}</strong>
+                  @if (site.id === workspace.selectedId()) {
+                    <span class="badge passed">worked on</span>
+                  }
+                </td>
+                <td class="muted">{{ site.url }}</td>
+                <td>
+                  @if (loginFor() === site.id) {
+                    <form class="row" (submit)="$event.preventDefault(); setLogin(site.id)">
+                      <input autocomplete="username" placeholder="login" [value]="username()" (input)="username.set(value($event))" />
+                      <input type="password" autocomplete="current-password" placeholder="password" [value]="password()" (input)="password.set(value($event))" />
+                      <button type="submit">Use</button>
+                      <button type="button" class="link" (click)="loginFor.set('')">Cancel</button>
+                    </form>
+                  } @else {
+                    <span class="badge" [class.passed]="site.loginSet">{{ site.loginSet ? 'set for this session' : 'none' }}</span>
+                    <button type="button" class="link" (click)="loginFor.set(site.id)">{{ site.loginSet ? 'change' : 'give it' }}</button>
+                    @if (site.loginSet) {
+                      <button type="button" class="link" (click)="forget(site.id)">forget</button>
+                    }
+                  }
+                </td>
+                <td class="row">
+                  <button type="button" class="secondary" (click)="workspace.select(site.id)" [disabled]="site.id === workspace.selectedId()">
+                    Work on it
+                  </button>
+                  <button type="button" class="secondary" (click)="edit(site)">Change</button>
+                  <button type="button" class="danger" (click)="remove(site)">Remove</button>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="4" class="muted">No site yet: add the first one above.</td></tr>
+            }
+          </tbody>
+        </table>
+        <p class="muted">
+          A login is kept in memory while JTests runs — never written, never sent to the model — and given to the tests
+          that log in. The tests are kept in {{ folder() }}.
+        </p>
+      </section>
+    </div>
+  `,
+  styles: `
+    .end {
+      align-self: end;
+    }
+  `,
+})
+export class Sites {
+  protected readonly workspace = inject(WorkspaceService);
+  private readonly api = inject(ApiService);
+  protected readonly call = new ViewCall();
+  protected readonly value = valueOf;
+  protected readonly editing = signal<Site | undefined>(undefined);
+  protected readonly name = signal('');
+  protected readonly url = signal('');
+  protected readonly loginFor = signal('');
+  protected readonly username = signal('');
+  protected readonly password = signal('');
+  protected readonly folder = signal('');
+
+  constructor() {
+    this.api.workspace().subscribe((workspace) => this.folder.set(workspace.folder));
+  }
+
+  protected edit(site: Site | undefined): void {
+    this.editing.set(site);
+    this.name.set(site?.name ?? '');
+    this.url.set(site?.url ?? '');
+  }
+
+  protected save(): void {
+    const first = this.workspace.sites().length === 0;
+    this.call.run('Saving…', this.api.saveSite(this.editing()?.id ?? '', this.name(), this.url()), (site) => {
+      this.workspace.updated(site);
+      if (first) this.workspace.select(site.id);
+      this.edit(undefined);
+    });
+  }
+
+  protected setLogin(site: string): void {
+    this.call.run('…', this.api.setLogin(site, this.username(), this.password()), (saved) => {
+      this.workspace.updated(saved);
+      this.password.set('');
+      this.loginFor.set('');
+    });
+  }
+
+  protected forget(site: string): void {
+    this.call.run('…', this.api.forgetLogin(site), (saved) => this.workspace.updated(saved));
+  }
+
+  protected remove(site: Site): void {
+    if (!confirm(`Remove ${site.name} from the sites?`)) return;
+    this.call.run('Removing…', this.api.deleteSite(site.id), () => this.workspace.refreshSites());
+  }
+}

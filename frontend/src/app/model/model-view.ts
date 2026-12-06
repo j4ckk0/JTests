@@ -1,0 +1,94 @@
+import { Component, inject, signal } from '@angular/core';
+import { ApiService, Provider } from '../api.service';
+import { ViewCall, valueOf } from '../shared/view-call';
+import { WorkspaceService } from '../workspace.service';
+
+/** The language model the chat asks: none, Ollama, a server, or Claude — whose use sends the pages to Anthropic. */
+@Component({
+  selector: 'app-model-view',
+  template: `
+    <h1>Language model</h1>
+    <section class="panel stack">
+      <div class="grid">
+        <label class="field">
+          Provider
+          <select [value]="provider()" (change)="pick($any(value($event)))">
+            <option value="none">None</option>
+            <option value="ollama">Ollama, on this computer</option>
+            <option value="openai-compatible">A server (OpenAI-compatible: vLLM, llama.cpp, LM Studio…)</option>
+            <option value="claude">Claude (Anthropic)</option>
+          </select>
+        </label>
+        @if (provider() === 'ollama' || provider() === 'openai-compatible') {
+          <label class="field">Address <input [value]="url()" (input)="url.set(value($event))" placeholder="http://127.0.0.1:11434" /></label>
+        }
+        @if (provider() !== 'none') {
+          <label class="field">Model <input [value]="model()" (input)="model.set(value($event))" placeholder="qwen2.5:7b" /></label>
+          <label class="field">
+            API key
+            {{ workspace.model()?.apiKeySet ? '(set; type another to replace it)' : provider() === 'claude' ? '(else ANTHROPIC_API_KEY)' : '(if the server asks one)' }}
+            <input type="password" autocomplete="off" [value]="apiKey()" (input)="apiKey.set(value($event))" />
+          </label>
+        }
+      </div>
+      @if (provider() === 'claude') {
+        <p class="notice">
+          With Claude, what JTests reads of the site — its pages' structure and DOM, the screenshots you analyse, your
+          requests — is sent to Anthropic. The site's login is never sent. The API key stays in memory, never on disk.
+        </p>
+      }
+      <p class="muted">
+        A model that reads images (llama3.2-vision, qwen2.5vl, Claude) can also analyse screenshots; any can guide and
+        analyse the DOM. A larger model guides better.
+      </p>
+      <div class="row">
+        <button type="button" (click)="save()" [disabled]="!!call.busy()">Use this model</button>
+        @if (saved()) {
+          <span class="badge passed">saved</span>
+        }
+      </div>
+      @if (call.error(); as error) {
+        <p class="error" role="alert">{{ error }}</p>
+      }
+    </section>
+  `,
+})
+export class ModelView {
+  protected readonly workspace = inject(WorkspaceService);
+  private readonly api = inject(ApiService);
+  protected readonly call = new ViewCall();
+  protected readonly value = valueOf;
+  protected readonly provider = signal<Provider>('none');
+  protected readonly url = signal('');
+  protected readonly model = signal('');
+  protected readonly apiKey = signal('');
+  protected readonly saved = signal(false);
+
+  constructor() {
+    this.api.model().subscribe((model) => {
+      this.provider.set(model.provider);
+      this.url.set(model.url);
+      this.model.set(model.model);
+    });
+  }
+
+  /** The defaults of a provider, offered when the user picks it: Ollama's address, Anthropic's current model. */
+  protected pick(provider: Provider): void {
+    this.provider.set(provider);
+    this.saved.set(false);
+    if (provider === 'ollama' && !this.url()) this.url.set('http://127.0.0.1:11434');
+    if (provider === 'claude' && !this.model()) this.model.set('claude-opus-5-5');
+  }
+
+  protected save(): void {
+    this.call.run(
+      'Saving…',
+      this.api.useModel({ provider: this.provider(), url: this.url(), model: this.model(), apiKey: this.apiKey() }),
+      (model) => {
+        this.workspace.model.set(model);
+        this.apiKey.set('');
+        this.saved.set(true);
+      },
+    );
+  }
+}

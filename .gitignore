@@ -1,0 +1,15 @@
+target/
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# The distributions (scripts/linux/package.sh, scripts\windows\package.bat), kept from one build to the next
+/releases/
+# The externals: JDK, Maven, Node.js, the jmods the distributions' runtimes are linked from (scripts/linux/setup.sh, README: Externals)
+/external
+# your mirror and its credentials (setup reads it on top of externals.conf)
+/externals.local.conf
+tmp/

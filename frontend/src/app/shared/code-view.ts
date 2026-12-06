@@ -1,0 +1,49 @@
+import { Component, computed, input } from '@angular/core';
+
+/** A Java source shown with its line numbers, with Copy and Download. */
+@Component({
+  selector: 'app-code-view',
+  template: `
+    <div class="row bar">
+      <span class="muted">{{ fileName() }} · {{ lines().length }} lines</span>
+      <span class="grow"></span>
+      <button type="button" class="secondary" (click)="copy()">Copy</button>
+      <button type="button" class="secondary" (click)="download()">Download</button>
+    </div>
+    <pre class="code"><code>@for (line of lines(); track $index) {<span class="number">{{ $index + 1 }}</span>{{ line }}
+}</code></pre>
+  `,
+  styles: `
+    .bar {
+      margin-bottom: 0.5rem;
+    }
+    .grow {
+      flex: 1;
+    }
+    .number {
+      display: inline-block;
+      width: 2.5rem;
+      margin-right: 0.75rem;
+      text-align: right;
+      color: var(--muted);
+      user-select: none;
+    }
+  `,
+})
+export class CodeView {
+  readonly source = input.required<string>();
+  readonly fileName = input.required<string>();
+  protected readonly lines = computed(() => this.source().replace(/\n$/, '').split('\n'));
+
+  protected copy(): void {
+    void navigator.clipboard?.writeText(this.source());
+  }
+
+  protected download(): void {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([this.source()], { type: 'text/x-java' }));
+    link.download = this.fileName();
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+}

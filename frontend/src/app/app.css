@@ -1,0 +1,89 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.body {
+  flex: 1;
+  display: flex;
+}
+
+nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  width: 12rem;
+  padding: 1rem 0.75rem;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
+
+nav a {
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+nav a:hover {
+  background: var(--hover);
+}
+
+nav a.active {
+  background: var(--accent);
+  color: #fff;
+}
+
+nav hr {
+  width: 100%;
+  border: none;
+  border-top: 1px solid var(--border);
+}
+
+main {
+  flex: 1;
+  min-width: 0;
+  padding: 1.5rem;
+}
+
+footer {
+  padding: 0.75rem 1.5rem;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.error {
+  color: var(--error);
+}
+
+.stopped {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+
+.stopped .big {
+  font-size: 1.5rem;
+  color: var(--text);
+}
+
+@media (max-width: 720px) {
+  .body {
+    flex-direction: column;
+  }
+  nav {
+    width: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+  nav hr {
+    display: none;
+  }
+}

@@ -1,0 +1,144 @@
+<div class="layout">
+  <section class="conversation-panel panel">
+    <div class="row head">
+      @if (connected()) {
+        <strong>{{ state()?.url }}</strong>
+        <span class="muted">{{ state()?.message }}</span>
+        <span class="grow"></span>
+        @if (state()?.connection === 'login-by-hand') {
+          <button type="button" (click)="confirmLoggedIn()" [disabled]="!!call.busy()">I am logged in</button>
+        }
+        @if (!onSelectedSite() && workspace.site()) {
+          <button type="button" class="secondary" (click)="connect()" [disabled]="!!call.busy()">Open {{ workspace.site()!.name }} instead</button>
+        }
+        <button type="button" class="secondary" (click)="disconnect()" [disabled]="!!call.busy()">Close the browser</button>
+      } @else if (workspace.site(); as site) {
+        <span>Open <strong>{{ site.name }}</strong> in a browser to start.</span>
+        @if (!site.loginSet) {
+          <span class="muted">No login given for it this session: JTests will not log in (set it in the bar above).</span>
+        }
+        <span class="grow"></span>
+        <button type="button" (click)="connect()" [disabled]="!!call.busy()">Open the site</button>
+      } @else {
+        <span>Add the site to test first, in <a routerLink="/sites">Sites</a>.</span>
+      }
+    </div>
+
+    <ol class="conversation" aria-live="polite">
+      @if (!state()?.request && !answers().length) {
+        <li class="hint muted">
+          Say what the test should do. The model proposes one step at a time, highlighted in the browser window; say
+          <em>Do it</em> or <em>Not this one</em>. It ends with checks — what makes it a test — and you save it.
+        </li>
+      }
+      @if (state(); as state) {
+        @if (state.request) {
+          <li class="user">{{ state.request }}</li>
+        }
+        @for (step of state.steps; track step.number) {
+          <li class="bot done" [class.check]="step.check">
+            <span class="number">{{ step.number }}</span>
+            @if (step.check) {
+              <span class="badge passed">check</span>
+            }
+            {{ step.caption }}
+            <code>{{ step.action }} {{ step.target }}{{ step.value && step.action !== 'fill' ? ' ' + step.value : '' }}</code>
+          </li>
+        }
+        @if (state.proposal; as next) {
+          <li class="bot proposal">
+            <span class="number">{{ next.number }}</span>
+            @if (next.check) {
+              <span class="badge passed">check</span>
+            }
+            {{ next.caption }}
+            <code>{{ next.action }} {{ next.target }}{{ next.value ? ' ' + next.value : '' }}</code>
+            <p class="muted">Highlighted in the browser window.</p>
+            <div class="row">
+              <button type="button" (click)="perform()" [disabled]="!!call.busy()">Do it</button>
+              <input placeholder="why not (optional)" [value]="rejectReason()" (input)="rejectReason.set(value($event))" />
+              <button type="button" class="secondary" (click)="reject()" [disabled]="!!call.busy()">Not this one</button>
+            </div>
+          </li>
+        }
+        @if (state.finished; as finished) {
+          <li class="bot finished">{{ finished }}</li>
+        }
+      }
+      @for (answer of answers(); track $index) {
+        <li class="user">{{ answer.question }} <span class="muted">({{ answer.view === 'screenshot' ? 'screenshot' : 'DOM' }})</span></li>
+        <li class="bot answer">{{ answer.answer }}</li>
+      }
+      @if (call.busy(); as doing) {
+        <li class="busy" role="status">{{ doing }}</li>
+      }
+      @if (call.error(); as error) {
+        <li class="error" role="alert">{{ error }}</li>
+      }
+    </ol>
+
+    @if (state()?.request && loggedIn()) {
+      <div class="row tools">
+        @if (!state()?.proposal && !state()?.finished) {
+          <button type="button" (click)="nextStep()" [disabled]="!!call.busy()">Next step</button>
+        }
+        <label class="inline"><input type="checkbox" [checked]="auto()" (change)="auto.set($any($event.target).checked)" /> do the steps without asking</label>
+        @if (state()?.steps?.length) {
+          <button type="button" class="secondary" (click)="replay()" [disabled]="!!call.busy()">Replay</button>
+        }
+      </div>
+    }
+
+    @if (state()?.steps?.length) {
+      <form class="save row" (submit)="$event.preventDefault(); save()">
+        <label class="field grow">
+          Save as the test
+          <input [value]="testName()" (input)="testName.set(value($event))" aria-label="Test name" />
+        </label>
+        <span class="muted">
+          {{ state()!.steps.length }} step{{ state()!.steps.length === 1 ? '' : 's' }},
+          @if (state()!.checks) {
+            {{ state()!.checks }} check{{ state()!.checks === 1 ? '' : 's' }}
+          } @else {
+            <span class="error">no check yet: it would only fail on an element it does not find</span>
+          }
+        </span>
+        <button type="submit" [disabled]="!!call.busy() || !testName()">Save as test</button>
+      </form>
+    }
+
+    <form class="composer" (submit)="$event.preventDefault(); send()">
+      <div class="modes" role="radiogroup" aria-label="What the message is">
+        <label class="inline"><input type="radio" name="mode" [checked]="mode() === 'test'" (change)="mode.set('test')" /> write a test</label>
+        <label class="inline"><input type="radio" name="mode" [checked]="mode() === 'screenshot'" (change)="mode.set('screenshot')" /> ask about the page (screenshot)</label>
+        <label class="inline"><input type="radio" name="mode" [checked]="mode() === 'dom'" (change)="mode.set('dom')" /> ask about the page (DOM)</label>
+      </div>
+      <div class="row">
+        <textarea rows="2" class="grow" [placeholder]="placeholder()" [value]="message()" (input)="message.set(value($event))"
+          (keydown.control.enter)="send()" aria-label="Message"></textarea>
+        <button type="submit" [disabled]="!!call.busy() || !loggedIn() || !workspace.model()?.ready || (mode() === 'test' && !message().trim())">Send</button>
+      </div>
+      @if (!workspace.model()?.ready) {
+        <p class="muted">Choose a <a routerLink="/model">language model</a> first.</p>
+      }
+    </form>
+  </section>
+
+  <aside class="stack">
+    @if (state()?.testSource; as source) {
+      <section class="panel">
+        <h2>The test so far</h2>
+        <app-code-view [source]="source" [fileName]="(testName() || 'Test') + '.java'" />
+      </section>
+    }
+    @if (connected()) {
+      <section class="panel">
+        <div class="row"><h2>The page's DOM</h2><span class="grow"></span><button type="button" class="secondary" (click)="readDom()" [disabled]="!!call.busy()">Read it</button></div>
+        <p class="muted">Read through the browser JTests drives: nothing is installed in the site nor in the browser.</p>
+        @if (dom(); as dom) {
+          <app-code-view [source]="domText(dom)" fileName="page.html" />
+        }
+      </section>
+    }
+  </aside>
+</div>

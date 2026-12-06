@@ -1,0 +1,198 @@
+package org.jtools.jtests.browser;
+
+/*-
+ * #%L
+ * JTests browser
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Pattern;
+
+import com.microsoft.playwright.Locator;
+import com.microsoft.playwright.Page;
+import com.microsoft.playwright.PlaywrightException;
+import com.microsoft.playwright.options.AriaRole;
+
+import org.jtools.jtests.core.Credentials;
+import org.jtools.jtests.core.port.GuidedBrowser.Login;
+import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.StepAction;
+import org.jtools.jtests.core.step.Target;
+
+/**
+ * Logs in on a page by its login form, the way most applications draw one: a password field, the login field before
+ * it — on the same page, or on a first page of its own — and the button that sends them. Each field and button is
+ * recorded as a step with a selector of its own (its id, else its name), for the script to log in the same way. A
+ * form it cannot find or leave — single sign-on, a second factor, a captcha — is left to the user, in the window.
+ */
+final class LoginFormFiller {
+
+    private static final String PASSWORD_FIELD = "input[type=password]:visible";
+    /**
+     * A field that says it is a login, wherever it is: enough to type the username in when no password field is shown
+     * yet (a two-step login). A search box or a newsletter's email field is not one.
+     */
+    private static final List<String> EXPLICIT_LOGIN_FIELDS = List.of("input[autocomplete=username]:visible",
+            "input[name*=user i]:visible", "input[id*=user i]:visible", "input[name*=login i]:visible", "input[id*=login i]:visible");
+    /** In the password's form only, the likelier first: the field before the password, whatever it is called. */
+    private static final List<String> LOGIN_FIELDS_BESIDE_PASSWORD = List.of("input[autocomplete=username]:visible",
+            "input[type=email]:visible", "input[name*=user i]:visible", "input[id*=user i]:visible", "input[name*=login i]:visible",
+            "input[name*=mail i]:visible", "input[type=text]:visible", "input:not([type]):visible");
+    private static final List<String> SUBMIT_IN_FORM = List.of("button[type=submit]:visible", "input[type=submit]:visible", "button:not([type]):visible");
+    private static final Pattern SUBMIT_NAME = Pattern.compile(
+            "log ?in|sign ?in|connexion|se connecter|s'identifier|continue|continuer|next|suivant|submit|valider|ok", Pattern.CASE_INSENSITIVE);
+    /** The selector of an element of its own: #id, else tag[name="…"], else nothing (the generic selector is kept). */
+    private static final String OWN_SELECTOR = """
+            el => el.id ? '#' + CSS.escape(el.id)
+                : el.name ? el.tagName.toLowerCase() + '[name="' + el.name.replace(/["\\\\]/g, '\\\\$&') + '"]' : null
+            """;
+    private static final double FIELD_WAIT_MS = 8_000, LEAVE_WAIT_MS = 10_000;
+    /** How long a login form drawn by the page's scripts after it loaded is waited for, before the page is taken as having none. */
+    private static final double FORM_WAIT_MS = 5_000;
+    private static final long GONE_FOR_MS = 1_500;
+    private static final double POLL_MS = 250;
+
+    private final Page page;
+    private final Credentials credentials;
+    private final List<GuideStep> steps = new ArrayList<>();
+
+    private LoginFormFiller(Page page, Credentials credentials) {
+        this.page = page;
+        this.credentials = credentials;
+    }
+
+    /** Logs in on the page as it is now: no login form, nothing to do — the application is open, or the user was logged in already. */
+    static Login logIn(Page page, Credentials credentials) {
+        return new LoginFormFiller(page, credentials).logIn();
+    }
+
+    private Login logIn() {
+        Locator password = page.locator(PASSWORD_FIELD);
+        try {
+            page.locator(PASSWORD_FIELD + ", " + String.join(", ", EXPLICIT_LOGIN_FIELDS)).first()
+                    .waitFor(new Locator.WaitForOptions().setTimeout(FORM_WAIT_MS));
+        } catch (PlaywrightException none) {
+            return new Login(true, List.of(), "No login form on the page: it is open as it is.");
+        }
+        Locator username = password.count() > 0 ? usernameBeside(password.first()) : explicitLoginField();
+        if (password.count() == 0) {
+            if (username == null) return new Login(true, List.of(), "No login form on the page: it is open as it is.");
+            // a login field alone: the password comes on the next page (a two-step login)
+            fill(username, GuideStep.USERNAME, "Type your username.");
+            submit(username);
+            try {
+                password.first().waitFor(new Locator.WaitForOptions().setTimeout(FIELD_WAIT_MS));
+            } catch (PlaywrightException none) {
+                return byHand("No password field came after the login.");
+            }
+        } else if (username != null) {
+            fill(username, GuideStep.USERNAME, "Type your username.");
+        }
+        Locator passwordField = password.first();
+        fill(passwordField, GuideStep.PASSWORD, "Type your password.");
+        submit(passwordField);
+        if (!leftTheLoginForm()) return byHand("The login form is still shown: check the credentials.");
+        page.waitForLoadState();
+        return new Login(true, List.copyOf(steps), "Logged in.");
+    }
+
+    /**
+     * Whether the login form has gone for good: its password field absent for {@value #GONE_FOR_MS} ms in a row. A page
+     * whose scripts draw the form after it loads shows none for a moment — after a refused login too.
+     */
+    private boolean leftTheLoginForm() {
+        long deadline = System.currentTimeMillis() + (long) LEAVE_WAIT_MS;
+        long goneSince = -1;
+        while (System.currentTimeMillis() < deadline) {
+            try {
+                page.waitForLoadState();
+                boolean gone = page.locator(PASSWORD_FIELD).count() == 0;
+                long now = System.currentTimeMillis();
+                if (!gone) goneSince = -1;
+                else if (goneSince < 0) goneSince = now;
+                else if (now - goneSince >= GONE_FOR_MS) return true;
+            } catch (PlaywrightException navigating) {
+                goneSince = -1;   // the page changed while it was read: read the next one
+            }
+            page.waitForTimeout(POLL_MS);
+        }
+        return false;
+    }
+
+    private Login byHand(String why) {
+        return new Login(false, List.copyOf(steps), why + " Log in by hand in the browser window, then say you are logged in.");
+    }
+
+    private Locator explicitLoginField() {
+        for (String selector : EXPLICIT_LOGIN_FIELDS) {
+            Locator field = page.locator(selector);
+            if (field.count() > 0) return field.first();
+        }
+        return null;
+    }
+
+    /** The login field of the password's form; without a form, an explicit login field of the page. */
+    private Locator usernameBeside(Locator passwordField) {
+        Locator form = passwordField.locator("xpath=ancestor::form");
+        if (form.count() == 0) return explicitLoginField();
+        for (String selector : LOGIN_FIELDS_BESIDE_PASSWORD) {
+            Locator field = form.first().locator(selector);
+            if (field.count() > 0) return field.first();
+        }
+        return null;
+    }
+
+    private void fill(Locator field, String placeholder, String caption) {
+        field.fill(credentials.fillIn(placeholder));
+        steps.add(new GuideStep(StepAction.FILL, ownTarget(field), placeholder, caption));
+    }
+
+    /** Sends the form the field belongs to: its submit button, else a button named like one, else Enter in the field. */
+    private void submit(Locator field) {
+        Locator button = submitButton(field);
+        if (button != null) {
+            steps.add(new GuideStep(StepAction.CLICK, ownTarget(button), null, "Send the login form."));
+            button.click();
+        } else {
+            steps.add(new GuideStep(StepAction.PRESS, ownTarget(field), "Enter", "Send the login form."));
+            field.press("Enter");
+        }
+    }
+
+    private Locator submitButton(Locator field) {
+        Locator form = field.locator("xpath=ancestor::form");
+        if (form.count() > 0) {
+            for (String selector : SUBMIT_IN_FORM) {
+                Locator button = form.first().locator(selector);
+                if (button.count() > 0) return button.first();
+            }
+        }
+        Locator named = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName(SUBMIT_NAME));
+        return named.count() > 0 ? named.first() : null;
+    }
+
+    private static Target ownTarget(Locator element) {
+        Object own = element.evaluate(OWN_SELECTOR);
+        if (own instanceof String selector && element.page().locator(selector).count() == 1) {
+            return Target.of(Target.Kind.CSS, selector);
+        }
+        String type = String.valueOf(element.evaluate("el => el.tagName.toLowerCase() + (el.type ? '[type=' + el.type + ']' : '')"));
+        return Target.of(Target.Kind.CSS, type + ":visible");
+    }
+}

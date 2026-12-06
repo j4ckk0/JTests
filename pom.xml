@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <!-- The build conventions — Java 25, the page built by npm, the program's jar, the distributions — come from
+       JToolsFramework's jtools-parent (from Maven Central, or ~/.m2 after scripts/install-locally.sh in a clone);
+       this pom says what is this project's own: its modules and the jtools.app.* properties of its program. -->
+  <parent>
+    <groupId>org.jtools.framework</groupId>
+    <artifactId>jtools-parent</artifactId>
+    <version>1.7.1</version>
+    <relativePath/>
+  </parent>
+
+  <groupId>org.jtools</groupId>
+  <artifactId>jtests-parent</artifactId>
+  <version>${revision}</version>
+  <packaging>pom</packaging>
+
+  <name>JTests</name>
+  <description>JTests: a Java server holding the whole business, an Angular page in the browser as its view only. The server stops once its last page is closed.</description>
+
+  <licenses>
+    <license>
+      <name>Apache License Version 2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
+
+  <!-- The modules, each depending only on those above it (doc/ARCHITECTURE.md):
+         core       the business: pure Java, no HTTP — the guide, its steps, the script, the ports below
+         browser    the browser core drives: Playwright for Java, on a thread of its own
+         model      the language models core asks: Ollama or an OpenAI-compatible server, or Claude
+         runner     the saved tests compiled and run: JUnit 5, in a JVM of their own
+         api        the HTTP API over core: what the page may ask, as JSON
+         frontend   the Angular page, a view only, as a jar of static/ resources
+         app        the program: the launcher, its jar embedding everything, the distributions
+       The version is said once, here (a CI-friendly ${revision}): the modules' <parent> refer to it. -->
+  <modules>
+    <module>core</module>
+    <module>browser</module>
+    <module>model</module>
+    <module>runner</module>
+    <module>api</module>
+    <module>frontend</module>
+    <module>app</module>
+  </modules>
+
+  <properties>
+    <revision>0.1.0</revision>
+    <!-- the program (jtools-parent says what each is for) -->
+    <jtools.app.id>jtests</jtools.app.id>
+    <jtools.app.name>JTests</jtools.app.name>
+    <jtools.app.mainClass>org.jtools.jtests.app.Launcher</jtools.app.mainClass>
+    <jtools.app.port>8096</jtools.app.port>
+    <jtools.app.windowsVersion>0.1.0.0</jtools.app.windowsVersion>
+    <!-- the modules no class names, which jdeps cannot see: jtools-parent's two, the zip file system Playwright
+         unpacks its driver from the jar with, sun.misc.Unsafe that gson, Kotlin and Okio reach by reflection, and
+         the compiler the saved tests are compiled with (javax.tools) -->
+    <jtools.dist.modules.extra>jdk.charsets,jdk.crypto.ec,jdk.zipfs,jdk.unsupported,jdk.compiler</jtools.dist.modules.extra>
+    <!-- the third-party libraries (NOTICE): Playwright's version is also externals.conf's PLAYWRIGHT_DRIVER -->
+    <playwright.version>1.65.2</playwright.version>
+    <anthropic.version>3.17.0</anthropic.version>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.jtools</groupId>
+        <artifactId>jtests-core</artifactId>
+        <version>${revision}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.jtools</groupId>
+        <artifactId>jtests-browser</artifactId>
+        <version>${revision}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.jtools</groupId>
+        <artifactId>jtests-model</artifactId>
+        <version>${revision}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.jtools</groupId>
+        <artifactId>jtests-runner</artifactId>
+        <version>${revision}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.jtools</groupId>
+        <artifactId>jtests-browser</artifactId>
+        <version>${revision}</version>
+        <type>test-jar</type>
+        <scope>test</scope>
+      </dependency>
+      <dependency>
+        <groupId>org.jtools</groupId>
+        <artifactId>jtests-api</artifactId>
+        <version>${revision}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.jtools</groupId>
+        <artifactId>jtests-frontend</artifactId>
+        <version>${revision}</version>
+      </dependency>
+      <!-- the driver-bundle (a Node.js for every platform, 230 MB) stays out: the program runs the driver with the
+           Node.js scripts/linux/setup.sh deploys (PlaywrightInstallation) -->
+      <dependency>
+        <groupId>com.microsoft.playwright</groupId>
+        <artifactId>playwright</artifactId>
+        <version>${playwright.version}</version>
+        <exclusions>
+          <exclusion>
+            <groupId>com.microsoft.playwright</groupId>
+            <artifactId>driver-bundle</artifactId>
+          </exclusion>
+        </exclusions>
+      </dependency>
+      <!-- JUnit for the saved tests, at the version jtools-parent's own tests use (junit.version) -->
+      <dependency>
+        <groupId>org.junit</groupId>
+        <artifactId>junit-bom</artifactId>
+        <version>${junit.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>com.anthropic</groupId>
+        <artifactId>anthropic-java</artifactId>
+        <version>${anthropic.version}</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <build>
+    <plugins>
+      <!-- the Apache License 2.0's header on every Java source, written as the sources are built -->
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>license-maven-plugin</artifactId>
+        <version>2.4.0</version>
+        <configuration>
+          <verbose>false</verbose>
+          <licenseName>apache_v2</licenseName>
+          <organizationName>jtools.org</organizationName>
+          <inceptionYear>2026</inceptionYear>
+          <canUpdateCopyright>true</canUpdateCopyright>
+        </configuration>
+        <executions>
+          <execution>
+            <id>add-license-headers</id>
+            <phase>process-sources</phase>
+            <goals>
+              <goal>update-file-header</goal>
+            </goals>
+            <configuration>
+              <includes>
+                <include>**/*.java</include>
+              </includes>
+              <roots>
+                <root>src/main/java</root>
+                <root>src/test</root>
+              </roots>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

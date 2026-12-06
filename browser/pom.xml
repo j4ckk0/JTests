@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>org.jtools</groupId>
+    <artifactId>jtests-parent</artifactId>
+    <version>${revision}</version>
+  </parent>
+  <artifactId>jtests-browser</artifactId>
+  <name>JTests browser</name>
+  <description>The browser a guide runs in: core's GuidedBrowser on Playwright for Java, every call made on the one thread that owns it; the driver run with the project's Node.js and Chromium (external/playwright).</description>
+  <dependencies>
+    <dependency>
+      <groupId>org.jtools</groupId>
+      <artifactId>jtests-core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.microsoft.playwright</groupId>
+      <artifactId>playwright</artifactId>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <!-- the fixture application, for the runner's tests too -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <executions>
+          <execution>
+            <goals>
+              <goal>test-jar</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

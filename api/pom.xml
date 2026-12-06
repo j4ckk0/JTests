@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>org.jtools</groupId>
+    <artifactId>jtests-parent</artifactId>
+    <version>${revision}</version>
+  </parent>
+  <artifactId>jtests-api</artifactId>
+  <name>JTests API</name>
+  <description>The HTTP API over core: what the page may ask of JTests, as JSON endpoints on JToolsFramework's WebServer. A translation only — the business stays in core.</description>
+  <dependencies>
+    <dependency>
+      <groupId>org.jtools</groupId>
+      <artifactId>jtests-core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.jtools.framework</groupId>
+      <artifactId>jtools-server</artifactId>
+    </dependency>
+  </dependencies>
+</project>

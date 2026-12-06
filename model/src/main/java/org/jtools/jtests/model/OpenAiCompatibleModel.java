@@ -1,0 +1,141 @@
+package org.jtools.jtests.model;
+
+/*-
+ * #%L
+ * JTests model
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import java.io.IOException;
+import java.net.ConnectException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
+import java.time.Duration;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+
+import org.jtools.framework.support.Json;
+import org.jtools.jtests.core.port.LanguageModel;
+import org.jtools.jtests.core.port.ModelRequest;
+
+/**
+ * A model served by Ollama on this computer, or by any server speaking the OpenAI-compatible chat completions route
+ * ({@code /v1/chat/completions}: vLLM, llama.cpp, LM Studio…). A screenshot goes as an image of the user's message,
+ * which a model that reads images (llava, llama3.2-vision, qwen2.5vl…) answers and another refuses. Neither the
+ * question nor the answer is logged: they hold the application's pages.
+ */
+public final class OpenAiCompatibleModel implements LanguageModel {
+
+    /** How long an answer is waited for: a local model on a laptop can take a minute over a long page. */
+    static final Duration TIMEOUT = Duration.ofSeconds(180);
+    private static final String CHAT_ROUTE = "/v1/chat/completions";
+
+    private final String name;
+    private final URI chatUrl;
+    private final String model;
+    private final String apiKey;
+    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+
+    /** {@code name} says what the server is, for the user's messages: Ollama, or the server. */
+    public OpenAiCompatibleModel(String name, String url, String model, String apiKey) {
+        this.name = name;
+        this.chatUrl = URI.create(base(url) + CHAT_ROUTE);
+        this.model = model;
+        this.apiKey = apiKey;
+    }
+
+    @Override
+    public String answer(ModelRequest request) throws ModelException {
+        Object userContent = request.hasScreenshot()
+                ? List.of(Map.of("type", "text", "text", request.question()),
+                        Map.of("type", "image_url", "image_url", Map.of("url",
+                                "data:image/png;base64," + Base64.getEncoder().encodeToString(request.screenshotPng()))))
+                : request.question();
+        Map<String, Object> body = Json.obj();
+        body.put("model", model);
+        body.put("stream", false);
+        body.put("messages", List.of(Map.of("role", "system", "content", request.system()), Map.of("role", "user", "content", userContent)));
+        HttpRequest.Builder post = HttpRequest.newBuilder(chatUrl).timeout(TIMEOUT)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(Json.write(body)));
+        if (!apiKey.isEmpty()) post.header("Authorization", "Bearer " + apiKey);
+        HttpResponse<String> response;
+        try {
+            response = http.send(post.build(), HttpResponse.BodyHandlers.ofString());
+        } catch (HttpTimeoutException slow) {
+            throw new ModelException(name + " gave no answer within " + TIMEOUT.toSeconds() + " s: a smaller model answers faster.");
+        } catch (ConnectException refused) {
+            throw new ModelException(name + " does not answer at " + chatUrl.resolve("/") + (name.equals("Ollama")
+                    ? ": is Ollama started (ollama serve)?" : ": is the server started, and is this its address?"));
+        } catch (IOException failed) {
+            throw new ModelException(name + " could not be reached at " + chatUrl.resolve("/") + ": " + failed.getMessage(), failed);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new ModelException("Interrupted while " + name + " was answering.");
+        }
+        return contentOf(response, request.hasScreenshot());
+    }
+
+    @Override
+    public String describe() { return name + " " + model + " at " + chatUrl.resolve("/"); }
+
+    private String contentOf(HttpResponse<String> response, boolean withScreenshot) throws ModelException {
+        Object json;
+        try {
+            json = Json.parse(response.body());
+        } catch (RuntimeException notJson) {
+            json = null;
+        }
+        if (response.statusCode() == 404) {
+            throw new ModelException(name + " has no model \"" + model + "\"" + (name.equals("Ollama") ? ": ollama pull " + model + "." : "."));
+        }
+        if (withScreenshot && response.statusCode() == 400 && response.body().toLowerCase(java.util.Locale.ROOT).matches("(?s).*(multimodal|image|vision).*")) {
+            throw new ModelException(model + " does not read images: choose a model that does (llama3.2-vision, qwen2.5vl…), or analyse the DOM instead.");
+        }
+        if (response.statusCode() != 200) {
+            throw new ModelException(name + " refused the question (HTTP " + response.statusCode() + "): " + errorOf(json));
+        }
+        if (json instanceof Map<?, ?> answer && answer.get("choices") instanceof List<?> choices && !choices.isEmpty()
+                && choices.getFirst() instanceof Map<?, ?> choice && choice.get("message") instanceof Map<?, ?> message
+                && message.get("content") instanceof String content) {
+            return content;
+        }
+        throw new ModelException(name + " answered something that is not a chat completion.");
+    }
+
+    private static String errorOf(Object json) {
+        if (json instanceof Map<?, ?> map) {
+            Object error = map.get("error");
+            if (error instanceof Map<?, ?> detail && detail.get("message") != null) return String.valueOf(detail.get("message"));
+            if (error != null) return String.valueOf(error);
+        }
+        return "no reason given";
+    }
+
+    /** The server's root, whatever route the user typed after it: {@code http://host:11434/v1/} is {@code http://host:11434}. */
+    static String base(String url) {
+        String base = url.strip();
+        while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+        if (base.endsWith(CHAT_ROUTE)) base = base.substring(0, base.length() - CHAT_ROUTE.length());
+        if (base.endsWith("/v1")) base = base.substring(0, base.length() - "/v1".length());
+        return base;
+    }
+}

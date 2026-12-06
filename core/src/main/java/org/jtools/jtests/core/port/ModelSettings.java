@@ -1,0 +1,80 @@
+package org.jtools.jtests.core.port;
+
+/*-
+ * #%L
+ * JTests core
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * Which language model JTests asks, as the user set it: none until they choose; a local one (Ollama, or any
+ * OpenAI-compatible server) by its address and model; or Claude, whose use sends the page's structure and screenshots
+ * to Anthropic. The API key is kept in memory only, never with the rest ({@link ModelSettingsStore}).
+ */
+public record ModelSettings(Provider provider, String url, String model, String apiKey) {
+
+    /** Where the model runs. */
+    public enum Provider {
+        NONE, OLLAMA, OPENAI_COMPATIBLE, CLAUDE;
+
+        /** The name in the JSON of the API: {@code none}, {@code ollama}, {@code openai-compatible}, {@code claude}. */
+        public String jsonName() { return name().toLowerCase(Locale.ROOT).replace('_', '-'); }
+
+        public static Optional<Provider> fromJsonName(String name) {
+            for (Provider provider : values()) if (provider.jsonName().equals(name)) return Optional.of(provider);
+            return Optional.empty();
+        }
+
+        /** Whether what this provider is sent leaves the user's computer for a service on the internet. */
+        public boolean isRemote() { return this == CLAUDE; }
+    }
+
+    /** Ollama's address on this computer, its own default. */
+    public static final String OLLAMA_URL = "http://127.0.0.1:11434";
+    /** The Claude model asked when the user names none: Anthropic's current default. */
+    public static final String CLAUDE_MODEL = "claude-opus-5-5";
+
+    public ModelSettings {
+        Objects.requireNonNull(provider, "provider");
+        url = Objects.requireNonNullElse(url, "").strip();
+        model = Objects.requireNonNullElse(model, "").strip();
+        apiKey = Objects.requireNonNullElse(apiKey, "").strip();
+    }
+
+    public static ModelSettings none() { return new ModelSettings(Provider.NONE, "", "", ""); }
+
+    /** Whether a model can be asked with these: a provider, its model, its address for a local one. */
+    public boolean isComplete() {
+        return switch (provider) {
+            case NONE -> false;
+            case OLLAMA, OPENAI_COMPATIBLE -> !url.isEmpty() && !model.isEmpty();
+            case CLAUDE -> !model.isEmpty();
+        };
+    }
+
+    /** The same settings with another API key: the one the page typed, or the one kept in memory. */
+    public ModelSettings withApiKey(String key) { return new ModelSettings(provider, url, model, key); }
+
+    @Override
+    public String toString() {
+        return "ModelSettings[" + provider.jsonName() + ", " + url + ", " + model + (apiKey.isEmpty() ? "" : ", key set") + "]";
+    }
+}

@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>org.jtools</groupId>
+    <artifactId>jtests-parent</artifactId>
+    <version>${revision}</version>
+  </parent>
+  <artifactId>jtests</artifactId>
+  <name>JTests</name>
+  <description>The program: its launcher, its one jar embedding every module and the page, and with -Pdist the distributions (jtools-parent).</description>
+
+  <properties>
+    <!-- this module builds the program: its one jar, and with -Pdist the distributions (jtools-parent) -->
+    <jtools.app.skip>false</jtools.app.skip>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>org.jtools</groupId>
+      <artifactId>jtests-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.jtools</groupId>
+      <artifactId>jtests-browser</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.jtools</groupId>
+      <artifactId>jtests-model</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.jtools</groupId>
+      <artifactId>jtests-runner</artifactId>
+    </dependency>
+    <!-- at compile scope, which wins over the test scope jtools-parent gives it: the program's jar carries JUnit, to
+         compile and run the saved tests -->
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>compile</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.jtools</groupId>
+      <artifactId>jtests-frontend</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.jtools.framework</groupId>
+      <artifactId>jtools-app</artifactId>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <finalName>${jtools.app.id}</finalName>
+    <plugins>
+      <!-- the libraries' service files merged, not the last one kept: JUnit's Jupiter and suite engines register in
+           the same META-INF/services file, and a run finds only the engines it lists -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-shade-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>jtools-embed</id>
+            <configuration>
+              <transformers combine.children="append">
+                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
+              </transformers>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

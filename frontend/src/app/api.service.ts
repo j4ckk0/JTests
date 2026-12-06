@@ -1,0 +1,262 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
+
+/** One step of a guide, as the server checked it. */
+export interface Step {
+  number: number;
+  action: string;
+  /** The element, as a person reads it: button "Save"; null for navigate. */
+  target: string | null;
+  value: string | null;
+  caption: string;
+  /** A check (expect_visible, expect_text): what makes the guide a test. */
+  check: boolean;
+}
+
+/** The chat (GET api/chat, and the answer of every chat action). */
+export interface ChatState {
+  site: string;
+  connection: 'disconnected' | 'logged-in' | 'login-by-hand';
+  url: string;
+  message: string;
+  request: string;
+  steps: Step[];
+  proposal: Step | null;
+  finished: string | null;
+  /** The class name the test would be saved under. */
+  testName: string;
+  checks: number;
+  testSource: string;
+}
+
+export type Provider = 'none' | 'ollama' | 'openai-compatible' | 'claude';
+
+/** The language model chosen; never its API key, only whether one is set. */
+export interface ModelState {
+  provider: Provider;
+  url: string;
+  model: string;
+  /** Whether what it is asked leaves this computer. */
+  remote: boolean;
+  apiKeySet: boolean;
+  ready: boolean;
+}
+
+export interface ModelChoice {
+  provider: Provider;
+  url: string;
+  model: string;
+  /** Empty: the key set before for the same provider and address is kept. */
+  apiKey: string;
+}
+
+/** A site under test; whether its login was given this session, never the login. */
+export interface Site {
+  id: string;
+  name: string;
+  url: string;
+  loginSet: boolean;
+}
+
+export interface SavedTest {
+  name: string;
+  request: string;
+  created: string;
+  /** How many checks it has; -1 for a test written by hand. */
+  checks: number;
+  byHand: boolean;
+  /** passed, failed, skipped… or empty if never run. */
+  lastStatus: string;
+  lastRunAt: string;
+}
+
+export interface TestSuite {
+  name: string;
+  title: string;
+  tests: string[];
+}
+
+export interface TestResult {
+  testClass: string;
+  displayName: string;
+  status: string;
+  durationMs: number;
+  message: string | null;
+  trace: string | null;
+}
+
+export type RunStatus = 'running' | 'passed' | 'failed' | 'cancelled' | 'skipped' | 'error';
+
+export interface Run {
+  id: string;
+  site: string;
+  title: string;
+  classes: string[];
+  status: RunStatus;
+  startedAt: string;
+  endedAt: string;
+  /** The test under way. */
+  running: string;
+  /** Why the run could not run. */
+  error: string;
+  passed: number;
+  failed: number;
+  skipped: number;
+  /** In a run's detail only. */
+  results?: TestResult[];
+  output?: string[];
+}
+
+/** The page's DOM as the guided browser holds it: the main document, then each frame's. */
+export interface PageDom {
+  url: string;
+  frames: { url: string; html: string }[];
+}
+
+/**
+ * The page's only door to the server's business: one method per endpoint of the API (JTestsApi, GuideApi and
+ * WorkbenchApi on the server); the endpoints every program has — api/about, api/settings, api/quit — are
+ * @jtools/web's ProgramApiService. The page decides nothing — it shows what these answer and sends what the user
+ * asks. The paths are relative to the page's base href, so the page works under any prefix the server is given.
+ */
+@Injectable({ providedIn: 'root' })
+export class ApiService {
+  private readonly http = inject(HttpClient);
+
+  // the language model
+
+  model(): Observable<ModelState> {
+    return this.http.get<ModelState>('api/model');
+  }
+
+  useModel(choice: ModelChoice): Observable<ModelState> {
+    return this.http.post<ModelState>('api/model', choice);
+  }
+
+  // the sites and their logins
+
+  workspace(): Observable<{ folder: string }> {
+    return this.http.get<{ folder: string }>('api/workspace');
+  }
+
+  sites(): Observable<Site[]> {
+    return this.http.get<Site[]>('api/sites');
+  }
+
+  /** Adds a site (id empty) or changes one. */
+  saveSite(id: string, name: string, url: string): Observable<Site> {
+    return this.http.post<Site>('api/sites/save', { id, name, url });
+  }
+
+  deleteSite(site: string): Observable<unknown> {
+    return this.http.post('api/sites/delete', { site });
+  }
+
+  /** The site's login for this session: kept in the server's memory, never written, never answered. */
+  setLogin(site: string, username: string, password: string): Observable<Site> {
+    return this.http.post<Site>('api/sites/login', { site, username, password });
+  }
+
+  forgetLogin(site: string): Observable<Site> {
+    return this.http.post<Site>('api/sites/logout', { site });
+  }
+
+  // the tests and suites
+
+  tests(site: string): Observable<SavedTest[]> {
+    return this.http.get<SavedTest[]>('api/tests', { params: { site } });
+  }
+
+  /** A test's or a suite's Java source. */
+  source(site: string, name: string): Observable<{ name: string; source: string }> {
+    return this.http.get<{ name: string; source: string }>('api/tests/source', { params: { site, name } });
+  }
+
+  deleteTest(site: string, name: string): Observable<unknown> {
+    return this.http.post('api/tests/delete', { site, name });
+  }
+
+  suites(site: string): Observable<TestSuite[]> {
+    return this.http.get<TestSuite[]>('api/suites', { params: { site } });
+  }
+
+  saveSuite(site: string, name: string, title: string, tests: string[]): Observable<TestSuite> {
+    return this.http.post<TestSuite>('api/suites/save', { site, name, title, tests });
+  }
+
+  deleteSuite(site: string, name: string): Observable<unknown> {
+    return this.http.post('api/suites/delete', { site, name });
+  }
+
+  // the runs
+
+  runs(site: string): Observable<Run[]> {
+    return this.http.get<Run[]>('api/runs', { params: { site } });
+  }
+
+  run(site: string, id: string): Observable<Run> {
+    return this.http.get<Run>('api/runs/one', { params: { site, id } });
+  }
+
+  /** Runs tests, or a suite; watch: the browser shown, slowed down. */
+  startRun(site: string, tests: string[], suite: string, watch: boolean): Observable<Run> {
+    return this.http.post<Run>('api/runs/start', { site, tests, suite, watch });
+  }
+
+  cancelRun(id: string): Observable<unknown> {
+    return this.http.post('api/runs/cancel', { id });
+  }
+
+  // the chat
+
+  chat(): Observable<ChatState> {
+    return this.http.get<ChatState>('api/chat');
+  }
+
+  connect(site: string): Observable<ChatState> {
+    return this.http.post<ChatState>('api/chat/connect', { site });
+  }
+
+  confirmLoggedIn(): Observable<ChatState> {
+    return this.http.post<ChatState>('api/chat/connect/confirm', {});
+  }
+
+  disconnect(): Observable<ChatState> {
+    return this.http.post<ChatState>('api/chat/disconnect', {});
+  }
+
+  startGuide(request: string): Observable<ChatState> {
+    return this.http.post<ChatState>('api/chat/guide', { request });
+  }
+
+  nextStep(): Observable<ChatState> {
+    return this.http.post<ChatState>('api/chat/next', {});
+  }
+
+  performStep(): Observable<ChatState> {
+    return this.http.post<ChatState>('api/chat/perform', {});
+  }
+
+  rejectStep(reason: string): Observable<ChatState> {
+    return this.http.post<ChatState>('api/chat/reject', { reason });
+  }
+
+  replay(pauseMs: number): Observable<ChatState> {
+    return this.http.post<ChatState>('api/chat/replay', { pauseMs });
+  }
+
+  /** Saves the chat's guide as a test of its site. */
+  saveTest(name: string): Observable<SavedTest> {
+    return this.http.post<SavedTest>('api/chat/save', { name });
+  }
+
+  dom(): Observable<PageDom> {
+    return this.http.get<PageDom>('api/chat/page/dom');
+  }
+
+  /** The model's analysis of the page, seen as a screenshot or as its DOM. */
+  analyse(question: string, view: 'screenshot' | 'dom'): Observable<{ answer: string }> {
+    return this.http.post<{ answer: string }>('api/chat/page/analyse', { question, view });
+  }
+}

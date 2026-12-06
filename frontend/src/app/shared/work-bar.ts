@@ -1,0 +1,129 @@
+import { Component, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { ApiService } from '../api.service';
+import { WorkspaceService } from '../workspace.service';
+import { ViewCall, valueOf } from './view-call';
+
+/**
+ * The bar above every view: the site worked on, its login for this session — given from here, in memory on the
+ * server only —, and the language model.
+ */
+@Component({
+  selector: 'app-work-bar',
+  imports: [RouterLink],
+  template: `
+    <label class="inline">
+      Site
+      <select (change)="workspace.select(value($event))" aria-label="Site under test">
+        @for (site of workspace.sites(); track site.id) {
+          <option [value]="site.id" [selected]="site.id === workspace.selectedId()">{{ site.name }}</option>
+        } @empty {
+          <option value="">No site yet</option>
+        }
+      </select>
+    </label>
+    @if (workspace.site(); as site) {
+      <span class="muted url">{{ site.url }}</span>
+      <button type="button" class="chip" [class.set]="site.loginSet" (click)="loginOpen.set(!loginOpen())">
+        {{ site.loginSet ? 'Login set for this session' : 'No login' }}
+      </button>
+    } @else {
+      <a routerLink="/sites">Add the site to test</a>
+    }
+    <span class="grow"></span>
+    <a routerLink="/model" class="chip" [class.set]="workspace.model()?.ready">
+      {{ workspace.model()?.ready ? 'Model: ' + workspace.model()?.model : 'No language model' }}
+    </a>
+    @if (loginOpen() && workspace.site(); as site) {
+      <form class="login panel" (submit)="$event.preventDefault(); saveLogin(site.id)">
+        <strong>Login of {{ site.name }}</strong>
+        <label class="field">Login <input autocomplete="username" [value]="username()" (input)="username.set(value($event))" /></label>
+        <label class="field">
+          Password
+          <input type="password" autocomplete="current-password" [value]="password()" (input)="password.set(value($event))" />
+        </label>
+        <p class="muted">Kept in memory while JTests runs: never written, never sent to the model.</p>
+        <div class="row">
+          <button type="submit" [disabled]="!!call.busy()">Use for this session</button>
+          @if (site.loginSet) {
+            <button type="button" class="secondary" (click)="forget(site.id)">Forget it</button>
+          }
+          <button type="button" class="link" (click)="loginOpen.set(false)">Close</button>
+        </div>
+        @if (call.error(); as error) {
+          <p class="error">{{ error }}</p>
+        }
+      </form>
+    }
+  `,
+  styles: `
+    :host {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      padding: 0.5rem 1.5rem;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .grow {
+      flex: 1;
+    }
+    .url {
+      max-width: 22rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .chip {
+      padding: 0.2rem 0.7rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--error-fill);
+      color: var(--error-text);
+      font-size: 0.85rem;
+      text-decoration: none;
+    }
+    .chip.set {
+      background: var(--ok-fill);
+      color: var(--ok-text);
+    }
+    .login {
+      position: absolute;
+      top: 100%;
+      left: 1.5rem;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      width: 20rem;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+    }
+  `,
+})
+export class WorkBar {
+  protected readonly workspace = inject(WorkspaceService);
+  private readonly api = inject(ApiService);
+  protected readonly call = new ViewCall();
+  protected readonly loginOpen = signal(false);
+  protected readonly username = signal('');
+  protected readonly password = signal('');
+  protected readonly value = valueOf;
+
+  protected saveLogin(site: string): void {
+    this.call.run('…', this.api.setLogin(site, this.username(), this.password()), (saved) => {
+      this.workspace.updated(saved);
+      this.password.set('');
+      this.loginOpen.set(false);
+    });
+  }
+
+  protected forget(site: string): void {
+    this.call.run('…', this.api.forgetLogin(site), (saved) => {
+      this.workspace.updated(saved);
+      this.username.set('');
+      this.loginOpen.set(false);
+    });
+  }
+}

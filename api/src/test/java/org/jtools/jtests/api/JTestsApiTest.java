@@ -1,0 +1,131 @@
+package org.jtools.jtests.api;
+
+/*-
+ * #%L
+ * JTests API
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
+import org.jtools.framework.server.WebServer;
+import org.jtools.framework.support.Json;
+import org.jtools.jtests.core.JTests;
+import org.jtools.jtests.core.port.GuidedBrowser.BrowserException;
+import org.jtools.jtests.core.port.ModelSettingsStore;
+import org.jtools.jtests.core.port.TestExecutor;
+import org.jtools.jtests.core.workbench.Workbench;
+import org.jtools.jtests.core.workbench.Workspace;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** The API's contract — the JSON, the refusals, what never goes out — with no browser, no model and no run. */
+class JTestsApiTest {
+
+    /** An executor that compiles everything and runs nothing: the API's tests do not run tests. */
+    static final class NoExecutor implements TestExecutor {
+        @Override
+        public void compile(Path sources, List<String> classNames, Path classes) {}
+
+        @Override
+        public Execution start(Path classes, List<String> classNames, Map<String, String> environment, Listener listener) throws CompilationException {
+            throw new CompilationException("no runs in this test");
+        }
+    }
+
+    private final HttpClient http = HttpClient.newHttpClient();
+    private WebServer server;
+
+    @BeforeEach
+    void start(@TempDir Path workspace) throws Exception {
+        JTests application = new JTests(() -> { throw new BrowserException("no browser in this test"); },
+                settings -> { throw new AssertionError("no model is asked"); }, ModelSettingsStore.inMemory(),
+                new Workbench(new Workspace(workspace), new NoExecutor(), Map::of));
+        server = JTestsApi.endpoints(new WebServer(), application).start("127.0.0.1", 0);
+    }
+
+    @AfterEach
+    void stop() {
+        server.close();
+    }
+
+    private HttpResponse<String> send(String path, String jsonBody) throws Exception {
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(server.url() + path.substring(1)));
+        if (jsonBody != null) request.POST(HttpRequest.BodyPublishers.ofString(jsonBody)).header("Content-Type", "application/json");
+        return http.send(request.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private Object json(String path, String jsonBody) throws Exception {
+        HttpResponse<String> response = send(path, jsonBody);
+        assertEquals(200, response.statusCode(), response.body());
+        return Json.parse(response.body());
+    }
+
+    @Test
+    void answersTheChatDisconnectedAndNoModel() throws Exception {
+        assertEquals("disconnected", ((Map<?, ?>) json(GuideApi.STATE, null)).get("connection"));
+        assertEquals("none", ((Map<?, ?>) json(JTestsApi.MODEL, null)).get("provider"));
+    }
+
+    @Test
+    void keepsTheApiKeyToItself() throws Exception {
+        HttpResponse<String> chosen = send(JTestsApi.MODEL, "{\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"apiKey\":\"sk-ant-secret\"}");
+        assertEquals(200, chosen.statusCode());
+        assertFalse(chosen.body().contains("sk-ant-secret"));
+        Map<?, ?> model = (Map<?, ?>) Json.parse(chosen.body());
+        assertEquals(true, model.get("apiKeySet"));
+        assertEquals(true, model.get("remote"));
+    }
+
+    @Test
+    void keepsASitesLoginForTheSessionWithoutEverAnsweringIt() throws Exception {
+        Map<?, ?> site = (Map<?, ?>) json(WorkbenchApi.SITE_SAVE, "{\"name\":\"My Shop\",\"url\":\"https://shop.example/login\"}");
+        assertEquals("my-shop", site.get("id"));
+        assertEquals(false, site.get("loginSet"));
+        HttpResponse<String> login = send(WorkbenchApi.LOGIN, "{\"site\":\"my-shop\",\"username\":\"bob\",\"password\":\"pw-bob-1\"}");
+        assertTrue(login.body().contains("\"loginSet\":true"), login.body());
+        assertFalse(login.body().contains("pw-bob-1") || login.body().contains("bob\""));
+        List<?> sites = (List<?>) json(WorkbenchApi.SITES, null);
+        assertEquals(1, sites.size());
+        assertFalse(send(WorkbenchApi.SITES, null).body().contains("pw-bob-1"));
+        assertEquals(List.of(), json(WorkbenchApi.TESTS + "?site=my-shop", null));
+    }
+
+    @Test
+    void refusesWhatCannotBeDoneNowWithAReason() throws Exception {
+        HttpResponse<String> next = send(GuideApi.NEXT, "{}");
+        assertEquals(409, next.statusCode());
+        assertTrue(((Map<?, ?>) Json.parse(next.body())).get("error").toString().contains("Connect"));
+        assertEquals(409, send(GuideApi.CONNECT, "{\"site\":\"nowhere\"}").statusCode());
+        assertEquals(409, send(WorkbenchApi.SITE_SAVE, "{\"name\":\"x\",\"url\":\"file:///etc/passwd\"}").statusCode());
+        assertEquals(409, send(WorkbenchApi.TESTS + "?site=..%2Fetc", null).statusCode());
+        assertEquals(400, send(JTestsApi.MODEL, "{\"provider\":\"gpt\"}").statusCode());
+        assertEquals(400, send(WorkbenchApi.SUITE_SAVE, "{\"site\":\"x\",\"tests\":\"OrderTea\"}").statusCode());
+    }
+}

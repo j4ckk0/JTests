@@ -1,0 +1,79 @@
+package org.jtools.jtests.core.step;
+
+/*-
+ * #%L
+ * JTests core
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import java.util.Locale;
+
+/**
+ * What one step of a guide does in the page: the closed set a language model may choose from. Anything else it
+ * answers is refused ({@link StepParser}), so that a model — or a page steering it — can never make the browser do
+ * more than these.
+ */
+public enum StepAction {
+    CLICK(true, false),
+    FILL(true, true),
+    SELECT(true, true),
+    /** Ticks a checkbox or a radio button: Playwright's check(), "tick" for the model, which reads "check" as "verify". */
+    CHECK(true, false),
+    UNCHECK(true, false),
+    PRESS(true, true),
+    HOVER(true, false),
+    /** Opens a URL of the application's own origin: the value is that URL. */
+    NAVIGATE(false, true),
+    /** A check: the element is visible. What makes a guide a test — each is verified live before it is recorded. */
+    EXPECT_VISIBLE(true, false),
+    /** A check: the element contains the value's text. */
+    EXPECT_TEXT(true, true);
+
+    private final boolean needsTarget;
+    private final boolean needsValue;
+
+    StepAction(boolean needsTarget, boolean needsValue) {
+        this.needsTarget = needsTarget;
+        this.needsValue = needsValue;
+    }
+
+    /** Whether the step acts on an element of the page, named by a {@link Target}. */
+    public boolean needsTarget() { return needsTarget; }
+
+    /** Whether the step carries a value: the text filled, the option selected, the key pressed, the URL opened. */
+    public boolean needsValue() { return needsValue; }
+
+    /** Whether the step checks the page rather than acts on it. */
+    public boolean isCheck() { return this == EXPECT_VISIBLE || this == EXPECT_TEXT; }
+
+    /** The name in the JSON a model answers and the page shows: {@code click}, {@code fill}, {@code expect_text}… */
+    public String jsonName() {
+        return switch (this) {
+            case CHECK -> "tick";
+            case UNCHECK -> "untick";
+            default -> name().toLowerCase(Locale.ROOT);
+        };
+    }
+
+    /** The action a JSON name names, or empty. */
+    public static java.util.Optional<StepAction> fromJsonName(String name) {
+        for (StepAction action : values()) {
+            if (action.jsonName().equals(name)) return java.util.Optional.of(action);
+        }
+        return java.util.Optional.empty();
+    }
+}

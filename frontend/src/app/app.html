@@ -1,0 +1,39 @@
+@if (stopped()) {
+  <main class="stopped">
+    <p class="big">JTests stopped</p>
+    <p>The server has been shut down; you can close this window.</p>
+  </main>
+} @else {
+  <header>
+    <jtools-menu-bar [name]="about()?.name ?? 'JTests'" (stopped)="stopped.set(true)">
+      <p about>JTests writes Playwright tests by chatting with a language model in a browser it drives, then runs them.</p>
+    </jtools-menu-bar>
+    <app-work-bar />
+  </header>
+
+  <div class="body">
+    <nav aria-label="Views">
+      <a routerLink="/chat" routerLinkActive="active">Chat</a>
+      <a routerLink="/tests" routerLinkActive="active">Tests</a>
+      <a routerLink="/suites" routerLinkActive="active">Suites</a>
+      <a routerLink="/runs" routerLinkActive="active">Runs</a>
+      <hr />
+      <a routerLink="/sites" routerLinkActive="active">Sites</a>
+      <a routerLink="/model" routerLinkActive="active">Language model</a>
+    </nav>
+    <main>
+      @if (error(); as error) {
+        <p class="error">
+          {{ error }} Start the program again (scripts/linux/run.sh, or scripts\windows\run.bat), then reload this page.
+        </p>
+      }
+      <router-outlet />
+    </main>
+  </div>
+
+  <footer>
+    @if (about(); as about) {
+      <span>{{ about.name }} {{ about.version }}</span>
+    }
+  </footer>
+}

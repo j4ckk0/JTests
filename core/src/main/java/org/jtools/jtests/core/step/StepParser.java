@@ -1,0 +1,140 @@
+package org.jtools.jtests.core.step;
+
+/*-
+ * #%L
+ * JTests core
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import java.net.URI;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+import org.jtools.framework.support.Json;
+
+/**
+ * Reads a language model's answer as the next step of a guide, and refuses anything outside the closed set
+ * {@link StepAction} and {@link Target} describe: the model's words are data, never code, and the page it read may
+ * have tried to steer it. Each refusal says why in words meant for the model, which is asked again with them.
+ */
+public final class StepParser {
+
+    /** The ARIA roles Playwright's {@code getByRole} knows (its {@code AriaRole}): a role outside them finds nothing. */
+    public static final Set<String> ARIA_ROLES = Set.of("alert", "alertdialog", "application", "article", "banner",
+            "blockquote", "button", "caption", "cell", "checkbox", "code", "columnheader", "combobox", "complementary",
+            "contentinfo", "definition", "deletion", "dialog", "directory", "document", "emphasis", "feed", "figure",
+            "form", "generic", "grid", "gridcell", "group", "heading", "img", "insertion", "link", "list", "listbox",
+            "listitem", "log", "main", "marquee", "math", "meter", "menu", "menubar", "menuitem", "menuitemcheckbox",
+            "menuitemradio", "navigation", "none", "note", "option", "paragraph", "presentation", "progressbar", "radio",
+            "radiogroup", "region", "row", "rowgroup", "rowheader", "scrollbar", "search", "searchbox", "separator",
+            "slider", "spinbutton", "status", "strong", "subscript", "superscript", "switch", "tab", "table", "tablist",
+            "tabpanel", "term", "textbox", "time", "timer", "toolbar", "tooltip", "tree", "treegrid", "treeitem");
+
+    /** A key as Playwright's {@code press} names it: {@code Enter}, {@code Control+A}, {@code ArrowDown}. */
+    private static final Pattern KEY = Pattern.compile("[A-Za-z0-9]+(\\+[A-Za-z0-9]+)*");
+    private static final int MAX_CAPTION = 300, MAX_TEXT = 500, MAX_VALUE = 2000;
+    private static final String DONE = "done";
+
+    private StepParser() {}
+
+    /**
+     * The next step a model's answer names: the JSON object in it (code fences and words around it ignored), checked
+     * field by field. A {@code navigate} must stay on the application's origin.
+     */
+    public static NextStep parse(String answer, URI applicationOrigin) throws InvalidStepException {
+        Map<?, ?> json = jsonObjectIn(answer);
+        String actionName = string(json, "action", 40);
+        if (actionName == null) throw new InvalidStepException("The answer has no \"action\".");
+        if (DONE.equals(actionName)) {
+            String summary = string(json, "summary", MAX_CAPTION);
+            if (summary == null) summary = string(json, "caption", MAX_CAPTION);
+            return new NextStep.Finished(summary == null ? "" : summary);
+        }
+        StepAction action = StepAction.fromJsonName(actionName).orElseThrow(() -> new InvalidStepException(
+                "\"" + actionName + "\" is not an action: use one of click, fill, select, tick, untick, press, hover, navigate, "
+                        + "expect_visible, expect_text, done."));
+        String caption = string(json, "caption", MAX_CAPTION);
+        if (caption == null || caption.isBlank()) throw new InvalidStepException("The step has no \"caption\" for the user.");
+        Target target = action.needsTarget() ? target(json.get("target")) : null;
+        String value = action.needsValue() ? string(json, "value", MAX_VALUE) : null;
+        if (action.needsValue() && (value == null || value.isEmpty())) {
+            throw new InvalidStepException("A \"" + action.jsonName() + "\" step needs a \"value\".");
+        }
+        if (action == StepAction.PRESS && !KEY.matcher(value).matches()) {
+            throw new InvalidStepException("\"" + value + "\" is not a key: name one as Playwright does, Enter or Control+A.");
+        }
+        if (action == StepAction.NAVIGATE) value = sameOriginUrl(value, applicationOrigin);
+        return new NextStep.Proposed(new GuideStep(action, target, value, caption.strip()));
+    }
+
+    /** The origin of a URL — scheme, host and port — which every page of a guide must share. */
+    public static URI originOf(URI url) {
+        return URI.create(url.getScheme() + "://" + url.getRawAuthority());
+    }
+
+    private static Map<?, ?> jsonObjectIn(String answer) throws InvalidStepException {
+        if (answer == null) throw new InvalidStepException("The answer is empty.");
+        int start = answer.indexOf('{'), end = answer.lastIndexOf('}');
+        if (start < 0 || end < start) throw new InvalidStepException("The answer holds no JSON object.");
+        try {
+            if (Json.parse(answer.substring(start, end + 1)) instanceof Map<?, ?> map) return map;
+        } catch (RuntimeException malformed) {
+            throw new InvalidStepException("The JSON object is malformed: " + malformed.getMessage());
+        }
+        throw new InvalidStepException("The answer holds no JSON object.");
+    }
+
+    private static Target target(Object json) throws InvalidStepException {
+        if (!(json instanceof Map<?, ?> target)) throw new InvalidStepException("The step needs a \"target\" object.");
+        String by = string(target, "by", 20);
+        String text = string(target, "name", MAX_TEXT);
+        if (text == null) text = string(target, "text", MAX_TEXT);
+        if (text == null || text.isEmpty()) throw new InvalidStepException("The target needs a \"name\" or a \"text\".");
+        for (Target.Kind kind : Target.Kind.values()) {
+            if (!kind.jsonName().equals(by)) continue;
+            if (kind != Target.Kind.ROLE) return Target.of(kind, text);
+            String role = string(target, "role", 40);
+            if (role == null || !ARIA_ROLES.contains(role)) {
+                throw new InvalidStepException("\"" + role + "\" is not an ARIA role Playwright knows.");
+            }
+            return Target.role(role, text);
+        }
+        throw new InvalidStepException("\"by\" is one of role, label, text, placeholder, testId, css; not \"" + by + "\".");
+    }
+
+    private static String sameOriginUrl(String value, URI applicationOrigin) throws InvalidStepException {
+        URI url;
+        try {
+            url = applicationOrigin.resolve(value.strip());
+        } catch (IllegalArgumentException malformed) {
+            throw new InvalidStepException("\"" + value + "\" is not a URL.");
+        }
+        if (url.getScheme() == null || url.getRawAuthority() == null || !originOf(url).equals(applicationOrigin)) {
+            throw new InvalidStepException("The guide stays on " + applicationOrigin + ": " + value + " is elsewhere.");
+        }
+        return url.toString();
+    }
+
+    private static String string(Map<?, ?> json, String key, int maxLength) throws InvalidStepException {
+        Object value = json.get(key);
+        if (value == null) return null;
+        if (!(value instanceof String text)) throw new InvalidStepException("\"" + key + "\" must be a string.");
+        if (text.length() > maxLength) throw new InvalidStepException("\"" + key + "\" is longer than " + maxLength + " characters.");
+        return text;
+    }
+}

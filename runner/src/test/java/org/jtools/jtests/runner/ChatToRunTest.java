@@ -1,0 +1,157 @@
+package org.jtools.jtests.runner;
+
+/*-
+ * #%L
+ * JTests runner
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.Map;
+
+import org.jtools.jtests.browser.FixtureApplication;
+import org.jtools.jtests.browser.PlaywrightBrowser;
+import org.jtools.jtests.browser.PlaywrightInstallation;
+import org.jtools.jtests.core.JTests;
+import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.guide.GuideSession;
+import org.jtools.jtests.core.port.LanguageModel;
+import org.jtools.jtests.core.port.ModelRequest;
+import org.jtools.jtests.core.port.ModelSettings;
+import org.jtools.jtests.core.port.ModelSettingsStore;
+import org.jtools.jtests.core.script.PlaywrightTestWriter;
+import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.StepAction;
+import org.jtools.jtests.core.step.Target;
+import org.jtools.jtests.core.workbench.SavedTest;
+import org.jtools.jtests.core.workbench.Site;
+import org.jtools.jtests.core.workbench.TestRun;
+import org.jtools.jtests.core.workbench.Workbench;
+import org.jtools.jtests.core.workbench.Workspace;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * From the chat to a run, as the page drives it: the site opened with its login, a guide whose checks are verified
+ * live — a wrong one refused and not recorded —, the guide saved as a test, the test run with its assertion. And the
+ * runs that must not read "passed": a site without a login, a class without a test.
+ */
+class ChatToRunTest {
+
+    /** A model that answers what the test scripted, in order. */
+    static final class ScriptedModel implements LanguageModel {
+        final Deque<String> answers = new ArrayDeque<>();
+
+        @Override
+        public String answer(ModelRequest request) {
+            return answers.isEmpty() ? "{\"action\":\"done\",\"summary\":\"nothing more\"}" : answers.removeFirst();
+        }
+
+        @Override
+        public String describe() { return "scripted"; }
+    }
+
+    private static Map<String, String> environment() {
+        try {
+            return PlaywrightInstallation.find().environment();
+        } catch (Exception missing) {
+            throw new IllegalStateException(missing);
+        }
+    }
+
+    private static Map<String, Object> awaitEnd(Workbench workbench, String siteId, TestRun run) throws InterruptedException {
+        for (int i = 0; i < 600 && run.status() == TestRun.Status.RUNNING; i++) Thread.sleep(100);
+        Thread.sleep(300);
+        return workbench.run(siteId, run.id());
+    }
+
+    @Test
+    void savesTheChatsGuideWithItsChecksAndRunsIt(@TempDir Path folder) throws Exception {
+        ScriptedModel model = new ScriptedModel();
+        try (FixtureApplication application = new FixtureApplication()) {
+            Workbench workbench = new Workbench(new Workspace(folder), new JUnitTestExecutor(), ChatToRunTest::environment);
+            JTests jtests = new JTests(PlaywrightBrowser.launcher(PlaywrightInstallation.find(), true), settings -> model,
+                    ModelSettingsStore.inMemory(), workbench);
+            try {
+                jtests.useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "scripted", ""));
+                Site site = workbench.saveSite("", "Fixture", application.url("/home").toString());
+                workbench.setLogin(site.id(), FixtureApplication.USERNAME, FixtureApplication.PASSWORD);
+                assertEquals(GuideSession.Connection.LOGGED_IN, jtests.connect(site.id()).connection());
+
+                GuideSession guide = jtests.guide();
+                guide.startGuide("Order tea");
+                model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"Open the orders\"}");
+                guide.proposeNext();
+                guide.performProposal();
+                model.answers.add("{\"action\":\"fill\",\"target\":{\"by\":\"label\",\"text\":\"Product\"},\"value\":\"Tea\",\"caption\":\"Name it\"}");
+                guide.proposeNext();
+                guide.performProposal();
+                model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"role\",\"role\":\"button\",\"name\":\"Save\"},\"caption\":\"Save it\"}");
+                guide.proposeNext();
+                guide.performProposal();
+
+                model.answers.add("{\"action\":\"expect_text\",\"target\":{\"by\":\"css\",\"text\":\"[role=status]\"},\"value\":\"Order saved: Coffee\",\"caption\":\"Saved?\"}");
+                assertTrue(guide.proposeNext().proposal().action().isCheck());
+                JTestsException wrong = assertThrows(JTestsException.class, guide::performProposal, "a check that does not hold");
+                assertTrue(wrong.getMessage().contains("Coffee"), wrong.getMessage());
+                assertEquals(3, guide.state().steps().size(), "the wrong check is not recorded");
+                guide.rejectProposal("it does not hold: " + wrong.getMessage());
+
+                model.answers.add("{\"action\":\"expect_text\",\"target\":{\"by\":\"css\",\"text\":\"[role=status]\"},\"value\":\"Order saved: Tea\",\"caption\":\"It is saved\"}");
+                guide.proposeNext();
+                GuideSession.State checked = guide.performProposal();
+                assertEquals(1, checked.checks());
+
+                SavedTest saved = jtests.saveGuide("OrderTea");
+                assertEquals(1, saved.checks());
+                assertTrue(workbench.source(site.id(), "OrderTea").contains("containsText(\"Order saved: Tea\")"));
+                Map<String, Object> run = awaitEnd(workbench, site.id(), workbench.startRun(site.id(), List.of("OrderTea"), null, false));
+                assertEquals("passed", run.get("status"), String.valueOf(run));
+            } finally {
+                jtests.close();
+            }
+        }
+    }
+
+    @Test
+    void runsASitesTestsWithoutALoginWhenTheyNeedNone(@TempDir Path folder) throws Exception {
+        try (FixtureApplication application = new FixtureApplication()) {
+            Workbench workbench = new Workbench(new Workspace(folder), new JUnitTestExecutor(), ChatToRunTest::environment);
+            Site site = workbench.saveSite("", "Public", application.url("/home").toString());
+            workbench.saveTest(site.id(), new PlaywrightTestWriter.TestSource("SignInIsOffered", "The sign-in is offered",
+                    application.url("/home"), List.of(), false, null,
+                    List.of(new GuideStep(StepAction.EXPECT_VISIBLE, Target.role("heading", "Sign in"), null, "A sign-in"))));
+            assertTrue(!PlaywrightTestWriter.readsLogin(workbench.source(site.id(), "SignInIsOffered")));
+            Map<String, Object> run = awaitEnd(workbench, site.id(), workbench.startRun(site.id(), List.of("SignInIsOffered"), null, false));
+            assertEquals("passed", run.get("status"), String.valueOf(run));
+
+            Files.writeString(folder.resolve("sites/public/java/NotATest.java"), "class NotATest { }\n");
+            Map<String, Object> nothing = awaitEnd(workbench, site.id(), workbench.startRun(site.id(), List.of("NotATest"), null, false));
+            assertEquals("error", nothing.get("status"), "a run where no test ran is not a pass");
+            assertNotNull(nothing.get("error"));
+        }
+    }
+}

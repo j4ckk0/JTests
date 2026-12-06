@@ -1,0 +1,130 @@
+package org.jtools.jtests.browser;
+
+/*-
+ * #%L
+ * JTests browser
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+
+/**
+ * A small web application to guide through in the tests: a login form, a home page that greets the user by name and
+ * has a search box, an orders page with a form — so that a guide logs in, crosses pages, fills and saves. The login
+ * form and the orders form are drawn by a script after the page has loaded, as a single-page application draws them.
+ * On port 0, this computer only.
+ */
+public final class FixtureApplication implements AutoCloseable {
+
+    public static final String USERNAME = "alice.tester", PASSWORD = "s3cret-Pa55";
+    private static final String SESSION = "session=ok";
+
+    private final HttpServer server;
+
+    public FixtureApplication() throws IOException {
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", this::answer);
+        server.start();
+    }
+
+    public URI url(String path) { return URI.create("http://127.0.0.1:" + server.getAddress().getPort() + path); }
+
+    @Override
+    public void close() { server.stop(0); }
+
+    private void answer(HttpExchange exchange) throws IOException {
+        String path = exchange.getRequestURI().getPath();
+        boolean loggedIn = SESSION.equals(exchange.getRequestHeaders().getFirst("Cookie"));
+        if (path.equals("/login") && exchange.getRequestMethod().equals("POST")) {
+            Map<String, String> form = form(exchange);
+            if (USERNAME.equals(form.get("username")) && PASSWORD.equals(form.get("password"))) {
+                exchange.getResponseHeaders().add("Set-Cookie", SESSION + "; Path=/");
+                redirect(exchange, "/home");
+            } else {
+                page(exchange, "Login", loginForm("Wrong login or password."));
+            }
+        } else if (!loggedIn) {
+            page(exchange, "Login", loginForm(""));
+        } else if (path.equals("/orders") && exchange.getRequestMethod().equals("POST")) {
+            page(exchange, "Orders", "<h1>Orders</h1><p role=\"status\">Order saved: " + escape(form(exchange).get("product")) + "</p>");
+        } else if (path.equals("/orders")) {
+            page(exchange, "Orders", "<h1>Orders</h1>" + drawnLater("""
+                    <form method="post" action="/orders">
+                      <label for="product">Product</label> <input id="product" name="product">
+                      <button type="submit">Save</button>
+                    </form>"""));
+        } else if (path.equals("/profile")) {
+            page(exchange, "Profile", "<h1>Profile</h1><p>" + USERNAME + "</p>");
+        } else {
+            page(exchange, "Home", "<h1>Welcome, " + USERNAME + "</h1><input type=\"text\" name=\"q\" placeholder=\"Search\">"
+                    + "<nav><a href=\"/orders\">Orders</a> <a href=\"/help\">Help</a> <a href=\"/profile\">Profile of " + USERNAME + "</a></nav>");
+        }
+    }
+
+    private static String loginForm(String error) {
+        return "<h1>Sign in</h1>" + (error.isEmpty() ? "" : "<p role=\"alert\">" + error + "</p>") + drawnLater("""
+                <form method="post" action="/login">
+                  <label for="username">Username</label> <input id="username" name="username" autocomplete="username">
+                  <label for="password">Password</label> <input id="password" name="password" type="password">
+                  <button type="submit">Sign in</button>
+                </form>""");
+    }
+
+    /** HTML a script draws 400 ms after the page has loaded. */
+    private static String drawnLater(String html) {
+        String quoted = html.replace("\\", "\\\\").replace("`", "\\`").replace("$", "\\$");
+        return "<div id=\"later\"></div><script>window.addEventListener('load', () => setTimeout(() => {"
+                + "document.getElementById('later').innerHTML = `" + quoted + "`; }, 400));</script>";
+    }
+
+    private static Map<String, String> form(HttpExchange exchange) throws IOException {
+        Map<String, String> fields = new HashMap<>();
+        for (String pair : new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8).split("&")) {
+            String[] keyValue = pair.split("=", 2);
+            if (keyValue.length == 2) fields.put(keyValue[0], URLDecoder.decode(keyValue[1], StandardCharsets.UTF_8));
+        }
+        return fields;
+    }
+
+    private static void page(HttpExchange exchange, String title, String body) throws IOException {
+        byte[] html = ("<!doctype html><html><head><meta charset=\"utf-8\"><title>" + title + "</title></head><body>"
+                + body + "</body></html>").getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().set("Content-Type", "text/html; charset=utf-8");
+        exchange.sendResponseHeaders(200, html.length);
+        exchange.getResponseBody().write(html);
+        exchange.close();
+    }
+
+    private static void redirect(HttpExchange exchange, String to) throws IOException {
+        exchange.getResponseHeaders().set("Location", to);
+        exchange.sendResponseHeaders(303, -1);
+        exchange.close();
+    }
+
+    private static String escape(String text) {
+        return text == null ? "" : text.replace("&", "&amp;").replace("<", "&lt;");
+    }
+}

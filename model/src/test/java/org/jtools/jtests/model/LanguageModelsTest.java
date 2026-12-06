@@ -1,0 +1,148 @@
+package org.jtools.jtests.model;
+
+/*-
+ * #%L
+ * JTests model
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+
+import com.sun.net.httpserver.HttpServer;
+
+import org.jtools.framework.support.Json;
+import org.jtools.jtests.core.port.LanguageModel.ModelException;
+import org.jtools.jtests.core.port.ModelRequest;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+/** What each model client sends and how it reads the answer, against a server of the test's own on port 0. */
+class LanguageModelsTest {
+
+    private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G'};
+
+    private HttpServer server;
+    private String requestBody;
+    private String betaHeader;
+
+    private String serve(int status, String answer) throws IOException {
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            requestBody = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            betaHeader = exchange.getRequestHeaders().getFirst("anthropic-beta");
+            byte[] bytes = answer.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(status, bytes.length);
+            exchange.getResponseBody().write(bytes);
+            exchange.close();
+        });
+        server.start();
+        return "http://127.0.0.1:" + server.getAddress().getPort();
+    }
+
+    @AfterEach
+    void stop() {
+        if (server != null) server.stop(0);
+    }
+
+    @Test
+    void asksAnOpenAiCompatibleServerWithTheScreenshotAsAnImage() throws Exception {
+        String url = serve(200, "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"A login page.\"}}]}");
+        OpenAiCompatibleModel model = new OpenAiCompatibleModel("Ollama", url + "/v1/", "llava", "");
+        assertEquals("A login page.", model.answer(new ModelRequest("system", "What is it?", PNG)));
+        Map<?, ?> sent = (Map<?, ?>) Json.parse(requestBody);
+        assertEquals("llava", sent.get("model"));
+        List<?> messages = (List<?>) sent.get("messages");
+        List<?> content = (List<?>) ((Map<?, ?>) messages.get(1)).get("content");
+        Map<?, ?> image = (Map<?, ?>) ((Map<?, ?>) content.get(1)).get("image_url");
+        assertEquals("data:image/png;base64,iVBORw==", image.get("url"));
+    }
+
+    @Test
+    void saysWhichModelOllamaLacks() throws Exception {
+        String url = serve(404, "{\"error\":{\"message\":\"model not found\"}}");
+        ModelException missing = assertThrows(ModelException.class,
+                () -> new OpenAiCompatibleModel("Ollama", url, "qwen", "").answer(ModelRequest.text("s", "q")));
+        assertTrue(missing.getMessage().contains("ollama pull qwen"), missing.getMessage());
+    }
+
+    @Test
+    void saysAModelDoesNotReadImages() throws Exception {
+        // what Ollama answers when a text-only model is sent a screenshot
+        String url = serve(400, "{\"error\":{\"message\":\"{\\\"error\\\":{\\\"code\\\":400,\\\"message\\\":\\\"Multimodal data provided, "
+                + "but model does not support multimodal requests.\\\"}}\",\"type\":\"invalid_request_error\"}}");
+        ModelException textOnly = assertThrows(ModelException.class,
+                () -> new OpenAiCompatibleModel("Ollama", url, "qwen2.5:3b", "").answer(new ModelRequest("s", "q", PNG)));
+        assertTrue(textOnly.getMessage().startsWith("qwen2.5:3b does not read images"), textOnly.getMessage());
+    }
+
+    @Test
+    void asksClaudeWithTheImageAndTheServerSideFallback() throws Exception {
+        String url = serve(200, """
+                {"id":"msg_1","type":"message","role":"assistant","model":"claude-opus-5-5",
+                 "content":[{"type":"text","text":"{\\"action\\":\\"done\\"}"}],
+                 "stop_reason":"end_turn","stop_sequence":null,"usage":{"input_tokens":3,"output_tokens":2}}""");
+        ClaudeModel claude = new ClaudeModel("claude-opus-5-5", "test-key", url);
+        assertEquals("{\"action\":\"done\"}", claude.answer(new ModelRequest("system", "Next?", PNG)));
+        Map<?, ?> sent = (Map<?, ?>) Json.parse(requestBody);
+        assertEquals("claude-opus-5-5", sent.get("model"));
+        assertEquals("default", sent.get("fallbacks"));
+        assertTrue(betaHeader.contains(ClaudeModel.FALLBACK_BETA), betaHeader);
+        List<?> content = (List<?>) ((Map<?, ?>) ((List<?>) sent.get("messages")).getFirst()).get("content");
+        assertEquals("image", ((Map<?, ?>) content.getFirst()).get("type"));
+        assertEquals("text", ((Map<?, ?>) content.get(1)).get("type"));
+    }
+
+    @Test
+    void asksAModelWithoutFallbacksWithoutThem() throws Exception {
+        String url = serve(200, """
+                {"id":"msg_1","type":"message","role":"assistant","model":"claude-haiku-5-5",
+                 "content":[{"type":"text","text":"ok"}],"stop_reason":"end_turn","stop_sequence":null,
+                 "usage":{"input_tokens":1,"output_tokens":1}}""");
+        new ClaudeModel("claude-haiku-5-5", "test-key", url).answer(ModelRequest.text("s", "q"));
+        assertFalse(((Map<?, ?>) Json.parse(requestBody)).containsKey("fallbacks"));
+    }
+
+    @Test
+    void saysClaudeDeclined() throws Exception {
+        String url = serve(200, """
+                {"id":"msg_1","type":"message","role":"assistant","model":"claude-opus-5-5","content":[],
+                 "stop_reason":"refusal","stop_sequence":null,
+                 "stop_details":{"type":"refusal","category":null,"explanation":"not this one"},
+                 "usage":{"input_tokens":1,"output_tokens":0}}""");
+        ModelException declined = assertThrows(ModelException.class,
+                () -> new ClaudeModel("claude-opus-5-5", "test-key", url).answer(ModelRequest.text("s", "q")));
+        assertEquals("Claude declined to answer: not this one", declined.getMessage());
+    }
+
+    @Test
+    void saysTheKeyWasRefused() throws Exception {
+        String url = serve(401, "{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"}}");
+        ModelException refused = assertThrows(ModelException.class,
+                () -> new ClaudeModel("claude-opus-5-5", "bad", url).answer(ModelRequest.text("s", "q")));
+        assertTrue(refused.getMessage().contains("refused the API key"), refused.getMessage());
+    }
+}

@@ -1,0 +1,101 @@
+package org.jtools.jtests.core.script;
+
+/*-
+ * #%L
+ * JTests core
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.net.URI;
+import java.util.List;
+
+import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.StepAction;
+import org.jtools.jtests.core.step.Target;
+import org.junit.jupiter.api.Test;
+
+class PlaywrightTestWriterTest {
+
+    @Test
+    void writesEachStepAsOneStatement() {
+        assertEquals("page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName(\"Save\").setExact(true)).first().click();",
+                PlaywrightTestWriter.statement(new GuideStep(StepAction.CLICK, Target.role("button", "Save"), null, "")));
+        assertEquals("page.getByLabel(\"Email\", new Page.GetByLabelOptions().setExact(true)).first().fill(\"me+\" + System.getenv(\"JTESTS_USERNAME\"));",
+                PlaywrightTestWriter.statement(new GuideStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Email"), "me+{{username}}", "")));
+        assertEquals("assertThat(page.getByRole(AriaRole.STATUS, new Page.GetByRoleOptions().setName(\"Saved\").setExact(true)).first()).containsText(\"Tea\");",
+                PlaywrightTestWriter.statement(new GuideStep(StepAction.EXPECT_TEXT, Target.role("status", "Saved"), "Tea", "")));
+    }
+
+    @Test
+    void quotesEveryTextSoThatNoneEndsItsLiteralOrComment() {
+        assertEquals("\"a\\\"b\\\\u0022c\\n\\001\"", PlaywrightTestWriter.literal("a\"b\\u0022c\n\u0001"));
+        assertEquals("two lines \\\\u000a", PlaywrightTestWriter.comment("two\nlines \\u000a"));
+    }
+
+    @Test
+    void findsAnElementNamedAfterTheUserByTheUsersName() {
+        assertEquals("page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName(\"Profile of \" + System.getenv(\"JTESTS_USERNAME\")).setExact(true)).first()",
+                PlaywrightTestWriter.locator(Target.role("link", "Profile of {{username}}")));
+    }
+
+    @Test
+    void writesAJUnitTestThatLogsInFromTheEnvironmentAndWaitsForIt() {
+        String source = PlaywrightTestWriter.write(new PlaywrightTestWriter.TestSource("SaveAnOrder", "Save an order\n*/ evil();",
+                URI.create("https://app.example/"),
+                List.of(new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#user"), GuideStep.USERNAME, "")), false, null,
+                List.of(new GuideStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders"))));
+        assertTrue(source.contains("class SaveAnOrder {"));
+        assertTrue(source.contains("    @Test\n    void saveAnOrder() {"));
+        assertTrue(source.contains("@DisplayName(\"Save an order */ evil();\")"));
+        assertTrue(source.contains("// 1. Open the orders"));
+        assertTrue(source.contains("assertThat(page.locator(\"input[type=password]:visible\")).hasCount(0);"), "the login is waited for");
+        assertTrue(source.contains("// A test written by JTests: Save an order */ evil();\n"), "the request stays on its comment line");
+        assertFalse(source.contains("page.pause()"));
+    }
+
+    @Test
+    void skipsALoginByHandWithoutAWindow() {
+        String source = PlaywrightTestWriter.write(new PlaywrightTestWriter.TestSource("ByHand", "", URI.create("https://app.example/"),
+                List.of(), true, null, List.of()));
+        assertTrue(source.contains("Assumptions.assumeTrue(\"false\".equals(System.getenv(\"JTESTS_HEADLESS\"))"));
+        assertTrue(source.contains("page.pause();"));
+    }
+
+    @Test
+    void writesASuiteOfItsTestsInOrder() {
+        String suite = SuiteWriter.write("Smoke", "The smoke tests", List.of("Login", "OrderTea"));
+        assertTrue(suite.contains("@SelectClasses({Login.class, OrderTea.class})\nclass Smoke {"), suite);
+    }
+
+    @Test
+    void namesTestsAsJavaClassesOnly() {
+        assertNull(JavaNames.refusal("OrderTea2"));
+        assertNotNull(JavaNames.refusal("../Evil"));
+        assertNotNull(JavaNames.refusal("order"));
+        assertNotNull(JavaNames.refusal("Page"));
+        assertNotNull(JavaNames.refusal("A".repeat(65)));
+        assertEquals("OrderThreeBoxesOfThe", JavaNames.fromWords("Order three boxes of thé!"));
+        assertEquals("Test3Boxes", JavaNames.fromWords("3 boxes"));
+        assertEquals("PageTest", JavaNames.fromWords("page"));
+    }
+}
