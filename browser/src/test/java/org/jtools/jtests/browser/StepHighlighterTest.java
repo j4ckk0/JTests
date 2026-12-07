@@ -42,7 +42,7 @@ class StepHighlighterTest {
         try (FixtureApplication application = new FixtureApplication();
              GuidedBrowser browser = PlaywrightBrowser.launcher(PlaywrightInstallation.find(), true).launch()) {
             browser.open(application.url("/home"), new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD));
-            browser.snapshot();   // settled
+            browser.snapshot();   // waits for the page to settle: the screenshots must differ by the highlight only
             byte[] before = browser.screenshot();
             browser.highlight(new GuideStep(StepAction.CLICK, Target.role("link", "Orders"), null, "Open the orders to create a new one"), 1);
             byte[] highlighted = browser.screenshot();

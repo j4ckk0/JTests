@@ -1,6 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 
-/** A Java source shown with its line numbers, with Copy and Download. */
+/** A source shown with its line numbers, with Copy and Download: a test's or a suite's Java, or the page's DOM. */
 @Component({
   selector: 'app-code-view',
   template: `

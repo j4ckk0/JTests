@@ -54,7 +54,10 @@ public enum StepAction {
     /** Whether the step acts on an element of the page, named by a {@link Target}. */
     public boolean needsTarget() { return needsTarget; }
 
-    /** Whether the step carries a value: the text filled, the option selected, the key pressed, the URL opened. */
+    /**
+     * Whether the step carries a value: the text filled, the option selected, the key pressed, the URL opened, the
+     * text expected.
+     */
     public boolean needsValue() { return needsValue; }
 
     /** Whether the step checks the page rather than acts on it. */

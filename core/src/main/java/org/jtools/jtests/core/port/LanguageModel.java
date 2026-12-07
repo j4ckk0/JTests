@@ -29,7 +29,7 @@ public interface LanguageModel {
     /** The model's answer; a {@link ModelException} whose message says, for the user, why there is none. */
     String answer(ModelRequest request) throws ModelException;
 
-    /** Which model this is, for the page and the log: {@code Ollama llama3.2 at http://127.0.0.1:11434}. */
+    /** Which model this is, for the log: {@code Ollama llama3.2 at http://127.0.0.1:11434}. */
     String describe();
 
     /** How many characters of a page — its accessibility tree, its DOM — the model is given at most. */

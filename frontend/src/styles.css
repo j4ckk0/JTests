@@ -1,4 +1,4 @@
-/* The page's colours, light and dark; the components use these and nothing else. The menu bar's
+/* The page's colours, light and dark, for the components to draw on. The menu bar's
    Settings ▸ Dark theme (@jtools/web's ThemeService) stamps data-theme on <html>; until it does, the
    browser's preference applies. */
 :root {

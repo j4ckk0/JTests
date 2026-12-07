@@ -56,8 +56,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * From the chat to a run, as the page drives it: the site opened with its login, a guide whose checks are verified
- * live — a wrong one refused and not recorded —, the guide saved as a test, the test run with its assertion. And the
- * runs that must not read "passed": a site without a login, a class without a test.
+ * live — a wrong one refused and not recorded —, the guide saved as a test, the test run with its assertion. And a
+ * site without a login, whose tests that need none still run; a class without a test, whose run must not read "passed".
  */
 class ChatToRunTest {
 

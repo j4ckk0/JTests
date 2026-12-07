@@ -56,7 +56,7 @@ public record ModelSettings(Provider provider, String url, String model, String 
 
     /** Ollama's address on this computer, its own default. */
     public static final String OLLAMA_URL = "http://127.0.0.1:11434";
-    /** The Claude model asked when the user names none: Anthropic's current default. */
+    /** The Claude model the page fills in when the user names none: Anthropic's current default. */
     public static final String CLAUDE_MODEL = "claude-opus-5-5";
 
     public ModelSettings {

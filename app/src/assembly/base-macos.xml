@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- What every macos distribution holds: the program as JToolsFramework's dist profile made it — the jar, the launchers,
+<!-- What every macos distribution holds: the program as JToolsFramework's dist profile made it — the jar, the launcher script,
      the .ini, README, LICENSE and NOTICE, the runtime jlink linked — and the Node.js Playwright's driver runs on
      (MIT, its licence beside it). No browser: a distribution drives the Chrome or Edge installed on the computer. -->
 <component xmlns="http://maven.apache.org/ASSEMBLY-COMPONENT/2.2.0"

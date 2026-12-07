@@ -30,7 +30,7 @@ public interface ModelSettingsStore {
 
     void save(ModelSettings settingsWithoutKey);
 
-    /** A store that keeps nothing: the tests'. */
+    /** A store in memory only, lost with the program: the tests'. */
     static ModelSettingsStore inMemory() {
         return new ModelSettingsStore() {
             private ModelSettings kept = ModelSettings.none();

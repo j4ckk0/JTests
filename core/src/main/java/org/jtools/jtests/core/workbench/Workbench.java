@@ -104,7 +104,7 @@ public final class Workbench {
         }
     }
 
-    /** Removes a site from the list, once it has no tests left: the tests are the user's work. */
+    /** Removes a site from the list, once it has no tests nor suites left: they are the user's work. */
     public void deleteSite(String id) {
         synchronized (lock) {
             site(id);
@@ -271,7 +271,7 @@ public final class Workbench {
                 .findFirst().orElseThrow(() -> new JTestsException("No run " + id + " for this site."));
     }
 
-    /** The site's runs, the newest first: the one under way, then the kept ones, without their output. */
+    /** The site's runs, the newest first: the one under way, then the kept ones, without their results nor output. */
     public List<Map<String, Object>> runs(String siteId) {
         site(siteId);
         List<Map<String, Object>> runs = new ArrayList<>();

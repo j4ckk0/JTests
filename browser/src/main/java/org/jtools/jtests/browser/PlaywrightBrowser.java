@@ -239,7 +239,7 @@ public final class PlaywrightBrowser implements GuidedBrowser {
 
     /**
      * A failure in a sentence: the first line of its message — Playwright's own, when it wraps it as
-     * {@code Error { message='…'} — for a person, not the call log under it.
+     * {@code Error { message='…' }} — for a person, not the call log under it.
      */
     static String readable(Throwable failure) {
         String message = failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage();

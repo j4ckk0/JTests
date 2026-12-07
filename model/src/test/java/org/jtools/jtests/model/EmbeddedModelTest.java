@@ -43,7 +43,7 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * The integrated model as a "with model" distribution runs it: llama.cpp's server and Qwen3-1.7B, from external/dist/
  * (scripts/linux/setup.sh --model), on Linux; skipped where they are not. It answers a step the parser accepts, with
- * no thinking left in it, and stops with the program.
+ * no thinking left in it, and its server stops once the model is closed.
  */
 class EmbeddedModelTest {
 

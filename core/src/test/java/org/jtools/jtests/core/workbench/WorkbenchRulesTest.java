@@ -41,7 +41,7 @@ import org.jtools.jtests.core.step.Target;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** The workbench's rules on a workspace of the test's own, with an executor that compiles what it is told to. */
+/** The workbench's rules on a workspace of the test's own, with an executor that pretends to compile and never runs. */
 class WorkbenchRulesTest {
 
     /** An executor whose compiler refuses whatever {@code refused} names, and whose runs never start. */

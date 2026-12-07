@@ -52,7 +52,8 @@ import org.jtools.jtests.core.step.StepParser;
  * one step at a time — the page read, a language model asked for the next step, that step checked and highlighted,
  * performed once the user agrees — and writes what was done as a JUnit test for Playwright. It also reads the page's
  * DOM, and has the model analyse the page from a screenshot or from that DOM. One guide at a time: every operation
- * holds the same lock; {@link #state()} answers at once with the state the last one left.
+ * holds the same lock, except closing the browser, which never waits; {@link #state()} answers at once with the state
+ * the last one left.
  */
 public final class GuideSession {
 
@@ -60,7 +61,7 @@ public final class GuideSession {
     public static final Duration DEFAULT_REPLAY_PAUSE = Duration.ofSeconds(1);
     /** The longest a replay pauses before each step. */
     public static final Duration MAX_REPLAY_PAUSE = Duration.ofSeconds(10);
-    /** How many times a model is asked again, told why, when its answer is not a step that can be shown. */
+    /** How many times in all a model is asked for one step: an answer that cannot be shown is asked again, with why. */
     static final int ATTEMPTS = 3;
     private static final Logger LOG = Logger.getLogger(GuideSession.class.getName());
 

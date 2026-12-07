@@ -84,7 +84,7 @@ public interface GuidedBrowser extends AutoCloseable {
     @Override
     void close();
 
-    /** Why the browser could not do what it was asked. Its message never holds the credentials (they are scrubbed). */
+    /** Why the browser could not do what it was asked, in its own words: the caller scrubs them. */
     class BrowserException extends Exception {
         public BrowserException(String message) { super(message); }
 
