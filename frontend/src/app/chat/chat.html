@@ -17,7 +17,7 @@
           <p><strong>{{ demo.test }}</strong> · <span class="muted">{{ demo.request }}</span></p>
           <ol class="demo-steps">
             @if (demo.hasLogin) {
-              <li class="done"><span class="number">1</span> Log in <span class="muted">— done as the demo started</span></li>
+              <li class="done"><span class="number">{{ demo.loginStep }}</span> Log in <span class="muted">— done as the demo started</span></li>
             }
             @for (step of demo.steps; track step.number) {
               <li [class.current]="step.number === demo.current" [class.done]="demo.current === 0 ? !demo.failure : step.number < demo.current">
@@ -106,9 +106,9 @@
           <li class="user">{{ state.request }}</li>
           @if (state.login; as login) {
             <li class="bot login" [class.added]="login.added">
-              <span class="number">1</span>
+              <span class="number">{{ login.number }}</span>
               @if (login.added) {
-                <strong>Missing step: the login.</strong> Added as step 1: JTests logged in with the site's login.
+                <strong>Missing step: the login.</strong> Added as step {{ login.number }}: JTests logged in with the site's login.
               } @else if (login.byHand) {
                 The login, done by hand: the test pauses there for you to log in again.
               } @else {
@@ -119,7 +119,7 @@
               }
             </li>
             @if (!state.steps.length) {
-              <li class="bot next muted">Then, from step 2: what you asked, ending with its checks.</li>
+              <li class="bot next muted">Then, from step {{ state.firstStepNumber }}: what you asked, ending with its checks.</li>
             }
           }
         }

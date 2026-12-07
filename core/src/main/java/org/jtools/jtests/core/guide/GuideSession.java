@@ -75,7 +75,7 @@ public final class GuideSession {
      * checks it has, its source. Never the credentials.
      */
     public record State(String siteId, Connection connection, String url, String message, String request, TestLogin login,
-                        List<PlanStep> steps, int firstStepNumber, GuideStep proposal, boolean expecting, String finished,
+                        List<PlanStep> steps, int firstStepNumber, GuideStep proposal, int proposalNumber, boolean expecting, String finished,
                         String testName, int checks, String testSource, DemoState demo) {}
 
     /**
@@ -401,7 +401,10 @@ public final class GuideSession {
             site.browser();
             LanguageModel model = models.get();
             try {
-                String answer = PageInspection.analyse(site, model, question, view, guide.proposal(), proposalNumber());
+                // the step highlighted is drawn again once the screenshot is taken: the demo's, or the step on offer
+                String answer = demo.isOn()
+                        ? PageInspection.analyse(site, model, question, view, demo.highlighted(), demo.isOver() ? 0 : demo.currentNumber())
+                        : PageInspection.analyse(site, model, question, view, guide.proposal(), proposalNumber());
                 LOG.info(() -> "page analysed from its " + view.name().toLowerCase(Locale.ROOT) + " by " + model.describe());
                 return answer;
             } catch (ModelException | BrowserException failure) {
@@ -443,9 +446,9 @@ public final class GuideSession {
         return stepNumber(guide.steps().size() - (guide.isExpecting() ? 1 : 0));
     }
 
-    /** The number a step of the guide is shown with: from 2 when the test's login is step 1, as its test file says. */
+    /** The number a step of the guide bears: the plan's rule, its login step 1 when it has one. */
     private int stepNumber(int index) {
-        return (site.testHasNoLogin() ? 1 : 2) + index;
+        return guidedTest("").stepNumber(index);
     }
 
     /** The guide as it stands, as a test of that class name. */
@@ -493,7 +496,7 @@ public final class GuideSession {
         String source = site.url() == null || !guide.hasSteps() ? "" : PlaywrightTestWriter.write(test);
         TestLogin login = test.hasLogin() ? new TestLogin(test.loginSteps(), test.loggedInByHand(), guide.isLoginAdded()) : null;
         state = new State(site.siteId(), site.connection(), site.url() == null ? "" : site.url().toString(), message,
-                guide.request(), login, test.steps(), test.firstStepNumber(), guide.proposal(), guide.isExpecting(), guide.finished(), testName,
+                guide.request(), login, test.steps(), test.firstStepNumber(), guide.proposal(), guide.proposal() == null ? 0 : proposalNumber(), guide.isExpecting(), guide.finished(), testName,
                 test.checks(), source, demo.state());
         return state;
     }

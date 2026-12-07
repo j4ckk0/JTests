@@ -180,6 +180,8 @@ final class WorkbenchApi {
         out.put("hasLogin", plan.hasLogin());
         out.put("loginByHand", plan.loggedInByHand());
         out.put("url", plan.url().toString());
+        out.put("loginStep", GuidedTest.LOGIN_STEP);
+        out.put("firstStepNumber", plan.firstStepNumber());
         List<Map<String, Object>> steps = new ArrayList<>();
         for (int i = 0; i < plan.steps().size(); i++) steps.add(GuideApi.planStep(plan.steps().get(i), plan.firstStepNumber() + i));
         out.put("steps", steps);

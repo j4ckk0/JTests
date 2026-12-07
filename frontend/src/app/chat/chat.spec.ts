@@ -14,6 +14,7 @@ const STATE: GuideState = {
   message: 'Logged in.',
   request: 'Order tea',
   login: null,
+  firstStepNumber: 1,
   steps: [{ number: 1, action: 'click', target: 'link "Orders"', value: null, caption: 'Open the orders', shown: 'click link "Orders"', check: false }],
   expecting: false,
   proposal: { number: 2, action: 'expect_text', target: 'status ""', value: 'Saved', caption: 'Check it is saved', shown: 'expect_text status "" Saved', check: true },
@@ -92,8 +93,9 @@ describe('Chat', () => {
       steps: [{ number: 1, action: 'fill', target: '#user-name', value: '{{username}}', caption: 'Type your username.', shown: 'fill #user-name', check: false }],
       byHand: false,
       added: true,
+      number: 1,
     };
-    const { page } = await shown({ ...STATE, login, steps: [], proposal: null });
+    const { page } = await shown({ ...STATE, login, firstStepNumber: 2, steps: [], proposal: null });
     expect(page.querySelector('.login')?.textContent).toContain('Missing step: the login.');
     expect(page.querySelector('.login .number')?.textContent).toBe('1');
     expect(page.querySelector('.next')?.textContent).toContain('from step 2');
@@ -116,6 +118,7 @@ describe('Chat', () => {
       test: 'OrderTea',
       request: 'Order tea',
       hasLogin: true,
+      loginStep: 1,
       steps: [
         { number: 2, action: 'click', target: 'link "Orders"', value: null, caption: 'Open the orders', shown: 'click link "Orders"', check: false, expected: null },
         { number: 3, action: 'click', target: 'button "Save"', value: null, caption: 'Save it', shown: 'click button "Save"', check: false, expected: null },

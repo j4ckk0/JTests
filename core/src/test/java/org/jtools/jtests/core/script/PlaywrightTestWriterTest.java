@@ -37,6 +37,25 @@ import org.junit.jupiter.api.Test;
 class PlaywrightTestWriterTest {
 
     @Test
+    void refusesAsATestsNameEveryClassAGeneratedTestOrSuiteImports() {
+        String test = PlaywrightTestWriter.write(GuidedTest.ofActions("Orders", "Open the orders", URI.create("https://app.example/"),
+                List.of(new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#user"), GuideStep.USERNAME, "Type it")), false, null,
+                List.of(new GuideStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders"))));
+        String suite = SuiteWriter.write("Everything", "Everything", List.of("Orders"));
+        java.util.regex.Matcher imported = java.util.regex.Pattern.compile("(?m)^import (?:static )?[\\w.]+\\.([A-Z]\\w*)(?:\\.\\w+)?;").matcher(test + suite);
+        int found = 0;
+        while (imported.find()) {
+            found++;
+            assertTrue(JavaNames.TAKEN.contains(imported.group(1)), imported.group(1) + " is imported: a test of that name would not compile");
+        }
+        assertTrue(found > 10, "the imports were read");
+        // and what the generated code names from java.lang
+        for (String used : List.of("Runnable", "RuntimeException", "Error", "Double", "System", "String")) {
+            assertTrue(JavaNames.TAKEN.contains(used), used);
+        }
+    }
+
+    @Test
     void writesEachStepAsOneStatement() {
         assertEquals("page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName(\"Save\").setExact(true)).first().click();",
                 PlaywrightTestWriter.statement(new GuideStep(StepAction.CLICK, Target.role("button", "Save"), null, "")));

@@ -51,8 +51,14 @@ public record GuidedTest(String className, String request, URI url, URI origin, 
     /** Whether the test logs in first: its login steps, or a login by hand. */
     public boolean hasLogin() { return !loginSteps.isEmpty() || loggedInByHand; }
 
-    /** The number of its first step after the login: the login, when there is one, is step 1. */
-    public int firstStepNumber() { return hasLogin() ? 2 : 1; }
+    /** The number the login bears, when the test has one: it is the first step. */
+    public static final int LOGIN_STEP = 1;
+
+    /** The number of its first step after the login. */
+    public int firstStepNumber() { return hasLogin() ? LOGIN_STEP + 1 : 1; }
+
+    /** The number its step at that index in {@link #steps()} bears, the login counted: what the chat, the browser, the test file and the report show. */
+    public int stepNumber(int index) { return firstStepNumber() + index; }
 
     /** How many checks its steps hold: their expected results, and the steps that are checks themselves. */
     public int checks() {

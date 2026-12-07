@@ -91,9 +91,9 @@ public final class RunReport {
         md.append("**Steps to reproduce**\n\n");
         if (plan != null && number > 0) {
             md.append(plan.url()).append(" opened, then:\n\n");
-            if (plan.hasLogin()) md.append("1. ").append(plan.loggedInByHand() ? "Log in by hand" : "Log in").append('\n');
-            for (int i = 0; i < plan.steps().size() && plan.firstStepNumber() + i <= number; i++) {
-                int n = plan.firstStepNumber() + i;
+            if (plan.hasLogin()) md.append(GuidedTest.LOGIN_STEP).append(". ").append(plan.loggedInByHand() ? "Log in by hand" : "Log in").append('\n');
+            for (int i = 0; i < plan.steps().size() && plan.stepNumber(i) <= number; i++) {
+                int n = plan.stepNumber(i);
                 PlanStep each = plan.steps().get(i);
                 md.append(n).append(". ").append(oneLine(each.action().caption())).append(" (`").append(each.action().describe()).append("`)");
                 if (each.expected() != null) md.append(": expected ").append(oneLine(each.expected().caption()));

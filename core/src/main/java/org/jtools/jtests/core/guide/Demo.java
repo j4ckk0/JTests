@@ -25,6 +25,7 @@ import org.jtools.jtests.core.guide.GuideSession.Connection;
 import org.jtools.jtests.core.port.GuidedBrowser;
 import org.jtools.jtests.core.port.GuidedBrowser.BrowserException;
 import org.jtools.jtests.core.script.GuidedTest;
+import org.jtools.jtests.core.step.GuideStep;
 import org.jtools.jtests.core.step.PlanStep;
 
 /**
@@ -138,11 +139,14 @@ final class Demo {
 
     GuidedTest plan() { return plan; }
 
+    /** The step highlighted in the browser now: the one Next does, once the demo has opened; null otherwise. */
+    GuideStep highlighted() { return opened && !isOver() ? current().action() : null; }
+
     /** The step Next does; null once the demo is over. */
     PlanStep current() { return isOver() ? null : plan.steps().get(next); }
 
     /** The number the step shown bears: the login, when there is one, is step 1. */
-    int currentNumber() { return plan.firstStepNumber() + next; }
+    int currentNumber() { return plan.stepNumber(next); }
 
     void advance() { next++; }
 

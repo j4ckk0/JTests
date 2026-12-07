@@ -113,7 +113,7 @@ public final class TestLibrary {
                     throw new JTestsException("These are not the steps of " + name + "'s plan: show it again.");
                 }
                 String caption = edit.caption() == null ? "" : edit.caption().strip();
-                int number = plan.firstStepNumber() + steps.size();
+                int number = plan.stepNumber(steps.size());
                 if (caption.isEmpty()) throw new JTestsException("Step " + number + " needs its explanation: what it does, for the person.");
                 if (caption.length() > StepParser.MAX_CAPTION) {
                     throw new JTestsException("Step " + number + "'s explanation is longer than " + StepParser.MAX_CAPTION + " characters.");

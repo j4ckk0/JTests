@@ -12,6 +12,8 @@ const TEST: SavedTest = {
 };
 const PLAN: TestPlan = {
   hasLogin: true,
+  loginStep: 1,
+  firstStepNumber: 2,
   loginByHand: false,
   url: 'https://shop.example/',
   steps: [

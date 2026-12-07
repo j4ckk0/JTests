@@ -80,7 +80,7 @@ public final class PlaywrightTestWriter {
         }
         if (test.hasLogin()) {
             login.addAll(start);
-            steps.add(new TestStep(1, test.loggedInByHand() ? "Log in by hand" : "Log in", login));
+            steps.add(new TestStep(GuidedTest.LOGIN_STEP, test.loggedInByHand() ? "Log in by hand" : "Log in", login));
         } else {
             opening.addAll(start);
         }
@@ -92,7 +92,7 @@ public final class PlaywrightTestWriter {
                 lines.add("// expected: " + comment(step.expected().caption()));
                 lines.add(statement(step.expected()));
             }
-            steps.add(new TestStep(test.firstStepNumber() + i, step.action().caption(), lines));
+            steps.add(new TestStep(test.stepNumber(i), step.action().caption(), lines));
         }
         StringBuilder source = new StringBuilder();
         source.append("// A test written by JTests").append(test.request().isBlank() ? "" : ": " + comment(test.request())).append('\n');

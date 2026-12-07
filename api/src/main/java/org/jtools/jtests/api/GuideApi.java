@@ -35,6 +35,7 @@ import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.guide.GuideSession;
 import org.jtools.jtests.core.port.GuidedBrowser;
 import org.jtools.jtests.core.prompt.PagePrompt;
+import org.jtools.jtests.core.script.GuidedTest;
 import org.jtools.jtests.core.step.GuideStep;
 import org.jtools.jtests.core.step.PlanStep;
 
@@ -104,10 +105,10 @@ final class GuideApi {
         out.put("login", login(state.login()));
         List<Map<String, Object>> steps = new ArrayList<>();
         int first = state.firstStepNumber();
+        out.put("firstStepNumber", first);
         for (int i = 0; i < state.steps().size(); i++) steps.add(planStep(state.steps().get(i), first + i));
         out.put("steps", steps);
-        // while a step waits for its expected result, the check on offer is that step's: it bears its number
-        out.put("proposal", state.proposal() == null ? null : step(state.proposal(), first + state.steps().size() - (state.expecting() ? 1 : 0)));
+        out.put("proposal", state.proposal() == null ? null : step(state.proposal(), state.proposalNumber()));
         out.put("expecting", state.expecting());
         out.put("finished", state.finished());
         out.put("testName", state.testName());
@@ -124,6 +125,7 @@ final class GuideApi {
         out.put("test", demo.testName());
         out.put("request", demo.request());
         out.put("hasLogin", demo.hasLogin());
+        out.put("loginStep", GuidedTest.LOGIN_STEP);
         List<Map<String, Object>> steps = new ArrayList<>();
         for (int i = 0; i < demo.steps().size(); i++) steps.add(planStep(demo.steps().get(i), demo.firstStepNumber() + i));
         out.put("steps", steps);
@@ -137,7 +139,8 @@ final class GuideApi {
     static Map<String, Object> login(GuideSession.TestLogin login) {
         if (login == null) return null;
         Map<String, Object> out = Json.obj();
-        out.put("steps", login.steps().stream().map(step -> step(step, 1)).toList());
+        out.put("number", GuidedTest.LOGIN_STEP);
+        out.put("steps", login.steps().stream().map(step -> step(step, GuidedTest.LOGIN_STEP)).toList());
         out.put("byHand", login.byHand());
         out.put("added", login.addedForThisGuide());
         return out;

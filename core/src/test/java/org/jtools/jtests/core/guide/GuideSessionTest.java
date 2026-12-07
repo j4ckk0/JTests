@@ -39,6 +39,7 @@ import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.port.GuidedBrowser;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.ModelRequest;
+import org.jtools.jtests.core.prompt.PagePrompt;
 import org.jtools.jtests.core.script.GuidedTest;
 import org.jtools.jtests.core.step.GuideStep;
 import org.jtools.jtests.core.step.PlanStep;
@@ -220,6 +221,18 @@ class GuideSessionTest {
         assertTrue(stopped.demo().failure().startsWith("Step 2 was done, but its expected result does not hold"), stopped.demo().failure());
         assertThrows(JTestsException.class, guide::demoNext, "nothing more to do");
         assertEquals(null, guide.stopDemo().demo());
+    }
+
+    @Test
+    void drawsTheDemosStepAgainAfterAScreenshot() {
+        FakeBrowser browser = new FakeBrowser();
+        GuideSession guide = new GuideSession(() -> browser, () -> answering("A list of orders."));
+        GuideStep open = new GuideStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders");
+        guide.startDemo("shop", new GuidedTest("OpenOrders", "Open the orders", URI.create("https://app.example/home"), null, List.of(),
+                false, null, List.of(PlanStep.of(open))), Credentials.none());
+        int highlights = browser.highlights.get();
+        guide.analysePage("", PagePrompt.View.SCREENSHOT);
+        assertEquals(highlights + 1, browser.highlights.get(), "the step Next does is highlighted again");
     }
 
     @Test

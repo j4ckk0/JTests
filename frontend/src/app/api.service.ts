@@ -27,6 +27,8 @@ export interface GuideState {
   request: string;
   /** The test's login, its step 1, when it has one; the request's steps are numbered after it. */
   login: TestLogin | null;
+  /** The number of the first step after the login: 2 when the test logs in, else 1. */
+  firstStepNumber: number;
   steps: Step[];
   proposal: Step | null;
   /** The last step waits for its expected result: the proposal, when there is one, is that check. */
@@ -43,6 +45,10 @@ export interface GuideState {
 /** A saved test's plan, as its detail view edits it. */
 export interface TestPlan {
   hasLogin: boolean;
+  /** The number the login bears: step 1. */
+  loginStep: number;
+  /** The number of the first step after the login. */
+  firstStepNumber: number;
   loginByHand: boolean;
   url: string;
   /** Numbered after the login, each with its expected result. */
@@ -60,8 +66,9 @@ export interface PlanEdit {
 export interface DemoState {
   test: string;
   request: string;
-  /** Its login is step 1, done as the demo starts. */
+  /** It logs in first, done as the demo starts: step {@link loginStep}. */
   hasLogin: boolean;
+  loginStep: number;
   steps: Step[];
   /** The step Next does; 0 once over. */
   current: number;
@@ -72,6 +79,8 @@ export interface DemoState {
 
 /** The test's login: the steps that fill its form (never the login itself), or a login by hand. */
 export interface TestLogin {
+  /** The step it is: 1. */
+  number: number;
   steps: Step[];
   byHand: boolean;
   /** It was missing when the guide started: JTests did it then, and says so. */

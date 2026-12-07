@@ -35,10 +35,11 @@ public final class JavaNames {
     /** A test's or a suite's class name, which is also its file's name: the workspace checks names against it. */
     public static final Pattern CLASS_NAME = Pattern.compile("[A-Z][A-Za-z0-9]{0,63}");
     /** What a generated test or suite imports, and java.lang's commonest: a test of that name would not compile. */
-    static final Set<String> TAKEN = Set.of("Playwright", "Browser", "BrowserType", "BrowserContext", "Page", "Locator",
-            "AriaRole", "PlaywrightAssertions", "Test", "BeforeAll", "AfterAll", "BeforeEach", "AfterEach", "DisplayName",
-            "Assumptions", "Suite", "SuiteDisplayName", "SelectClasses", "String", "System", "Double", "Object", "Math",
-            "Integer", "Boolean", "Override", "Exception", "Error", "Thread", "Class", "Record", "Enum");
+    static final Set<String> TAKEN = Set.of("Playwright", "Browser", "BrowserType", "BrowserContext", "Page", "AriaRole",
+            "PlaywrightAssertions", "Path", "Test", "Order", "MethodOrderer", "TestInstance", "TestMethodOrder", "BeforeAll",
+            "AfterAll", "DisplayName", "Assumptions", "TestAbortedException", "Suite", "SuiteDisplayName", "SelectClasses",
+            "String", "System", "Double", "Object", "Math", "Integer", "Boolean", "Override", "Exception", "RuntimeException",
+            "Error", "Runnable", "Thread", "Class", "Record", "Enum");
 
     private JavaNames() {}
 

@@ -55,7 +55,7 @@ interface PlanRow {
         } @else {
           <ol class="plan-steps">
             @if (plan()?.hasLogin) {
-              <li class="login"><span class="number">1</span> {{ plan()!.loginByHand ? 'Log in by hand' : 'Log in' }} <span class="muted">with the site's login</span></li>
+              <li class="login"><span class="number">{{ plan()!.loginStep }}</span> {{ plan()!.loginByHand ? 'Log in by hand' : 'Log in' }} <span class="muted">with the site's login</span></li>
             }
             @for (row of rows(); track row.from; let i = $index; let last = $last) {
               <li>
@@ -151,7 +151,7 @@ export class TestDetail {
   protected readonly watch = signal(false);
   protected readonly plan = signal<TestPlan | undefined>(undefined);
   protected readonly rows = signal<PlanRow[]>([]);
-  protected readonly firstNumber = computed(() => (this.plan()?.hasLogin ? 2 : 1));
+  protected readonly firstNumber = computed(() => this.plan()?.firstStepNumber ?? 1);
   /** Whether the plan shown differs from the one saved. */
   protected readonly changed = computed(() => {
     const plan = this.plan();
