@@ -71,8 +71,29 @@ public final class TestLibrary {
             Optional<LastResult> last = lastResult(runs, name);
             return new SavedTest(name, record.map(TestRecord::request).orElse(""), record.map(TestRecord::created).orElse(""),
                     record.map(TestRecord::checks).orElse(-1), record.isEmpty(),
-                    last.map(LastResult::status).orElse(""), last.map(LastResult::at).orElse(""));
+                    last.map(LastResult::status).orElse(""), last.map(LastResult::at).orElse(""),
+                    record.map(TestRecord::plan).isPresent(), record.map(saved -> editedByHand(siteId, name, saved)).orElse(false));
         }).toList();
+    }
+
+    /**
+     * A test's plan, to play in Demo: refused for a test that has none — written by hand, or by JTests 1.0.0 — and
+     * for one whose file was edited by hand since, which its plan no longer describes.
+     */
+    public GuidedTest plan(String siteId, String name) {
+        sites.require(siteId);
+        TestRecord record = workspace.testRecord(siteId, name).orElseThrow(() -> new JTestsException(
+                "The test " + name + " was written by hand: it has no plan to show."));
+        if (record.plan() == null) throw new JTestsException("The test " + name + " has no plan to show: it was saved before plans were kept.");
+        if (editedByHand(siteId, name, record)) {
+            throw new JTestsException("The test " + name + " was edited by hand since it was saved: its plan no longer says what it does.");
+        }
+        return record.plan();
+    }
+
+    /** Whether a test's file changed since JTests wrote it from its plan: its fingerprint is no longer the one kept. */
+    private boolean editedByHand(String siteId, String name, TestRecord record) {
+        return record.sourceHash() != null && workspace.hasClass(siteId, name) && !record.sourceHash().equals(hash(workspace.source(siteId, name)));
     }
 
     /** A test's or a suite's Java source, as the workspace holds it: what runs. */

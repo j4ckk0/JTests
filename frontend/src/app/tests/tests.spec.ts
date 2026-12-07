@@ -7,8 +7,8 @@ import { answerSharedState } from '../testing';
 import { Tests } from './tests';
 
 const TESTS: SavedTest[] = [
-  { name: 'OrderTea', request: 'Order tea', created: '2026-12-06T10:00:00Z', checks: 1, byHand: false, lastStatus: 'passed', lastRunAt: '2026-12-06T10:05:00Z' },
-  { name: 'Login', request: 'Log in', created: '2026-12-06T10:00:00Z', checks: 0, byHand: false, lastStatus: '', lastRunAt: '' },
+  { name: 'OrderTea', request: 'Order tea', created: '2026-12-06T10:00:00Z', checks: 1, byHand: false, lastStatus: 'passed', lastRunAt: '2026-12-06T10:05:00Z', hasPlan: true, editedByHand: false },
+  { name: 'Login', request: 'Log in', created: '2026-12-06T10:00:00Z', checks: 0, byHand: false, lastStatus: '', lastRunAt: '', hasPlan: false, editedByHand: false },
 ];
 
 describe('Tests', () => {

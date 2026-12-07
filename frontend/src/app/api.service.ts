@@ -31,11 +31,27 @@ export interface GuideState {
   proposal: Step | null;
   /** The last step waits for its expected result: the proposal, when there is one, is that check. */
   expecting: boolean;
+  /** A saved test shown step by step, when one is. */
+  demo: DemoState | null;
   finished: string | null;
   /** The class name the test would be saved under. */
   testName: string;
   checks: number;
   testSource: string;
+}
+
+/** A saved test's plan shown step by step in the chat's browser. */
+export interface DemoState {
+  test: string;
+  request: string;
+  /** Its login is step 1, done as the demo starts. */
+  hasLogin: boolean;
+  steps: Step[];
+  /** The step Next does; 0 once over. */
+  current: number;
+  over: boolean;
+  /** Why it stopped before its end. */
+  failure: string | null;
 }
 
 /** The test's login: the steps that fill its form (never the login itself), or a login by hand. */
@@ -90,6 +106,10 @@ export interface SavedTest {
   /** passed, failed, skipped… or empty if never run. */
   lastStatus: string;
   lastRunAt: string;
+  /** Its plan is kept: Demo can show it. */
+  hasPlan: boolean;
+  /** Its file was changed by hand since JTests wrote it: its plan no longer describes it. */
+  editedByHand: boolean;
 }
 
 export interface TestSuite {
@@ -284,6 +304,20 @@ export class ApiService {
 
   rejectProposal(reason: string): Observable<GuideState> {
     return this.http.post<GuideState>('api/chat/reject', { reason });
+  }
+
+  /** Shows a saved test's plan in the chat's browser, step by step. */
+  startDemo(site: string, test: string): Observable<GuideState> {
+    return this.http.post<GuideState>('api/chat/demo', { site, test });
+  }
+
+  /** Does the step shown and checks its expected result, then shows the next. */
+  demoNext(): Observable<GuideState> {
+    return this.http.post<GuideState>('api/chat/demo/next', {});
+  }
+
+  stopDemo(): Observable<GuideState> {
+    return this.http.post<GuideState>('api/chat/demo/stop', {});
   }
 
   /** The last step kept without an expected result. */

@@ -39,15 +39,19 @@ import java.util.List;
 import javax.tools.JavaCompiler;
 import javax.tools.ToolProvider;
 
-import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.Credentials;
+import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.guide.GuideSession;
+import org.jtools.jtests.core.port.GuidedBrowser;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.ModelRequest;
-import org.jtools.jtests.core.port.GuidedBrowser;
 import org.jtools.jtests.core.prompt.PagePrompt;
+import org.jtools.jtests.core.script.GuidedTest;
 import org.jtools.jtests.core.script.JavaNames;
+import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.PlanStep;
 import org.jtools.jtests.core.step.StepAction;
+import org.jtools.jtests.core.step.Target;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -197,6 +201,28 @@ class GuideInBrowserTest {
         String test = jtests.performProposal().testSource();
         assertTrue(test.contains("System.getenv(\"JTESTS_USERNAME\")") && test.contains("System.getenv(\"JTESTS_PASSWORD\")"), test);
         assertFalse(test.contains(FixtureApplication.PASSWORD));
+    }
+
+    @Test
+    void showsASavedPlanStepByStep() {
+        GuideStep fillUser = new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#username"), GuideStep.USERNAME, "Type your username.");
+        GuidedTest plan = new GuidedTest("OrderTea", "Order tea", application.url("/home"), null, List.of(fillUser), false, null, List.of(
+                new PlanStep(new GuideStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders"),
+                        new GuideStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.LABEL, "Product"), null, "The order form is shown")),
+                PlanStep.of(new GuideStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Product"), "Tea", "Name the product")),
+                new PlanStep(new GuideStep(StepAction.CLICK, Target.role("button", "Save"), null, "Save it"),
+                        new GuideStep(StepAction.EXPECT_TEXT, Target.of(Target.Kind.CSS, "[role=status]"), "Order saved: Tea", "It is saved"))));
+        assertThrows(JTestsException.class, () -> jtests.startDemo("fixture", plan, Credentials.none()), "it logs in: its login first");
+
+        GuideSession.State started = jtests.startDemo("fixture", plan, new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD));
+        assertEquals(GuideSession.Connection.LOGGED_IN, started.connection(), started.message());
+        assertEquals(2, started.demo().currentNumber(), "logged in, step 1: step 2 is shown");
+        assertEquals(3, jtests.demoNext().demo().currentNumber());
+        assertEquals(4, jtests.demoNext().demo().currentNumber());
+        GuideSession.State over = jtests.demoNext();
+        assertTrue(over.demo().over());
+        assertNull(over.demo().failure(), "every step done, every expected result held");
+        assertEquals("The demo is over: every step was done.", over.message());
     }
 
     @Test

@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
-import { ApiService, GuideState } from '../api.service';
+import { ApiService, GuideState, SavedTest } from '../api.service';
 import { CodeView } from '../shared/code-view';
 import { ViewCall, valueOf } from '../shared/view-call';
 import { ModelStateService } from '../model-state.service';
@@ -39,6 +39,11 @@ export class Chat {
   protected readonly answers = this.draft.answers;
   protected readonly dom = this.draft.dom;
   protected readonly replayPause = this.draft.replayPause;
+  protected readonly work = this.draft.work;
+  protected readonly chosenTest = this.draft.chosenTest;
+  protected readonly watchRun = this.draft.watchRun;
+  /** The site's tests, for Demo and Test to choose from. */
+  protected readonly tests = signal<SavedTest[]>([]);
 
   protected readonly connected = computed(() => !!this.state() && this.state()!.connection !== 'disconnected');
   protected readonly loggedIn = computed(() => this.state()?.connection === 'logged-in');
@@ -63,6 +68,46 @@ export class Chat {
         this.testName.set(suggested);
       }
     });
+  }
+
+  /** Switches what the view is for; Demo and Test list the site's tests to choose from. */
+  protected switchTo(work: 'build' | 'demo' | 'test'): void {
+    this.work.set(work);
+    if (work !== 'build') this.loadTests();
+  }
+
+  /** Why a test cannot be shown in Demo; empty when it can. */
+  protected whyNoDemo(test: SavedTest): string {
+    if (test.byHand) return 'written by hand';
+    if (!test.hasPlan) return 'no plan kept';
+    if (test.editedByHand) return 'edited by hand since';
+    return '';
+  }
+
+  protected startDemo(): void {
+    if (this.state()?.steps.length && !confirm('Start the demo? The steps of the test being built are dropped unless you saved it.')) return;
+    this.chatCall('Opening the site for the demo…', this.api.startDemo(this.selection.selectedId(), this.chosenTest()));
+  }
+
+  protected demoNext(): void {
+    this.chatCall('Doing the step…', this.api.demoNext());
+  }
+
+  protected stopDemo(): void {
+    this.chatCall('…', this.api.stopDemo());
+  }
+
+  /** Runs the test chosen, as its JUnit test in a JVM of its own, and opens the run: a result for each step, the report. */
+  protected runTest(): void {
+    this.call.send('Starting the run…', this.api.startRun(this.selection.selectedId(), [this.chosenTest()], '', this.watchRun()), (run) =>
+      void this.router.navigate(['/runs', run.id]),
+    );
+  }
+
+  private loadTests(): void {
+    const site = this.selection.selectedId();
+    if (!site) return;
+    this.api.tests(site).subscribe({ next: (tests) => this.tests.set(tests), error: (error) => this.call.fail(error) });
   }
 
   protected connect(): void {

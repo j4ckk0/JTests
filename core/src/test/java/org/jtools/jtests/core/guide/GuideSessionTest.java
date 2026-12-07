@@ -39,7 +39,9 @@ import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.port.GuidedBrowser;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.ModelRequest;
+import org.jtools.jtests.core.script.GuidedTest;
 import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.PlanStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 import org.junit.jupiter.api.Test;
@@ -50,6 +52,7 @@ class GuideSessionTest {
     /** A browser that answers at once, one link on its page, and counts what it is asked. */
     static class FakeBrowser implements GuidedBrowser {
         final AtomicInteger clears = new AtomicInteger(), highlights = new AtomicInteger();
+        final List<GuideStep> performed = new java.util.concurrent.CopyOnWriteArrayList<>();
         volatile boolean closed;
         /** Whether the page shows a login form, until a login is done. */
         volatile boolean loginForm;
@@ -89,6 +92,7 @@ class GuideSessionTest {
         @Override
         public void perform(GuideStep step) throws BrowserException {
             if ("absent".equals(step.value())) throw new BrowserException("The check does not hold: no such text.");
+            performed.add(step);
         }
 
         @Override
@@ -193,6 +197,29 @@ class GuideSessionTest {
         assertEquals(StepAction.CLICK, guide.proposeNext().proposal().action());
         guide.performProposal();
         assertFalse(guide.skipExpected().expecting(), "the user may skip it too");
+    }
+
+    @Test
+    void showsASavedPlanStepByStepAndStopsWhereItsExpectedResultDoesNotHold() {
+        FakeBrowser browser = new FakeBrowser();
+        GuideSession guide = new GuideSession(() -> browser, () -> answering(CLICK_ORDERS));
+        GuideStep open = new GuideStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders");
+        GuideStep shown = new GuideStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.TEXT, "Orders"), null, "The orders are shown");
+        GuideStep absent = new GuideStep(StepAction.EXPECT_TEXT, Target.of(Target.Kind.TEXT, "Orders"), "absent", "Absent");
+        GuidedTest plan = new GuidedTest("OpenOrders", "Open the orders", URI.create("https://app.example/home"), null, List.of(), false, null,
+                List.of(new PlanStep(open, shown), new PlanStep(open, absent)));
+
+        GuideSession.State started = guide.startDemo("shop", plan, Credentials.none());
+        assertEquals(1, started.demo().currentNumber(), "the first step is shown");
+        assertTrue(browser.highlights.get() > 0);
+        GuideSession.State second = guide.demoNext();
+        assertEquals(List.of(open, shown), browser.performed, "the step, then its expected result");
+        assertEquals(2, second.demo().currentNumber());
+        GuideSession.State stopped = guide.demoNext();
+        assertTrue(stopped.demo().over());
+        assertTrue(stopped.demo().failure().startsWith("Step 2 was done, but its expected result does not hold"), stopped.demo().failure());
+        assertThrows(JTestsException.class, guide::demoNext, "nothing more to do");
+        assertEquals(null, guide.stopDemo().demo());
     }
 
     @Test

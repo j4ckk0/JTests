@@ -82,13 +82,20 @@ public final class GuideSession {
      */
     public record State(String siteId, Connection connection, String url, String message, String request, TestLogin login,
                         List<PlanStep> steps, int firstStepNumber, GuideStep proposal, boolean expecting, String finished,
-                        String testName, int checks, String testSource) {}
+                        String testName, int checks, String testSource, DemoState demo) {}
 
     /**
      * The test's login, its step 1: the steps that fill the login form (with the placeholders, never the login), or a
      * login by hand; {@code addedForThisGuide} when it was missing and done as this guide started.
      */
     public record TestLogin(List<GuideStep> steps, boolean byHand, boolean addedForThisGuide) {}
+
+    /**
+     * A saved test shown step by step: its name and request, its steps from {@code firstStepNumber} (its login, when
+     * it has one, is step 1, done as the demo starts), the step Next does — 0 once over —, and why it stopped early.
+     */
+    public record DemoState(String testName, String request, boolean hasLogin, List<PlanStep> steps, int firstStepNumber,
+                            int currentNumber, boolean over, String failure) {}
 
     /** A guide to save as a test, and the site it was made on — both read at once, under the lock. */
     public record GuideToSave(String siteId, GuidedTest test) {}
@@ -97,6 +104,7 @@ public final class GuideSession {
     private final Object lock = new Object();
     private final SiteConnection site;
     private final Guide guide = new Guide();
+    private final Demo demo = new Demo();
     private String message = "";
     private volatile State state;
 
@@ -119,6 +127,7 @@ public final class GuideSession {
             try {
                 message = site.open(siteId, target, siteLogin);
                 guide.reset("", null);
+                demo.stop();
                 LOG.info(() -> "connected to " + site.origin() + ": " + site.connection().jsonName());
             } catch (BrowserException failure) {
                 JTestsException refused = site.failure(failure);
@@ -162,6 +171,7 @@ public final class GuideSession {
             GuidedBrowser browser = site.loggedInBrowser();
             if (asked == null || asked.isBlank()) throw new JTestsException("Say what you want to do in the application.");
             String request = asked.strip();
+            demo.stop();
             boolean loginAdded;
             try {
                 browser.clearHighlight();
@@ -184,6 +194,105 @@ public final class GuideSession {
     }
 
     /**
+     * Shows a saved test's plan in a new browser window, step by step: the site opened and logged in — with {@code
+     * siteLogin}, the site's login given this session, when the plan logs in — then its first step highlighted. A
+     * guide under way is dropped: the page asks first.
+     */
+    public State startDemo(String siteId, GuidedTest plan, Credentials siteLogin) {
+        synchronized (lock) {
+            if (!plan.loginSteps().isEmpty() && siteLogin.isEmpty()) {
+                throw new JTestsException("This test logs in: give the site's login in the bar above, then start the demo again.");
+            }
+            try {
+                message = site.open(siteId, plan.url(), plan.loginSteps().isEmpty() ? Credentials.none() : siteLogin);
+            } catch (BrowserException failure) {
+                JTestsException refused = site.failure(failure);
+                forget();
+                publish();
+                throw refused;
+            }
+            guide.reset("", null);
+            demo.start(plan);
+            if (site.connection() == Connection.LOGIN_BY_HAND) {
+                message = "Log in by hand in the browser window, then say you are logged in: the demo goes on from there.";
+                return publish();
+            }
+            try {
+                openDemo();
+            } catch (BrowserException failure) {
+                demo.fail("The demo could not start: " + site.scrub(failure.getMessage()));
+            }
+            LOG.info(() -> "demo of " + plan.className() + " started");
+            return publish();
+        }
+    }
+
+    /**
+     * Does the step shown and checks its expected result, then shows the next one; a step that cannot be done, or an
+     * expected result that does not hold, ends the demo there, and says why.
+     */
+    public State demoNext() {
+        synchronized (lock) {
+            if (!demo.isOn() || demo.isOver()) throw new JTestsException("No demo step to do: start a demo.");
+            GuidedBrowser browser = site.loggedInBrowser();
+            message = "";
+            try {
+                if (!demo.isOpened()) {
+                    // after a login by hand: the demo starts here
+                    openDemo();
+                    return publish();
+                }
+                browser.clearHighlight();
+            } catch (BrowserException failure) {
+                demo.fail("The demo could not go on: " + site.scrub(failure.getMessage()));
+                return publish();
+            }
+            PlanStep step = demo.current();
+            int number = demo.currentNumber();
+            try {
+                browser.perform(step.action());
+            } catch (BrowserException failure) {
+                demo.fail("Step " + number + " could not be done: " + site.scrub(failure.getMessage()));
+                return publish();
+            }
+            if (step.expected() != null) {
+                try {
+                    browser.perform(step.expected());
+                } catch (BrowserException doesNotHold) {
+                    demo.fail("Step " + number + " was done, but its expected result does not hold: " + site.scrub(doesNotHold.getMessage()));
+                    return publish();
+                }
+            }
+            demo.advance();
+            try {
+                if (!demo.isOver()) browser.highlight(demo.current().action(), demo.currentNumber());
+                else message = "The demo is over: every step was done.";
+            } catch (BrowserException failure) {
+                demo.fail("The next step cannot be shown: " + site.scrub(failure.getMessage()));
+            }
+            return publish();
+        }
+    }
+
+    /** Ends the demo; the browser stays where it is. */
+    public State stopDemo() {
+        synchronized (lock) {
+            demo.stop();
+            clearHighlightQuietly();
+            message = "";
+            return publish();
+        }
+    }
+
+    /** The demo's start, once logged in: the page the guide started from, then the first step highlighted. */
+    private void openDemo() throws BrowserException {
+        GuidedBrowser browser = site.loggedInBrowser();
+        if (demo.plan().start() != null) browser.perform(demo.plan().start());
+        demo.opened();
+        if (!demo.isOver()) browser.highlight(demo.current().action(), demo.currentNumber());
+    }
+
+    /**
      * Clears the chat for a new test: the request, its steps and the step on offer gone, its highlight with it; the
      * browser stays open where it is, logged in. A guide not saved is lost: the page asks first.
      */
@@ -191,6 +300,7 @@ public final class GuideSession {
         synchronized (lock) {
             clearHighlightQuietly();
             guide.reset("", null);
+            demo.stop();
             return publish();
         }
     }
@@ -419,6 +529,13 @@ public final class GuideSession {
         LOG.info(() -> "logged in at the guide's start: " + site.origin());
     }
 
+    private DemoState demoState() {
+        if (!demo.isOn()) return null;
+        GuidedTest shown = demo.plan();
+        return new DemoState(shown.className(), shown.request(), shown.hasLogin(), shown.steps(), shown.firstStepNumber(),
+                demo.isOver() ? 0 : demo.currentNumber(), demo.isOver(), demo.failure());
+    }
+
     /** The number a step of the guide is shown with: from 2 when the test's login is step 1, as its test file says. */
     private int stepNumber(int index) {
         return (site.testHasNoLogin() ? 1 : 2) + index;
@@ -452,6 +569,7 @@ public final class GuideSession {
 
     /** The site forgotten: the browser closed, the login, the connection and the guide gone. */
     private void forget() {
+        demo.stop();
         site.forget();
         message = "";
         guide.reset("", null);
@@ -482,7 +600,7 @@ public final class GuideSession {
         TestLogin login = test.hasLogin() ? new TestLogin(test.loginSteps(), test.loggedInByHand(), guide.isLoginAdded()) : null;
         state = new State(site.siteId(), site.connection(), site.url() == null ? "" : site.url().toString(), message,
                 guide.request(), login, test.steps(), test.firstStepNumber(), guide.proposal(), guide.isExpecting(), guide.finished(), testName,
-                test.checks(), source);
+                test.checks(), source, demoState());
         return state;
     }
 }

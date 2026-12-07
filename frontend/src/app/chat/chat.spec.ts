@@ -20,6 +20,7 @@ const STATE: GuideState = {
   testName: 'OrderTea',
   checks: 0,
   testSource: 'class OrderTea {}',
+  demo: null,
 };
 
 describe('Chat', () => {
@@ -27,14 +28,14 @@ describe('Chat', () => {
     TestBed.configureTestingModule({ imports: [Chat], providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] }),
   );
 
-  async function shown(state: GuideState): Promise<{ page: HTMLElement; http: ReturnType<typeof answerSharedState> }> {
+  async function shown(state: GuideState) {
     const fixture = TestBed.createComponent(Chat);
     fixture.detectChanges();
     const http = answerSharedState();
     http.expectOne('api/chat').flush(state);
     await fixture.whenStable();
     fixture.detectChanges();
-    return { page: fixture.nativeElement as HTMLElement, http };
+    return { page: fixture.nativeElement as HTMLElement, http, fixture };
   }
 
   it('shows the request, the steps done and the step proposed, a check marked as such', async () => {
@@ -107,6 +108,30 @@ describe('Chat', () => {
     expect([...page.querySelectorAll('.proposal button')].map((b) => b.textContent?.trim())).toEqual(['Check it', 'Not this one', 'Skip']);
     [...page.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Skip')?.click();
     expect(http.expectOne('api/chat/expected/skip').request.method).toBe('POST');
+  });
+
+  it('shows a saved test step by step in Demo, the step Next does marked', async () => {
+    const demo = {
+      test: 'OrderTea',
+      request: 'Order tea',
+      hasLogin: true,
+      steps: [
+        { number: 2, action: 'click', target: 'link "Orders"', value: null, caption: 'Open the orders', shown: 'click link "Orders"', check: false, expected: null },
+        { number: 3, action: 'click', target: 'button "Save"', value: null, caption: 'Save it', shown: 'click button "Save"', check: false, expected: null },
+      ],
+      current: 3,
+      over: false,
+      failure: null,
+    };
+    const { page, http, fixture } = await shown({ ...STATE, request: '', steps: [], proposal: null, demo });
+    ([...page.querySelectorAll('[role=tab]')].find((b) => b.textContent?.trim() === 'Demo') as HTMLButtonElement).click();
+    http.match((request) => request.url === 'api/tests').forEach((request) => request.flush([]));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page.querySelector('.demo-steps .current')?.textContent).toContain('Save it');
+    expect(page.querySelector('.demo-steps li')?.textContent).toContain('Log in');
+    [...page.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Next')?.click();
+    expect(http.expectOne('api/chat/demo/next').request.method).toBe('POST');
   });
 
   it('opens the site chosen when disconnected', async () => {

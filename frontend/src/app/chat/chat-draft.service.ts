@@ -10,6 +10,9 @@ export interface PageAnswer {
 
 export type ChatMode = 'test' | 'screenshot' | 'dom';
 
+/** What the chat view is for: building a test, showing one, or running one. */
+export type WorkMode = 'build' | 'demo' | 'test';
+
 /**
  * What the chat holds on the page only — the message being typed, the questions about the page and their answers,
  * the test's name as the user changed it, the DOM read — kept while the user visits the other views, until the page
@@ -17,6 +20,10 @@ export type ChatMode = 'test' | 'screenshot' | 'dom';
  */
 @Injectable({ providedIn: 'root' })
 export class ChatDraftService {
+  readonly work = signal<WorkMode>('build');
+  /** The test chosen in Demo or Test. */
+  readonly chosenTest = signal('');
+  readonly watchRun = signal(false);
   readonly mode = signal<ChatMode>('test');
   readonly message = signal('');
   readonly rejectReason = signal('');

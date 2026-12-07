@@ -55,6 +55,9 @@ final class GuideApi {
     static final String REPLAY = WebServer.API + "/chat/replay";
     static final String RESET = WebServer.API + "/chat/reset";
     static final String SKIP_EXPECTED = WebServer.API + "/chat/expected/skip";
+    static final String DEMO = WebServer.API + "/chat/demo";
+    static final String DEMO_NEXT = WebServer.API + "/chat/demo/next";
+    static final String DEMO_STOP = WebServer.API + "/chat/demo/stop";
     static final String SAVE = WebServer.API + "/chat/save";
     static final String DOM = WebServer.API + "/chat/page/dom";
     static final String ANALYSE = WebServer.API + "/chat/page/analyse";
@@ -74,6 +77,12 @@ final class GuideApi {
                 .post(REPLAY, ex -> state(guide.replay(replayPause(ex))))
                 .post(RESET, ex -> state(guide.resetGuide()))
                 .post(SKIP_EXPECTED, ex -> state(guide.skipExpected()))
+                .post(DEMO, ex -> {
+                    Map<String, Object> body = ex.jsonObject();
+                    return state(application.startDemo(text(body, "site"), text(body, "test")));
+                })
+                .post(DEMO_NEXT, ex -> state(guide.demoNext()))
+                .post(DEMO_STOP, ex -> state(guide.stopDemo()))
                 .post(SAVE, ex -> WorkbenchApi.test(application.saveGuide(text(ex.jsonObject(), "name"))))
                 .get(DOM, ex -> dom(guide.readDom()))
                 .post(ANALYSE, ex -> {
@@ -103,6 +112,23 @@ final class GuideApi {
         out.put("testName", state.testName());
         out.put("checks", state.checks());
         out.put("testSource", state.testSource());
+        out.put("demo", demo(state.demo()));
+        return out;
+    }
+
+    /** The demo under way: its steps numbered, the one Next does; null when there is none. */
+    static Map<String, Object> demo(GuideSession.DemoState demo) {
+        if (demo == null) return null;
+        Map<String, Object> out = Json.obj();
+        out.put("test", demo.testName());
+        out.put("request", demo.request());
+        out.put("hasLogin", demo.hasLogin());
+        List<Map<String, Object>> steps = new ArrayList<>();
+        for (int i = 0; i < demo.steps().size(); i++) steps.add(planStep(demo.steps().get(i), demo.firstStepNumber() + i));
+        out.put("steps", steps);
+        out.put("current", demo.currentNumber());
+        out.put("over", demo.over());
+        out.put("failure", demo.failure());
         return out;
     }
 

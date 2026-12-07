@@ -1,12 +1,96 @@
 <div class="layout">
   <section class="conversation-panel panel" aria-label="Chat">
     <div class="row chat-head">
-      <h2>Chat</h2>
+      <div class="modes-tabs" role="tablist" aria-label="Mode">
+        <button type="button" role="tab" [class.on]="work() === 'build'" [attr.aria-selected]="work() === 'build'" (click)="switchTo('build')" title="Build a test, step by step">Build</button>
+        <button type="button" role="tab" [class.on]="work() === 'demo'" [attr.aria-selected]="work() === 'demo'" (click)="switchTo('demo')" title="Show a test's steps, one at a time">Demo</button>
+        <button type="button" role="tab" [class.on]="work() === 'test'" [attr.aria-selected]="work() === 'test'" (click)="switchTo('test')" title="Run a test, its report">Test</button>
+      </div>
       <span class="grow"></span>
-      @if (state()?.request || answers().length) {
+      @if (work() === 'build' && (state()?.request || answers().length)) {
         <button type="button" class="secondary" (click)="resetChat()" [disabled]="!!call.busy()" title="Clear the conversation; the browser stays open">New chat</button>
       }
     </div>
+    @if (work() === 'demo') {
+      <div class="mode-pane stack">
+        @if (state()?.demo; as demo) {
+          <p><strong>{{ demo.test }}</strong> · <span class="muted">{{ demo.request }}</span></p>
+          <ol class="demo-steps">
+            @if (demo.hasLogin) {
+              <li class="done"><span class="number">1</span> Log in <span class="muted">— done as the demo started</span></li>
+            }
+            @for (step of demo.steps; track step.number) {
+              <li [class.current]="step.number === demo.current" [class.done]="demo.current === 0 ? !demo.failure : step.number < demo.current">
+                <span class="number">{{ step.number }}</span>
+                {{ step.caption }} <code>{{ step.shown }}</code>
+                @if (step.expected; as expected) {
+                  <div class="expected"><span class="badge passed">expected</span> {{ expected.caption }} <code>{{ expected.shown }}</code></div>
+                }
+                @if (step.number === demo.current) {
+                  <div class="muted">Highlighted in the browser window: Next does it, then checks its expected result.</div>
+                }
+              </li>
+            }
+          </ol>
+          @if (demo.failure) {
+            <p class="error" role="alert">{{ demo.failure }}</p>
+          } @else if (demo.over) {
+            <p class="ok">Every step was done, and its expected result held.</p>
+          }
+          <div class="row">
+            <button type="button" (click)="demoNext()" [disabled]="!!call.busy() || demo.over || state()?.connection !== 'logged-in'">Next</button>
+            <button type="button" class="secondary" (click)="stopDemo()" [disabled]="!!call.busy()">Stop the demo</button>
+          </div>
+        } @else {
+          <p class="muted">Shows a saved test in the browser window, one step at a time: each step highlighted with its explanation, done when you click Next, its expected result checked.</p>
+          <label class="field">
+            The test to show
+            <select [value]="chosenTest()" (change)="chosenTest.set(value($event))">
+              <option value="">Choose a test…</option>
+              @for (test of tests(); track test.name) {
+                <option [value]="test.name" [disabled]="!!whyNoDemo(test)">{{ test.name }}{{ whyNoDemo(test) ? ' (' + whyNoDemo(test) + ')' : '' }}</option>
+              }
+            </select>
+          </label>
+          <div class="row"><button type="button" (click)="startDemo()" [disabled]="!!call.busy() || !chosenTest()">Start the demo</button></div>
+        }
+        @if (call.busy(); as doing) {
+          <p class="busy" role="status">{{ doing }}</p>
+        }
+        @if (call.error(); as error) {
+          <p class="error" role="alert">{{ error }}</p>
+        }
+      </div>
+    }
+    @if (work() === 'test') {
+      <div class="mode-pane stack">
+        <p class="muted">
+          Runs a saved test as its JUnit test, in a JVM of its own, as CI would: a result for each step, the step that failed with a
+          screenshot of the page, and a bug report to hand over.
+        </p>
+        <label class="field">
+          The test to run
+          <select [value]="chosenTest()" (change)="chosenTest.set(value($event))">
+            <option value="">Choose a test…</option>
+            @for (test of tests(); track test.name) {
+              <option [value]="test.name">{{ test.name }}{{ test.lastStatus ? ' (last: ' + test.lastStatus + ')' : '' }}</option>
+            }
+          </select>
+        </label>
+        <label class="inline"><input type="checkbox" [checked]="watchRun()" (change)="watchRun.set($any($event.target).checked)" /> watch the browser, slowed down</label>
+        <div class="row">
+          <button type="button" (click)="runTest()" [disabled]="!!call.busy() || !chosenTest()">Run the test</button>
+          <a routerLink="/runs">The runs</a>
+        </div>
+        @if (call.busy(); as doing) {
+          <p class="busy" role="status">{{ doing }}</p>
+        }
+        @if (call.error(); as error) {
+          <p class="error" role="alert">{{ error }}</p>
+        }
+      </div>
+    }
+    @if (work() === 'build') {
     <ol class="conversation" aria-live="polite">
       @if (!state()?.request && !answers().length) {
         <li class="hint muted">
@@ -127,6 +211,7 @@
         }
       </p>
     </form>
+    }
   </section>
 
   <aside class="side stack">

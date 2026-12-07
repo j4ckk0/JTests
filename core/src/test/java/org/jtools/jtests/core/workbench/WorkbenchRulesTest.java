@@ -65,6 +65,27 @@ class WorkbenchRulesTest {
     }
 
     @Test
+    void showsAPlanOnlyWhileItStillSaysWhatTheTestDoes(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), new FakeExecutor(), Map::of);
+        Site site = workbench.sites().save("", "Shop", "https://app.example/");
+        GuidedTest plan = GuidedTest.ofActions("OpenOrders", "Open the orders", URI.create("https://app.example/"), List.of(), false, null,
+                List.of(new GuideStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.TEXT, "Orders"), null, "The orders are shown")));
+        SavedTest saved = workbench.library().saveTest(site.id(), plan);
+        assertTrue(saved.hasPlan() && !saved.editedByHand());
+        assertEquals(plan, workbench.library().plan(site.id(), "OpenOrders"));
+
+        Path file = folder.resolve("sites/shop/java/OpenOrders.java");
+        Files.writeString(file, Files.readString(file).replace("// A test written by JTests", "// A test written by JTests, changed by hand"));
+        assertTrue(workbench.library().tests(site.id()).getFirst().editedByHand());
+        JTestsException edited = assertThrows(JTestsException.class, () -> workbench.library().plan(site.id(), "OpenOrders"));
+        assertTrue(edited.getMessage().contains("edited by hand"), edited.getMessage());
+
+        Files.writeString(folder.resolve("sites/shop/java/ByHand.java"), "class ByHand {}");
+        JTestsException byHand = assertThrows(JTestsException.class, () -> workbench.library().plan(site.id(), "ByHand"));
+        assertTrue(byHand.getMessage().contains("written by hand"), byHand.getMessage());
+    }
+
+    @Test
     void keepsASuiteAsItWasWhenItsNewVersionDoesNotCompile(@TempDir Path folder) {
         FakeExecutor executor = new FakeExecutor();
         Workbench workbench = new Workbench(new Workspace(folder), executor, Map::of);

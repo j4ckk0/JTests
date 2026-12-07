@@ -23,5 +23,8 @@ package org.jtools.jtests.core.workbench;
 /**
  * A test of the workspace: its class name, the request it was made from, when, how many checks it has, and how its
  * last run ended — empty if never run. A test written by hand into the workspace has no request: {@code byHand}.
+ * {@code hasPlan}: its plan is kept, which Demo plays; {@code editedByHand}: its file was changed since JTests wrote it
+ * from its plan, which then no longer describes it.
  */
-public record SavedTest(String name, String request, String created, int checks, boolean byHand, String lastStatus, String lastRunAt) {}
+public record SavedTest(String name, String request, String created, int checks, boolean byHand, String lastStatus, String lastRunAt,
+                        boolean hasPlan, boolean editedByHand) {}

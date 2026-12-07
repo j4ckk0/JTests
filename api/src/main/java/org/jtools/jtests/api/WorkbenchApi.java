@@ -148,6 +148,8 @@ final class WorkbenchApi {
         out.put("byHand", test.byHand());
         out.put("lastStatus", test.lastStatus());
         out.put("lastRunAt", test.lastRunAt());
+        out.put("hasPlan", test.hasPlan());
+        out.put("editedByHand", test.editedByHand());
         return out;
     }
 
