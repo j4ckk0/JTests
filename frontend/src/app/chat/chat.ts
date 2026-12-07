@@ -7,6 +7,8 @@ import { ViewCall, valueOf } from '../shared/view-call';
 import { ModelStateService } from '../model-state.service';
 import { SiteSelectionService } from '../site-selection.service';
 import { ChatDraftService } from './chat-draft.service';
+import { DemoPane } from './demo-pane';
+import { TestPane } from './test-pane';
 
 /**
  * The chat that writes a test: the site opened in a browser JTests drives, logged in with the site's login; the
@@ -17,7 +19,7 @@ import { ChatDraftService } from './chat-draft.service';
  */
 @Component({
   selector: 'app-chat',
-  imports: [RouterLink, CodeView],
+  imports: [RouterLink, CodeView, DemoPane, TestPane],
   templateUrl: './chat.html',
   styleUrl: './chat.css',
 })
@@ -42,7 +44,6 @@ export class Chat {
   protected readonly replayPause = this.draft.replayPause;
   protected readonly work = this.draft.work;
   protected readonly chosenTest = this.draft.chosenTest;
-  protected readonly watchRun = this.draft.watchRun;
   /** The site's tests, for Demo and Test to choose from. */
   protected readonly tests = signal<SavedTest[]>([]);
 
@@ -79,34 +80,6 @@ export class Chat {
   /** Switches what the view is for; Demo and Test list the site's tests to choose from. */
   protected switchTo(work: 'build' | 'demo' | 'test'): void {
     this.work.set(work);
-  }
-
-  /** Why a test cannot be shown in Demo; empty when it can. */
-  protected whyNoDemo(test: SavedTest): string {
-    if (test.byHand) return 'written by hand';
-    if (!test.hasPlan) return 'no plan kept';
-    if (test.editedByHand) return 'edited by hand since';
-    return '';
-  }
-
-  protected startDemo(): void {
-    if (this.state()?.steps.length && !confirm('Start the demo? The steps of the test being built are dropped unless you saved it.')) return;
-    this.chatCall('Opening the site for the demo…', this.api.startDemo(this.selection.selectedId(), this.chosenTest()));
-  }
-
-  protected demoNext(): void {
-    this.chatCall('Doing the step…', this.api.demoNext());
-  }
-
-  protected stopDemo(): void {
-    this.chatCall('…', this.api.stopDemo());
-  }
-
-  /** Runs the test chosen, as its JUnit test in a JVM of its own, and opens the run: a result for each step, the report. */
-  protected runTest(): void {
-    this.call.send('Starting the run…', this.api.startRun(this.selection.selectedId(), [this.chosenTest()], '', this.watchRun()), (run) =>
-      void this.router.navigate(['/runs', run.id]),
-    );
   }
 
   private loadTests(): void {
@@ -228,7 +201,7 @@ export class Chat {
     });
   }
 
-  private show(state: GuideState): void {
+  protected show(state: GuideState): void {
     this.state.set(state);
   }
 }

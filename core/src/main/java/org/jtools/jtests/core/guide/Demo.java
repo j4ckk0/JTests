@@ -49,7 +49,7 @@ final class Demo {
      * The message to show.
      */
     String open(SiteConnection site, String siteId, TestPlan shown, Credentials login) throws BrowserException {
-        String opened = site.open(siteId, shown.url(), shown.loginSteps().isEmpty() ? Credentials.none() : login);
+        String message = site.open(siteId, shown.url(), shown.loginSteps().isEmpty() ? Credentials.none() : login);
         start(shown);
         if (shown.loggedInByHand()) site.askLoginByHand();
         if (site.connection() == Connection.LOGIN_BY_HAND) {
@@ -60,7 +60,7 @@ final class Demo {
         } catch (BrowserException failure) {
             fail("The demo could not start: " + site.scrub(failure.getMessage()));
         }
-        return opened;
+        return message;
     }
 
     /**
@@ -137,8 +137,6 @@ final class Demo {
 
     boolean isOn() { return plan != null; }
 
-    TestPlan plan() { return plan; }
-
     /** The step highlighted in the browser now: the one Next does, once the demo has opened; null otherwise. */
     GuideStep highlighted() { return opened && !isOver() ? current().action() : null; }
 
@@ -155,5 +153,4 @@ final class Demo {
 
     void fail(String why) { failure = why; }
 
-    String failure() { return failure; }
 }

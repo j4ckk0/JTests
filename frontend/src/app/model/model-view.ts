@@ -149,13 +149,13 @@ export class ModelView {
   }
 
   /**
-   * Asks the provider for its models. {@code onItsOwn}: when the page asks, not the user — then Ollama or a server only,
-   * since Claude's list needs the key and goes to Anthropic.
+   * Asks the provider for its models. `onItsOwn`: when the page asks, not the user — then only a server on this
+   * computer: a remote one, and Claude, are sent the key, so they wait for a click.
    */
   protected listModels(onItsOwn = false): void {
     const provider = this.provider();
     if (provider === 'none' || provider === 'embedded') return;
-    if (onItsOwn && provider === 'claude') return;
+    if (onItsOwn && (provider === 'claude' || !onThisComputer(this.url()))) return;
     if (provider !== 'claude' && !this.url().trim()) return;
     this.listing.send(
       'Asking…',
@@ -179,5 +179,14 @@ export class ModelView {
         this.saved.set(true);
       },
     );
+  }
+}
+
+/** Whether an address is this computer's: what the page may ask for its models without a click. */
+function onThisComputer(address: string): boolean {
+  try {
+    return ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(address).hostname);
+  } catch {
+    return false;
   }
 }

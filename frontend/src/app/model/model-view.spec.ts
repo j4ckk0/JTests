@@ -32,4 +32,16 @@ describe('ModelView', () => {
     [...page.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Use this model')?.click();
     expect(http.expectOne((request) => request.url === 'api/model' && request.method === 'POST').request.body.model).toBe('qwen2.5:7b');
   });
+
+  it('asks a remote server for its models only when the user clicks', async () => {
+    const fixture = TestBed.createComponent(ModelView);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.match('api/model').forEach((request) => request.flush({ ...MODEL, provider: 'openai-compatible', url: 'https://models.example/v1' }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    http.expectNone('api/model/available');
+    ([...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find((b) => b.textContent?.trim() === 'list them') as HTMLButtonElement).click();
+    expect(http.expectOne('api/model/available').request.body.url).toBe('https://models.example/v1');
+  });
 });
