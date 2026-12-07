@@ -64,6 +64,9 @@ open what was downloaded until you clear its quarantine: `xattr -dr com.apple.qu
    each test as it ends, a failure's message and trace.
 6. **Suites**: pick tests, put them in order, and save the suite; run it like a test.
 
+No application of your own to try it on? [doc/PRACTICE-SITES.md](doc/PRACTICE-SITES.md) lists sites made for
+practising test automation.
+
 ![The suites: tests picked and ordered](doc/images/suites.png)
 
 | View | What you do there |
@@ -231,7 +234,8 @@ runner/    JUnitTestExecutor: the tests compiled and run in a JVM of their own (
 api/       JTestsApi, GuideApi, WorkbenchApi: the HTTP API over core
 frontend/  the Angular page: chat/, tests/, suites/, runs/, sites/, model/ (src/app/api.service.ts: the API's mirror)
 app/       Launcher: the program; src/assembly: the distributions
-doc/       ARCHITECTURE.md (the modules, the API, where a feature goes), COMPONENTS.md (what a distribution carries)
+doc/       ARCHITECTURE.md (the modules, the API, where a feature goes), COMPONENTS.md (what a distribution carries),
+           PRACTICE-SITES.md (sites to try JTests on)
 ```
 
 ## Third-party software and trademarks

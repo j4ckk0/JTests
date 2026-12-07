@@ -1,0 +1,44 @@
+# Sites to try JTests on
+
+To try JTests before pointing it at your own application, use a site made for practising test automation. The three
+below have a login form, which lets you try JTests' login as well as its guide.
+
+| Site | Address to add in JTests | What it offers |
+|---|---|---|
+| **SauceDemo**, Sauce Labs' demo shop | `https://www.saucedemo.com/` | A realistic shop: login, products, cart, checkout. It also has a locked-out user and error cases. |
+| **The Internet** | `https://the-internet.herokuapp.com/login` | Small pages that each do one thing (login, checkboxes, dropdowns, hover): the easiest place to start. |
+| **OrangeHRM demo** | `https://opensource-demo.orangehrmlive.com/` | An HR application: menus, forms, tables. |
+
+These sites show their test usernames and passwords on their own login page. Read them there and give them to JTests:
+click **No login** in the bar above every view, or **give it** in *Sites*. As for any site, JTests keeps a login in
+memory only, for the session.
+
+## A first test
+
+1. **Add the site:** in *Sites*, add SauceDemo with the address above, then give its login.
+2. **Ask for a flow:** in *Chat*, open the site and ask, for example, "Add the backpack to the cart and check the cart
+   shows 1 item".
+3. **Accept the steps:** agree to each step JTests proposes and highlights in the browser.
+4. **Save and run:** save the test, then run it from *Tests*.
+
+The integrated model, in a "with model" distribution, guides short flows like that one. For longer ones such as a
+checkout, a larger model guides better: Ollama with a 7B model or more, or Claude.
+
+## Before you start
+
+- **They are someone else's servers.** They are published for practice, but run your tests now and then, never in a
+  loop or as a load test, and follow each site's own terms.
+- **Claude reads the page.** If Claude is the model, the page's content goes to Anthropic. That is harmless on these
+  demo sites; think about it before you use Claude on your own application.
+- **They can change.** These sites are not JTests': their pages, logins or addresses may change, and a test that
+  passed may then fail.
+
+SauceDemo, Sauce Labs, The Internet and OrangeHRM are named here only to say where JTests can be tried. They are
+trademarks of their respective owners, and JTests is not affiliated with any of them.
+
+## More sites
+
+Lists of practice sites, kept by others:
+
+- [A curated list of sites to practice testing on](https://github.com/JapneetSachdeva1/free-sites-to-practice-testing)
+- [Best Selenium practice websites (BugBug)](https://bugbug.io/blog/software-testing/best-selenium-practice-websites/)
