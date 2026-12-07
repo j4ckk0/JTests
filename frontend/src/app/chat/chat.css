@@ -1,25 +1,39 @@
+/* Two columns: the chat, as tall as the window, and beside it the session, the guide and the test being made. */
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-columns: minmax(0, 3fr) minmax(20rem, 2fr);
   gap: 1rem;
   align-items: start;
+}
+
+/* The window's height less the menu bar, the work bar, the footer and the view's margins: the chat scrolls inside. */
+.conversation-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  height: calc(100vh - 12rem);
+  min-height: 26rem;
+  box-sizing: border-box;
+}
+
+.side {
+  position: sticky;
+  top: 1rem;
+  max-height: calc(100vh - 12rem);
+  overflow-y: auto;
 }
 
 @media (max-width: 1100px) {
   .layout {
     grid-template-columns: 1fr;
   }
-}
-
-.conversation-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.head {
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid var(--border);
+  .conversation-panel {
+    height: auto;
+  }
+  .side {
+    position: static;
+    max-height: none;
+  }
 }
 
 .conversation {
@@ -29,7 +43,9 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+  flex: 1;
   min-height: 12rem;
+  overflow-y: auto;
 }
 
 .conversation li {
@@ -40,6 +56,8 @@
 
 .conversation .hint {
   max-width: none;
+  margin: auto;
+  text-align: center;
 }
 
 .conversation .user {
@@ -85,8 +103,7 @@ code {
   font-size: 0.82rem;
 }
 
-.tools,
-.save {
+.tools {
   padding-top: 0.75rem;
   border-top: 1px solid var(--border);
 }
@@ -99,8 +116,51 @@ code {
   border-top: 1px solid var(--border);
 }
 
+.composer p {
+  margin: 0;
+}
+
+.send {
+  align-items: stretch;
+}
+
 .modes {
   display: flex;
   gap: 1rem;
   flex-wrap: wrap;
+}
+
+.session dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.5rem 0.75rem;
+  margin: 0 0 0.75rem;
+  align-items: baseline;
+}
+
+.session dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.session dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.howto summary {
+  cursor: pointer;
+  list-style-position: outside;
+}
+
+.howto summary h2 {
+  display: inline;
+}
+
+.howto ol {
+  padding-left: 1.25rem;
+  margin: 0.75rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
 }

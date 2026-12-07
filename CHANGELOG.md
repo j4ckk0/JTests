@@ -5,6 +5,9 @@ section as the notes.
 
 ## Unreleased
 
+- The chat in two columns: the conversation as tall as the window, its message box larger; beside it the session
+  (site, login, browser, model, and the buttons to open or close the site), how it works, the test to save, its code
+  and the page's DOM.
 - Fixed: a browser's password manager could fill a site's login, given in JTests, into the language model's form, the
   username as the model and the password as its API key, which the model then received. The model's form is no
   longer filled in, the site logins are no longer offered to the password manager, and JTests refuses a site's login

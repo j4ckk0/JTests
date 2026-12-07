@@ -1,34 +1,13 @@
 <div class="layout">
-  <section class="conversation-panel panel">
-    <div class="row head">
-      @if (connected()) {
-        <strong>{{ state()?.url }}</strong>
-        <span class="muted">{{ state()?.message }}</span>
-        <span class="grow"></span>
-        @if (state()?.connection === 'login-by-hand') {
-          <button type="button" (click)="confirmLoggedIn()" [disabled]="!!call.busy()">I am logged in</button>
-        }
-        @if (!onSelectedSite() && selection.site()) {
-          <button type="button" class="secondary" (click)="connect()" [disabled]="!!call.busy()">Open {{ selection.site()!.name }} instead</button>
-        }
-        <button type="button" class="secondary" (click)="disconnect()" [disabled]="!!call.busy()">Close the browser</button>
-      } @else if (selection.site(); as site) {
-        <span>Open <strong>{{ site.name }}</strong> in a browser to start.</span>
-        @if (!site.loginSet) {
-          <span class="muted">No login given for it this session: JTests will not log in (set it in the bar above).</span>
-        }
-        <span class="grow"></span>
-        <button type="button" (click)="connect()" [disabled]="!!call.busy()">Open the site</button>
-      } @else {
-        <span>Add the site to test first, in <a routerLink="/sites">Sites</a>.</span>
-      }
-    </div>
-
+  <section class="conversation-panel panel" aria-label="Chat">
     <ol class="conversation" aria-live="polite">
       @if (!state()?.request && !answers().length) {
         <li class="hint muted">
-          Say what the test should do. The model proposes one step at a time, highlighted in the browser window; say
-          <em>Do it</em> or <em>Not this one</em>. It ends with checks — what makes it a test — and you save it.
+          @if (!connected()) {
+            Open the site first (on the right), then say here what the test should do.
+          } @else {
+            Say what the test should do, below: the model proposes one step at a time, highlighted in the browser window.
+          }
         </li>
       }
       @if (state(); as state) {
@@ -89,42 +68,114 @@
       </div>
     }
 
-    @if (state()?.steps?.length) {
-      <form class="save row" (submit)="$event.preventDefault(); save()">
-        <label class="field grow">
-          Save as the test
-          <input [value]="testName()" (input)="testName.set(value($event))" aria-label="Test name" />
-        </label>
-        <span class="muted">
-          {{ state()!.steps.length }} step{{ state()!.steps.length === 1 ? '' : 's' }},
-          @if (state()!.checks) {
-            {{ state()!.checks }} check{{ state()!.checks === 1 ? '' : 's' }}
-          } @else {
-            <span class="error">no check yet: it would only fail on an element it does not find</span>
-          }
-        </span>
-        <button type="submit" [disabled]="!!call.busy() || !testName()">Save as test</button>
-      </form>
-    }
-
     <form class="composer" (submit)="$event.preventDefault(); send()">
       <div class="modes" role="radiogroup" aria-label="What the message is">
         <label class="inline"><input type="radio" name="mode" [checked]="mode() === 'test'" (change)="mode.set('test')" /> write a test</label>
         <label class="inline"><input type="radio" name="mode" [checked]="mode() === 'screenshot'" (change)="mode.set('screenshot')" /> ask about the page (screenshot)</label>
         <label class="inline"><input type="radio" name="mode" [checked]="mode() === 'dom'" (change)="mode.set('dom')" /> ask about the page (DOM)</label>
       </div>
-      <div class="row">
-        <textarea rows="2" class="grow" [placeholder]="placeholder()" [value]="message()" (input)="message.set(value($event))"
+      <div class="row send">
+        <textarea rows="3" class="grow" [placeholder]="placeholder()" [value]="message()" (input)="message.set(value($event))"
           (keydown.control.enter)="send()" aria-label="Message"></textarea>
         <button type="submit" [disabled]="!!call.busy() || !loggedIn() || !modelState.current()?.ready || (mode() === 'test' && !message().trim())">Send</button>
       </div>
-      @if (!modelState.current()?.ready) {
-        <p class="muted">Choose a <a routerLink="/model">language model</a> first.</p>
-      }
+      <p class="muted">
+        Ctrl+Enter sends.
+        @if (!modelState.current()?.ready) {
+          Choose a <a routerLink="/model">language model</a> first.
+        }
+      </p>
     </form>
   </section>
 
-  <aside class="stack">
+  <aside class="side stack">
+    <section class="panel session" aria-label="Session">
+      <h2>Session</h2>
+      @if (selection.site(); as site) {
+        <dl>
+          <dt>Site</dt>
+          <dd><strong>{{ site.name }}</strong><br /><span class="muted">{{ site.url }}</span></dd>
+          <dt>Login</dt>
+          <dd>
+            @if (site.loginSet) {
+              <span class="badge passed">given for this session</span>
+            } @else {
+              <span class="badge">none</span> <span class="muted">JTests will not log in: give it in the bar above.</span>
+            }
+          </dd>
+          <dt>Browser</dt>
+          <dd>
+            @if (connected()) {
+              <span class="badge passed">{{ loggedIn() ? 'open' : 'open: log in by hand' }}</span>
+              <span class="muted">{{ state()?.message }}</span>
+            } @else {
+              <span class="badge">closed</span>
+            }
+          </dd>
+          <dt>Model</dt>
+          <dd>
+            @if (modelState.current()?.ready) {
+              <span class="badge passed">{{ modelState.current()?.provider === 'embedded' ? 'integrated' : modelState.current()?.model }}</span>
+            } @else {
+              <span class="badge failed">none</span>
+            }
+            <a routerLink="/model">change</a>
+          </dd>
+        </dl>
+        <div class="row">
+          @if (!connected()) {
+            <button type="button" (click)="connect()" [disabled]="!!call.busy()">Open the site</button>
+          } @else {
+            @if (state()?.connection === 'login-by-hand') {
+              <button type="button" (click)="confirmLoggedIn()" [disabled]="!!call.busy()">I am logged in</button>
+            }
+            @if (!onSelectedSite()) {
+              <button type="button" class="secondary" (click)="connect()" [disabled]="!!call.busy()">Open {{ site.name }} instead</button>
+            }
+            <button type="button" class="secondary" (click)="disconnect()" [disabled]="!!call.busy()">Close the browser</button>
+          }
+        </div>
+      } @else {
+        <p>Add the site to test first, in <a routerLink="/sites">Sites</a>.</p>
+      }
+    </section>
+
+    @if (state()?.steps?.length) {
+      <section class="panel">
+        <h2>Save the test</h2>
+        <form class="save stack" (submit)="$event.preventDefault(); save()">
+          <label class="field">
+            Class name
+            <input [value]="testName()" (input)="testName.set(value($event))" aria-label="Test name" />
+          </label>
+          <span class="muted">
+            {{ state()!.steps.length }} step{{ state()!.steps.length === 1 ? '' : 's' }},
+            @if (state()!.checks) {
+              {{ state()!.checks }} check{{ state()!.checks === 1 ? '' : 's' }}
+            } @else {
+              <span class="error">no check yet: it would only fail on an element it does not find</span>
+            }
+          </span>
+          <div class="row"><button type="submit" [disabled]="!!call.busy() || !testName()">Save as test</button></div>
+        </form>
+      </section>
+    }
+
+    <details class="panel howto" [open]="!state()?.request">
+      <summary><h2>How it works</h2></summary>
+      <ol>
+        <li><strong>Open the site</strong> above: JTests opens it in a browser window of its own and logs in with the login you gave.</li>
+        <li><strong>Say what the test should do</strong> in the chat, as you would tell a colleague: “Add the backpack to the cart and check the cart shows 1 item”.</li>
+        <li>The model proposes <strong>one step at a time</strong>, highlighted in the browser window: <em>Do it</em>, or <em>Not this one</em> with why — the model is told.</li>
+        <li>A test needs <strong>checks</strong>: what must be true at the end. Ask for them if the model does not.</li>
+        <li><strong>Save the test</strong>, then run it from Tests; <em>Replay</em> plays the steps again first if you wish.</li>
+      </ol>
+      <p class="muted">
+        <em>Ask about the page</em> sends the model a screenshot (a model that reads images) or the page's DOM, with your
+        question; its answer joins the chat. Nothing is installed in the site nor in the browser.
+      </p>
+    </details>
+
     @if (state()?.testSource; as source) {
       <section class="panel">
         <h2>The test so far</h2>
