@@ -3,7 +3,11 @@
 What each version brought, newest first: `scripts/linux/release.sh` publishes a version with its "## <version>"
 section as the notes.
 
-## Unreleased
+## 1.1.0
+
+Three modes: **Build** a test as a plan, each step with its expected result; show it in **Demo**, one step at a time;
+run it in **Test**, one result per step, with a screenshot and a bug report when a step fails. Built for Linux (x64)
+and Windows (x64), with and without the integrated model: there is no macOS distribution any more.
 
 - Three modes. **Build**: the chat builds a plan, step by step, each step tried live and given its expected
   result, proposed by the model and checked on the page; the plan is kept with its test and edited on the test's
@@ -34,7 +38,13 @@ section as the notes.
   into the sites, the test library and the runs; the workspace's records typed (its files keep 1.0.0's format, which
   a test checks); one rule for a site's address; the tests' environment in one place; clearer names
   (`RunStatus`, `TestOutcome`, `Sites.require`…), the same on the page as in the core.
-- The comments checked against the code, and corrected where they promised more than it does.
+- The comments checked against the code, and corrected where they promised more than it does (twice).
+- The architecture reviewed again: the plan is `TestPlan` (`core.plan`); one rule numbers the steps; the runs' JSON
+  in `RunJson`; the chat's Demo and Test panes are components of their own.
+- Fixed: a test named after a class its file imports (`Order`, `Path`…) is refused with a clear message; analysing
+  a screenshot during a demo keeps its step highlighted.
+- The language model's page asks a remote server for its models only when you click: only a server on this
+  computer is asked as the page opens.
 - A test that stopped a run after a fixed 3 s now waits for the run's test to start.
 
 ## 1.0.0

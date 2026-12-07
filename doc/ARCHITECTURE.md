@@ -109,6 +109,8 @@ The reviews before and after 1.0.0 fixed the bugs they found and gave the busine
 its connection and its guide, the workbench into the sites, the test library and the runs, the workspace's records
 typed, one address rule, one home for the tests' environment. What remains:
 
+- **`GuideSession`** is at its threshold (about 500 lines): its public records (`State`, `TestLogin`, `DemoState`) could
+  go to a file of their own when the next feature lands there.
 - **One name per concept** across Java, JSON and TypeScript: the API's routes are `/api/chat/*` for the guide's
   operations, `siteId` / `site`, "embedded" / "integrated" (the page says "integrated").
 - Smaller: `PlaywrightBrowser.Channel` as a top-level type, the OS checks in one place, `SuiteWriter`'s literals in a

@@ -34,14 +34,14 @@ unpack and run, with nothing to install: it carries its own Java runtime and the
 
 | Archive | Size | Language model |
 |---|---|---|
-| `jtests-1.0.0-<platform>` | about 140 MB | one you choose in it: Ollama or an OpenAI-compatible server on your computer or network, or Claude |
-| `jtests-1.0.0-<platform>-with-model` | about 1.8 GB | the same, plus an **integrated model**, Qwen3-1.7B, run by llama.cpp on your computer: it works at once, with nothing leaving the computer |
+| `jtests-1.1.0-<platform>` | about 140 MB | one you choose in it: Ollama or an OpenAI-compatible server on your computer or network, or Claude |
+| `jtests-1.1.0-<platform>-with-model` | about 1.8 GB | the same, plus an **integrated model**, Qwen3-1.7B, run by llama.cpp on your computer: it works at once, with nothing leaving the computer |
 
 The integrated model is small and runs on the processor. It needs about 2 GB of free memory, and up to a few minutes
 to load the first time. It reads at most 20,000 characters of a page, does not read screenshots, and guides simple
 flows. A larger model (`qwen2.5:7b` or more in Ollama, or Claude) guides better.
 
-Platforms: **Linux** (x64), **Windows** (x64), **macOS** (Apple silicon).
+Platforms: **Linux** (x64), **Windows** (x64).
 
 ### Requirements
 
@@ -50,19 +50,17 @@ installs nothing in it: no extension, no change to your profile (Playwright star
 
 - **Linux**: `/opt/google/chrome` or `/opt/microsoft/msedge`. A snap, Flatpak or distribution Chromium is not found.
 - **Windows**: Program Files, or your user's AppData.
-- **macOS**: `/Applications`.
 
 ## Install and start
 
 1. Unpack the archive.
 2. Start JTests:
-   - **Linux or macOS**: `./jtests.sh`.
+   - **Linux**: `./jtests.sh`.
    - **Windows**: `JTests.exe` (no console) or `jtests.bat` (with one).
 3. Your browser opens JTests' page at `http://127.0.0.1:8096/`. JTests stops 15 seconds after its last page is
    closed; `--keep-alive` keeps it running.
 
-The archives are not signed. Windows may warn about `JTests.exe` (*More info ▸ Run anyway*), and macOS may refuse to
-open what was downloaded until you clear its quarantine: `xattr -dr com.apple.quarantine jtests-1.0.0`.
+The archives are not signed: Windows may warn about `JTests.exe` (*More info ▸ Run anyway*).
 
 ## First steps
 
@@ -209,7 +207,7 @@ scripts/linux/build.sh                 # mvn clean package: app/target/jtests.ja
 scripts/linux/ci.sh                    # the same, quiet, the page's dependencies exactly as package-lock.json has them
 scripts/linux/run.sh                   # build if needed, start, open the browser (--no-browser, --keep-alive…)
 scripts/linux/stop.sh                  # stop the servers still running
-scripts/linux/package.sh               # releases/jtests-<version>-linux.tar.gz, -windows.zip, -macos.tar.gz
+scripts/linux/package.sh               # releases/jtests-<version>-linux.tar.gz, -windows.zip
 scripts/linux/package.sh --with-model  # and the three -with-model archives
 ```
 

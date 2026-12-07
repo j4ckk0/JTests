@@ -36,7 +36,7 @@ the chat's, not the tests' when they run. Nothing else in JTests uses it.
 - **What is carried**: the `node` executable alone (`node.exe` on Windows) — not npm, nothing installed with it,
   nothing written outside the folder. JTests gives the driver its path (`PLAYWRIGHT_NODEJS_PATH`), and the tests' own
   JVM the same; it never uses a Node.js installed on the computer.
-- **Version**: 24.21.0 (an LTS line), for the distribution's platform: `linux-x64`, `win-x64` or `darwin-arm64`, as
+- **Version**: 24.21.0 (an LTS line), for the distribution's platform: `linux-x64` or `win-x64`, as
   nodejs.org publishes them — the version the project's own builds and tests run Playwright's driver on.
 - **Licence**: the MIT License. `node/LICENSE` is Node.js' own licence file, whole: it holds the licences of what
   Node.js embeds — V8, ICU, libuv, OpenSSL (Apache License 2.0), zlib, undici and the others.

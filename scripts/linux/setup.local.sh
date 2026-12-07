@@ -39,7 +39,6 @@ keep() {   # keep <name> <URL>: the download, under that name, unless it is ther
 }
 keep node-linux.tar.gz "$NODE_LINUX" || exit 1
 keep node-windows.zip "$NODE_WINDOWS" || exit 1
-keep node-macos.tar.gz "$NODE_MACOS" || exit 1
 
 with_model=false
 for arg in ${local_args[@]+"${local_args[@]}"}; do
@@ -48,7 +47,6 @@ done
 if $with_model; then
   keep llm-linux.tar.gz "$LLM_LINUX" || exit 1
   keep llm-windows.zip "$LLM_WINDOWS" || exit 1
-  keep llm-macos.tar.gz "$LLM_MACOS" || exit 1
   # the licences: files all named LICENSE, which fetch would take for one another
   for licence in "llm-LICENSE $LLM_LICENSE" "model-LICENSE $MODEL_LICENSE"; do
     set -- $licence

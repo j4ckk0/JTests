@@ -33,7 +33,7 @@ scripts/linux/ci.sh                  # quiet, npm ci; the pre-push hook runs it
 scripts/linux/run.sh [--rebuild] [--port N] [--no-browser] [--keep-alive]
 scripts/linux/stop.sh [--port N]
 scripts/linux/fixture.local.sh [--port N]  # the tests' fake shop on its own, 127.0.0.1:18080 (doc/PRACTICE-SITES.md)
-scripts/linux/package.sh [--with-model]  # releases/jtests-<version>-{linux.tar.gz,windows.zip,macos.tar.gz}
+scripts/linux/package.sh [--with-model]  # releases/jtests-<version>-{linux.tar.gz,windows.zip}
                                      # (+ -with-model); built on Linux
 ```
 

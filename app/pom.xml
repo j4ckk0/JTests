@@ -76,7 +76,7 @@
   </build>
   <profiles>
     <!--
-      With jtools-parent's dist profile (mvn package -Pdist, scripts/linux/package.sh): the three distributions made
+      With jtools-parent's dist profile (mvn package -Pdist, scripts/linux/package.sh): the two distributions made
       again, each with the Node.js of its platform, which Playwright's driver runs on — JToolsFramework's have none,
       its build carrying the same files to every platform. They replace them in releases/, under the same names.
       Node.js comes from external/dist/ (scripts/linux/setup.sh). No browser: Playwright's Chromium is Google's Chrome
@@ -98,11 +98,10 @@
                 </goals>
                 <configuration>
                   <target>
-                    <fail message="no ${jtests.dist.archives}/node-linux.tar.gz, node-windows.zip, node-macos.tar.gz: run scripts/linux/setup.sh (scripts\windows\setup.bat)">
+                    <fail message="no ${jtests.dist.archives}/node-linux.tar.gz, node-windows.zip: run scripts/linux/setup.sh (scripts\windows\setup.bat)">
                       <condition><not><and>
                         <available file="${jtests.dist.archives}/node-linux.tar.gz"/>
                         <available file="${jtests.dist.archives}/node-windows.zip"/>
-                        <available file="${jtests.dist.archives}/node-macos.tar.gz"/>
                       </and></not></condition>
                     </fail>
                     <!-- only node and its licence: the system tar, its top folder stripped, '*' not crossing a '/' so
@@ -110,10 +109,6 @@
                     <mkdir dir="${jtests.dist.unpacked}/node/linux"/>
                     <exec executable="tar" failonerror="true">
                       <arg line="-xzf ${jtests.dist.archives}/node-linux.tar.gz -C ${jtests.dist.unpacked}/node/linux --strip-components 1 --wildcards --no-wildcards-match-slash */bin/node */LICENSE"/>
-                    </exec>
-                    <mkdir dir="${jtests.dist.unpacked}/node/macos"/>
-                    <exec executable="tar" failonerror="true">
-                      <arg line="-xzf ${jtests.dist.archives}/node-macos.tar.gz -C ${jtests.dist.unpacked}/node/macos --strip-components 1 --wildcards --no-wildcards-match-slash */bin/node */LICENSE"/>
                     </exec>
                     <unzip src="${jtests.dist.archives}/node-windows.zip" dest="${jtests.dist.unpacked}/node/windows">
                       <patternset includes="*/node.exe, */LICENSE"/>
@@ -183,7 +178,6 @@
                   <descriptors>
                     <descriptor>src/assembly/linux.xml</descriptor>
                     <descriptor>src/assembly/windows.xml</descriptor>
-                    <descriptor>src/assembly/macos.xml</descriptor>
                   </descriptors>
                 </configuration>
               </execution>
@@ -194,9 +188,9 @@
     </profile>
     <!--
       mvn package -Pdist,dist-model (scripts/linux/package.sh with its with-model option: jtools.conf's PACKAGE_OPTION): the same
-      three again, "with model" — llama.cpp's server for the platform and Qwen3-1.7B's weights in llm/, each with its
+      two again, "with model" — llama.cpp's server for the platform and Qwen3-1.7B's weights in llm/, each with its
       licence, from external/dist/ (scripts/linux/setup.sh with its model option):
-        releases/jtests-<version>-linux-with-model.tar.gz, -windows-with-model.zip, -macos-with-model.tar.gz
+        releases/jtests-<version>-linux-with-model.tar.gz, -windows-with-model.zip
     -->
     <profile>
       <id>dist-model</id>
@@ -221,7 +215,6 @@
                         <available file="${jtests.dist.archives}/llm-LICENSE"/>
                         <available file="${jtests.dist.archives}/llm-linux.tar.gz"/>
                         <available file="${jtests.dist.archives}/llm-windows.zip"/>
-                        <available file="${jtests.dist.archives}/llm-macos.tar.gz"/>
                       </and></not></condition>
                     </fail>
                     <!-- the system tar, not Ant's: llama.cpp's libraries are a soname and symlinks to it, which Ant
@@ -229,10 +222,6 @@
                     <mkdir dir="${jtests.dist.unpacked}/llm/linux"/>
                     <exec executable="tar" failonerror="true">
                       <arg line="-xzf ${jtests.dist.archives}/llm-linux.tar.gz -C ${jtests.dist.unpacked}/llm/linux --strip-components 1"/>
-                    </exec>
-                    <mkdir dir="${jtests.dist.unpacked}/llm/macos"/>
-                    <exec executable="tar" failonerror="true">
-                      <arg line="-xzf ${jtests.dist.archives}/llm-macos.tar.gz -C ${jtests.dist.unpacked}/llm/macos --strip-components 1"/>
                     </exec>
                     <unzip src="${jtests.dist.archives}/llm-windows.zip" dest="${jtests.dist.unpacked}/llm/windows"/>
                   </target>
@@ -260,7 +249,6 @@
                   <descriptors>
                     <descriptor>src/assembly/linux-with-model.xml</descriptor>
                     <descriptor>src/assembly/windows-with-model.xml</descriptor>
-                    <descriptor>src/assembly/macos-with-model.xml</descriptor>
                   </descriptors>
                 </configuration>
               </execution>

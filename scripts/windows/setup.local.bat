@@ -45,13 +45,11 @@ set "DIST=%EXT%\dist"
 if not exist "%DIST%" mkdir "%DIST%"
 call :keep node-linux.tar.gz "%NODE_LINUX%" || exit /b 1
 call :keep node-windows.zip "%NODE_WINDOWS%" || exit /b 1
-call :keep node-macos.tar.gz "%NODE_MACOS%" || exit /b 1
 set "WITH_MODEL=0"
 for %%a in (%*) do if /i "%%~a"=="--model" set "WITH_MODEL=1"
 if "%WITH_MODEL%"=="0" exit /b 0
 call :keep llm-linux.tar.gz "%LLM_LINUX%" || exit /b 1
 call :keep llm-windows.zip "%LLM_WINDOWS%" || exit /b 1
-call :keep llm-macos.tar.gz "%LLM_MACOS%" || exit /b 1
 rem the licences: files all named LICENSE, downloaded each under its own name
 "%CURL%" -fsSL -o "%DIST%\llm-LICENSE" "%LLM_LICENSE%" || exit /b 1
 "%CURL%" -fsSL -o "%DIST%\model-LICENSE" "%MODEL_LICENSE%" || exit /b 1
