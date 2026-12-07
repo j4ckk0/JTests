@@ -21,18 +21,18 @@ browser, a model and a test runner as interfaces (`core/port/`); the other modul
 
 | Module | Package | What it is |
 |---|---|---|
-| `core` | `org.jtools.jtests.core` | `JTests`, the one entry point: the model chosen, the chat, the workbench, and what joins them (the chat opened on a site with its login, its guide saved as a test); `Credentials`, in memory, scrubbed from every text |
-| | `….core.guide` | `GuideSession`: the chat that writes a test — connect, guide step by step, replay, the page's DOM and analysis |
-| | `….core.workbench` | `Workbench` (sites, their logins in memory, tests, suites, runs one at a time), `Workspace` (the files), `TestRun` (a run as it goes), `Site`, `SavedTest`, `TestSuite` |
+| `core` | `org.jtools.jtests.core` | `JTests`, the one entry point: the model chosen, the chat, the workbench, and what joins them (the chat opened on a site with its login, its guide saved as a test); `Credentials`, in memory, scrubbed from every text; `WebAddress` (a site's address, and the origin a guide stays on) |
+| | `….core.guide` | `GuideSession`: the chat that writes a test — connect, guide step by step, replay, the page's DOM and analysis — under one lock; its `SiteConnection` (the browser, the login, the origin) and `Guide` (the request, the steps, the step on offer) |
+| | `….core.workbench` | `Workbench`, which holds `Sites` (the sites, their logins in memory), `TestLibrary` (tests and suites) and `RunScheduler` (runs, one at a time); `Workspace` (the files, and the records it keeps: `TestRecord`, `TestSuite`, `RunRecord`); `TestRun` (a run as it goes), `RunStatus`, `Site`, `SavedTest` |
 | | `….core.step` | a step: `GuideStep`, `StepAction` (the closed set, its checks), `Target` (how an element is found), `StepParser` (a model's answer read and checked) |
 | | `….core.prompt` | what a model is asked: `StepPrompt` (the next step), `PagePrompt` (a screenshot or the DOM analysed) |
-| | `….core.script` | `PlaywrightTestWriter` (a guide as a JUnit 5 test), `SuiteWriter` (a JUnit Platform suite), `JavaNames` (the names allowed) |
+| | `….core.script` | `GuidedTest` (a test the chat made), `PlaywrightTestWriter` (it, as a JUnit 5 test), `TestEnvironment` (the variables a saved test reads, and a run's environment), `SuiteWriter` (a JUnit Platform suite), `JavaNames` (the names allowed) |
 | | `….core.port` | `GuidedBrowser`, `LanguageModel`, `LanguageModels`, `ModelRequest`, `ModelSettings`, `ModelSettingsStore`, `TestExecutor` |
 | `browser` | `org.jtools.jtests.browser` | `PlaywrightBrowser` (every call on the one thread that owns Playwright), `LoginFormFiller`, `StepHighlighter`, `DomReader`, `PlaywrightInstallation` (Node.js, browsers, and which browser to drive), `InstalledBrowsers` (where Chrome and Edge are looked for); its test-jar: `FixtureApplication`, the runner's tests' too |
 | `model` | `org.jtools.jtests.model` | `EmbeddedModel` (llama.cpp's llama-server, started from `llm/` beside the jar — or the `jtests.llm` property — on 127.0.0.1), `OpenAiCompatibleModel` (Ollama, vLLM… — the JDK's HttpClient), `ClaudeModel` (Anthropic's Java SDK), `ModelCatalogue` |
 | `runner` | `org.jtools.jtests.runner` | `JUnitTestExecutor` (javac, then a JVM of its own, killed with what it started), `JUnitChildRunner` (that JVM's main: the JUnit Platform, each result told as a line) |
 | `api` | `org.jtools.jtests.api` | `JTestsApi` (the model, and the others registered), `GuideApi` (the chat), `WorkbenchApi` (sites, tests, suites, runs) |
-| `frontend` | — (Angular) | the page: `chat/`, `tests/`, `suites/`, `runs/`, `sites/`, `model/`, `shared/` (the work bar, the code view); `WorkspaceService` (the sites, the one worked on, the model) |
+| `frontend` | — (Angular) | the page: `chat/`, `tests/`, `suites/`, `runs/`, `sites/`, `model/`, `shared/` (the work bar, the code view); `SiteSelectionService` (the sites, the one worked on), `ModelStateService` (the model chosen) |
 | `app` | `org.jtools.jtests.app` | the program: `Launcher`, a `WebApp` serving the API; `PreferencesModelSettingsStore` |
 
 **The model's words are data, never code.** A model answers one step as JSON; `StepParser` accepts only the closed
@@ -67,13 +67,13 @@ Each step of the chat's state carries `shown`, the step as a person reads it. Th
 | `GET /api/chat/page/dom` | | `readDom()`: `{url, frames: [{url, html}], text}` |
 | `POST /api/chat/page/analyse` | `{question, view: screenshot\|dom}` | `analysePage(…)`: `{question, answer}` (the question asked) |
 | `GET /api/workspace` | | `{folder}` |
-| `GET /api/sites`, `POST /api/sites/save`, `/delete` | `{id, name, url}`, `{site}` | `Workbench.sites()`, `saveSite(…)`, `deleteSite(…)`: `{id, name, url, loginSet}` |
-| `POST /api/sites/login`, `/logout` | `{site, username, password}`, `{site}` | `setLogin(…)`, `forgetLogin(…)` |
-| `GET /api/tests?site=`, `POST /api/tests/delete` | `{site, name}` | `tests(…)`: `[{name, request, created, checks, byHand, lastStatus, lastRunAt}]`, `deleteTest(…)` |
-| `GET /api/tests/source?site=&name=` | | `source(…)`: `{name, source}`, a test's or a suite's Java |
-| `GET /api/suites?site=`, `POST /api/suites/save`, `/delete` | `{site, name, title, tests}` | `suites(…)`, `saveSuite(…)`, `deleteSuite(…)` |
-| `GET /api/runs?site=`, `GET /api/runs/one?site=&id=` | | `runs(…)`, `run(…)`: `{id, title, status, passed, failed, results, output…}` |
-| `POST /api/runs/start`, `/cancel` | `{site, tests, suite, watch}`, `{id}` | `startRun(…)`, `cancelRun(…)` |
+| `GET /api/sites`, `POST /api/sites/save`, `/delete` | `{id, name, url}`, `{site}` | `Workbench.sites()`: `all()`, `save(…)`, `delete(…)`: `{id, name, url, loginSet}` |
+| `POST /api/sites/login`, `/logout` | `{site, username, password}`, `{site}` | `sites().setLogin(…)`, `forgetLogin(…)` |
+| `GET /api/tests?site=`, `POST /api/tests/delete` | `{site, name}` | `library().tests(…)`: `[{name, request, created, checks, byHand, lastStatus, lastRunAt}]`, `deleteTest(…)` |
+| `GET /api/tests/source?site=&name=` | | `library().source(…)`: `{name, source}`, a test's or a suite's Java |
+| `GET /api/suites?site=`, `POST /api/suites/save`, `/delete` | `{site, name, title, tests}` | `library().suites(…)`, `saveSuite(…)`, `deleteSuite(…)` |
+| `GET /api/runs?site=`, `GET /api/runs/one?site=&id=` | | `runs().list(…)`, `find(…)`: `{id, title, status, passed, failed…}`, with `results` and `output` for one run |
+| `POST /api/runs/start`, `/cancel` | `{site, tests, suite, watch}`, `{id}` | `runs().start(…)`, `cancel(…)` |
 
 Its TypeScript mirror is `frontend/src/app/api.service.ts`.
 
@@ -96,21 +96,14 @@ Its TypeScript mirror is `frontend/src/app/api.service.ts`.
 - **What each distribution holds**: `app/src/assembly/` — `base-*` the program, its runtime, Node.js and the licences;
   `llm-*` the integrated model ([COMPONENTS.md](COMPONENTS.md)).
 
-## What the 1.0.0 review left for later
+## What is left for later
 
-The architecture review before 1.0.0 fixed the bugs it found — the run's stop, the program's stop, the integrated
-model's start, the run's output, a failed connect, the workspace's consistency, the chat's races — and moved its
-rules into core. These structural changes, wider, are left for a version of their own:
+The reviews before and after 1.0.0 fixed the bugs they found and gave the business its structure: the chat split into
+its connection and its guide, the workbench into the sites, the test library and the runs, the workspace's records
+typed, one address rule, one home for the tests' environment. What remains:
 
-- **Split `GuideSession`** into the site's connection (browser, login, origin), the guide (request, steps, replay,
-  the test to save) and the page's inspection (DOM, analysis); and **`Workbench`** into the sites, the test library
-  and the runs' scheduler.
-- **Type the runs**: records for a run and its summary, which `Workspace` reads and writes, instead of JSON maps;
-  `WorkbenchApi` translating them like the rest.
-- **One name per concept** across Java, JSON and TypeScript: "guide" or "chat" (`/api/chat`, `ChatState`,
-  `GuideSession`), the step actions (`nextStep` / `proposeNext`), `siteId` / `site`, "embedded" / "integrated".
-- **A `WebAddress` value** for the URL and origin rules `GuideSession`, `Workbench` and `StepParser` each apply.
-- **One builder of the tests' environment**, today split between the `Launcher` and `Workbench.startRun`.
+- **One name per concept** across Java, JSON and TypeScript: the API's routes are `/api/chat/*` for the guide's
+  operations, `siteId` / `site`, "embedded" / "integrated" (the page says "integrated").
 - Smaller: `PlaywrightBrowser.Channel` as a top-level type, the OS checks in one place, `SuiteWriter`'s literals in a
-  `JavaLiterals` class, a parity test between `PlaywrightTestWriter.locator` and `PlaywrightBrowser.locator`.
-
+  `JavaLiterals` class, a parity test between `PlaywrightTestWriter.statement`/`locator` and
+  `PlaywrightBrowser.perform`/`locator`.

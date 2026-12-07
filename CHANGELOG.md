@@ -3,6 +3,15 @@
 What each version brought, newest first: `scripts/linux/release.sh` publishes a version with its "## <version>"
 section as the notes.
 
+## Unreleased
+
+- The code's structure, from an architecture review: the chat split into its connection and its guide, the workbench
+  into the sites, the test library and the runs; the workspace's records typed (its files keep 1.0.0's format, which
+  a test checks); one rule for a site's address; the tests' environment in one place; clearer names
+  (`RunStatus`, `TestOutcome`, `Sites.require`…), the same on the page as in the core.
+- The comments checked against the code, and corrected where they promised more than it does.
+- A test that stopped a run after a fixed 3 s now waits for the run's test to start.
+
 ## 1.0.0
 
 The first release, in two versions for Linux (x64), Windows (x64) and macOS (Apple silicon), each with its Java

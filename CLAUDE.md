@@ -14,13 +14,13 @@ business; an Angular page is its view only. It serves `http://127.0.0.1:8096/`, 
 
 | Module | Key files |
 |---|---|
-| `core/` the business, pure Java | `JTests.java` (the one entry point); `guide/` (the chat), `workbench/` (sites, tests, suites, runs, the workspace's files), `step/`, `prompt/`, `script/` (the JUnit test and suite writers), `port/` (doc/ARCHITECTURE.md) |
+| `core/` the business, pure Java | `JTests.java` (the one entry point); `guide/` (the chat: `GuideSession`, `SiteConnection`, `Guide`), `workbench/` (`Sites`, `TestLibrary`, `RunScheduler`, the workspace's files and records), `step/`, `prompt/`, `script/` (the JUnit test and suite writers, `TestEnvironment`), `port/` (doc/ARCHITECTURE.md) |
 | `browser/` Playwright | `PlaywrightBrowser.java` (one owner thread), `LoginFormFiller`, `StepHighlighter`, `DomReader`, `PlaywrightInstallation` (Node.js, browsers, which browser), `InstalledBrowsers` |
 | `model/` | `EmbeddedModel` (llama.cpp + Qwen3-1.7B in a with-model distribution's `llm/`), `OpenAiCompatibleModel` (Ollama, servers), `ClaudeModel` (Anthropic Java SDK), `ModelCatalogue` |
 | `runner/` JUnit | `JUnitTestExecutor` (javac, a JVM per run), `JUnitChildRunner` (that JVM's main) |
 | `api/` | `JTestsApi.java` (`endpoints(server, application)`), `GuideApi` (the chat), `WorkbenchApi` (sites, tests, suites, runs) |
 | `frontend/` Angular, signals, standalone, zoneless | `src/app/api.service.ts` (TS mirror of the API), `app.ts`, `app.routes.ts`, ; `@jtools/web` is unpacked in `target/jtools-web` |
-| `frontend/src/app/` | the views `chat/`, `tests/`, `suites/`, `runs/`, `sites/`, `model/`; `shared/` (work bar, code view); `workspace.service.ts` |
+| `frontend/src/app/` | the views `chat/`, `tests/`, `suites/`, `runs/`, `sites/`, `model/`; `shared/` (work bar, code view); `site-selection.service.ts`, `model-state.service.ts` |
 | `app/` | `Launcher.java` (a `WebApp` with the API's endpoints; `--browser`, `--headless`, `--workspace`) |
 
 ## Commands
@@ -53,7 +53,7 @@ scripts/linux/package.sh [--with-model]  # releases/jtests-<version>-{linux.tar.
 - **JUnit is the program's** (compile scope in `runner` and `app`; the app's shade merges `META-INF/services`): the
   saved tests are compiled with `jdk.compiler`, which the distributions' runtime carries.
 - **Credentials and API keys** are never logged, stored, put in a prompt or a test, nor answered by the API: a site's
-  login is in `Workbench`'s memory; `Credentials.scrub` every text that leaves the guided browser or a run (results,
+  login is in `Sites`' memory; `Credentials.scrub` every text that leaves the guided browser or a run (results,
   output, run files); prompts and answers are not logged; a run's JVM loses the ANTHROPIC_ variables.
 - **Playwright** belongs to the thread that made it: every call goes through `PlaywrightBrowser.onOwner`. Its version
   is said twice — the pom's `playwright.version`, `externals.conf`'s `PLAYWRIGHT_DRIVER` (PlaywrightVersionTest).
