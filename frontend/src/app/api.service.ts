@@ -143,6 +143,11 @@ export class ApiService {
     return this.http.post<ModelState>('api/model', choice);
   }
 
+  /** The models a provider serves, asked of it with the key typed, else the one kept: the names to choose from. */
+  availableModels(choice: ModelChoice): Observable<{ models: string[] }> {
+    return this.http.post<{ models: string[] }>('api/model/available', choice);
+  }
+
   // the sites and their logins
 
   workspace(): Observable<{ folder: string }> {

@@ -23,7 +23,7 @@ import { ModelStateService } from '../model-state.service';
           </select>
         </label>
         @if (provider() === 'ollama' || provider() === 'openai-compatible') {
-          <label class="field">Address <input [value]="url()" (input)="url.set(value($event))" placeholder="http://127.0.0.1:11434" /></label>
+          <label class="field">Address <input [value]="url()" (input)="url.set(value($event))" (change)="listModels()" placeholder="http://127.0.0.1:11434" /></label>
         }
         @if (provider() !== 'none' && provider() !== 'embedded') {
           <label class="field">Model <input name="model" autocomplete="off" data-1p-ignore data-lpignore="true" [value]="model()" (input)="model.set(value($event))" placeholder="qwen2.5:7b" /></label>
@@ -35,6 +35,34 @@ import { ModelStateService } from '../model-state.service';
           </label>
         }
       </div>
+      @if (provider() !== 'none' && provider() !== 'embedded') {
+        <div class="available stack">
+          <div class="row">
+            <span class="muted">{{ provider() === 'claude' ? 'The models your key may use' : 'The models this server serves' }}</span>
+            <button type="button" class="link" (click)="listModels()" [disabled]="!!listing.busy()">{{ available() ? 'refresh' : 'list them' }}</button>
+            @if (listing.busy(); as doing) {
+              <span class="busy">{{ doing }}</span>
+            }
+          </div>
+          @if (listing.error(); as error) {
+            <p class="error" role="alert">{{ error }}</p>
+          }
+          @if (available(); as models) {
+            @if (models.length) {
+              <div class="row">
+                @for (name of models; track name) {
+                  <button type="button" class="model-choice" [class.chosen]="name === model()" (click)="choose(name)">{{ name }}</button>
+                }
+              </div>
+              @if (model() && !models.includes(model())) {
+                <p class="error">“{{ model() }}” is not among them: choose one above{{ provider() === 'ollama' ? ', or get it first with ollama pull ' + model() : '' }}.</p>
+              }
+            } @else {
+              <p class="muted">None yet{{ provider() === 'ollama' ? ': get one with ollama pull, qwen2.5:7b for instance' : '' }}.</p>
+            }
+          }
+        </div>
+      }
       @if (provider() === 'embedded') {
         <p class="muted">
           Carried by this JTests and run on this computer by llama.cpp: nothing leaves it. A small model, on the
@@ -62,6 +90,28 @@ import { ModelStateService } from '../model-state.service';
       }
     </section>
   `,
+  styles: `
+    .available {
+      gap: 0.5rem;
+      padding-top: 0.25rem;
+    }
+    .available p {
+      margin: 0;
+    }
+    button.model-choice {
+      background: var(--background);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 0.25rem 0.75rem;
+      font-size: 0.9rem;
+    }
+    button.model-choice.chosen {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+  `,
 })
 export class ModelView {
   protected readonly modelState = inject(ModelStateService);
@@ -73,12 +123,16 @@ export class ModelView {
   protected readonly model = signal('');
   protected readonly apiKey = signal('');
   protected readonly saved = signal(false);
+  /** The models the provider serves, once asked; undefined until then. */
+  protected readonly available = signal<string[] | undefined>(undefined);
+  protected readonly listing = new ViewCall();
 
   constructor() {
     this.api.model().subscribe((model) => {
       this.provider.set(model.provider);
       this.url.set(model.url);
       this.model.set(model.model);
+      this.listModels(true);
     });
   }
 
@@ -89,6 +143,30 @@ export class ModelView {
     const defaults = this.modelState.current();
     if (provider === 'ollama' && !this.url() && defaults) this.url.set(defaults.ollamaUrl);
     if (provider === 'claude' && !this.model() && defaults) this.model.set(defaults.claudeModel);
+    this.available.set(undefined);
+    this.listing.error.set(undefined);
+    this.listModels(true);
+  }
+
+  /**
+   * Asks the provider for its models. {@code onItsOwn}: when the page asks, not the user — then a local server only,
+   * since Claude's list needs the key and goes to Anthropic.
+   */
+  protected listModels(onItsOwn = false): void {
+    const provider = this.provider();
+    if (provider === 'none' || provider === 'embedded') return;
+    if (onItsOwn && provider === 'claude') return;
+    if (provider !== 'claude' && !this.url().trim()) return;
+    this.listing.send(
+      'Asking…',
+      this.api.availableModels({ provider, url: this.url(), model: '', apiKey: this.apiKey() }),
+      (answer) => this.available.set(answer.models),
+    );
+  }
+
+  protected choose(name: string): void {
+    this.model.set(name);
+    this.saved.set(false);
   }
 
   protected save(): void {

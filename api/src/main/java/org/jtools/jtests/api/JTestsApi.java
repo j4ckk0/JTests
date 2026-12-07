@@ -40,6 +40,7 @@ import org.jtools.jtests.core.port.ModelSettings;
 public final class JTestsApi {
 
     public static final String MODEL = WebServer.API + "/model";
+    public static final String MODELS_AVAILABLE = WebServer.API + "/model/available";
 
     private JTestsApi() {}
 
@@ -53,6 +54,7 @@ public final class JTestsApi {
                     application.useModel(modelSettings(ex.jsonObject()));
                     return model(application);
                 })
+                .post(MODELS_AVAILABLE, ex -> Map.of("models", application.availableModels(modelSettings(ex.jsonObject()))))
                 .refuse(JTestsException.class, 409);
     }
 

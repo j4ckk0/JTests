@@ -56,6 +56,7 @@ Each step of the chat's state carries `shown`, the step as a person reads it. Th
 | Endpoint | Body | core |
 |---|---|---|
 | `GET`/`POST /api/model` | `{provider: none\|embedded\|ollama\|openai-compatible\|claude, url, model, apiKey}` | `JTests.modelSettings()`, `useModel(…)`: `{provider, url, model, remote, apiKeySet, ready, embedded, ollamaUrl, claudeModel}` |
+| `POST /api/model/available` | `{provider, url, apiKey}` | `JTests.availableModels(…)`: `{models}`, the names the provider serves (the key typed, else the one kept) |
 | `GET /api/chat` | | `GuideSession.state()`: `{site, connection, url, message, request, steps, proposal, finished, testName, checks, testSource}` |
 | `POST /api/chat/connect` | `{site}` | `JTests.connect(…)` |
 | `POST /api/chat/connect/confirm`, `/disconnect` | | `confirmLoggedIn()`, `disconnect()` |

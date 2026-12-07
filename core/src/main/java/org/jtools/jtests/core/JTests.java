@@ -20,9 +20,12 @@ package org.jtools.jtests.core;
  * #L%
  */
 
+import java.util.List;
+
 import org.jtools.jtests.core.guide.GuideSession;
 import org.jtools.jtests.core.port.GuidedBrowser;
 import org.jtools.jtests.core.port.LanguageModel;
+import org.jtools.jtests.core.port.LanguageModel.ModelException;
 import org.jtools.jtests.core.port.LanguageModels;
 import org.jtools.jtests.core.port.ModelSettings;
 import org.jtools.jtests.core.port.ModelSettingsStore;
@@ -76,15 +79,26 @@ public final class JTests {
      */
     public synchronized void useModel(ModelSettings settings) {
         if (!models.offers(settings.provider())) throw new JTestsException("This JTests carries no integrated model: choose another, or take the \"with model\" version.");
-        Sites sites = workbench.sites();
-        if (sites.isLogin(settings.model()) || sites.isLogin(settings.apiKey())) {
-            throw new JTestsException("That is a site's login, not a model or its API key: your browser may have filled it in. Type the model's own.");
-        }
-        boolean sameService = settings.provider() == modelSettings.provider() && settings.url().equals(modelSettings.url());
-        String kept = sites.isLogin(modelSettings.apiKey()) ? "" : modelSettings.apiKey();
-        String key = settings.apiKey().isEmpty() && sameService ? kept : settings.apiKey();
+        if (workbench.sites().isLogin(settings.model())) throw notASiteLogin();
+        String key = keyFor(settings);
         modelSettings = settings.withApiKey(key);
         settingsStore.save(settings.withApiKey(""));
+    }
+
+    /**
+     * The models the provider of these settings serves, to choose from: asked with the key typed, else the one kept for
+     * the same provider at the same address.
+     */
+    public List<String> availableModels(ModelSettings settings) {
+        if ((settings.provider() == ModelSettings.Provider.OLLAMA || settings.provider() == ModelSettings.Provider.OPENAI_COMPATIBLE)
+                && settings.url().isEmpty()) {
+            throw new JTestsException("Give the server's address first.");
+        }
+        try {
+            return models.available(settings.withApiKey(keyFor(settings)));
+        } catch (ModelException failed) {
+            throw new JTestsException(failed.getMessage());
+        }
     }
 
     /** Opens the chat's browser on a site, logged in with the login given for it this session, if any. */
@@ -104,6 +118,23 @@ public final class JTests {
     public void close() {
         workbench.close();
         guide.close();
+    }
+
+    /**
+     * The key to use with these settings: the one typed, else the one kept for the same provider at the same address —
+     * never a site's login, which a browser's password manager may have filled in.
+     */
+    private String keyFor(ModelSettings settings) {
+        Sites sites = workbench.sites();
+        if (sites.isLogin(settings.apiKey())) throw notASiteLogin();
+        ModelSettings current = modelSettings;
+        boolean sameService = settings.provider() == current.provider() && settings.url().equals(current.url());
+        String kept = sites.isLogin(current.apiKey()) ? "" : current.apiKey();
+        return settings.apiKey().isEmpty() && sameService ? kept : settings.apiKey();
+    }
+
+    private static JTestsException notASiteLogin() {
+        return new JTestsException("That is a site's login, not a model or its API key: your browser may have filled it in. Type the model's own.");
     }
 
     private LanguageModel model() {

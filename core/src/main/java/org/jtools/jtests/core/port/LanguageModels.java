@@ -20,6 +20,8 @@ package org.jtools.jtests.core.port;
  * #L%
  */
 
+import java.util.List;
+
 /** Makes the language model the user's settings name: the model module's, given to {@code JTests} by the program. */
 @FunctionalInterface
 public interface LanguageModels {
@@ -29,4 +31,10 @@ public interface LanguageModels {
 
     /** Whether this program can give a model of that provider: the integrated one only in a "with model" distribution. */
     default boolean offers(ModelSettings.Provider provider) { return provider != ModelSettings.Provider.EMBEDDED; }
+
+    /**
+     * The models the provider of these settings serves, by the names to choose from, sorted: asked of the server, or of
+     * Anthropic with the key. None for a provider that has nothing to choose (none, the integrated one).
+     */
+    default List<String> available(ModelSettings settings) throws LanguageModel.ModelException { return List.of(); }
 }

@@ -45,6 +45,7 @@ import com.anthropic.models.beta.messages.BetaMessage;
 import com.anthropic.models.beta.messages.BetaOutputConfig;
 import com.anthropic.models.beta.messages.BetaStopReason;
 import com.anthropic.models.beta.messages.MessageCreateParams;
+import com.anthropic.models.models.ModelInfo;
 
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.ModelRequest;
@@ -82,12 +83,43 @@ public final class ClaudeModel implements LanguageModel, AutoCloseable {
 
     /** The client, made at the first question: without credentials the SDK refuses to make one, which the user is told. */
     private synchronized AnthropicClient client() {
-        if (client == null) {
-            AnthropicOkHttpClient.Builder builder = apiKey.isEmpty() ? AnthropicOkHttpClient.builder().fromEnv() : AnthropicOkHttpClient.builder().apiKey(apiKey);
-            if (baseUrl != null) builder.baseUrl(baseUrl);
-            client = builder.build();
-        }
+        if (client == null) client = newClient(apiKey, baseUrl);
         return client;
+    }
+
+    private static AnthropicClient newClient(String apiKey, String baseUrl) {
+        AnthropicOkHttpClient.Builder builder = apiKey.isEmpty() ? AnthropicOkHttpClient.builder().fromEnv() : AnthropicOkHttpClient.builder().apiKey(apiKey);
+        if (baseUrl != null) builder.baseUrl(baseUrl);
+        return builder.build();
+    }
+
+    /** The Claude models this key may use, by id, sorted: Anthropic's Models API. Only the key goes to Anthropic. */
+    static List<String> models(String apiKey) throws ModelException {
+        return models(apiKey, null);
+    }
+
+    static List<String> models(String apiKey, String baseUrl) throws ModelException {
+        AnthropicClient listing;
+        try {
+            listing = newClient(apiKey, baseUrl);
+        } catch (NoCredentialsException | CredentialResolutionException noKey) {
+            throw new ModelException("Claude needs an API key to list its models: type it, or set ANTHROPIC_API_KEY.", noKey);
+        }
+        try {
+            return listing.models().list().autoPager().stream().map(ModelInfo::id).sorted().toList();
+        } catch (UnauthorizedException | PermissionDeniedException refused) {
+            throw new ModelException("Anthropic refused the API key: check it.");
+        } catch (AnthropicServiceException failed) {
+            throw new ModelException("Anthropic answered HTTP " + failed.statusCode() + ": " + failed.getMessage());
+        } catch (AnthropicIoException unreachable) {
+            throw new ModelException("Anthropic could not be reached: " + unreachable.getMessage());
+        } catch (NoCredentialsException | CredentialResolutionException noKey) {
+            throw new ModelException("Claude needs an API key to list its models: type it, or set ANTHROPIC_API_KEY.", noKey);
+        } catch (AnthropicException failed) {
+            throw new ModelException("Claude's models could not be listed: " + failed.getMessage(), failed);
+        } finally {
+            listing.close();
+        }
     }
 
     @Override

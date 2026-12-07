@@ -47,6 +47,9 @@ public final class OpenAiCompatibleModel implements LanguageModel {
     /** How long an answer is waited for: a local model on a laptop can take a minute over a long page. */
     static final Duration TIMEOUT = Duration.ofSeconds(180);
     private static final String CHAT_ROUTE = "/v1/chat/completions";
+    private static final String MODELS_ROUTE = "/v1/models";
+    /** How long a list of models is waited for: the server answers it from what it holds. */
+    private static final Duration LIST_TIMEOUT = Duration.ofSeconds(15);
 
     private final String name;
     /** Whether the server is Ollama: its refusals are then said with Ollama's own remedies (ollama serve, ollama pull). */
@@ -99,6 +102,41 @@ public final class OpenAiCompatibleModel implements LanguageModel {
 
     @Override
     public String describe() { return name + " " + model + " at " + chatUrl.resolve("/"); }
+
+    /** The models the server at {@code url} serves, by name, sorted: its OpenAI-compatible {@code /v1/models}, which Ollama answers too. */
+    static List<String> models(String name, String url, String apiKey, boolean ollama) throws ModelException {
+        URI modelsUrl = URI.create(base(url) + MODELS_ROUTE);
+        HttpRequest.Builder get = HttpRequest.newBuilder(modelsUrl).timeout(LIST_TIMEOUT).GET();
+        if (!apiKey.isEmpty()) get.header("Authorization", "Bearer " + apiKey);
+        HttpResponse<String> response;
+        try (HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()) {
+            response = http.send(get.build(), HttpResponse.BodyHandlers.ofString());
+        } catch (HttpTimeoutException slow) {
+            throw new ModelException(name + " gave no list of its models within " + LIST_TIMEOUT.toSeconds() + " s.");
+        } catch (ConnectException refused) {
+            throw new ModelException(name + " does not answer at " + modelsUrl.resolve("/") + (ollama
+                    ? ": is Ollama started (ollama serve)?" : ": is the server started, and is this its address?"));
+        } catch (IOException failed) {
+            throw new ModelException(name + " could not be reached at " + modelsUrl.resolve("/") + ": " + failed.getMessage(), failed);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new ModelException("Interrupted while " + name + " was listing its models.");
+        }
+        Object json;
+        try {
+            json = Json.parse(response.body());
+        } catch (RuntimeException notJson) {
+            json = null;
+        }
+        if (response.statusCode() != 200) {
+            throw new ModelException(name + " did not list its models (HTTP " + response.statusCode() + "): " + errorOf(json));
+        }
+        if (json instanceof Map<?, ?> list && list.get("data") instanceof List<?> data) {
+            return data.stream().filter(Map.class::isInstance).map(one -> ((Map<?, ?>) one).get("id"))
+                    .filter(String.class::isInstance).map(String.class::cast).sorted().toList();
+        }
+        throw new ModelException(name + " answered something that is not a list of models.");
+    }
 
     private String contentOf(HttpResponse<String> response, boolean withScreenshot) throws ModelException {
         Object json;

@@ -20,9 +20,11 @@ package org.jtools.jtests.model;
  * #L%
  */
 
+import java.util.List;
 import java.util.Optional;
 
 import org.jtools.jtests.core.port.LanguageModel;
+import org.jtools.jtests.core.port.LanguageModel.ModelException;
 import org.jtools.jtests.core.port.LanguageModels;
 import org.jtools.jtests.core.port.ModelSettings;
 
@@ -53,6 +55,16 @@ public final class ModelCatalogue implements LanguageModels, AutoCloseable {
             lastSettings = settings;
         }
         return lastModel;
+    }
+
+    @Override
+    public List<String> available(ModelSettings settings) throws ModelException {
+        return switch (settings.provider()) {
+            case OLLAMA -> OpenAiCompatibleModel.models("Ollama", settings.url(), settings.apiKey(), true);
+            case OPENAI_COMPATIBLE -> OpenAiCompatibleModel.models("The server", settings.url(), settings.apiKey(), false);
+            case CLAUDE -> ClaudeModel.models(settings.apiKey());
+            case NONE, EMBEDDED -> List.of();
+        };
     }
 
     @Override

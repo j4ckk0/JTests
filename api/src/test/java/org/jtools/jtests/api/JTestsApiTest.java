@@ -127,6 +127,8 @@ class JTestsApiTest {
         assertEquals(409, filled.statusCode(), filled.body());
         assertFalse(filled.body().contains("pw-shop-1"));
         assertEquals(409, send(JTestsApi.MODEL, "{\"provider\":\"ollama\",\"url\":\"http://127.0.0.1:11434\",\"model\":\"qwen2.5:7b\",\"apiKey\":\"pw-shop-1\"}").statusCode());
+        assertEquals(409, send(JTestsApi.MODELS_AVAILABLE, "{\"provider\":\"ollama\",\"url\":\"http://127.0.0.1:11434\",\"apiKey\":\"pw-shop-1\"}").statusCode(),
+                "nor sent to list the models");
         Map<?, ?> chosen = (Map<?, ?>) json(JTestsApi.MODEL, "{\"provider\":\"ollama\",\"url\":\"http://127.0.0.1:11434\",\"model\":\"qwen2.5:7b\",\"apiKey\":\"\"}");
         assertEquals("qwen2.5:7b", chosen.get("model"));
         assertEquals(false, chosen.get("apiKeySet"));

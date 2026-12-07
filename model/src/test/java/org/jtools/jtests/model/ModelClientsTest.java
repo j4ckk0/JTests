@@ -82,6 +82,30 @@ class ModelClientsTest {
     }
 
     @Test
+    void listsTheModelsAnOpenAiCompatibleServerServes() throws Exception {
+        // what Ollama answers on /v1/models
+        String url = serve(200, "{\"object\":\"list\",\"data\":[{\"id\":\"qwen2.5:7b\",\"object\":\"model\"},"
+                + "{\"id\":\"llama3.2-vision\",\"object\":\"model\"}]}");
+        assertEquals(List.of("llama3.2-vision", "qwen2.5:7b"), OpenAiCompatibleModel.models("Ollama", url + "/v1", "", true));
+    }
+
+    @Test
+    void saysWhyAServerListsNoModels() throws Exception {
+        String url = serve(401, "{\"error\":{\"message\":\"invalid key\"}}");
+        ModelException refused = assertThrows(ModelException.class, () -> OpenAiCompatibleModel.models("The server", url, "k", false));
+        assertTrue(refused.getMessage().contains("HTTP 401") && refused.getMessage().contains("invalid key"), refused.getMessage());
+    }
+
+    @Test
+    void listsClaudesModels() throws Exception {
+        String url = serve(200, """
+                {"data":[{"type":"model","id":"claude-sonnet-5-5","display_name":"Claude Sonnet 5.5","created_at":"2026-01-01T00:00:00Z"},
+                         {"type":"model","id":"claude-opus-5-5","display_name":"Claude Opus 5.5","created_at":"2026-01-01T00:00:00Z"}],
+                 "has_more":false,"first_id":"claude-sonnet-5-5","last_id":"claude-opus-5-5"}""");
+        assertEquals(List.of("claude-opus-5-5", "claude-sonnet-5-5"), ClaudeModel.models("test-key", url));
+    }
+
+    @Test
     void saysWhichModelOllamaLacks() throws Exception {
         String url = serve(404, "{\"error\":{\"message\":\"model not found\"}}");
         ModelException missing = assertThrows(ModelException.class,

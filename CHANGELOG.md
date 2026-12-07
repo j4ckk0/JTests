@@ -5,6 +5,8 @@ section as the notes.
 
 ## Unreleased
 
+- The language model's page lists the models the provider serves (Ollama's and an OpenAI-compatible server's
+  `/v1/models`, Claude's Models API), to choose with a click, and says when the model saved is not among them.
 - The chat in two columns: the conversation as tall as the window, its message box larger; beside it the session
   (site, login, browser, model, and the buttons to open or close the site), how it works, the test to save, its code
   and the page's DOM.
