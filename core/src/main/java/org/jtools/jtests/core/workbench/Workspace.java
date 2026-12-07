@@ -38,8 +38,6 @@ import java.util.stream.Stream;
 
 import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.JTestsException;
-import org.jtools.jtests.core.port.TestExecutor.TestOutcome;
-import org.jtools.jtests.core.port.TestExecutor.TestResult;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.step.InvalidStepException;
 
@@ -197,33 +195,7 @@ public final class Workspace {
     // the runs
 
     public void writeRun(RunRecord run) {
-        Map<String, Object> json = Json.obj();
-        json.put("id", run.id());
-        json.put("site", run.siteId());
-        json.put("title", run.title());
-        json.put("browser", run.browser());
-        json.put("classes", run.classes());
-        json.put("status", run.status().jsonName());
-        json.put("startedAt", run.startedAt());
-        json.put("endedAt", run.endedAt());
-        json.put("running", run.running());
-        json.put("error", run.error());
-        // the counts, which the record computes, are kept too: the file reads on its own
-        json.put("passed", run.passed());
-        json.put("failed", run.failed());
-        json.put("skipped", run.skipped());
-        json.put("results", run.results().stream().map(result -> {
-            Map<String, Object> one = Json.obj();
-            one.put("testClass", result.testClass());
-            one.put("testMethod", result.testMethod());
-            one.put("displayName", result.displayName());
-            one.put("status", result.outcome().jsonName());
-            one.put("durationMs", result.durationMs());
-            one.put("message", result.message());
-            one.put("trace", result.trace());
-            return one;
-        }).toList());
-        json.put("output", run.output());
+        Map<String, Object> json = RunJson.of(run);
         write(site(run.siteId()).resolve(RUNS).resolve(checked(RUN_ID, run.id(), "run") + JSON), Json.write(json));
     }
 
@@ -267,7 +239,7 @@ public final class Workspace {
         try (Stream<Path> files = Files.list(folder)) {
             return files.filter(file -> file.getFileName().toString().endsWith(JSON))
                     .sorted(Comparator.comparing((Path file) -> file.getFileName().toString()).reversed()).limit(limit)
-                    .map(Workspace::object).flatMap(Optional::stream).map(json -> run(siteId, json)).toList();
+                    .map(Workspace::object).flatMap(Optional::stream).map(json -> RunJson.read(siteId, json)).toList();
         } catch (IOException failed) {
             throw new UncheckedIOException(failed);
         }
@@ -301,20 +273,6 @@ public final class Workspace {
 
     private Path recordFile(String siteId, String folder, String name) {
         return site(siteId).resolve(folder).resolve(checked(CLASS_NAME, name, "class") + JSON);
-    }
-
-    private static RunRecord run(String siteId, Map<?, ?> json) {
-        List<TestResult> results = json.get("results") instanceof List<?> list ? list.stream()
-                .filter(Map.class::isInstance).<Map<?, ?>>map(Map.class::cast)
-                .map(one -> new TestResult(text(one.get("testClass")), text(one.get("testMethod")), text(one.get("displayName")),
-                        TestOutcome.fromJsonName(text(one.get("status"))),
-                        one.get("durationMs") instanceof Number duration ? duration.longValue() : 0,
-                        one.get("message") instanceof String message ? message : null,
-                        one.get("trace") instanceof String trace ? trace : null))
-                .toList() : List.of();
-        return new RunRecord(text(json.get("id")), siteId, text(json.get("title")), text(json.get("browser")), texts(json.get("classes")),
-                RunStatus.fromJsonName(text(json.get("status"))), text(json.get("startedAt")), text(json.get("endedAt")),
-                text(json.get("running")), text(json.get("error")), results, texts(json.get("output")));
     }
 
     /** A file's JSON object, if the file is there and holds one. */

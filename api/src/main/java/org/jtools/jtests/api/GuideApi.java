@@ -36,8 +36,6 @@ import org.jtools.jtests.core.guide.GuideSession;
 import org.jtools.jtests.core.port.GuidedBrowser;
 import org.jtools.jtests.core.prompt.PagePrompt;
 import org.jtools.jtests.core.plan.TestPlan;
-import org.jtools.jtests.core.step.GuideStep;
-import org.jtools.jtests.core.plan.PlanStep;
 
 /**
  * The chat's endpoints: a site opened in the guided browser with its login, the guide step by step with each step's
@@ -106,9 +104,9 @@ final class GuideApi {
         List<Map<String, Object>> steps = new ArrayList<>();
         int first = state.firstStepNumber();
         out.put("firstStepNumber", first);
-        for (int i = 0; i < state.steps().size(); i++) steps.add(planStep(state.steps().get(i), first + i));
+        for (int i = 0; i < state.steps().size(); i++) steps.add(ApiSteps.planStep(state.steps().get(i), first + i));
         out.put("steps", steps);
-        out.put("proposal", state.proposal() == null ? null : step(state.proposal(), state.proposalNumber()));
+        out.put("proposal", state.proposal() == null ? null : ApiSteps.step(state.proposal(), state.proposalNumber()));
         out.put("expecting", state.expecting());
         out.put("finished", state.finished());
         out.put("testName", state.testName());
@@ -127,7 +125,7 @@ final class GuideApi {
         out.put("hasLogin", demo.hasLogin());
         out.put("loginStep", TestPlan.LOGIN_STEP);
         List<Map<String, Object>> steps = new ArrayList<>();
-        for (int i = 0; i < demo.steps().size(); i++) steps.add(planStep(demo.steps().get(i), demo.firstStepNumber() + i));
+        for (int i = 0; i < demo.steps().size(); i++) steps.add(ApiSteps.planStep(demo.steps().get(i), demo.firstStepNumber() + i));
         out.put("steps", steps);
         out.put("current", demo.currentNumber());
         out.put("over", demo.over());
@@ -140,28 +138,9 @@ final class GuideApi {
         if (login == null) return null;
         Map<String, Object> out = Json.obj();
         out.put("number", TestPlan.LOGIN_STEP);
-        out.put("steps", login.steps().stream().map(step -> step(step, TestPlan.LOGIN_STEP)).toList());
+        out.put("steps", login.steps().stream().map(step -> ApiSteps.step(step, TestPlan.LOGIN_STEP)).toList());
         out.put("byHand", login.byHand());
         out.put("added", login.addedForThisGuide());
-        return out;
-    }
-
-    /** A step of the plan: its action, as {@link #step}, and its expected result, or null. */
-    static Map<String, Object> planStep(PlanStep step, int number) {
-        Map<String, Object> out = step(step.action(), number);
-        out.put("expected", step.expected() == null ? null : step(step.expected(), number));
-        return out;
-    }
-
-    static Map<String, Object> step(GuideStep step, int number) {
-        Map<String, Object> out = Json.obj();
-        out.put("number", number);
-        out.put("action", step.action().jsonName());
-        out.put("target", step.target() == null ? null : step.target().describe());
-        out.put("value", step.value());
-        out.put("caption", step.caption());
-        out.put("shown", step.describe());
-        out.put("check", step.action().isCheck());
         return out;
     }
 

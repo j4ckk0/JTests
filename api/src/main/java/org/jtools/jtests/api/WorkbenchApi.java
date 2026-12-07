@@ -183,7 +183,7 @@ final class WorkbenchApi {
         out.put("loginStep", TestPlan.LOGIN_STEP);
         out.put("firstStepNumber", plan.firstStepNumber());
         List<Map<String, Object>> steps = new ArrayList<>();
-        for (int i = 0; i < plan.steps().size(); i++) steps.add(GuideApi.planStep(plan.steps().get(i), plan.firstStepNumber() + i));
+        for (int i = 0; i < plan.steps().size(); i++) steps.add(ApiSteps.planStep(plan.steps().get(i), plan.firstStepNumber() + i));
         out.put("steps", steps);
         return out;
     }
@@ -216,7 +216,7 @@ final class WorkbenchApi {
             out.put("results", run.results().stream().map(result -> {
                 Map<String, Object> one = Json.obj();
                 one.put("testClass", result.testClass());
-            one.put("step", PlaywrightTestWriter.stepNumber(result.testMethod()));
+                one.put("step", PlaywrightTestWriter.stepNumber(result.testMethod()));
                 one.put("displayName", result.displayName());
                 one.put("status", result.outcome().jsonName());
                 one.put("durationMs", result.durationMs());
