@@ -88,7 +88,7 @@ class ChatToRunTest {
     private static RunRecord awaitEnd(Workbench workbench, String siteId, TestRun run) throws InterruptedException {
         for (int i = 0; i < 600 && run.status() == RunStatus.RUNNING; i++) Thread.sleep(100);
         Thread.sleep(300);
-        return workbench.findRun(siteId, run.id());
+        return workbench.runs().find(siteId, run.id());
     }
 
     @Test
@@ -100,8 +100,8 @@ class ChatToRunTest {
                     ModelSettingsStore.inMemory(), workbench);
             try {
                 jtests.useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "scripted", ""));
-                Site site = workbench.saveSite("", "Fixture", application.url("/home").toString());
-                workbench.setLogin(site.id(), FixtureApplication.USERNAME, FixtureApplication.PASSWORD);
+                Site site = workbench.sites().save("", "Fixture", application.url("/home").toString());
+                workbench.sites().setLogin(site.id(), FixtureApplication.USERNAME, FixtureApplication.PASSWORD);
                 assertEquals(GuideSession.Connection.LOGGED_IN, jtests.connect(site.id()).connection());
 
                 GuideSession guide = jtests.guide();
@@ -130,8 +130,8 @@ class ChatToRunTest {
 
                 SavedTest saved = jtests.saveGuide("OrderTea");
                 assertEquals(1, saved.checks());
-                assertTrue(workbench.source(site.id(), "OrderTea").contains("containsText(\"Order saved: Tea\")"));
-                RunRecord run = awaitEnd(workbench, site.id(), workbench.startRun(site.id(), List.of("OrderTea"), null, false));
+                assertTrue(workbench.library().source(site.id(), "OrderTea").contains("containsText(\"Order saved: Tea\")"));
+                RunRecord run = awaitEnd(workbench, site.id(), workbench.runs().start(site.id(), List.of("OrderTea"), null, false));
                 assertEquals(RunStatus.PASSED, run.status(), String.valueOf(run));
             } finally {
                 jtests.close();
@@ -143,16 +143,16 @@ class ChatToRunTest {
     void runsASitesTestsWithoutALoginWhenTheyNeedNone(@TempDir Path folder) throws Exception {
         try (FixtureApplication application = new FixtureApplication()) {
             Workbench workbench = new Workbench(new Workspace(folder), new JUnitTestExecutor(), ChatToRunTest::environment);
-            Site site = workbench.saveSite("", "Public", application.url("/home").toString());
-            workbench.saveTest(site.id(), new GuidedTest("SignInIsOffered", "The sign-in is offered",
+            Site site = workbench.sites().save("", "Public", application.url("/home").toString());
+            workbench.library().saveTest(site.id(), new GuidedTest("SignInIsOffered", "The sign-in is offered",
                     application.url("/home"), List.of(), false, null,
                     List.of(new GuideStep(StepAction.EXPECT_VISIBLE, Target.role("heading", "Sign in"), null, "A sign-in"))));
-            assertTrue(!TestEnvironment.readsLogin(workbench.source(site.id(), "SignInIsOffered")));
-            RunRecord run = awaitEnd(workbench, site.id(), workbench.startRun(site.id(), List.of("SignInIsOffered"), null, false));
+            assertTrue(!TestEnvironment.readsLogin(workbench.library().source(site.id(), "SignInIsOffered")));
+            RunRecord run = awaitEnd(workbench, site.id(), workbench.runs().start(site.id(), List.of("SignInIsOffered"), null, false));
             assertEquals(RunStatus.PASSED, run.status(), String.valueOf(run));
 
             Files.writeString(folder.resolve("sites/public/java/NotATest.java"), "class NotATest { }\n");
-            RunRecord nothing = awaitEnd(workbench, site.id(), workbench.startRun(site.id(), List.of("NotATest"), null, false));
+            RunRecord nothing = awaitEnd(workbench, site.id(), workbench.runs().start(site.id(), List.of("NotATest"), null, false));
             assertEquals(RunStatus.ERROR, nothing.status(), "a run where no test ran is not a pass");
             assertFalse(nothing.error().isEmpty());
         }

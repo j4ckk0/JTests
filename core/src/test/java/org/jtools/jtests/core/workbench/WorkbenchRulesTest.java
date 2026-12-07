@@ -68,33 +68,33 @@ class WorkbenchRulesTest {
     void keepsASuiteAsItWasWhenItsNewVersionDoesNotCompile(@TempDir Path folder) {
         FakeExecutor executor = new FakeExecutor();
         Workbench workbench = new Workbench(new Workspace(folder), executor, Map::of);
-        Site site = workbench.saveSite("", "Shop", "https://app.example/");
-        workbench.saveTest(site.id(), test("OrderTea"));
-        workbench.saveTest(site.id(), test("OrderCoffee"));
-        workbench.saveSuite(site.id(), "Smoke", "", List.of("OrderTea"));
-        String before = workbench.source(site.id(), "Smoke");
+        Site site = workbench.sites().save("", "Shop", "https://app.example/");
+        workbench.library().saveTest(site.id(), test("OrderTea"));
+        workbench.library().saveTest(site.id(), test("OrderCoffee"));
+        workbench.library().saveSuite(site.id(), "Smoke", "", List.of("OrderTea"));
+        String before = workbench.library().source(site.id(), "Smoke");
         executor.refused = "Smoke";
-        assertThrows(JTestsException.class, () -> workbench.saveSuite(site.id(), "Smoke", "", List.of("OrderTea", "OrderCoffee")));
-        assertEquals(before, workbench.source(site.id(), "Smoke"), "the suite's class as it was");
-        assertEquals(List.of("OrderTea"), workbench.suites(site.id()).getFirst().tests());
+        assertThrows(JTestsException.class, () -> workbench.library().saveSuite(site.id(), "Smoke", "", List.of("OrderTea", "OrderCoffee")));
+        assertEquals(before, workbench.library().source(site.id(), "Smoke"), "the suite's class as it was");
+        assertEquals(List.of("OrderTea"), workbench.library().suites(site.id()).getFirst().tests());
     }
 
     @Test
     void deletesOnlyTheTestsItHas(@TempDir Path folder) {
         Workbench workbench = new Workbench(new Workspace(folder), new FakeExecutor(), Map::of);
-        Site site = workbench.saveSite("", "Shop", "https://app.example/");
-        workbench.saveTest(site.id(), test("OrderTea"));
-        workbench.saveSuite(site.id(), "Smoke", "", List.of("OrderTea"));
-        assertThrows(JTestsException.class, () -> workbench.deleteTest(site.id(), "Nothing"));
-        assertThrows(JTestsException.class, () -> workbench.deleteTest(site.id(), "Smoke"), "a suite is not a test");
+        Site site = workbench.sites().save("", "Shop", "https://app.example/");
+        workbench.library().saveTest(site.id(), test("OrderTea"));
+        workbench.library().saveSuite(site.id(), "Smoke", "", List.of("OrderTea"));
+        assertThrows(JTestsException.class, () -> workbench.library().deleteTest(site.id(), "Nothing"));
+        assertThrows(JTestsException.class, () -> workbench.library().deleteTest(site.id(), "Smoke"), "a suite is not a test");
     }
 
     @Test
     void removesASitesRunsWithIt(@TempDir Path folder) throws Exception {
         Workbench workbench = new Workbench(new Workspace(folder), new FakeExecutor(), Map::of);
-        Site site = workbench.saveSite("", "Shop", "https://app.example/");
+        Site site = workbench.sites().save("", "Shop", "https://app.example/");
         Files.createDirectories(folder.resolve("sites/shop/runs"));
-        workbench.deleteSite(site.id());
+        workbench.sites().delete(site.id());
         assertTrue(!Files.exists(folder.resolve("sites/shop")));
     }
 

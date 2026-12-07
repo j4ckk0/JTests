@@ -29,8 +29,11 @@ import java.util.Map;
 import org.jtools.framework.server.WebServer;
 import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.workbench.RunRecord;
+import org.jtools.jtests.core.workbench.RunScheduler;
 import org.jtools.jtests.core.workbench.SavedTest;
 import org.jtools.jtests.core.workbench.Site;
+import org.jtools.jtests.core.workbench.Sites;
+import org.jtools.jtests.core.workbench.TestLibrary;
 import org.jtools.jtests.core.workbench.TestSuite;
 import org.jtools.jtests.core.workbench.Workbench;
 
@@ -60,62 +63,65 @@ final class WorkbenchApi {
     private WorkbenchApi() {}
 
     static void endpoints(WebServer server, Workbench workbench) {
+        Sites sites = workbench.sites();
+        TestLibrary library = workbench.library();
+        RunScheduler runs = workbench.runs();
         server.get(WORKSPACE, ex -> Map.of("folder", workbench.workspace().root().toString()))
-                .get(SITES, ex -> workbench.sites().stream().map(site -> site(site, workbench)).toList())
+                .get(SITES, ex -> sites.all().stream().map(site -> site(site, sites)).toList())
                 .post(SITE_SAVE, ex -> {
                     Map<String, Object> body = ex.jsonObject();
-                    return site(workbench.saveSite(text(body, "id"), text(body, "name"), text(body, "url")), workbench);
+                    return site(sites.save(text(body, "id"), text(body, "name"), text(body, "url")), sites);
                 })
                 .post(SITE_DELETE, ex -> {
-                    workbench.deleteSite(text(ex.jsonObject(), "site"));
+                    sites.delete(text(ex.jsonObject(), "site"));
                     return Map.of("ok", true);
                 })
                 .post(LOGIN, ex -> {
                     Map<String, Object> body = ex.jsonObject();
-                    workbench.setLogin(text(body, "site"), text(body, "username"), text(body, "password"));
-                    return site(workbench.requireSite(text(body, "site")), workbench);
+                    sites.setLogin(text(body, "site"), text(body, "username"), text(body, "password"));
+                    return site(sites.require(text(body, "site")), sites);
                 })
                 .post(LOGOUT, ex -> {
                     String site = text(ex.jsonObject(), "site");
-                    workbench.forgetLogin(site);
-                    return site(workbench.requireSite(site), workbench);
+                    sites.forgetLogin(site);
+                    return site(sites.require(site), sites);
                 })
-                .get(TESTS, ex -> workbench.tests(ex.query("site", "")).stream().map(WorkbenchApi::test).toList())
-                .get(SOURCE, ex -> Map.of("name", ex.query("name", ""), "source", workbench.source(ex.query("site", ""), ex.query("name", ""))))
+                .get(TESTS, ex -> library.tests(ex.query("site", "")).stream().map(WorkbenchApi::test).toList())
+                .get(SOURCE, ex -> Map.of("name", ex.query("name", ""), "source", library.source(ex.query("site", ""), ex.query("name", ""))))
                 .post(TEST_DELETE, ex -> {
                     Map<String, Object> body = ex.jsonObject();
-                    workbench.deleteTest(text(body, "site"), text(body, "name"));
+                    library.deleteTest(text(body, "site"), text(body, "name"));
                     return Map.of("ok", true);
                 })
-                .get(SUITES, ex -> workbench.suites(ex.query("site", "")).stream().map(WorkbenchApi::suite).toList())
+                .get(SUITES, ex -> library.suites(ex.query("site", "")).stream().map(WorkbenchApi::suite).toList())
                 .post(SUITE_SAVE, ex -> {
                     Map<String, Object> body = ex.jsonObject();
-                    return suite(workbench.saveSuite(text(body, "site"), text(body, "name"), text(body, "title"), texts(body, "tests")));
+                    return suite(library.saveSuite(text(body, "site"), text(body, "name"), text(body, "title"), texts(body, "tests")));
                 })
                 .post(SUITE_DELETE, ex -> {
                     Map<String, Object> body = ex.jsonObject();
-                    workbench.deleteSuite(text(body, "site"), text(body, "name"));
+                    library.deleteSuite(text(body, "site"), text(body, "name"));
                     return Map.of("ok", true);
                 })
-                .get(RUNS, ex -> workbench.runs(ex.query("site", "")).stream().map(run -> run(run, false)).toList())
-                .get(RUN, ex -> run(workbench.findRun(ex.query("site", ""), ex.query("id", "")), true))
+                .get(RUNS, ex -> runs.list(ex.query("site", "")).stream().map(run -> run(run, false)).toList())
+                .get(RUN, ex -> run(runs.find(ex.query("site", ""), ex.query("id", "")), true))
                 .post(RUN_START, ex -> {
                     Map<String, Object> body = ex.jsonObject();
-                    return run(workbench.startRun(text(body, "site"), texts(body, "tests"), text(body, "suite"), flag(body, "watch")).record(), true);
+                    return run(runs.start(text(body, "site"), texts(body, "tests"), text(body, "suite"), flag(body, "watch")).record(), true);
                 })
                 .post(RUN_CANCEL, ex -> {
-                    workbench.cancelRun(text(ex.jsonObject(), "id"));
+                    runs.cancel(text(ex.jsonObject(), "id"));
                     return Map.of("ok", true);
                 });
     }
 
     /** A site, with whether its login was given this session — never the login. */
-    static Map<String, Object> site(Site site, Workbench workbench) {
+    static Map<String, Object> site(Site site, Sites sites) {
         Map<String, Object> out = Json.obj();
         out.put("id", site.id());
         out.put("name", site.name());
         out.put("url", site.url());
-        out.put("loginSet", workbench.hasLogin(site.id()));
+        out.put("loginSet", sites.hasLogin(site.id()));
         return out;
     }
 

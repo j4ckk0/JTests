@@ -82,15 +82,15 @@ public final class JTests {
 
     /** Opens the chat's browser on a site, logged in with the login given for it this session, if any. */
     public GuideSession.State connect(String siteId) {
-        Site site = workbench.requireSite(siteId);
-        return guide.connect(site.id(), site.url(), workbench.login(siteId));
+        Site site = workbench.sites().require(siteId);
+        return guide.connect(site.id(), site.url(), workbench.sites().login(siteId));
     }
 
     /** Saves the chat's guide as a test of its site, under that class name. */
     public SavedTest saveGuide(String className) {
         GuideSession.GuideToSave guide = this.guide.guideToSave(className);
         if (guide.siteId().isEmpty()) throw new JTestsException("Open a site in the chat first.");
-        return workbench.saveTest(guide.siteId(), guide.test());
+        return workbench.library().saveTest(guide.siteId(), guide.test());
     }
 
     /** The program's end: the chat's browser closed, a run under way stopped. */

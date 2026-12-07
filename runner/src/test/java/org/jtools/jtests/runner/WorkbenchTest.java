@@ -64,7 +64,7 @@ class WorkbenchTest {
     private static RunRecord awaitEnd(Workbench workbench, String siteId, TestRun run) throws InterruptedException {
         for (int i = 0; i < 600 && run.status() == RunStatus.RUNNING; i++) Thread.sleep(100);
         Thread.sleep(300);   // the run's file is written once it has ended
-        return workbench.findRun(siteId, run.id());
+        return workbench.runs().find(siteId, run.id());
     }
 
     @Test
@@ -77,33 +77,33 @@ class WorkbenchTest {
                     throw new IllegalStateException(missing);
                 }
             });
-            Site site = workbench.saveSite("", "The Fixture Shop", application.url("/home").toString());
+            Site site = workbench.sites().save("", "The Fixture Shop", application.url("/home").toString());
             assertEquals("the-fixture-shop", site.id());
 
-            SavedTest saved = workbench.saveTest(site.id(), orderTea("OrderTea", application, "Order saved: Tea"));
+            SavedTest saved = workbench.library().saveTest(site.id(), orderTea("OrderTea", application, "Order saved: Tea"));
             assertEquals(1, saved.checks());
-            workbench.saveTest(site.id(), orderTea("OrderCoffee", application, "Order saved: Coffee"));
-            assertThrows(JTestsException.class, () -> workbench.saveTest(site.id(), orderTea("OrderTea", application, "x")), "a name taken");
-            assertThrows(JTestsException.class, () -> workbench.saveTest(site.id(), orderTea("../Evil", application, "x")), "not a class name");
+            workbench.library().saveTest(site.id(), orderTea("OrderCoffee", application, "Order saved: Coffee"));
+            assertThrows(JTestsException.class, () -> workbench.library().saveTest(site.id(), orderTea("OrderTea", application, "x")), "a name taken");
+            assertThrows(JTestsException.class, () -> workbench.library().saveTest(site.id(), orderTea("../Evil", application, "x")), "not a class name");
 
-            JTestsException noLogin = assertThrows(JTestsException.class, () -> workbench.startRun(site.id(), List.of("OrderTea"), null, false));
+            JTestsException noLogin = assertThrows(JTestsException.class, () -> workbench.runs().start(site.id(), List.of("OrderTea"), null, false));
             assertTrue(noLogin.getMessage().contains("log in"), noLogin.getMessage());
 
-            workbench.setLogin(site.id(), FixtureApplication.USERNAME, FixtureApplication.PASSWORD);
-            RunRecord one = awaitEnd(workbench, site.id(), workbench.startRun(site.id(), List.of("OrderTea"), null, false));
+            workbench.sites().setLogin(site.id(), FixtureApplication.USERNAME, FixtureApplication.PASSWORD);
+            RunRecord one = awaitEnd(workbench, site.id(), workbench.runs().start(site.id(), List.of("OrderTea"), null, false));
             assertEquals(RunStatus.PASSED, one.status(), String.valueOf(one));
 
-            workbench.saveSuite(site.id(), "Orders", "Every order", List.of("OrderTea", "OrderCoffee"));
-            assertThrows(JTestsException.class, () -> workbench.deleteTest(site.id(), "OrderTea"), "a test of a suite stays");
-            RunRecord suite = awaitEnd(workbench, site.id(), workbench.startRun(site.id(), null, "Orders", false));
+            workbench.library().saveSuite(site.id(), "Orders", "Every order", List.of("OrderTea", "OrderCoffee"));
+            assertThrows(JTestsException.class, () -> workbench.library().deleteTest(site.id(), "OrderTea"), "a test of a suite stays");
+            RunRecord suite = awaitEnd(workbench, site.id(), workbench.runs().start(site.id(), null, "Orders", false));
             assertEquals(RunStatus.FAILED, suite.status());
             assertEquals(1, suite.passed());
             assertEquals(1, suite.failed());
 
-            List<SavedTest> tests = workbench.tests(site.id());
+            List<SavedTest> tests = workbench.library().tests(site.id());
             assertEquals(List.of("OrderCoffee", "OrderTea"), tests.stream().map(SavedTest::name).toList(), "the suite is not a test");
             assertEquals("failed", tests.getFirst().lastStatus());
-            assertEquals(2, workbench.runs(site.id()).size());
+            assertEquals(2, workbench.runs().list(site.id()).size());
 
             try (Stream<Path> files = Files.walk(folder)) {
                 for (Path file : files.filter(Files::isRegularFile).toList()) {
@@ -125,13 +125,13 @@ class WorkbenchTest {
                     throw new IllegalStateException(missing);
                 }
             });
-            Site site = workbench.saveSite("", "Shop", application.url("/home").toString());
-            workbench.saveTest(site.id(), orderTea("OrderTea", application, "Order saved: Tea"));
-            workbench.setLogin(site.id(), FixtureApplication.USERNAME, FixtureApplication.PASSWORD);
-            TestRun run = workbench.startRun(site.id(), List.of("OrderTea"), null, false);
+            Site site = workbench.sites().save("", "Shop", application.url("/home").toString());
+            workbench.library().saveTest(site.id(), orderTea("OrderTea", application, "Order saved: Tea"));
+            workbench.sites().setLogin(site.id(), FixtureApplication.USERNAME, FixtureApplication.PASSWORD);
+            TestRun run = workbench.runs().start(site.id(), List.of("OrderTea"), null, false);
             // stopped while its test runs, once its browser is being driven: a fixed wait would race a fast run
             for (int i = 0; i < 1200 && run.record().running().isEmpty(); i++) Thread.sleep(50);
-            workbench.cancelRun(run.id());
+            workbench.runs().cancel(run.id());
             assertEquals(RunStatus.CANCELLED, awaitEnd(workbench, site.id(), run).status());
         }
     }

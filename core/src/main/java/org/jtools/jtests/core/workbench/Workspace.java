@@ -24,11 +24,14 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -49,6 +52,7 @@ public final class Workspace {
     private static final Pattern SITE_ID = Pattern.compile("[a-z0-9][a-z0-9-]{0,39}");
     private static final Pattern CLASS_NAME = org.jtools.jtests.core.script.JavaNames.CLASS_NAME;
     private static final Pattern RUN_ID = Pattern.compile("[0-9]{8}-[0-9]{6}-[a-z0-9]{4}");
+    private static final DateTimeFormatter RUN_TIME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
     private static final String JAVA = ".java", JSON = ".json";
     private static final String TESTS = "tests", SUITES = "suites", RUNS = "runs";
 
@@ -211,6 +215,11 @@ public final class Workspace {
     }
 
     public static boolean isRunId(String id) { return id != null && RUN_ID.matcher(id).matches(); }
+
+    /** A new run's id: when it started, to the second, and four random characters. */
+    public static String newRunId() {
+        return LocalDateTime.now().format(RUN_TIME) + "-" + UUID.randomUUID().toString().substring(0, 4);
+    }
 
     /** Removes a site's folder — its runs and builds — once it is out of the list. */
     public void deleteSiteFolder(String siteId) { deleteTree(site(siteId)); }
