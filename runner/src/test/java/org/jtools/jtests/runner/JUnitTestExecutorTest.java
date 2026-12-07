@@ -35,7 +35,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.jtools.jtests.browser.FixtureApplication;
 import org.jtools.jtests.browser.PlaywrightInstallation;
 import org.jtools.jtests.core.port.TestExecutor;
+import org.jtools.jtests.core.script.GuidedTest;
 import org.jtools.jtests.core.script.PlaywrightTestWriter;
+import org.jtools.jtests.core.script.TestEnvironment;
 import org.jtools.jtests.core.script.SuiteWriter;
 import org.jtools.jtests.core.step.GuideStep;
 import org.jtools.jtests.core.step.StepAction;
@@ -70,7 +72,7 @@ class JUnitTestExecutorTest {
     }
 
     private static String orderTest(String className, String expected, FixtureApplication application) {
-        return PlaywrightTestWriter.write(new PlaywrightTestWriter.GuidedTest(className, "Order " + expected, application.url("/home"),
+        return PlaywrightTestWriter.write(new GuidedTest(className, "Order " + expected, application.url("/home"),
                 LOGIN, false, new GuideStep(StepAction.NAVIGATE, null, application.url("/orders").toString(), "Go to the orders"), List.of(
                 new GuideStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Product"), "Tea", "Name the product"),
                 new GuideStep(StepAction.CLICK, Target.role("button", "Save"), null, "Save"),
@@ -91,8 +93,8 @@ class JUnitTestExecutorTest {
             assertTrue(Files.exists(classes.resolve("OrderTea.class")), "a suite's tests are compiled with it");
 
             Map<String, String> environment = new HashMap<>(PlaywrightInstallation.find().environment());
-            environment.put(PlaywrightTestWriter.USERNAME_VARIABLE, FixtureApplication.USERNAME);
-            environment.put(PlaywrightTestWriter.PASSWORD_VARIABLE, FixtureApplication.PASSWORD);
+            environment.put(TestEnvironment.USERNAME, FixtureApplication.USERNAME);
+            environment.put(TestEnvironment.PASSWORD, FixtureApplication.PASSWORD);
             Told told = new Told();
             boolean allPassed = executor.start(classes, List.of("Orders"), environment, told).await();
 

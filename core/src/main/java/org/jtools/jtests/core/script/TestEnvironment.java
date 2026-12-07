@@ -1,0 +1,77 @@
+package org.jtools.jtests.core.script;
+
+/*-
+ * #%L
+ * JTests core
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import java.util.HashMap;
+import java.util.Map;
+
+import org.jtools.jtests.core.Credentials;
+
+/**
+ * The environment a saved test reads, the contract between the tests {@link PlaywrightTestWriter} writes and the runs
+ * that start them: the variables' names, and the environment of a run.
+ */
+public final class TestEnvironment {
+
+    public static final String USERNAME = "JTESTS_USERNAME";
+    public static final String PASSWORD = "JTESTS_PASSWORD";
+    /** {@code false} shows the browser; by default a test runs without a window. */
+    public static final String HEADLESS = "JTESTS_HEADLESS";
+    /** Milliseconds between Playwright's actions, to watch a test. */
+    public static final String SLOW_MO = "JTESTS_SLOW_MO";
+    /** {@code chrome} or {@code msedge}: this computer's browser instead of Playwright's Chromium. */
+    public static final String CHANNEL = "JTESTS_BROWSER_CHANNEL";
+    /** The pause between actions of a watched run: slow enough to follow each step. */
+    public static final String WATCHED_SLOW_MO = "500";
+
+    private TestEnvironment() {}
+
+    /** Whether a test's source reads the site's login, which its run must then be given. */
+    public static boolean readsLogin(String source) {
+        return source.contains(reading(USERNAME)) || source.contains(reading(PASSWORD));
+    }
+
+    /**
+     * The browser's part, which the program supplies: Playwright's own variables ({@code playwright}) and the
+     * installed browser to drive, {@code channel}, or none for Playwright's Chromium.
+     */
+    public static Map<String, String> forBrowser(Map<String, String> playwright, String channel) {
+        Map<String, String> environment = new HashMap<>(playwright);
+        if (channel != null && !channel.isEmpty()) environment.put(CHANNEL, channel);
+        return Map.copyOf(environment);
+    }
+
+    /** A run's: the browser's part, the login when the tests read it ({@link Credentials#none()} otherwise), watched or not. */
+    public static Map<String, String> forRun(Map<String, String> browser, Credentials login, boolean watch) {
+        Map<String, String> environment = new HashMap<>(browser);
+        if (!login.isEmpty()) {
+            environment.put(USERNAME, login.username());
+            environment.put(PASSWORD, login.password());
+        }
+        environment.put(HEADLESS, watch ? "false" : "true");
+        if (watch) environment.put(SLOW_MO, WATCHED_SLOW_MO);
+        return environment;
+    }
+
+    private static String reading(String variable) {
+        return "System.getenv(" + PlaywrightTestWriter.literal(variable) + ")";
+    }
+}

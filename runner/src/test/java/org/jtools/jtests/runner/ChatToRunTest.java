@@ -42,7 +42,8 @@ import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.ModelRequest;
 import org.jtools.jtests.core.port.ModelSettings;
 import org.jtools.jtests.core.port.ModelSettingsStore;
-import org.jtools.jtests.core.script.PlaywrightTestWriter;
+import org.jtools.jtests.core.script.GuidedTest;
+import org.jtools.jtests.core.script.TestEnvironment;
 import org.jtools.jtests.core.step.GuideStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
@@ -142,10 +143,10 @@ class ChatToRunTest {
         try (FixtureApplication application = new FixtureApplication()) {
             Workbench workbench = new Workbench(new Workspace(folder), new JUnitTestExecutor(), ChatToRunTest::environment);
             Site site = workbench.saveSite("", "Public", application.url("/home").toString());
-            workbench.saveTest(site.id(), new PlaywrightTestWriter.GuidedTest("SignInIsOffered", "The sign-in is offered",
+            workbench.saveTest(site.id(), new GuidedTest("SignInIsOffered", "The sign-in is offered",
                     application.url("/home"), List.of(), false, null,
                     List.of(new GuideStep(StepAction.EXPECT_VISIBLE, Target.role("heading", "Sign in"), null, "A sign-in"))));
-            assertTrue(!PlaywrightTestWriter.readsLogin(workbench.source(site.id(), "SignInIsOffered")));
+            assertTrue(!TestEnvironment.readsLogin(workbench.source(site.id(), "SignInIsOffered")));
             Map<String, Object> run = awaitEnd(workbench, site.id(), workbench.startRun(site.id(), List.of("SignInIsOffered"), null, false));
             assertEquals("passed", run.get("status"), String.valueOf(run));
 

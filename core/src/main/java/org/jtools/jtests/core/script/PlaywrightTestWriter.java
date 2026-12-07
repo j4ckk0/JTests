@@ -20,7 +20,6 @@ package org.jtools.jtests.core.script;
  * #L%
  */
 
-import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -34,31 +33,16 @@ import org.jtools.jtests.core.step.Target;
  * Writes a guide as a JUnit 5 test class for Playwright for Java: a browser for the class, a fresh context and page
  * for the test, the application opened, the login as the guide did it — then checked gone —, and each step with its
  * caption as a comment, the checks as Playwright assertions. Written by JTests from validated steps — never by a
- * model — every text quoted as a Java literal. The environment says the login ({@value #USERNAME_VARIABLE},
- * {@value #PASSWORD_VARIABLE}) and how to run: {@value #HEADLESS_VARIABLE}, {@value #SLOW_MO_VARIABLE},
- * {@value #CHANNEL_VARIABLE}. Targets are found as the browser module finds them.
+ * model — every text quoted as a Java literal. The environment says the login ({@value TestEnvironment#USERNAME},
+ * {@value TestEnvironment#PASSWORD}) and how to run: {@value TestEnvironment#HEADLESS}, {@value TestEnvironment#SLOW_MO},
+ * {@value TestEnvironment#CHANNEL}. Targets are found as the browser module finds them.
  */
 public final class PlaywrightTestWriter {
 
-    public static final String USERNAME_VARIABLE = "JTESTS_USERNAME";
-    public static final String PASSWORD_VARIABLE = "JTESTS_PASSWORD";
-    /** {@code false} shows the browser; by default a test runs without a window. */
-    public static final String HEADLESS_VARIABLE = "JTESTS_HEADLESS";
-    /** Milliseconds between Playwright's actions, to watch a test. */
-    public static final String SLOW_MO_VARIABLE = "JTESTS_SLOW_MO";
-    /** {@code chrome} or {@code msedge}: this computer's browser instead of Playwright's Chromium. */
-    public static final String CHANNEL_VARIABLE = "JTESTS_BROWSER_CHANNEL";
     /** The field whose absence says the login went through: the browser's login and the test's look for the same. */
     public static final String PASSWORD_FIELD = "input[type=password]:visible";
     private static final Pattern PLACEHOLDER = Pattern.compile(Pattern.quote(GuideStep.USERNAME) + "|" + Pattern.quote(GuideStep.PASSWORD));
     private static final String BODY = "        ";
-
-    /**
-     * A test to write: its class name ({@link JavaNames}), what it does (the user's request), where it starts, how it
-     * logged in (its login steps, or by hand), the page it then went to, and its steps.
-     */
-    public record GuidedTest(String className, String request, URI url, List<GuideStep> loginSteps, boolean loggedInByHand,
-                             GuideStep start, List<GuideStep> steps) {}
 
     private PlaywrightTestWriter() {}
 
@@ -68,11 +52,11 @@ public final class PlaywrightTestWriter {
         body.add("page.navigate(" + literal(test.url().toString()) + ");");
         if (test.loggedInByHand()) {
             body.add("// This application is logged in by hand: with the browser shown, Playwright's Inspector waits for it.");
-            body.add("Assumptions.assumeTrue(" + literal("false") + ".equals(System.getenv(" + literal(HEADLESS_VARIABLE)
-                    + ")), " + literal("logs in by hand: run it with " + HEADLESS_VARIABLE + "=false") + ");");
+            body.add("Assumptions.assumeTrue(" + literal("false") + ".equals(System.getenv(" + literal(TestEnvironment.HEADLESS)
+                    + ")), " + literal("logs in by hand: run it with " + TestEnvironment.HEADLESS + "=false") + ");");
             body.add("page.pause();");
         } else if (needsLogin) {
-            body.add("// Log in, with " + USERNAME_VARIABLE + " and " + PASSWORD_VARIABLE + " from the environment, and wait until it is done.");
+            body.add("// Log in, with " + TestEnvironment.USERNAME + " and " + TestEnvironment.PASSWORD + " from the environment, and wait until it is done.");
             for (GuideStep step : test.loginSteps()) body.add(statement(step));
             body.add("assertThat(page.locator(" + literal(PASSWORD_FIELD) + ")).hasCount(0);");
         }
@@ -91,11 +75,11 @@ public final class PlaywrightTestWriter {
         source.append("//\n");
         source.append("// JUnit 5 and Playwright for Java (com.microsoft.playwright:playwright). Its environment:\n");
         if (needsLogin) {
-            source.append("//   ").append(USERNAME_VARIABLE).append(", ").append(PASSWORD_VARIABLE).append("   the login of ")
+            source.append("//   ").append(TestEnvironment.USERNAME).append(", ").append(TestEnvironment.PASSWORD).append("   the login of ")
                     .append(comment(test.url().getScheme() + "://" + test.url().getRawAuthority())).append('\n');
         }
-        source.append("//   ").append(HEADLESS_VARIABLE).append("=false   to watch it; ").append(SLOW_MO_VARIABLE).append("=500 to watch it slowly\n");
-        source.append("//   ").append(CHANNEL_VARIABLE).append("=chrome|msedge   this computer's browser rather than Playwright's Chromium\n");
+        source.append("//   ").append(TestEnvironment.HEADLESS).append("=false   to watch it; ").append(TestEnvironment.SLOW_MO).append("=" + TestEnvironment.WATCHED_SLOW_MO + " to watch it slowly\n");
+        source.append("//   ").append(TestEnvironment.CHANNEL).append("=chrome|msedge   this computer's browser rather than Playwright's Chromium\n");
         source.append("""
                 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
@@ -148,18 +132,13 @@ public final class PlaywrightTestWriter {
                         context.close();
                     }
 
-                """.formatted(SLOW_MO_VARIABLE, HEADLESS_VARIABLE, CHANNEL_VARIABLE));
+                """.formatted(TestEnvironment.SLOW_MO, TestEnvironment.HEADLESS, TestEnvironment.CHANNEL));
         source.append("    @Test\n");
         source.append("    void ").append(JavaNames.methodName(test.className())).append("() {\n");
         for (String line : body) source.append(line.isEmpty() ? "" : BODY + line).append('\n');
         source.append("    }\n");
         source.append("}\n");
         return source.toString();
-    }
-
-    /** Whether a test's source reads the site's login from the environment: a run gives it the login then. */
-    public static boolean readsLogin(String source) {
-        return source.contains("System.getenv(" + literal(USERNAME_VARIABLE) + ")") || source.contains("System.getenv(" + literal(PASSWORD_VARIABLE) + ")");
     }
 
     /** One step as one statement. */
@@ -200,8 +179,8 @@ public final class PlaywrightTestWriter {
         int from = 0;
         while (placeholder.find()) {
             if (placeholder.start() > from) parts.add(literal(value.substring(from, placeholder.start())));
-            parts.add(placeholder.group().equals(GuideStep.USERNAME) ? "System.getenv(" + literal(USERNAME_VARIABLE) + ")"
-                    : "System.getenv(" + literal(PASSWORD_VARIABLE) + ")");
+            parts.add(placeholder.group().equals(GuideStep.USERNAME) ? "System.getenv(" + literal(TestEnvironment.USERNAME) + ")"
+                    : "System.getenv(" + literal(TestEnvironment.PASSWORD) + ")");
             from = placeholder.end();
         }
         if (from < value.length() || parts.isEmpty()) parts.add(literal(value.substring(from)));

@@ -26,7 +26,6 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -41,10 +40,11 @@ import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.port.TestExecutor;
 import org.jtools.jtests.core.port.TestExecutor.TestExecutionException;
+import org.jtools.jtests.core.script.GuidedTest;
 import org.jtools.jtests.core.script.JavaNames;
 import org.jtools.jtests.core.script.PlaywrightTestWriter;
 import org.jtools.jtests.core.script.SuiteWriter;
-import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.script.TestEnvironment;
 
 /**
  * The user's sites and tests: the sites and their logins — in memory only, one per site, gone when the program stops
@@ -153,7 +153,7 @@ public final class Workbench {
      * Saves a test the chat wrote, under its class name: refused when the name is taken or not a Java class name, and
      * when the test does not compile — nothing is kept then.
      */
-    public SavedTest saveTest(String siteId, PlaywrightTestWriter.GuidedTest test) {
+    public SavedTest saveTest(String siteId, GuidedTest test) {
         synchronized (lock) {
             requireSite(siteId);
             String name = test.className();
@@ -162,11 +162,10 @@ public final class Workbench {
             if (workspace.hasClass(siteId, name)) throw new JTestsException("A test or suite of this site is named " + name + ": choose another name.");
             workspace.writeSource(siteId, name, PlaywrightTestWriter.write(test));
             compileOrRestore(siteId, name, null);
-            int checks = (int) test.steps().stream().map(GuideStep::action).filter(action -> action.isCheck()).count();
             Map<String, Object> info = Json.obj();
             info.put("request", test.request());
             info.put("created", Instant.now().toString());
-            info.put("checks", checks);
+            info.put("checks", test.checks());
             workspace.writeInfo(siteId, TESTS, name, info);
             LOG.info(() -> "test saved: " + siteId + "/" + name);
             return tests(siteId).stream().filter(saved -> saved.name().equals(name)).findFirst().orElseThrow();
@@ -243,15 +242,9 @@ public final class Workbench {
                 testsRun.addAll(workspace.infoNames(siteId, SUITES).contains(name) ? suite(siteId, name).tests() : List.of(name));
             }
             Credentials login = login(siteId);
-            boolean logsIn = testsRun.stream().anyMatch(name -> PlaywrightTestWriter.readsLogin(workspace.source(siteId, name)));
+            boolean logsIn = testsRun.stream().anyMatch(name -> TestEnvironment.readsLogin(workspace.source(siteId, name)));
             if (logsIn && login.isEmpty()) throw new JTestsException("These tests log in: give the login of " + requireSite(siteId).name() + " for this session first.");
-            Map<String, String> environment = new HashMap<>(browserEnvironment.get());
-            if (logsIn) {
-                environment.put(PlaywrightTestWriter.USERNAME_VARIABLE, login.username());
-                environment.put(PlaywrightTestWriter.PASSWORD_VARIABLE, login.password());
-            }
-            environment.put(PlaywrightTestWriter.HEADLESS_VARIABLE, watch ? "false" : "true");
-            if (watch) environment.put(PlaywrightTestWriter.SLOW_MO_VARIABLE, "500");
+            Map<String, String> environment = TestEnvironment.forRun(browserEnvironment.get(), logsIn ? login : Credentials.none(), watch);
             String id = LocalDateTime.now().format(RUN_TIME) + "-" + UUID.randomUUID().toString().substring(0, 4);
             String title = suite != null && !suite.isEmpty() ? suite(siteId, suite).title() : String.join(", ", classes);
             TestRun run = new TestRun(id, siteId, title, classes, login);

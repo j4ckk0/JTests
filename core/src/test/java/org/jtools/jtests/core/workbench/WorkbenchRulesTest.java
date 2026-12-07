@@ -34,7 +34,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.port.TestExecutor;
-import org.jtools.jtests.core.script.PlaywrightTestWriter;
+import org.jtools.jtests.core.script.GuidedTest;
 import org.jtools.jtests.core.step.GuideStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
@@ -59,8 +59,8 @@ class WorkbenchRulesTest {
         }
     }
 
-    private static PlaywrightTestWriter.GuidedTest test(String name) {
-        return new PlaywrightTestWriter.GuidedTest(name, "Open the orders", URI.create("https://app.example/"), List.of(), false, null,
+    private static GuidedTest test(String name) {
+        return new GuidedTest(name, "Open the orders", URI.create("https://app.example/"), List.of(), false, null,
                 List.of(new GuideStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.TEXT, "Orders"), null, "")));
     }
 

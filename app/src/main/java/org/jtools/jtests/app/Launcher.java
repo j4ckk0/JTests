@@ -21,7 +21,6 @@ package org.jtools.jtests.app;
  */
 
 import java.nio.file.Path;
-import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
@@ -33,7 +32,7 @@ import org.jtools.jtests.browser.PlaywrightInstallation;
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.port.GuidedBrowser.BrowserException;
-import org.jtools.jtests.core.script.PlaywrightTestWriter;
+import org.jtools.jtests.core.script.TestEnvironment;
 import org.jtools.jtests.core.workbench.Workbench;
 import org.jtools.jtests.core.workbench.Workspace;
 import org.jtools.jtests.model.ModelCatalogue;
@@ -96,12 +95,9 @@ public final class Launcher {
     private static Map<String, String> testEnvironment() {
         try {
             PlaywrightInstallation installation = PlaywrightInstallation.find();
-            Map<String, String> environment = new HashMap<>(installation.environment());
             PlaywrightBrowser.Channel channel = installation.channel(asked);
-            if (channel != PlaywrightBrowser.Channel.CHROMIUM) {
-                environment.put(PlaywrightTestWriter.CHANNEL_VARIABLE, channel.name().toLowerCase(Locale.ROOT));
-            }
-            return environment;
+            return TestEnvironment.forBrowser(installation.environment(),
+                    channel == PlaywrightBrowser.Channel.CHROMIUM ? null : channel.name().toLowerCase(Locale.ROOT));
         } catch (BrowserException missing) {
             throw new JTestsException(missing.getMessage());
         }

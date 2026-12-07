@@ -39,6 +39,7 @@ import org.jtools.jtests.core.port.LanguageModel.ModelException;
 import org.jtools.jtests.core.port.ModelRequest;
 import org.jtools.jtests.core.prompt.PagePrompt;
 import org.jtools.jtests.core.prompt.StepPrompt;
+import org.jtools.jtests.core.script.GuidedTest;
 import org.jtools.jtests.core.script.JavaNames;
 import org.jtools.jtests.core.script.PlaywrightTestWriter;
 import org.jtools.jtests.core.step.GuideStep;
@@ -339,14 +340,13 @@ public final class GuideSession {
     }
 
     /** A guide to save as a test, and the site it was made on — both read at once, under the lock. */
-    public record GuideToSave(String siteId, PlaywrightTestWriter.GuidedTest test) {}
+    public record GuideToSave(String siteId, GuidedTest test) {}
 
     /** The guide as a test of that class name, to save, with its site: refused before it has a step. */
     public GuideToSave guideToSave(String className) {
         synchronized (lock) {
             if (url == null || steps.isEmpty()) throw new JTestsException("No step yet: the chat has nothing to save as a test.");
-            return new GuideToSave(siteId, new PlaywrightTestWriter.GuidedTest(className, request, url, loginSteps, loggedInByHand,
-                    startStep(), List.copyOf(steps)));
+            return new GuideToSave(siteId, guidedTest(className));
         }
     }
 
@@ -465,13 +465,17 @@ public final class GuideSession {
         }
     }
 
+    /** The guide as it stands, as a test of that class name. */
+    private GuidedTest guidedTest(String className) {
+        return new GuidedTest(className, request, url, loginSteps, loggedInByHand, startStep(), List.copyOf(steps));
+    }
+
     private State publish() {
         String testName = request.isEmpty() ? "" : JavaNames.fromWords(request);
-        String source = url == null || steps.isEmpty() ? "" : PlaywrightTestWriter.write(
-                new PlaywrightTestWriter.GuidedTest(testName, request, url, loginSteps, loggedInByHand, startStep(), steps));
-        int checks = (int) steps.stream().filter(step -> step.action().isCheck()).count();
-        state = new State(siteId, connection, url == null ? "" : url.toString(), message, request, List.copyOf(steps), proposal,
-                finished, testName, checks, source);
+        GuidedTest test = guidedTest(testName);
+        String source = url == null || steps.isEmpty() ? "" : PlaywrightTestWriter.write(test);
+        state = new State(siteId, connection, url == null ? "" : url.toString(), message, request, test.steps(), proposal,
+                finished, testName, test.checks(), source);
         return state;
     }
 }
