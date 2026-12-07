@@ -35,7 +35,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.jtools.jtests.browser.FixtureApplication;
 import org.jtools.jtests.browser.PlaywrightInstallation;
 import org.jtools.jtests.core.port.TestExecutor;
-import org.jtools.jtests.core.script.GuidedTest;
+import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.script.PlaywrightTestWriter;
 import org.jtools.jtests.core.script.TestEnvironment;
 import org.jtools.jtests.core.script.SuiteWriter;
@@ -72,7 +72,7 @@ class JUnitTestExecutorTest {
     }
 
     private static String orderTest(String className, String expected, FixtureApplication application) {
-        return PlaywrightTestWriter.write(GuidedTest.ofActions(className, "Order " + expected, application.url("/home"),
+        return PlaywrightTestWriter.write(TestPlan.ofActions(className, "Order " + expected, application.url("/home"),
                 LOGIN, false, new GuideStep(StepAction.NAVIGATE, null, application.url("/orders").toString(), "Go to the orders"), List.of(
                 new GuideStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Product"), "Tea", "Name the product"),
                 new GuideStep(StepAction.CLICK, Target.role("button", "Save"), null, "Save"),

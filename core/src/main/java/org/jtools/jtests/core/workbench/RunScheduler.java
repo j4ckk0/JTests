@@ -32,7 +32,7 @@ import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.port.TestExecutor;
 import org.jtools.jtests.core.port.TestExecutor.TestExecutionException;
-import org.jtools.jtests.core.script.GuidedTest;
+import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.script.TestEnvironment;
 
 /**
@@ -117,7 +117,7 @@ public final class RunScheduler {
     /** A run's report in Markdown, to hand over: see {@link RunReport}. */
     public String report(String siteId, String id) {
         RunRecord run = find(siteId, id);
-        Map<String, GuidedTest> plans = new HashMap<>();
+        Map<String, TestPlan> plans = new HashMap<>();
         for (String testClass : run.testClasses()) {
             workspace.testRecord(siteId, testClass).map(TestRecord::plan).ifPresent(plan -> plans.put(testClass, plan));
         }

@@ -26,8 +26,9 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.jtools.jtests.core.plan.PlanStep;
+import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.step.GuideStep;
-import org.jtools.jtests.core.step.PlanStep;
 import org.jtools.jtests.core.step.Target;
 
 /**
@@ -55,7 +56,7 @@ public final class PlaywrightTestWriter {
      * step 1, when there is one — each named after the plan's step. A step that fails leaves a screenshot of the page
      * in {@value TestEnvironment#REPORT_DIR}, when the run gives one, and the steps after it are not run.
      */
-    public static String write(GuidedTest test) {
+    public static String write(TestPlan test) {
         List<TestStep> steps = new ArrayList<>();
         List<String> opening = new ArrayList<>();
         opening.add("page.navigate(" + literal(test.url().toString()) + ");");
@@ -80,7 +81,7 @@ public final class PlaywrightTestWriter {
         }
         if (test.hasLogin()) {
             login.addAll(start);
-            steps.add(new TestStep(GuidedTest.LOGIN_STEP, test.loggedInByHand() ? "Log in by hand" : "Log in", login));
+            steps.add(new TestStep(TestPlan.LOGIN_STEP, test.loggedInByHand() ? "Log in by hand" : "Log in", login));
         } else {
             opening.addAll(start);
         }

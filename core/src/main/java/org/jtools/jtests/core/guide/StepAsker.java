@@ -31,7 +31,7 @@ import org.jtools.jtests.core.prompt.StepPrompt;
 import org.jtools.jtests.core.step.GuideStep;
 import org.jtools.jtests.core.step.InvalidStepException;
 import org.jtools.jtests.core.step.NextStep;
-import org.jtools.jtests.core.step.PlanStep;
+import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.step.StepParser;
 
 /**

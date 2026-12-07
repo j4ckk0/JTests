@@ -40,9 +40,9 @@ import org.jtools.jtests.core.port.GuidedBrowser;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.ModelRequest;
 import org.jtools.jtests.core.prompt.PagePrompt;
-import org.jtools.jtests.core.script.GuidedTest;
+import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.step.GuideStep;
-import org.jtools.jtests.core.step.PlanStep;
+import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 import org.junit.jupiter.api.Test;
@@ -207,7 +207,7 @@ class GuideSessionTest {
         GuideStep open = new GuideStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders");
         GuideStep shown = new GuideStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.TEXT, "Orders"), null, "The orders are shown");
         GuideStep absent = new GuideStep(StepAction.EXPECT_TEXT, Target.of(Target.Kind.TEXT, "Orders"), "absent", "Absent");
-        GuidedTest plan = new GuidedTest("OpenOrders", "Open the orders", URI.create("https://app.example/home"), null, List.of(), false, null,
+        TestPlan plan = new TestPlan("OpenOrders", "Open the orders", URI.create("https://app.example/home"), null, List.of(), false, null,
                 List.of(new PlanStep(open, shown), new PlanStep(open, absent)));
 
         GuideSession.State started = guide.startDemo("shop", plan, Credentials.none());
@@ -228,7 +228,7 @@ class GuideSessionTest {
         FakeBrowser browser = new FakeBrowser();
         GuideSession guide = new GuideSession(() -> browser, () -> answering("A list of orders."));
         GuideStep open = new GuideStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders");
-        guide.startDemo("shop", new GuidedTest("OpenOrders", "Open the orders", URI.create("https://app.example/home"), null, List.of(),
+        guide.startDemo("shop", new TestPlan("OpenOrders", "Open the orders", URI.create("https://app.example/home"), null, List.of(),
                 false, null, List.of(PlanStep.of(open))), Credentials.none());
         int highlights = browser.highlights.get();
         guide.analysePage("", PagePrompt.View.SCREENSHOT);
@@ -240,7 +240,7 @@ class GuideSessionTest {
         FakeBrowser browser = new FakeBrowser();
         GuideSession guide = new GuideSession(() -> browser, () -> answering(CLICK_ORDERS));
         GuideStep open = new GuideStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders");
-        GuidedTest plan = new GuidedTest("OpenOrders", "Open the orders", URI.create("https://app.example/home"), null, List.of(), true, null,
+        TestPlan plan = new TestPlan("OpenOrders", "Open the orders", URI.create("https://app.example/home"), null, List.of(), true, null,
                 List.of(PlanStep.of(open)));
         GuideSession.State started = guide.startDemo("shop", plan, Credentials.none());
         assertEquals(GuideSession.Connection.LOGIN_BY_HAND, started.connection(), "its login is the user's, in the window");

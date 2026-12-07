@@ -20,7 +20,7 @@ package org.jtools.jtests.core.workbench;
  * #L%
  */
 
-import org.jtools.jtests.core.script.GuidedTest;
+import org.jtools.jtests.core.plan.TestPlan;
 
 /**
  * What JTests knows of a test the chat wrote, beside its source: the request it fulfils, when it was saved, how many
@@ -28,7 +28,7 @@ import org.jtools.jtests.core.script.GuidedTest;
  * JTests 1.0.0 — and the hash of the source written from it, which tells a test edited by hand. A test written by hand
  * has no record at all.
  */
-public record TestRecord(String request, String created, int checks, GuidedTest plan, String sourceHash) {
+public record TestRecord(String request, String created, int checks, TestPlan plan, String sourceHash) {
 
     /** A record from before plans: what JTests 1.0.0 kept. */
     public TestRecord(String request, String created, int checks) {

@@ -32,7 +32,7 @@ import java.util.Map;
 import org.jtools.framework.server.Answer;
 import org.jtools.framework.server.WebServer;
 import org.jtools.framework.support.Json;
-import org.jtools.jtests.core.script.GuidedTest;
+import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.script.PlaywrightTestWriter;
 import org.jtools.jtests.core.workbench.PlanEdit;
 import org.jtools.jtests.core.workbench.RunRecord;
@@ -175,12 +175,12 @@ final class WorkbenchApi {
     }
 
     /** A test's plan, as the page edits it: its steps numbered after the login, each with its expected result. */
-    static Map<String, Object> plan(GuidedTest plan) {
+    static Map<String, Object> plan(TestPlan plan) {
         Map<String, Object> out = Json.obj();
         out.put("hasLogin", plan.hasLogin());
         out.put("loginByHand", plan.loggedInByHand());
         out.put("url", plan.url().toString());
-        out.put("loginStep", GuidedTest.LOGIN_STEP);
+        out.put("loginStep", TestPlan.LOGIN_STEP);
         out.put("firstStepNumber", plan.firstStepNumber());
         List<Map<String, Object>> steps = new ArrayList<>();
         for (int i = 0; i < plan.steps().size(); i++) steps.add(GuideApi.planStep(plan.steps().get(i), plan.firstStepNumber() + i));

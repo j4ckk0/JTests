@@ -25,7 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.jtools.jtests.core.step.GuideStep;
-import org.jtools.jtests.core.step.PlanStep;
+import org.jtools.jtests.core.plan.PlanStep;
 
 /**
  * One guide of the chat: what the user asked, the page it started from, the steps done with their expected results,

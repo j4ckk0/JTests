@@ -1,4 +1,4 @@
-package org.jtools.jtests.core.step;
+package org.jtools.jtests.core.plan;
 
 /*-
  * #%L
@@ -23,6 +23,8 @@ package org.jtools.jtests.core.step;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+
+import org.jtools.jtests.core.step.GuideStep;
 
 /**
  * A step of a plan: an action — or a check standing on its own — and the result expected once it is done, a check of

@@ -32,9 +32,9 @@ import java.util.Optional;
 
 import org.jtools.jtests.core.port.TestExecutor.TestOutcome;
 import org.jtools.jtests.core.port.TestExecutor.TestResult;
-import org.jtools.jtests.core.script.GuidedTest;
+import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.step.GuideStep;
-import org.jtools.jtests.core.step.PlanStep;
+import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 import org.junit.jupiter.api.Test;
@@ -93,7 +93,7 @@ class WorkspaceTest {
         GuideStep add = new GuideStep(StepAction.CLICK, Target.role("button", "Add to cart"), null, "Add the backpack");
         GuideStep badge = new GuideStep(StepAction.EXPECT_TEXT, Target.of(Target.Kind.CSS, ".cart-badge"), "1", "The cart shows 1");
         GuideStep start = new GuideStep(StepAction.NAVIGATE, null, "https://www.shop.example/inventory", "Go where the guide started.");
-        GuidedTest plan = new GuidedTest("AddTheBackpack", "Add the backpack", URI.create("https://shop.example/"),
+        TestPlan plan = new TestPlan("AddTheBackpack", "Add the backpack", URI.create("https://shop.example/"),
                 URI.create("https://www.shop.example"), List.of(fill), false, start, List.of(new PlanStep(add, badge)));
         workspace.writeTestRecord("shop", "AddTheBackpack", new TestRecord("Add the backpack", "2026-12-07T10:00:00Z", 1, plan, "abc"));
         TestRecord read = workspace.testRecord("shop", "AddTheBackpack").orElseThrow();

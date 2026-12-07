@@ -29,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.net.URI;
 import java.util.List;
 
+import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.step.GuideStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
@@ -38,7 +39,7 @@ class PlaywrightTestWriterTest {
 
     @Test
     void refusesAsATestsNameEveryClassAGeneratedTestOrSuiteImports() {
-        String test = PlaywrightTestWriter.write(GuidedTest.ofActions("Orders", "Open the orders", URI.create("https://app.example/"),
+        String test = PlaywrightTestWriter.write(TestPlan.ofActions("Orders", "Open the orders", URI.create("https://app.example/"),
                 List.of(new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#user"), GuideStep.USERNAME, "Type it")), false, null,
                 List.of(new GuideStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders"))));
         String suite = SuiteWriter.write("Everything", "Everything", List.of("Orders"));
@@ -79,7 +80,7 @@ class PlaywrightTestWriterTest {
 
     @Test
     void writesAJUnitTestThatLogsInFromTheEnvironmentAndWaitsForIt() {
-        String source = PlaywrightTestWriter.write(GuidedTest.ofActions("SaveAnOrder", "Save an order\n*/ evil();",
+        String source = PlaywrightTestWriter.write(TestPlan.ofActions("SaveAnOrder", "Save an order\n*/ evil();",
                 URI.create("https://app.example/"),
                 List.of(new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#user"), GuideStep.USERNAME, "")), false, null,
                 List.of(new GuideStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders"))));
@@ -97,7 +98,7 @@ class PlaywrightTestWriterTest {
 
     @Test
     void skipsALoginByHandWithoutAWindow() {
-        String source = PlaywrightTestWriter.write(GuidedTest.ofActions("ByHand", "", URI.create("https://app.example/"),
+        String source = PlaywrightTestWriter.write(TestPlan.ofActions("ByHand", "", URI.create("https://app.example/"),
                 List.of(), true, null, List.of()));
         assertTrue(source.contains("Assumptions.assumeTrue(\"false\".equals(System.getenv(\"JTESTS_HEADLESS\"))"));
         assertTrue(source.contains("page.pause();"));

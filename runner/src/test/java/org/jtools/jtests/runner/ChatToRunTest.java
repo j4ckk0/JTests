@@ -43,7 +43,7 @@ import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.ModelRequest;
 import org.jtools.jtests.core.port.ModelSettings;
 import org.jtools.jtests.core.port.ModelSettingsStore;
-import org.jtools.jtests.core.script.GuidedTest;
+import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.script.TestEnvironment;
 import org.jtools.jtests.core.step.GuideStep;
 import org.jtools.jtests.core.step.StepAction;
@@ -148,7 +148,7 @@ class ChatToRunTest {
         try (FixtureApplication application = new FixtureApplication()) {
             Workbench workbench = new Workbench(new Workspace(folder), new JUnitTestExecutor(), ChatToRunTest::environment);
             Site site = workbench.sites().save("", "Public", application.url("/home").toString());
-            workbench.library().saveTest(site.id(), GuidedTest.ofActions("SignInIsOffered", "The sign-in is offered",
+            workbench.library().saveTest(site.id(), TestPlan.ofActions("SignInIsOffered", "The sign-in is offered",
                     application.url("/home"), List.of(), false, null,
                     List.of(new GuideStep(StepAction.EXPECT_VISIBLE, Target.role("heading", "Sign in"), null, "A sign-in"))));
             assertTrue(!TestEnvironment.readsLogin(workbench.library().source(site.id(), "SignInIsOffered")));

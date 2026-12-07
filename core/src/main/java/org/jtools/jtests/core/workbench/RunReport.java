@@ -26,9 +26,9 @@ import java.util.Optional;
 
 import org.jtools.jtests.core.port.TestExecutor.TestOutcome;
 import org.jtools.jtests.core.port.TestExecutor.TestResult;
-import org.jtools.jtests.core.script.GuidedTest;
+import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.script.PlaywrightTestWriter;
-import org.jtools.jtests.core.step.PlanStep;
+import org.jtools.jtests.core.plan.PlanStep;
 
 /**
  * A run's report, in Markdown, to hand over as a bug report: passed or not, then for each test that did not pass the
@@ -47,7 +47,7 @@ public final class RunReport {
      * The report of {@code run}, made on {@code site}; {@code plans} the plans of its tests, by class, when they have
      * one; {@code screenshots} the names of the pictures its failed steps left, beside the report.
      */
-    public static String markdown(RunRecord run, Site site, Map<String, GuidedTest> plans, List<String> screenshots) {
+    public static String markdown(RunRecord run, Site site, Map<String, TestPlan> plans, List<String> screenshots) {
         StringBuilder md = new StringBuilder();
         md.append("# Test report: ").append(oneLine(run.title())).append("\n\n");
         md.append("**Result: ").append(verdict(run)).append("**");
@@ -77,7 +77,7 @@ public final class RunReport {
         return md.toString();
     }
 
-    private static void failure(StringBuilder md, RunRecord run, String testClass, GuidedTest plan, List<String> screenshots) {
+    private static void failure(StringBuilder md, RunRecord run, String testClass, TestPlan plan, List<String> screenshots) {
         List<TestResult> results = run.results().stream().filter(result -> result.testClass().equals(testClass)).toList();
         TestResult failed = results.stream().filter(result -> result.outcome() == TestOutcome.FAILED).findFirst().orElseThrow();
         int number = PlaywrightTestWriter.stepNumber(failed.testMethod());
@@ -91,7 +91,7 @@ public final class RunReport {
         md.append("**Steps to reproduce**\n\n");
         if (plan != null && number > 0) {
             md.append(plan.url()).append(" opened, then:\n\n");
-            if (plan.hasLogin()) md.append(GuidedTest.LOGIN_STEP).append(". ").append(plan.loggedInByHand() ? "Log in by hand" : "Log in").append('\n');
+            if (plan.hasLogin()) md.append(TestPlan.LOGIN_STEP).append(". ").append(plan.loggedInByHand() ? "Log in by hand" : "Log in").append('\n');
             for (int i = 0; i < plan.steps().size() && plan.stepNumber(i) <= number; i++) {
                 int n = plan.stepNumber(i);
                 PlanStep each = plan.steps().get(i);
@@ -116,7 +116,7 @@ public final class RunReport {
         }
     }
 
-    private static Optional<PlanStep> planStep(GuidedTest plan, int number) {
+    private static Optional<PlanStep> planStep(TestPlan plan, int number) {
         if (plan == null) return Optional.empty();
         int index = number - plan.firstStepNumber();
         return index >= 0 && index < plan.steps().size() ? Optional.of(plan.steps().get(index)) : Optional.empty();

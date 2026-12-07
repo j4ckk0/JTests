@@ -27,10 +27,10 @@ import java.util.Map;
 
 import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.WebAddress;
-import org.jtools.jtests.core.script.GuidedTest;
+import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.step.GuideStep;
 import org.jtools.jtests.core.step.InvalidStepException;
-import org.jtools.jtests.core.step.PlanStep;
+import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.step.StepJson;
 import org.jtools.jtests.core.step.StepParser;
 
@@ -43,7 +43,7 @@ final class PlanJson {
 
     private PlanJson() {}
 
-    static Map<String, Object> of(GuidedTest plan) {
+    static Map<String, Object> of(TestPlan plan) {
         Map<String, Object> json = Json.obj();
         json.put("url", plan.url().toString());
         json.put("origin", plan.origin().toString());
@@ -60,7 +60,7 @@ final class PlanJson {
     }
 
     /** The plan of a test: refused, with why, when a step is not one a guide could have made. */
-    static GuidedTest read(String className, String request, Map<?, ?> json) throws InvalidStepException {
+    static TestPlan read(String className, String request, Map<?, ?> json) throws InvalidStepException {
         URI url = address(json.get("url"));
         if (url == null) throw new InvalidStepException("The plan has no address.");
         URI stored = address(json.get("origin"));
@@ -79,7 +79,7 @@ final class PlanJson {
                 steps.add(new PlanStep(action, expected));
             }
         }
-        return new GuidedTest(className, request, url, origin, login, Boolean.TRUE.equals(json.get("loginByHand")), start, steps);
+        return new TestPlan(className, request, url, origin, login, Boolean.TRUE.equals(json.get("loginByHand")), start, steps);
     }
 
     private static GuideStep step(Object json, URI origin) throws InvalidStepException {

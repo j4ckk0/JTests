@@ -36,13 +36,13 @@ import java.util.logging.Logger;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.port.TestExecutor;
 import org.jtools.jtests.core.port.TestExecutor.TestExecutionException;
-import org.jtools.jtests.core.script.GuidedTest;
+import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.script.JavaNames;
 import org.jtools.jtests.core.script.PlaywrightTestWriter;
 import org.jtools.jtests.core.script.SuiteWriter;
 import org.jtools.jtests.core.step.GuideStep;
 import org.jtools.jtests.core.step.InvalidStepException;
-import org.jtools.jtests.core.step.PlanStep;
+import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.step.StepParser;
 
 /**
@@ -87,7 +87,7 @@ public final class TestLibrary {
      * A test's plan, to play in Demo: refused for a test that has none — written by hand, or by JTests 1.0.0 — and
      * for one whose file was edited by hand since, which its plan no longer describes.
      */
-    public GuidedTest plan(String siteId, String name) {
+    public TestPlan plan(String siteId, String name) {
         sites.require(siteId);
         TestRecord record = workspace.testRecord(siteId, name).orElseThrow(() -> new JTestsException(
                 "The test " + name + " was written by hand: it has no plan to show."));
@@ -104,7 +104,7 @@ public final class TestLibrary {
      */
     public SavedTest editPlan(String siteId, String name, List<PlanEdit> edits) {
         synchronized (lock) {
-            GuidedTest plan = plan(siteId, name);
+            TestPlan plan = plan(siteId, name);
             if (edits == null || edits.isEmpty()) throw new JTestsException("A plan keeps at least one step: delete the test instead.");
             List<PlanStep> steps = new ArrayList<>();
             Set<Integer> taken = new HashSet<>();
@@ -123,7 +123,7 @@ public final class TestLibrary {
                 steps.add(new PlanStep(new GuideStep(action.action(), action.target(), action.value(), caption),
                         edit.keepExpected() ? saved.expected() : null));
             }
-            GuidedTest edited = new GuidedTest(plan.className(), plan.request(), plan.url(), plan.origin(), plan.loginSteps(),
+            TestPlan edited = new TestPlan(plan.className(), plan.request(), plan.url(), plan.origin(), plan.loginSteps(),
                     plan.loggedInByHand(), plan.start(), steps);
             String previous = workspace.source(siteId, name);
             String source = PlaywrightTestWriter.write(edited);
@@ -141,7 +141,7 @@ public final class TestLibrary {
      * site that redirects to another one, say) would be left out on reading: the test is then kept without its plan,
      * and the log says why.
      */
-    private static boolean keepable(String siteId, GuidedTest plan) {
+    private static boolean keepable(String siteId, TestPlan plan) {
         try {
             if (PlanJson.read(plan.className(), plan.request(), PlanJson.of(plan)).equals(plan)) return true;
             LOG.warning(() -> "the plan of " + siteId + "/" + plan.className() + " does not read back as it is: kept without it");
@@ -166,7 +166,7 @@ public final class TestLibrary {
      * Saves a test the chat wrote, under its class name: refused when the name is taken or not a Java class name, and
      * when the test does not compile — nothing is kept then.
      */
-    public SavedTest saveTest(String siteId, GuidedTest test) {
+    public SavedTest saveTest(String siteId, TestPlan test) {
         synchronized (lock) {
             sites.require(siteId);
             String name = test.className();

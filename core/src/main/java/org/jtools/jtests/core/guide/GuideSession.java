@@ -35,11 +35,11 @@ import org.jtools.jtests.core.port.GuidedBrowser.BrowserException;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.LanguageModel.ModelException;
 import org.jtools.jtests.core.prompt.PagePrompt;
-import org.jtools.jtests.core.script.GuidedTest;
+import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.script.JavaNames;
 import org.jtools.jtests.core.script.PlaywrightTestWriter;
 import org.jtools.jtests.core.step.GuideStep;
-import org.jtools.jtests.core.step.PlanStep;
+import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.step.StepAction;
 
 /**
@@ -92,7 +92,7 @@ public final class GuideSession {
                             int currentNumber, boolean over, String failure) {}
 
     /** A guide to save as a test, and the site it was made on — both read at once, under the lock. */
-    public record GuideToSave(String siteId, GuidedTest test) {}
+    public record GuideToSave(String siteId, TestPlan test) {}
 
     private final Supplier<LanguageModel> models;
     private final Object lock = new Object();
@@ -192,7 +192,7 @@ public final class GuideSession {
      * siteLogin}, the site's login given this session, when the plan logs in; by the user, in the window, when its
      * login is by hand — then its first step highlighted. A guide under way is dropped: the page asks first.
      */
-    public State startDemo(String siteId, GuidedTest plan, Credentials siteLogin) {
+    public State startDemo(String siteId, TestPlan plan, Credentials siteLogin) {
         synchronized (lock) {
             if (!plan.loginSteps().isEmpty() && siteLogin.isEmpty()) {
                 throw new JTestsException("This test logs in: give the site's login in the bar above, then start the demo again.");
@@ -417,7 +417,7 @@ public final class GuideSession {
     public GuideToSave guideToSave(String className) {
         synchronized (lock) {
             if (site.url() == null || !guide.hasSteps()) throw new JTestsException("No step yet: the chat has nothing to save as a test.");
-            return new GuideToSave(site.siteId(), guidedTest(className));
+            return new GuideToSave(site.siteId(), testPlan(className));
         }
     }
 
@@ -448,12 +448,12 @@ public final class GuideSession {
 
     /** The number a step of the guide bears: the plan's rule, its login step 1 when it has one. */
     private int stepNumber(int index) {
-        return guidedTest("").stepNumber(index);
+        return testPlan("").stepNumber(index);
     }
 
     /** The guide as it stands, as a test of that class name. */
-    private GuidedTest guidedTest(String className) {
-        return new GuidedTest(className, guide.request(), site.url(), site.origin(), site.loginSteps(), site.loggedInByHand(), startStep(),
+    private TestPlan testPlan(String className) {
+        return new TestPlan(className, guide.request(), site.url(), site.origin(), site.loginSteps(), site.loggedInByHand(), startStep(),
                 guide.steps());
     }
 
@@ -492,7 +492,7 @@ public final class GuideSession {
 
     private State publish() {
         String testName = guide.request().isEmpty() ? "" : JavaNames.fromWords(guide.request());
-        GuidedTest test = guidedTest(testName);
+        TestPlan test = testPlan(testName);
         String source = site.url() == null || !guide.hasSteps() ? "" : PlaywrightTestWriter.write(test);
         TestLogin login = test.hasLogin() ? new TestLogin(test.loginSteps(), test.loggedInByHand(), guide.isLoginAdded()) : null;
         state = new State(site.siteId(), site.connection(), site.url() == null ? "" : site.url().toString(), message,

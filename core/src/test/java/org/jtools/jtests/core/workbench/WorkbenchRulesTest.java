@@ -36,9 +36,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.port.TestExecutor;
-import org.jtools.jtests.core.script.GuidedTest;
+import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.step.GuideStep;
-import org.jtools.jtests.core.step.PlanStep;
+import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 import org.junit.jupiter.api.Test;
@@ -62,8 +62,8 @@ class WorkbenchRulesTest {
         }
     }
 
-    private static GuidedTest test(String name) {
-        return GuidedTest.ofActions(name, "Open the orders", URI.create("https://app.example/"), List.of(), false, null,
+    private static TestPlan test(String name) {
+        return TestPlan.ofActions(name, "Open the orders", URI.create("https://app.example/"), List.of(), false, null,
                 List.of(new GuideStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.TEXT, "Orders"), null, "")));
     }
 
@@ -71,7 +71,7 @@ class WorkbenchRulesTest {
     void showsAPlanOnlyWhileItStillSaysWhatTheTestDoes(@TempDir Path folder) throws Exception {
         Workbench workbench = new Workbench(new Workspace(folder), new FakeExecutor(), Map::of);
         Site site = workbench.sites().save("", "Shop", "https://app.example/");
-        GuidedTest plan = GuidedTest.ofActions("OpenOrders", "Open the orders", URI.create("https://app.example/"), List.of(), false, null,
+        TestPlan plan = TestPlan.ofActions("OpenOrders", "Open the orders", URI.create("https://app.example/"), List.of(), false, null,
                 List.of(new GuideStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.TEXT, "Orders"), null, "The orders are shown")));
         SavedTest saved = workbench.library().saveTest(site.id(), plan);
         assertTrue(saved.hasPlan() && !saved.editedByHand());
@@ -96,7 +96,7 @@ class WorkbenchRulesTest {
         GuideStep shown = new GuideStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.LABEL, "Product"), null, "The form is shown");
         GuideStep help = new GuideStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Help"), null, "Open the help");
         GuideStep save = new GuideStep(StepAction.CLICK, Target.role("button", "Save"), null, "Save");
-        workbench.library().saveTest(site.id(), new GuidedTest("Orders", "Open the orders", URI.create("https://app.example/"), null,
+        workbench.library().saveTest(site.id(), new TestPlan("Orders", "Open the orders", URI.create("https://app.example/"), null,
                 List.of(), false, null, List.of(new PlanStep(open, shown), PlanStep.of(help), PlanStep.of(save))));
 
         // the help dropped, the save first and explained otherwise, the orders' expected result dropped
@@ -104,7 +104,7 @@ class WorkbenchRulesTest {
                 List.of(new PlanEdit(2, "Save the order", false), new PlanEdit(0, "Open the orders", false)));
         assertEquals(0, edited.checks());
         assertFalse(edited.editedByHand(), "written by JTests from the plan");
-        GuidedTest plan = workbench.library().plan(site.id(), "Orders");
+        TestPlan plan = workbench.library().plan(site.id(), "Orders");
         assertEquals(List.of("Save the order", "Open the orders"), plan.steps().stream().map(step -> step.action().caption()).toList());
         assertNull(plan.steps().get(1).expected());
         String source = workbench.library().source(site.id(), "Orders");

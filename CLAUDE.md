@@ -14,7 +14,7 @@ business; an Angular page is its view only. It serves `http://127.0.0.1:8096/`, 
 
 | Module | Key files |
 |---|---|
-| `core/` the business, pure Java | `JTests.java` (the one entry point); `guide/` (the chat: `GuideSession`, `SiteConnection`, `Guide`, `Demo`), `workbench/` (`Sites`, `TestLibrary`, `RunScheduler`, the workspace's files and records), `step/`, `prompt/`, `script/` (the JUnit test and suite writers, `TestEnvironment`), `port/` (doc/ARCHITECTURE.md) |
+| `core/` the business, pure Java | `JTests.java` (the one entry point); `guide/` (the chat: `GuideSession`, `SiteConnection`, `Guide`, `Demo`), `workbench/` (`Sites`, `TestLibrary`, `RunScheduler`, the workspace's files and records), `plan/` (`TestPlan`, `PlanStep`: a test's plan), `step/`, `prompt/`, `script/` (the JUnit test and suite writers, `TestEnvironment`), `port/` (doc/ARCHITECTURE.md) |
 | `browser/` Playwright | `PlaywrightBrowser.java` (one owner thread), `LoginFormFiller`, `StepHighlighter`, `DomReader`, `PlaywrightInstallation` (Node.js, browsers, which browser), `InstalledBrowsers` |
 | `model/` | `EmbeddedModel` (llama.cpp + Qwen3-1.7B in a with-model distribution's `llm/`), `OpenAiCompatibleModel` (Ollama, servers), `ClaudeModel` (Anthropic Java SDK), `ModelCatalogue` |
 | `runner/` JUnit | `JUnitTestExecutor` (javac, a JVM per run), `JUnitChildRunner` (that JVM's main) |

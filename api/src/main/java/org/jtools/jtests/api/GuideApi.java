@@ -35,9 +35,9 @@ import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.guide.GuideSession;
 import org.jtools.jtests.core.port.GuidedBrowser;
 import org.jtools.jtests.core.prompt.PagePrompt;
-import org.jtools.jtests.core.script.GuidedTest;
+import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.step.GuideStep;
-import org.jtools.jtests.core.step.PlanStep;
+import org.jtools.jtests.core.plan.PlanStep;
 
 /**
  * The chat's endpoints: a site opened in the guided browser with its login, the guide step by step with each step's
@@ -125,7 +125,7 @@ final class GuideApi {
         out.put("test", demo.testName());
         out.put("request", demo.request());
         out.put("hasLogin", demo.hasLogin());
-        out.put("loginStep", GuidedTest.LOGIN_STEP);
+        out.put("loginStep", TestPlan.LOGIN_STEP);
         List<Map<String, Object>> steps = new ArrayList<>();
         for (int i = 0; i < demo.steps().size(); i++) steps.add(planStep(demo.steps().get(i), demo.firstStepNumber() + i));
         out.put("steps", steps);
@@ -139,8 +139,8 @@ final class GuideApi {
     static Map<String, Object> login(GuideSession.TestLogin login) {
         if (login == null) return null;
         Map<String, Object> out = Json.obj();
-        out.put("number", GuidedTest.LOGIN_STEP);
-        out.put("steps", login.steps().stream().map(step -> step(step, GuidedTest.LOGIN_STEP)).toList());
+        out.put("number", TestPlan.LOGIN_STEP);
+        out.put("steps", login.steps().stream().map(step -> step(step, TestPlan.LOGIN_STEP)).toList());
         out.put("byHand", login.byHand());
         out.put("added", login.addedForThisGuide());
         return out;

@@ -46,10 +46,10 @@ import org.jtools.jtests.core.port.GuidedBrowser;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.ModelRequest;
 import org.jtools.jtests.core.prompt.PagePrompt;
-import org.jtools.jtests.core.script.GuidedTest;
+import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.script.JavaNames;
 import org.jtools.jtests.core.step.GuideStep;
-import org.jtools.jtests.core.step.PlanStep;
+import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 import org.junit.jupiter.api.AfterEach;
@@ -207,7 +207,7 @@ class GuideInBrowserTest {
     @Test
     void showsASavedPlanStepByStep() {
         GuideStep fillUser = new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#username"), GuideStep.USERNAME, "Type your username.");
-        GuidedTest plan = new GuidedTest("OrderTea", "Order tea", application.url("/home"), null, List.of(fillUser), false, null, List.of(
+        TestPlan plan = new TestPlan("OrderTea", "Order tea", application.url("/home"), null, List.of(fillUser), false, null, List.of(
                 new PlanStep(new GuideStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders"),
                         new GuideStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.LABEL, "Product"), null, "The order form is shown")),
                 PlanStep.of(new GuideStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Product"), "Tea", "Name the product")),

@@ -24,9 +24,9 @@ import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.guide.GuideSession.Connection;
 import org.jtools.jtests.core.port.GuidedBrowser;
 import org.jtools.jtests.core.port.GuidedBrowser.BrowserException;
-import org.jtools.jtests.core.script.GuidedTest;
+import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.step.GuideStep;
-import org.jtools.jtests.core.step.PlanStep;
+import org.jtools.jtests.core.plan.PlanStep;
 
 /**
  * A saved test's plan shown in the chat's browser, one step at each Next: the step about to be done highlighted with
@@ -35,7 +35,7 @@ import org.jtools.jtests.core.step.PlanStep;
  */
 final class Demo {
 
-    private GuidedTest plan;
+    private TestPlan plan;
     /** The index, in the plan's steps, of the step shown: the one Next does. */
     private int next;
     /** Whether the page the guide started from was gone to: after the login, which may be by hand. */
@@ -48,7 +48,7 @@ final class Demo {
      * logs in — or left to the user, in the window, when its login is by hand —, then its first step highlighted.
      * The message to show.
      */
-    String open(SiteConnection site, String siteId, GuidedTest shown, Credentials login) throws BrowserException {
+    String open(SiteConnection site, String siteId, TestPlan shown, Credentials login) throws BrowserException {
         String opened = site.open(siteId, shown.url(), shown.loginSteps().isEmpty() ? Credentials.none() : login);
         start(shown);
         if (shown.loggedInByHand()) site.askLoginByHand();
@@ -121,7 +121,7 @@ final class Demo {
                 isOver() ? 0 : currentNumber(), isOver(), failure);
     }
 
-    void start(GuidedTest shown) {
+    void start(TestPlan shown) {
         plan = shown;
         next = 0;
         opened = false;
@@ -137,7 +137,7 @@ final class Demo {
 
     boolean isOn() { return plan != null; }
 
-    GuidedTest plan() { return plan; }
+    TestPlan plan() { return plan; }
 
     /** The step highlighted in the browser now: the one Next does, once the demo has opened; null otherwise. */
     GuideStep highlighted() { return opened && !isOver() ? current().action() : null; }

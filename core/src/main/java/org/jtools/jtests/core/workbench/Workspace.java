@@ -40,7 +40,7 @@ import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.port.TestExecutor.TestOutcome;
 import org.jtools.jtests.core.port.TestExecutor.TestResult;
-import org.jtools.jtests.core.script.GuidedTest;
+import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.step.InvalidStepException;
 
 /**
@@ -140,7 +140,7 @@ public final class Workspace {
     public Optional<TestRecord> testRecord(String siteId, String name) {
         return object(recordFile(siteId, TESTS, name)).map(json -> {
             String request = text(json.get("request"));
-            GuidedTest plan = null;
+            TestPlan plan = null;
             if (json.get("plan") instanceof Map<?, ?> stored) {
                 try {
                     plan = PlanJson.read(name, request, stored);
