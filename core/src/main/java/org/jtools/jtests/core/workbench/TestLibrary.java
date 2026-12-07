@@ -185,7 +185,7 @@ public final class TestLibrary {
     /** The test's result in the newest of these runs that ran it. */
     private static Optional<LastResult> lastResult(List<RunRecord> runs, String test) {
         for (RunRecord run : runs) {
-            Optional<LastResult> found = run.resultOf(test).map(result -> new LastResult(result.outcome().jsonName(), run.startedAt()));
+            Optional<LastResult> found = run.outcomeOf(test).map(outcome -> new LastResult(outcome.jsonName(), run.startedAt()));
             if (found.isPresent()) return found;
         }
         return Optional.empty();

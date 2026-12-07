@@ -20,6 +20,7 @@ package org.jtools.jtests.core.script;
  * #L%
  */
 
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -39,6 +40,8 @@ public final class TestEnvironment {
     public static final String SLOW_MO = "JTESTS_SLOW_MO";
     /** {@code chrome} or {@code msedge}: this computer's browser instead of Playwright's Chromium. */
     public static final String CHANNEL = "JTESTS_BROWSER_CHANNEL";
+    /** The folder where a step that fails leaves a screenshot of the page: the run's, in the workspace. */
+    public static final String REPORT_DIR = "JTESTS_REPORT_DIR";
     /** The pause between actions of a watched run: slow enough to follow each step. */
     public static final String WATCHED_SLOW_MO = "500";
 
@@ -59,9 +62,13 @@ public final class TestEnvironment {
         return Map.copyOf(environment);
     }
 
-    /** A run's: the browser's part, the login when the tests read it ({@link Credentials#none()} otherwise), watched or not. */
-    public static Map<String, String> forRun(Map<String, String> browser, Credentials login, boolean watch) {
+    /**
+     * A run's: the browser's part, the login when the tests read it ({@link Credentials#none()} otherwise), watched or
+     * not, and the folder its failures' screenshots go to.
+     */
+    public static Map<String, String> forRun(Map<String, String> browser, Credentials login, boolean watch, Path reports) {
         Map<String, String> environment = new HashMap<>(browser);
+        environment.put(REPORT_DIR, reports.toAbsolutePath().toString());
         if (!login.isEmpty()) {
             environment.put(USERNAME, login.username());
             environment.put(PASSWORD, login.password());

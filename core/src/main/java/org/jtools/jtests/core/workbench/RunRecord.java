@@ -31,7 +31,7 @@ import org.jtools.jtests.core.port.TestExecutor.TestResult;
  * end of its output, every text scrubbed of the site's credentials. {@code endedAt} and {@code error} are empty
  * while it runs; {@code running} names the test under way.
  */
-public record RunRecord(String id, String siteId, String title, List<String> classes, RunStatus status, String startedAt,
+public record RunRecord(String id, String siteId, String title, String browser, List<String> classes, RunStatus status, String startedAt,
                         String endedAt, String running, String error, List<TestResult> results, List<String> output) {
 
     public RunRecord {
@@ -40,19 +40,32 @@ public record RunRecord(String id, String siteId, String title, List<String> cla
         output = List.copyOf(output);
     }
 
+    /** The tests that passed: a test is its class, whose steps each give a result. */
     public int passed() { return count(TestOutcome.PASSED); }
 
     public int failed() { return count(TestOutcome.FAILED); }
 
-    /** Skipped, or aborted by a failed assumption: not run either way. */
-    public int skipped() { return count(TestOutcome.SKIPPED) + count(TestOutcome.ABORTED); }
+    /** Skipped, or aborted by a failed assumption: not run. */
+    public int skipped() { return count(TestOutcome.SKIPPED); }
 
-    /** That test class's result in this run, if it ran. */
-    public Optional<TestResult> resultOf(String testClass) {
-        return results.stream().filter(result -> result.testClass().equals(testClass)).findFirst();
+    /** The test classes that gave results, in the order they did. */
+    public List<String> testClasses() {
+        return results.stream().map(TestResult::testClass).distinct().toList();
+    }
+
+    /**
+     * How a test class ended in this run, its steps' results together: failed if one failed, passed if one passed and
+     * none failed — the steps after a failure are skipped —, skipped if none ran.
+     */
+    public Optional<TestOutcome> outcomeOf(String testClass) {
+        List<TestOutcome> outcomes = results.stream().filter(result -> result.testClass().equals(testClass)).map(TestResult::outcome).toList();
+        if (outcomes.isEmpty()) return Optional.empty();
+        if (outcomes.contains(TestOutcome.FAILED)) return Optional.of(TestOutcome.FAILED);
+        if (outcomes.contains(TestOutcome.PASSED)) return Optional.of(TestOutcome.PASSED);
+        return Optional.of(TestOutcome.SKIPPED);
     }
 
     private int count(TestOutcome wanted) {
-        return (int) results.stream().filter(result -> result.outcome() == wanted).count();
+        return (int) testClasses().stream().filter(testClass -> outcomeOf(testClass).orElse(null) == wanted).count();
     }
 }

@@ -45,10 +45,12 @@ public interface TestExecutor {
     }
 
     /**
-     * One test's result: its class, the name it shows, how it ended, how long it took, and why it failed — the
-     * message and the trace, as the test's JVM told them (the caller scrubs them).
+     * One test's result: its class and method — the method tells a plan's step, {@code step03} —, the name it shows,
+     * how it ended, how long it took, and why it failed: the message and the trace, as the test's JVM told them (the
+     * caller scrubs them).
      */
-    record TestResult(String testClass, String displayName, TestOutcome outcome, long durationMs, String message, String trace) {}
+    record TestResult(String testClass, String testMethod, String displayName, TestOutcome outcome, long durationMs, String message,
+                      String trace) {}
 
     /** What a run tells as it goes. */
     interface Listener {

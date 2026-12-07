@@ -58,6 +58,8 @@ public final class Workspace {
     private static final Pattern RUN_ID = Pattern.compile("[0-9]{8}-[0-9]{6}-[a-z0-9]{4}");
     /** How many past runs of a site are listed, and searched for a test's last result. */
     static final int RUNS_LISTED = 30;
+    /** A failed step's screenshot, as the test class names it: {@code <class>-step-<n>.png}. */
+    private static final Pattern SCREENSHOT = Pattern.compile("[A-Za-z_$][A-Za-z0-9_$]{0,99}-step-[0-9]{1,3}\\.png");
     private static final DateTimeFormatter RUN_TIME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
     private static final String JAVA = ".java", JSON = ".json";
     private static final String TESTS = "tests", SUITES = "suites", RUNS = "runs";
@@ -199,6 +201,7 @@ public final class Workspace {
         json.put("id", run.id());
         json.put("site", run.siteId());
         json.put("title", run.title());
+        json.put("browser", run.browser());
         json.put("classes", run.classes());
         json.put("status", run.status().jsonName());
         json.put("startedAt", run.startedAt());
@@ -212,6 +215,7 @@ public final class Workspace {
         json.put("results", run.results().stream().map(result -> {
             Map<String, Object> one = Json.obj();
             one.put("testClass", result.testClass());
+            one.put("testMethod", result.testMethod());
             one.put("displayName", result.displayName());
             one.put("status", result.outcome().jsonName());
             one.put("durationMs", result.durationMs());
@@ -221,6 +225,39 @@ public final class Workspace {
         }).toList());
         json.put("output", run.output());
         write(site(run.siteId()).resolve(RUNS).resolve(checked(RUN_ID, run.id(), "run") + JSON), Json.write(json));
+    }
+
+    /** A run's folder: what its tests leave there, a failed step's screenshot of the page. Made when asked for. */
+    public Path runFolder(String siteId, String runId) {
+        Path folder = site(siteId).resolve(RUNS).resolve(checked(RUN_ID, runId, "run"));
+        try {
+            Files.createDirectories(folder);
+        } catch (IOException failed) {
+            throw new UncheckedIOException(failed);
+        }
+        return folder;
+    }
+
+    /** The screenshots a run's failed steps left, by name: {@code OrderTea-step-3.png}. */
+    public List<String> runScreenshots(String siteId, String runId) {
+        Path folder = site(siteId).resolve(RUNS).resolve(checked(RUN_ID, runId, "run"));
+        if (!Files.isDirectory(folder)) return List.of();
+        try (Stream<Path> files = Files.list(folder)) {
+            return files.map(file -> file.getFileName().toString()).filter(name -> SCREENSHOT.matcher(name).matches()).sorted().toList();
+        } catch (IOException failed) {
+            throw new UncheckedIOException(failed);
+        }
+    }
+
+    /** A screenshot of a run, by its name: refused for a name that is not one. */
+    public byte[] runScreenshot(String siteId, String runId, String name) {
+        Path file = site(siteId).resolve(RUNS).resolve(checked(RUN_ID, runId, "run")).resolve(checked(SCREENSHOT, name, "screenshot"));
+        if (!Files.exists(file)) throw new JTestsException("No screenshot " + name + " in this run.");
+        try {
+            return Files.readAllBytes(file);
+        } catch (IOException failed) {
+            throw new UncheckedIOException(failed);
+        }
     }
 
     /** The site's last runs, the newest first. */
@@ -269,13 +306,13 @@ public final class Workspace {
     private static RunRecord run(String siteId, Map<?, ?> json) {
         List<TestResult> results = json.get("results") instanceof List<?> list ? list.stream()
                 .filter(Map.class::isInstance).<Map<?, ?>>map(Map.class::cast)
-                .map(one -> new TestResult(text(one.get("testClass")), text(one.get("displayName")),
+                .map(one -> new TestResult(text(one.get("testClass")), text(one.get("testMethod")), text(one.get("displayName")),
                         TestOutcome.fromJsonName(text(one.get("status"))),
                         one.get("durationMs") instanceof Number duration ? duration.longValue() : 0,
                         one.get("message") instanceof String message ? message : null,
                         one.get("trace") instanceof String trace ? trace : null))
                 .toList() : List.of();
-        return new RunRecord(text(json.get("id")), siteId, text(json.get("title")), texts(json.get("classes")),
+        return new RunRecord(text(json.get("id")), siteId, text(json.get("title")), text(json.get("browser")), texts(json.get("classes")),
                 RunStatus.fromJsonName(text(json.get("status"))), text(json.get("startedAt")), text(json.get("endedAt")),
                 text(json.get("running")), text(json.get("error")), results, texts(json.get("output")));
     }

@@ -96,6 +96,8 @@ export interface TestSuite {
 
 export interface TestResult {
   testClass: string;
+  /** The plan's step it is, 1 for the login; 0 for a test written by hand. */
+  step: number;
   displayName: string;
   status: string;
   durationMs: number;
@@ -109,6 +111,8 @@ export interface Run {
   id: string;
   site: string;
   title: string;
+  /** The browser it ran in: chromium, chrome or msedge. */
+  browser: string;
   classes: string[];
   status: RunStatus;
   startedAt: string;
@@ -123,6 +127,8 @@ export interface Run {
   /** In a run's detail only. */
   results?: TestResult[];
   output?: string[];
+  /** The pictures its failed steps left, by name: test-step-4.png. In a run's detail only. */
+  screenshots?: string[];
 }
 
 /** The page's DOM as the guided browser holds it: the main document, then each frame's. */
@@ -226,6 +232,16 @@ export class ApiService {
   /** Runs tests, or a suite; watch: the browser shown, slowed down. */
   startRun(site: string, tests: string[], suite: string, watch: boolean): Observable<Run> {
     return this.http.post<Run>('api/runs/start', { site, tests, suite, watch });
+  }
+
+  /** A run's bug report, in Markdown: what failed, expected and what happened, the steps to reproduce it. */
+  runReport(site: string, id: string): Observable<string> {
+    return this.http.get('api/runs/report', { params: { site, id }, responseType: 'text' });
+  }
+
+  /** The address of a screenshot a run's failed step left, for an image or a link. */
+  screenshotUrl(site: string, id: string, name: string): string {
+    return `api/runs/screenshot?site=${encodeURIComponent(site)}&id=${encodeURIComponent(id)}&name=${encodeURIComponent(name)}`;
   }
 
   cancelRun(id: string): Observable<unknown> {

@@ -128,7 +128,7 @@ class GuideSessionTest {
         GuideSession.State done = guide.performProposal();
         assertEquals("Logged in: the login is step 1 of the test.", done.message());
         String test = done.testSource();
-        assertTrue(test.indexOf("// 1. Log in") < test.indexOf("// 2. Open"), "the login comes first: " + test);
+        assertTrue(test.indexOf("@DisplayName(\"1. Log in\")") < test.indexOf("@DisplayName(\"2. Open\")"), "the login comes first: " + test);
         assertFalse(guide.startGuide("Open the help", Credentials.none()).login().addedForThisGuide(), "a next guide finds it there");
         assertFalse(test.contains("pw-1") || test.contains("alice"), "never the login itself");
     }

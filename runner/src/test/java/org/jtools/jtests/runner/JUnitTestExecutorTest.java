@@ -52,9 +52,9 @@ import org.junit.jupiter.api.io.TempDir;
 class JUnitTestExecutorTest {
 
     private static final List<GuideStep> LOGIN = List.of(
-            new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#username"), GuideStep.USERNAME, ""),
-            new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#password"), GuideStep.PASSWORD, ""),
-            new GuideStep(StepAction.CLICK, Target.of(Target.Kind.CSS, "form button"), null, ""));
+            new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#username"), GuideStep.USERNAME, "Type your username."),
+            new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#password"), GuideStep.PASSWORD, "Type your password."),
+            new GuideStep(StepAction.CLICK, Target.of(Target.Kind.CSS, "form button"), null, "Send the login form."));
 
     /** What a run told, in order. */
     static final class Told implements TestExecutor.Listener {
@@ -99,10 +99,13 @@ class JUnitTestExecutorTest {
             boolean allPassed = executor.start(classes, List.of("Orders"), environment, told).await();
 
             assertFalse(allPassed);
-            assertEquals(2, told.results.size(), told.results + "\n" + String.join("\n", told.output));
-            assertEquals(TestExecutor.TestOutcome.PASSED, told.results.get(0).outcome(), String.valueOf(told.results.get(0)));
-            assertEquals("OrderTea", told.results.get(0).testClass());
-            TestExecutor.TestResult coffee = told.results.get(1);
+            // one result per step: the login, then the plan's three, each test in its turn
+            assertEquals(8, told.results.size(), told.results + "\n" + String.join("\n", told.output));
+            List<TestExecutor.TestResult> tea = told.results.subList(0, 4);
+            assertTrue(tea.stream().allMatch(result -> result.testClass().equals("OrderTea") && result.outcome() == TestExecutor.TestOutcome.PASSED), String.valueOf(tea));
+            assertEquals(List.of("1. Log in", "2. Name the product", "3. Save", "4. Saved"), tea.stream().map(TestExecutor.TestResult::displayName).toList());
+            TestExecutor.TestResult coffee = told.results.get(7);
+            assertEquals("step04", coffee.testMethod());
             assertEquals(TestExecutor.TestOutcome.FAILED, coffee.outcome());
             assertTrue(coffee.message().contains("Order saved: Coffee"), coffee.message());
         }

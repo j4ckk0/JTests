@@ -31,9 +31,9 @@ import org.jtools.jtests.core.step.PlanStep;
 import org.jtools.jtests.core.step.Target;
 
 /**
- * Writes a guide as a JUnit 5 test class for Playwright for Java: a browser for the class, a fresh context and page
- * for the test, the application opened, the login as the guide did it — then checked gone —, and each step with its
- * caption as a comment, the checks as Playwright assertions. Written by JTests from validated steps — never by a
+ * Writes a guide's plan as a JUnit 5 test class for Playwright for Java: the application opened in a browser for the
+ * class, then one test per step — the login as the guide did it, then checked gone; each step's action and its
+ * expected result, the checks as Playwright assertions —, so that a run tells which step did not pass. Written by JTests from validated steps — never by a
  * model — every text quoted as a Java literal. The environment says the login ({@value TestEnvironment#USERNAME},
  * {@value TestEnvironment#PASSWORD}) and how to run: {@value TestEnvironment#HEADLESS}, {@value TestEnvironment#SLOW_MO},
  * {@value TestEnvironment#CHANNEL}. Targets are found as the browser module finds them.
@@ -44,49 +44,66 @@ public final class PlaywrightTestWriter {
     public static final String PASSWORD_FIELD = "input[type=password]:visible";
     private static final Pattern PLACEHOLDER = Pattern.compile(Pattern.quote(GuideStep.USERNAME) + "|" + Pattern.quote(GuideStep.PASSWORD));
     private static final String BODY = "        ";
+    private static final Pattern STEP_METHOD = Pattern.compile("step(\\d+)");
 
     private PlaywrightTestWriter() {}
 
+    /**
+     * The test class: the application opened once for the class, then one test per step, in order — the login first,
+     * step 1, when there is one — each named after the plan's step. A step that fails leaves a screenshot of the page
+     * in {@value TestEnvironment#REPORT_DIR}, when the run gives one, and the steps after it are not run.
+     */
     public static String write(GuidedTest test) {
-        List<String> body = new ArrayList<>();
-        boolean needsLogin = !test.loginSteps().isEmpty();
-        body.add("page.navigate(" + literal(test.url().toString()) + ");");
+        List<TestStep> steps = new ArrayList<>();
+        List<String> opening = new ArrayList<>();
+        opening.add("page.navigate(" + literal(test.url().toString()) + ");");
+        List<String> login = new ArrayList<>();
         if (test.loggedInByHand()) {
-            body.add("// 1. Log in by hand: with the browser shown, Playwright's Inspector waits for it.");
-            body.add("Assumptions.assumeTrue(" + literal("false") + ".equals(System.getenv(" + literal(TestEnvironment.HEADLESS)
+            login.add("// with the browser shown, Playwright's Inspector waits for the login by hand");
+            login.add("Assumptions.assumeTrue(" + literal("false") + ".equals(System.getenv(" + literal(TestEnvironment.HEADLESS)
                     + ")), " + literal("logs in by hand: run it with " + TestEnvironment.HEADLESS + "=false") + ");");
-            body.add("page.pause();");
-        } else if (needsLogin) {
-            body.add("// 1. Log in, with " + TestEnvironment.USERNAME + " and " + TestEnvironment.PASSWORD + " from the environment, and wait until it is done.");
-            for (GuideStep step : test.loginSteps()) body.add(statement(step));
-            body.add("assertThat(page.locator(" + literal(PASSWORD_FIELD) + ")).hasCount(0);");
+            login.add("page.pause();");
+        } else if (!test.loginSteps().isEmpty()) {
+            login.add("// with " + TestEnvironment.USERNAME + " and " + TestEnvironment.PASSWORD + " from the environment, then until it is done");
+            for (GuideStep step : test.loginSteps()) login.add(statement(step));
+            login.add("assertThat(page.locator(" + literal(PASSWORD_FIELD) + ")).hasCount(0);");
         }
+        List<String> start = new ArrayList<>();
         if (test.start() != null) {
-            body.add("// " + comment(test.start().caption()));
-            body.add(statement(test.start()));
+            start.add("// " + comment(test.start().caption()));
+            start.add(statement(test.start()));
+        }
+        if (test.hasLogin()) {
+            login.addAll(start);
+            steps.add(new TestStep(1, test.loggedInByHand() ? "Log in by hand" : "Log in", login));
+        } else {
+            opening.addAll(start);
         }
         for (int i = 0; i < test.steps().size(); i++) {
             PlanStep step = test.steps().get(i);
-            body.add("");
-            body.add("// " + (test.firstStepNumber() + i) + ". " + comment(step.action().caption()));
-            body.add(statement(step.action()));
+            List<String> lines = new ArrayList<>();
+            lines.add(statement(step.action()));
             if (step.expected() != null) {
-                body.add("// expected: " + comment(step.expected().caption()));
-                body.add(statement(step.expected()));
+                lines.add("// expected: " + comment(step.expected().caption()));
+                lines.add(statement(step.expected()));
             }
+            steps.add(new TestStep(test.firstStepNumber() + i, step.action().caption(), lines));
         }
         StringBuilder source = new StringBuilder();
         source.append("// A test written by JTests").append(test.request().isBlank() ? "" : ": " + comment(test.request())).append('\n');
         source.append("//\n");
-        source.append("// JUnit 5 and Playwright for Java (com.microsoft.playwright:playwright). Its environment:\n");
-        if (needsLogin) {
+        source.append("// JUnit 5 and Playwright for Java (com.microsoft.playwright:playwright), one test per step. Its environment:\n");
+        if (!test.loginSteps().isEmpty()) {
             source.append("//   ").append(TestEnvironment.USERNAME).append(", ").append(TestEnvironment.PASSWORD).append("   the login of ")
                     .append(comment(test.url().getScheme() + "://" + test.url().getRawAuthority())).append('\n');
         }
         source.append("//   ").append(TestEnvironment.HEADLESS).append("=false   to watch it; ").append(TestEnvironment.SLOW_MO).append("=" + TestEnvironment.WATCHED_SLOW_MO + " to watch it slowly\n");
         source.append("//   ").append(TestEnvironment.CHANNEL).append("=chrome|msedge   this computer's browser rather than Playwright's Chromium\n");
+        source.append("//   ").append(TestEnvironment.REPORT_DIR).append("=<folder>   where a failed step leaves a screenshot of the page\n");
         source.append("""
                 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+
+                import java.nio.file.Path;
 
                 import com.microsoft.playwright.Browser;
                 import com.microsoft.playwright.BrowserContext;
@@ -95,56 +112,102 @@ public final class PlaywrightTestWriter {
                 import com.microsoft.playwright.Playwright;
                 import com.microsoft.playwright.options.AriaRole;
                 import org.junit.jupiter.api.AfterAll;
-                import org.junit.jupiter.api.AfterEach;
                 import org.junit.jupiter.api.Assumptions;
                 import org.junit.jupiter.api.BeforeAll;
-                import org.junit.jupiter.api.BeforeEach;
                 import org.junit.jupiter.api.DisplayName;
+                import org.junit.jupiter.api.MethodOrderer;
+                import org.junit.jupiter.api.Order;
                 import org.junit.jupiter.api.Test;
+                import org.junit.jupiter.api.TestInstance;
+                import org.junit.jupiter.api.TestMethodOrder;
+                import org.opentest4j.TestAbortedException;
 
                 """);
         source.append("@DisplayName(").append(literal(test.request().isBlank() ? test.className() : oneLine(test.request()))).append(")\n");
+        source.append("@TestInstance(TestInstance.Lifecycle.PER_CLASS)\n");
+        source.append("@TestMethodOrder(MethodOrderer.OrderAnnotation.class)\n");
         source.append("class ").append(test.className()).append(" {\n\n");
         source.append("""
-                    static Playwright playwright;
-                    static Browser browser;
+                    Playwright playwright;
+                    Browser browser;
                     BrowserContext context;
                     Page page;
+                    /** The step that did not pass: the steps after it are not run. */
+                    int stoppedAt;
 
                     @BeforeAll
-                    static void launchBrowser() {
+                    void openTheApplication() {
                         String slowMo = System.getenv("%s");
                         playwright = Playwright.create();
                         browser = playwright.chromium().launch(new BrowserType.LaunchOptions()
                                 .setHeadless(!"false".equals(System.getenv("%s")))
                                 .setSlowMo(slowMo == null || slowMo.isBlank() ? 0 : Double.parseDouble(slowMo))
                                 .setChannel(System.getenv("%s")));
+                        context = browser.newContext();
+                        page = context.newPage();
+                """.formatted(TestEnvironment.SLOW_MO, TestEnvironment.HEADLESS, TestEnvironment.CHANNEL));
+        for (String line : opening) source.append(BODY).append(line).append('\n');
+        source.append("""
                     }
 
                     @AfterAll
-                    static void closeBrowser() {
+                    void closeBrowser() {
                         playwright.close();
                     }
+                """);
+        for (TestStep step : steps) {
+            source.append('\n');
+            source.append("    @Test\n");
+            source.append("    @Order(").append(step.number()).append(")\n");
+            source.append("    @DisplayName(").append(literal(step.number() + ". " + oneLine(step.caption()))).append(")\n");
+            source.append("    void ").append(methodName(step.number())).append("() {\n");
+            source.append(BODY).append("step(").append(step.number()).append(", () -> {\n");
+            for (String line : step.lines()) source.append(BODY).append("    ").append(line).append('\n');
+            source.append(BODY).append("});\n");
+            source.append("    }\n");
+        }
+        source.append("""
 
-                    @BeforeEach
-                    void openPage() {
-                        context = browser.newContext();
-                        page = context.newPage();
+                    /** Runs a step, unless one before it did not pass; a failure leaves a screenshot of the page, when asked for. */
+                    void step(int number, Runnable body) {
+                        Assumptions.assumeTrue(stoppedAt == 0, "Not run: step " + stoppedAt + " did not pass.");
+                        try {
+                            body.run();
+                        } catch (TestAbortedException skipped) {
+                            stoppedAt = number;
+                            throw skipped;
+                        } catch (RuntimeException | Error failure) {
+                            stoppedAt = number;
+                            String reports = System.getenv("%s");
+                            if (reports != null && !reports.isBlank()) {
+                                try {
+                                    page.screenshot(new Page.ScreenshotOptions()
+                                            .setPath(Path.of(reports, getClass().getSimpleName() + "-step-" + number + ".png")));
+                                } catch (RuntimeException noScreenshot) {
+                                    // the page is gone with the failure: the report goes without its picture
+                                }
+                            }
+                            throw failure;
+                        }
                     }
-
-                    @AfterEach
-                    void closePage() {
-                        context.close();
-                    }
-
-                """.formatted(TestEnvironment.SLOW_MO, TestEnvironment.HEADLESS, TestEnvironment.CHANNEL));
-        source.append("    @Test\n");
-        source.append("    void ").append(JavaNames.methodName(test.className())).append("() {\n");
-        for (String line : body) source.append(line.isEmpty() ? "" : BODY + line).append('\n');
-        source.append("    }\n");
-        source.append("}\n");
+                }
+                """.formatted(TestEnvironment.REPORT_DIR));
         return source.toString();
     }
+
+    /** The name of a step's test method: {@code step01}, {@code step12} — the plan's step a result belongs to. */
+    public static String methodName(int stepNumber) {
+        return String.format(Locale.ROOT, "step%02d", stepNumber);
+    }
+
+    /** The plan's step a test method stands for: its number, or 0 for a method that is not a step's. */
+    public static int stepNumber(String methodName) {
+        Matcher step = STEP_METHOD.matcher(methodName == null ? "" : methodName);
+        return step.matches() ? Integer.parseInt(step.group(1)) : 0;
+    }
+
+    /** A step of the test class: its number, its caption, its statements. */
+    private record TestStep(int number, String caption, List<String> lines) {}
 
     /** One step as one statement. */
     static String statement(GuideStep step) {

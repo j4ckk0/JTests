@@ -22,6 +22,7 @@ package org.jtools.jtests.core.workbench;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -31,6 +32,7 @@ import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.port.TestExecutor;
 import org.jtools.jtests.core.port.TestExecutor.TestExecutionException;
+import org.jtools.jtests.core.script.GuidedTest;
 import org.jtools.jtests.core.script.TestEnvironment;
 
 /**
@@ -79,9 +81,12 @@ public final class RunScheduler {
             Credentials login = sites.login(siteId);
             boolean logsIn = testsRun.stream().anyMatch(name -> TestEnvironment.readsLogin(workspace.source(siteId, name)));
             if (logsIn && login.isEmpty()) throw new JTestsException("These tests log in: give the login of " + site.name() + " for this session first.");
-            Map<String, String> environment = TestEnvironment.forRun(browserEnvironment.get(), logsIn ? login : Credentials.none(), watch);
+            String id = Workspace.newRunId();
+            Map<String, String> browser = browserEnvironment.get();
+            Map<String, String> environment = TestEnvironment.forRun(browser, logsIn ? login : Credentials.none(), watch,
+                    workspace.runFolder(siteId, id));
             String title = ofSuite ? workspace.suite(siteId, suite).title() : String.join(", ", classes);
-            TestRun run = new TestRun(Workspace.newRunId(), siteId, title, classes, login);
+            TestRun run = new TestRun(id, siteId, title, browser.getOrDefault(TestEnvironment.CHANNEL, "chromium"), classes, login);
             current = run;
             Thread.ofPlatform().name("jtests-run").daemon().start(() -> execute(run, classes, environment));
             return run;
@@ -107,6 +112,28 @@ public final class RunScheduler {
             if (runs.stream().noneMatch(run -> run.id().equals(kept.id()))) runs.add(kept);
         }
         return runs;
+    }
+
+    /** A run's report in Markdown, to hand over: see {@link RunReport}. */
+    public String report(String siteId, String id) {
+        RunRecord run = find(siteId, id);
+        Map<String, GuidedTest> plans = new HashMap<>();
+        for (String testClass : run.testClasses()) {
+            workspace.testRecord(siteId, testClass).map(TestRecord::plan).ifPresent(plan -> plans.put(testClass, plan));
+        }
+        return RunReport.markdown(run, sites.require(siteId), plans, screenshots(siteId, id));
+    }
+
+    /** The names of the screenshots a run's failed steps left. */
+    public List<String> screenshots(String siteId, String id) {
+        sites.require(siteId);
+        return workspace.runScreenshots(siteId, id);
+    }
+
+    /** A screenshot a run's failed step left, as PNG. */
+    public byte[] screenshot(String siteId, String id, String name) {
+        sites.require(siteId);
+        return workspace.runScreenshot(siteId, id, name);
     }
 
     /** Stops the run under way, its browser with it. */

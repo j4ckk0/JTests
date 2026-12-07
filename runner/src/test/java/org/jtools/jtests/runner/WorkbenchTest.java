@@ -34,7 +34,10 @@ import org.jtools.jtests.browser.FixtureApplication;
 import org.jtools.jtests.browser.PlaywrightInstallation;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.script.GuidedTest;
+import org.jtools.jtests.core.port.TestExecutor.TestOutcome;
+import org.jtools.jtests.core.port.TestExecutor.TestResult;
 import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.PlanStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 import org.jtools.jtests.core.workbench.SavedTest;
@@ -51,14 +54,15 @@ import org.junit.jupiter.api.io.TempDir;
 class WorkbenchTest {
 
     private static GuidedTest orderTea(String className, FixtureApplication application, String expected) {
-        return GuidedTest.ofActions(className, "Order tea", application.url("/home"), List.of(
-                new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#username"), GuideStep.USERNAME, ""),
-                new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#password"), GuideStep.PASSWORD, ""),
-                new GuideStep(StepAction.CLICK, Target.of(Target.Kind.CSS, "form button"), null, "")), false, null, List.of(
-                new GuideStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders"),
-                new GuideStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Product"), "Tea", "Name the product"),
-                new GuideStep(StepAction.CLICK, Target.role("button", "Save"), null, "Save it"),
-                new GuideStep(StepAction.EXPECT_TEXT, Target.of(Target.Kind.CSS, "[role=status]"), expected, "It is saved")));
+        // step 1 the login, then 2 to 4; the save's expected result is the test's check
+        return new GuidedTest(className, "Order tea", application.url("/home"), null, List.of(
+                new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#username"), GuideStep.USERNAME, "Type your username."),
+                new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#password"), GuideStep.PASSWORD, "Type your password."),
+                new GuideStep(StepAction.CLICK, Target.of(Target.Kind.CSS, "form button"), null, "Send the login form.")), false, null, List.of(
+                PlanStep.of(new GuideStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders")),
+                PlanStep.of(new GuideStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Product"), "Tea", "Name the product")),
+                new PlanStep(new GuideStep(StepAction.CLICK, Target.role("button", "Save"), null, "Save it"),
+                        new GuideStep(StepAction.EXPECT_TEXT, Target.of(Target.Kind.CSS, "[role=status]"), expected, "It is saved"))));
     }
 
     private static RunRecord awaitEnd(Workbench workbench, String siteId, TestRun run) throws InterruptedException {
@@ -97,8 +101,22 @@ class WorkbenchTest {
             assertThrows(JTestsException.class, () -> workbench.library().deleteTest(site.id(), "OrderTea"), "a test of a suite stays");
             RunRecord suite = awaitEnd(workbench, site.id(), workbench.runs().start(site.id(), null, "Orders", false));
             assertEquals(RunStatus.FAILED, suite.status());
-            assertEquals(1, suite.passed());
+            assertEquals(1, suite.passed(), "a test is counted once, whatever its steps");
             assertEquals(1, suite.failed());
+            // each step is a result of its own: the coffee's 1 to 3 passed, 4 failed on its expected result
+            List<TestResult> coffee = suite.results().stream().filter(result -> result.testClass().equals("OrderCoffee")).toList();
+            assertEquals(List.of("step01", "step02", "step03", "step04"), coffee.stream().map(TestResult::testMethod).toList());
+            assertEquals(TestOutcome.FAILED, coffee.get(3).outcome());
+            assertEquals("4. Save it", coffee.get(3).displayName());
+            assertEquals(List.of("OrderCoffee-step-4.png"), workbench.runs().screenshots(site.id(), suite.id()), "the page when it failed");
+            String report = workbench.runs().report(site.id(), suite.id());
+            assertTrue(report.contains("**Result: NOT PASSED**"), report);
+            assertTrue(report.contains("## OrderCoffee: failed at step 4: 4. Save it"), report);
+            assertTrue(report.contains("**Expected:** It is saved"), report);
+            assertTrue(report.contains("4. Save it (`click button \"Save\"`): expected It is saved **← fails here**"), report);
+            assertTrue(report.contains("![The page when step 4 failed](OrderCoffee-step-4.png)"), report);
+            assertTrue(report.contains("## OrderTea: passed"), report);
+            assertFalse(report.contains(FixtureApplication.PASSWORD), "never the password");
 
             List<SavedTest> tests = workbench.library().tests(site.id());
             assertEquals(List.of("OrderCoffee", "OrderTea"), tests.stream().map(SavedTest::name).toList(), "the suite is not a test");
@@ -106,7 +124,8 @@ class WorkbenchTest {
             assertEquals(2, workbench.runs().list(site.id()).size());
 
             try (Stream<Path> files = Files.walk(folder)) {
-                for (Path file : files.filter(Files::isRegularFile).toList()) {
+                // the text files: a failed step's screenshot is a picture
+                for (Path file : files.filter(Files::isRegularFile).filter(file -> !file.toString().endsWith(".png")).toList()) {
                     assertFalse(Files.readString(file).contains(FixtureApplication.PASSWORD), "no password in " + file);
                 }
             }

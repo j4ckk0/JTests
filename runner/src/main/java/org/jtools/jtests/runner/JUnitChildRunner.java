@@ -116,6 +116,7 @@ public final class JUnitChildRunner {
             Map<String, Object> event = Json.obj();
             event.put("event", kind);
             event.put("testClass", classOf(id.getSource().orElse(null)));
+            event.put("testMethod", id.getSource().orElse(null) instanceof MethodSource method ? method.getMethodName() : "");
             event.put("displayName", id.getDisplayName());
             if (status != null) event.put("status", status);
             event.put("durationMs", duration);

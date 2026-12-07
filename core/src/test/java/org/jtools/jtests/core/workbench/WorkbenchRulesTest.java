@@ -100,7 +100,7 @@ class WorkbenchRulesTest {
 
     @Test
     void stopsARunWhoseJvmStartsAfterTheStop() {
-        TestRun run = new TestRun("20261206-120000-abcd", "shop", "OrderTea", List.of("OrderTea"), Credentials.none());
+        TestRun run = new TestRun("20261206-120000-abcd", "shop", "OrderTea", "chromium", List.of("OrderTea"), Credentials.none());
         assertTrue(run.cancel("Stopped by the user."));
         AtomicBoolean killed = new AtomicBoolean();
         run.attach(new TestExecutor.Execution() {

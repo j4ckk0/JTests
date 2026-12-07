@@ -41,6 +41,8 @@ public final class TestRun implements TestExecutor.Listener {
     private final String id;
     private final String siteId;
     private final String title;
+    /** The browser it runs in: Playwright's Chromium, or this computer's Chrome or Edge. */
+    private final String browser;
     private final List<String> classes;
     private final Credentials credentials;
     private final String startedAt = Instant.now().toString();
@@ -53,10 +55,11 @@ public final class TestRun implements TestExecutor.Listener {
     /** The run's JVM, once started: stopped with the run. */
     private TestExecutor.Execution execution;
 
-    TestRun(String id, String siteId, String title, List<String> classes, Credentials credentials) {
+    TestRun(String id, String siteId, String title, String browser, List<String> classes, Credentials credentials) {
         this.id = id;
         this.siteId = siteId;
         this.title = title;
+        this.browser = browser;
         this.classes = List.copyOf(classes);
         this.credentials = credentials;
     }
@@ -74,7 +77,7 @@ public final class TestRun implements TestExecutor.Listener {
 
     @Override
     public synchronized void testFinished(TestExecutor.TestResult result) {
-        results.add(new TestExecutor.TestResult(result.testClass(), credentials.scrub(result.displayName()), result.outcome(),
+        results.add(new TestExecutor.TestResult(result.testClass(), result.testMethod(), credentials.scrub(result.displayName()), result.outcome(),
                 result.durationMs(), credentials.scrub(result.message()), credentials.scrub(result.trace())));
         running = "";
     }
@@ -111,6 +114,6 @@ public final class TestRun implements TestExecutor.Listener {
 
     /** The run as it stands. */
     public synchronized RunRecord record() {
-        return new RunRecord(id, siteId, title, classes, status, startedAt, endedAt, running, error, results, output);
+        return new RunRecord(id, siteId, title, browser, classes, status, startedAt, endedAt, running, error, results, output);
     }
 }

@@ -76,8 +76,10 @@ class WorkspaceTest {
         assertEquals(List.of("OrderTea"), run.classes());
         assertEquals(1, run.passed());
         assertEquals(1, run.failed());
-        assertEquals(new TestResult("OrderCoffee", "Order coffee", TestOutcome.FAILED, 901, "expected Coffee", "at OrderCoffee"),
-                run.resultOf("OrderCoffee").orElseThrow());
+        assertEquals(new TestResult("OrderCoffee", "", "Order coffee", TestOutcome.FAILED, 901, "expected Coffee", "at OrderCoffee"),
+                run.results().get(1), "a result of 1.0.0: no test method");
+        assertEquals(Optional.of(TestOutcome.FAILED), run.outcomeOf("OrderCoffee"));
+        assertEquals("", run.browser(), "a run of 1.0.0 did not say its browser");
         assertEquals(List.of("a line"), run.output());
     }
 
@@ -106,9 +108,9 @@ class WorkspaceTest {
     @Test
     void writesWhatItReads(@TempDir Path folder) {
         Workspace workspace = new Workspace(folder);
-        RunRecord run = new RunRecord("20261206-100000-ab12", "shop", "Orders", List.of("Orders"), RunStatus.PASSED,
+        RunRecord run = new RunRecord("20261206-100000-ab12", "shop", "Orders", "chrome", List.of("Orders"), RunStatus.PASSED,
                 "2026-12-06T10:00:00Z", "2026-12-06T10:00:09Z", "", "",
-                List.of(new TestResult("OrderTea", "Order tea", TestOutcome.PASSED, 812, null, null)), List.of("a line"));
+                List.of(new TestResult("OrderTea", "step02", "2. Order tea", TestOutcome.PASSED, 812, null, null)), List.of("a line"));
         workspace.writeRun(run);
         assertEquals(List.of(run), workspace.runs("shop", 10));
 

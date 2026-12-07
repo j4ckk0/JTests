@@ -62,9 +62,4 @@ public final class JavaNames {
         String candidate = name.isEmpty() || !Character.isLetter(name.charAt(0)) ? "Test" + name : name.toString();
         return refusal(candidate) == null ? candidate : candidate + "Test";
     }
-
-    /** The test method of a class: its name with a small first letter. */
-    static String methodName(String className) {
-        return Character.toLowerCase(className.charAt(0)) + className.substring(1);
-    }
 }

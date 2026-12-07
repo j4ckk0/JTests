@@ -24,10 +24,13 @@ import static org.jtools.jtests.api.ApiBodies.flag;
 import static org.jtools.jtests.api.ApiBodies.text;
 import static org.jtools.jtests.api.ApiBodies.texts;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
+import org.jtools.framework.server.Answer;
 import org.jtools.framework.server.WebServer;
 import org.jtools.framework.support.Json;
+import org.jtools.jtests.core.script.PlaywrightTestWriter;
 import org.jtools.jtests.core.workbench.RunRecord;
 import org.jtools.jtests.core.workbench.RunScheduler;
 import org.jtools.jtests.core.workbench.SavedTest;
@@ -59,6 +62,8 @@ final class WorkbenchApi {
     static final String RUN = WebServer.API + "/runs/one";
     static final String RUN_START = WebServer.API + "/runs/start";
     static final String RUN_CANCEL = WebServer.API + "/runs/cancel";
+    static final String RUN_REPORT = WebServer.API + "/runs/report";
+    static final String RUN_SCREENSHOT = WebServer.API + "/runs/screenshot";
 
     private WorkbenchApi() {}
 
@@ -104,7 +109,16 @@ final class WorkbenchApi {
                     return Map.of("ok", true);
                 })
                 .get(RUNS, ex -> runs.list(ex.query("site", "")).stream().map(run -> run(run, false)).toList())
-                .get(RUN, ex -> run(runs.find(ex.query("site", ""), ex.query("id", "")), true))
+                .get(RUN, ex -> {
+                    String site = ex.query("site", ""), id = ex.query("id", "");
+                    Map<String, Object> run = run(runs.find(site, id), true);
+                    run.put("screenshots", runs.screenshots(site, id));
+                    return run;
+                })
+                // the bug report, to read or save as a .md file beside its screenshots
+                .get(RUN_REPORT, ex -> Answer.bytes("text/markdown; charset=utf-8",
+                        runs.report(ex.query("site", ""), ex.query("id", "")).getBytes(StandardCharsets.UTF_8)))
+                .get(RUN_SCREENSHOT, ex -> Answer.bytes("image/png", runs.screenshot(ex.query("site", ""), ex.query("id", ""), ex.query("name", ""))))
                 .post(RUN_START, ex -> {
                     Map<String, Object> body = ex.jsonObject();
                     return run(runs.start(text(body, "site"), texts(body, "tests"), text(body, "suite"), flag(body, "watch")).record(), true);
@@ -151,6 +165,7 @@ final class WorkbenchApi {
         out.put("id", run.id());
         out.put("site", run.siteId());
         out.put("title", run.title());
+        out.put("browser", run.browser());
         out.put("classes", run.classes());
         out.put("status", run.status().jsonName());
         out.put("startedAt", run.startedAt());
@@ -164,6 +179,7 @@ final class WorkbenchApi {
             out.put("results", run.results().stream().map(result -> {
                 Map<String, Object> one = Json.obj();
                 one.put("testClass", result.testClass());
+            one.put("step", PlaywrightTestWriter.stepNumber(result.testMethod()));
                 one.put("displayName", result.displayName());
                 one.put("status", result.outcome().jsonName());
                 one.put("durationMs", result.durationMs());

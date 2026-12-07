@@ -1,6 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 
-/** A source shown with its line numbers, with Copy and Download: a test's or a suite's Java, or the page's DOM. */
+/** A text shown with its line numbers, with Copy and Download: a test's or a suite's Java, the page's DOM, a run's report. */
 @Component({
   selector: 'app-code-view',
   template: `
@@ -38,9 +38,17 @@ export class CodeView {
 
   protected download(): void {
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([this.source()], { type: 'text/x-java' }));
+    link.href = URL.createObjectURL(new Blob([this.source()], { type: typeOf(this.fileName()) }));
     link.download = this.fileName();
     link.click();
     URL.revokeObjectURL(link.href);
   }
+}
+
+/** The type a downloaded file is given, by its name: what the system opens it with. */
+function typeOf(fileName: string): string {
+  if (fileName.endsWith('.java')) return 'text/x-java';
+  if (fileName.endsWith('.md')) return 'text/markdown';
+  if (fileName.endsWith('.html')) return 'text/html';
+  return 'text/plain';
 }

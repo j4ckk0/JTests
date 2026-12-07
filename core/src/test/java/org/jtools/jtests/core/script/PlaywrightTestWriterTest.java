@@ -65,10 +65,12 @@ class PlaywrightTestWriterTest {
                 List.of(new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#user"), GuideStep.USERNAME, "")), false, null,
                 List.of(new GuideStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders"))));
         assertTrue(source.contains("class SaveAnOrder {"));
-        assertTrue(source.contains("    @Test\n    void saveAnOrder() {"));
         assertTrue(source.contains("@DisplayName(\"Save an order */ evil();\")"));
-        assertTrue(source.contains("// 1. Log in, with JTESTS_USERNAME"), "the login is step 1");
-        assertTrue(source.contains("// 2. Open the orders"), "the request's steps follow it");
+        assertTrue(source.contains("@TestMethodOrder(MethodOrderer.OrderAnnotation.class)"), "the steps run in order");
+        assertTrue(source.contains("    @Test\n    @Order(1)\n    @DisplayName(\"1. Log in\")\n    void step01() {"), "the login is step 1: " + source);
+        assertTrue(source.contains("    @Order(2)\n    @DisplayName(\"2. Open the orders\")\n    void step02() {"), "the request's steps follow it");
+        assertTrue(source.contains("Assumptions.assumeTrue(stoppedAt == 0"), "a step after one that did not pass is not run");
+        assertTrue(source.contains("System.getenv(\"JTESTS_REPORT_DIR\")"), "a failure leaves a screenshot where the run asks");
         assertTrue(source.contains("assertThat(page.locator(\"input[type=password]:visible\")).hasCount(0);"), "the login is waited for");
         assertTrue(source.contains("// A test written by JTests: Save an order */ evil();\n"), "the request stays on its comment line");
         assertFalse(source.contains("page.pause()"));

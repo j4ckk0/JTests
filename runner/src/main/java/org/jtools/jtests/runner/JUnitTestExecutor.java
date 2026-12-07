@@ -154,7 +154,8 @@ public final class JUnitTestExecutor implements TestExecutor {
             if ("started".equals(event.get("event"))) {
                 listener.testStarted(testClass, name);
             } else {
-                listener.testFinished(new TestResult(testClass, name, TestOutcome.valueOf(String.valueOf(event.get("status"))),
+                String method = event.get("testMethod") instanceof String m ? m : "";
+                listener.testFinished(new TestResult(testClass, method, name, TestOutcome.valueOf(String.valueOf(event.get("status"))),
                         event.get("durationMs") instanceof Number ms ? ms.longValue() : 0,
                         (String) event.get("message"), (String) event.get("trace")));
             }
