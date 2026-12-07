@@ -164,6 +164,18 @@ public final class GuideSession {
     }
 
     /**
+     * Clears the chat for a new test: the request, its steps and the step on offer gone, its highlight with it; the
+     * browser stays open where it is, logged in. A guide not saved is lost: the page asks first.
+     */
+    public State resetGuide() {
+        synchronized (lock) {
+            clearHighlightQuietly();
+            guide.reset("", null);
+            return publish();
+        }
+    }
+
+    /**
      * Asks the model for the next step from the page as it is now, checks it — a step of the closed set, on one
      * element of the page, on the application's own site — and highlights it; or ends the guide when the model says
      * the request is fulfilled. An answer refused is asked again with the reason, {@value #ATTEMPTS} times in all.

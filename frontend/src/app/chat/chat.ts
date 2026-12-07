@@ -121,6 +121,17 @@ export class Chat {
     this.chatCall('…', this.api.rejectProposal(this.rejectReason()), () => this.rejectReason.set(''));
   }
 
+  /** Clears the conversation for a new test, the browser kept open; asks first when there are steps not saved. */
+  protected resetChat(): void {
+    if (this.state()?.steps.length && !confirm('Clear the chat? The steps of this test are dropped unless you saved it.')) return;
+    this.chatCall('Clearing the chat…', this.api.resetChat(), () => {
+      this.answers.set([]);
+      this.message.set('');
+      this.rejectReason.set('');
+      this.auto.set(false);
+    });
+  }
+
   protected replay(): void {
     this.chatCall('Replaying the steps…', this.api.replay(this.replayPause()));
   }

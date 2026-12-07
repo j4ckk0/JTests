@@ -64,6 +64,7 @@ Each step of the chat's state carries `shown`, the step as a person reads it. Th
 | `POST /api/chat/next`, `/perform` | | `proposeNext()`, `performProposal()` |
 | `POST /api/chat/reject` | `{reason}` | `rejectProposal(…)` |
 | `POST /api/chat/replay` | `{pauseMs}` | `replay(…)` |
+| `POST /api/chat/reset` | | `resetGuide()`: the chat cleared for a new test, the browser kept |
 | `POST /api/chat/save` | `{name}` | `JTests.saveGuide(…)`: the test saved, `{name, request, created, checks, byHand, lastStatus, lastRunAt}` |
 | `GET /api/chat/page/dom` | | `readDom()`: `{url, frames: [{url, html}], text}` |
 | `POST /api/chat/page/analyse` | `{question, view: screenshot\|dom}` | `analysePage(…)`: `{question, answer}` (the question asked) |

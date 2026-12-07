@@ -36,6 +36,15 @@
   }
 }
 
+.chat-head {
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.chat-head h2 {
+  margin: 0;
+}
+
 .conversation {
   list-style: none;
   padding: 0;

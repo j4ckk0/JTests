@@ -5,6 +5,7 @@ section as the notes.
 
 ## Unreleased
 
+- *New chat* clears the conversation for a new test, the browser kept open and logged in.
 - The language model's page lists the models the provider serves (Ollama's and an OpenAI-compatible server's
   `/v1/models`, Claude's Models API), to choose with a click, and says when the model saved is not among them.
 - The chat in two columns: the conversation as tall as the window, its message box larger; beside it the session

@@ -256,6 +256,11 @@ export class ApiService {
     return this.http.post<GuideState>('api/chat/reject', { reason });
   }
 
+  /** A new chat: the request and its steps cleared, the browser kept where it is. */
+  resetChat(): Observable<GuideState> {
+    return this.http.post<GuideState>('api/chat/reset', {});
+  }
+
   replay(pauseMs: number): Observable<GuideState> {
     return this.http.post<GuideState>('api/chat/replay', { pauseMs });
   }

@@ -21,6 +21,7 @@ package org.jtools.jtests.core.guide;
  */
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -94,6 +95,29 @@ class GuideSessionTest {
         assertThrows(JTestsException.class, () -> guide.connect("shop", "https://app.example/", Credentials.none()));
         assertEquals(GuideSession.Connection.DISCONNECTED, guide.state().connection());
         assertEquals("", guide.state().siteId());
+    }
+
+    @Test
+    void clearsTheChatForANewTestAndKeepsTheBrowser() {
+        FakeBrowser browser = new FakeBrowser();
+        GuideSession guide = new GuideSession(() -> browser, () -> answering(CLICK_ORDERS));
+        guide.connect("shop", "https://app.example/home", Credentials.none());
+        guide.startGuide("Open the orders");
+        guide.proposeNext();
+        guide.performProposal();
+        guide.proposeNext();
+        int clears = browser.clears.get();
+
+        GuideSession.State reset = guide.resetGuide();
+        assertEquals("", reset.request());
+        assertEquals(List.of(), reset.steps());
+        assertEquals(null, reset.proposal());
+        assertEquals("", reset.testSource());
+        assertTrue(browser.clears.get() > clears, "the step on offer is no longer highlighted");
+        assertEquals(GuideSession.Connection.LOGGED_IN, reset.connection(), "the browser stays, logged in");
+        assertFalse(browser.closed);
+        guide.startGuide("Open the help");
+        assertEquals("Open the help", guide.state().request());
     }
 
     @Test

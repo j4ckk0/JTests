@@ -1,5 +1,12 @@
 <div class="layout">
   <section class="conversation-panel panel" aria-label="Chat">
+    <div class="row chat-head">
+      <h2>Chat</h2>
+      <span class="grow"></span>
+      @if (state()?.request || answers().length) {
+        <button type="button" class="secondary" (click)="resetChat()" [disabled]="!!call.busy()" title="Clear the conversation; the browser stays open">New chat</button>
+      }
+    </div>
     <ol class="conversation" aria-live="polite">
       @if (!state()?.request && !answers().length) {
         <li class="hint muted">

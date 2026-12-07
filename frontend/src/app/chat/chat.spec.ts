@@ -55,6 +55,15 @@ describe('Chat', () => {
     expect(http.expectOne('api/chat/perform').request.method).toBe('POST');
   });
 
+  it('clears the chat for a new test once the user agrees', async () => {
+    const { page, http } = await shown(STATE);
+    const confirmed = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    [...page.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'New chat')?.click();
+    expect(confirmed).toHaveBeenCalled();
+    expect(http.expectOne('api/chat/reset').request.method).toBe('POST');
+    confirmed.mockRestore();
+  });
+
   it('opens the site chosen when disconnected', async () => {
     const { page, http } = await shown({ ...STATE, connection: 'disconnected', site: '', request: '', steps: [], proposal: null, testSource: '' });
     [...page.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Open the site')?.click();

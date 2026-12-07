@@ -52,6 +52,7 @@ final class GuideApi {
     static final String PERFORM = WebServer.API + "/chat/perform";
     static final String REJECT = WebServer.API + "/chat/reject";
     static final String REPLAY = WebServer.API + "/chat/replay";
+    static final String RESET = WebServer.API + "/chat/reset";
     static final String SAVE = WebServer.API + "/chat/save";
     static final String DOM = WebServer.API + "/chat/page/dom";
     static final String ANALYSE = WebServer.API + "/chat/page/analyse";
@@ -69,6 +70,7 @@ final class GuideApi {
                 .post(PERFORM, ex -> state(guide.performProposal()))
                 .post(REJECT, ex -> state(guide.rejectProposal(text(ex.jsonObject(), "reason"))))
                 .post(REPLAY, ex -> state(guide.replay(replayPause(ex))))
+                .post(RESET, ex -> state(guide.resetGuide()))
                 .post(SAVE, ex -> WorkbenchApi.test(application.saveGuide(text(ex.jsonObject(), "name"))))
                 .get(DOM, ex -> dom(guide.readDom()))
                 .post(ANALYSE, ex -> {
