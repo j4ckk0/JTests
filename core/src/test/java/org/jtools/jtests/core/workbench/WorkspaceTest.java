@@ -40,7 +40,10 @@ import org.jtools.jtests.core.step.Target;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** The workspace's files keep the format JTests 1.0.0 wrote: a workspace of then reads the same now. */
+/**
+ * The workspace's files: those JTests 1.0.0 wrote read the same now; what is written reads back the same, a test's
+ * plan checked again as it is read.
+ */
 class WorkspaceTest {
 
     @Test

@@ -39,9 +39,9 @@ import org.jtools.jtests.core.step.Target;
 /**
  * Logs in on a page by its login form, the way most applications draw one: a password field, the login field before
  * it — on the same page, or on a first page of its own — and the button that sends them. Each field and button is
- * recorded as a step with a selector of its own (its id, else its name), for the test to log in the same way. A
- * login it cannot finish — no password field after the login, or the form still shown once sent — is left to the
- * user, in the window.
+ * recorded as a step with a selector of its own (its id, else its name, else its tag and type), for the test to log
+ * in the same way. A login it cannot finish — no password field after the login, or the form still shown once sent —
+ * is left to the user, in the window.
  */
 final class LoginFormFiller {
 
@@ -59,7 +59,7 @@ final class LoginFormFiller {
     private static final List<String> SUBMIT_IN_FORM = List.of("button[type=submit]:visible", "input[type=submit]:visible", "button:not([type]):visible");
     private static final Pattern SUBMIT_NAME = Pattern.compile(
             "log ?in|sign ?in|connexion|se connecter|s'identifier|continue|continuer|next|suivant|submit|valider|ok", Pattern.CASE_INSENSITIVE);
-    /** The selector of an element of its own: #id, else tag[name="…"], else nothing (the generic selector is kept). */
+    /** The selector of an element of its own: #id, else tag[name="…"], else null (ownTarget then uses its tag and type). */
     private static final String OWN_SELECTOR = """
             el => el.id ? '#' + CSS.escape(el.id)
                 : el.name ? el.tagName.toLowerCase() + '[name="' + el.name.replace(/["\\\\]/g, '\\\\$&') + '"]' : null

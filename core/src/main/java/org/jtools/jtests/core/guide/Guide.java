@@ -28,8 +28,9 @@ import org.jtools.jtests.core.step.GuideStep;
 import org.jtools.jtests.core.step.PlanStep;
 
 /**
- * One guide of the chat: what the user asked, the page it started from, the steps done, the step on offer, and why the
- * last one was declined. {@link GuideSession}'s lock guards it.
+ * One guide of the chat: what the user asked, the page it started from, the steps done with their expected results,
+ * the step on offer, and what the model is told of its last answer — declined, or an expected result that did not
+ * hold. {@link GuideSession}'s lock guards it.
  */
 final class Guide {
 
@@ -47,7 +48,7 @@ final class Guide {
     private boolean loginAdded;
     /** Whether the last step, an action, waits for its expected result: what the model is asked next. */
     private boolean expecting;
-    /** The expected results proposed for the last step that did not hold or were not checks. */
+    /** How many expected results proposed for the last step did not hold on the page. */
     private int expectedTries;
 
     /** A new guide for that request, from that page; an empty request and no page, none. */

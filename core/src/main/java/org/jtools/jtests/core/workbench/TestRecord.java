@@ -24,7 +24,7 @@ import org.jtools.jtests.core.script.GuidedTest;
 
 /**
  * What JTests knows of a test the chat wrote, beside its source: the request it fulfils, when it was saved, how many
- * of its steps check the page, its plan — what Demo plays and the test file is written from; null for a test saved by
+ * checks it has, its plan — what Demo plays and the test file is written from; null for a test saved by
  * JTests 1.0.0 — and the hash of the source written from it, which tells a test edited by hand. A test written by hand
  * has no record at all.
  */

@@ -59,7 +59,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * A whole guide in a real (headless) Chromium, on the fixture application, a scripted model answering: the login,
- * steps that cross pages, the refusals the model is told of, the test class written — which compiles — and a screenshot.
+ * steps that cross pages, the refusals the model is told of, the test class written — which compiles —, a saved plan's
+ * demo, and the page read as a screenshot or as its DOM.
  */
 class GuideInBrowserTest {
 

@@ -137,8 +137,8 @@ public final class TestLibrary {
     }
 
     /**
-     * Whether a plan reads back as it is written, through the checks of a model's answer — a step that does not (a
-     * site that redirects to another one, say) would be dropped on reading: the test is then kept without its plan,
+     * Whether a plan reads back as it is written, through the checks of a model's answer — a plan that does not (a
+     * site that redirects to another one, say) would be left out on reading: the test is then kept without its plan,
      * and the log says why.
      */
     private static boolean keepable(String siteId, GuidedTest plan) {

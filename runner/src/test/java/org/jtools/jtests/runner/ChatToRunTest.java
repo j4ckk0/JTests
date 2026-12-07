@@ -88,7 +88,7 @@ class ChatToRunTest {
 
     private static RunRecord awaitEnd(Workbench workbench, String siteId, TestRun run) throws InterruptedException {
         for (int i = 0; i < 600 && run.status() == RunStatus.RUNNING; i++) Thread.sleep(100);
-        Thread.sleep(300);
+        Thread.sleep(300);   // the run's file is written once it has ended
         return workbench.runs().find(siteId, run.id());
     }
 

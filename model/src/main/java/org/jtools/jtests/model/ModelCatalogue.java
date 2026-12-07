@@ -72,7 +72,7 @@ public final class ModelCatalogue implements LanguageModels, AutoCloseable {
         return provider != ModelSettings.Provider.EMBEDDED || embedded.isPresent();
     }
 
-    /** The program's end: the integrated model's server stopped. */
+    /** The program's end: the Claude client's connections let go, the integrated model's server stopped. */
     @Override
     public synchronized void close() {
         if (lastModel instanceof ClaudeModel claude) claude.close();

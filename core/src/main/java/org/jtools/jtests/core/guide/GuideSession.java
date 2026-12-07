@@ -48,7 +48,8 @@ import org.jtools.jtests.core.step.StepAction;
  * performed once the user agrees — and writes what was done as a JUnit test for Playwright. It also reads the page's
  * DOM, and has the model analyse the page from a screenshot or from that DOM. One guide at a time: every operation
  * holds the same lock, except closing the browser, which never waits; {@link #state()} answers at once with the state
- * the last one left. The site's connection is a {@link SiteConnection}, the guide under way a {@link Guide}.
+ * the last one left. The site's connection is a {@link SiteConnection}, the guide under way a {@link Guide}, a saved
+ * test's plan shown step by step a {@link Demo}.
  */
 public final class GuideSession {
 
@@ -248,7 +249,9 @@ public final class GuideSession {
     /**
      * Asks the model for the next step from the page as it is now, checks it — a step of the closed set, on one
      * element of the page, on the application's own site — and highlights it; or ends the guide when the model says
-     * the request is fulfilled. An answer refused is asked again with the reason, {@value StepAsker#ATTEMPTS} times in all.
+     * the request is fulfilled. While the last step awaits its expected result, that check is asked for instead, and
+     * the step is kept without one when none comes. An answer refused is asked again with the reason,
+     * {@value StepAsker#ATTEMPTS} times in all.
      */
     public State proposeNext() {
         synchronized (lock) {

@@ -12,7 +12,8 @@ import { ChatDraftService } from './chat-draft.service';
  * The chat that writes a test: the site opened in a browser JTests drives, logged in with the site's login; the
  * user's request; each step the model proposes, highlighted in that browser, done once the user says so; the checks
  * that make it a test; the test saved under a name. Questions about the page — from a screenshot or its DOM — join
- * the conversation too. Every button is one call to the server, which decides.
+ * the conversation too. Its Demo tab shows a saved test step by step in that browser; its Test tab runs one. Every
+ * button is one call to the server, which decides.
  */
 @Component({
   selector: 'app-chat',

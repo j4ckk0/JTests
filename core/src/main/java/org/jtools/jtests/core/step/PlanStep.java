@@ -26,7 +26,7 @@ import java.util.Objects;
 
 /**
  * A step of a plan: an action — or a check standing on its own — and the result expected once it is done, a check of
- * the page; none when the user kept the step without one.
+ * the page; none for a check standing on its own, or a step kept without one.
  */
 public record PlanStep(GuideStep action, GuideStep expected) {
 

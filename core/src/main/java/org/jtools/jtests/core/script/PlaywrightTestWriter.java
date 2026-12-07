@@ -32,9 +32,9 @@ import org.jtools.jtests.core.step.Target;
 
 /**
  * Writes a guide's plan as a JUnit 5 test class for Playwright for Java: the application opened in a browser for the
- * class, then one test per step — the login as the guide did it, then checked gone; each step's action and its
- * expected result, the checks as Playwright assertions —, so that a run tells which step did not pass. Written by JTests from validated steps — never by a
- * model — every text quoted as a Java literal. The environment says the login ({@value TestEnvironment#USERNAME},
+ * class, then one test per step — the login as the guide did it, its form then checked gone; each step's action and
+ * its expected result, the checks as Playwright assertions —, so that a run tells which step did not pass. Written by
+ * JTests from validated steps — never by a model — every text quoted as a Java literal. The environment says the login ({@value TestEnvironment#USERNAME},
  * {@value TestEnvironment#PASSWORD}) and how to run: {@value TestEnvironment#HEADLESS}, {@value TestEnvironment#SLOW_MO},
  * {@value TestEnvironment#CHANNEL}. Targets are found as the browser module finds them.
  */

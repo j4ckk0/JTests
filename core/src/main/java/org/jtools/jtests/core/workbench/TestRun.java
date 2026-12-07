@@ -28,9 +28,9 @@ import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.port.TestExecutor;
 
 /**
- * One run of tests or of a suite, as it goes and once it has ended: what it runs, its state, each test's result, the
- * last lines its tests and browser wrote. Everything it is told is scrubbed of the site's
- * credentials before it is kept. Told from the run's thread, read from the server's: every method on its changing
+ * One run of tests or of a suite, as it goes and once it has ended: what it runs, its state, each test method's
+ * result, the last lines its tests and browser wrote. Everything it is told is scrubbed of the site's credentials
+ * before it is kept. Told from the run's thread, read from the server's: every method on its changing
  * state is synchronized.
  */
 public final class TestRun implements TestExecutor.Listener {

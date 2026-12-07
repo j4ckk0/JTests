@@ -54,7 +54,7 @@ public record GuidedTest(String className, String request, URI url, URI origin, 
     /** The number of its first step after the login: the login, when there is one, is step 1. */
     public int firstStepNumber() { return hasLogin() ? 2 : 1; }
 
-    /** How many of its steps check the page rather than act on it. */
+    /** How many checks its steps hold: their expected results, and the steps that are checks themselves. */
     public int checks() {
         return steps.stream().mapToInt(PlanStep::checks).sum();
     }

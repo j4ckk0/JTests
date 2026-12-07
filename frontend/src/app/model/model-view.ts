@@ -149,7 +149,7 @@ export class ModelView {
   }
 
   /**
-   * Asks the provider for its models. {@code onItsOwn}: when the page asks, not the user — then a local server only,
+   * Asks the provider for its models. {@code onItsOwn}: when the page asks, not the user — then Ollama or a server only,
    * since Claude's list needs the key and goes to Anthropic.
    */
   protected listModels(onItsOwn = false): void {

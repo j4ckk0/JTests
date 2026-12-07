@@ -84,7 +84,7 @@ public interface GuidedBrowser extends AutoCloseable {
 
     void clearHighlight() throws BrowserException;
 
-    /** Does the step, the session's credentials (given to {@link #open}) replacing its placeholders. */
+    /** Does the step, the session's credentials (given to {@link #open} or {@link #logIn}) replacing its placeholders. */
     void perform(GuideStep step) throws BrowserException;
 
     @Override

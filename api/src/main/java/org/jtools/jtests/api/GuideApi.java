@@ -39,8 +39,9 @@ import org.jtools.jtests.core.step.GuideStep;
 import org.jtools.jtests.core.step.PlanStep;
 
 /**
- * The chat's endpoints: a site opened in the guided browser with its login, the guide step by step, the page read
- * or analysed, the guide saved as a test. Each guide action answers the whole chat state ({@link #state}).
+ * The chat's endpoints: a site opened in the guided browser with its login, the guide step by step with each step's
+ * expected result, a new chat, a saved test's demo, the page read or analysed, the guide saved as a test. Each guide
+ * action answers the whole chat state ({@link #state}).
  */
 final class GuideApi {
 

@@ -167,7 +167,7 @@ export interface Run {
   /** In a run's detail only. */
   results?: TestResult[];
   output?: string[];
-  /** The pictures its failed steps left, by name: test-step-4.png. In a run's detail only. */
+  /** The pictures its failed steps left, by name: OrderTea-step-4.png. In a run's detail only. */
   screenshots?: string[];
 }
 

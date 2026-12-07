@@ -45,8 +45,9 @@ import org.jtools.jtests.core.workbench.TestSuite;
 import org.jtools.jtests.core.workbench.Workbench;
 
 /**
- * The workbench's endpoints: the sites and their logins (taken, never answered), the tests and suites with their Java
- * sources, the runs started, followed and stopped. A site is named by {@code ?site=} or a body's {@code site}.
+ * The workbench's endpoints: the sites and their logins (taken, never answered), the tests with their Java sources
+ * and plans, the suites, the runs started, followed and stopped, with their reports and screenshots. A site is named
+ * by {@code ?site=} or a body's {@code site}.
  */
 final class WorkbenchApi {
 

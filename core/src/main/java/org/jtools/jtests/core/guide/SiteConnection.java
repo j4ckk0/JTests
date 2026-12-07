@@ -76,7 +76,7 @@ final class SiteConnection {
         loggedInByHand = true;
     }
 
-    /** Whether the test has no login yet: none recorded when the site was opened, none done by hand. */
+    /** Whether the test has no login yet: no login steps recorded, none done by hand. */
     boolean testHasNoLogin() { return loginSteps.isEmpty() && !loggedInByHand; }
 
     /**

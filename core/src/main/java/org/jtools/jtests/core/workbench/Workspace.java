@@ -283,7 +283,7 @@ public final class Workspace {
     /** Removes a site's folder — its runs and builds — once it is out of the list. */
     public void deleteSiteFolder(String siteId) { deleteTree(site(siteId)); }
 
-    /** Removes a folder and what it holds: a run's build. */
+    /** Removes a folder and what it holds: a build, a site's folder. */
     public static void deleteTree(Path folder) {
         if (!Files.exists(folder)) return;
         try (Stream<Path> paths = Files.walk(folder)) {

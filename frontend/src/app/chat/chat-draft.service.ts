@@ -14,9 +14,9 @@ export type ChatMode = 'test' | 'screenshot' | 'dom';
 export type WorkMode = 'build' | 'demo' | 'test';
 
 /**
- * What the chat holds on the page only — the message being typed, the questions about the page and their answers,
- * the test's name as the user changed it, the DOM read — kept while the user visits the other views, until the page
- * is reloaded. The guide itself is the server's.
+ * What the chat holds on the page only — the tab shown and the test chosen in it, the message being typed, the
+ * questions about the page and their answers, the test's name as the user changed it, the DOM read — kept while the
+ * user visits the other views, until the page is reloaded. The guide itself is the server's.
  */
 @Injectable({ providedIn: 'root' })
 export class ChatDraftService {

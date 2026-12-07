@@ -45,7 +45,8 @@ import org.junit.platform.launcher.core.LauncherFactory;
 /**
  * The main class of a run's own JVM: the classes named on its command line run on the JUnit Platform — a test class
  * by Jupiter, a suite by the suite engine — and each test's start and end are told on standard output as one line
- * {@value #PREFIX} and a JSON object, which {@link JUnitTestExecutor} reads. Exits 1 when a test, or a class's set-up, failed; else 0, skipped tests included.
+ * {@value #PREFIX} and a JSON object, which {@link JUnitTestExecutor} reads. Exits 1 when a test, or a class's
+ * set-up, failed; else 0, skipped and aborted tests included.
  */
 public final class JUnitChildRunner {
 
@@ -67,7 +68,7 @@ public final class JUnitChildRunner {
         System.exit(reporter.failed.get() ? 1 : 0);
     }
 
-    /** Tells each test's start and end; a class whose set-up failed is told as a failed test of its own. */
+    /** Tells each test's start and end; a class whose set-up failed or was aborted is told as a test of its own. */
     private static final class Reporter implements TestExecutionListener {
         private final PrintStream out;
         private final Map<String, Long> startedAt = new ConcurrentHashMap<>();

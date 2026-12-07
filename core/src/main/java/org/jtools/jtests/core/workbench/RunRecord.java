@@ -27,9 +27,9 @@ import org.jtools.jtests.core.port.TestExecutor.TestOutcome;
 import org.jtools.jtests.core.port.TestExecutor.TestResult;
 
 /**
- * A run as it stands, or as the workspace keeps it once ended: what it ran, how it went, each test's result and the
- * end of its output, every text scrubbed of the site's credentials. {@code endedAt} and {@code error} are empty
- * while it runs; {@code running} names the test under way.
+ * A run as it stands, or as the workspace keeps it once ended: what it ran, how it went, each test method's result —
+ * a step's, in a test JTests wrote — and the end of its output, every text scrubbed of the site's credentials.
+ * {@code endedAt} and {@code error} are empty while it runs; {@code running} names the test method under way.
  */
 public record RunRecord(String id, String siteId, String title, String browser, List<String> classes, RunStatus status, String startedAt,
                         String endedAt, String running, String error, List<TestResult> results, List<String> output) {
