@@ -38,10 +38,10 @@ import { ViewCall, valueOf } from './view-call';
     @if (loginOpen() && selection.site(); as site) {
       <form class="login panel" (submit)="$event.preventDefault(); saveLogin(site.id)">
         <strong>Login of {{ site.name }}</strong>
-        <label class="field">Login <input autocomplete="username" [value]="username()" (input)="username.set(value($event))" /></label>
+        <label class="field">Login <input autocomplete="off" data-1p-ignore data-lpignore="true" [value]="username()" (input)="username.set(value($event))" /></label>
         <label class="field">
           Password
-          <input type="password" autocomplete="current-password" [value]="password()" (input)="password.set(value($event))" />
+          <input type="password" autocomplete="off" data-1p-ignore data-lpignore="true" [value]="password()" (input)="password.set(value($event))" />
         </label>
         <p class="muted">Kept in memory while JTests runs: never written, never sent to the model.</p>
         <div class="row">

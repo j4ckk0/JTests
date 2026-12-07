@@ -98,6 +98,12 @@ public final class Sites {
 
     public Credentials login(String siteId) { return logins.getOrDefault(siteId, Credentials.none()); }
 
+    /** Whether a text is the username or the password of a login given this session: one that must go nowhere else. */
+    public boolean isLogin(String text) {
+        if (text == null || text.isEmpty()) return false;
+        return logins.values().stream().anyMatch(login -> text.equals(login.username()) || text.equals(login.password()));
+    }
+
     private static String newSiteId(String name, List<Site> sites) {
         String base = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
         if (base.isEmpty()) base = "site";

@@ -26,11 +26,12 @@ import { ModelStateService } from '../model-state.service';
           <label class="field">Address <input [value]="url()" (input)="url.set(value($event))" placeholder="http://127.0.0.1:11434" /></label>
         }
         @if (provider() !== 'none' && provider() !== 'embedded') {
-          <label class="field">Model <input [value]="model()" (input)="model.set(value($event))" placeholder="qwen2.5:7b" /></label>
+          <label class="field">Model <input name="model" autocomplete="off" data-1p-ignore data-lpignore="true" [value]="model()" (input)="model.set(value($event))" placeholder="qwen2.5:7b" /></label>
           <label class="field">
             API key
             {{ modelState.current()?.apiKeySet ? '(set; type another to replace it)' : provider() === 'claude' ? '(else ANTHROPIC_API_KEY)' : '(if the server asks one)' }}
-            <input type="password" autocomplete="off" [value]="apiKey()" (input)="apiKey.set(value($event))" />
+            <!-- new-password: a browser never fills a saved password there, such as a site's login given in JTests -->
+            <input type="password" name="api-key" autocomplete="new-password" data-1p-ignore data-lpignore="true" [value]="apiKey()" (input)="apiKey.set(value($event))" />
           </label>
         }
       </div>

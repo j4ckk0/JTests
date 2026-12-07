@@ -5,6 +5,10 @@ section as the notes.
 
 ## Unreleased
 
+- Fixed: a browser's password manager could fill a site's login, given in JTests, into the language model's form, the
+  username as the model and the password as its API key, which the model then received. The model's form is no
+  longer filled in, the site logins are no longer offered to the password manager, and JTests refuses a site's login
+  as a model or a key.
 - `scripts/linux/fixture.local.sh` (and `scripts\windows\fixture.local.bat`): the tests' small shop, served on its own
   to try JTests on (doc/PRACTICE-SITES.md).
 - The code's structure, from an architecture review: the chat split into its connection and its guide, the workbench

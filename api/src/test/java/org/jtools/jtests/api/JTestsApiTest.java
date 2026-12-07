@@ -118,6 +118,21 @@ class JTestsApiTest {
     }
 
     @Test
+    void refusesASitesLoginAsTheModelOrItsKey() throws Exception {
+        json(WorkbenchApi.SITE_SAVE, "{\"name\":\"My Shop\",\"url\":\"https://shop.example/login\"}");
+        json(WorkbenchApi.LOGIN, "{\"site\":\"my-shop\",\"username\":\"standard_user\",\"password\":\"pw-shop-1\"}");
+        // what a browser's password manager fills into the model's form: the username as the model, the password as the key
+        HttpResponse<String> filled = send(JTestsApi.MODEL,
+                "{\"provider\":\"ollama\",\"url\":\"http://127.0.0.1:11434\",\"model\":\"standard_user\",\"apiKey\":\"pw-shop-1\"}");
+        assertEquals(409, filled.statusCode(), filled.body());
+        assertFalse(filled.body().contains("pw-shop-1"));
+        assertEquals(409, send(JTestsApi.MODEL, "{\"provider\":\"ollama\",\"url\":\"http://127.0.0.1:11434\",\"model\":\"qwen2.5:7b\",\"apiKey\":\"pw-shop-1\"}").statusCode());
+        Map<?, ?> chosen = (Map<?, ?>) json(JTestsApi.MODEL, "{\"provider\":\"ollama\",\"url\":\"http://127.0.0.1:11434\",\"model\":\"qwen2.5:7b\",\"apiKey\":\"\"}");
+        assertEquals("qwen2.5:7b", chosen.get("model"));
+        assertEquals(false, chosen.get("apiKeySet"));
+    }
+
+    @Test
     void refusesWhatCannotBeDoneNowWithAReason() throws Exception {
         HttpResponse<String> next = send(GuideApi.NEXT, "{}");
         assertEquals(409, next.statusCode());

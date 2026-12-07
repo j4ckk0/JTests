@@ -48,8 +48,8 @@ import { SiteSelectionService } from '../site-selection.service';
                 <td>
                   @if (loginFor() === site.id) {
                     <form class="row" (submit)="$event.preventDefault(); setLogin(site.id)">
-                      <input autocomplete="username" placeholder="login" [value]="username()" (input)="username.set(value($event))" />
-                      <input type="password" autocomplete="current-password" placeholder="password" [value]="password()" (input)="password.set(value($event))" />
+                      <input autocomplete="off" data-1p-ignore data-lpignore="true" placeholder="login" [value]="username()" (input)="username.set(value($event))" />
+                      <input type="password" autocomplete="off" data-1p-ignore data-lpignore="true" placeholder="password" [value]="password()" (input)="password.set(value($event))" />
                       <button type="submit">Use</button>
                       <button type="button" class="link" (click)="loginFor.set('')">Cancel</button>
                     </form>

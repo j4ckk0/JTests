@@ -28,6 +28,7 @@ import org.jtools.jtests.core.port.ModelSettings;
 import org.jtools.jtests.core.port.ModelSettingsStore;
 import org.jtools.jtests.core.workbench.SavedTest;
 import org.jtools.jtests.core.workbench.Site;
+import org.jtools.jtests.core.workbench.Sites;
 import org.jtools.jtests.core.workbench.Workbench;
 
 /**
@@ -70,12 +71,18 @@ public final class JTests {
 
     /**
      * Sets the model to ask. Its API key is kept in memory — the one typed, else the one set before for the same
-     * provider at the same address, never sent to another — and the rest in the store.
+     * provider at the same address, never sent to another — and the rest in the store. A site's login is refused as a
+     * model or a key: a browser's password manager fills it into this form, and the model would receive it.
      */
     public synchronized void useModel(ModelSettings settings) {
         if (!models.offers(settings.provider())) throw new JTestsException("This JTests carries no integrated model: choose another, or take the \"with model\" version.");
+        Sites sites = workbench.sites();
+        if (sites.isLogin(settings.model()) || sites.isLogin(settings.apiKey())) {
+            throw new JTestsException("That is a site's login, not a model or its API key: your browser may have filled it in. Type the model's own.");
+        }
         boolean sameService = settings.provider() == modelSettings.provider() && settings.url().equals(modelSettings.url());
-        String key = settings.apiKey().isEmpty() && sameService ? modelSettings.apiKey() : settings.apiKey();
+        String kept = sites.isLogin(modelSettings.apiKey()) ? "" : modelSettings.apiKey();
+        String key = settings.apiKey().isEmpty() && sameService ? kept : settings.apiKey();
         modelSettings = settings.withApiKey(key);
         settingsStore.save(settings.withApiKey(""));
     }
