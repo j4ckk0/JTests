@@ -4,7 +4,8 @@ import { Observable } from 'rxjs';
 import { ApiService, GuideState, PageDom } from '../api.service';
 import { CodeView } from '../shared/code-view';
 import { ViewCall, valueOf } from '../shared/view-call';
-import { WorkspaceService } from '../workspace.service';
+import { ModelStateService } from '../model-state.service';
+import { SiteSelectionService } from '../site-selection.service';
 
 /** A question about the page and the model's answer, kept in this view's conversation. */
 interface PageAnswer {
@@ -28,7 +29,8 @@ type Mode = 'test' | 'screenshot' | 'dom';
   styleUrl: './chat.css',
 })
 export class Chat {
-  protected readonly workspace = inject(WorkspaceService);
+  protected readonly selection = inject(SiteSelectionService);
+  protected readonly modelState = inject(ModelStateService);
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
   protected readonly call = new ViewCall();
@@ -48,7 +50,7 @@ export class Chat {
   protected readonly connected = computed(() => !!this.state() && this.state()!.connection !== 'disconnected');
   protected readonly loggedIn = computed(() => this.state()?.connection === 'logged-in');
   /** Whether the chat's browser is on the site chosen in the work bar. */
-  protected readonly onSelectedSite = computed(() => this.state()?.site === this.workspace.selectedId());
+  protected readonly onSelectedSite = computed(() => this.state()?.site === this.selection.selectedId());
 
   constructor() {
     this.call.send('Loading…', this.api.guideState(), (state) => this.show(state));
@@ -68,7 +70,7 @@ export class Chat {
   }
 
   protected connect(): void {
-    this.call.send('Opening the site and logging in…', this.api.connect(this.workspace.selectedId()), (state) => {
+    this.call.send('Opening the site and logging in…', this.api.connect(this.selection.selectedId()), (state) => {
       this.answers.set([]);
       this.dom.set(undefined);
       this.show(state);

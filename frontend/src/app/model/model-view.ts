@@ -1,7 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { ApiService, Provider } from '../api.service';
 import { ViewCall, valueOf } from '../shared/view-call';
-import { WorkspaceService } from '../workspace.service';
+import { ModelStateService } from '../model-state.service';
 
 /** The language model the chat asks: none, the integrated one (a "with model" distribution), Ollama, a server, or Claude — whose use sends the pages to Anthropic. */
 @Component({
@@ -14,7 +14,7 @@ import { WorkspaceService } from '../workspace.service';
           Provider
           <select [value]="provider()" (change)="pick($any(value($event)))">
             <option value="none">None</option>
-            @if (workspace.model()?.embedded) {
+            @if (modelState.current()?.embedded) {
               <option value="embedded">The integrated model (Qwen3-1.7B, on this computer)</option>
             }
             <option value="ollama">Ollama, on this computer</option>
@@ -29,7 +29,7 @@ import { WorkspaceService } from '../workspace.service';
           <label class="field">Model <input [value]="model()" (input)="model.set(value($event))" placeholder="qwen2.5:7b" /></label>
           <label class="field">
             API key
-            {{ workspace.model()?.apiKeySet ? '(set; type another to replace it)' : provider() === 'claude' ? '(else ANTHROPIC_API_KEY)' : '(if the server asks one)' }}
+            {{ modelState.current()?.apiKeySet ? '(set; type another to replace it)' : provider() === 'claude' ? '(else ANTHROPIC_API_KEY)' : '(if the server asks one)' }}
             <input type="password" autocomplete="off" [value]="apiKey()" (input)="apiKey.set(value($event))" />
           </label>
         }
@@ -63,7 +63,7 @@ import { WorkspaceService } from '../workspace.service';
   `,
 })
 export class ModelView {
-  protected readonly workspace = inject(WorkspaceService);
+  protected readonly modelState = inject(ModelStateService);
   private readonly api = inject(ApiService);
   protected readonly call = new ViewCall();
   protected readonly value = valueOf;
@@ -85,7 +85,7 @@ export class ModelView {
   protected pick(provider: Provider): void {
     this.provider.set(provider);
     this.saved.set(false);
-    const defaults = this.workspace.model();
+    const defaults = this.modelState.current();
     if (provider === 'ollama' && !this.url() && defaults) this.url.set(defaults.ollamaUrl);
     if (provider === 'claude' && !this.model() && defaults) this.model.set(defaults.claudeModel);
   }
@@ -95,7 +95,7 @@ export class ModelView {
       'Saving…',
       this.api.useModel({ provider: this.provider(), url: this.url(), model: this.model(), apiKey: this.apiKey() }),
       (model) => {
-        this.workspace.model.set(model);
+        this.modelState.current.set(model);
         this.apiKey.set('');
         this.saved.set(true);
       },

@@ -3,7 +3,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { SavedTest } from '../api.service';
-import { answerWorkspace } from '../testing';
+import { answerSharedState } from '../testing';
 import { Tests } from './tests';
 
 const TESTS: SavedTest[] = [
@@ -19,7 +19,7 @@ describe('Tests', () => {
   it('lists the site’s tests with their checks and last result, and runs the ones chosen', async () => {
     const fixture = TestBed.createComponent(Tests);
     fixture.detectChanges();
-    const http = answerWorkspace();
+    const http = answerSharedState();
     await fixture.whenStable();
     fixture.detectChanges();
     http.expectOne((request) => request.url === 'api/tests').flush(TESTS);

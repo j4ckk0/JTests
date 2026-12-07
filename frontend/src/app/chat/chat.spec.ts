@@ -3,7 +3,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { GuideState } from '../api.service';
-import { answerWorkspace } from '../testing';
+import { answerSharedState } from '../testing';
 import { Chat } from './chat';
 
 const STATE: GuideState = {
@@ -25,10 +25,10 @@ describe('Chat', () => {
     TestBed.configureTestingModule({ imports: [Chat], providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] }),
   );
 
-  async function shown(state: GuideState): Promise<{ page: HTMLElement; http: ReturnType<typeof answerWorkspace> }> {
+  async function shown(state: GuideState): Promise<{ page: HTMLElement; http: ReturnType<typeof answerSharedState> }> {
     const fixture = TestBed.createComponent(Chat);
     fixture.detectChanges();
-    const http = answerWorkspace();
+    const http = answerSharedState();
     http.expectOne('api/chat').flush(state);
     await fixture.whenStable();
     fixture.detectChanges();

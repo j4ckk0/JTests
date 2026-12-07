@@ -3,7 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { ApiService, SavedTest } from '../api.service';
 import { LocalTime } from '../shared/local-time';
 import { ViewCall, valueOf } from '../shared/view-call';
-import { WorkspaceService } from '../workspace.service';
+import { SiteSelectionService } from '../site-selection.service';
 
 /**
  * The site's tests: each one's request, its checks, its last result. Some chosen: run them — the browser hidden, or
@@ -13,8 +13,8 @@ import { WorkspaceService } from '../workspace.service';
   selector: 'app-tests',
   imports: [RouterLink, LocalTime],
   template: `
-    <h1>Tests @if (workspace.site(); as site) { <span class="muted">of {{ site.name }}</span> }</h1>
-    @if (!workspace.site()) {
+    <h1>Tests @if (selection.site(); as site) { <span class="muted">of {{ site.name }}</span> }</h1>
+    @if (!selection.site()) {
       <p class="panel">Add the site to test first, in <a routerLink="/sites">Sites</a>.</p>
     } @else {
       <section class="panel stack">
@@ -76,7 +76,7 @@ import { WorkspaceService } from '../workspace.service';
   `,
 })
 export class Tests {
-  protected readonly workspace = inject(WorkspaceService);
+  protected readonly selection = inject(SiteSelectionService);
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
   protected readonly call = new ViewCall();
@@ -88,7 +88,7 @@ export class Tests {
 
   constructor() {
     effect(() => {
-      const site = this.workspace.selectedId();
+      const site = this.selection.selectedId();
       this.chosen.set([]);
       if (site) this.load(site);
     });
@@ -112,7 +112,7 @@ export class Tests {
   }
 
   protected runChosen(): void {
-    const site = this.workspace.selectedId();
+    const site = this.selection.selectedId();
     this.call.send('Starting the run…', this.api.startRun(site, this.chosen(), '', this.watch()), (run) =>
       void this.router.navigate(['/runs', run.id]),
     );
@@ -125,7 +125,7 @@ export class Tests {
   protected deleteChosen(): void {
     const names = this.chosen();
     if (!confirm(`Delete ${names.length === 1 ? names[0] : names.length + ' tests'}? Their Java files go too.`)) return;
-    const site = this.workspace.selectedId();
+    const site = this.selection.selectedId();
     const next = (i: number): void => {
       if (i === names.length) {
         this.chosen.set([]);

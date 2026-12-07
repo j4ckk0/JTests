@@ -8,11 +8,11 @@
         @if (state()?.connection === 'login-by-hand') {
           <button type="button" (click)="confirmLoggedIn()" [disabled]="!!call.busy()">I am logged in</button>
         }
-        @if (!onSelectedSite() && workspace.site()) {
-          <button type="button" class="secondary" (click)="connect()" [disabled]="!!call.busy()">Open {{ workspace.site()!.name }} instead</button>
+        @if (!onSelectedSite() && selection.site()) {
+          <button type="button" class="secondary" (click)="connect()" [disabled]="!!call.busy()">Open {{ selection.site()!.name }} instead</button>
         }
         <button type="button" class="secondary" (click)="disconnect()" [disabled]="!!call.busy()">Close the browser</button>
-      } @else if (workspace.site(); as site) {
+      } @else if (selection.site(); as site) {
         <span>Open <strong>{{ site.name }}</strong> in a browser to start.</span>
         @if (!site.loginSet) {
           <span class="muted">No login given for it this session: JTests will not log in (set it in the bar above).</span>
@@ -116,9 +116,9 @@
       <div class="row">
         <textarea rows="2" class="grow" [placeholder]="placeholder()" [value]="message()" (input)="message.set(value($event))"
           (keydown.control.enter)="send()" aria-label="Message"></textarea>
-        <button type="submit" [disabled]="!!call.busy() || !loggedIn() || !workspace.model()?.ready || (mode() === 'test' && !message().trim())">Send</button>
+        <button type="submit" [disabled]="!!call.busy() || !loggedIn() || !modelState.current()?.ready || (mode() === 'test' && !message().trim())">Send</button>
       </div>
-      @if (!workspace.model()?.ready) {
+      @if (!modelState.current()?.ready) {
         <p class="muted">Choose a <a routerLink="/model">language model</a> first.</p>
       }
     </form>

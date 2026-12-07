@@ -3,14 +3,14 @@ import { RouterLink } from '@angular/router';
 import { ApiService, Run } from '../api.service';
 import { LocalTime } from '../shared/local-time';
 import { ViewCall } from '../shared/view-call';
-import { WorkspaceService } from '../workspace.service';
+import { SiteSelectionService } from '../site-selection.service';
 
 /** The site's runs, the newest first — the one under way at the top, followed as it goes. */
 @Component({
   selector: 'app-runs',
   imports: [RouterLink, LocalTime],
   template: `
-    <h1>Runs @if (workspace.site(); as site) { <span class="muted">of {{ site.name }}</span> }</h1>
+    <h1>Runs @if (selection.site(); as site) { <span class="muted">of {{ site.name }}</span> }</h1>
     <section class="panel">
       @if (call.error(); as error) {
         <p class="error" role="alert">{{ error }}</p>
@@ -39,19 +39,19 @@ import { WorkspaceService } from '../workspace.service';
   `,
 })
 export class Runs {
-  protected readonly workspace = inject(WorkspaceService);
+  protected readonly selection = inject(SiteSelectionService);
   private readonly api = inject(ApiService);
   protected readonly call = new ViewCall();
   protected readonly runs = signal<Run[]>([]);
 
   constructor() {
     effect(() => {
-      const site = this.workspace.selectedId();
+      const site = this.selection.selectedId();
       if (site) this.load(site);
     });
     // a run under way: its line follows it
     const timer = setInterval(() => {
-      if (this.runs().some((run) => run.status === 'running')) this.load(this.workspace.selectedId());
+      if (this.runs().some((run) => run.status === 'running')) this.load(this.selection.selectedId());
     }, 2000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }

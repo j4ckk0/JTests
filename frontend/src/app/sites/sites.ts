@@ -1,7 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { ApiService, Site } from '../api.service';
 import { ViewCall, valueOf } from '../shared/view-call';
-import { WorkspaceService } from '../workspace.service';
+import { SiteSelectionService } from '../site-selection.service';
 
 /** The sites under test: added, renamed, readdressed, removed; each one's login for this session; the one worked on. */
 @Component({
@@ -36,11 +36,11 @@ import { WorkspaceService } from '../workspace.service';
             <tr><th>Site</th><th>Address</th><th>Login</th><th></th></tr>
           </thead>
           <tbody>
-            @for (site of workspace.sites(); track site.id) {
+            @for (site of selection.sites(); track site.id) {
               <tr>
                 <td>
                   <strong>{{ site.name }}</strong>
-                  @if (site.id === workspace.selectedId()) {
+                  @if (site.id === selection.selectedId()) {
                     <span class="badge passed">worked on</span>
                   }
                 </td>
@@ -62,7 +62,7 @@ import { WorkspaceService } from '../workspace.service';
                   }
                 </td>
                 <td class="row">
-                  <button type="button" class="secondary" (click)="workspace.select(site.id)" [disabled]="site.id === workspace.selectedId()">
+                  <button type="button" class="secondary" (click)="selection.select(site.id)" [disabled]="site.id === selection.selectedId()">
                     Work on it
                   </button>
                   <button type="button" class="secondary" (click)="edit(site)">Change</button>
@@ -88,7 +88,7 @@ import { WorkspaceService } from '../workspace.service';
   `,
 })
 export class Sites {
-  protected readonly workspace = inject(WorkspaceService);
+  protected readonly selection = inject(SiteSelectionService);
   private readonly api = inject(ApiService);
   protected readonly call = new ViewCall();
   protected readonly value = valueOf;
@@ -111,28 +111,28 @@ export class Sites {
   }
 
   protected save(): void {
-    const first = this.workspace.sites().length === 0;
+    const first = this.selection.sites().length === 0;
     this.call.send('Saving…', this.api.saveSite(this.editing()?.id ?? '', this.name(), this.url()), (site) => {
-      this.workspace.updated(site);
-      if (first) this.workspace.select(site.id);
+      this.selection.updated(site);
+      if (first) this.selection.select(site.id);
       this.edit(undefined);
     });
   }
 
   protected setLogin(site: string): void {
     this.call.send('…', this.api.setLogin(site, this.username(), this.password()), (saved) => {
-      this.workspace.updated(saved);
+      this.selection.updated(saved);
       this.password.set('');
       this.loginFor.set('');
     });
   }
 
   protected forget(site: string): void {
-    this.call.send('…', this.api.forgetLogin(site), (saved) => this.workspace.updated(saved));
+    this.call.send('…', this.api.forgetLogin(site), (saved) => this.selection.updated(saved));
   }
 
   protected remove(site: Site): void {
     if (!confirm(`Remove ${site.name} from the sites?`)) return;
-    this.call.send('Removing…', this.api.deleteSite(site.id), () => this.workspace.refreshSites());
+    this.call.send('Removing…', this.api.deleteSite(site.id), () => this.selection.refreshSites());
   }
 }

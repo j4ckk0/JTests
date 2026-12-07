@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { ApiService, Run } from '../api.service';
 import { LocalTime } from '../shared/local-time';
 import { ViewCall } from '../shared/view-call';
-import { WorkspaceService } from '../workspace.service';
+import { SiteSelectionService } from '../site-selection.service';
 
 /** One run: each test's result as it comes, the failures' messages and traces, the output; stopped while under way. */
 @Component({
@@ -73,24 +73,24 @@ import { WorkspaceService } from '../workspace.service';
 })
 export class RunDetail {
   readonly id = input.required<string>();
-  private readonly workspace = inject(WorkspaceService);
+  private readonly selection = inject(SiteSelectionService);
   private readonly api = inject(ApiService);
   protected readonly call = new ViewCall();
   protected readonly run = signal<Run | undefined>(undefined);
 
   constructor() {
     effect(() => {
-      const site = this.workspace.selectedId();
+      const site = this.selection.selectedId();
       if (site) this.load(site, this.id());
     });
     const timer = setInterval(() => {
-      if (this.run()?.status === 'running') this.load(this.workspace.selectedId(), this.id());
+      if (this.run()?.status === 'running') this.load(this.selection.selectedId(), this.id());
     }, 1000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
 
   protected cancel(id: string): void {
-    this.call.send('Stopping…', this.api.cancelRun(id), () => this.load(this.workspace.selectedId(), id));
+    this.call.send('Stopping…', this.api.cancelRun(id), () => this.load(this.selection.selectedId(), id));
   }
 
   private load(site: string, id: string): void {

@@ -3,7 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { ApiService, SavedTest, TestSuite } from '../api.service';
 import { CodeView } from '../shared/code-view';
 import { ViewCall, valueOf } from '../shared/view-call';
-import { WorkspaceService } from '../workspace.service';
+import { SiteSelectionService } from '../site-selection.service';
 
 /**
  * The site's suites: each one a JUnit suite of its tests, in their order. Made or changed here — a name, a title, the
@@ -13,8 +13,8 @@ import { WorkspaceService } from '../workspace.service';
   selector: 'app-suites',
   imports: [RouterLink, CodeView],
   template: `
-    <h1>Suites @if (workspace.site(); as site) { <span class="muted">of {{ site.name }}</span> }</h1>
-    @if (!workspace.site()) {
+    <h1>Suites @if (selection.site(); as site) { <span class="muted">of {{ site.name }}</span> }</h1>
+    @if (!selection.site()) {
       <p class="panel">Add the site to test first, in <a routerLink="/sites">Sites</a>.</p>
     } @else {
       <div class="columns">
@@ -134,7 +134,7 @@ import { WorkspaceService } from '../workspace.service';
 export class Suites {
   /** Tests to start a new suite with, from the Tests view: ?tests=A,B */
   readonly testsParam = input<string>('', { alias: 'tests' });
-  protected readonly workspace = inject(WorkspaceService);
+  protected readonly selection = inject(SiteSelectionService);
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
   protected readonly call = new ViewCall();
@@ -151,7 +151,7 @@ export class Suites {
 
   constructor() {
     effect(() => {
-      const site = this.workspace.selectedId();
+      const site = this.selection.selectedId();
       if (!site) return;
       this.load(site);
       this.api.tests(site).subscribe((tests) => this.tests.set(tests));
@@ -167,7 +167,7 @@ export class Suites {
     this.title.set(suite?.title ?? '');
     this.picked.set(suite ? [...suite.tests] : []);
     this.source.set('');
-    if (suite) this.api.source(this.workspace.selectedId(), suite.name).subscribe((answer) => this.source.set(answer.source));
+    if (suite) this.api.source(this.selection.selectedId(), suite.name).subscribe((answer) => this.source.set(answer.source));
   }
 
   protected pick(test: string): void {
@@ -187,7 +187,7 @@ export class Suites {
   }
 
   protected save(): void {
-    const site = this.workspace.selectedId();
+    const site = this.selection.selectedId();
     this.call.send('Saving…', this.api.saveSuite(site, this.name(), this.title(), this.picked()), (suite) => {
       this.load(site);
       this.edit(suite);
@@ -195,14 +195,14 @@ export class Suites {
   }
 
   protected startRun(): void {
-    this.call.send('Starting the run…', this.api.startRun(this.workspace.selectedId(), [], this.name(), this.watch()), (run) =>
+    this.call.send('Starting the run…', this.api.startRun(this.selection.selectedId(), [], this.name(), this.watch()), (run) =>
       void this.router.navigate(['/runs', run.id]),
     );
   }
 
   protected remove(): void {
     if (!confirm(`Delete the suite ${this.name()}? Its tests stay.`)) return;
-    const site = this.workspace.selectedId();
+    const site = this.selection.selectedId();
     this.call.send('Deleting…', this.api.deleteSuite(site, this.name()), () => {
       this.load(site);
       this.edit(undefined);

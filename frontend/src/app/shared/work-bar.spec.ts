@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { SITE, answerWorkspace } from '../testing';
+import { SITE, answerSharedState } from '../testing';
 import { WorkBar } from './work-bar';
 
 describe('WorkBar', () => {
@@ -13,7 +13,7 @@ describe('WorkBar', () => {
   it('gives the site’s login for the session, and empties the password field once sent', async () => {
     const fixture = TestBed.createComponent(WorkBar);
     fixture.detectChanges();
-    const http = answerWorkspace();
+    const http = answerSharedState();
     await fixture.whenStable();
     fixture.detectChanges();
     const page = fixture.nativeElement as HTMLElement;

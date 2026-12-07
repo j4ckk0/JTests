@@ -1,7 +1,8 @@
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../api.service';
-import { WorkspaceService } from '../workspace.service';
+import { ModelStateService } from '../model-state.service';
+import { SiteSelectionService } from '../site-selection.service';
 import { ViewCall, valueOf } from './view-call';
 
 /**
@@ -14,15 +15,15 @@ import { ViewCall, valueOf } from './view-call';
   template: `
     <label class="inline">
       Site
-      <select (change)="workspace.select(value($event))" aria-label="Site under test">
-        @for (site of workspace.sites(); track site.id) {
-          <option [value]="site.id" [selected]="site.id === workspace.selectedId()">{{ site.name }}</option>
+      <select (change)="selection.select(value($event))" aria-label="Site under test">
+        @for (site of selection.sites(); track site.id) {
+          <option [value]="site.id" [selected]="site.id === selection.selectedId()">{{ site.name }}</option>
         } @empty {
           <option value="">No site yet</option>
         }
       </select>
     </label>
-    @if (workspace.site(); as site) {
+    @if (selection.site(); as site) {
       <span class="muted url">{{ site.url }}</span>
       <button type="button" class="chip" [class.set]="site.loginSet" (click)="loginOpen.set(!loginOpen())">
         {{ site.loginSet ? 'Login set for this session' : 'No login' }}
@@ -31,10 +32,10 @@ import { ViewCall, valueOf } from './view-call';
       <a routerLink="/sites">Add the site to test</a>
     }
     <span class="grow"></span>
-    <a routerLink="/model" class="chip" [class.set]="workspace.model()?.ready">
-      {{ !workspace.model()?.ready ? 'No language model' : workspace.model()?.provider === 'embedded' ? 'Model: integrated' : 'Model: ' + workspace.model()?.model }}
+    <a routerLink="/model" class="chip" [class.set]="modelState.current()?.ready">
+      {{ !modelState.current()?.ready ? 'No language model' : modelState.current()?.provider === 'embedded' ? 'Model: integrated' : 'Model: ' + modelState.current()?.model }}
     </a>
-    @if (loginOpen() && workspace.site(); as site) {
+    @if (loginOpen() && selection.site(); as site) {
       <form class="login panel" (submit)="$event.preventDefault(); saveLogin(site.id)">
         <strong>Login of {{ site.name }}</strong>
         <label class="field">Login <input autocomplete="username" [value]="username()" (input)="username.set(value($event))" /></label>
@@ -100,7 +101,8 @@ import { ViewCall, valueOf } from './view-call';
   `,
 })
 export class WorkBar {
-  protected readonly workspace = inject(WorkspaceService);
+  protected readonly selection = inject(SiteSelectionService);
+  protected readonly modelState = inject(ModelStateService);
   private readonly api = inject(ApiService);
   protected readonly call = new ViewCall();
   protected readonly loginOpen = signal(false);
@@ -110,7 +112,7 @@ export class WorkBar {
 
   protected saveLogin(site: string): void {
     this.call.send('…', this.api.setLogin(site, this.username(), this.password()), (saved) => {
-      this.workspace.updated(saved);
+      this.selection.updated(saved);
       this.password.set('');
       this.loginOpen.set(false);
     });
@@ -118,7 +120,7 @@ export class WorkBar {
 
   protected forget(site: string): void {
     this.call.send('…', this.api.forgetLogin(site), (saved) => {
-      this.workspace.updated(saved);
+      this.selection.updated(saved);
       this.username.set('');
       this.loginOpen.set(false);
     });

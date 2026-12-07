@@ -3,7 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { ApiService, SavedTest } from '../api.service';
 import { CodeView } from '../shared/code-view';
 import { ViewCall } from '../shared/view-call';
-import { WorkspaceService } from '../workspace.service';
+import { SiteSelectionService } from '../site-selection.service';
 
 /** A test, or a suite: its Java source — what runs —, run it, delete it. */
 @Component({
@@ -41,7 +41,7 @@ import { WorkspaceService } from '../workspace.service';
 })
 export class TestDetail {
   readonly name = input.required<string>();
-  private readonly workspace = inject(WorkspaceService);
+  private readonly selection = inject(SiteSelectionService);
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
   protected readonly call = new ViewCall();
@@ -51,7 +51,7 @@ export class TestDetail {
 
   constructor() {
     effect(() => {
-      const site = this.workspace.selectedId();
+      const site = this.selection.selectedId();
       const name = this.name();
       if (!site) return;
       this.call.send('Loading…', this.api.source(site, name), (answer) => this.source.set(answer.source));
@@ -60,13 +60,13 @@ export class TestDetail {
   }
 
   protected startRun(): void {
-    this.call.send('Starting the run…', this.api.startRun(this.workspace.selectedId(), [this.name()], '', this.watch()), (run) =>
+    this.call.send('Starting the run…', this.api.startRun(this.selection.selectedId(), [this.name()], '', this.watch()), (run) =>
       void this.router.navigate(['/runs', run.id]),
     );
   }
 
   protected remove(): void {
     if (!confirm(`Delete ${this.name()}? Its Java file goes too.`)) return;
-    this.call.send('Deleting…', this.api.deleteTest(this.workspace.selectedId(), this.name()), () => void this.router.navigate(['/tests']));
+    this.call.send('Deleting…', this.api.deleteTest(this.selection.selectedId(), this.name()), () => void this.router.navigate(['/tests']));
   }
 }
