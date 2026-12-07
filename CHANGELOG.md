@@ -5,6 +5,8 @@ section as the notes.
 
 ## Unreleased
 
+- `scripts/linux/fixture.local.sh` (and `scripts\windows\fixture.local.bat`): the tests' small shop, served on its own
+  to try JTests on (doc/PRACTICE-SITES.md).
 - The code's structure, from an architecture review: the chat split into its connection and its guide, the workbench
   into the sites, the test library and the runs; the workspace's records typed (its files keep 1.0.0's format, which
   a test checks); one rule for a site's address; the tests' environment in one place; clearer names

@@ -1,7 +1,8 @@
 # Sites to try JTests on
 
-To try JTests before pointing it at your own application, use a site made for practising test automation. The three
-below have a login form, which lets you try JTests' login as well as its guide.
+To try JTests before pointing it at your own application, use a site made for practising test automation, or the
+project's own fixture shop, on your computer. The three public sites below have a login form, which lets you try
+JTests' login as well as its guide.
 
 | Site | Address to add in JTests | What it offers |
 |---|---|---|
@@ -12,6 +13,21 @@ below have a login form, which lets you try JTests' login as well as its guide.
 These sites show their test usernames and passwords on their own login page. Read them there and give them to JTests:
 click **No login** in the bar above every view, or **give it** in *Sites*. As for any site, JTests keeps a login in
 memory only, for the session.
+
+## On your own computer: the fixture shop
+
+The project's own tests drive a small shop: a login (drawn by a script after the page has loaded, as a single-page
+application does), a home page with a search box, an orders page with a form, a profile page. In a clone of the
+project, once `scripts/linux/setup.sh` has run, it starts on its own:
+
+```bash
+scripts/linux/fixture.local.sh                # http://127.0.0.1:18080/   (Windows: scripts\windows\fixture.local.bat)
+scripts/linux/fixture.local.sh --port 18090
+```
+
+It serves this computer only (127.0.0.1), and nothing leaves it if the model is local too. Its login, which it prints
+when it starts: `alice.tester` / `s3cret-Pa55`. Add `http://127.0.0.1:18080/` as a site, and ask, for example, "Order
+a Tea and check the order is saved". Ctrl+C stops it. It keeps nothing: an order is answered, not stored.
 
 ## A first test
 

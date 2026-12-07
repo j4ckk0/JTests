@@ -65,7 +65,7 @@ open what was downloaded until you clear its quarantine: `xattr -dr com.apple.qu
 6. **Suites**: pick tests, put them in order, and save the suite; run it like a test.
 
 No application of your own to try it on? [doc/PRACTICE-SITES.md](doc/PRACTICE-SITES.md) lists sites made for
-practising test automation.
+practising test automation, and the small shop the project's tests drive, which a clone serves on your computer.
 
 ![The suites: tests picked and ordered](doc/images/suites.png)
 

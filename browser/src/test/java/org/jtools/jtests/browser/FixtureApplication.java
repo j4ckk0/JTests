@@ -35,19 +35,41 @@ import com.sun.net.httpserver.HttpServer;
  * A small web application to guide through in the tests: a login form, a home page that greets the user by name and
  * has a search box, an orders page with a form — so that a guide logs in, crosses pages, fills and saves. The login
  * form and the orders form are drawn by a script after the page has loaded, as a single-page application draws them.
- * On port 0, this computer only.
+ * This computer only: on port 0 in the tests; on its own, to try JTests on ({@link #main}, scripts/linux/fixture.local.sh).
  */
 public final class FixtureApplication implements AutoCloseable {
 
     public static final String USERNAME = "alice.tester", PASSWORD = "s3cret-Pa55";
+    /** The port it serves when started on its own. */
+    public static final int DEFAULT_PORT = 18080;
     private static final String SESSION = "session=ok";
 
     private final HttpServer server;
 
+    /** On a free port, for a test. */
     public FixtureApplication() throws IOException {
-        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        this(0);
+    }
+
+    public FixtureApplication(int port) throws IOException {
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
         server.createContext("/", this::answer);
         server.start();
+    }
+
+    /** Serves the application on its own until stopped: {@code [--port N]}, {@value #DEFAULT_PORT} by default. */
+    public static void main(String[] args) throws Exception {
+        if (args.length != 0 && !(args.length == 2 && args[0].equals("--port") && args[1].matches("[0-9]{1,5}"))) {
+            System.err.println("Usage: FixtureApplication [--port N]");
+            System.exit(2);
+        }
+        int port = args.length == 2 ? Integer.parseInt(args[1]) : DEFAULT_PORT;
+        FixtureApplication application = new FixtureApplication(port);
+        Runtime.getRuntime().addShutdownHook(new Thread(application::close));
+        System.out.println("The fixture shop is on " + application.url("/"));
+        System.out.println("Its login: " + USERNAME + " / " + PASSWORD + " (a test login, nothing else)");
+        System.out.println("Ctrl+C to stop.");
+        Thread.currentThread().join();
     }
 
     public URI url(String path) { return URI.create("http://127.0.0.1:" + server.getAddress().getPort() + path); }
