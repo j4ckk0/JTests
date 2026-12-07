@@ -22,7 +22,6 @@ package org.jtools.jtests.core.guide;
 
 import java.net.URI;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
@@ -31,7 +30,6 @@ import java.util.logging.Logger;
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.WebAddress;
-
 import org.jtools.jtests.core.port.GuidedBrowser;
 import org.jtools.jtests.core.port.GuidedBrowser.BrowserException;
 import org.jtools.jtests.core.port.LanguageModel;
@@ -54,7 +52,7 @@ import org.jtools.jtests.core.step.StepParser;
  * performed once the user agrees — and writes what was done as a JUnit test for Playwright. It also reads the page's
  * DOM, and has the model analyse the page from a screenshot or from that DOM. One guide at a time: every operation
  * holds the same lock, except closing the browser, which never waits; {@link #state()} answers at once with the state
- * the last one left.
+ * the last one left. The site's connection is a {@link SiteConnection}, the guide under way a {@link Guide}.
  */
 public final class GuideSession {
 
@@ -82,32 +80,19 @@ public final class GuideSession {
     public record State(String siteId, Connection connection, String url, String message, String request, List<GuideStep> steps,
                         GuideStep proposal, String finished, String testName, int checks, String testSource) {}
 
-    private final GuidedBrowser.Launcher browsers;
+    /** A guide to save as a test, and the site it was made on — both read at once, under the lock. */
+    public record GuideToSave(String siteId, GuidedTest test) {}
+
     private final Supplier<LanguageModel> models;
     private final Object lock = new Object();
-
-    /** Volatile: closed without the lock, so that a stop never waits for a model's answer. */
-    private volatile GuidedBrowser browser;
-    private String siteId = "";
-    private Connection connection = Connection.DISCONNECTED;
-    private URI url;
-    private URI origin;
-    private Credentials credentials = Credentials.none();
-    private List<GuideStep> loginSteps = List.of();
-    private boolean loggedInByHand;
+    private final SiteConnection site;
+    private final Guide guide = new Guide();
     private String message = "";
-    private String request = "";
-    /** The page the guide started from: the test and the replay go there once logged in. */
-    private URI startUrl;
-    private final List<GuideStep> steps = new ArrayList<>();
-    private GuideStep proposal;
-    private String finished;
-    private String feedback = "";
     private volatile State state;
 
     /** {@code models} gives the model the user chose, or refuses when there is none. */
     public GuideSession(GuidedBrowser.Launcher browsers, Supplier<LanguageModel> models) {
-        this.browsers = browsers;
+        this.site = new SiteConnection(browsers);
         this.models = models;
         publish();
     }
@@ -118,26 +103,15 @@ public final class GuideSession {
      * Opens a site in a new browser window and logs in with its credentials, which stay in memory only; empty ones,
      * no login.
      */
-    public State connect(String site, String address, Credentials siteLogin) {
+    public State connect(String siteId, String address, Credentials siteLogin) {
         synchronized (lock) {
             URI target = WebAddress.parse(address);
-            closeBrowser();
-            siteId = site;
-            credentials = siteLogin;
             try {
-                browser = browsers.launch();
-                GuidedBrowser.Login login = browser.open(target, credentials);
-                url = target;
-                // the site's origin as it answers, once redirected (http to https, a www.): every navigate must stay on it
-                origin = login.loggedIn() ? WebAddress.originOf(URI.create(browser.snapshot().url())) : WebAddress.originOf(target);
-                loginSteps = login.steps();
-                loggedInByHand = false;
-                connection = login.loggedIn() ? Connection.LOGGED_IN : Connection.LOGIN_BY_HAND;
-                message = login.message();
-                resetGuide("");
-                LOG.info(() -> "connected to " + origin + ": " + connection.jsonName());
+                message = site.open(siteId, target, siteLogin);
+                guide.reset("", null);
+                LOG.info(() -> "connected to " + site.origin() + ": " + site.connection().jsonName());
             } catch (BrowserException failure) {
-                JTestsException refused = failure(failure);
+                JTestsException refused = site.failure(failure);
                 forget();
                 publish();
                 throw refused;
@@ -149,15 +123,11 @@ public final class GuideSession {
     /** The user has logged in by hand: the guide can start, and its test will pause there, in Playwright's Inspector, for them to do it again. */
     public State confirmLoggedIn() {
         synchronized (lock) {
-            requireBrowser();
             try {
-                origin = WebAddress.originOf(URI.create(browser.snapshot().url()));
+                site.confirmLoggedIn();
             } catch (BrowserException failure) {
-                throw failure(failure);
+                throw site.failure(failure);
             }
-            connection = Connection.LOGGED_IN;
-            loginSteps = List.of();
-            loggedInByHand = true;
             message = "Logged in by hand.";
             return publish();
         }
@@ -165,7 +135,7 @@ public final class GuideSession {
 
     /** Closes the browser at once — a guide waiting for its model then fails at its next step — and forgets the site. */
     public State disconnect() {
-        closeBrowserUnlocked();
+        site.closeNow();
         synchronized (lock) {
             forget();
             return publish();
@@ -175,14 +145,19 @@ public final class GuideSession {
     /** Starts a guide for what the user asks, from the page the browser shows now. */
     public State startGuide(String asked) {
         synchronized (lock) {
-            requireLoggedIn();
+            GuidedBrowser browser = site.loggedInBrowser();
             if (asked == null || asked.isBlank()) throw new JTestsException("Say what you want to do in the application.");
-            clearHighlight();
-            resetGuide(asked.strip());
+            String request = asked.strip();
             try {
-                startUrl = URI.create(browser.snapshot().url());
+                browser.clearHighlight();
             } catch (BrowserException failure) {
-                throw failure(failure);
+                throw site.failure(failure);
+            }
+            try {
+                guide.reset(request, URI.create(browser.snapshot().url()));
+            } catch (BrowserException failure) {
+                guide.reset(request, null);
+                throw site.failure(failure);
             }
             return publish();
         }
@@ -195,21 +170,19 @@ public final class GuideSession {
      */
     public State proposeNext() {
         synchronized (lock) {
-            requireLoggedIn();
-            if (request.isEmpty()) throw new JTestsException("Start a guide first: say what you want to do.");
-            LanguageModel model = model();
-            String refusal = feedback;
+            GuidedBrowser browser = site.loggedInBrowser();
+            if (guide.request().isEmpty()) throw new JTestsException("Start a guide first: say what you want to do.");
+            LanguageModel model = models.get();
+            String refusal = guide.feedback();
             try {
                 clearHighlightQuietly();
                 for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
                     GuidedBrowser.PageSnapshot page = scrubbed(browser.snapshot());
-                    String answer = model.answer(StepPrompt.next(request, steps, page, refusal, model.maxPageChars()));
+                    String answer = model.answer(StepPrompt.next(guide.request(), guide.steps(), page, refusal, model.maxPageChars()));
                     try {
-                        NextStep next = StepParser.parse(answer, origin);
+                        NextStep next = StepParser.parse(answer, site.origin());
                         if (next instanceof NextStep.Finished(String summary)) {
-                            proposal = null;
-                            finished = summary.isBlank() ? "The guide is complete." : summary;
-                            feedback = "";
+                            guide.finish(summary);
                             return publish();
                         }
                         GuideStep step = ((NextStep.Proposed) next).step();
@@ -220,10 +193,10 @@ public final class GuideSession {
                                         + " elements on the page; name exactly one element the snapshot shows.");
                             }
                         }
-                        browser.highlight(step, steps.size() + 1);
-                        proposal = step;
-                        feedback = "";
-                        LOG.info(() -> "step " + (steps.size() + 1) + " proposed by " + model.describe() + ": " + step.action().jsonName());
+                        int number = guide.nextNumber();
+                        browser.highlight(step, number);
+                        guide.propose(step);
+                        LOG.info(() -> "step " + number + " proposed by " + model.describe() + ": " + step.action().jsonName());
                         return publish();
                     } catch (InvalidStepException invalid) {
                         refusal = invalid.getMessage();
@@ -232,7 +205,7 @@ public final class GuideSession {
                     }
                 }
             } catch (ModelException | BrowserException failure) {
-                throw failure(failure);
+                throw site.failure(failure);
             }
             throw new JTestsException("The model gave no step that can be shown after " + ATTEMPTS + " tries. The last one: " + refusal);
         }
@@ -241,16 +214,15 @@ public final class GuideSession {
     /** Performs the step shown, which joins the guide and its test. */
     public State performProposal() {
         synchronized (lock) {
-            requireLoggedIn();
-            if (proposal == null) throw new JTestsException("No step to perform: ask for the next one.");
+            GuidedBrowser browser = site.loggedInBrowser();
+            if (guide.proposal() == null) throw new JTestsException("No step to perform: ask for the next one.");
             try {
                 browser.clearHighlight();
-                browser.perform(proposal);
+                browser.perform(guide.proposal());
             } catch (BrowserException failure) {
-                throw failure(failure);
+                throw site.failure(failure);
             }
-            steps.add(proposal);
-            proposal = null;
+            guide.accept();
             return publish();
         }
     }
@@ -258,10 +230,8 @@ public final class GuideSession {
     /** The user declines the step shown: the model is told so, and why, when it is asked for the next one. */
     public State rejectProposal(String reason) {
         synchronized (lock) {
-            if (proposal == null) throw new JTestsException("No step to decline.");
-            feedback = "The person declined the step \"" + proposal.describe() + "\""
-                    + (reason == null || reason.isBlank() ? "." : ": " + reason.strip());
-            proposal = null;
+            if (guide.proposal() == null) throw new JTestsException("No step to decline.");
+            guide.reject(reason);
             clearHighlightQuietly();
             return publish();
         }
@@ -276,11 +246,12 @@ public final class GuideSession {
             throw new JTestsException("A replay pauses from 0 to " + MAX_REPLAY_PAUSE.toSeconds() + " s before each step.");
         }
         synchronized (lock) {
-            requireLoggedIn();
-            if (steps.isEmpty()) throw new JTestsException("No step to replay yet.");
+            GuidedBrowser browser = site.loggedInBrowser();
+            if (!guide.hasSteps()) throw new JTestsException("No step to replay yet.");
+            List<GuideStep> steps = guide.steps();
             try {
                 clearHighlightQuietly();
-                GuidedBrowser.Login login = browser.open(url, credentials);
+                GuidedBrowser.Login login = site.reopen();
                 if (!login.loggedIn()) throw new JTestsException("The replay could not log in. " + login.message());
                 GuideStep start = startStep();
                 if (start != null) browser.perform(start);
@@ -291,9 +262,9 @@ public final class GuideSession {
                     browser.perform(steps.get(i));
                 }
             } catch (BrowserException failure) {
-                throw failure(failure);
+                throw site.failure(failure);
             }
-            proposal = null;
+            guide.dropProposal();
             message = "Replayed " + steps.size() + " step" + (steps.size() == 1 ? "" : "s") + ".";
             return publish();
         }
@@ -305,15 +276,15 @@ public final class GuideSession {
      */
     public GuidedBrowser.PageDom readDom() {
         synchronized (lock) {
-            requireBrowser();
+            GuidedBrowser browser = site.browser();
             try {
                 // the step on offer stays highlighted: the DOM read is of a copy, without the overlay
                 GuidedBrowser.PageDom dom = browser.dom();
-                return new GuidedBrowser.PageDom(credentials.scrub(dom.url()), dom.frames().stream()
-                        .map(frame -> new GuidedBrowser.PageDom.FrameDom(credentials.scrub(frame.url()), credentials.scrub(frame.html())))
+                return new GuidedBrowser.PageDom(site.scrub(dom.url()), dom.frames().stream()
+                        .map(frame -> new GuidedBrowser.PageDom.FrameDom(site.scrub(frame.url()), site.scrub(frame.html())))
                         .toList());
             } catch (BrowserException failure) {
-                throw failure(failure);
+                throw site.failure(failure);
             }
         }
     }
@@ -324,123 +295,74 @@ public final class GuideSession {
      */
     public String analysePage(String question, PagePrompt.View view) {
         synchronized (lock) {
-            requireBrowser();
-            LanguageModel model = model();
+            site.browser();
+            LanguageModel model = models.get();
             try {
                 ModelRequest request = view == PagePrompt.View.SCREENSHOT
                         ? PagePrompt.screenshot(question, screenshotWithoutHighlight())
                         : PagePrompt.dom(question, readDom().asText(), model.maxPageChars());
                 String answer = model.answer(request);
                 LOG.info(() -> "page analysed from its " + view.name().toLowerCase(Locale.ROOT) + " by " + model.describe());
-                return credentials.scrub(answer);
+                return site.scrub(answer);
             } catch (ModelException | BrowserException failure) {
-                throw failure(failure);
+                throw site.failure(failure);
             }
         }
     }
 
-    /** A guide to save as a test, and the site it was made on — both read at once, under the lock. */
-    public record GuideToSave(String siteId, GuidedTest test) {}
-
     /** The guide as a test of that class name, to save, with its site: refused before it has a step. */
     public GuideToSave guideToSave(String className) {
         synchronized (lock) {
-            if (url == null || steps.isEmpty()) throw new JTestsException("No step yet: the chat has nothing to save as a test.");
-            return new GuideToSave(siteId, guidedTest(className));
+            if (site.url() == null || !guide.hasSteps()) throw new JTestsException("No step yet: the chat has nothing to save as a test.");
+            return new GuideToSave(site.siteId(), guidedTest(className));
         }
     }
 
     /** The program's end: the browser closed at once, never waiting for a model's answer. */
     public void close() {
-        closeBrowserUnlocked();
+        site.closeNow();
     }
 
-    private LanguageModel model() {
-        return models.get();
-    }
-
-    private GuidedBrowser.PageSnapshot scrubbed(GuidedBrowser.PageSnapshot page) {
-        return new GuidedBrowser.PageSnapshot(credentials.scrub(page.url()), credentials.scrub(page.title()), credentials.scrub(page.ariaTree()));
-    }
-
-    private JTestsException failure(Exception failure) {
-        return new JTestsException(credentials.scrub(failure.getMessage()));
-    }
-
-    private void requireBrowser() {
-        if (browser == null) throw new JTestsException("Connect to the application first.");
-    }
-
-    private void requireLoggedIn() {
-        requireBrowser();
-        if (connection == Connection.LOGIN_BY_HAND) {
-            throw new JTestsException("Log in by hand in the browser window first, then say you are logged in.");
-        }
+    /** The guide as it stands, as a test of that class name. */
+    private GuidedTest guidedTest(String className) {
+        return new GuidedTest(className, guide.request(), site.url(), site.loginSteps(), site.loggedInByHand(), startStep(),
+                guide.steps());
     }
 
     /** The navigate back to where the guide started, when that is not the page connected to. */
     private GuideStep startStep() {
-        return startUrl == null || startUrl.equals(url) ? null
-                : new GuideStep(StepAction.NAVIGATE, null, credentials.scrub(startUrl.toString()), "Go where the guide started.");
+        URI startUrl = guide.startUrl();
+        return startUrl == null || startUrl.equals(site.url()) ? null
+                : new GuideStep(StepAction.NAVIGATE, null, site.scrub(startUrl.toString()), "Go where the guide started.");
+    }
+
+    private GuidedBrowser.PageSnapshot scrubbed(GuidedBrowser.PageSnapshot page) {
+        return new GuidedBrowser.PageSnapshot(site.scrub(page.url()), site.scrub(page.title()), site.scrub(page.ariaTree()));
     }
 
     /** A screenshot of the page as it is, the step on offer highlighted again once it is taken. */
     private byte[] screenshotWithoutHighlight() throws BrowserException {
         clearHighlightQuietly();
+        GuidedBrowser browser = site.browser();
         byte[] png = browser.screenshot();
-        if (proposal != null) browser.highlight(proposal, steps.size() + 1);
+        if (guide.proposal() != null) browser.highlight(guide.proposal(), guide.nextNumber());
         return png;
     }
 
     /** The site forgotten: the browser closed, the login, the connection and the guide gone. */
     private void forget() {
-        closeBrowser();
-        credentials = Credentials.none();
-        siteId = "";
-        connection = Connection.DISCONNECTED;
-        url = null;
-        origin = null;
-        loginSteps = List.of();
-        loggedInByHand = false;
+        site.forget();
         message = "";
-        resetGuide("");
-    }
-
-    /** Closes the browser without the lock: whatever holds it then fails at its next call to the browser. */
-    private void closeBrowserUnlocked() {
-        GuidedBrowser open = browser;
-        if (open != null) open.close();
-    }
-
-    private void resetGuide(String asked) {
-        request = asked;
-        startUrl = null;
-        steps.clear();
-        proposal = null;
-        finished = null;
-        feedback = "";
-    }
-
-    private void clearHighlight() {
-        try {
-            browser.clearHighlight();
-        } catch (BrowserException failure) {
-            throw failure(failure);
-        }
+        guide.reset("", null);
     }
 
     /** Before the page is read again: a frame left over must not be in the snapshot, nor stop a step. */
     private void clearHighlightQuietly() {
         try {
-            if (browser != null) browser.clearHighlight();
+            if (site.isOpen()) site.browser().clearHighlight();
         } catch (BrowserException ignored) {
             // the page changed under the frame: there is nothing left to clear
         }
-    }
-
-    private void closeBrowser() {
-        if (browser != null) browser.close();
-        browser = null;
     }
 
     private static void sleep(Duration pause) {
@@ -452,17 +374,12 @@ public final class GuideSession {
         }
     }
 
-    /** The guide as it stands, as a test of that class name. */
-    private GuidedTest guidedTest(String className) {
-        return new GuidedTest(className, request, url, loginSteps, loggedInByHand, startStep(), List.copyOf(steps));
-    }
-
     private State publish() {
-        String testName = request.isEmpty() ? "" : JavaNames.fromWords(request);
+        String testName = guide.request().isEmpty() ? "" : JavaNames.fromWords(guide.request());
         GuidedTest test = guidedTest(testName);
-        String source = url == null || steps.isEmpty() ? "" : PlaywrightTestWriter.write(test);
-        state = new State(siteId, connection, url == null ? "" : url.toString(), message, request, test.steps(), proposal,
-                finished, testName, test.checks(), source);
+        String source = site.url() == null || !guide.hasSteps() ? "" : PlaywrightTestWriter.write(test);
+        state = new State(site.siteId(), site.connection(), site.url() == null ? "" : site.url().toString(), message,
+                guide.request(), test.steps(), guide.proposal(), guide.finished(), testName, test.checks(), source);
         return state;
     }
 }
