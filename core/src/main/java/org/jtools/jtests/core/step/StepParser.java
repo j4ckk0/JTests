@@ -26,6 +26,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.jtools.framework.support.Json;
+import org.jtools.jtests.core.WebAddress;
 
 /**
  * Reads a language model's answer as the next step of a guide, and refuses anything outside the closed set
@@ -89,11 +90,6 @@ public final class StepParser {
         return new NextStep.Proposed(new GuideStep(action, target, value, caption.strip()));
     }
 
-    /** The origin of a URL — scheme, host and port — which every page of a guide must share. */
-    public static URI originOf(URI url) {
-        return URI.create(url.getScheme() + "://" + url.getRawAuthority());
-    }
-
     /** The URL of a target written {"by": "url", "value": "/orders"}, or null. */
     private static String urlTarget(Object target) {
         if (target instanceof Map<?, ?> map && "url".equals(map.get("by"))) {
@@ -144,7 +140,7 @@ public final class StepParser {
         } catch (IllegalArgumentException malformed) {
             throw new InvalidStepException("\"" + value + "\" is not a URL.");
         }
-        if (url.getScheme() == null || url.getRawAuthority() == null || !originOf(url).equals(applicationOrigin)) {
+        if (!WebAddress.isOn(url, applicationOrigin)) {
             throw new InvalidStepException("The guide stays on " + applicationOrigin + ": " + value + " is elsewhere.");
         }
         return url.toString();

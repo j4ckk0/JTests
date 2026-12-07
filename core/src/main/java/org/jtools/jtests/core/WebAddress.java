@@ -1,0 +1,58 @@
+package org.jtools.jtests.core;
+
+/*-
+ * #%L
+ * JTests core
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import java.net.URI;
+import java.net.URISyntaxException;
+
+/**
+ * The address of a web site to test, and the rule a guide follows: it stays on the site's origin, the scheme and
+ * authority the site answers on.
+ */
+public final class WebAddress {
+
+    private WebAddress() {}
+
+    /** An address the user typed: http or https, with a host; refused, in words for the user, otherwise. */
+    public static URI parse(String typed) {
+        String address = typed == null ? "" : typed.strip();
+        if (address.isEmpty()) throw new JTestsException("Give the address of the web site.");
+        try {
+            URI uri = new URI(address);
+            if (!"http".equals(uri.getScheme()) && !"https".equals(uri.getScheme()) || uri.getHost() == null) {
+                throw new JTestsException("\"" + address + "\" is not the address of a web site (http:// or https://).");
+            }
+            return uri;
+        } catch (URISyntaxException malformed) {
+            throw new JTestsException("\"" + address + "\" is not an address: " + malformed.getReason() + ".");
+        }
+    }
+
+    /** A URL's origin: its scheme and authority. */
+    public static URI originOf(URI url) {
+        return URI.create(url.getScheme() + "://" + url.getRawAuthority());
+    }
+
+    /** Whether a URL is absolute and on that origin. */
+    public static boolean isOn(URI url, URI origin) {
+        return url.getScheme() != null && url.getRawAuthority() != null && originOf(url).equals(origin);
+    }
+}

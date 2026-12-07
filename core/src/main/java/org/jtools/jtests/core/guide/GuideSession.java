@@ -21,7 +21,6 @@ package org.jtools.jtests.core.guide;
  */
 
 import java.net.URI;
-import java.net.URISyntaxException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,6 +30,7 @@ import java.util.logging.Logger;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.WebAddress;
 
 import org.jtools.jtests.core.port.GuidedBrowser;
 import org.jtools.jtests.core.port.GuidedBrowser.BrowserException;
@@ -120,7 +120,7 @@ public final class GuideSession {
      */
     public State connect(String site, String address, Credentials siteLogin) {
         synchronized (lock) {
-            URI target = applicationUrl(address);
+            URI target = WebAddress.parse(address);
             closeBrowser();
             siteId = site;
             credentials = siteLogin;
@@ -129,7 +129,7 @@ public final class GuideSession {
                 GuidedBrowser.Login login = browser.open(target, credentials);
                 url = target;
                 // the site's origin as it answers, once redirected (http to https, a www.): every navigate must stay on it
-                origin = login.loggedIn() ? StepParser.originOf(URI.create(browser.snapshot().url())) : StepParser.originOf(target);
+                origin = login.loggedIn() ? WebAddress.originOf(URI.create(browser.snapshot().url())) : WebAddress.originOf(target);
                 loginSteps = login.steps();
                 loggedInByHand = false;
                 connection = login.loggedIn() ? Connection.LOGGED_IN : Connection.LOGIN_BY_HAND;
@@ -151,7 +151,7 @@ public final class GuideSession {
         synchronized (lock) {
             requireBrowser();
             try {
-                origin = StepParser.originOf(URI.create(browser.snapshot().url()));
+                origin = WebAddress.originOf(URI.create(browser.snapshot().url()));
             } catch (BrowserException failure) {
                 throw failure(failure);
             }
@@ -365,19 +365,6 @@ public final class GuideSession {
 
     private JTestsException failure(Exception failure) {
         return new JTestsException(credentials.scrub(failure.getMessage()));
-    }
-
-    private static URI applicationUrl(String address) {
-        if (address == null || address.isBlank()) throw new JTestsException("Give the address of the application.");
-        try {
-            URI uri = new URI(address.strip());
-            if (!"http".equals(uri.getScheme()) && !"https".equals(uri.getScheme()) || uri.getHost() == null) {
-                throw new JTestsException(address.strip() + " is not the address of a web page (http:// or https://).");
-            }
-            return uri;
-        } catch (URISyntaxException malformed) {
-            throw new JTestsException(address.strip() + " is not an address: " + malformed.getReason() + ".");
-        }
     }
 
     private void requireBrowser() {

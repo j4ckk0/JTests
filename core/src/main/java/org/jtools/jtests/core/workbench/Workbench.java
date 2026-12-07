@@ -20,8 +20,6 @@ package org.jtools.jtests.core.workbench;
  * #L%
  */
 
-import java.net.URI;
-import java.net.URISyntaxException;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -38,6 +36,7 @@ import java.util.logging.Logger;
 import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.WebAddress;
 import org.jtools.jtests.core.port.TestExecutor;
 import org.jtools.jtests.core.port.TestExecutor.TestExecutionException;
 import org.jtools.jtests.core.script.GuidedTest;
@@ -88,7 +87,7 @@ public final class Workbench {
     public Site saveSite(String id, String name, String url) {
         synchronized (lock) {
             if (name == null || name.isBlank()) throw new JTestsException("Give the site a name.");
-            String address = siteUrl(url);
+            String address = WebAddress.parse(url).toString();
             List<Site> sites = new ArrayList<>(sites());
             Site saved;
             if (id == null || id.isEmpty()) {
@@ -380,18 +379,6 @@ public final class Workbench {
 
     private static boolean idTaken(List<Site> sites, String id) {
         return sites.stream().anyMatch(site -> site.id().equals(id));
-    }
-
-    private static String siteUrl(String url) {
-        try {
-            URI uri = new URI(url == null ? "" : url.strip());
-            if (!"http".equals(uri.getScheme()) && !"https".equals(uri.getScheme()) || uri.getHost() == null) {
-                throw new JTestsException("\"" + url + "\" is not the address of a web site (http:// or https://).");
-            }
-            return uri.toString();
-        } catch (URISyntaxException malformed) {
-            throw new JTestsException("\"" + url + "\" is not an address: " + malformed.getReason() + ".");
-        }
     }
 
     private static String text(Object value) { return value == null ? "" : String.valueOf(value); }
