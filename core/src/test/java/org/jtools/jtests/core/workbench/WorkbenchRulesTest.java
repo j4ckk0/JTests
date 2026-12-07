@@ -60,7 +60,7 @@ class WorkbenchRulesTest {
     }
 
     private static GuidedTest test(String name) {
-        return new GuidedTest(name, "Open the orders", URI.create("https://app.example/"), List.of(), false, null,
+        return GuidedTest.ofActions(name, "Open the orders", URI.create("https://app.example/"), List.of(), false, null,
                 List.of(new GuideStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.TEXT, "Orders"), null, "")));
     }
 

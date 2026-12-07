@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.logging.Logger;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -39,6 +40,8 @@ import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.port.TestExecutor.TestOutcome;
 import org.jtools.jtests.core.port.TestExecutor.TestResult;
+import org.jtools.jtests.core.script.GuidedTest;
+import org.jtools.jtests.core.step.InvalidStepException;
 
 /**
  * The user's tests on disk, one folder: the sites ({@code sites.json}), and for each site its Java classes — tests and
@@ -49,6 +52,7 @@ import org.jtools.jtests.core.port.TestExecutor.TestResult;
  */
 public final class Workspace {
 
+    private static final Logger LOG = Logger.getLogger(Workspace.class.getName());
     private static final Pattern SITE_ID = Pattern.compile("[a-z0-9][a-z0-9-]{0,39}");
     private static final Pattern CLASS_NAME = org.jtools.jtests.core.script.JavaNames.CLASS_NAME;
     private static final Pattern RUN_ID = Pattern.compile("[0-9]{8}-[0-9]{6}-[a-z0-9]{4}");
@@ -127,10 +131,24 @@ public final class Workspace {
 
     // what JTests knows of the tests and suites
 
-    /** A test's record; none for a test written by hand. */
+    /**
+     * A test's record; none for a test written by hand. Its plan is read with the checks of a model's answer: a plan
+     * that does not pass them is left out, the test then has none (as a test saved by JTests 1.0.0).
+     */
     public Optional<TestRecord> testRecord(String siteId, String name) {
-        return object(recordFile(siteId, TESTS, name)).map(json -> new TestRecord(text(json.get("request")),
-                text(json.get("created")), json.get("checks") instanceof Number checks ? checks.intValue() : -1));
+        return object(recordFile(siteId, TESTS, name)).map(json -> {
+            String request = text(json.get("request"));
+            GuidedTest plan = null;
+            if (json.get("plan") instanceof Map<?, ?> stored) {
+                try {
+                    plan = PlanJson.read(name, request, stored);
+                } catch (InvalidStepException | RuntimeException refused) {
+                    LOG.warning(() -> "the plan of " + siteId + "/" + name + " is left out: " + refused.getMessage());
+                }
+            }
+            return new TestRecord(request, text(json.get("created")), json.get("checks") instanceof Number checks ? checks.intValue() : -1,
+                    plan, json.get("sourceHash") instanceof String hash ? hash : null);
+        });
     }
 
     public void writeTestRecord(String siteId, String name, TestRecord test) {
@@ -138,6 +156,8 @@ public final class Workspace {
         json.put("request", test.request());
         json.put("created", test.created());
         json.put("checks", test.checks());
+        if (test.plan() != null) json.put("plan", PlanJson.of(test.plan()));
+        if (test.sourceHash() != null) json.put("sourceHash", test.sourceHash());
         write(recordFile(siteId, TESTS, name), Json.write(json));
     }
 

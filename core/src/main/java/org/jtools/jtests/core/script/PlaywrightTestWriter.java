@@ -27,6 +27,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.PlanStep;
 import org.jtools.jtests.core.step.Target;
 
 /**
@@ -65,10 +66,14 @@ public final class PlaywrightTestWriter {
             body.add(statement(test.start()));
         }
         for (int i = 0; i < test.steps().size(); i++) {
-            GuideStep step = test.steps().get(i);
+            PlanStep step = test.steps().get(i);
             body.add("");
-            body.add("// " + (test.firstStepNumber() + i) + ". " + comment(step.caption()));
-            body.add(statement(step));
+            body.add("// " + (test.firstStepNumber() + i) + ". " + comment(step.action().caption()));
+            body.add(statement(step.action()));
+            if (step.expected() != null) {
+                body.add("// expected: " + comment(step.expected().caption()));
+                body.add(statement(step.expected()));
+            }
         }
         StringBuilder source = new StringBuilder();
         source.append("// A test written by JTests").append(test.request().isBlank() ? "" : ": " + comment(test.request())).append('\n');

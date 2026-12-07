@@ -43,6 +43,7 @@ import org.jtools.jtests.core.script.PlaywrightTestWriter;
 import org.jtools.jtests.core.step.GuideStep;
 import org.jtools.jtests.core.step.InvalidStepException;
 import org.jtools.jtests.core.step.NextStep;
+import org.jtools.jtests.core.step.PlanStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.StepParser;
 
@@ -79,7 +80,7 @@ public final class GuideSession {
      * checks it has, its source. Never the credentials.
      */
     public record State(String siteId, Connection connection, String url, String message, String request, TestLogin login,
-                        List<GuideStep> steps, int firstStepNumber, GuideStep proposal, String finished, String testName,
+                        List<PlanStep> steps, int firstStepNumber, GuideStep proposal, String finished, String testName,
                         int checks, String testSource) {}
 
     /**
@@ -208,7 +209,7 @@ public final class GuideSession {
                 clearHighlightQuietly();
                 for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
                     GuidedBrowser.PageSnapshot page = scrubbed(browser.snapshot());
-                    String answer = model.answer(StepPrompt.next(guide.request(), guide.steps(), page, refusal, model.maxPageChars()));
+                    String answer = model.answer(StepPrompt.next(guide.request(), PlanStep.statements(guide.steps()), page, refusal, model.maxPageChars()));
                     try {
                         NextStep next = StepParser.parse(answer, site.origin());
                         if (next instanceof NextStep.Finished(String summary)) {
@@ -278,7 +279,7 @@ public final class GuideSession {
         synchronized (lock) {
             GuidedBrowser browser = site.loggedInBrowser();
             if (!guide.hasSteps()) throw new JTestsException("No step to replay yet.");
-            List<GuideStep> steps = guide.steps();
+            List<PlanStep> steps = guide.steps();
             try {
                 clearHighlightQuietly();
                 GuidedBrowser.Login login = site.reopen();
@@ -286,10 +287,10 @@ public final class GuideSession {
                 GuideStep start = startStep();
                 if (start != null) browser.perform(start);
                 for (int i = 0; i < steps.size(); i++) {
-                    browser.highlight(steps.get(i), stepNumber(i));
+                    browser.highlight(steps.get(i).action(), stepNumber(i));
                     sleep(pause);
                     browser.clearHighlight();
-                    browser.perform(steps.get(i));
+                    for (GuideStep statement : steps.get(i).statements()) browser.perform(statement);
                 }
             } catch (BrowserException failure) {
                 throw site.failure(failure);
@@ -375,7 +376,7 @@ public final class GuideSession {
 
     /** The guide as it stands, as a test of that class name. */
     private GuidedTest guidedTest(String className) {
-        return new GuidedTest(className, guide.request(), site.url(), site.loginSteps(), site.loggedInByHand(), startStep(),
+        return new GuidedTest(className, guide.request(), site.url(), site.origin(), site.loginSteps(), site.loggedInByHand(), startStep(),
                 guide.steps());
     }
 

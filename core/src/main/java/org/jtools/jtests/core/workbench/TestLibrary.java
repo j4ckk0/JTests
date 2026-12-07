@@ -20,8 +20,12 @@ package org.jtools.jtests.core.workbench;
  * #L%
  */
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 import java.util.logging.Logger;
@@ -88,9 +92,10 @@ public final class TestLibrary {
             String refusal = JavaNames.refusal(name);
             if (refusal != null) throw new JTestsException(refusal);
             if (workspace.hasClass(siteId, name)) throw new JTestsException("A test or suite of this site is named " + name + ": choose another name.");
-            workspace.writeSource(siteId, name, PlaywrightTestWriter.write(test));
+            String source = PlaywrightTestWriter.write(test);
+            workspace.writeSource(siteId, name, source);
             compileOrRestore(siteId, name, null);
-            workspace.writeTestRecord(siteId, name, new TestRecord(test.request(), Instant.now().toString(), test.checks()));
+            workspace.writeTestRecord(siteId, name, new TestRecord(test.request(), Instant.now().toString(), test.checks(), test, hash(source)));
             LOG.info(() -> "test saved: " + siteId + "/" + name);
             return tests(siteId).stream().filter(saved -> saved.name().equals(name)).findFirst().orElseThrow();
         }
@@ -162,6 +167,15 @@ public final class TestLibrary {
             throw new JTestsException(name + " does not compile:\n" + failed.getMessage());
         } finally {
             Workspace.deleteTree(check);
+        }
+    }
+
+    /** The source's fingerprint: a test file that no longer has it was edited by hand since it was written. */
+    static String hash(String source) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(source.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
         }
     }
 

@@ -51,6 +51,16 @@ public final class WebAddress {
         return URI.create(url.getScheme() + "://" + url.getRawAuthority());
     }
 
+    /** Whether two addresses are of the same site: the same host, a {@code www.} aside — as a site redirected to its www. is. */
+    public static boolean sameSite(URI one, URI other) {
+        if (one == null || other == null || one.getHost() == null || other.getHost() == null) return false;
+        return withoutWww(one.getHost()).equalsIgnoreCase(withoutWww(other.getHost()));
+    }
+
+    private static String withoutWww(String host) {
+        return host.regionMatches(true, 0, "www.", 0, 4) ? host.substring(4) : host;
+    }
+
     /** Whether a URL is absolute and on that origin. */
     public static boolean isOn(URI url, URI origin) {
         return url.getScheme() != null && url.getRawAuthority() != null && originOf(url).equals(origin);

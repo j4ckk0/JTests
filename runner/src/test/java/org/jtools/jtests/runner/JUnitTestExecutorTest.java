@@ -72,7 +72,7 @@ class JUnitTestExecutorTest {
     }
 
     private static String orderTest(String className, String expected, FixtureApplication application) {
-        return PlaywrightTestWriter.write(new GuidedTest(className, "Order " + expected, application.url("/home"),
+        return PlaywrightTestWriter.write(GuidedTest.ofActions(className, "Order " + expected, application.url("/home"),
                 LOGIN, false, new GuideStep(StepAction.NAVIGATE, null, application.url("/orders").toString(), "Go to the orders"), List.of(
                 new GuideStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Product"), "Tea", "Name the product"),
                 new GuideStep(StepAction.CLICK, Target.role("button", "Save"), null, "Save"),

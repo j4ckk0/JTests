@@ -51,7 +51,7 @@ import org.junit.jupiter.api.io.TempDir;
 class WorkbenchTest {
 
     private static GuidedTest orderTea(String className, FixtureApplication application, String expected) {
-        return new GuidedTest(className, "Order tea", application.url("/home"), List.of(
+        return GuidedTest.ofActions(className, "Order tea", application.url("/home"), List.of(
                 new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#username"), GuideStep.USERNAME, ""),
                 new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#password"), GuideStep.PASSWORD, ""),
                 new GuideStep(StepAction.CLICK, Target.of(Target.Kind.CSS, "form button"), null, "")), false, null, List.of(

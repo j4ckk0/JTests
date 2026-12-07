@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.PlanStep;
 
 /**
  * One guide of the chat: what the user asked, the page it started from, the steps done, the step on offer, and why the
@@ -35,7 +36,7 @@ final class Guide {
     private String request = "";
     /** The page the guide started from: the test and the replay go there once logged in. */
     private URI startUrl;
-    private final List<GuideStep> steps = new ArrayList<>();
+    private final List<PlanStep> steps = new ArrayList<>();
     private GuideStep proposal;
     private String finished;
     private String feedback = "";
@@ -72,7 +73,7 @@ final class Guide {
 
     /** The step on offer, done: it joins the guide. */
     void accept() {
-        steps.add(proposal);
+        steps.add(PlanStep.of(proposal));
         proposal = null;
     }
 
@@ -89,7 +90,7 @@ final class Guide {
 
     URI startUrl() { return startUrl; }
 
-    List<GuideStep> steps() { return List.copyOf(steps); }
+    List<PlanStep> steps() { return List.copyOf(steps); }
 
     boolean hasSteps() { return !steps.isEmpty(); }
 

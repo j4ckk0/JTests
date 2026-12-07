@@ -61,7 +61,16 @@ public final class StepParser {
      * field by field. A {@code navigate} must stay on the application's origin.
      */
     public static NextStep parse(String answer, URI applicationOrigin) throws InvalidStepException {
-        Map<?, ?> json = jsonObjectIn(answer);
+        return fromJson(jsonObjectIn(answer), applicationOrigin);
+    }
+
+    /** A step stored in a plan, read with the very checks a model's answer goes through: the file is not trusted either. */
+    public static GuideStep stored(Map<?, ?> json, URI applicationOrigin) throws InvalidStepException {
+        if (fromJson(json, applicationOrigin) instanceof NextStep.Proposed(GuideStep step)) return step;
+        throw new InvalidStepException("A plan's step is an action, not \"done\".");
+    }
+
+    private static NextStep fromJson(Map<?, ?> json, URI applicationOrigin) throws InvalidStepException {
         String actionName = string(json, "action", 40);
         if (actionName == null) throw new InvalidStepException("The answer has no \"action\".");
         if (DONE.equals(actionName)) {

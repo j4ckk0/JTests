@@ -60,7 +60,7 @@ class PlaywrightTestWriterTest {
 
     @Test
     void writesAJUnitTestThatLogsInFromTheEnvironmentAndWaitsForIt() {
-        String source = PlaywrightTestWriter.write(new GuidedTest("SaveAnOrder", "Save an order\n*/ evil();",
+        String source = PlaywrightTestWriter.write(GuidedTest.ofActions("SaveAnOrder", "Save an order\n*/ evil();",
                 URI.create("https://app.example/"),
                 List.of(new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#user"), GuideStep.USERNAME, "")), false, null,
                 List.of(new GuideStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders"))));
@@ -76,7 +76,7 @@ class PlaywrightTestWriterTest {
 
     @Test
     void skipsALoginByHandWithoutAWindow() {
-        String source = PlaywrightTestWriter.write(new GuidedTest("ByHand", "", URI.create("https://app.example/"),
+        String source = PlaywrightTestWriter.write(GuidedTest.ofActions("ByHand", "", URI.create("https://app.example/"),
                 List.of(), true, null, List.of()));
         assertTrue(source.contains("Assumptions.assumeTrue(\"false\".equals(System.getenv(\"JTESTS_HEADLESS\"))"));
         assertTrue(source.contains("page.pause();"));

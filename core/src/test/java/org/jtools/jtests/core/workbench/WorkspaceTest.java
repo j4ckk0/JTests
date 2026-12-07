@@ -21,8 +21,10 @@ package org.jtools.jtests.core.workbench;
  */
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -30,6 +32,11 @@ import java.util.Optional;
 
 import org.jtools.jtests.core.port.TestExecutor.TestOutcome;
 import org.jtools.jtests.core.port.TestExecutor.TestResult;
+import org.jtools.jtests.core.script.GuidedTest;
+import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.PlanStep;
+import org.jtools.jtests.core.step.StepAction;
+import org.jtools.jtests.core.step.Target;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -60,6 +67,7 @@ class WorkspaceTest {
 
         assertEquals(Optional.of(new TestRecord("Order tea", "2026-12-06T10:00:00Z", 1)), workspace.testRecord("shop", "OrderTea"));
         assertEquals(Optional.empty(), workspace.testRecord("shop", "ByHand"), "a test written by hand has no record");
+        assertNull(workspace.testRecord("shop", "OrderTea").orElseThrow().plan(), "a record of JTests 1.0.0: no plan, not by hand");
         assertEquals(new TestSuite("Orders", "Every order", List.of("OrderTea", "OrderCoffee")), workspace.suite("shop", "Orders"));
         assertEquals(List.of("Orders"), workspace.suiteNames("shop"));
 
@@ -71,6 +79,28 @@ class WorkspaceTest {
         assertEquals(new TestResult("OrderCoffee", "Order coffee", TestOutcome.FAILED, 901, "expected Coffee", "at OrderCoffee"),
                 run.resultOf("OrderCoffee").orElseThrow());
         assertEquals(List.of("a line"), run.output());
+    }
+
+    @Test
+    void keepsATestsPlanAndReadsItBackChecked(@TempDir Path folder) throws Exception {
+        Workspace workspace = new Workspace(folder);
+        GuideStep fill = new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#user"), GuideStep.USERNAME, "Type your username.");
+        GuideStep add = new GuideStep(StepAction.CLICK, Target.role("button", "Add to cart"), null, "Add the backpack");
+        GuideStep badge = new GuideStep(StepAction.EXPECT_TEXT, Target.of(Target.Kind.CSS, ".cart-badge"), "1", "The cart shows 1");
+        GuideStep start = new GuideStep(StepAction.NAVIGATE, null, "https://www.shop.example/inventory", "Go where the guide started.");
+        GuidedTest plan = new GuidedTest("AddTheBackpack", "Add the backpack", URI.create("https://shop.example/"),
+                URI.create("https://www.shop.example"), List.of(fill), false, start, List.of(new PlanStep(add, badge)));
+        workspace.writeTestRecord("shop", "AddTheBackpack", new TestRecord("Add the backpack", "2026-12-07T10:00:00Z", 1, plan, "abc"));
+        TestRecord read = workspace.testRecord("shop", "AddTheBackpack").orElseThrow();
+        assertEquals(plan, read.plan(), "the plan, its www. origin kept: the same site");
+        assertEquals("abc", read.sourceHash());
+
+        // a plan changed on disk to leave the site is not one a guide could have made: it is left out
+        Path file = folder.resolve("sites/shop/tests/AddTheBackpack.json");
+        Files.writeString(file, Files.readString(file).replace("https://www.shop.example/inventory", "https://elsewhere.example/"));
+        TestRecord tampered = workspace.testRecord("shop", "AddTheBackpack").orElseThrow();
+        assertNull(tampered.plan());
+        assertEquals("Add the backpack", tampered.request(), "the record stays");
     }
 
     @Test

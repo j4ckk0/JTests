@@ -23,15 +23,30 @@ package org.jtools.jtests.core.script;
 import java.net.URI;
 import java.util.List;
 
+import org.jtools.jtests.core.WebAddress;
 import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.PlanStep;
 
 /**
- * A test the chat made, as it goes from the guide to the test library: its class name ({@link JavaNames}), what it
- * does (the user's request), where it starts, how it logged in (its login steps, or by hand), the page it then went
- * to, and its steps. {@link PlaywrightTestWriter} writes it as a JUnit test.
+ * A test the chat made — its plan —, as it goes from the guide to the test library: its class name ({@link JavaNames}),
+ * what it does (the user's request), where it starts, how it logged in (its login steps, or by hand: step 1), the page
+ * it then went to, and its steps, each with its expected result. {@link PlaywrightTestWriter} writes it as a JUnit test.
  */
-public record GuidedTest(String className, String request, URI url, List<GuideStep> loginSteps, boolean loggedInByHand,
-                         GuideStep start, List<GuideStep> steps) {
+public record GuidedTest(String className, String request, URI url, URI origin, List<GuideStep> loginSteps,
+                         boolean loggedInByHand, GuideStep start, List<PlanStep> steps) {
+
+    /** {@code origin}: the site's as it answered, once redirected — every navigate stays on it; null, the address's own. */
+    public GuidedTest {
+        if (origin == null && url != null) origin = WebAddress.originOf(url);
+        loginSteps = List.copyOf(loginSteps);
+        steps = List.copyOf(steps);
+    }
+
+    /** A test whose steps have no expected result: each action stands alone. */
+    public static GuidedTest ofActions(String className, String request, URI url, List<GuideStep> loginSteps, boolean loggedInByHand,
+                                       GuideStep start, List<GuideStep> actions) {
+        return new GuidedTest(className, request, url, null, loginSteps, loggedInByHand, start, actions.stream().map(PlanStep::of).toList());
+    }
 
     /** Whether the test logs in first: its login steps, or a login by hand. */
     public boolean hasLogin() { return !loginSteps.isEmpty() || loggedInByHand; }
@@ -41,6 +56,6 @@ public record GuidedTest(String className, String request, URI url, List<GuideSt
 
     /** How many of its steps check the page rather than act on it. */
     public int checks() {
-        return (int) steps.stream().filter(step -> step.action().isCheck()).count();
+        return steps.stream().mapToInt(PlanStep::checks).sum();
     }
 }

@@ -36,6 +36,7 @@ import org.jtools.jtests.core.guide.GuideSession;
 import org.jtools.jtests.core.port.GuidedBrowser;
 import org.jtools.jtests.core.prompt.PagePrompt;
 import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.PlanStep;
 
 /**
  * The chat's endpoints: a site opened in the guided browser with its login, the guide step by step, the page read
@@ -91,7 +92,7 @@ final class GuideApi {
         out.put("login", login(state.login()));
         List<Map<String, Object>> steps = new ArrayList<>();
         int first = state.firstStepNumber();
-        for (int i = 0; i < state.steps().size(); i++) steps.add(step(state.steps().get(i), first + i));
+        for (int i = 0; i < state.steps().size(); i++) steps.add(planStep(state.steps().get(i), first + i));
         out.put("steps", steps);
         out.put("proposal", state.proposal() == null ? null : step(state.proposal(), first + state.steps().size()));
         out.put("finished", state.finished());
@@ -108,6 +109,13 @@ final class GuideApi {
         out.put("steps", login.steps().stream().map(step -> step(step, 1)).toList());
         out.put("byHand", login.byHand());
         out.put("added", login.addedForThisGuide());
+        return out;
+    }
+
+    /** A step of the plan: its action, as {@link #step}, and its expected result, or null. */
+    static Map<String, Object> planStep(PlanStep step, int number) {
+        Map<String, Object> out = step(step.action(), number);
+        out.put("expected", step.expected() == null ? null : step(step.expected(), number));
         return out;
     }
 
