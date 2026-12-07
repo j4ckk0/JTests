@@ -65,7 +65,7 @@ final class GuideApi {
                 .post(CONNECT, ex -> state(application.connect(text(ex.jsonObject(), "site"))))
                 .post(CONFIRM_LOGIN, ex -> state(guide.confirmLoggedIn()))
                 .post(DISCONNECT, ex -> state(guide.disconnect()))
-                .post(GUIDE, ex -> state(guide.startGuide(text(ex.jsonObject(), "request"))))
+                .post(GUIDE, ex -> state(application.startGuide(text(ex.jsonObject(), "request"))))
                 .post(NEXT, ex -> state(guide.proposeNext()))
                 .post(PERFORM, ex -> state(guide.performProposal()))
                 .post(REJECT, ex -> state(guide.rejectProposal(text(ex.jsonObject(), "reason"))))

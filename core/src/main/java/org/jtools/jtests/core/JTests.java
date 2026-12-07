@@ -107,6 +107,12 @@ public final class JTests {
         return guide.connect(site.id(), site.url(), workbench.sites().login(siteId));
     }
 
+    /** Starts the chat's guide for that request, with the login given for its site this session, if the page asks for one. */
+    public GuideSession.State startGuide(String request) {
+        String siteId = guide.state().siteId();
+        return guide.startGuide(request, siteId.isEmpty() ? Credentials.none() : workbench.sites().login(siteId));
+    }
+
     /** Saves the chat's guide as a test of its site, under that class name. */
     public SavedTest saveGuide(String className) {
         GuideSession.GuideToSave guide = this.guide.guideToSave(className);

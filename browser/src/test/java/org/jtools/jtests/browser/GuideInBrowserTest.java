@@ -96,7 +96,7 @@ class GuideInBrowserTest {
         assertEquals(GuideSession.Connection.LOGGED_IN, connected.connection(), connected.message());
         assertTrue(connected.testSource().isEmpty(), "no test before a guide starts");
 
-        jtests.startGuide("Order some tea");
+        jtests.startGuide("Order some tea", Credentials.none());
         model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"role\",\"role\":\"link\",\"name\":\"Order\"},\"caption\":\"Open the orders\"}");
         model.answers.add("Here it is: ```json\n{\"action\":\"click\",\"target\":{\"by\":\"role\",\"role\":\"link\",\"name\":\"Orders\"},\"caption\":\"Open the orders\"}\n```");
         GuideSession.State first = jtests.proposeNext();
@@ -133,7 +133,7 @@ class GuideInBrowserTest {
     @Test
     void replaysTheGuide() throws Exception {
         jtests.connect("fixture", application.url("/home").toString(), new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD));
-        jtests.startGuide("Open the orders");
+        jtests.startGuide("Open the orders", Credentials.none());
         model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"Open the orders\"}");
         jtests.proposeNext();
         jtests.performProposal();
@@ -144,12 +144,12 @@ class GuideInBrowserTest {
     @Test
     void replaysASecondGuideFromWhereItStarted() throws Exception {
         jtests.connect("fixture", application.url("/home").toString(), new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD));
-        jtests.startGuide("Open the orders");
+        jtests.startGuide("Open the orders", Credentials.none());
         model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"Open the orders\"}");
         jtests.proposeNext();
         jtests.performProposal();
 
-        jtests.startGuide("Order tea");
+        jtests.startGuide("Order tea", Credentials.none());
         model.answers.add("{\"action\":\"fill\",\"target\":{\"by\":\"label\",\"text\":\"Product\"},\"value\":\"Tea\",\"caption\":\"Name it\"}");
         jtests.proposeNext();
         jtests.performProposal();
@@ -167,7 +167,7 @@ class GuideInBrowserTest {
     @Test
     void findsAnElementNamedAfterTheUser() {
         jtests.connect("fixture", application.url("/home").toString(), new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD));
-        jtests.startGuide("See my profile");
+        jtests.startGuide("See my profile", Credentials.none());
         model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"role\",\"role\":\"link\",\"name\":\"Profile of {{username}}\"},\"caption\":\"Open your profile\"}");
         GuideSession.State proposed = jtests.proposeNext();
         assertNotNull(proposed.proposal(), "the link is found by the name the page shows, the user's");
@@ -177,11 +177,26 @@ class GuideInBrowserTest {
     }
 
     @Test
+    void logsInAtTheGuidesStartWhenTheSiteWasOpenedWithoutItsLogin() {
+        GuideSession.State opened = jtests.connect("fixture", application.url("/home").toString(), Credentials.none());
+        assertEquals(GuideSession.Connection.LOGGED_IN, opened.connection(), "opened as it is: " + opened.message());
+        assertThrows(JTestsException.class, () -> jtests.startGuide("Open the orders", Credentials.none()), "the page asks for a login");
+
+        GuideSession.State started = jtests.startGuide("Open the orders", new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD));
+        assertEquals("Logged in: the login opens the test.", started.message());
+        model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"Open the orders\"}");
+        jtests.proposeNext();
+        String test = jtests.performProposal().testSource();
+        assertTrue(test.contains("System.getenv(\"JTESTS_USERNAME\")") && test.contains("System.getenv(\"JTESTS_PASSWORD\")"), test);
+        assertFalse(test.contains(FixtureApplication.PASSWORD));
+    }
+
+    @Test
     void leavesAWrongLoginToTheUser() {
         GuideSession.State state = jtests.connect("fixture", application.url("/home").toString(), new Credentials(FixtureApplication.USERNAME, "wrong"));
         assertEquals(GuideSession.Connection.LOGIN_BY_HAND, state.connection());
         assertTrue(state.message().contains("check the credentials"), state.message());
-        assertThrows(JTestsException.class, () -> jtests.startGuide("anything"));
+        assertThrows(JTestsException.class, () -> jtests.startGuide("anything", Credentials.none()));
     }
 
     @Test
@@ -199,7 +214,7 @@ class GuideInBrowserTest {
     @Test
     void readsTheDomWithTheValuesTypedButNoPassword() {
         jtests.connect("fixture", application.url("/home").toString(), new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD));
-        jtests.startGuide("Name a product");
+        jtests.startGuide("Name a product", Credentials.none());
         model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"Open the orders\"}");
         jtests.proposeNext();
         jtests.performProposal();

@@ -35,6 +35,7 @@ import java.util.Map;
 import org.jtools.jtests.browser.FixtureApplication;
 import org.jtools.jtests.browser.PlaywrightBrowser;
 import org.jtools.jtests.browser.PlaywrightInstallation;
+import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.guide.GuideSession;
@@ -105,7 +106,7 @@ class ChatToRunTest {
                 assertEquals(GuideSession.Connection.LOGGED_IN, jtests.connect(site.id()).connection());
 
                 GuideSession guide = jtests.guide();
-                guide.startGuide("Order tea");
+                guide.startGuide("Order tea", Credentials.none());
                 model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"Open the orders\"}");
                 guide.proposeNext();
                 guide.performProposal();

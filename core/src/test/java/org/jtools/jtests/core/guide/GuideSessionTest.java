@@ -38,6 +38,7 @@ import org.jtools.jtests.core.port.GuidedBrowser;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.ModelRequest;
 import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 import org.junit.jupiter.api.Test;
 
@@ -48,12 +49,24 @@ class GuideSessionTest {
     static class FakeBrowser implements GuidedBrowser {
         final AtomicInteger clears = new AtomicInteger(), highlights = new AtomicInteger();
         volatile boolean closed;
+        /** Whether the page shows a login form, until a login is done. */
+        volatile boolean loginForm;
 
         @Override
         public Login open(URI url, Credentials credentials) { return new Login(true, List.of(), "Logged in."); }
 
         @Override
         public PageSnapshot snapshot() { return new PageSnapshot("https://app.example/home", "Home", "- link \"Orders\""); }
+
+        @Override
+        public boolean asksForLogin() { return loginForm; }
+
+        @Override
+        public Login logIn(Credentials credentials) {
+            loginForm = false;
+            return new Login(true, List.of(new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#user"), GuideStep.USERNAME, "Type your username."),
+                    new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#password"), GuideStep.PASSWORD, "Type your password.")), "Logged in.");
+        }
 
         @Override
         public PageDom dom() { return new PageDom("https://app.example/home", List.of()); }
@@ -98,11 +111,30 @@ class GuideSessionTest {
     }
 
     @Test
+    void logsInFirstWhenThePageAsksForItAndOpensTheTestWithTheLogin() {
+        FakeBrowser browser = new FakeBrowser();
+        GuideSession guide = new GuideSession(() -> browser, () -> answering(CLICK_ORDERS));
+        guide.connect("shop", "https://app.example/home", Credentials.none());   // opened before its login was given
+        browser.loginForm = true;
+
+        JTestsException noLogin = assertThrows(JTestsException.class, () -> guide.startGuide("Open the orders", Credentials.none()));
+        assertTrue(noLogin.getMessage().contains("asks for a login"), noLogin.getMessage());
+
+        guide.startGuide("Open the orders", new Credentials("alice", "pw-1"));
+        guide.proposeNext();
+        GuideSession.State done = guide.performProposal();
+        assertEquals("Logged in: the login opens the test.", done.message());
+        String test = done.testSource();
+        assertTrue(test.indexOf("System.getenv(\"JTESTS_PASSWORD\")") < test.indexOf("// 1. Open"), "the login comes first: " + test);
+        assertFalse(test.contains("pw-1") || test.contains("alice"), "never the login itself");
+    }
+
+    @Test
     void clearsTheChatForANewTestAndKeepsTheBrowser() {
         FakeBrowser browser = new FakeBrowser();
         GuideSession guide = new GuideSession(() -> browser, () -> answering(CLICK_ORDERS));
         guide.connect("shop", "https://app.example/home", Credentials.none());
-        guide.startGuide("Open the orders");
+        guide.startGuide("Open the orders", Credentials.none());
         guide.proposeNext();
         guide.performProposal();
         guide.proposeNext();
@@ -116,7 +148,7 @@ class GuideSessionTest {
         assertTrue(browser.clears.get() > clears, "the step on offer is no longer highlighted");
         assertEquals(GuideSession.Connection.LOGGED_IN, reset.connection(), "the browser stays, logged in");
         assertFalse(browser.closed);
-        guide.startGuide("Open the help");
+        guide.startGuide("Open the help", Credentials.none());
         assertEquals("Open the help", guide.state().request());
     }
 
@@ -125,7 +157,7 @@ class GuideSessionTest {
         FakeBrowser browser = new FakeBrowser();
         GuideSession guide = new GuideSession(() -> browser, () -> answering(CLICK_ORDERS));
         guide.connect("shop", "https://app.example/home", Credentials.none());
-        guide.startGuide("Open the orders");
+        guide.startGuide("Open the orders", Credentials.none());
         guide.proposeNext();
         int clears = browser.clears.get();
         guide.readDom();
@@ -153,7 +185,7 @@ class GuideSessionTest {
         };
         GuideSession guide = new GuideSession(() -> browser, () -> slow);
         guide.connect("shop", "https://app.example/home", Credentials.none());
-        guide.startGuide("Open the orders");
+        guide.startGuide("Open the orders", Credentials.none());
         Thread thinking = Thread.ofVirtual().start(() -> {
             try {
                 guide.proposeNext();

@@ -142,14 +142,21 @@ public final class GuideSession {
         }
     }
 
-    /** Starts a guide for what the user asks, from the page the browser shows now. */
-    public State startGuide(String asked) {
+    /**
+     * Starts a guide for what the user asks, from the page the browser shows now. A page that asks for a login the
+     * test does not have yet is logged in first, with {@code siteLogin} — the site's login given this session — and
+     * that login becomes the test's first steps; without one, the user is asked for it.
+     */
+    public State startGuide(String asked, Credentials siteLogin) {
         synchronized (lock) {
             GuidedBrowser browser = site.loggedInBrowser();
             if (asked == null || asked.isBlank()) throw new JTestsException("Say what you want to do in the application.");
             String request = asked.strip();
             try {
                 browser.clearHighlight();
+                // read first: it waits for the page to settle, a login form its scripts draw included
+                browser.snapshot();
+                if (site.testHasNoLogin() && browser.asksForLogin()) logInFirst(siteLogin);
             } catch (BrowserException failure) {
                 throw site.failure(failure);
             }
@@ -333,6 +340,21 @@ public final class GuideSession {
     /** The program's end: the browser closed at once, never waiting for a model's answer. */
     public void close() {
         site.closeNow();
+    }
+
+    /** The login the page asks for, done now and put at the test's start; refused, with what to do, when there is none. */
+    private void logInFirst(Credentials siteLogin) throws BrowserException {
+        if (siteLogin.isEmpty()) {
+            throw new JTestsException("This page asks for a login: give the site's login in the bar above, then send your request "
+                    + "again. JTests logs in, and the login becomes the test's first steps.");
+        }
+        message = site.logInHere(siteLogin);
+        if (site.connection() == Connection.LOGIN_BY_HAND) {
+            publish();
+            throw new JTestsException(message);
+        }
+        message = "Logged in: the login opens the test.";
+        LOG.info(() -> "logged in at the guide's start: " + site.origin());
     }
 
     /** The guide as it stands, as a test of that class name. */

@@ -65,6 +65,12 @@ public interface GuidedBrowser extends AutoCloseable {
 
     PageSnapshot snapshot() throws BrowserException;
 
+    /** Whether the page shows a login form now: a password field in view. */
+    boolean asksForLogin() throws BrowserException;
+
+    /** Logs in on the page as it is now, the steps it took recorded: a login the chat meets after the site was opened. */
+    Login logIn(Credentials credentials) throws BrowserException;
+
     PageDom dom() throws BrowserException;
 
     /** The page as the user sees it, a PNG of the viewport. */

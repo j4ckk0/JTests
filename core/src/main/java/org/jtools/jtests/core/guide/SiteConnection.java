@@ -76,6 +76,25 @@ final class SiteConnection {
         loggedInByHand = true;
     }
 
+    /** Whether the test has no login yet: none recorded when the site was opened, none done by hand. */
+    boolean testHasNoLogin() { return loginSteps.isEmpty() && !loggedInByHand; }
+
+    /**
+     * Logs in on the page as it is now, with the site's login given since it was opened: the steps become the test's
+     * login, the origin the page's once logged in. A login that does not go through is left to the user, by hand.
+     */
+    String logInHere(Credentials login) throws BrowserException {
+        GuidedBrowser.Login done = browser().logIn(login);
+        credentials = login;
+        if (!done.loggedIn()) {
+            connection = Connection.LOGIN_BY_HAND;
+            return done.message();
+        }
+        loginSteps = done.steps();
+        origin = WebAddress.originOf(URI.create(browser().snapshot().url()));
+        return done.message();
+    }
+
     /** Opens the site again and logs in as the connection did: a replay's start. */
     GuidedBrowser.Login reopen() throws BrowserException {
         return browser().open(url, credentials);

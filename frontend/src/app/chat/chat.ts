@@ -54,9 +54,13 @@ export class Chat {
 
   constructor() {
     this.call.send('Loading…', this.api.guideState(), (state) => this.show(state));
-    // a refusal stops the steps done without asking: the user reads it first
+    // a refusal stops the steps done without asking, the user reads it first; and the state is read again, which a
+    // refused call may have changed (a login the page asked for, left to the user)
     effect(() => {
-      if (this.call.error()) this.auto.set(false);
+      if (this.call.error()) {
+        this.auto.set(false);
+        this.api.guideState().subscribe((state) => this.show(state));
+      }
     });
     // the name offered follows the request: offered once for each new request, then the user's to change
     let offered = '';

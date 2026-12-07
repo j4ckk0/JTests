@@ -40,6 +40,7 @@ import com.microsoft.playwright.options.AriaRole;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.port.GuidedBrowser;
+import org.jtools.jtests.core.script.PlaywrightTestWriter;
 import org.jtools.jtests.core.step.GuideStep;
 import org.jtools.jtests.core.step.Target;
 
@@ -134,6 +135,19 @@ public final class PlaywrightBrowser implements GuidedBrowser {
         return onOwner(() -> {
             String tree = settledAriaTree();
             return new PageSnapshot(page.url(), page.title(), tree);
+        });
+    }
+
+    @Override
+    public boolean asksForLogin() throws BrowserException {
+        return onOwner(() -> page.locator(PlaywrightTestWriter.PASSWORD_FIELD).count() > 0);
+    }
+
+    @Override
+    public Login logIn(Credentials credentials) throws BrowserException {
+        return onOwner(() -> {
+            this.credentials = credentials;
+            return LoginFormFiller.logIn(page, credentials);
         });
     }
 

@@ -5,6 +5,8 @@ section as the notes.
 
 ## Unreleased
 
+- A site opened before its login was given: when the chat's page asks for a login, JTests logs in with the
+  login given since, and the login becomes the test's first steps; without one, it says to give it.
 - *New chat* clears the conversation for a new test, the browser kept open and logged in.
 - The language model's page lists the models the provider serves (Ollama's and an OpenAI-compatible server's
   `/v1/models`, Claude's Models API), to choose with a click, and says when the model saved is not among them.
