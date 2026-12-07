@@ -223,6 +223,23 @@ class GuideSessionTest {
     }
 
     @Test
+    void waitsForALoginByHandBeforeTheDemoGoesOn() {
+        FakeBrowser browser = new FakeBrowser();
+        GuideSession guide = new GuideSession(() -> browser, () -> answering(CLICK_ORDERS));
+        GuideStep open = new GuideStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders");
+        GuidedTest plan = new GuidedTest("OpenOrders", "Open the orders", URI.create("https://app.example/home"), null, List.of(), true, null,
+                List.of(PlanStep.of(open)));
+        GuideSession.State started = guide.startDemo("shop", plan, Credentials.none());
+        assertEquals(GuideSession.Connection.LOGIN_BY_HAND, started.connection(), "its login is the user's, in the window");
+        assertThrows(JTestsException.class, guide::demoNext, "not before the login");
+        guide.confirmLoggedIn();
+        assertEquals(2, guide.demoNext().demo().currentNumber(), "logged in: step 2 shown");
+        assertTrue(browser.performed.isEmpty(), "nothing done yet");
+        assertTrue(guide.demoNext().demo().over());
+        assertEquals(List.of(open), browser.performed);
+    }
+
+    @Test
     void clearsTheChatForANewTestAndKeepsTheBrowser() {
         FakeBrowser browser = new FakeBrowser();
         GuideSession guide = new GuideSession(() -> browser, () -> answering(CLICK_ORDERS));

@@ -1,11 +1,23 @@
 # JTests
 
-**Write Playwright tests by chatting.** Tell JTests which web site to test and give it your login for the session.
-Then say what a test should do — *“create an order for three boxes of tea and check it is saved”*. JTests opens the
-site in a browser it drives and logs in. A language model then proposes the steps one at a time, each highlighted in
-the window, and you say **Do it** (or **Not this one**). The guide ends with checks, and you **save it as a JUnit 5
-test** for Playwright for Java. JTests lists your tests with their last result, runs them, shows their Java source,
-groups them into suites, and follows each run live.
+**A workbench that writes, demonstrates and runs browser tests for web sites from plain-language descriptions.** A
+language model guides a real browser, step by step, and JTests checks every step it proposes. The tests it writes are
+plain JUnit 5 and Playwright for Java code, portable enough to validate any environment, production included. Mind
+the tests that change data there.
+
+It works in three modes:
+
+- **Build**: say what a test should do (*“add the backpack to the cart and check the cart shows 1”*). JTests opens the
+  site in a browser it drives and logs in: the login is step 1. The model proposes one step at a time, highlighted in
+  the window, and you say **Do it** or **Not this one**. After each step, the model proposes its **expected result**,
+  which JTests checks on the page. You save the plan as a test, and edit it later: reorder, explain, delete.
+- **Demo**: shows a saved test in the browser, **one step per Next**, each step highlighted with its explanation and
+  its expected result checked. It is a way to show a person how to do it.
+- **Test**: runs the test as its JUnit class in a JVM of its own, as CI would, **one result per step**. A failure
+  leaves a screenshot of the page and a **bug report** in Markdown: passed or not, the failing step, what was
+  expected and what happened, the steps to reproduce, the stack trace, the site and the browser.
+
+JTests also lists your tests with their last result, groups them into suites, and follows each run live.
 
 ![The chat: a step proposed, highlighted in the browser it drives](doc/images/chat.png)
 
@@ -58,11 +70,14 @@ open what was downloaded until you clear its quarantine: `xattr -dr com.apple.qu
 2. In the bar above every view, click **No login** and give the site's login *for this session*.
 3. **Language model**: in a with-model version, the integrated one is already chosen. Otherwise choose Ollama, a
    server, or Claude.
-4. **Chat ▸ Open the site**, then say what the test should do. For each step: *Do it*, or *Not this one* (with why —
-   the model is told). When the test ends with its checks, name it and **Save as test**.
-5. **Tests**: choose tests and **Run** them, with *watch the browser* to see them. **Runs** follows each run live:
-   each test as it ends, a failure's message and trace.
-6. **Suites**: pick tests, put them in order, and save the suite; run it like a test.
+4. **Chat ▸ Build ▸ Open the site**, then say what the test should do. For each step: *Do it*, or *Not this one*
+   (with why: the model is told). After each step, its expected result: *Check it*, or *Skip*. Name the test and
+   **Save as test**.
+5. **Chat ▸ Demo**: choose the test, then **Next** for each step. **Chat ▸ Test**: run it, then read its run and its
+   **bug report**.
+6. **Tests**: choose tests and **Run** them, with *watch the browser* to see them; a test's page edits its plan. **Runs**
+   follows each run live: each step as it ends, a failure's message, trace and screenshot, and the report.
+7. **Suites**: pick tests, put them in order, and save the suite; run it like a test.
 
 No application of your own to try it on? [doc/PRACTICE-SITES.md](doc/PRACTICE-SITES.md) lists sites made for
 practising test automation, and the small shop the project's tests drive, which a clone serves on your computer.
@@ -71,10 +86,10 @@ practising test automation, and the small shop the project's tests drive, which 
 
 | View | What you do there |
 |---|---|
-| **Chat** | Open the site and write a test step by step; *Do the steps without asking* runs them one after the other, and *Replay* plays them again. Switch the message to *ask about the page* (screenshot or DOM) to question the model about it; *Read it* shows the page's DOM. |
-| **Tests** | The site's tests, their checks, their last result. Choose some to *Run*, *Make a suite of them*, or *Delete*. A test's page shows its Java source, with Copy and Download. |
+| **Chat** | **Build**: open the site and write a test step by step, each step with its expected result; *Do the steps without asking* runs them one after the other, *Replay* plays them again, *New chat* starts over. Switch the message to *ask about the page* (screenshot or DOM) to question the model about it; *Read it* shows the page's DOM. **Demo**: a saved test shown one step per *Next*. **Test**: a saved test run, then its run and report. |
+| **Tests** | The site's tests, their checks, their last result. Choose some to *Run*, *Make a suite of them*, or *Delete*. A test's page edits its plan (reorder, explain, delete a step, drop an expected result) and shows its Java source, with Copy and Download. |
 | **Suites** | A suite: a name (a Java class), a title, tests picked and ordered. *Save*, *Run*, *Delete*; its JUnit class is shown. |
-| **Runs** | Each run, live: its tests as they end, a failure's message and trace, the output; *Stop* while under way. |
+| **Runs** | Each run, live: each step's result as it ends, a failure's message, trace and screenshot, the output, the bug report (Markdown); *Stop* while under way. |
 | **Sites** | Add a site, change or remove it, give or forget its login for the session. |
 | **Language model** | The integrated model (with-model versions: nothing to set); Ollama (its address and a model); a server (its address, model and key); or Claude (`claude-opus-5-5`, your API key). |
 

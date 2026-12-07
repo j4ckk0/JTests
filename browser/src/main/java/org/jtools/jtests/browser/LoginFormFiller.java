@@ -67,7 +67,7 @@ final class LoginFormFiller {
     private static final double FIELD_WAIT_MS = 8_000, LEAVE_WAIT_MS = 10_000;
     /** How long a login form drawn by the page's scripts after it loaded is waited for, before the page is taken as having none. */
     private static final double FORM_WAIT_MS = 5_000;
-    private static final long GONE_FOR_MS = 1_500;
+    private static final long GONE_FOR_MS = PlaywrightTestWriter.LOGIN_GONE_FOR_MS;
     private static final double POLL_MS = 250;
 
     private final Page page;

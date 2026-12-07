@@ -73,6 +73,16 @@ class StepParserTest {
     }
 
     @Test
+    void readsAnExpectTextWithoutItsTextAsTheElementShown() throws Exception {
+        NextStep.Proposed shown = (NextStep.Proposed) StepParser.parse(
+                "{\"action\":\"expect_text\",\"target\":{\"by\":\"label\",\"text\":\"Product\"},\"caption\":\"The form is shown\"}", ORIGIN);
+        assertEquals(new GuideStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.LABEL, "Product"), null, "The form is shown"), shown.step());
+        NextStep.Proposed empty = (NextStep.Proposed) StepParser.parse(
+                "{\"action\":\"expect_text\",\"target\":{\"by\":\"label\",\"text\":\"Product\"},\"value\":\"\",\"caption\":\"Shown\"}", ORIGIN);
+        assertEquals(StepAction.EXPECT_VISIBLE, empty.step().action(), "an empty text, as well");
+    }
+
+    @Test
     void readsANavigateWhoseUrlIsWrittenAsItsTarget() throws Exception {
         GuideStep step = ((NextStep.Proposed) parse(
                 "{\"action\":\"navigate\",\"target\":{\"by\":\"url\",\"value\":\"/orders\"},\"caption\":\"c\"}")).step();

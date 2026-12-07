@@ -21,6 +21,8 @@ package org.jtools.jtests.core.workbench;
  */
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -36,6 +38,7 @@ import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.port.TestExecutor;
 import org.jtools.jtests.core.script.GuidedTest;
 import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.PlanStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 import org.junit.jupiter.api.Test;
@@ -83,6 +86,33 @@ class WorkbenchRulesTest {
         Files.writeString(folder.resolve("sites/shop/java/ByHand.java"), "class ByHand {}");
         JTestsException byHand = assertThrows(JTestsException.class, () -> workbench.library().plan(site.id(), "ByHand"));
         assertTrue(byHand.getMessage().contains("written by hand"), byHand.getMessage());
+    }
+
+    @Test
+    void editsAPlanAndWritesItsTestAgain(@TempDir Path folder) {
+        Workbench workbench = new Workbench(new Workspace(folder), new FakeExecutor(), Map::of);
+        Site site = workbench.sites().save("", "Shop", "https://app.example/");
+        GuideStep open = new GuideStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders");
+        GuideStep shown = new GuideStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.LABEL, "Product"), null, "The form is shown");
+        GuideStep help = new GuideStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Help"), null, "Open the help");
+        GuideStep save = new GuideStep(StepAction.CLICK, Target.role("button", "Save"), null, "Save");
+        workbench.library().saveTest(site.id(), new GuidedTest("Orders", "Open the orders", URI.create("https://app.example/"), null,
+                List.of(), false, null, List.of(new PlanStep(open, shown), PlanStep.of(help), PlanStep.of(save))));
+
+        // the help dropped, the save first and explained otherwise, the orders' expected result dropped
+        SavedTest edited = workbench.library().editPlan(site.id(), "Orders",
+                List.of(new PlanEdit(2, "Save the order", false), new PlanEdit(0, "Open the orders", false)));
+        assertEquals(0, edited.checks());
+        assertFalse(edited.editedByHand(), "written by JTests from the plan");
+        GuidedTest plan = workbench.library().plan(site.id(), "Orders");
+        assertEquals(List.of("Save the order", "Open the orders"), plan.steps().stream().map(step -> step.action().caption()).toList());
+        assertNull(plan.steps().get(1).expected());
+        String source = workbench.library().source(site.id(), "Orders");
+        assertTrue(source.indexOf("\"1. Save the order\"") < source.indexOf("\"2. Open the orders\"") && !source.contains("Help"), source);
+
+        assertThrows(JTestsException.class, () -> workbench.library().editPlan(site.id(), "Orders", List.of(new PlanEdit(5, "x", false))));
+        assertThrows(JTestsException.class, () -> workbench.library().editPlan(site.id(), "Orders", List.of(new PlanEdit(0, " ", false))));
+        assertThrows(JTestsException.class, () -> workbench.library().editPlan(site.id(), "Orders", List.of()));
     }
 
     @Test

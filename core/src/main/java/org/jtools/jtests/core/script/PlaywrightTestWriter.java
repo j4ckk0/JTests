@@ -42,6 +42,8 @@ public final class PlaywrightTestWriter {
 
     /** The field whose absence says the login went through: the browser's login and the test's look for the same. */
     public static final String PASSWORD_FIELD = "input[type=password]:visible";
+    /** How long the login form must stay gone for the login to count as done: as long as the guide's login waits. */
+    public static final long LOGIN_GONE_FOR_MS = 1_500;
     private static final Pattern PLACEHOLDER = Pattern.compile(Pattern.quote(GuideStep.USERNAME) + "|" + Pattern.quote(GuideStep.PASSWORD));
     private static final String BODY = "        ";
     private static final Pattern STEP_METHOD = Pattern.compile("step(\\d+)");
@@ -66,6 +68,9 @@ public final class PlaywrightTestWriter {
         } else if (!test.loginSteps().isEmpty()) {
             login.add("// with " + TestEnvironment.USERNAME + " and " + TestEnvironment.PASSWORD + " from the environment, then until it is done");
             for (GuideStep step : test.loginSteps()) login.add(statement(step));
+            // a page whose scripts draw its login form shows none for a moment, a refused login's included: the form
+            // must stay gone, as the guide's login waited for it
+            login.add("page.waitForTimeout(" + LOGIN_GONE_FOR_MS + ");");
             login.add("assertThat(page.locator(" + literal(PASSWORD_FIELD) + ")).hasCount(0);");
         }
         List<String> start = new ArrayList<>();

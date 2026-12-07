@@ -25,9 +25,12 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.logging.Logger;
 
 import org.jtools.jtests.core.JTestsException;
@@ -37,6 +40,10 @@ import org.jtools.jtests.core.script.GuidedTest;
 import org.jtools.jtests.core.script.JavaNames;
 import org.jtools.jtests.core.script.PlaywrightTestWriter;
 import org.jtools.jtests.core.script.SuiteWriter;
+import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.InvalidStepException;
+import org.jtools.jtests.core.step.PlanStep;
+import org.jtools.jtests.core.step.StepParser;
 
 /**
  * Each site's tests and suites: a test the chat saved, or one written by hand in the workspace, and the suites made
@@ -91,6 +98,59 @@ public final class TestLibrary {
         return record.plan();
     }
 
+    /**
+     * Edits a test's plan — its steps reordered, deleted, explained otherwise, an expected result dropped — and writes
+     * its file again from it; refused, the test kept as it was, when the file does not compile.
+     */
+    public SavedTest editPlan(String siteId, String name, List<PlanEdit> edits) {
+        synchronized (lock) {
+            GuidedTest plan = plan(siteId, name);
+            if (edits == null || edits.isEmpty()) throw new JTestsException("A plan keeps at least one step: delete the test instead.");
+            List<PlanStep> steps = new ArrayList<>();
+            Set<Integer> taken = new HashSet<>();
+            for (PlanEdit edit : edits) {
+                if (edit.from() < 0 || edit.from() >= plan.steps().size() || !taken.add(edit.from())) {
+                    throw new JTestsException("These are not the steps of " + name + "'s plan: show it again.");
+                }
+                String caption = edit.caption() == null ? "" : edit.caption().strip();
+                int number = plan.firstStepNumber() + steps.size();
+                if (caption.isEmpty()) throw new JTestsException("Step " + number + " needs its explanation: what it does, for the person.");
+                if (caption.length() > StepParser.MAX_CAPTION) {
+                    throw new JTestsException("Step " + number + "'s explanation is longer than " + StepParser.MAX_CAPTION + " characters.");
+                }
+                PlanStep saved = plan.steps().get(edit.from());
+                GuideStep action = saved.action();
+                steps.add(new PlanStep(new GuideStep(action.action(), action.target(), action.value(), caption),
+                        edit.keepExpected() ? saved.expected() : null));
+            }
+            GuidedTest edited = new GuidedTest(plan.className(), plan.request(), plan.url(), plan.origin(), plan.loginSteps(),
+                    plan.loggedInByHand(), plan.start(), steps);
+            String previous = workspace.source(siteId, name);
+            String source = PlaywrightTestWriter.write(edited);
+            workspace.writeSource(siteId, name, source);
+            compileOrRestore(siteId, name, previous);
+            TestRecord record = workspace.testRecord(siteId, name).orElseThrow();
+            workspace.writeTestRecord(siteId, name, new TestRecord(record.request(), record.created(), edited.checks(), edited, hash(source)));
+            LOG.info(() -> "plan edited: " + siteId + "/" + name);
+            return tests(siteId).stream().filter(test -> test.name().equals(name)).findFirst().orElseThrow();
+        }
+    }
+
+    /**
+     * Whether a plan reads back as it is written, through the checks of a model's answer — a step that does not (a
+     * site that redirects to another one, say) would be dropped on reading: the test is then kept without its plan,
+     * and the log says why.
+     */
+    private static boolean keepable(String siteId, GuidedTest plan) {
+        try {
+            if (PlanJson.read(plan.className(), plan.request(), PlanJson.of(plan)).equals(plan)) return true;
+            LOG.warning(() -> "the plan of " + siteId + "/" + plan.className() + " does not read back as it is: kept without it");
+        } catch (InvalidStepException | RuntimeException refused) {
+            LOG.warning(() -> "the plan of " + siteId + "/" + plan.className() + " is kept without: " + refused.getMessage());
+        }
+        return false;
+    }
+
     /** Whether a test's file changed since JTests wrote it from its plan: its fingerprint is no longer the one kept. */
     private boolean editedByHand(String siteId, String name, TestRecord record) {
         return record.sourceHash() != null && workspace.hasClass(siteId, name) && !record.sourceHash().equals(hash(workspace.source(siteId, name)));
@@ -116,7 +176,8 @@ public final class TestLibrary {
             String source = PlaywrightTestWriter.write(test);
             workspace.writeSource(siteId, name, source);
             compileOrRestore(siteId, name, null);
-            workspace.writeTestRecord(siteId, name, new TestRecord(test.request(), Instant.now().toString(), test.checks(), test, hash(source)));
+            workspace.writeTestRecord(siteId, name, new TestRecord(test.request(), Instant.now().toString(), test.checks(),
+                    keepable(siteId, test) ? test : null, hash(source)));
             LOG.info(() -> "test saved: " + siteId + "/" + name);
             return tests(siteId).stream().filter(saved -> saved.name().equals(name)).findFirst().orElseThrow();
         }

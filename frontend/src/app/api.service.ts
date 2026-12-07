@@ -40,6 +40,22 @@ export interface GuideState {
   testSource: string;
 }
 
+/** A saved test's plan, as its detail view edits it. */
+export interface TestPlan {
+  hasLogin: boolean;
+  loginByHand: boolean;
+  url: string;
+  /** Numbered after the login, each with its expected result. */
+  steps: Step[];
+}
+
+/** A step of a plan as edited: its index in the saved plan, its explanation, whether it keeps its expected result. */
+export interface PlanEdit {
+  from: number;
+  caption: string;
+  expected: boolean;
+}
+
 /** A saved test's plan shown step by step in the chat's browser. */
 export interface DemoState {
   test: string;
@@ -225,6 +241,15 @@ export class ApiService {
   /** A test's or a suite's Java source. */
   source(site: string, name: string): Observable<{ name: string; source: string }> {
     return this.http.get<{ name: string; source: string }>('api/tests/source', { params: { site, name } });
+  }
+
+  testPlan(site: string, name: string): Observable<TestPlan> {
+    return this.http.get<TestPlan>('api/tests/plan', { params: { site, name } });
+  }
+
+  /** The plan edited, its test file written again from it and compiled. */
+  savePlan(site: string, name: string, steps: PlanEdit[]): Observable<SavedTest> {
+    return this.http.post<SavedTest>('api/tests/plan', { site, name, steps });
   }
 
   deleteTest(site: string, name: string): Observable<unknown> {

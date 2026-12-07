@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { GuideState } from '../api.service';
 import { answerSharedState } from '../testing';
 import { Chat } from './chat';
+import { ChatDraftService } from './chat-draft.service';
 
 const STATE: GuideState = {
   site: 'shop',
@@ -132,6 +133,18 @@ describe('Chat', () => {
     expect(page.querySelector('.demo-steps li')?.textContent).toContain('Log in');
     [...page.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Next')?.click();
     expect(http.expectOne('api/chat/demo/next').request.method).toBe('POST');
+  });
+
+  it('lists the site’s tests again when the chat comes back on Demo', async () => {
+    TestBed.inject(ChatDraftService).work.set('demo');
+    TestBed.inject(ChatDraftService).chosenTest.set('Deleted');
+    const { page, http, fixture } = await shown({ ...STATE, request: '', steps: [], proposal: null });
+    http.expectOne((request) => request.url === 'api/tests').flush([{ name: 'OrderTea', request: 'Order tea', created: '', checks: 1, byHand: false,
+      lastStatus: '', lastRunAt: '', hasPlan: true, editedByHand: false }]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect([...page.querySelectorAll('option')].map((option) => option.textContent?.trim())).toContain('OrderTea');
+    expect(TestBed.inject(ChatDraftService).chosenTest()).toBe('');   // a test that is no more is chosen no more
   });
 
   it('opens the site chosen when disconnected', async () => {

@@ -48,7 +48,9 @@ public final class StepParser {
 
     /** A key as Playwright's {@code press} names it: {@code Enter}, {@code Control+A}, {@code ArrowDown}. */
     private static final Pattern KEY = Pattern.compile("[A-Za-z0-9]+(\\+[A-Za-z0-9]+)*");
-    private static final int MAX_CAPTION = 300, MAX_TEXT = 500, MAX_VALUE = 2000;
+    /** The longest explanation a step may have: a sentence or two. */
+    public static final int MAX_CAPTION = 300;
+    private static final int MAX_TEXT = 500, MAX_VALUE = 2000;
     private static final String DONE = "done";
     /** The closed sets, as the model is told them when it strays: from the enums, so that they never drift. */
     private static final String ACTIONS = java.util.Arrays.stream(StepAction.values()).map(StepAction::jsonName).collect(java.util.stream.Collectors.joining(", "));
@@ -85,6 +87,8 @@ public final class StepParser {
         String urlAsTarget = named == StepAction.NAVIGATE && json.get("value") == null ? urlTarget(json.get("target")) : null;
         StepAction action = named == StepAction.NAVIGATE && json.get("value") == null && urlAsTarget == null && json.get("target") != null
                 ? StepAction.CLICK : named;
+        // an expect_text without the text expected is a check that the element is shown: what a small model means
+        if (action == StepAction.EXPECT_TEXT && (json.get("value") == null || "".equals(json.get("value")))) action = StepAction.EXPECT_VISIBLE;
         String caption = string(json, "caption", MAX_CAPTION);
         if (caption == null || caption.isBlank()) throw new InvalidStepException("The step has no \"caption\" for the user.");
         Target target = action.needsTarget() ? target(json.get("target")) : null;

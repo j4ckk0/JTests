@@ -34,18 +34,13 @@ import org.jtools.jtests.core.port.GuidedBrowser;
 import org.jtools.jtests.core.port.GuidedBrowser.BrowserException;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.LanguageModel.ModelException;
-import org.jtools.jtests.core.port.ModelRequest;
 import org.jtools.jtests.core.prompt.PagePrompt;
-import org.jtools.jtests.core.prompt.StepPrompt;
 import org.jtools.jtests.core.script.GuidedTest;
 import org.jtools.jtests.core.script.JavaNames;
 import org.jtools.jtests.core.script.PlaywrightTestWriter;
 import org.jtools.jtests.core.step.GuideStep;
-import org.jtools.jtests.core.step.InvalidStepException;
-import org.jtools.jtests.core.step.NextStep;
 import org.jtools.jtests.core.step.PlanStep;
 import org.jtools.jtests.core.step.StepAction;
-import org.jtools.jtests.core.step.StepParser;
 
 /**
  * The chat that writes a test: it opens a site in a browser and logs in, then guides the user through what they ask,
@@ -61,8 +56,6 @@ public final class GuideSession {
     public static final Duration DEFAULT_REPLAY_PAUSE = Duration.ofSeconds(1);
     /** The longest a replay pauses before each step. */
     public static final Duration MAX_REPLAY_PAUSE = Duration.ofSeconds(10);
-    /** How many times in all a model is asked for one step: an answer that cannot be shown is asked again, with why. */
-    static final int ATTEMPTS = 3;
     private static final Logger LOG = Logger.getLogger(GuideSession.class.getName());
 
     /** Where the browser is. */
@@ -195,8 +188,8 @@ public final class GuideSession {
 
     /**
      * Shows a saved test's plan in a new browser window, step by step: the site opened and logged in — with {@code
-     * siteLogin}, the site's login given this session, when the plan logs in — then its first step highlighted. A
-     * guide under way is dropped: the page asks first.
+     * siteLogin}, the site's login given this session, when the plan logs in; by the user, in the window, when its
+     * login is by hand — then its first step highlighted. A guide under way is dropped: the page asks first.
      */
     public State startDemo(String siteId, GuidedTest plan, Credentials siteLogin) {
         synchronized (lock) {
@@ -204,7 +197,7 @@ public final class GuideSession {
                 throw new JTestsException("This test logs in: give the site's login in the bar above, then start the demo again.");
             }
             try {
-                message = site.open(siteId, plan.url(), plan.loginSteps().isEmpty() ? Credentials.none() : siteLogin);
+                message = demo.open(site, siteId, plan, siteLogin);
             } catch (BrowserException failure) {
                 JTestsException refused = site.failure(failure);
                 forget();
@@ -212,16 +205,6 @@ public final class GuideSession {
                 throw refused;
             }
             guide.reset("", null);
-            demo.start(plan);
-            if (site.connection() == Connection.LOGIN_BY_HAND) {
-                message = "Log in by hand in the browser window, then say you are logged in: the demo goes on from there.";
-                return publish();
-            }
-            try {
-                openDemo();
-            } catch (BrowserException failure) {
-                demo.fail("The demo could not start: " + site.scrub(failure.getMessage()));
-            }
             LOG.info(() -> "demo of " + plan.className() + " started");
             return publish();
         }
@@ -234,42 +217,7 @@ public final class GuideSession {
     public State demoNext() {
         synchronized (lock) {
             if (!demo.isOn() || demo.isOver()) throw new JTestsException("No demo step to do: start a demo.");
-            GuidedBrowser browser = site.loggedInBrowser();
-            message = "";
-            try {
-                if (!demo.isOpened()) {
-                    // after a login by hand: the demo starts here
-                    openDemo();
-                    return publish();
-                }
-                browser.clearHighlight();
-            } catch (BrowserException failure) {
-                demo.fail("The demo could not go on: " + site.scrub(failure.getMessage()));
-                return publish();
-            }
-            PlanStep step = demo.current();
-            int number = demo.currentNumber();
-            try {
-                browser.perform(step.action());
-            } catch (BrowserException failure) {
-                demo.fail("Step " + number + " could not be done: " + site.scrub(failure.getMessage()));
-                return publish();
-            }
-            if (step.expected() != null) {
-                try {
-                    browser.perform(step.expected());
-                } catch (BrowserException doesNotHold) {
-                    demo.fail("Step " + number + " was done, but its expected result does not hold: " + site.scrub(doesNotHold.getMessage()));
-                    return publish();
-                }
-            }
-            demo.advance();
-            try {
-                if (!demo.isOver()) browser.highlight(demo.current().action(), demo.currentNumber());
-                else message = "The demo is over: every step was done.";
-            } catch (BrowserException failure) {
-                demo.fail("The next step cannot be shown: " + site.scrub(failure.getMessage()));
-            }
+            message = demo.next(site);
             return publish();
         }
     }
@@ -282,14 +230,6 @@ public final class GuideSession {
             message = "";
             return publish();
         }
-    }
-
-    /** The demo's start, once logged in: the page the guide started from, then the first step highlighted. */
-    private void openDemo() throws BrowserException {
-        GuidedBrowser browser = site.loggedInBrowser();
-        if (demo.plan().start() != null) browser.perform(demo.plan().start());
-        demo.opened();
-        if (!demo.isOver()) browser.highlight(demo.current().action(), demo.currentNumber());
     }
 
     /**
@@ -308,65 +248,38 @@ public final class GuideSession {
     /**
      * Asks the model for the next step from the page as it is now, checks it — a step of the closed set, on one
      * element of the page, on the application's own site — and highlights it; or ends the guide when the model says
-     * the request is fulfilled. An answer refused is asked again with the reason, {@value #ATTEMPTS} times in all.
+     * the request is fulfilled. An answer refused is asked again with the reason, {@value StepAsker#ATTEMPTS} times in all.
      */
     public State proposeNext() {
         synchronized (lock) {
             GuidedBrowser browser = site.loggedInBrowser();
             if (guide.request().isEmpty()) throw new JTestsException("Start a guide first: say what you want to do.");
             LanguageModel model = models.get();
-            String refusal = guide.feedback();
-            boolean expecting = guide.isExpecting();
             message = "";
+            clearHighlightQuietly();
             try {
-                clearHighlightQuietly();
-                for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
-                    GuidedBrowser.PageSnapshot page = scrubbed(browser.snapshot());
-                    List<GuideStep> done = PlanStep.statements(guide.steps());
-                    String answer = model.answer(expecting
-                            ? StepPrompt.expectedOf(guide.request(), done, guide.last().action(), page, refusal, model.maxPageChars())
-                            : StepPrompt.next(guide.request(), done, page, refusal, model.maxPageChars()));
-                    try {
-                        NextStep next = StepParser.parse(answer, site.origin());
-                        if (next instanceof NextStep.Finished(String summary)) {
-                            if (expecting) throw new InvalidStepException("Propose the check of the step just done, not \"done\".");
-                            guide.finish(summary);
-                            return publish();
-                        }
-                        GuideStep step = ((NextStep.Proposed) next).step();
-                        if (expecting && !step.action().isCheck()) {
-                            throw new InvalidStepException("An expected result is a check: expect_visible or expect_text, not "
-                                    + step.action().jsonName() + ".");
-                        }
-                        if (step.target() != null) {
-                            int found = browser.count(step.target());
-                            if (found != 1) {
-                                throw new InvalidStepException("The target " + step.target().describe() + " finds " + found
-                                        + " elements on the page; name exactly one element the snapshot shows.");
-                            }
-                        }
-                        int number = stepNumber(guide.steps().size() - (expecting ? 1 : 0));
+                switch (StepAsker.ask(site, guide, model)) {
+                    case StepAsker.Answer.Finished(String summary) -> guide.finish(summary);
+                    case StepAsker.Answer.Step(GuideStep step) -> {
+                        int number = proposalNumber();
                         browser.highlight(step, number);
                         guide.propose(step);
                         LOG.info(() -> "step " + number + " proposed by " + model.describe() + ": " + step.action().jsonName());
-                        return publish();
-                    } catch (InvalidStepException invalid) {
-                        refusal = invalid.getMessage();
-                        String reason = refusal;
-                        LOG.info(() -> "answer refused: " + reason);
+                    }
+                    case StepAsker.Answer.Refused(String lastRefusal) -> {
+                        if (!guide.isExpecting()) {
+                            throw new JTestsException("The model gave no step that can be shown after " + StepAsker.ATTEMPTS
+                                    + " tries. The last one: " + lastRefusal);
+                        }
+                        // an expected result never holds the guide up: the step goes on without one
+                        message = "No expected result found for step " + proposalNumber() + ": it is kept without one.";
+                        guide.skipExpected();
                     }
                 }
             } catch (ModelException | BrowserException failure) {
                 throw site.failure(failure);
             }
-            if (expecting) {
-                // an expected result never holds the guide up: the step goes on without one
-                int number = stepNumber(guide.steps().size() - 1);
-                guide.skipExpected();
-                message = "No expected result found for step " + number + ": it is kept without one.";
-                return publish();
-            }
-            throw new JTestsException("The model gave no step that can be shown after " + ATTEMPTS + " tries. The last one: " + refusal);
+            return publish();
         }
     }
 
@@ -467,13 +380,9 @@ public final class GuideSession {
      */
     public GuidedBrowser.PageDom readDom() {
         synchronized (lock) {
-            GuidedBrowser browser = site.browser();
+            site.browser();
             try {
-                // the step on offer stays highlighted: the DOM read is of a copy, without the overlay
-                GuidedBrowser.PageDom dom = browser.dom();
-                return new GuidedBrowser.PageDom(site.scrub(dom.url()), dom.frames().stream()
-                        .map(frame -> new GuidedBrowser.PageDom.FrameDom(site.scrub(frame.url()), site.scrub(frame.html())))
-                        .toList());
+                return PageInspection.dom(site);
             } catch (BrowserException failure) {
                 throw site.failure(failure);
             }
@@ -489,12 +398,9 @@ public final class GuideSession {
             site.browser();
             LanguageModel model = models.get();
             try {
-                ModelRequest request = view == PagePrompt.View.SCREENSHOT
-                        ? PagePrompt.screenshot(question, screenshotWithoutHighlight())
-                        : PagePrompt.dom(question, readDom().asText(), model.maxPageChars());
-                String answer = model.answer(request);
+                String answer = PageInspection.analyse(site, model, question, view, guide.proposal(), proposalNumber());
                 LOG.info(() -> "page analysed from its " + view.name().toLowerCase(Locale.ROOT) + " by " + model.describe());
-                return site.scrub(answer);
+                return answer;
             } catch (ModelException | BrowserException failure) {
                 throw site.failure(failure);
             }
@@ -529,11 +435,9 @@ public final class GuideSession {
         LOG.info(() -> "logged in at the guide's start: " + site.origin());
     }
 
-    private DemoState demoState() {
-        if (!demo.isOn()) return null;
-        GuidedTest shown = demo.plan();
-        return new DemoState(shown.className(), shown.request(), shown.hasLogin(), shown.steps(), shown.firstStepNumber(),
-                demo.isOver() ? 0 : demo.currentNumber(), demo.isOver(), demo.failure());
+    /** The number the step on offer bears: the next step's, or the last step's while its expected result is awaited. */
+    private int proposalNumber() {
+        return stepNumber(guide.steps().size() - (guide.isExpecting() ? 1 : 0));
     }
 
     /** The number a step of the guide is shown with: from 2 when the test's login is step 1, as its test file says. */
@@ -552,19 +456,6 @@ public final class GuideSession {
         URI startUrl = guide.startUrl();
         return startUrl == null || startUrl.equals(site.url()) ? null
                 : new GuideStep(StepAction.NAVIGATE, null, site.scrub(startUrl.toString()), "Go where the guide started.");
-    }
-
-    private GuidedBrowser.PageSnapshot scrubbed(GuidedBrowser.PageSnapshot page) {
-        return new GuidedBrowser.PageSnapshot(site.scrub(page.url()), site.scrub(page.title()), site.scrub(page.ariaTree()));
-    }
-
-    /** A screenshot of the page as it is, the step on offer highlighted again once it is taken. */
-    private byte[] screenshotWithoutHighlight() throws BrowserException {
-        clearHighlightQuietly();
-        GuidedBrowser browser = site.browser();
-        byte[] png = browser.screenshot();
-        if (guide.proposal() != null) browser.highlight(guide.proposal(), stepNumber(guide.steps().size()));
-        return png;
     }
 
     /** The site forgotten: the browser closed, the login, the connection and the guide gone. */
@@ -600,7 +491,7 @@ public final class GuideSession {
         TestLogin login = test.hasLogin() ? new TestLogin(test.loginSteps(), test.loggedInByHand(), guide.isLoginAdded()) : null;
         state = new State(site.siteId(), site.connection(), site.url() == null ? "" : site.url().toString(), message,
                 guide.request(), login, test.steps(), test.firstStepNumber(), guide.proposal(), guide.isExpecting(), guide.finished(), testName,
-                test.checks(), source, demoState());
+                test.checks(), source, demo.state());
         return state;
     }
 }

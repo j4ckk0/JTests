@@ -25,12 +25,16 @@ import static org.jtools.jtests.api.ApiBodies.text;
 import static org.jtools.jtests.api.ApiBodies.texts;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 import org.jtools.framework.server.Answer;
 import org.jtools.framework.server.WebServer;
 import org.jtools.framework.support.Json;
+import org.jtools.jtests.core.script.GuidedTest;
 import org.jtools.jtests.core.script.PlaywrightTestWriter;
+import org.jtools.jtests.core.workbench.PlanEdit;
 import org.jtools.jtests.core.workbench.RunRecord;
 import org.jtools.jtests.core.workbench.RunScheduler;
 import org.jtools.jtests.core.workbench.SavedTest;
@@ -55,6 +59,7 @@ final class WorkbenchApi {
     static final String TESTS = WebServer.API + "/tests";
     static final String SOURCE = WebServer.API + "/tests/source";
     static final String TEST_DELETE = WebServer.API + "/tests/delete";
+    static final String TEST_PLAN = WebServer.API + "/tests/plan";
     static final String SUITES = WebServer.API + "/suites";
     static final String SUITE_SAVE = WebServer.API + "/suites/save";
     static final String SUITE_DELETE = WebServer.API + "/suites/delete";
@@ -93,6 +98,21 @@ final class WorkbenchApi {
                 })
                 .get(TESTS, ex -> library.tests(ex.query("site", "")).stream().map(WorkbenchApi::test).toList())
                 .get(SOURCE, ex -> Map.of("name", ex.query("name", ""), "source", library.source(ex.query("site", ""), ex.query("name", ""))))
+                .get(TEST_PLAN, ex -> plan(library.plan(ex.query("site", ""), ex.query("name", ""))))
+                .post(TEST_PLAN, ex -> {
+                    Map<String, Object> body = ex.jsonObject();
+                    List<PlanEdit> edits = new ArrayList<>();
+                    if (body.get("steps") instanceof List<?> steps) {
+                        for (Object step : steps) {
+                            if (!(step instanceof Map<?, ?> one) || !(one.get("from") instanceof Number from)) {
+                                throw new IllegalArgumentException("steps: [{from, caption, expected}]");
+                            }
+                            edits.add(new PlanEdit(from.intValue(), one.get("caption") instanceof String caption ? caption : "",
+                                    Boolean.TRUE.equals(one.get("expected"))));
+                        }
+                    }
+                    return test(library.editPlan(text(body, "site"), text(body, "name"), edits));
+                })
                 .post(TEST_DELETE, ex -> {
                     Map<String, Object> body = ex.jsonObject();
                     library.deleteTest(text(body, "site"), text(body, "name"));
@@ -150,6 +170,18 @@ final class WorkbenchApi {
         out.put("lastRunAt", test.lastRunAt());
         out.put("hasPlan", test.hasPlan());
         out.put("editedByHand", test.editedByHand());
+        return out;
+    }
+
+    /** A test's plan, as the page edits it: its steps numbered after the login, each with its expected result. */
+    static Map<String, Object> plan(GuidedTest plan) {
+        Map<String, Object> out = Json.obj();
+        out.put("hasLogin", plan.hasLogin());
+        out.put("loginByHand", plan.loggedInByHand());
+        out.put("url", plan.url().toString());
+        List<Map<String, Object>> steps = new ArrayList<>();
+        for (int i = 0; i < plan.steps().size(); i++) steps.add(GuideApi.planStep(plan.steps().get(i), plan.firstStepNumber() + i));
+        out.put("steps", steps);
         return out;
     }
 

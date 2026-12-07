@@ -90,6 +90,14 @@ class WorkbenchTest {
             assertThrows(JTestsException.class, () -> workbench.library().saveTest(site.id(), orderTea("OrderTea", application, "x")), "a name taken");
             assertThrows(JTestsException.class, () -> workbench.library().saveTest(site.id(), orderTea("../Evil", application, "x")), "not a class name");
 
+            // a wrong password: step 1, the login, fails, even on a page that draws its form after it loads
+            workbench.sites().setLogin(site.id(), FixtureApplication.USERNAME, "wrong");
+            RunRecord refused = awaitEnd(workbench, site.id(), workbench.runs().start(site.id(), List.of("OrderTea"), null, false));
+            assertEquals(RunStatus.FAILED, refused.status());
+            assertEquals(TestOutcome.FAILED, refused.results().getFirst().outcome(), "the login fails, not a step after it: " + refused.results());
+            assertEquals("step01", refused.results().getFirst().testMethod());
+            workbench.sites().forgetLogin(site.id());
+
             JTestsException noLogin = assertThrows(JTestsException.class, () -> workbench.runs().start(site.id(), List.of("OrderTea"), null, false));
             assertTrue(noLogin.getMessage().contains("log in"), noLogin.getMessage());
 
@@ -111,7 +119,7 @@ class WorkbenchTest {
             assertEquals(List.of("OrderCoffee-step-4.png"), workbench.runs().screenshots(site.id(), suite.id()), "the page when it failed");
             String report = workbench.runs().report(site.id(), suite.id());
             assertTrue(report.contains("**Result: NOT PASSED**"), report);
-            assertTrue(report.contains("## OrderCoffee: failed at step 4: 4. Save it"), report);
+            assertTrue(report.contains("## OrderCoffee: failed at step 4: Save it"), report);
             assertTrue(report.contains("**Expected:** It is saved"), report);
             assertTrue(report.contains("4. Save it (`click button \"Save\"`): expected It is saved **← fails here**"), report);
             assertTrue(report.contains("![The page when step 4 failed](OrderCoffee-step-4.png)"), report);
@@ -121,7 +129,7 @@ class WorkbenchTest {
             List<SavedTest> tests = workbench.library().tests(site.id());
             assertEquals(List.of("OrderCoffee", "OrderTea"), tests.stream().map(SavedTest::name).toList(), "the suite is not a test");
             assertEquals("failed", tests.getFirst().lastStatus());
-            assertEquals(2, workbench.runs().list(site.id()).size());
+            assertEquals(3, workbench.runs().list(site.id()).size(), "the refused login's, the tea's, the suite's");
 
             try (Stream<Path> files = Files.walk(folder)) {
                 // the text files: a failed step's screenshot is a picture

@@ -5,6 +5,13 @@ section as the notes.
 
 ## Unreleased
 
+- Three modes. **Build**: the chat builds a plan, step by step, each step tried live and given its expected
+  result, proposed by the model and checked on the page; the plan is kept with its test and edited on the test's
+  page. **Demo**: a saved test shown in the browser, one step per Next, its expected results checked. **Test**: a
+  test runs as one JUnit test per step, a failure leaving a screenshot; each run has a Markdown bug report.
+- A model's `expect_text` without the text expected reads as `expect_visible`: what small models mean by it.
+- Fixed: a saved test's login counted as done before a login form drawn by the page's scripts was there, a refused
+  login's included; the test now waits for the form to stay gone, as the guide's login does.
 - The login is the test's step 1, in the chat, the browser's highlights and the test file; when it was missing, the
   chat says so: "Missing step: the login. Added as step 1", and the request's steps follow from step 2.
 - The chat keeps what you typed and read in it (the message, the questions about the page and their answers,

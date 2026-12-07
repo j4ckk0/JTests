@@ -95,6 +95,11 @@ final class SiteConnection {
         return done.message();
     }
 
+    /** The login is the user's, by hand in the window: a test whose login was by hand, shown in Demo. */
+    void askLoginByHand() {
+        connection = Connection.LOGIN_BY_HAND;
+    }
+
     /** Opens the site again and logs in as the connection did: a replay's start. */
     GuidedBrowser.Login reopen() throws BrowserException {
         return browser().open(url, credentials);

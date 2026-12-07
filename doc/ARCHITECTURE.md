@@ -22,11 +22,11 @@ browser, a model and a test runner as interfaces (`core/port/`); the other modul
 | Module | Package | What it is |
 |---|---|---|
 | `core` | `org.jtools.jtests.core` | `JTests`, the one entry point: the model chosen, the chat, the workbench, and what joins them (the chat opened on a site with its login, its guide saved as a test); `Credentials`, in memory, scrubbed from every text; `WebAddress` (a site's address, and the origin a guide stays on) |
-| | `….core.guide` | `GuideSession`: the chat that writes a test — connect, guide step by step, replay, the page's DOM and analysis — under one lock; its `SiteConnection` (the browser, the login, the origin) and `Guide` (the request, the steps, the step on offer) |
-| | `….core.workbench` | `Workbench`, which holds `Sites` (the sites, their logins in memory), `TestLibrary` (tests and suites) and `RunScheduler` (runs, one at a time); `Workspace` (the files, and the records it keeps: `TestRecord`, `TestSuite`, `RunRecord`); `TestRun` (a run as it goes), `RunStatus`, `Site`, `SavedTest` |
-| | `….core.step` | a step: `GuideStep`, `StepAction` (the closed set, its checks), `Target` (how an element is found), `StepParser` (a model's answer read and checked) |
+| | `….core.guide` | `GuideSession`: the chat that writes a test — connect, guide step by step, replay, the page's DOM and analysis — under one lock; its `SiteConnection` (the browser, the login, the origin), `Guide` (the request, the plan's steps, the step on offer, the expected result awaited) and `Demo` (a saved plan shown one step per Next) |
+| | `….core.workbench` | `Workbench`, which holds `Sites` (the sites, their logins in memory), `TestLibrary` (tests and suites) and `RunScheduler` (runs, one at a time); `Workspace` (the files, and the records it keeps: `TestRecord` with its plan in `PlanJson`, `TestSuite`, `RunRecord`, a run's screenshots); `TestRun` (a run as it goes), `RunStatus`, `RunReport` (a run's Markdown bug report), `PlanEdit`, `Site`, `SavedTest` |
+| | `….core.step` | a step: `GuideStep`, `PlanStep` (a plan's step: an action and its expected result), `StepAction` (the closed set, its checks), `Target` (how an element is found), `StepParser` (a model's answer, or a stored step, read and checked), `StepJson` (a step in that very shape) |
 | | `….core.prompt` | what a model is asked: `StepPrompt` (the next step), `PagePrompt` (a screenshot or the DOM analysed) |
-| | `….core.script` | `GuidedTest` (a test the chat made), `PlaywrightTestWriter` (it, as a JUnit 5 test), `TestEnvironment` (the variables a saved test reads, and a run's environment), `SuiteWriter` (a JUnit Platform suite), `JavaNames` (the names allowed) |
+| | `….core.script` | `GuidedTest` (a test the chat made: its plan), `PlaywrightTestWriter` (it, as a JUnit 5 class of one ordered test per step), `TestEnvironment` (the variables a saved test reads, and a run's environment), `SuiteWriter` (a JUnit Platform suite), `JavaNames` (the names allowed) |
 | | `….core.port` | `GuidedBrowser`, `LanguageModel`, `LanguageModels`, `ModelRequest`, `ModelSettings`, `ModelSettingsStore`, `TestExecutor` |
 | `browser` | `org.jtools.jtests.browser` | `PlaywrightBrowser` (every call on the one thread that owns Playwright), `LoginFormFiller`, `StepHighlighter`, `DomReader`, `PlaywrightInstallation` (Node.js, browsers, and which browser to drive), `InstalledBrowsers` (where Chrome and Edge are looked for); its test-jar: `FixtureApplication`, the runner's tests' too |
 | `model` | `org.jtools.jtests.model` | `EmbeddedModel` (llama.cpp's llama-server, started from `llm/` beside the jar — or the `jtests.llm` property — on 127.0.0.1), `OpenAiCompatibleModel` (Ollama, vLLM… — the JDK's HttpClient), `ClaudeModel` (Anthropic's Java SDK), `ModelCatalogue` |
@@ -65,6 +65,8 @@ Each step of the chat's state carries `shown`, the step as a person reads it. Th
 | `POST /api/chat/reject` | `{reason}` | `rejectProposal(…)` |
 | `POST /api/chat/replay` | `{pauseMs}` | `replay(…)` |
 | `POST /api/chat/reset` | | `resetGuide()`: the chat cleared for a new test, the browser kept |
+| `POST /api/chat/expected/skip` | | `skipExpected()`: the last step kept without an expected result |
+| `POST /api/chat/demo`, `/demo/next`, `/demo/stop` | `{site, test}` | `JTests.startDemo(…)`, `demoNext()`, `stopDemo()`: the state's `demo` |
 | `POST /api/chat/save` | `{name}` | `JTests.saveGuide(…)`: the test saved, `{name, request, created, checks, byHand, lastStatus, lastRunAt}` |
 | `GET /api/chat/page/dom` | | `readDom()`: `{url, frames: [{url, html}], text}` |
 | `POST /api/chat/page/analyse` | `{question, view: screenshot\|dom}` | `analysePage(…)`: `{question, answer}` (the question asked) |
@@ -73,9 +75,11 @@ Each step of the chat's state carries `shown`, the step as a person reads it. Th
 | `POST /api/sites/login`, `/logout` | `{site, username, password}`, `{site}` | `sites().setLogin(…)`, `forgetLogin(…)` |
 | `GET /api/tests?site=`, `POST /api/tests/delete` | `{site, name}` | `library().tests(…)`: `[{name, request, created, checks, byHand, lastStatus, lastRunAt}]`, `deleteTest(…)` |
 | `GET /api/tests/source?site=&name=` | | `library().source(…)`: `{name, source}`, a test's or a suite's Java |
+| `GET`/`POST /api/tests/plan` | `{site, name, steps: [{from, caption, expected}]}` | `library().plan(…)`, `editPlan(…)`: the plan's steps; edited, the test written again |
 | `GET /api/suites?site=`, `POST /api/suites/save`, `/delete` | `{site, name, title, tests}` | `library().suites(…)`, `saveSuite(…)`, `deleteSuite(…)` |
 | `GET /api/runs?site=`, `GET /api/runs/one?site=&id=` | | `runs().list(…)`, `find(…)`: `{id, title, status, passed, failed…}`, with `results` and `output` for one run |
 | `POST /api/runs/start`, `/cancel` | `{site, tests, suite, watch}`, `{id}` | `runs().start(…)`, `cancel(…)` |
+| `GET /api/runs/report?site=&id=`, `/screenshot?site=&id=&name=` | | `runs().report(…)`: Markdown; `screenshot(…)`: PNG |
 
 Its TypeScript mirror is `frontend/src/app/api.service.ts`.
 

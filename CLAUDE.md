@@ -14,7 +14,7 @@ business; an Angular page is its view only. It serves `http://127.0.0.1:8096/`, 
 
 | Module | Key files |
 |---|---|
-| `core/` the business, pure Java | `JTests.java` (the one entry point); `guide/` (the chat: `GuideSession`, `SiteConnection`, `Guide`), `workbench/` (`Sites`, `TestLibrary`, `RunScheduler`, the workspace's files and records), `step/`, `prompt/`, `script/` (the JUnit test and suite writers, `TestEnvironment`), `port/` (doc/ARCHITECTURE.md) |
+| `core/` the business, pure Java | `JTests.java` (the one entry point); `guide/` (the chat: `GuideSession`, `SiteConnection`, `Guide`, `Demo`), `workbench/` (`Sites`, `TestLibrary`, `RunScheduler`, the workspace's files and records), `step/`, `prompt/`, `script/` (the JUnit test and suite writers, `TestEnvironment`), `port/` (doc/ARCHITECTURE.md) |
 | `browser/` Playwright | `PlaywrightBrowser.java` (one owner thread), `LoginFormFiller`, `StepHighlighter`, `DomReader`, `PlaywrightInstallation` (Node.js, browsers, which browser), `InstalledBrowsers` |
 | `model/` | `EmbeddedModel` (llama.cpp + Qwen3-1.7B in a with-model distribution's `llm/`), `OpenAiCompatibleModel` (Ollama, servers), `ClaudeModel` (Anthropic Java SDK), `ModelCatalogue` |
 | `runner/` JUnit | `JUnitTestExecutor` (javac, a JVM per run), `JUnitChildRunner` (that JVM's main) |
@@ -49,8 +49,12 @@ scripts/linux/package.sh [--with-model]  # releases/jtests-<version>-{linux.tar.
   English.
 - **The model's answers are data, never code**: a step comes from the closed set `StepAction`, is checked by
   `StepParser` and `GuideSession`, and the test is written by `PlaywrightTestWriter` — never compile or run model output.
-- **A saved test's `.java` is the test** (shown, compiled, run); names are Java class names (`JavaNames`), checked by
-  `Workspace` before they become paths. Tests use a temporary workspace; trials `--workspace` in the scratchpad.
+- **A test the chat wrote has a plan** (`tests/<Name>.json`: its steps, each with its expected result; `PlanJson`):
+  its `.java` is written from it (one ordered JUnit test per step, the login step 1), Demo plays it, its page edits
+  it. The `.java` is what runs; once edited by hand (its hash differs), the plan no longer describes it and Demo and
+  plan editing refuse it. A plan read from disk goes through `StepParser` again: a file is not trusted more than a
+  model. Names are Java class names (`JavaNames`), checked by `Workspace` before they become paths. Tests use a
+  temporary workspace; trials `--workspace`, `--log-file` and `-Djtests.model.preferences` in the scratchpad.
 - **JUnit is the program's** (compile scope in `runner` and `app`; the app's shade merges `META-INF/services`): the
   saved tests are compiled with `jdk.compiler`, which the distributions' runtime carries.
 - **Credentials and API keys** are never logged, stored, put in a prompt or a test, nor answered by the API: a site's

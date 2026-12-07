@@ -81,8 +81,9 @@ public final class RunReport {
         List<TestResult> results = run.results().stream().filter(result -> result.testClass().equals(testClass)).toList();
         TestResult failed = results.stream().filter(result -> result.outcome() == TestOutcome.FAILED).findFirst().orElseThrow();
         int number = PlaywrightTestWriter.stepNumber(failed.testMethod());
-        md.append("## ").append(testClass).append(": failed")
-                .append(number > 0 ? " at step " + number : "").append(": ").append(oneLine(failed.displayName())).append("\n\n");
+        // a step's display name is numbered already: "4. Save it"
+        String name = number > 0 ? oneLine(failed.displayName()).replaceFirst("^" + number + "\\.\\s*", "") : oneLine(failed.displayName());
+        md.append("## ").append(testClass).append(": failed").append(number > 0 ? " at step " + number : "").append(": ").append(name).append("\n\n");
         Optional<PlanStep> step = planStep(plan, number);
         step.map(PlanStep::expected).ifPresent(expected -> md.append("**Expected:** ").append(oneLine(expected.caption()))
                 .append(" (`").append(expected.describe()).append("`)\n\n"));

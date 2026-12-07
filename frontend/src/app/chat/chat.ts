@@ -52,6 +52,11 @@ export class Chat {
 
   constructor() {
     this.call.send('Loading…', this.api.guideState(), (state) => this.show(state));
+    // Demo and Test choose among the site's tests: listed whenever one of them is shown, for the site chosen
+    effect(() => {
+      const site = this.selection.selectedId();
+      if (site && this.work() !== 'build') this.loadTests();
+    });
     // a refusal stops the steps done without asking, the user reads it first; and the state is read again, which a
     // refused call may have changed (a login the page asked for, left to the user)
     effect(() => {
@@ -73,7 +78,6 @@ export class Chat {
   /** Switches what the view is for; Demo and Test list the site's tests to choose from. */
   protected switchTo(work: 'build' | 'demo' | 'test'): void {
     this.work.set(work);
-    if (work !== 'build') this.loadTests();
   }
 
   /** Why a test cannot be shown in Demo; empty when it can. */
@@ -107,7 +111,14 @@ export class Chat {
   private loadTests(): void {
     const site = this.selection.selectedId();
     if (!site) return;
-    this.api.tests(site).subscribe({ next: (tests) => this.tests.set(tests), error: (error) => this.call.fail(error) });
+    this.api.tests(site).subscribe({
+      next: (tests) => {
+        this.tests.set(tests);
+        // a test chosen on another site, or deleted since, is chosen no more
+        if (!tests.some((test) => test.name === this.chosenTest())) this.chosenTest.set('');
+      },
+      error: (error) => this.call.fail(error),
+    });
   }
 
   protected connect(): void {
@@ -152,9 +163,13 @@ export class Chat {
     });
   }
 
+  /**
+   * Does the step shown, or checks the expected result shown; then, without asking, the next step — and in any case
+   * the expected result a step now waits for, which the model is asked for at once.
+   */
   protected perform(): void {
-    this.chatCall('Doing the step…', this.api.performProposal(), () => {
-      if (this.auto()) this.proposeNext();
+    this.chatCall('Doing the step…', this.api.performProposal(), (state) => {
+      if (this.auto() || (state.expecting && !state.proposal)) this.proposeNext();
     });
   }
 
