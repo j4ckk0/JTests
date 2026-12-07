@@ -183,7 +183,9 @@ class GuideInBrowserTest {
         assertThrows(JTestsException.class, () -> jtests.startGuide("Open the orders", Credentials.none()), "the page asks for a login");
 
         GuideSession.State started = jtests.startGuide("Open the orders", new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD));
-        assertEquals("Logged in: the login opens the test.", started.message());
+        assertEquals("Logged in: the login is step 1 of the test.", started.message());
+        assertTrue(started.login().addedForThisGuide());
+        assertEquals(2, started.firstStepNumber());
         model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"Open the orders\"}");
         jtests.proposeNext();
         String test = jtests.performProposal().testSource();

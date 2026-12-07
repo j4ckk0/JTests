@@ -23,6 +23,8 @@ export interface GuideState {
   url: string;
   message: string;
   request: string;
+  /** The test's login, its step 1, when it has one; the request's steps are numbered after it. */
+  login: TestLogin | null;
   steps: Step[];
   proposal: Step | null;
   finished: string | null;
@@ -30,6 +32,14 @@ export interface GuideState {
   testName: string;
   checks: number;
   testSource: string;
+}
+
+/** The test's login: the steps that fill its form (never the login itself), or a login by hand. */
+export interface TestLogin {
+  steps: Step[];
+  byHand: boolean;
+  /** It was missing when the guide started: JTests did it then, and says so. */
+  added: boolean;
 }
 
 export type Provider = 'none' | 'embedded' | 'ollama' | 'openai-compatible' | 'claude';

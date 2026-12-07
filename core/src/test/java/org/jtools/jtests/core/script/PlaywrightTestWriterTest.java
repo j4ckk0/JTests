@@ -67,7 +67,8 @@ class PlaywrightTestWriterTest {
         assertTrue(source.contains("class SaveAnOrder {"));
         assertTrue(source.contains("    @Test\n    void saveAnOrder() {"));
         assertTrue(source.contains("@DisplayName(\"Save an order */ evil();\")"));
-        assertTrue(source.contains("// 1. Open the orders"));
+        assertTrue(source.contains("// 1. Log in, with JTESTS_USERNAME"), "the login is step 1");
+        assertTrue(source.contains("// 2. Open the orders"), "the request's steps follow it");
         assertTrue(source.contains("assertThat(page.locator(\"input[type=password]:visible\")).hasCount(0);"), "the login is waited for");
         assertTrue(source.contains("// A test written by JTests: Save an order */ evil();\n"), "the request stays on its comment line");
         assertFalse(source.contains("page.pause()"));

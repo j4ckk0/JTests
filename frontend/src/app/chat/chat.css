@@ -90,6 +90,10 @@
   border: 2px solid #e8590c;
 }
 
+.conversation .login.added {
+  border: 2px solid var(--accent);
+}
+
 .conversation .finished {
   background: var(--ok-fill);
   color: var(--ok-text);

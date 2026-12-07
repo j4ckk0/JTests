@@ -88,14 +88,26 @@ final class GuideApi {
         out.put("url", state.url());
         out.put("message", state.message());
         out.put("request", state.request());
+        out.put("login", login(state.login()));
         List<Map<String, Object>> steps = new ArrayList<>();
-        for (int i = 0; i < state.steps().size(); i++) steps.add(step(state.steps().get(i), i + 1));
+        int first = state.firstStepNumber();
+        for (int i = 0; i < state.steps().size(); i++) steps.add(step(state.steps().get(i), first + i));
         out.put("steps", steps);
-        out.put("proposal", state.proposal() == null ? null : step(state.proposal(), state.steps().size() + 1));
+        out.put("proposal", state.proposal() == null ? null : step(state.proposal(), first + state.steps().size()));
         out.put("finished", state.finished());
         out.put("testName", state.testName());
         out.put("checks", state.checks());
         out.put("testSource", state.testSource());
+        return out;
+    }
+
+    /** The test's login, step 1, its form's steps all numbered 1; null when the test has none. */
+    static Map<String, Object> login(GuideSession.TestLogin login) {
+        if (login == null) return null;
+        Map<String, Object> out = Json.obj();
+        out.put("steps", login.steps().stream().map(step -> step(step, 1)).toList());
+        out.put("byHand", login.byHand());
+        out.put("added", login.addedForThisGuide());
         return out;
     }
 

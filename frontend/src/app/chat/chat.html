@@ -20,6 +20,24 @@
       @if (state(); as state) {
         @if (state.request) {
           <li class="user">{{ state.request }}</li>
+          @if (state.login; as login) {
+            <li class="bot login" [class.added]="login.added">
+              <span class="number">1</span>
+              @if (login.added) {
+                <strong>Missing step: the login.</strong> Added as step 1: JTests logged in with the site's login.
+              } @else if (login.byHand) {
+                The login, done by hand: the test pauses there for you to log in again.
+              } @else {
+                The login, done when the site was opened.
+              }
+              @for (step of login.steps; track $index) {
+                <code>{{ step.shown }}</code>
+              }
+            </li>
+            @if (!state.steps.length) {
+              <li class="bot next muted">Then, from step 2: what you asked, ending with its checks.</li>
+            }
+          }
         }
         @for (step of state.steps; track step.number) {
           <li class="bot done" [class.check]="step.check">

@@ -118,14 +118,18 @@ class GuideSessionTest {
         browser.loginForm = true;
 
         JTestsException noLogin = assertThrows(JTestsException.class, () -> guide.startGuide("Open the orders", Credentials.none()));
-        assertTrue(noLogin.getMessage().contains("asks for a login"), noLogin.getMessage());
+        assertTrue(noLogin.getMessage().startsWith("Missing step: the login."), noLogin.getMessage());
 
-        guide.startGuide("Open the orders", new Credentials("alice", "pw-1"));
+        GuideSession.State started = guide.startGuide("Open the orders", new Credentials("alice", "pw-1"));
+        assertTrue(started.login().addedForThisGuide(), "the chat says the login was missing, and added");
+        assertEquals(2, started.login().steps().size());
+        assertEquals(2, started.firstStepNumber(), "the login is step 1, the request's steps follow");
         guide.proposeNext();
         GuideSession.State done = guide.performProposal();
-        assertEquals("Logged in: the login opens the test.", done.message());
+        assertEquals("Logged in: the login is step 1 of the test.", done.message());
         String test = done.testSource();
-        assertTrue(test.indexOf("System.getenv(\"JTESTS_PASSWORD\")") < test.indexOf("// 1. Open"), "the login comes first: " + test);
+        assertTrue(test.indexOf("// 1. Log in") < test.indexOf("// 2. Open"), "the login comes first: " + test);
+        assertFalse(guide.startGuide("Open the help", Credentials.none()).login().addedForThisGuide(), "a next guide finds it there");
         assertFalse(test.contains("pw-1") || test.contains("alice"), "never the login itself");
     }
 

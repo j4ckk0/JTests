@@ -12,6 +12,7 @@ const STATE: GuideState = {
   url: 'https://shop.example/',
   message: 'Logged in.',
   request: 'Order tea',
+  login: null,
   steps: [{ number: 1, action: 'click', target: 'link "Orders"', value: null, caption: 'Open the orders', shown: 'click link "Orders"', check: false }],
   proposal: { number: 2, action: 'expect_text', target: 'status ""', value: 'Saved', caption: 'Check it is saved', shown: 'expect_text status "" Saved', check: true },
   finished: null,
@@ -81,6 +82,18 @@ describe('Chat', () => {
     const again = fixture.nativeElement as HTMLElement;
     expect((again.querySelector('textarea') as HTMLTextAreaElement).value).toBe('Order coffee too');
     expect((again.querySelector('.save input') as HTMLInputElement).value).toBe('OrderTeaAndCoffee');
+  });
+
+  it('shows a login it added as step 1, before the request’s steps', async () => {
+    const login = {
+      steps: [{ number: 1, action: 'fill', target: '#user-name', value: '{{username}}', caption: 'Type your username.', shown: 'fill #user-name', check: false }],
+      byHand: false,
+      added: true,
+    };
+    const { page } = await shown({ ...STATE, login, steps: [], proposal: null });
+    expect(page.querySelector('.login')?.textContent).toContain('Missing step: the login.');
+    expect(page.querySelector('.login .number')?.textContent).toBe('1');
+    expect(page.querySelector('.next')?.textContent).toContain('from step 2');
   });
 
   it('opens the site chosen when disconnected', async () => {

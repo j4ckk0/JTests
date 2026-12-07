@@ -39,6 +39,8 @@ final class Guide {
     private GuideStep proposal;
     private String finished;
     private String feedback = "";
+    /** Whether the login was missing and done when this guide started: the chat says it added it. */
+    private boolean loginAdded;
 
     /** A new guide for that request, from that page; an empty request and no page, none. */
     void reset(String asked, URI from) {
@@ -48,7 +50,12 @@ final class Guide {
         proposal = null;
         finished = null;
         feedback = "";
+        loginAdded = false;
     }
+
+    void loginAdded() { loginAdded = true; }
+
+    boolean isLoginAdded() { return loginAdded; }
 
     /** The model's step, on offer to the user. */
     void propose(GuideStep step) {
@@ -85,9 +92,6 @@ final class Guide {
     List<GuideStep> steps() { return List.copyOf(steps); }
 
     boolean hasSteps() { return !steps.isEmpty(); }
-
-    /** The number the next step is shown with. */
-    int nextNumber() { return steps.size() + 1; }
 
     GuideStep proposal() { return proposal; }
 

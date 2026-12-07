@@ -5,6 +5,8 @@ section as the notes.
 
 ## Unreleased
 
+- The login is the test's step 1, in the chat, the browser's highlights and the test file; when it was missing, the
+  chat says so: "Missing step: the login. Added as step 1", and the request's steps follow from step 2.
 - The chat keeps what you typed and read in it (the message, the questions about the page and their answers,
   the test's name, the DOM) while you visit the other views.
 - A site opened before its login was given: when the chat's page asks for a login, JTests logs in with the

@@ -74,11 +74,19 @@ public final class GuideSession {
     }
 
     /**
-     * All the page shows of the chat: the site it is on, the connection, the guide, the test it makes — its class
-     * name, how many checks it has, its source. Never the credentials.
+     * All the page shows of the chat: the site it is on, the connection, the guide — its login first, when the test
+     * has one, then its steps numbered from {@code firstStepNumber} —, the test it makes: its class name, how many
+     * checks it has, its source. Never the credentials.
      */
-    public record State(String siteId, Connection connection, String url, String message, String request, List<GuideStep> steps,
-                        GuideStep proposal, String finished, String testName, int checks, String testSource) {}
+    public record State(String siteId, Connection connection, String url, String message, String request, TestLogin login,
+                        List<GuideStep> steps, int firstStepNumber, GuideStep proposal, String finished, String testName,
+                        int checks, String testSource) {}
+
+    /**
+     * The test's login, its step 1: the steps that fill the login form (with the placeholders, never the login), or a
+     * login by hand; {@code addedForThisGuide} when it was missing and done as this guide started.
+     */
+    public record TestLogin(List<GuideStep> steps, boolean byHand, boolean addedForThisGuide) {}
 
     /** A guide to save as a test, and the site it was made on — both read at once, under the lock. */
     public record GuideToSave(String siteId, GuidedTest test) {}
@@ -152,11 +160,13 @@ public final class GuideSession {
             GuidedBrowser browser = site.loggedInBrowser();
             if (asked == null || asked.isBlank()) throw new JTestsException("Say what you want to do in the application.");
             String request = asked.strip();
+            boolean loginAdded;
             try {
                 browser.clearHighlight();
                 // read first: it waits for the page to settle, a login form its scripts draw included
                 browser.snapshot();
-                if (site.testHasNoLogin() && browser.asksForLogin()) logInFirst(siteLogin);
+                loginAdded = site.testHasNoLogin() && browser.asksForLogin();
+                if (loginAdded) logInFirst(siteLogin);
             } catch (BrowserException failure) {
                 throw site.failure(failure);
             }
@@ -166,6 +176,7 @@ public final class GuideSession {
                 guide.reset(request, null);
                 throw site.failure(failure);
             }
+            if (loginAdded) guide.loginAdded();
             return publish();
         }
     }
@@ -212,7 +223,7 @@ public final class GuideSession {
                                         + " elements on the page; name exactly one element the snapshot shows.");
                             }
                         }
-                        int number = guide.nextNumber();
+                        int number = stepNumber(guide.steps().size());
                         browser.highlight(step, number);
                         guide.propose(step);
                         LOG.info(() -> "step " + number + " proposed by " + model.describe() + ": " + step.action().jsonName());
@@ -275,7 +286,7 @@ public final class GuideSession {
                 GuideStep start = startStep();
                 if (start != null) browser.perform(start);
                 for (int i = 0; i < steps.size(); i++) {
-                    browser.highlight(steps.get(i), i + 1);
+                    browser.highlight(steps.get(i), stepNumber(i));
                     sleep(pause);
                     browser.clearHighlight();
                     browser.perform(steps.get(i));
@@ -345,16 +356,21 @@ public final class GuideSession {
     /** The login the page asks for, done now and put at the test's start; refused, with what to do, when there is none. */
     private void logInFirst(Credentials siteLogin) throws BrowserException {
         if (siteLogin.isEmpty()) {
-            throw new JTestsException("This page asks for a login: give the site's login in the bar above, then send your request "
-                    + "again. JTests logs in, and the login becomes the test's first steps.");
+            throw new JTestsException("Missing step: the login. This page asks for one: give the site's login in the bar above, "
+                    + "then send your request again. It becomes step 1.");
         }
         message = site.logInHere(siteLogin);
         if (site.connection() == Connection.LOGIN_BY_HAND) {
             publish();
             throw new JTestsException(message);
         }
-        message = "Logged in: the login opens the test.";
+        message = "Logged in: the login is step 1 of the test.";
         LOG.info(() -> "logged in at the guide's start: " + site.origin());
+    }
+
+    /** The number a step of the guide is shown with: from 2 when the test's login is step 1, as its test file says. */
+    private int stepNumber(int index) {
+        return (site.testHasNoLogin() ? 1 : 2) + index;
     }
 
     /** The guide as it stands, as a test of that class name. */
@@ -379,7 +395,7 @@ public final class GuideSession {
         clearHighlightQuietly();
         GuidedBrowser browser = site.browser();
         byte[] png = browser.screenshot();
-        if (guide.proposal() != null) browser.highlight(guide.proposal(), guide.nextNumber());
+        if (guide.proposal() != null) browser.highlight(guide.proposal(), stepNumber(guide.steps().size()));
         return png;
     }
 
@@ -412,8 +428,10 @@ public final class GuideSession {
         String testName = guide.request().isEmpty() ? "" : JavaNames.fromWords(guide.request());
         GuidedTest test = guidedTest(testName);
         String source = site.url() == null || !guide.hasSteps() ? "" : PlaywrightTestWriter.write(test);
+        TestLogin login = test.hasLogin() ? new TestLogin(test.loginSteps(), test.loggedInByHand(), guide.isLoginAdded()) : null;
         state = new State(site.siteId(), site.connection(), site.url() == null ? "" : site.url().toString(), message,
-                guide.request(), test.steps(), guide.proposal(), guide.finished(), testName, test.checks(), source);
+                guide.request(), login, test.steps(), test.firstStepNumber(), guide.proposal(), guide.finished(), testName,
+                test.checks(), source);
         return state;
     }
 }

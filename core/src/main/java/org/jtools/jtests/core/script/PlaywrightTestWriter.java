@@ -51,12 +51,12 @@ public final class PlaywrightTestWriter {
         boolean needsLogin = !test.loginSteps().isEmpty();
         body.add("page.navigate(" + literal(test.url().toString()) + ");");
         if (test.loggedInByHand()) {
-            body.add("// This application is logged in by hand: with the browser shown, Playwright's Inspector waits for it.");
+            body.add("// 1. Log in by hand: with the browser shown, Playwright's Inspector waits for it.");
             body.add("Assumptions.assumeTrue(" + literal("false") + ".equals(System.getenv(" + literal(TestEnvironment.HEADLESS)
                     + ")), " + literal("logs in by hand: run it with " + TestEnvironment.HEADLESS + "=false") + ");");
             body.add("page.pause();");
         } else if (needsLogin) {
-            body.add("// Log in, with " + TestEnvironment.USERNAME + " and " + TestEnvironment.PASSWORD + " from the environment, and wait until it is done.");
+            body.add("// 1. Log in, with " + TestEnvironment.USERNAME + " and " + TestEnvironment.PASSWORD + " from the environment, and wait until it is done.");
             for (GuideStep step : test.loginSteps()) body.add(statement(step));
             body.add("assertThat(page.locator(" + literal(PASSWORD_FIELD) + ")).hasCount(0);");
         }
@@ -67,7 +67,7 @@ public final class PlaywrightTestWriter {
         for (int i = 0; i < test.steps().size(); i++) {
             GuideStep step = test.steps().get(i);
             body.add("");
-            body.add("// " + (i + 1) + ". " + comment(step.caption()));
+            body.add("// " + (test.firstStepNumber() + i) + ". " + comment(step.caption()));
             body.add(statement(step));
         }
         StringBuilder source = new StringBuilder();

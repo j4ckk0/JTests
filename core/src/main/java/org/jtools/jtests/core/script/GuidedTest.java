@@ -33,6 +33,12 @@ import org.jtools.jtests.core.step.GuideStep;
 public record GuidedTest(String className, String request, URI url, List<GuideStep> loginSteps, boolean loggedInByHand,
                          GuideStep start, List<GuideStep> steps) {
 
+    /** Whether the test logs in first: its login steps, or a login by hand. */
+    public boolean hasLogin() { return !loginSteps.isEmpty() || loggedInByHand; }
+
+    /** The number of its first step after the login: the login, when there is one, is step 1. */
+    public int firstStepNumber() { return hasLogin() ? 2 : 1; }
+
     /** How many of its steps check the page rather than act on it. */
     public int checks() {
         return (int) steps.stream().filter(step -> step.action().isCheck()).count();
