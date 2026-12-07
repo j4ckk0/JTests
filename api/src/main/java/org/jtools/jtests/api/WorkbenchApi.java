@@ -72,12 +72,12 @@ final class WorkbenchApi {
                 .post(LOGIN, ex -> {
                     Map<String, Object> body = ex.jsonObject();
                     workbench.setLogin(text(body, "site"), text(body, "username"), text(body, "password"));
-                    return site(workbench.site(text(body, "site")), workbench);
+                    return site(workbench.requireSite(text(body, "site")), workbench);
                 })
                 .post(LOGOUT, ex -> {
                     String site = text(ex.jsonObject(), "site");
                     workbench.forgetLogin(site);
-                    return site(workbench.site(site), workbench);
+                    return site(workbench.requireSite(site), workbench);
                 })
                 .get(TESTS, ex -> workbench.tests(ex.query("site", "")).stream().map(WorkbenchApi::test).toList())
                 .get(SOURCE, ex -> Map.of("name", ex.query("name", ""), "source", workbench.source(ex.query("site", ""), ex.query("name", ""))))
@@ -97,7 +97,7 @@ final class WorkbenchApi {
                     return Map.of("ok", true);
                 })
                 .get(RUNS, ex -> workbench.runs(ex.query("site", "")))
-                .get(RUN, ex -> workbench.run(ex.query("site", ""), ex.query("id", "")))
+                .get(RUN, ex -> workbench.findRun(ex.query("site", ""), ex.query("id", "")))
                 .post(RUN_START, ex -> {
                     Map<String, Object> body = ex.jsonObject();
                     return workbench.startRun(text(body, "site"), texts(body, "tests"), text(body, "suite"), flag(body, "watch")).toJson();

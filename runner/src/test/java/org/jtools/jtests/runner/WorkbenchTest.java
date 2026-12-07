@@ -27,7 +27,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -41,6 +40,7 @@ import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 import org.jtools.jtests.core.workbench.SavedTest;
 import org.jtools.jtests.core.workbench.Site;
+import org.jtools.jtests.core.workbench.RunStatus;
 import org.jtools.jtests.core.workbench.TestRun;
 import org.jtools.jtests.core.workbench.Workbench;
 import org.jtools.jtests.core.workbench.Workspace;
@@ -62,9 +62,9 @@ class WorkbenchTest {
     }
 
     private static Map<String, Object> awaitEnd(Workbench workbench, String siteId, TestRun run) throws InterruptedException {
-        for (int i = 0; i < 600 && run.status() == TestRun.Status.RUNNING; i++) Thread.sleep(100);
+        for (int i = 0; i < 600 && run.status() == RunStatus.RUNNING; i++) Thread.sleep(100);
         Thread.sleep(300);   // the run's file is written once it has ended
-        return workbench.run(siteId, run.id());
+        return workbench.findRun(siteId, run.id());
     }
 
     @Test
@@ -129,7 +129,8 @@ class WorkbenchTest {
             workbench.saveTest(site.id(), orderTea("OrderTea", application, "Order saved: Tea"));
             workbench.setLogin(site.id(), FixtureApplication.USERNAME, FixtureApplication.PASSWORD);
             TestRun run = workbench.startRun(site.id(), List.of("OrderTea"), null, false);
-            Thread.sleep(Duration.ofSeconds(3));
+            // stopped while its test runs, once its browser is being driven: a fixed wait would race a fast run
+            for (int i = 0; i < 1200 && "".equals(run.toJson().get("running")); i++) Thread.sleep(50);
             workbench.cancelRun(run.id());
             assertEquals("cancelled", awaitEnd(workbench, site.id(), run).get("status"));
         }

@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
-import { ApiService, ChatState, PageDom } from '../api.service';
+import { ApiService, GuideState, PageDom } from '../api.service';
 import { CodeView } from '../shared/code-view';
 import { ViewCall, valueOf } from '../shared/view-call';
 import { WorkspaceService } from '../workspace.service';
@@ -34,7 +34,7 @@ export class Chat {
   protected readonly call = new ViewCall();
   protected readonly value = valueOf;
 
-  protected readonly state = signal<ChatState | undefined>(undefined);
+  protected readonly state = signal<GuideState | undefined>(undefined);
   protected readonly mode = signal<Mode>('test');
   protected readonly message = signal('');
   protected readonly rejectReason = signal('');
@@ -51,7 +51,7 @@ export class Chat {
   protected readonly onSelectedSite = computed(() => this.state()?.site === this.workspace.selectedId());
 
   constructor() {
-    this.call.send('Loading…', this.api.chat(), (state) => this.show(state));
+    this.call.send('Loading…', this.api.guideState(), (state) => this.show(state));
     // a refusal stops the steps done without asking: the user reads it first
     effect(() => {
       if (this.call.error()) this.auto.set(false);
@@ -92,7 +92,7 @@ export class Chat {
       if (this.state()?.steps.length && !confirm('Start a new test? The steps of this one are dropped unless you saved it.')) return;
       this.chatCall('Starting…', this.api.startGuide(text), () => {
         this.message.set('');
-        this.nextStep();
+        this.proposeNext();
       });
     } else {
       this.call.send(mode === 'screenshot' ? 'The model is looking at a screenshot…' : 'The model is reading the DOM…',
@@ -103,20 +103,20 @@ export class Chat {
     }
   }
 
-  protected nextStep(): void {
-    this.chatCall('Asking the model for the next step…', this.api.nextStep(), (state) => {
+  protected proposeNext(): void {
+    this.chatCall('Asking the model for the next step…', this.api.proposeNext(), (state) => {
       if (this.auto() && state.proposal) this.perform();
     });
   }
 
   protected perform(): void {
-    this.chatCall('Doing the step…', this.api.performStep(), () => {
-      if (this.auto()) this.nextStep();
+    this.chatCall('Doing the step…', this.api.performProposal(), () => {
+      if (this.auto()) this.proposeNext();
     });
   }
 
   protected reject(): void {
-    this.chatCall('…', this.api.rejectStep(this.rejectReason()), () => this.rejectReason.set(''));
+    this.chatCall('…', this.api.rejectProposal(this.rejectReason()), () => this.rejectReason.set(''));
   }
 
   protected replay(): void {
@@ -124,7 +124,7 @@ export class Chat {
   }
 
   protected save(): void {
-    this.call.send('Saving and compiling the test…', this.api.saveTest(this.testName()), (test) =>
+    this.call.send('Saving and compiling the test…', this.api.saveGuide(this.testName()), (test) =>
       void this.router.navigate(['/tests', test.name]),
     );
   }
@@ -144,14 +144,14 @@ export class Chat {
     }
   }
 
-  private chatCall(doing: string, request: Observable<ChatState>, then?: (state: ChatState) => void): void {
+  private chatCall(doing: string, request: Observable<GuideState>, then?: (state: GuideState) => void): void {
     this.call.send(doing, request, (state) => {
       this.show(state);
       then?.(state);
     });
   }
 
-  private show(state: ChatState): void {
+  private show(state: GuideState): void {
     this.state.set(state);
   }
 }

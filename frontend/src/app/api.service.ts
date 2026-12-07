@@ -17,7 +17,7 @@ export interface Step {
 }
 
 /** The chat (GET api/chat, and the answer of every chat action). */
-export interface ChatState {
+export interface GuideState {
   site: string;
   connection: 'disconnected' | 'logged-in' | 'login-by-hand';
   url: string;
@@ -219,44 +219,44 @@ export class ApiService {
 
   // the chat
 
-  chat(): Observable<ChatState> {
-    return this.http.get<ChatState>('api/chat');
+  guideState(): Observable<GuideState> {
+    return this.http.get<GuideState>('api/chat');
   }
 
-  connect(site: string): Observable<ChatState> {
-    return this.http.post<ChatState>('api/chat/connect', { site });
+  connect(site: string): Observable<GuideState> {
+    return this.http.post<GuideState>('api/chat/connect', { site });
   }
 
-  confirmLoggedIn(): Observable<ChatState> {
-    return this.http.post<ChatState>('api/chat/connect/confirm', {});
+  confirmLoggedIn(): Observable<GuideState> {
+    return this.http.post<GuideState>('api/chat/connect/confirm', {});
   }
 
-  disconnect(): Observable<ChatState> {
-    return this.http.post<ChatState>('api/chat/disconnect', {});
+  disconnect(): Observable<GuideState> {
+    return this.http.post<GuideState>('api/chat/disconnect', {});
   }
 
-  startGuide(request: string): Observable<ChatState> {
-    return this.http.post<ChatState>('api/chat/guide', { request });
+  startGuide(request: string): Observable<GuideState> {
+    return this.http.post<GuideState>('api/chat/guide', { request });
   }
 
-  nextStep(): Observable<ChatState> {
-    return this.http.post<ChatState>('api/chat/next', {});
+  proposeNext(): Observable<GuideState> {
+    return this.http.post<GuideState>('api/chat/next', {});
   }
 
-  performStep(): Observable<ChatState> {
-    return this.http.post<ChatState>('api/chat/perform', {});
+  performProposal(): Observable<GuideState> {
+    return this.http.post<GuideState>('api/chat/perform', {});
   }
 
-  rejectStep(reason: string): Observable<ChatState> {
-    return this.http.post<ChatState>('api/chat/reject', { reason });
+  rejectProposal(reason: string): Observable<GuideState> {
+    return this.http.post<GuideState>('api/chat/reject', { reason });
   }
 
-  replay(pauseMs: number): Observable<ChatState> {
-    return this.http.post<ChatState>('api/chat/replay', { pauseMs });
+  replay(pauseMs: number): Observable<GuideState> {
+    return this.http.post<GuideState>('api/chat/replay', { pauseMs });
   }
 
   /** Saves the chat's guide as a test of its site. */
-  saveTest(name: string): Observable<SavedTest> {
+  saveGuide(name: string): Observable<SavedTest> {
     return this.http.post<SavedTest>('api/chat/save', { name });
   }
 

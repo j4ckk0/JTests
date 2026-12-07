@@ -111,7 +111,7 @@ class WorkbenchRulesTest {
             public void cancel() { killed.set(true); }
         });
         assertTrue(killed.get(), "a JVM attached to a stopped run is stopped at once");
-        run.end(TestRun.Status.PASSED, null);
-        assertEquals(TestRun.Status.CANCELLED, run.status(), "the first end is the one kept");
+        run.end(RunStatus.PASSED, null);
+        assertEquals(RunStatus.CANCELLED, run.status(), "the first end is the one kept");
     }
 }

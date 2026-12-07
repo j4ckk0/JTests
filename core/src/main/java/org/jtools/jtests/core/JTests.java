@@ -82,7 +82,7 @@ public final class JTests {
 
     /** Opens the chat's browser on a site, logged in with the login given for it this session, if any. */
     public GuideSession.State connect(String siteId) {
-        Site site = workbench.site(siteId);
+        Site site = workbench.requireSite(siteId);
         return guide.connect(site.id(), site.url(), workbench.login(siteId));
     }
 

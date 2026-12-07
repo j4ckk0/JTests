@@ -80,7 +80,7 @@
     @if (state()?.request && loggedIn()) {
       <div class="row tools">
         @if (!state()?.proposal && !state()?.finished) {
-          <button type="button" (click)="nextStep()" [disabled]="!!call.busy()">Next step</button>
+          <button type="button" (click)="proposeNext()" [disabled]="!!call.busy()">Next step</button>
         }
         <label class="inline"><input type="checkbox" [checked]="auto()" (change)="auto.set($any($event.target).checked)" /> do the steps without asking</label>
         @if (state()?.steps?.length) {

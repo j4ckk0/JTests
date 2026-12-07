@@ -31,13 +31,13 @@ import java.util.Map;
 public interface TestExecutor {
 
     /** How a test ended. */
-    enum Status { PASSED, FAILED, ABORTED, SKIPPED }
+    enum TestOutcome { PASSED, FAILED, ABORTED, SKIPPED }
 
     /**
      * One test's result: its class, the name it shows, how it ended, how long it took, and why it failed — the
      * message and the trace, as the test's JVM told them (the caller scrubs them).
      */
-    record TestResult(String testClass, String displayName, Status status, long durationMs, String message, String trace) {}
+    record TestResult(String testClass, String displayName, TestOutcome outcome, long durationMs, String message, String trace) {}
 
     /** What a run tells as it goes. */
     interface Listener {

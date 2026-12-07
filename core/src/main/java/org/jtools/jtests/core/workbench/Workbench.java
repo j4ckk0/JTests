@@ -79,7 +79,7 @@ public final class Workbench {
 
     public List<Site> sites() { return workspace.sites(); }
 
-    public Site site(String id) {
+    public Site requireSite(String id) {
         return sites().stream().filter(site -> site.id().equals(id)).findFirst()
                 .orElseThrow(() -> new JTestsException("No site \"" + id + "\": choose one, or add it."));
     }
@@ -95,7 +95,7 @@ public final class Workbench {
                 saved = new Site(newSiteId(name, sites), name.strip(), address);
                 sites.add(saved);
             } else {
-                site(id);
+                requireSite(id);
                 saved = new Site(id, name.strip(), address);
                 sites.replaceAll(site -> site.id().equals(id) ? saved : site);
             }
@@ -107,7 +107,7 @@ public final class Workbench {
     /** Removes a site from the list, once it has no tests nor suites left: they are the user's work. */
     public void deleteSite(String id) {
         synchronized (lock) {
-            site(id);
+            requireSite(id);
             if (!workspace.javaClasses(id).isEmpty()) throw new JTestsException("This site has tests and suites: delete them first.");
             workspace.saveSites(sites().stream().filter(site -> !site.id().equals(id)).toList());
             // its runs go with it: a site added later under the same name must not inherit them
@@ -118,7 +118,7 @@ public final class Workbench {
 
     /** Sets a site's login for this session: kept in memory, never written. */
     public void setLogin(String siteId, String username, String password) {
-        site(siteId);
+        requireSite(siteId);
         logins.put(siteId, new Credentials(username, password));
     }
 
@@ -131,7 +131,7 @@ public final class Workbench {
     // the tests
 
     public List<SavedTest> tests(String siteId) {
-        site(siteId);
+        requireSite(siteId);
         List<String> suites = workspace.infoNames(siteId, SUITES);
         List<Map<?, ?>> runs = workspace.runs(siteId, RUNS_LISTED);
         return workspace.javaClasses(siteId).stream().filter(name -> !suites.contains(name)).map(name -> {
@@ -145,7 +145,7 @@ public final class Workbench {
 
     /** A test's or a suite's Java source, as the workspace holds it: what runs. */
     public String source(String siteId, String className) {
-        site(siteId);
+        requireSite(siteId);
         return workspace.source(siteId, className);
     }
 
@@ -155,7 +155,7 @@ public final class Workbench {
      */
     public SavedTest saveTest(String siteId, PlaywrightTestWriter.GuidedTest test) {
         synchronized (lock) {
-            site(siteId);
+            requireSite(siteId);
             String name = test.className();
             String refusal = JavaNames.refusal(name);
             if (refusal != null) throw new JTestsException(refusal);
@@ -176,7 +176,7 @@ public final class Workbench {
     /** Deletes a test, once no suite has it. */
     public void deleteTest(String siteId, String name) {
         synchronized (lock) {
-            site(siteId);
+            requireSite(siteId);
             if (tests(siteId).stream().noneMatch(test -> test.name().equals(name))) throw new JTestsException("This site has no test " + name + ".");
             for (TestSuite suite : suites(siteId)) {
                 if (suite.tests().contains(name)) throw new JTestsException("The suite " + suite.name() + " has " + name + ": take it out first.");
@@ -189,14 +189,14 @@ public final class Workbench {
     // the suites
 
     public List<TestSuite> suites(String siteId) {
-        site(siteId);
+        requireSite(siteId);
         return workspace.infoNames(siteId, SUITES).stream().map(name -> suite(siteId, name)).toList();
     }
 
     /** Saves a suite of the site's tests, in that order, and writes its Java class; a suite of that name is replaced. */
     public TestSuite saveSuite(String siteId, String name, String title, List<String> tests) {
         synchronized (lock) {
-            site(siteId);
+            requireSite(siteId);
             String refusal = JavaNames.refusal(name);
             if (refusal != null) throw new JTestsException(refusal);
             boolean replacing = workspace.infoNames(siteId, SUITES).contains(name);
@@ -218,7 +218,7 @@ public final class Workbench {
 
     public void deleteSuite(String siteId, String name) {
         synchronized (lock) {
-            site(siteId);
+            requireSite(siteId);
             if (!workspace.infoNames(siteId, SUITES).contains(name)) throw new JTestsException("This site has no suite " + name + ".");
             workspace.deleteClass(siteId, name);
             workspace.deleteInfo(siteId, SUITES, name);
@@ -233,8 +233,8 @@ public final class Workbench {
      */
     public TestRun startRun(String siteId, List<String> tests, String suite, boolean watch) {
         synchronized (lock) {
-            site(siteId);
-            if (current != null && current.status() == TestRun.Status.RUNNING) throw new JTestsException("A run is under way: wait for it, or stop it.");
+            requireSite(siteId);
+            if (current != null && current.status() == RunStatus.RUNNING) throw new JTestsException("A run is under way: wait for it, or stop it.");
             List<String> classes = suite != null && !suite.isEmpty() ? List.of(suite) : tests == null ? List.of() : List.copyOf(tests);
             if (classes.isEmpty()) throw new JTestsException("Choose the tests to run, or a suite.");
             List<String> testsRun = new ArrayList<>();
@@ -244,7 +244,7 @@ public final class Workbench {
             }
             Credentials login = login(siteId);
             boolean logsIn = testsRun.stream().anyMatch(name -> PlaywrightTestWriter.readsLogin(workspace.source(siteId, name)));
-            if (logsIn && login.isEmpty()) throw new JTestsException("These tests log in: give the login of " + site(siteId).name() + " for this session first.");
+            if (logsIn && login.isEmpty()) throw new JTestsException("These tests log in: give the login of " + requireSite(siteId).name() + " for this session first.");
             Map<String, String> environment = new HashMap<>(browserEnvironment.get());
             if (logsIn) {
                 environment.put(PlaywrightTestWriter.USERNAME_VARIABLE, login.username());
@@ -262,21 +262,21 @@ public final class Workbench {
     }
 
     /** A run: the one under way, or one the workspace kept. */
-    public Map<String, Object> run(String siteId, String id) {
+    public Map<String, Object> findRun(String siteId, String id) {
         TestRun live = current;
         if (live != null && live.id().equals(id) && live.siteId().equals(siteId)) return live.toJson();
         if (!Workspace.isRunId(id)) throw new JTestsException("\"" + id + "\" is not a run.");
-        return workspace.runs(site(siteId).id(), RUNS_LISTED * 10).stream().filter(run -> id.equals(run.get("id")))
+        return workspace.runs(requireSite(siteId).id(), RUNS_LISTED * 10).stream().filter(run -> id.equals(run.get("id")))
                 .<Map<String, Object>>map(run -> { Map<String, Object> copy = Json.obj(); run.forEach((k, v) -> copy.put(String.valueOf(k), v)); return copy; })
                 .findFirst().orElseThrow(() -> new JTestsException("No run " + id + " for this site."));
     }
 
     /** The site's runs, the newest first: the one under way, then the kept ones, without their results nor output. */
     public List<Map<String, Object>> runs(String siteId) {
-        site(siteId);
+        requireSite(siteId);
         List<Map<String, Object>> runs = new ArrayList<>();
         TestRun live = current;
-        if (live != null && live.siteId().equals(siteId) && live.status() == TestRun.Status.RUNNING) runs.add(summary(live.toJson()));
+        if (live != null && live.siteId().equals(siteId) && live.status() == RunStatus.RUNNING) runs.add(summary(live.toJson()));
         for (Map<?, ?> kept : workspace.runs(siteId, RUNS_LISTED)) {
             Map<String, Object> copy = Json.obj();
             kept.forEach((key, value) -> copy.put(String.valueOf(key), value));
@@ -301,20 +301,20 @@ public final class Workbench {
         java.nio.file.Path build = workspace.buildFolder(run.siteId(), run.id());
         try {
             executor.compile(workspace.javaFolder(run.siteId()), classes, build);
-            if (run.status() != TestRun.Status.RUNNING) return;
+            if (run.status() != RunStatus.RUNNING) return;
             TestExecutor.Execution started = executor.start(build, classes, environment, run);
             run.attach(started);
             boolean passed = started.await();
             // each end below is kept only if the run is still under way: a stop, told first, stays
-            if (!passed || run.failedCount() > 0) run.end(TestRun.Status.FAILED, null);
-            else if (run.resultCount() == 0) run.end(TestRun.Status.ERROR, "No test ran: is it a JUnit test class, with a @Test method?");
-            else if (run.passedCount() == 0) run.end(TestRun.Status.SKIPPED, "Every test was skipped.");
-            else run.end(TestRun.Status.PASSED, null);
+            if (!passed || run.failedCount() > 0) run.end(RunStatus.FAILED, null);
+            else if (run.resultCount() == 0) run.end(RunStatus.ERROR, "No test ran: is it a JUnit test class, with a @Test method?");
+            else if (run.passedCount() == 0) run.end(RunStatus.SKIPPED, "Every test was skipped.");
+            else run.end(RunStatus.PASSED, null);
         } catch (TestExecutionException | RuntimeException failed) {
-            run.end(TestRun.Status.ERROR, failed.getMessage());
+            run.end(RunStatus.ERROR, failed.getMessage());
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
-            run.end(TestRun.Status.CANCELLED, "Interrupted.");
+            run.end(RunStatus.CANCELLED, "Interrupted.");
         } finally {
             // the record first: a build folder that will not go must not cost the run its record
             try {

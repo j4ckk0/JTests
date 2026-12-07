@@ -98,10 +98,10 @@ class JUnitTestExecutorTest {
 
             assertFalse(allPassed);
             assertEquals(2, told.results.size(), told.results + "\n" + String.join("\n", told.output));
-            assertEquals(TestExecutor.Status.PASSED, told.results.get(0).status(), String.valueOf(told.results.get(0)));
+            assertEquals(TestExecutor.TestOutcome.PASSED, told.results.get(0).outcome(), String.valueOf(told.results.get(0)));
             assertEquals("OrderTea", told.results.get(0).testClass());
             TestExecutor.TestResult coffee = told.results.get(1);
-            assertEquals(TestExecutor.Status.FAILED, coffee.status());
+            assertEquals(TestExecutor.TestOutcome.FAILED, coffee.outcome());
             assertTrue(coffee.message().contains("Order saved: Coffee"), coffee.message());
         }
     }

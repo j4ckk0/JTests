@@ -164,7 +164,7 @@ public final class GuideSession {
 
     /** Closes the browser at once — a guide waiting for its model then fails at its next step — and forgets the site. */
     public State disconnect() {
-        closeBrowserNow();
+        closeBrowserUnlocked();
         synchronized (lock) {
             forget();
             return publish();
@@ -352,7 +352,7 @@ public final class GuideSession {
 
     /** The program's end: the browser closed at once, never waiting for a model's answer. */
     public void close() {
-        closeBrowserNow();
+        closeBrowserUnlocked();
     }
 
     private LanguageModel model() {
@@ -420,7 +420,7 @@ public final class GuideSession {
     }
 
     /** Closes the browser without the lock: whatever holds it then fails at its next call to the browser. */
-    private void closeBrowserNow() {
+    private void closeBrowserUnlocked() {
         GuidedBrowser open = browser;
         if (open != null) open.close();
     }

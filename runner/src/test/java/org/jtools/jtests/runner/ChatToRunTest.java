@@ -48,6 +48,7 @@ import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 import org.jtools.jtests.core.workbench.SavedTest;
 import org.jtools.jtests.core.workbench.Site;
+import org.jtools.jtests.core.workbench.RunStatus;
 import org.jtools.jtests.core.workbench.TestRun;
 import org.jtools.jtests.core.workbench.Workbench;
 import org.jtools.jtests.core.workbench.Workspace;
@@ -83,9 +84,9 @@ class ChatToRunTest {
     }
 
     private static Map<String, Object> awaitEnd(Workbench workbench, String siteId, TestRun run) throws InterruptedException {
-        for (int i = 0; i < 600 && run.status() == TestRun.Status.RUNNING; i++) Thread.sleep(100);
+        for (int i = 0; i < 600 && run.status() == RunStatus.RUNNING; i++) Thread.sleep(100);
         Thread.sleep(300);
-        return workbench.run(siteId, run.id());
+        return workbench.findRun(siteId, run.id());
     }
 
     @Test
