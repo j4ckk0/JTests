@@ -61,7 +61,7 @@ public final class TestLibrary {
     public List<SavedTest> tests(String siteId) {
         sites.require(siteId);
         List<String> suites = workspace.suiteNames(siteId);
-        List<RunRecord> runs = workspace.runs(siteId, RunScheduler.RUNS_LISTED);
+        List<RunRecord> runs = workspace.runs(siteId, Workspace.RUNS_LISTED);
         return workspace.javaClasses(siteId).stream().filter(name -> !suites.contains(name)).map(name -> {
             Optional<TestRecord> record = workspace.testRecord(siteId, name);
             Optional<LastResult> last = lastResult(runs, name);

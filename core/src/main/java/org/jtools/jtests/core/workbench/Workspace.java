@@ -52,6 +52,8 @@ public final class Workspace {
     private static final Pattern SITE_ID = Pattern.compile("[a-z0-9][a-z0-9-]{0,39}");
     private static final Pattern CLASS_NAME = org.jtools.jtests.core.script.JavaNames.CLASS_NAME;
     private static final Pattern RUN_ID = Pattern.compile("[0-9]{8}-[0-9]{6}-[a-z0-9]{4}");
+    /** How many past runs of a site are listed, and searched for a test's last result. */
+    static final int RUNS_LISTED = 30;
     private static final DateTimeFormatter RUN_TIME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
     private static final String JAVA = ".java", JSON = ".json";
     private static final String TESTS = "tests", SUITES = "suites", RUNS = "runs";

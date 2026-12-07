@@ -22,6 +22,7 @@ package org.jtools.jtests.core.port;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -34,7 +35,7 @@ public interface TestExecutor {
     enum TestOutcome {
         PASSED, FAILED, ABORTED, SKIPPED;
 
-        public String jsonName() { return name().toLowerCase(java.util.Locale.ROOT); }
+        public String jsonName() { return name().toLowerCase(Locale.ROOT); }
 
         /** An outcome as {@link #jsonName()} wrote it; a name it does not know reads as aborted. */
         public static TestOutcome fromJsonName(String name) {

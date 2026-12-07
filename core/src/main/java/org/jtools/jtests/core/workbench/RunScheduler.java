@@ -39,8 +39,6 @@ import org.jtools.jtests.core.script.TestEnvironment;
  */
 public final class RunScheduler {
 
-    /** How many past runs of a site are listed, and searched for a test's last result. */
-    static final int RUNS_LISTED = 30;
     private static final Logger LOG = Logger.getLogger(RunScheduler.class.getName());
 
     private final Workspace workspace;
@@ -95,7 +93,7 @@ public final class RunScheduler {
         TestRun live = current;
         if (live != null && live.id().equals(id) && live.siteId().equals(siteId)) return live.record();
         if (!Workspace.isRunId(id)) throw new JTestsException("\"" + id + "\" is not a run.");
-        return workspace.runs(sites.require(siteId).id(), RUNS_LISTED * 10).stream().filter(run -> run.id().equals(id))
+        return workspace.runs(sites.require(siteId).id(), Workspace.RUNS_LISTED * 10).stream().filter(run -> run.id().equals(id))
                 .findFirst().orElseThrow(() -> new JTestsException("No run " + id + " for this site."));
     }
 
@@ -105,7 +103,7 @@ public final class RunScheduler {
         List<RunRecord> runs = new ArrayList<>();
         TestRun live = current;
         if (live != null && live.siteId().equals(siteId) && live.status() == RunStatus.RUNNING) runs.add(live.record());
-        for (RunRecord kept : workspace.runs(siteId, RUNS_LISTED)) {
+        for (RunRecord kept : workspace.runs(siteId, Workspace.RUNS_LISTED)) {
             if (runs.stream().noneMatch(run -> run.id().equals(kept.id()))) runs.add(kept);
         }
         return runs;
