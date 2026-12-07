@@ -64,6 +64,25 @@ describe('Chat', () => {
     confirmed.mockRestore();
   });
 
+  it('keeps what the user typed when they visit another view and come back', async () => {
+    const first = await shown(STATE);
+    const box = first.page.querySelector('textarea') as HTMLTextAreaElement;
+    box.value = 'Order coffee too';
+    box.dispatchEvent(new Event('input'));
+    const name = first.page.querySelector('.save input') as HTMLInputElement;
+    name.value = 'OrderTeaAndCoffee';
+    name.dispatchEvent(new Event('input'));
+    // the same page: the chat view made again, as when the user comes back to it; the draft service is the page's
+    const fixture = TestBed.createComponent(Chat);
+    fixture.detectChanges();
+    first.http.expectOne('api/chat').flush(STATE);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const again = fixture.nativeElement as HTMLElement;
+    expect((again.querySelector('textarea') as HTMLTextAreaElement).value).toBe('Order coffee too');
+    expect((again.querySelector('.save input') as HTMLInputElement).value).toBe('OrderTeaAndCoffee');
+  });
+
   it('opens the site chosen when disconnected', async () => {
     const { page, http } = await shown({ ...STATE, connection: 'disconnected', site: '', request: '', steps: [], proposal: null, testSource: '' });
     [...page.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Open the site')?.click();

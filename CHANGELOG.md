@@ -5,6 +5,8 @@ section as the notes.
 
 ## Unreleased
 
+- The chat keeps what you typed and read in it (the message, the questions about the page and their answers,
+  the test's name, the DOM) while you visit the other views.
 - A site opened before its login was given: when the chat's page asks for a login, JTests logs in with the
   login given since, and the login becomes the test's first steps; without one, it says to give it.
 - *New chat* clears the conversation for a new test, the browser kept open and logged in.

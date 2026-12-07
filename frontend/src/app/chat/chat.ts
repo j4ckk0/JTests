@@ -1,20 +1,12 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
-import { ApiService, GuideState, PageDom } from '../api.service';
+import { ApiService, GuideState } from '../api.service';
 import { CodeView } from '../shared/code-view';
 import { ViewCall, valueOf } from '../shared/view-call';
 import { ModelStateService } from '../model-state.service';
 import { SiteSelectionService } from '../site-selection.service';
-
-/** A question about the page and the model's answer, kept in this view's conversation. */
-interface PageAnswer {
-  question: string;
-  view: 'screenshot' | 'dom';
-  answer: string;
-}
-
-type Mode = 'test' | 'screenshot' | 'dom';
+import { ChatDraftService } from './chat-draft.service';
 
 /**
  * The chat that writes a test: the site opened in a browser JTests drives, logged in with the site's login; the
@@ -37,15 +29,16 @@ export class Chat {
   protected readonly value = valueOf;
 
   protected readonly state = signal<GuideState | undefined>(undefined);
-  protected readonly mode = signal<Mode>('test');
-  protected readonly message = signal('');
-  protected readonly rejectReason = signal('');
-  protected readonly testName = signal('');
-  /** Do the steps one after the other, without asking, until the test is done or a step is refused. */
-  protected readonly auto = signal(false);
-  protected readonly answers = signal<PageAnswer[]>([]);
-  protected readonly dom = signal<PageDom | undefined>(undefined);
-  protected readonly replayPause = signal(1000);
+  // what the user typed and read here, kept while they visit the other views
+  private readonly draft = inject(ChatDraftService);
+  protected readonly mode = this.draft.mode;
+  protected readonly message = this.draft.message;
+  protected readonly rejectReason = this.draft.rejectReason;
+  protected readonly testName = this.draft.testName;
+  protected readonly auto = this.draft.auto;
+  protected readonly answers = this.draft.answers;
+  protected readonly dom = this.draft.dom;
+  protected readonly replayPause = this.draft.replayPause;
 
   protected readonly connected = computed(() => !!this.state() && this.state()!.connection !== 'disconnected');
   protected readonly loggedIn = computed(() => this.state()?.connection === 'logged-in');
@@ -63,11 +56,10 @@ export class Chat {
       }
     });
     // the name offered follows the request: offered once for each new request, then the user's to change
-    let offered = '';
     effect(() => {
       const suggested = this.state()?.testName ?? '';
-      if (suggested && suggested !== offered) {
-        offered = suggested;
+      if (suggested && suggested !== this.draft.offeredName()) {
+        this.draft.offeredName.set(suggested);
         this.testName.set(suggested);
       }
     });
