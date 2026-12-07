@@ -28,11 +28,14 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.port.TestExecutor.TestOutcome;
+import org.jtools.jtests.core.port.TestExecutor.TestResult;
 
 /**
  * The user's tests on disk, one folder: the sites ({@code sites.json}), and for each site its Java classes — tests and
@@ -47,6 +50,7 @@ public final class Workspace {
     private static final Pattern CLASS_NAME = org.jtools.jtests.core.script.JavaNames.CLASS_NAME;
     private static final Pattern RUN_ID = Pattern.compile("[0-9]{8}-[0-9]{6}-[a-z0-9]{4}");
     private static final String JAVA = ".java", JSON = ".json";
+    private static final String TESTS = "tests", SUITES = "suites", RUNS = "runs";
 
     private final Path root;
 
@@ -115,20 +119,27 @@ public final class Workspace {
 
     public void deleteClass(String siteId, String className) { delete(javaFile(siteId, className)); }
 
-    // what JTests knows of the tests and suites, and the runs: JSON objects
+    // what JTests knows of the tests and suites
 
-    public Map<?, ?> info(String siteId, String kind, String name) {
-        Path file = infoFile(siteId, kind, name);
-        return Files.exists(file) && Json.parse(read(file)) instanceof Map<?, ?> map ? map : Map.of();
+    /** A test's record; none for a test written by hand. */
+    public Optional<TestRecord> testRecord(String siteId, String name) {
+        return object(recordFile(siteId, TESTS, name)).map(json -> new TestRecord(text(json.get("request")),
+                text(json.get("created")), json.get("checks") instanceof Number checks ? checks.intValue() : -1));
     }
 
-    public void writeInfo(String siteId, String kind, String name, Map<String, Object> info) { write(infoFile(siteId, kind, name), Json.write(info)); }
+    public void writeTestRecord(String siteId, String name, TestRecord test) {
+        Map<String, Object> json = Json.obj();
+        json.put("request", test.request());
+        json.put("created", test.created());
+        json.put("checks", test.checks());
+        write(recordFile(siteId, TESTS, name), Json.write(json));
+    }
 
-    public void deleteInfo(String siteId, String kind, String name) { delete(infoFile(siteId, kind, name)); }
+    public void deleteTestRecord(String siteId, String name) { delete(recordFile(siteId, TESTS, name)); }
 
-    /** The names the site has information of, of a kind: its suites. */
-    public List<String> infoNames(String siteId, String kind) {
-        Path folder = site(siteId).resolve(kind);
+    /** The names of the site's suites, sorted. */
+    public List<String> suiteNames(String siteId) {
+        Path folder = site(siteId).resolve(SUITES);
         if (!Files.isDirectory(folder)) return List.of();
         try (Stream<Path> files = Files.list(folder)) {
             return files.map(file -> file.getFileName().toString()).filter(name -> name.endsWith(JSON))
@@ -139,24 +150,66 @@ public final class Workspace {
         }
     }
 
-    public void writeRun(String siteId, String runId, Map<String, Object> run) {
-        write(site(siteId).resolve("runs").resolve(checked(RUN_ID, runId, "run") + JSON), Json.write(run));
+    /** A suite as it was saved: its title and its tests, in their order; empty ones if its record is gone. */
+    public TestSuite suite(String siteId, String name) {
+        Map<?, ?> json = object(recordFile(siteId, SUITES, name)).orElse(Map.of());
+        List<String> tests = json.get("tests") instanceof List<?> list ? list.stream().map(String::valueOf).toList() : List.of();
+        return new TestSuite(name, text(json.get("title")), tests);
     }
 
-    /** The site's runs, the newest first, at most {@code limit}. */
-    public List<Map<?, ?>> runs(String siteId, int limit) {
-        Path folder = site(siteId).resolve("runs");
+    public void writeSuite(String siteId, TestSuite suite) {
+        Map<String, Object> json = Json.obj();
+        json.put("title", suite.title());
+        json.put("tests", suite.tests());
+        write(recordFile(siteId, SUITES, suite.name()), Json.write(json));
+    }
+
+    public void deleteSuiteRecord(String siteId, String name) { delete(recordFile(siteId, SUITES, name)); }
+
+    // the runs
+
+    public void writeRun(RunRecord run) {
+        Map<String, Object> json = Json.obj();
+        json.put("id", run.id());
+        json.put("site", run.siteId());
+        json.put("title", run.title());
+        json.put("classes", run.classes());
+        json.put("status", run.status().jsonName());
+        json.put("startedAt", run.startedAt());
+        json.put("endedAt", run.endedAt());
+        json.put("running", run.running());
+        json.put("error", run.error());
+        // the counts, which the record computes, are kept too: the file reads on its own
+        json.put("passed", run.passed());
+        json.put("failed", run.failed());
+        json.put("skipped", run.skipped());
+        json.put("results", run.results().stream().map(result -> {
+            Map<String, Object> one = Json.obj();
+            one.put("testClass", result.testClass());
+            one.put("displayName", result.displayName());
+            one.put("status", result.outcome().jsonName());
+            one.put("durationMs", result.durationMs());
+            one.put("message", result.message());
+            one.put("trace", result.trace());
+            return one;
+        }).toList());
+        json.put("output", run.output());
+        write(site(run.siteId()).resolve(RUNS).resolve(checked(RUN_ID, run.id(), "run") + JSON), Json.write(json));
+    }
+
+    /** The site's last runs, the newest first. */
+    public List<RunRecord> runs(String siteId, int limit) {
+        Path folder = site(siteId).resolve(RUNS);
         if (!Files.isDirectory(folder)) return List.of();
         try (Stream<Path> files = Files.list(folder)) {
             return files.filter(file -> file.getFileName().toString().endsWith(JSON))
                     .sorted(Comparator.comparing((Path file) -> file.getFileName().toString()).reversed()).limit(limit)
-                    .map(file -> Json.parse(read(file))).filter(Map.class::isInstance).<Map<?, ?>>map(Map.class::cast).toList();
+                    .map(Workspace::object).flatMap(Optional::stream).map(json -> run(siteId, json)).toList();
         } catch (IOException failed) {
             throw new UncheckedIOException(failed);
         }
     }
 
-    /** Whether a run's id is one this workspace makes: it names a file. */
     public static boolean isRunId(String id) { return id != null && RUN_ID.matcher(id).matches(); }
 
     /** Removes a site's folder — its runs and builds — once it is out of the list. */
@@ -178,9 +231,33 @@ public final class Workspace {
         return javaFolder(siteId).resolve(checked(CLASS_NAME, className, "class") + JAVA);
     }
 
-    private Path infoFile(String siteId, String kind, String name) {
-        if (!kind.equals("tests") && !kind.equals("suites")) throw new IllegalArgumentException(kind);
-        return site(siteId).resolve(kind).resolve(checked(CLASS_NAME, name, "class") + JSON);
+    private Path recordFile(String siteId, String folder, String name) {
+        return site(siteId).resolve(folder).resolve(checked(CLASS_NAME, name, "class") + JSON);
+    }
+
+    private static RunRecord run(String siteId, Map<?, ?> json) {
+        List<TestResult> results = json.get("results") instanceof List<?> list ? list.stream()
+                .filter(Map.class::isInstance).<Map<?, ?>>map(Map.class::cast)
+                .map(one -> new TestResult(text(one.get("testClass")), text(one.get("displayName")),
+                        TestOutcome.fromJsonName(text(one.get("status"))),
+                        one.get("durationMs") instanceof Number duration ? duration.longValue() : 0,
+                        one.get("message") instanceof String message ? message : null,
+                        one.get("trace") instanceof String trace ? trace : null))
+                .toList() : List.of();
+        return new RunRecord(text(json.get("id")), siteId, text(json.get("title")), texts(json.get("classes")),
+                RunStatus.fromJsonName(text(json.get("status"))), text(json.get("startedAt")), text(json.get("endedAt")),
+                text(json.get("running")), text(json.get("error")), results, texts(json.get("output")));
+    }
+
+    /** A file's JSON object, if the file is there and holds one. */
+    private static Optional<Map<?, ?>> object(Path file) {
+        return Files.exists(file) && Json.parse(read(file)) instanceof Map<?, ?> map ? Optional.of(map) : Optional.empty();
+    }
+
+    private static String text(Object value) { return value == null ? "" : String.valueOf(value); }
+
+    private static List<String> texts(Object value) {
+        return value instanceof List<?> list ? list.stream().map(Workspace::text).toList() : List.of();
     }
 
     private static String checked(Pattern pattern, String name, String what) {

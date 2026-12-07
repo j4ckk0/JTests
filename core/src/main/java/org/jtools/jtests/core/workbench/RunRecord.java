@@ -1,0 +1,58 @@
+package org.jtools.jtests.core.workbench;
+
+/*-
+ * #%L
+ * JTests core
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import java.util.List;
+import java.util.Optional;
+
+import org.jtools.jtests.core.port.TestExecutor.TestOutcome;
+import org.jtools.jtests.core.port.TestExecutor.TestResult;
+
+/**
+ * A run as it stands, or as the workspace keeps it once ended: what it ran, how it went, each test's result and the
+ * end of its output, every text scrubbed of the site's credentials. {@code endedAt} and {@code error} are empty
+ * while it runs; {@code running} names the test under way.
+ */
+public record RunRecord(String id, String siteId, String title, List<String> classes, RunStatus status, String startedAt,
+                        String endedAt, String running, String error, List<TestResult> results, List<String> output) {
+
+    public RunRecord {
+        classes = List.copyOf(classes);
+        results = List.copyOf(results);
+        output = List.copyOf(output);
+    }
+
+    public int passed() { return count(TestOutcome.PASSED); }
+
+    public int failed() { return count(TestOutcome.FAILED); }
+
+    /** Skipped, or aborted by a failed assumption: not run either way. */
+    public int skipped() { return count(TestOutcome.SKIPPED) + count(TestOutcome.ABORTED); }
+
+    /** That test class's result in this run, if it ran. */
+    public Optional<TestResult> resultOf(String testClass) {
+        return results.stream().filter(result -> result.testClass().equals(testClass)).findFirst();
+    }
+
+    private int count(TestOutcome wanted) {
+        return (int) results.stream().filter(result -> result.outcome() == wanted).count();
+    }
+}

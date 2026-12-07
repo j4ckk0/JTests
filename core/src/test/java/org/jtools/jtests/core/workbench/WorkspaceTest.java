@@ -1,0 +1,90 @@
+package org.jtools.jtests.core.workbench;
+
+/*-
+ * #%L
+ * JTests core
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+
+import org.jtools.jtests.core.port.TestExecutor.TestOutcome;
+import org.jtools.jtests.core.port.TestExecutor.TestResult;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** The workspace's files keep the format JTests 1.0.0 wrote: a workspace of then reads the same now. */
+class WorkspaceTest {
+
+    @Test
+    void readsTheRecordsOfJTests100(@TempDir Path folder) throws Exception {
+        Path site = folder.resolve("sites/shop");
+        Files.createDirectories(site.resolve("tests"));
+        Files.createDirectories(site.resolve("suites"));
+        Files.createDirectories(site.resolve("runs"));
+        Files.writeString(site.resolve("tests/OrderTea.json"), """
+                {"request": "Order tea", "created": "2026-12-06T10:00:00Z", "checks": 1}""");
+        Files.writeString(site.resolve("suites/Orders.json"), """
+                {"title": "Every order", "tests": ["OrderTea", "OrderCoffee"]}""");
+        Files.writeString(site.resolve("runs/20261206-100000-ab12.json"), """
+                {"id": "20261206-100000-ab12", "site": "shop", "title": "OrderTea", "classes": ["OrderTea"],
+                 "status": "failed", "startedAt": "2026-12-06T10:00:00Z", "endedAt": "2026-12-06T10:00:09Z",
+                 "running": "", "error": "", "passed": 1, "failed": 1, "skipped": 0,
+                 "results": [
+                   {"testClass": "OrderTea", "displayName": "Order tea", "status": "passed", "durationMs": 812,
+                    "message": null, "trace": null},
+                   {"testClass": "OrderCoffee", "displayName": "Order coffee", "status": "failed", "durationMs": 901,
+                    "message": "expected Coffee", "trace": "at OrderCoffee"}],
+                 "output": ["a line"]}""");
+        Workspace workspace = new Workspace(folder);
+
+        assertEquals(Optional.of(new TestRecord("Order tea", "2026-12-06T10:00:00Z", 1)), workspace.testRecord("shop", "OrderTea"));
+        assertEquals(Optional.empty(), workspace.testRecord("shop", "ByHand"), "a test written by hand has no record");
+        assertEquals(new TestSuite("Orders", "Every order", List.of("OrderTea", "OrderCoffee")), workspace.suite("shop", "Orders"));
+        assertEquals(List.of("Orders"), workspace.suiteNames("shop"));
+
+        RunRecord run = workspace.runs("shop", 10).getFirst();
+        assertEquals(RunStatus.FAILED, run.status());
+        assertEquals(List.of("OrderTea"), run.classes());
+        assertEquals(1, run.passed());
+        assertEquals(1, run.failed());
+        assertEquals(new TestResult("OrderCoffee", "Order coffee", TestOutcome.FAILED, 901, "expected Coffee", "at OrderCoffee"),
+                run.resultOf("OrderCoffee").orElseThrow());
+        assertEquals(List.of("a line"), run.output());
+    }
+
+    @Test
+    void writesWhatItReads(@TempDir Path folder) {
+        Workspace workspace = new Workspace(folder);
+        RunRecord run = new RunRecord("20261206-100000-ab12", "shop", "Orders", List.of("Orders"), RunStatus.PASSED,
+                "2026-12-06T10:00:00Z", "2026-12-06T10:00:09Z", "", "",
+                List.of(new TestResult("OrderTea", "Order tea", TestOutcome.PASSED, 812, null, null)), List.of("a line"));
+        workspace.writeRun(run);
+        assertEquals(List.of(run), workspace.runs("shop", 10));
+
+        workspace.writeTestRecord("shop", "OrderTea", new TestRecord("Order tea", "2026-12-06T10:00:00Z", 2));
+        assertEquals(2, workspace.testRecord("shop", "OrderTea").orElseThrow().checks());
+        workspace.writeSuite("shop", new TestSuite("Orders", "Every order", List.of("OrderTea")));
+        assertTrue(workspace.suiteNames("shop").contains("Orders"));
+    }
+}

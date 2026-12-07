@@ -21,7 +21,7 @@ package org.jtools.jtests.runner;
  */
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -49,6 +49,7 @@ import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 import org.jtools.jtests.core.workbench.SavedTest;
 import org.jtools.jtests.core.workbench.Site;
+import org.jtools.jtests.core.workbench.RunRecord;
 import org.jtools.jtests.core.workbench.RunStatus;
 import org.jtools.jtests.core.workbench.TestRun;
 import org.jtools.jtests.core.workbench.Workbench;
@@ -84,7 +85,7 @@ class ChatToRunTest {
         }
     }
 
-    private static Map<String, Object> awaitEnd(Workbench workbench, String siteId, TestRun run) throws InterruptedException {
+    private static RunRecord awaitEnd(Workbench workbench, String siteId, TestRun run) throws InterruptedException {
         for (int i = 0; i < 600 && run.status() == RunStatus.RUNNING; i++) Thread.sleep(100);
         Thread.sleep(300);
         return workbench.findRun(siteId, run.id());
@@ -130,8 +131,8 @@ class ChatToRunTest {
                 SavedTest saved = jtests.saveGuide("OrderTea");
                 assertEquals(1, saved.checks());
                 assertTrue(workbench.source(site.id(), "OrderTea").contains("containsText(\"Order saved: Tea\")"));
-                Map<String, Object> run = awaitEnd(workbench, site.id(), workbench.startRun(site.id(), List.of("OrderTea"), null, false));
-                assertEquals("passed", run.get("status"), String.valueOf(run));
+                RunRecord run = awaitEnd(workbench, site.id(), workbench.startRun(site.id(), List.of("OrderTea"), null, false));
+                assertEquals(RunStatus.PASSED, run.status(), String.valueOf(run));
             } finally {
                 jtests.close();
             }
@@ -147,13 +148,13 @@ class ChatToRunTest {
                     application.url("/home"), List.of(), false, null,
                     List.of(new GuideStep(StepAction.EXPECT_VISIBLE, Target.role("heading", "Sign in"), null, "A sign-in"))));
             assertTrue(!TestEnvironment.readsLogin(workbench.source(site.id(), "SignInIsOffered")));
-            Map<String, Object> run = awaitEnd(workbench, site.id(), workbench.startRun(site.id(), List.of("SignInIsOffered"), null, false));
-            assertEquals("passed", run.get("status"), String.valueOf(run));
+            RunRecord run = awaitEnd(workbench, site.id(), workbench.startRun(site.id(), List.of("SignInIsOffered"), null, false));
+            assertEquals(RunStatus.PASSED, run.status(), String.valueOf(run));
 
             Files.writeString(folder.resolve("sites/public/java/NotATest.java"), "class NotATest { }\n");
-            Map<String, Object> nothing = awaitEnd(workbench, site.id(), workbench.startRun(site.id(), List.of("NotATest"), null, false));
-            assertEquals("error", nothing.get("status"), "a run where no test ran is not a pass");
-            assertNotNull(nothing.get("error"));
+            RunRecord nothing = awaitEnd(workbench, site.id(), workbench.startRun(site.id(), List.of("NotATest"), null, false));
+            assertEquals(RunStatus.ERROR, nothing.status(), "a run where no test ran is not a pass");
+            assertFalse(nothing.error().isEmpty());
         }
     }
 }

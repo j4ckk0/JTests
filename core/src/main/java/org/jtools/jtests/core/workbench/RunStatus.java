@@ -31,4 +31,10 @@ public enum RunStatus {
     ERROR;
 
     public String jsonName() { return name().toLowerCase(Locale.ROOT); }
+
+    /** A status as {@link #jsonName()} wrote it; a name it does not know reads as an error. */
+    public static RunStatus fromJsonName(String name) {
+        for (RunStatus status : values()) if (status.jsonName().equals(name)) return status;
+        return ERROR;
+    }
 }

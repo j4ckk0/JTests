@@ -31,7 +31,17 @@ import java.util.Map;
 public interface TestExecutor {
 
     /** How a test ended. */
-    enum TestOutcome { PASSED, FAILED, ABORTED, SKIPPED }
+    enum TestOutcome {
+        PASSED, FAILED, ABORTED, SKIPPED;
+
+        public String jsonName() { return name().toLowerCase(java.util.Locale.ROOT); }
+
+        /** An outcome as {@link #jsonName()} wrote it; a name it does not know reads as aborted. */
+        public static TestOutcome fromJsonName(String name) {
+            for (TestOutcome outcome : values()) if (outcome.jsonName().equals(name)) return outcome;
+            return ABORTED;
+        }
+    }
 
     /**
      * One test's result: its class, the name it shows, how it ended, how long it took, and why it failed — the

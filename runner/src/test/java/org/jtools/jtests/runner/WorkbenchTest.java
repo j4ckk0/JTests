@@ -28,7 +28,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Stream;
 
 import org.jtools.jtests.browser.FixtureApplication;
@@ -40,6 +39,7 @@ import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 import org.jtools.jtests.core.workbench.SavedTest;
 import org.jtools.jtests.core.workbench.Site;
+import org.jtools.jtests.core.workbench.RunRecord;
 import org.jtools.jtests.core.workbench.RunStatus;
 import org.jtools.jtests.core.workbench.TestRun;
 import org.jtools.jtests.core.workbench.Workbench;
@@ -61,7 +61,7 @@ class WorkbenchTest {
                 new GuideStep(StepAction.EXPECT_TEXT, Target.of(Target.Kind.CSS, "[role=status]"), expected, "It is saved")));
     }
 
-    private static Map<String, Object> awaitEnd(Workbench workbench, String siteId, TestRun run) throws InterruptedException {
+    private static RunRecord awaitEnd(Workbench workbench, String siteId, TestRun run) throws InterruptedException {
         for (int i = 0; i < 600 && run.status() == RunStatus.RUNNING; i++) Thread.sleep(100);
         Thread.sleep(300);   // the run's file is written once it has ended
         return workbench.findRun(siteId, run.id());
@@ -90,15 +90,15 @@ class WorkbenchTest {
             assertTrue(noLogin.getMessage().contains("log in"), noLogin.getMessage());
 
             workbench.setLogin(site.id(), FixtureApplication.USERNAME, FixtureApplication.PASSWORD);
-            Map<String, Object> one = awaitEnd(workbench, site.id(), workbench.startRun(site.id(), List.of("OrderTea"), null, false));
-            assertEquals("passed", one.get("status"), String.valueOf(one));
+            RunRecord one = awaitEnd(workbench, site.id(), workbench.startRun(site.id(), List.of("OrderTea"), null, false));
+            assertEquals(RunStatus.PASSED, one.status(), String.valueOf(one));
 
             workbench.saveSuite(site.id(), "Orders", "Every order", List.of("OrderTea", "OrderCoffee"));
             assertThrows(JTestsException.class, () -> workbench.deleteTest(site.id(), "OrderTea"), "a test of a suite stays");
-            Map<String, Object> suite = awaitEnd(workbench, site.id(), workbench.startRun(site.id(), null, "Orders", false));
-            assertEquals("failed", suite.get("status"));
-            assertEquals(1L, ((Number) suite.get("passed")).longValue());
-            assertEquals(1L, ((Number) suite.get("failed")).longValue());
+            RunRecord suite = awaitEnd(workbench, site.id(), workbench.startRun(site.id(), null, "Orders", false));
+            assertEquals(RunStatus.FAILED, suite.status());
+            assertEquals(1, suite.passed());
+            assertEquals(1, suite.failed());
 
             List<SavedTest> tests = workbench.tests(site.id());
             assertEquals(List.of("OrderCoffee", "OrderTea"), tests.stream().map(SavedTest::name).toList(), "the suite is not a test");
@@ -130,9 +130,9 @@ class WorkbenchTest {
             workbench.setLogin(site.id(), FixtureApplication.USERNAME, FixtureApplication.PASSWORD);
             TestRun run = workbench.startRun(site.id(), List.of("OrderTea"), null, false);
             // stopped while its test runs, once its browser is being driven: a fixed wait would race a fast run
-            for (int i = 0; i < 1200 && "".equals(run.toJson().get("running")); i++) Thread.sleep(50);
+            for (int i = 0; i < 1200 && run.record().running().isEmpty(); i++) Thread.sleep(50);
             workbench.cancelRun(run.id());
-            assertEquals("cancelled", awaitEnd(workbench, site.id(), run).get("status"));
+            assertEquals(RunStatus.CANCELLED, awaitEnd(workbench, site.id(), run).status());
         }
     }
 }

@@ -23,16 +23,13 @@ package org.jtools.jtests.core.workbench;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 
-import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.port.TestExecutor;
 
 /**
  * One run of tests or of a suite, as it goes and once it has ended: what it runs, its state, each test's result, the
- * last lines its tests and browser wrote, and its summary. Everything it is told is scrubbed of the site's
+ * last lines its tests and browser wrote. Everything it is told is scrubbed of the site's
  * credentials before it is kept. Told from the run's thread, read from the server's: every method on its changing
  * state is synchronized.
  */
@@ -112,42 +109,8 @@ public final class TestRun implements TestExecutor.Listener {
         endedAt = Instant.now().toString();
     }
 
-    /** The run as JSON: what the API answers and the workspace keeps. */
-    public synchronized Map<String, Object> toJson() {
-        Map<String, Object> json = Json.obj();
-        json.put("id", id);
-        json.put("site", siteId);
-        json.put("title", title);
-        json.put("classes", classes);
-        json.put("status", status.jsonName());
-        json.put("startedAt", startedAt);
-        json.put("endedAt", endedAt);
-        json.put("running", running);
-        json.put("error", error);
-        json.put("passed", count(TestExecutor.TestOutcome.PASSED));
-        json.put("failed", count(TestExecutor.TestOutcome.FAILED));
-        json.put("skipped", count(TestExecutor.TestOutcome.SKIPPED) + count(TestExecutor.TestOutcome.ABORTED));
-        json.put("results", results.stream().map(result -> {
-            Map<String, Object> one = Json.obj();
-            one.put("testClass", result.testClass());
-            one.put("displayName", result.displayName());
-            one.put("status", result.outcome().name().toLowerCase(Locale.ROOT));
-            one.put("durationMs", result.durationMs());
-            one.put("message", result.message());
-            one.put("trace", result.trace());
-            return one;
-        }).toList());
-        json.put("output", List.copyOf(output));
-        return json;
-    }
-
-    synchronized int resultCount() { return results.size(); }
-
-    synchronized int passedCount() { return (int) count(TestExecutor.TestOutcome.PASSED); }
-
-    synchronized int failedCount() { return (int) count(TestExecutor.TestOutcome.FAILED); }
-
-    private long count(TestExecutor.TestOutcome wanted) {
-        return results.stream().filter(result -> result.outcome() == wanted).count();
+    /** The run as it stands. */
+    public synchronized RunRecord record() {
+        return new RunRecord(id, siteId, title, classes, status, startedAt, endedAt, running, error, results, output);
     }
 }

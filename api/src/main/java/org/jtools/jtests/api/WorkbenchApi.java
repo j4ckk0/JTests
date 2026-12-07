@@ -28,6 +28,7 @@ import java.util.Map;
 
 import org.jtools.framework.server.WebServer;
 import org.jtools.framework.support.Json;
+import org.jtools.jtests.core.workbench.RunRecord;
 import org.jtools.jtests.core.workbench.SavedTest;
 import org.jtools.jtests.core.workbench.Site;
 import org.jtools.jtests.core.workbench.TestSuite;
@@ -96,11 +97,11 @@ final class WorkbenchApi {
                     workbench.deleteSuite(text(body, "site"), text(body, "name"));
                     return Map.of("ok", true);
                 })
-                .get(RUNS, ex -> workbench.runs(ex.query("site", "")))
-                .get(RUN, ex -> workbench.findRun(ex.query("site", ""), ex.query("id", "")))
+                .get(RUNS, ex -> workbench.runs(ex.query("site", "")).stream().map(run -> run(run, false)).toList())
+                .get(RUN, ex -> run(workbench.findRun(ex.query("site", ""), ex.query("id", "")), true))
                 .post(RUN_START, ex -> {
                     Map<String, Object> body = ex.jsonObject();
-                    return workbench.startRun(text(body, "site"), texts(body, "tests"), text(body, "suite"), flag(body, "watch")).toJson();
+                    return run(workbench.startRun(text(body, "site"), texts(body, "tests"), text(body, "suite"), flag(body, "watch")).record(), true);
                 })
                 .post(RUN_CANCEL, ex -> {
                     workbench.cancelRun(text(ex.jsonObject(), "id"));
@@ -135,6 +136,37 @@ final class WorkbenchApi {
         out.put("name", suite.name());
         out.put("title", suite.title());
         out.put("tests", suite.tests());
+        return out;
+    }
+
+    /** A run, with its results and output only in {@code detail}: a list of runs shows their summaries. */
+    static Map<String, Object> run(RunRecord run, boolean detail) {
+        Map<String, Object> out = Json.obj();
+        out.put("id", run.id());
+        out.put("site", run.siteId());
+        out.put("title", run.title());
+        out.put("classes", run.classes());
+        out.put("status", run.status().jsonName());
+        out.put("startedAt", run.startedAt());
+        out.put("endedAt", run.endedAt());
+        out.put("running", run.running());
+        out.put("error", run.error());
+        out.put("passed", run.passed());
+        out.put("failed", run.failed());
+        out.put("skipped", run.skipped());
+        if (detail) {
+            out.put("results", run.results().stream().map(result -> {
+                Map<String, Object> one = Json.obj();
+                one.put("testClass", result.testClass());
+                one.put("displayName", result.displayName());
+                one.put("status", result.outcome().jsonName());
+                one.put("durationMs", result.durationMs());
+                one.put("message", result.message());
+                one.put("trace", result.trace());
+                return one;
+            }).toList());
+            out.put("output", run.output());
+        }
         return out;
     }
 }
