@@ -33,6 +33,9 @@ import org.jtools.jtests.core.step.PlanStep;
  */
 final class Guide {
 
+    /** How many expected results that do not hold are tried for a step before it is kept without one. */
+    static final int MAX_EXPECTED_TRIES = 3;
+
     private String request = "";
     /** The page the guide started from: the test and the replay go there once logged in. */
     private URI startUrl;
@@ -42,6 +45,10 @@ final class Guide {
     private String feedback = "";
     /** Whether the login was missing and done when this guide started: the chat says it added it. */
     private boolean loginAdded;
+    /** Whether the last step, an action, waits for its expected result: what the model is asked next. */
+    private boolean expecting;
+    /** The expected results proposed for the last step that did not hold or were not checks. */
+    private int expectedTries;
 
     /** A new guide for that request, from that page; an empty request and no page, none. */
     void reset(String asked, URI from) {
@@ -52,6 +59,8 @@ final class Guide {
         finished = null;
         feedback = "";
         loginAdded = false;
+        expecting = false;
+        expectedTries = 0;
     }
 
     void loginAdded() { loginAdded = true; }
@@ -74,8 +83,42 @@ final class Guide {
     /** The step on offer, done: it joins the guide. */
     void accept() {
         steps.add(PlanStep.of(proposal));
+        // an action is followed by its expected result; a check stands on its own
+        expecting = !proposal.action().isCheck();
+        expectedTries = 0;
         proposal = null;
     }
+
+    /** The check on offer, held on the page: the last step's expected result. */
+    void acceptExpected() {
+        PlanStep last = steps.removeLast();
+        steps.add(new PlanStep(last.action(), proposal));
+        proposal = null;
+        expecting = false;
+        feedback = "";
+    }
+
+    /** An expected result that did not hold, told to the model; false once the tries are spent — the step then has none. */
+    boolean expectedFailed(String why) {
+        proposal = null;
+        feedback = why;
+        if (++expectedTries < MAX_EXPECTED_TRIES) return true;
+        skipExpected();
+        return false;
+    }
+
+    /** The last step kept without an expected result. */
+    void skipExpected() {
+        expecting = false;
+        expectedTries = 0;
+        proposal = null;
+        feedback = "";
+    }
+
+    boolean isExpecting() { return expecting; }
+
+    /** The step that waits for its expected result: the last one. */
+    PlanStep last() { return steps.getLast(); }
 
     /** The user declines the step on offer: the model is told so, and why, when it is asked for the next one. */
     void reject(String reason) {

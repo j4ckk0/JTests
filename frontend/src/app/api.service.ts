@@ -14,6 +14,8 @@ export interface Step {
   shown: string;
   /** A check (expect_visible, expect_text): what makes the guide a test. */
   check: boolean;
+  /** A plan step's expected result: the check made once it is done; null when it has none. */
+  expected?: Step | null;
 }
 
 /** The chat (GET api/chat, and the answer of every chat action). */
@@ -27,6 +29,8 @@ export interface GuideState {
   login: TestLogin | null;
   steps: Step[];
   proposal: Step | null;
+  /** The last step waits for its expected result: the proposal, when there is one, is that check. */
+  expecting: boolean;
   finished: string | null;
   /** The class name the test would be saved under. */
   testName: string;
@@ -280,6 +284,11 @@ export class ApiService {
 
   rejectProposal(reason: string): Observable<GuideState> {
     return this.http.post<GuideState>('api/chat/reject', { reason });
+  }
+
+  /** The last step kept without an expected result. */
+  skipExpected(): Observable<GuideState> {
+    return this.http.post<GuideState>('api/chat/expected/skip', {});
   }
 
   /** A new chat: the request and its steps cleared, the browser kept where it is. */

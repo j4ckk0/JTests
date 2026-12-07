@@ -73,6 +73,23 @@ public final class StepPrompt {
      * context.
      */
     public static ModelRequest next(String request, List<GuideStep> done, PageSnapshot page, String feedback, int maxTree) {
+        return question(request, done, page, feedback, maxTree, "");
+    }
+
+    /**
+     * The question for the expected result of the step just done: one check of what it changed on the page, which
+     * the test makes after that step. The page is the one the step left.
+     */
+    public static ModelRequest expectedOf(String request, List<GuideStep> done, GuideStep last, PageSnapshot page, String feedback,
+                                          int maxTree) {
+        String task = "\nThe step just done: " + last.describe() + " — " + last.caption() + "\n"
+                + "Do not propose the next step. Propose ONE check that proves this step worked, on the page as it is now:\n"
+                + "expect_visible on an element that appeared, or expect_text on a text the page now shows because of it.\n"
+                + "Answer with the JSON of that check only.\n";
+        return question(request, done, page, feedback, maxTree, task);
+    }
+
+    private static ModelRequest question(String request, List<GuideStep> done, PageSnapshot page, String feedback, int maxTree, String task) {
         StringBuilder question = new StringBuilder();
         question.append("Request of the person:\n").append(request.strip()).append("\n\n");
         question.append("Steps done so far:\n");
@@ -85,6 +102,7 @@ public final class StepPrompt {
         boolean cut = tree.length() > maxTree;
         question.append("ARIA snapshot").append(cut ? " (cut after " + maxTree + " characters)" : "").append(":\n")
                 .append("<<<PAGE DATA\n").append(cut ? tree.substring(0, maxTree) : tree).append("\nPAGE DATA>>>\n");
+        question.append(task);
         if (!feedback.isEmpty()) {
             question.append("\nYour previous answer was refused: ").append(feedback).append("\nAnswer again.\n");
         }

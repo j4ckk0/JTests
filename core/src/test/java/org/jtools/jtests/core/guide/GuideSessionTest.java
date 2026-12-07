@@ -28,6 +28,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
 import java.time.Duration;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -83,14 +85,32 @@ class GuideSessionTest {
         @Override
         public void clearHighlight() { clears.incrementAndGet(); }
 
+        /** A check of a text "absent" does not hold, as on a page that does not show it. */
         @Override
-        public void perform(GuideStep step) {}
+        public void perform(GuideStep step) throws BrowserException {
+            if ("absent".equals(step.value())) throw new BrowserException("The check does not hold: no such text.");
+        }
 
         @Override
         public void close() { closed = true; }
     }
 
     private static final String CLICK_ORDERS = "{\"action\":\"click\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"Open\"}";
+
+    private static final String EXPECT_ORDERS = "{\"action\":\"expect_visible\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"The orders are shown\"}";
+    private static final String EXPECT_ABSENT = "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"value\":\"absent\",\"caption\":\"Absent\"}";
+
+    /** A model that answers these, in order, then "done". */
+    private static LanguageModel scripted(String... answers) {
+        Deque<String> left = new ArrayDeque<>(List.of(answers));
+        return new LanguageModel() {
+            @Override
+            public String answer(ModelRequest request) { return left.isEmpty() ? "{\"action\":\"done\",\"summary\":\"done\"}" : left.removeFirst(); }
+
+            @Override
+            public String describe() { return "scripted"; }
+        };
+    }
 
     private static LanguageModel answering(String answer) {
         return new LanguageModel() {
@@ -124,13 +144,55 @@ class GuideSessionTest {
         assertTrue(started.login().addedForThisGuide(), "the chat says the login was missing, and added");
         assertEquals(2, started.login().steps().size());
         assertEquals(2, started.firstStepNumber(), "the login is step 1, the request's steps follow");
+        assertEquals("Logged in: the login is step 1 of the test.", started.message());
         guide.proposeNext();
         GuideSession.State done = guide.performProposal();
-        assertEquals("Logged in: the login is step 1 of the test.", done.message());
         String test = done.testSource();
         assertTrue(test.indexOf("@DisplayName(\"1. Log in\")") < test.indexOf("@DisplayName(\"2. Open\")"), "the login comes first: " + test);
         assertFalse(guide.startGuide("Open the help", Credentials.none()).login().addedForThisGuide(), "a next guide finds it there");
         assertFalse(test.contains("pw-1") || test.contains("alice"), "never the login itself");
+    }
+
+    @Test
+    void attachesToAnActionTheExpectedResultThatHolds() {
+        FakeBrowser browser = new FakeBrowser();
+        LanguageModel model = scripted(CLICK_ORDERS, CLICK_ORDERS, EXPECT_ABSENT, EXPECT_ORDERS, CLICK_ORDERS);
+        GuideSession guide = new GuideSession(() -> browser, () -> model);
+        guide.connect("shop", "https://app.example/home", Credentials.none());
+        guide.startGuide("Open the orders", Credentials.none());
+        guide.proposeNext();
+        assertTrue(guide.performProposal().expecting(), "an action waits for its expected result");
+
+        // a click is not a check: refused, the model asked again; its check does not hold: told, and asked again
+        GuideSession.State offered = guide.proposeNext();
+        assertEquals(StepAction.EXPECT_TEXT, offered.proposal().action());
+        GuideSession.State failed = guide.performProposal();
+        assertTrue(failed.expecting() && failed.proposal() == null, failed.message());
+        assertTrue(failed.message().contains("does not hold"), failed.message());
+        guide.proposeNext();
+        GuideSession.State held = guide.performProposal();
+        assertFalse(held.expecting());
+        assertEquals(StepAction.EXPECT_VISIBLE, held.steps().getFirst().expected().action(), "the check joins its step");
+        assertEquals(1, held.checks());
+        assertTrue(held.testSource().contains("// expected: The orders are shown"), held.testSource());
+        assertEquals(StepAction.CLICK, guide.proposeNext().proposal().action(), "then the next step");
+    }
+
+    @Test
+    void neverHangsOnAnExpectedResult() {
+        FakeBrowser browser = new FakeBrowser();
+        GuideSession guide = new GuideSession(() -> browser, () -> answering(CLICK_ORDERS));
+        guide.connect("shop", "https://app.example/home", Credentials.none());
+        guide.startGuide("Open the orders", Credentials.none());
+        guide.proposeNext();
+        guide.performProposal();
+        // a model that never answers a check: the step goes on without an expected result
+        GuideSession.State without = guide.proposeNext();
+        assertFalse(without.expecting());
+        assertEquals("No expected result found for step 1: it is kept without one.", without.message());
+        assertEquals(StepAction.CLICK, guide.proposeNext().proposal().action());
+        guide.performProposal();
+        assertFalse(guide.skipExpected().expecting(), "the user may skip it too");
     }
 
     @Test

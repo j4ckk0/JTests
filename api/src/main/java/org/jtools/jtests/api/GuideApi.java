@@ -54,6 +54,7 @@ final class GuideApi {
     static final String REJECT = WebServer.API + "/chat/reject";
     static final String REPLAY = WebServer.API + "/chat/replay";
     static final String RESET = WebServer.API + "/chat/reset";
+    static final String SKIP_EXPECTED = WebServer.API + "/chat/expected/skip";
     static final String SAVE = WebServer.API + "/chat/save";
     static final String DOM = WebServer.API + "/chat/page/dom";
     static final String ANALYSE = WebServer.API + "/chat/page/analyse";
@@ -72,6 +73,7 @@ final class GuideApi {
                 .post(REJECT, ex -> state(guide.rejectProposal(text(ex.jsonObject(), "reason"))))
                 .post(REPLAY, ex -> state(guide.replay(replayPause(ex))))
                 .post(RESET, ex -> state(guide.resetGuide()))
+                .post(SKIP_EXPECTED, ex -> state(guide.skipExpected()))
                 .post(SAVE, ex -> WorkbenchApi.test(application.saveGuide(text(ex.jsonObject(), "name"))))
                 .get(DOM, ex -> dom(guide.readDom()))
                 .post(ANALYSE, ex -> {
@@ -94,7 +96,9 @@ final class GuideApi {
         int first = state.firstStepNumber();
         for (int i = 0; i < state.steps().size(); i++) steps.add(planStep(state.steps().get(i), first + i));
         out.put("steps", steps);
-        out.put("proposal", state.proposal() == null ? null : step(state.proposal(), first + state.steps().size()));
+        // while a step waits for its expected result, the check on offer is that step's: it bears its number
+        out.put("proposal", state.proposal() == null ? null : step(state.proposal(), first + state.steps().size() - (state.expecting() ? 1 : 0)));
+        out.put("expecting", state.expecting());
         out.put("finished", state.finished());
         out.put("testName", state.testName());
         out.put("checks", state.checks());

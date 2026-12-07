@@ -103,16 +103,19 @@ class GuideInBrowserTest {
         assertEquals(StepAction.CLICK, first.proposal().action());
         assertTrue(model.asked.get(1).question().contains("finds 0 elements"), "the model is told why its first answer was refused");
         jtests.performProposal();
+        jtests.skipExpected();   // straight on to the next action
 
         model.answers.add("{\"action\":\"navigate\",\"value\":\"https://elsewhere.example/\",\"caption\":\"Leave\"}");
         model.answers.add("{\"action\":\"fill\",\"target\":{\"by\":\"label\",\"text\":\"Product\"},\"value\":\"Tea\",\"caption\":\"Name the product\"}");
         jtests.proposeNext();
         assertTrue(model.asked.getLast().question().contains("is elsewhere"), "a URL of another site is refused");
         jtests.performProposal();
+        jtests.skipExpected();   // straight on to the next action
 
         model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"role\",\"role\":\"button\",\"name\":\"Save\"},\"caption\":\"Save the order\"}");
         jtests.proposeNext();
         jtests.performProposal();
+        jtests.skipExpected();   // straight on to the next action
         model.answers.add("{\"action\":\"done\",\"summary\":\"The order is saved.\"}");
         GuideSession.State done = jtests.proposeNext();
         assertEquals("The order is saved.", done.finished());
@@ -137,6 +140,7 @@ class GuideInBrowserTest {
         model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"Open the orders\"}");
         jtests.proposeNext();
         jtests.performProposal();
+        jtests.skipExpected();   // straight on to the next action
         GuideSession.State replayed = jtests.replay(java.time.Duration.ofMillis(10));
         assertEquals("Replayed 1 step.", replayed.message());
     }
@@ -148,11 +152,13 @@ class GuideInBrowserTest {
         model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"Open the orders\"}");
         jtests.proposeNext();
         jtests.performProposal();
+        jtests.skipExpected();   // straight on to the next action
 
         jtests.startGuide("Order tea", Credentials.none());
         model.answers.add("{\"action\":\"fill\",\"target\":{\"by\":\"label\",\"text\":\"Product\"},\"value\":\"Tea\",\"caption\":\"Name it\"}");
         jtests.proposeNext();
         jtests.performProposal();
+        jtests.skipExpected();   // straight on to the next action
         model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"role\",\"role\":\"button\",\"name\":\"Save\"},\"caption\":\"Save\"}");
         jtests.proposeNext();
         GuideSession.State second = jtests.performProposal();
@@ -220,9 +226,11 @@ class GuideInBrowserTest {
         model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"Open the orders\"}");
         jtests.proposeNext();
         jtests.performProposal();
+        jtests.skipExpected();   // straight on to the next action
         model.answers.add("{\"action\":\"fill\",\"target\":{\"by\":\"label\",\"text\":\"Product\"},\"value\":\"Green tea\",\"caption\":\"Name it\"}");
         jtests.proposeNext();
         jtests.performProposal();
+        jtests.skipExpected();   // straight on to the next action
         GuidedBrowser.PageDom dom = jtests.readDom();
         assertEquals(1, dom.frames().size());
         String html = dom.frames().getFirst().html();

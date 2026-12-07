@@ -14,6 +14,7 @@ const STATE: GuideState = {
   request: 'Order tea',
   login: null,
   steps: [{ number: 1, action: 'click', target: 'link "Orders"', value: null, caption: 'Open the orders', shown: 'click link "Orders"', check: false }],
+  expecting: false,
   proposal: { number: 2, action: 'expect_text', target: 'status ""', value: 'Saved', caption: 'Check it is saved', shown: 'expect_text status "" Saved', check: true },
   finished: null,
   testName: 'OrderTea',
@@ -94,6 +95,18 @@ describe('Chat', () => {
     expect(page.querySelector('.login')?.textContent).toContain('Missing step: the login.');
     expect(page.querySelector('.login .number')?.textContent).toBe('1');
     expect(page.querySelector('.next')?.textContent).toContain('from step 2');
+  });
+
+  it('offers the last step’s expected result to check, or to skip', async () => {
+    const { page, http } = await shown({
+      ...STATE,
+      expecting: true,
+      proposal: { number: 1, action: 'expect_text', target: 'status ""', value: 'Saved', caption: 'It is saved', shown: 'expect_text status "" Saved', check: true },
+    });
+    expect(page.querySelector('.proposal')?.textContent).toContain('expected result');
+    expect([...page.querySelectorAll('.proposal button')].map((b) => b.textContent?.trim())).toEqual(['Check it', 'Not this one', 'Skip']);
+    [...page.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Skip')?.click();
+    expect(http.expectOne('api/chat/expected/skip').request.method).toBe('POST');
   });
 
   it('opens the site chosen when disconnected', async () => {

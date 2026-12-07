@@ -110,24 +110,27 @@ class ChatToRunTest {
                 model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"Open the orders\"}");
                 guide.proposeNext();
                 guide.performProposal();
+                guide.skipExpected();
                 model.answers.add("{\"action\":\"fill\",\"target\":{\"by\":\"label\",\"text\":\"Product\"},\"value\":\"Tea\",\"caption\":\"Name it\"}");
                 guide.proposeNext();
                 guide.performProposal();
+                guide.skipExpected();
                 model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"role\",\"role\":\"button\",\"name\":\"Save\"},\"caption\":\"Save it\"}");
                 guide.proposeNext();
                 guide.performProposal();
 
+                // the save's expected result: one that does not hold goes back to the model, which proposes another
                 model.answers.add("{\"action\":\"expect_text\",\"target\":{\"by\":\"css\",\"text\":\"[role=status]\"},\"value\":\"Order saved: Coffee\",\"caption\":\"Saved?\"}");
                 assertTrue(guide.proposeNext().proposal().action().isCheck());
-                JTestsException wrong = assertThrows(JTestsException.class, guide::performProposal, "a check that does not hold");
-                assertTrue(wrong.getMessage().contains("Coffee"), wrong.getMessage());
-                assertEquals(3, guide.state().steps().size(), "the wrong check is not recorded");
-                guide.rejectProposal("it does not hold: " + wrong.getMessage());
+                GuideSession.State wrong = guide.performProposal();
+                assertTrue(wrong.expecting() && wrong.message().contains("does not hold"), wrong.message());
+                assertEquals(null, wrong.steps().getLast().expected(), "the wrong check is not recorded");
 
                 model.answers.add("{\"action\":\"expect_text\",\"target\":{\"by\":\"css\",\"text\":\"[role=status]\"},\"value\":\"Order saved: Tea\",\"caption\":\"It is saved\"}");
                 guide.proposeNext();
                 GuideSession.State checked = guide.performProposal();
                 assertEquals(1, checked.checks());
+                assertEquals("It is saved", checked.steps().getLast().expected().caption(), "the save's expected result");
 
                 SavedTest saved = jtests.saveGuide("OrderTea");
                 assertEquals(1, saved.checks());

@@ -94,6 +94,15 @@
   border: 2px solid var(--accent);
 }
 
+.conversation .proposal.expectation {
+  border-color: var(--accent);
+}
+
+.expected {
+  margin-top: 0.35rem;
+  font-size: 0.9rem;
+}
+
 .conversation .finished {
   background: var(--ok-fill);
   color: var(--ok-text);

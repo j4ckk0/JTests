@@ -113,6 +113,13 @@ export class Chat {
     });
   }
 
+  /** Keeps the last step without an expected result, then goes on when the steps are done without asking. */
+  protected skipExpected(): void {
+    this.chatCall('…', this.api.skipExpected(), () => {
+      if (this.auto()) this.proposeNext();
+    });
+  }
+
   protected reject(): void {
     this.chatCall('…', this.api.rejectProposal(this.rejectReason()), () => this.rejectReason.set(''));
   }

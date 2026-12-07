@@ -76,12 +76,13 @@ public final class GuideSession {
 
     /**
      * All the page shows of the chat: the site it is on, the connection, the guide — its login first, when the test
-     * has one, then its steps numbered from {@code firstStepNumber} —, the test it makes: its class name, how many
+     * has one, then its steps numbered from {@code firstStepNumber}, each with its expected result; the step on offer,
+     * which is the last step's expected result while {@code expecting} —, the test it makes: its class name, how many
      * checks it has, its source. Never the credentials.
      */
     public record State(String siteId, Connection connection, String url, String message, String request, TestLogin login,
-                        List<PlanStep> steps, int firstStepNumber, GuideStep proposal, String finished, String testName,
-                        int checks, String testSource) {}
+                        List<PlanStep> steps, int firstStepNumber, GuideStep proposal, boolean expecting, String finished,
+                        String testName, int checks, String testSource) {}
 
     /**
      * The test's login, its step 1: the steps that fill the login form (with the placeholders, never the login), or a
@@ -205,18 +206,28 @@ public final class GuideSession {
             if (guide.request().isEmpty()) throw new JTestsException("Start a guide first: say what you want to do.");
             LanguageModel model = models.get();
             String refusal = guide.feedback();
+            boolean expecting = guide.isExpecting();
+            message = "";
             try {
                 clearHighlightQuietly();
                 for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
                     GuidedBrowser.PageSnapshot page = scrubbed(browser.snapshot());
-                    String answer = model.answer(StepPrompt.next(guide.request(), PlanStep.statements(guide.steps()), page, refusal, model.maxPageChars()));
+                    List<GuideStep> done = PlanStep.statements(guide.steps());
+                    String answer = model.answer(expecting
+                            ? StepPrompt.expectedOf(guide.request(), done, guide.last().action(), page, refusal, model.maxPageChars())
+                            : StepPrompt.next(guide.request(), done, page, refusal, model.maxPageChars()));
                     try {
                         NextStep next = StepParser.parse(answer, site.origin());
                         if (next instanceof NextStep.Finished(String summary)) {
+                            if (expecting) throw new InvalidStepException("Propose the check of the step just done, not \"done\".");
                             guide.finish(summary);
                             return publish();
                         }
                         GuideStep step = ((NextStep.Proposed) next).step();
+                        if (expecting && !step.action().isCheck()) {
+                            throw new InvalidStepException("An expected result is a check: expect_visible or expect_text, not "
+                                    + step.action().jsonName() + ".");
+                        }
                         if (step.target() != null) {
                             int found = browser.count(step.target());
                             if (found != 1) {
@@ -224,7 +235,7 @@ public final class GuideSession {
                                         + " elements on the page; name exactly one element the snapshot shows.");
                             }
                         }
-                        int number = stepNumber(guide.steps().size());
+                        int number = stepNumber(guide.steps().size() - (expecting ? 1 : 0));
                         browser.highlight(step, number);
                         guide.propose(step);
                         LOG.info(() -> "step " + number + " proposed by " + model.describe() + ": " + step.action().jsonName());
@@ -238,15 +249,43 @@ public final class GuideSession {
             } catch (ModelException | BrowserException failure) {
                 throw site.failure(failure);
             }
+            if (expecting) {
+                // an expected result never holds the guide up: the step goes on without one
+                int number = stepNumber(guide.steps().size() - 1);
+                guide.skipExpected();
+                message = "No expected result found for step " + number + ": it is kept without one.";
+                return publish();
+            }
             throw new JTestsException("The model gave no step that can be shown after " + ATTEMPTS + " tries. The last one: " + refusal);
         }
     }
 
-    /** Performs the step shown, which joins the guide and its test. */
+    /**
+     * Performs the step shown, which joins the guide and its test; or checks the expected result shown, which joins
+     * the last step when it holds — and when it does not, the model is told why and asked for another, never more
+     * than {@link Guide#MAX_EXPECTED_TRIES} times: the step is then kept without one.
+     */
     public State performProposal() {
         synchronized (lock) {
             GuidedBrowser browser = site.loggedInBrowser();
             if (guide.proposal() == null) throw new JTestsException("No step to perform: ask for the next one.");
+            message = "";
+            if (guide.isExpecting()) {
+                GuideStep check = guide.proposal();
+                try {
+                    browser.clearHighlight();
+                    browser.perform(check);
+                } catch (BrowserException doesNotHold) {
+                    int number = stepNumber(guide.steps().size() - 1);
+                    boolean again = guide.expectedFailed("The expected result " + check.describe() + " does not hold on the page: "
+                            + site.scrub(doesNotHold.getMessage()) + " Propose another check of what the step changed.");
+                    message = again ? "That expected result does not hold on the page: another is asked for."
+                            : "No expected result held for step " + number + ": it is kept without one.";
+                    return publish();
+                }
+                guide.acceptExpected();
+                return publish();
+            }
             try {
                 browser.clearHighlight();
                 browser.perform(guide.proposal());
@@ -254,6 +293,17 @@ public final class GuideSession {
                 throw site.failure(failure);
             }
             guide.accept();
+            return publish();
+        }
+    }
+
+    /** The last step kept without an expected result: the user's choice, when none the model proposes fits. */
+    public State skipExpected() {
+        synchronized (lock) {
+            if (!guide.isExpecting()) throw new JTestsException("No step waits for its expected result.");
+            clearHighlightQuietly();
+            guide.skipExpected();
+            message = "";
             return publish();
         }
     }
@@ -431,7 +481,7 @@ public final class GuideSession {
         String source = site.url() == null || !guide.hasSteps() ? "" : PlaywrightTestWriter.write(test);
         TestLogin login = test.hasLogin() ? new TestLogin(test.loginSteps(), test.loggedInByHand(), guide.isLoginAdded()) : null;
         state = new State(site.siteId(), site.connection(), site.url() == null ? "" : site.url().toString(), message,
-                guide.request(), login, test.steps(), test.firstStepNumber(), guide.proposal(), guide.finished(), testName,
+                guide.request(), login, test.steps(), test.firstStepNumber(), guide.proposal(), guide.isExpecting(), guide.finished(), testName,
                 test.checks(), source);
         return state;
     }

@@ -47,23 +47,36 @@
             }
             {{ step.caption }}
             <code>{{ step.shown }}</code>
+            @if (step.expected; as expected) {
+              <div class="expected"><span class="badge passed">expected</span> {{ expected.caption }} <code>{{ expected.shown }}</code></div>
+            }
           </li>
         }
         @if (state.proposal; as next) {
-          <li class="bot proposal">
+          <li class="bot proposal" [class.expectation]="state.expecting">
             <span class="number">{{ next.number }}</span>
-            @if (next.check) {
+            @if (state.expecting) {
+              <span class="badge passed">expected result</span>
+            } @else if (next.check) {
               <span class="badge passed">check</span>
             }
             {{ next.caption }}
             <code>{{ next.shown }}</code>
-            <p class="muted">Highlighted in the browser window.</p>
+            <p class="muted">
+              {{ state.expecting ? 'What step ' + next.number + ' should have done, checked on the page as it is now.' : 'Highlighted in the browser window.' }}
+            </p>
             <div class="row">
-              <button type="button" (click)="perform()" [disabled]="!!call.busy()">Do it</button>
+              <button type="button" (click)="perform()" [disabled]="!!call.busy()">{{ state.expecting ? 'Check it' : 'Do it' }}</button>
               <input placeholder="why not (optional)" [value]="rejectReason()" (input)="rejectReason.set(value($event))" />
               <button type="button" class="secondary" (click)="reject()" [disabled]="!!call.busy()">Not this one</button>
+              @if (state.expecting) {
+                <button type="button" class="secondary" (click)="skipExpected()" [disabled]="!!call.busy()" title="Keep the step without an expected result">Skip</button>
+              }
             </div>
           </li>
+        }
+        @if (state.message && state.request) {
+          <li class="bot note muted">{{ state.message }}</li>
         }
         @if (state.finished; as finished) {
           <li class="bot finished">{{ finished }}</li>
@@ -84,7 +97,10 @@
     @if (state()?.request && loggedIn()) {
       <div class="row tools">
         @if (!state()?.proposal && !state()?.finished) {
-          <button type="button" (click)="proposeNext()" [disabled]="!!call.busy()">Next step</button>
+          <button type="button" (click)="proposeNext()" [disabled]="!!call.busy()">{{ state()?.expecting ? 'Its expected result' : 'Next step' }}</button>
+          @if (state()?.expecting) {
+            <button type="button" class="secondary" (click)="skipExpected()" [disabled]="!!call.busy()">Skip it</button>
+          }
         }
         <label class="inline"><input type="checkbox" [checked]="auto()" (change)="auto.set($any($event.target).checked)" /> do the steps without asking</label>
         @if (state()?.steps?.length) {
@@ -192,7 +208,7 @@
         <li><strong>Open the site</strong> above: JTests opens it in a browser window of its own and logs in with the login you gave. Given later, the login is done when a page asks for it, and opens the test.</li>
         <li><strong>Say what the test should do</strong> in the chat, as you would tell a colleague: “Add the backpack to the cart and check the cart shows 1 item”.</li>
         <li>The model proposes <strong>one step at a time</strong>, highlighted in the browser window: <em>Do it</em>, or <em>Not this one</em> with why — the model is told.</li>
-        <li>A test needs <strong>checks</strong>: what must be true at the end. Ask for them if the model does not.</li>
+        <li>After each step, its <strong>expected result</strong>: what the step should have changed, proposed by the model and checked on the page. <em>Check it</em> keeps it, <em>Skip</em> goes on without. The test checks it after that step.</li>
         <li><strong>Save the test</strong>, then run it from Tests; <em>Replay</em> plays the steps again first if you wish.</li>
       </ol>
       <p class="muted">
