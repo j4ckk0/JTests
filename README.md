@@ -29,6 +29,8 @@ says what each page is for and what people call it (*products*, *catalogue*…).
 of the map that matters, with your **notes** on the site; against a map that reached every page, an address the site
 does not have is refused.
 
+![Build: the site and its map, the test, the chat that built it, and its actions](doc/images/build.png)
+
 JTests also lists your tests with their last result, groups them into suites, and follows each run live.
 
 ## Download
@@ -97,7 +99,7 @@ practising test automation, and the small shop the project's tests drive, which 
 | **Sites** | Add a site, change or remove it, give or forget its login for the session, analyse it: its map, and your notes for the model (*See it*). |
 | **Language model** | The integrated model (with-model versions: nothing to set); Ollama (its address and a model); a server (its address, model and key); or Claude (`claude-opus-5-5`, your API key). |
 
-![A failed run: the test's message and trace](doc/images/run.png)
+![A failed run: each step's result, the failing step, and the page when it failed](doc/images/run.png)
 
 ## Choosing a language model
 
