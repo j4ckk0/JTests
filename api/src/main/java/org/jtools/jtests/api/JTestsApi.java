@@ -47,7 +47,7 @@ public final class JTestsApi {
     /** Registers the endpoints on the server, answered by the application. */
     public static WebServer endpoints(WebServer server, JTests application) {
         GuideApi.endpoints(server, application);
-        WorkbenchApi.endpoints(server, application.workbench());
+        WorkbenchApi.endpoints(server, application);
         return server
                 .get(MODEL, ex -> model(application))
                 .post(MODEL, ex -> {

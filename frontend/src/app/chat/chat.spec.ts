@@ -2,157 +2,210 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { GuideState } from '../api.service';
-import { answerSharedState } from '../testing';
+import { GuideState, SavedTest } from '../api.service';
+import { answerSharedState, SITE } from '../testing';
 import { Chat } from './chat';
 import { ChatDraftService } from './chat-draft.service';
+import { SiteSelectionService } from '../site-selection.service';
 
 const STATE: GuideState = {
   site: 'shop',
   connection: 'logged-in',
   url: 'https://shop.example/',
-  message: 'Logged in.',
-  request: 'Order tea',
-  login: null,
-  firstStepNumber: 1,
-  steps: [{ number: 1, action: 'click', target: 'link "Orders"', value: null, caption: 'Open the orders', shown: 'click link "Orders"', check: false }],
-  expecting: false,
-  proposal: { number: 2, action: 'expect_text', target: 'status ""', value: 'Saved', caption: 'Check it is saved', shown: 'expect_text status "" Saved', check: true },
-  finished: null,
+  message: '',
   testName: 'OrderTea',
-  checks: 0,
+  request: 'Order tea',
+  open: { number: 1, url: 'https://shop.example/' },
+  login: {
+    number: 2,
+    steps: [{ number: 2, action: 'fill', target: 'css "#user"', value: null, caption: 'Type your username.', shown: 'fill css "#user"', check: false }],
+    byHand: false,
+    added: false,
+  },
+  firstStepNumber: 3,
+  steps: [
+    { number: 3, action: 'click', target: 'link "Orders"', value: null, caption: 'Open the orders', shown: 'click link "Orders"', check: false,
+      expected: { number: 3, action: 'expect_visible', target: 'label "Product"', value: null, caption: 'The form is shown', shown: 'expect_visible label "Product"', check: true } },
+    { number: 4, action: 'fill', target: 'label "Product"', value: 'Tea', caption: 'Name the tea', shown: 'fill label "Product"', check: false },
+  ],
+  checks: 1,
   testSource: 'class OrderTea {}',
+  ready: true,
   demo: null,
+  windowShown: false,
+  chat: [
+    { kind: 'user', text: 'Order tea' },
+    { kind: 'done', text: 'Step 3 added: Open the orders' },
+  ],
+  working: false,
 };
+
+const ORDER_TEA: SavedTest = { name: 'OrderTea', request: 'Order tea', created: '', checks: 1, byHand: false, lastStatus: '', lastRunAt: '', hasPlan: true, editedByHand: false };
 
 describe('Chat', () => {
   beforeEach(() =>
     TestBed.configureTestingModule({ imports: [Chat], providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] }),
   );
 
-  async function shown(state: GuideState) {
+  /** The chat shown on that state, the site's tests listed, the test chosen. */
+  async function shown(state: GuideState, tests: SavedTest[] = [ORDER_TEA]) {
+    TestBed.inject(ChatDraftService).chosen.set(state.testName);
     const fixture = TestBed.createComponent(Chat);
     fixture.detectChanges();
     const http = answerSharedState();
     http.expectOne('api/chat').flush(state);
     await fixture.whenStable();
+    http.match((request) => request.url === 'api/tests').forEach((request) => request.flush(tests));
+    http.match('api/chat/site').forEach((request) => request.flush(state));
+    http.match('api/chat/run').forEach((request) => request.flush({ run: null }));
+    await fixture.whenStable();
     fixture.detectChanges();
     return { page: fixture.nativeElement as HTMLElement, http, fixture };
   }
 
-  it('shows the request, the steps done and the step proposed, a check marked as such', async () => {
+  const button = (page: HTMLElement, text: string) =>
+    [...page.querySelectorAll('button')].find((b) => b.textContent?.trim() === text) as HTMLButtonElement | undefined;
+
+  it('shows the three boxes: the test, the conversation, the actions from opening the site and the login', async () => {
     const { page } = await shown(STATE);
-    expect(page.querySelector('.user')?.textContent).toContain('Order tea');
-    expect(page.querySelector('.done')?.textContent).toContain('Open the orders');
-    expect(page.querySelector('.proposal')?.textContent).toContain('check');
-    expect(page.querySelector('aside pre.code')?.textContent).toContain('class OrderTea');
+    expect(page.querySelector('.conversation')?.textContent).toContain('Step 3 added: Open the orders');
+    const actions = [...page.querySelectorAll('.actions > li')].map((li) => li.querySelector('.caption')?.textContent?.trim());
+    expect(actions).toEqual(['Open the site', 'Log in', 'Open the orders', 'Name the tea']);
+    expect([...page.querySelectorAll('.actions .number')].map((n) => n.textContent)).toEqual(['1', '2', '3', '4']);
+    expect(page.querySelector('.actions .expected')?.textContent).toContain('The form is shown');
+    expect(button(page, 'Keep')).toBeUndefined();
   });
 
-  it('offers to save the test under its name, and says it has no check yet', async () => {
+  it('sends what the test should do to the chat', async () => {
+    const { page, http, fixture } = await shown(STATE);
+    const box = page.querySelector('.composer textarea') as HTMLTextAreaElement;
+    box.value = 'Then save it';
+    box.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    button(page, 'Send')?.click();
+    expect(http.expectOne('api/chat/say').request.body).toEqual({ message: 'Then save it' });
+  });
+
+  it('reads the state again while JTests works, and offers to stop it', async () => {
+    const { page, http, fixture } = await shown({ ...STATE, working: true });
+    expect(page.querySelector('.conversation')?.textContent).toContain('JTests is working');
+    expect(button(page, 'Stop')).toBeTruthy();
+    expect(button(page, 'Send')).toBeTruthy();   // a message sent meanwhile is enqueued by the server
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    http.expectOne('api/chat').flush({ ...STATE, chat: [...STATE.chat, { kind: 'done', text: 'Done: the tea is ordered.' }] });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page.querySelector('.conversation')?.textContent).toContain('Done: the tea is ordered.');
+  });
+
+  it('shows the site’s login in green once given for the session, grey otherwise', async () => {
+    const { page, fixture } = await shown(STATE);
+    const badge = () => page.querySelector('.site-box .badge') as HTMLElement;
+    expect(badge().textContent?.trim()).toBe('Its login: given for this session');
+    expect(badge().classList).toContain('passed');
+    TestBed.inject(SiteSelectionService).updated({ ...SITE, loginSet: false });
+    fixture.detectChanges();
+    expect(badge().textContent?.trim()).toBe('Its login: none given');
+    expect(badge().classList).not.toContain('passed');
+  });
+
+  it('opens the site chosen in a new tab', async () => {
     const { page } = await shown(STATE);
-    expect((page.querySelector('.save input') as HTMLInputElement).value).toBe('OrderTea');
-    expect(page.querySelector('.save')?.textContent).toContain('no check yet');
+    const opened = vi.spyOn(window, 'open').mockReturnValue(null);
+    button(page, 'Open the site')?.click();
+    expect(opened).toHaveBeenCalledWith(SITE.url, '_blank', 'noopener');
+    opened.mockRestore();
   });
 
-  it('performs the step proposed when the user says Do it', async () => {
-    const { page, http } = await shown(STATE);
-    [...page.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Do it')?.click();
-    expect(http.expectOne('api/chat/perform').request.method).toBe('POST');
+  it('checks a new test’s name as it is typed, and says why it cannot be used', async () => {
+    const { page, http, fixture } = await shown(STATE);
+    const name = page.querySelector('.new-test input') as HTMLInputElement;
+    name.value = 'orderTea';
+    name.dispatchEvent(new Event('input'));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    http.expectOne((request) => request.url === 'api/chat/name').flush({ refusal: '"orderTea" is not a name JTests can use.' });
+    fixture.detectChanges();
+    expect(page.querySelector('.field-error')?.textContent).toContain('not a name');
+    expect(name.classList).toContain('invalid');
+    expect(button(page, 'Create')?.disabled).toBe(true);
   });
 
-  it('clears the chat for a new test once the user agrees', async () => {
-    const { page, http } = await shown(STATE);
+  it('selects an action, whose buttons change it through the chat', async () => {
+    const { page, http, fixture } = await shown(STATE);
+    (page.querySelectorAll('.actions > li')[2] as HTMLElement).click();
+    fixture.detectChanges();
+    expect(page.querySelector('.actions > li.selected .caption')?.textContent).toContain('Open the orders');
+    (page.querySelector('.step-tools .danger') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    http.expectNone('api/chat/say');
+    expect(page.querySelector('.step-tools .confirm')?.textContent).toContain('Delete step 3?');
+    button(page, 'Yes, delete it')?.click();
+    expect(http.expectOne('api/chat/say').request.body).toEqual({ message: 'remove step 3' });
+  });
+
+  it('shows how the login logs in once it is selected, and offers a login by hand', async () => {
+    const { page, http, fixture } = await shown(STATE);
+    (page.querySelectorAll('.actions > li')[1] as HTMLElement).click();
+    fixture.detectChanges();
+    expect(page.querySelector('.step-details')?.textContent).toContain('fill css "#user"');
     const confirmed = vi.spyOn(window, 'confirm').mockReturnValue(true);
-    [...page.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'New chat')?.click();
-    expect(confirmed).toHaveBeenCalled();
-    expect(http.expectOne('api/chat/reset').request.method).toBe('POST');
+    button(page, 'Log in by hand instead')?.click();
+    expect(http.expectOne('api/chat/say').request.body).toEqual({ message: 'log in by hand' });
     confirmed.mockRestore();
   });
 
-  it('keeps what the user typed when they visit another view and come back', async () => {
-    const first = await shown(STATE);
-    const box = first.page.querySelector('textarea') as HTMLTextAreaElement;
-    box.value = 'Order coffee too';
-    box.dispatchEvent(new Event('input'));
-    const name = first.page.querySelector('.save input') as HTMLInputElement;
-    name.value = 'OrderTeaAndCoffee';
-    name.dispatchEvent(new Event('input'));
-    // the same page: the chat view made again, as when the user comes back to it; the draft service is the page's
-    const fixture = TestBed.createComponent(Chat);
-    fixture.detectChanges();
-    first.http.expectOne('api/chat').flush(STATE);
+  it('plays the demo in a window from the Demo button, and selects nothing while it is on', async () => {
+    const { page, http, fixture } = await shown(STATE);
+    button(page, 'Demo')?.click();
+    const started = http.expectOne('api/chat/demo');
+    expect(started.request.body).toEqual({ pauseMs: 4000 });
+    started.flush({ ...STATE, demo: { current: 3, over: false, failure: null, playing: false }, windowShown: true });
     await fixture.whenStable();
     fixture.detectChanges();
-    const again = fixture.nativeElement as HTMLElement;
-    expect((again.querySelector('textarea') as HTMLTextAreaElement).value).toBe('Order coffee too');
-    expect((again.querySelector('.save input') as HTMLInputElement).value).toBe('OrderTeaAndCoffee');
+    expect(page.querySelector('.demo-bar .warning')?.textContent).toContain("Don't use the mouse");
+    expect(page.querySelector('.actions > li.current .caption')?.textContent).toContain('Open the orders');
+    (page.querySelectorAll('.actions > li')[3] as HTMLElement).click();
+    fixture.detectChanges();
+    expect(page.querySelector('.actions > li.selected')).toBeNull();
+    button(page, 'Play all')?.click();
+    expect(http.expectOne('api/chat/demo/play').request.body).toEqual({ pauseMs: 4000 });
   });
 
-  it('shows a login it added as step 1, before the request’s steps', async () => {
-    const login = {
-      steps: [{ number: 1, action: 'fill', target: '#user-name', value: '{{username}}', caption: 'Type your username.', shown: 'fill #user-name', check: false }],
-      byHand: false,
-      added: true,
-      number: 1,
-    };
-    const { page } = await shown({ ...STATE, login, firstStepNumber: 2, steps: [], proposal: null });
-    expect(page.querySelector('.login')?.textContent).toContain('Missing step: the login.');
-    expect(page.querySelector('.login .number')?.textContent).toBe('1');
-    expect(page.querySelector('.next')?.textContent).toContain('from step 2');
+  it('runs the test and marks each action with its result', async () => {
+    const { page, http, fixture } = await shown(STATE);
+    button(page, 'Test')?.click();
+    expect(http.expectOne('api/runs/start').request.body).toEqual({ site: 'shop', tests: ['OrderTea'], suite: '', watch: false });
+    fixture.componentInstance['run'].set({ id: 'r1', site: 'shop', title: 'OrderTea', browser: 'chromium', classes: ['OrderTea'], status: 'failed',
+      startedAt: '', endedAt: '', running: '', error: '', passed: 0, failed: 1, skipped: 0, screenshots: [],
+      results: [
+        { testClass: 'OrderTea', step: 1, displayName: '1. Open', status: 'passed', durationMs: 1, message: null, trace: null },
+        { testClass: 'OrderTea', step: 2, displayName: '2. Log in', status: 'passed', durationMs: 1, message: null, trace: null },
+        { testClass: 'OrderTea', step: 3, displayName: '3. Open the orders', status: 'failed', durationMs: 1, message: 'no link', trace: null },
+      ] });
+    fixture.detectChanges();
+    expect([...page.querySelectorAll('.actions .badge')].map((badge) => badge.textContent?.trim())).toEqual(['passed', 'passed', 'failed']);
+    expect(page.querySelector('.actions .why')?.textContent).toContain('no link');
   });
 
-  it('offers the last step’s expected result to check, or to skip', async () => {
-    const { page, http } = await shown({
-      ...STATE,
-      expecting: true,
-      proposal: { number: 1, action: 'expect_text', target: 'status ""', value: 'Saved', caption: 'It is saved', shown: 'expect_text status "" Saved', check: true },
-    });
-    expect(page.querySelector('.proposal')?.textContent).toContain('expected result');
-    expect([...page.querySelectorAll('.proposal button')].map((b) => b.textContent?.trim())).toEqual(['Check it', 'Not this one', 'Skip']);
-    [...page.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Skip')?.click();
-    expect(http.expectOne('api/chat/expected/skip').request.method).toBe('POST');
-  });
-
-  it('shows a saved test step by step in Demo, the step Next does marked', async () => {
-    const demo = {
-      test: 'OrderTea',
-      request: 'Order tea',
-      hasLogin: true,
-      loginStep: 1,
-      steps: [
-        { number: 2, action: 'click', target: 'link "Orders"', value: null, caption: 'Open the orders', shown: 'click link "Orders"', check: false, expected: null },
-        { number: 3, action: 'click', target: 'button "Save"', value: null, caption: 'Save it', shown: 'click button "Save"', check: false, expected: null },
-      ],
-      current: 3,
-      over: false,
-      failure: null,
-    };
-    const { page, http, fixture } = await shown({ ...STATE, request: '', steps: [], proposal: null, demo });
-    ([...page.querySelectorAll('[role=tab]')].find((b) => b.textContent?.trim() === 'Demo') as HTMLButtonElement).click();
-    http.match((request) => request.url === 'api/tests').forEach((request) => request.flush([]));
+  it('offers to give the site’s login where JTests asks for it', async () => {
+    const { page, http, fixture } = await shown(STATE);
+    button(page, 'Demo')?.click();
+    http.expectOne('api/chat/demo').flush(
+      { error: "This test logs in: give the site's login in the bar above, then start the demo again." }, { status: 409, statusText: 'Conflict' });
+    http.match('api/chat').forEach((request) => request.flush(STATE));
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(page.querySelector('.demo-steps .current')?.textContent).toContain('Save it');
-    expect(page.querySelector('.demo-steps li')?.textContent).toContain('Log in');
-    [...page.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Next')?.click();
-    expect(http.expectOne('api/chat/demo/next').request.method).toBe('POST');
+    button(page, 'give it')?.click();
+    expect(TestBed.inject(SiteSelectionService).loginOpen()).toBe(true);
   });
 
-  it('lists the site’s tests again when the chat comes back on Demo', async () => {
-    TestBed.inject(ChatDraftService).work.set('demo');
-    TestBed.inject(ChatDraftService).chosenTest.set('Deleted');
-    const { page, http, fixture } = await shown({ ...STATE, request: '', steps: [], proposal: null });
-    http.expectOne((request) => request.url === 'api/tests').flush([{ name: 'OrderTea', request: 'Order tea', created: '', checks: 1, byHand: false,
-      lastStatus: '', lastRunAt: '', hasPlan: true, editedByHand: false }]);
-    await fixture.whenStable();
+  it('runs a test written by hand with Test only: it has no list of actions', async () => {
+    const { page, fixture } = await shown({ ...STATE, testName: '', steps: [], login: null, chat: [] },
+      [{ ...ORDER_TEA, name: 'ByHand', byHand: true, hasPlan: false }]);
+    TestBed.inject(ChatDraftService).chosen.set('ByHand');
     fixture.detectChanges();
-    expect([...page.querySelectorAll('option')].map((option) => option.textContent?.trim())).toContain('OrderTea');
-    expect(TestBed.inject(ChatDraftService).chosenTest()).toBe('');   // a test that is no more is chosen no more
-  });
-
-  it('opens the site chosen when disconnected', async () => {
-    const { page, http } = await shown({ ...STATE, connection: 'disconnected', site: '', request: '', steps: [], proposal: null, testSource: '' });
-    [...page.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Open the site')?.click();
-    expect(http.expectOne('api/chat/connect').request.body).toEqual({ site: 'shop' });
+    expect(page.querySelector('.actions-box')?.textContent).toContain('Written by hand');
+    expect(page.querySelector('.conversation')?.textContent?.trim()).toBe('');
+    expect(button(page, 'Test')?.disabled).toBe(false);
   });
 });

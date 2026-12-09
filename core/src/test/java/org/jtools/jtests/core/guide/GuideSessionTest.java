@@ -57,9 +57,14 @@ class GuideSessionTest {
         volatile boolean closed;
         /** Whether the page shows a login form, until a login is done. */
         volatile boolean loginForm;
+        /** The credentials a page opened for a login by hand was given. */
+        volatile Credentials keptForHand;
 
         @Override
         public Login open(URI url, Credentials credentials) { return new Login(true, List.of(), "Logged in."); }
+
+        @Override
+        public void openForLoginByHand(URI url, Credentials credentials) { keptForHand = credentials; }
 
         @Override
         public PageSnapshot snapshot() { return new PageSnapshot("https://app.example/home", "Home", "- link \"Orders\""); }
@@ -129,7 +134,7 @@ class GuideSessionTest {
 
     @Test
     void forgetsTheSiteWhenItCannotBeOpened() {
-        GuideSession guide = new GuideSession(() -> { throw new GuidedBrowser.BrowserException("no browser"); }, () -> answering(CLICK_ORDERS));
+        GuideSession guide = new GuideSession(visible -> { throw new GuidedBrowser.BrowserException("no browser"); }, () -> answering(CLICK_ORDERS));
         assertThrows(JTestsException.class, () -> guide.connect("shop", "https://app.example/", Credentials.none()));
         assertEquals(GuideSession.Connection.DISCONNECTED, guide.state().connection());
         assertEquals("", guide.state().siteId());
@@ -138,44 +143,50 @@ class GuideSessionTest {
     @Test
     void logsInFirstWhenThePageAsksForItAndOpensTheTestWithTheLogin() {
         FakeBrowser browser = new FakeBrowser();
-        GuideSession guide = new GuideSession(() -> browser, () -> answering(CLICK_ORDERS));
-        guide.connect("shop", "https://app.example/home", Credentials.none());   // opened before its login was given
-        browser.loginForm = true;
+        GuideSession guide = new GuideSession(visible -> browser, () -> answering(CLICK_ORDERS));
+        browser.loginForm = true;   // the site's login not given yet
 
-        JTestsException noLogin = assertThrows(JTestsException.class, () -> guide.startGuide("Open the orders", Credentials.none()));
+        JTestsException noLogin = assertThrows(JTestsException.class,
+                () -> guide.newTest("shop", HOME, "OpenTheOrders", "Open the orders", Credentials.none()));
         assertTrue(noLogin.getMessage().startsWith("Missing step: the login."), noLogin.getMessage());
 
-        GuideSession.State started = guide.startGuide("Open the orders", new Credentials("alice", "pw-1"));
-        assertTrue(started.login().addedForThisGuide(), "the chat says the login was missing, and added");
+        GuideState started = guide.newTest("shop", HOME, "OpenTheOrders", "Open the orders", new Credentials("alice", "pw-1"));
+        assertTrue(started.login().addedForThisTest(), "the chat says the login was missing, and added");
         assertEquals(2, started.login().steps().size());
-        assertEquals(2, started.firstStepNumber(), "the login is step 1, the request's steps follow");
-        assertEquals("Logged in: the login is step 1 of the test.", started.message());
+        assertEquals(3, started.firstStepNumber(), "opening the site is step 1, the login step 2, the request's steps follow");
+        assertEquals("Logged in: the login is step 2 of the test, after opening the site.", started.message());
         guide.proposeNext();
-        GuideSession.State done = guide.performProposal();
+        GuideState done = guide.performProposal();
         String test = done.testSource();
-        assertTrue(test.indexOf("@DisplayName(\"1. Log in\")") < test.indexOf("@DisplayName(\"2. Open\")"), "the login comes first: " + test);
-        assertFalse(guide.startGuide("Open the help", Credentials.none()).login().addedForThisGuide(), "a next guide finds it there");
+        assertTrue(test.indexOf("@DisplayName(\"2. Log in\")") < test.indexOf("@DisplayName(\"3. Open\")"), "the login comes first: " + test);
         assertFalse(test.contains("pw-1") || test.contains("alice"), "never the login itself");
+    }
+
+    private static final String HOME = "https://app.example/home";
+
+    /** The plan worked on, then its demo started. */
+    private static GuideState demo(GuideSession guide, TestPlan plan, Credentials login) {
+        guide.loadTest("shop", plan);
+        return guide.startDemo(login);
     }
 
     @Test
     void attachesToAnActionTheExpectedResultThatHolds() {
         FakeBrowser browser = new FakeBrowser();
         LanguageModel model = scripted(CLICK_ORDERS, CLICK_ORDERS, EXPECT_ABSENT, EXPECT_ORDERS, CLICK_ORDERS);
-        GuideSession guide = new GuideSession(() -> browser, () -> model);
-        guide.connect("shop", "https://app.example/home", Credentials.none());
-        guide.startGuide("Open the orders", Credentials.none());
+        GuideSession guide = new GuideSession(visible -> browser, () -> model);
+        guide.newTest("shop", HOME, "OpenTheOrders", "Open the orders", Credentials.none());
         guide.proposeNext();
         assertTrue(guide.performProposal().expecting(), "an action waits for its expected result");
 
         // a click is not a check: refused, the model asked again; its check does not hold: told, and asked again
-        GuideSession.State offered = guide.proposeNext();
+        GuideState offered = guide.proposeNext();
         assertEquals(StepAction.EXPECT_TEXT, offered.proposal().action());
-        GuideSession.State failed = guide.performProposal();
+        GuideState failed = guide.performProposal();
         assertTrue(failed.expecting() && failed.proposal() == null, failed.message());
         assertTrue(failed.message().contains("does not hold"), failed.message());
         guide.proposeNext();
-        GuideSession.State held = guide.performProposal();
+        GuideState held = guide.performProposal();
         assertFalse(held.expecting());
         assertEquals(StepAction.EXPECT_VISIBLE, held.steps().getFirst().expected().action(), "the check joins its step");
         assertEquals(1, held.checks());
@@ -186,15 +197,14 @@ class GuideSessionTest {
     @Test
     void neverHangsOnAnExpectedResult() {
         FakeBrowser browser = new FakeBrowser();
-        GuideSession guide = new GuideSession(() -> browser, () -> answering(CLICK_ORDERS));
-        guide.connect("shop", "https://app.example/home", Credentials.none());
-        guide.startGuide("Open the orders", Credentials.none());
+        GuideSession guide = new GuideSession(visible -> browser, () -> answering(CLICK_ORDERS));
+        guide.newTest("shop", HOME, "OpenTheOrders", "Open the orders", Credentials.none());
         guide.proposeNext();
         guide.performProposal();
         // a model that never answers a check: the step goes on without an expected result
-        GuideSession.State without = guide.proposeNext();
+        GuideState without = guide.proposeNext();
         assertFalse(without.expecting());
-        assertEquals("No expected result found for step 1: it is kept without one.", without.message());
+        assertEquals("No expected result found for step 2: it is kept without one.", without.message());
         assertEquals(StepAction.CLICK, guide.proposeNext().proposal().action());
         guide.performProposal();
         assertFalse(guide.skipExpected().expecting(), "the user may skip it too");
@@ -203,22 +213,24 @@ class GuideSessionTest {
     @Test
     void showsASavedPlanStepByStepAndStopsWhereItsExpectedResultDoesNotHold() {
         FakeBrowser browser = new FakeBrowser();
-        GuideSession guide = new GuideSession(() -> browser, () -> answering(CLICK_ORDERS));
+        GuideSession guide = new GuideSession(visible -> browser, () -> answering(CLICK_ORDERS));
         GuideStep open = new GuideStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders");
         GuideStep shown = new GuideStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.TEXT, "Orders"), null, "The orders are shown");
         GuideStep absent = new GuideStep(StepAction.EXPECT_TEXT, Target.of(Target.Kind.TEXT, "Orders"), "absent", "Absent");
         TestPlan plan = new TestPlan("OpenOrders", "Open the orders", URI.create("https://app.example/home"), null, List.of(), false, null,
                 List.of(new PlanStep(open, shown), new PlanStep(open, absent)));
 
-        GuideSession.State started = guide.startDemo("shop", plan, Credentials.none());
-        assertEquals(1, started.demo().currentNumber(), "the first step is shown");
+        GuideState started = demo(guide, plan, Credentials.none());
+        assertEquals(1, started.demo().currentNumber(), "the demo starts at opening the site");
         assertTrue(browser.highlights.get() > 0);
-        GuideSession.State second = guide.demoNext();
+        assertEquals(2, guide.demoNext().demo().currentNumber(), "the site opened, the test's first step is shown");
+        browser.performed.clear();
+        GuideState second = guide.demoNext();
         assertEquals(List.of(open, shown), browser.performed, "the step, then its expected result");
-        assertEquals(2, second.demo().currentNumber());
-        GuideSession.State stopped = guide.demoNext();
+        assertEquals(3, second.demo().currentNumber());
+        GuideState stopped = guide.demoNext();
         assertTrue(stopped.demo().over());
-        assertTrue(stopped.demo().failure().startsWith("Step 2 was done, but its expected result does not hold"), stopped.demo().failure());
+        assertTrue(stopped.demo().failure().startsWith("Step 3 was done, but its expected result does not hold"), stopped.demo().failure());
         assertThrows(JTestsException.class, guide::demoNext, "nothing more to do");
         assertEquals(null, guide.stopDemo().demo());
     }
@@ -226,9 +238,9 @@ class GuideSessionTest {
     @Test
     void drawsTheDemosStepAgainAfterAScreenshot() {
         FakeBrowser browser = new FakeBrowser();
-        GuideSession guide = new GuideSession(() -> browser, () -> answering("A list of orders."));
+        GuideSession guide = new GuideSession(visible -> browser, () -> answering("A list of orders."));
         GuideStep open = new GuideStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders");
-        guide.startDemo("shop", new TestPlan("OpenOrders", "Open the orders", URI.create("https://app.example/home"), null, List.of(),
+        demo(guide, new TestPlan("OpenOrders", "Open the orders", URI.create("https://app.example/home"), null, List.of(),
                 false, null, List.of(PlanStep.of(open))), Credentials.none());
         int highlights = browser.highlights.get();
         guide.analysePage("", PagePrompt.View.SCREENSHOT);
@@ -238,49 +250,49 @@ class GuideSessionTest {
     @Test
     void waitsForALoginByHandBeforeTheDemoGoesOn() {
         FakeBrowser browser = new FakeBrowser();
-        GuideSession guide = new GuideSession(() -> browser, () -> answering(CLICK_ORDERS));
+        GuideSession guide = new GuideSession(visible -> browser, () -> answering(CLICK_ORDERS));
         GuideStep open = new GuideStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders");
         TestPlan plan = new TestPlan("OpenOrders", "Open the orders", URI.create("https://app.example/home"), null, List.of(), true, null,
                 List.of(PlanStep.of(open)));
-        GuideSession.State started = guide.startDemo("shop", plan, Credentials.none());
-        assertEquals(GuideSession.Connection.LOGIN_BY_HAND, started.connection(), "its login is the user's, in the window");
+        GuideState started = demo(guide, plan, Credentials.none());
+        assertTrue(started.windowShown() && started.demo().currentNumber() == 1, "the demo starts at opening the site, in a window");
+        assertEquals(2, guide.demoNext().demo().currentNumber(), "the site opened: the login by hand is next");
+        GuideState asked = guide.demoNext();
+        assertEquals(GuideSession.Connection.LOGIN_BY_HAND, asked.connection(), "its login is the user's, in the window");
         assertThrows(JTestsException.class, guide::demoNext, "not before the login");
         guide.confirmLoggedIn();
-        assertEquals(2, guide.demoNext().demo().currentNumber(), "logged in: step 2 shown");
+        browser.performed.clear();
+        assertEquals(3, guide.demoNext().demo().currentNumber(), "logged in: step 3 shown");
         assertTrue(browser.performed.isEmpty(), "nothing done yet");
         assertTrue(guide.demoNext().demo().over());
         assertEquals(List.of(open), browser.performed);
     }
 
     @Test
-    void clearsTheChatForANewTestAndKeepsTheBrowser() {
+    void putsTheTestAsideAndKeepsTheBrowser() {
         FakeBrowser browser = new FakeBrowser();
-        GuideSession guide = new GuideSession(() -> browser, () -> answering(CLICK_ORDERS));
-        guide.connect("shop", "https://app.example/home", Credentials.none());
-        guide.startGuide("Open the orders", Credentials.none());
+        GuideSession guide = new GuideSession(visible -> browser, () -> answering(CLICK_ORDERS));
+        guide.newTest("shop", HOME, "OpenTheOrders", "Open the orders", Credentials.none());
         guide.proposeNext();
         guide.performProposal();
         guide.proposeNext();
         int clears = browser.clears.get();
 
-        GuideSession.State reset = guide.resetGuide();
-        assertEquals("", reset.request());
-        assertEquals(List.of(), reset.steps());
-        assertEquals(null, reset.proposal());
-        assertEquals("", reset.testSource());
+        GuideState cleared = guide.clearTest();
+        assertEquals("", cleared.testName());
+        assertEquals(List.of(), cleared.steps());
+        assertEquals(null, cleared.proposal());
+        assertEquals("", cleared.testSource());
         assertTrue(browser.clears.get() > clears, "the step on offer is no longer highlighted");
-        assertEquals(GuideSession.Connection.LOGGED_IN, reset.connection(), "the browser stays, logged in");
+        assertEquals(GuideSession.Connection.LOGGED_IN, cleared.connection(), "the browser stays, logged in");
         assertFalse(browser.closed);
-        guide.startGuide("Open the help", Credentials.none());
-        assertEquals("Open the help", guide.state().request());
     }
 
     @Test
     void keepsTheStepOnOfferHighlightedWhenTheDomIsRead() {
         FakeBrowser browser = new FakeBrowser();
-        GuideSession guide = new GuideSession(() -> browser, () -> answering(CLICK_ORDERS));
-        guide.connect("shop", "https://app.example/home", Credentials.none());
-        guide.startGuide("Open the orders", Credentials.none());
+        GuideSession guide = new GuideSession(visible -> browser, () -> answering(CLICK_ORDERS));
+        guide.newTest("shop", HOME, "OpenTheOrders", "Open the orders", Credentials.none());
         guide.proposeNext();
         int clears = browser.clears.get();
         guide.readDom();
@@ -306,9 +318,8 @@ class GuideSessionTest {
             @Override
             public String describe() { return "slow"; }
         };
-        GuideSession guide = new GuideSession(() -> browser, () -> slow);
-        guide.connect("shop", "https://app.example/home", Credentials.none());
-        guide.startGuide("Open the orders", Credentials.none());
+        GuideSession guide = new GuideSession(visible -> browser, () -> slow);
+        guide.newTest("shop", HOME, "OpenTheOrders", "Open the orders", Credentials.none());
         Thread thinking = Thread.ofVirtual().start(() -> {
             try {
                 guide.proposeNext();
@@ -324,8 +335,100 @@ class GuideSessionTest {
     }
 
     @Test
-    void refusesAReplayPauseBeyondTheLongest() {
-        GuideSession guide = new GuideSession(FakeBrowser::new, () -> answering(CLICK_ORDERS));
-        assertThrows(JTestsException.class, () -> guide.replay(GuideSession.MAX_REPLAY_PAUSE.plusSeconds(1)));
+    void buildsOutOfSightAndShowsTheDemoInAWindow() {
+        FakeBrowser browser = new FakeBrowser();
+        List<Boolean> windows = new java.util.ArrayList<>();
+        GuideSession guide = new GuideSession(visible -> {
+            windows.add(visible);
+            return browser;
+        }, () -> answering(CLICK_ORDERS));
+        GuideState opened = guide.newTest("shop", HOME, "OpenTheOrders", "Open the orders", Credentials.none());
+        assertFalse(opened.windowShown(), "the test is built out of sight");
+        assertEquals("OpenTheOrders", opened.testName());
+        guide.proposeNext();
+        guide.performProposal();
+        assertTrue(guide.startDemo(Credentials.none()).windowShown(), "the demo is shown in a window");
+        assertEquals(List.of(false, true), windows);
+    }
+
+    @Test
+    void showsAWindowOnlyForALoginByHand() {
+        FakeBrowser refusing = new FakeBrowser() {
+            @Override
+            public Login open(URI url, Credentials credentials) {
+                return credentials.isEmpty() ? super.open(url, credentials) : new Login(false, List.of(), "The login form was not left.");
+            }
+        };
+        List<Boolean> windows = new java.util.ArrayList<>();
+        GuideSession guide = new GuideSession(visible -> {
+            windows.add(visible);
+            return refusing;
+        }, () -> answering(CLICK_ORDERS));
+        GuideState opened = guide.newTest("shop", HOME, "OpenTheOrders", "Open the orders", new Credentials("ann", "secret"));
+        assertEquals(GuideSession.Connection.LOGIN_BY_HAND, opened.connection());
+        assertTrue(opened.windowShown() && opened.message().contains("window"), opened.message());
+        assertEquals(List.of(false, true), windows, "out of sight first, then a window for the user to log in");
+        assertEquals("ann", refusing.keptForHand.username(), "kept for the steps that name the user, never tried again");
+        assertThrows(JTestsException.class, guide::proposeNext, "not before the login");
+        GuideState started = guide.confirmLoggedIn();
+        assertTrue(started.ready() && started.login().byHand(), "the test starts there, its login by hand");
+    }
+
+    @Test
+    void showsASavedTestAtOnceAndPlaysItsStepsOnlyWhenAskedForMore() {
+        FakeBrowser browser = new FakeBrowser();
+        AtomicInteger launches = new AtomicInteger();
+        GuideSession guide = new GuideSession(visible -> {
+            launches.incrementAndGet();
+            return browser;
+        }, () -> answering(CLICK_ORDERS));
+        GuideStep open = new GuideStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders");
+        GuideStep shown = new GuideStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.TEXT, "Orders"), null, "The orders are shown");
+        TestPlan plan = new TestPlan("OpenOrders", "Open the orders", URI.create(HOME), null, List.of(), false, null,
+                List.of(new PlanStep(open, shown), PlanStep.of(open)));
+
+        GuideState loaded = guide.loadTest("shop", plan);
+        assertEquals(2, loaded.steps().size());
+        assertFalse(loaded.ready());
+        assertEquals(0, launches.get(), "choosing a test does not act on the site");
+        assertThrows(JTestsException.class, guide::proposeNext, "the steps are played first");
+
+        GuideState more = guide.askMore("Open the help", Credentials.none());
+        assertEquals(1, launches.get());
+        assertEquals(List.of(open, shown, open), browser.performed, "the steps played again, out of sight");
+        assertTrue(more.ready() && more.request().endsWith("Then: Open the help"), more.request());
+        assertEquals(StepAction.CLICK, guide.proposeNext().proposal().action());
+    }
+
+    @Test
+    void playsADemoToItsEndAndPausesOrStopsIt() throws Exception {
+        FakeBrowser browser = new FakeBrowser();
+        GuideSession guide = new GuideSession(visible -> browser, () -> answering(CLICK_ORDERS));
+        GuideStep open = new GuideStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders");
+        TestPlan plan = new TestPlan("OpenOrders", "Open the orders", URI.create("https://app.example/home"), null, List.of(), false, null,
+                List.of(PlanStep.of(open), PlanStep.of(open), PlanStep.of(open)));
+
+        demo(guide, plan, Credentials.none());
+        assertTrue(guide.playDemo(Duration.ZERO).demo().playing());
+        for (int i = 0; i < 200 && guide.state().demo().playing(); i++) Thread.sleep(10);
+        GuideState played = guide.state();
+        assertTrue(played.demo().over() && !played.demo().playing() && played.demo().failure() == null, String.valueOf(played.demo()));
+        assertEquals(4, browser.performed.size(), "the site opened, then every step done");
+
+        browser.performed.clear();
+        demo(guide, plan, Credentials.none());
+        guide.playDemo(Duration.ofMillis(200));
+        assertFalse(guide.pauseDemo().demo().playing());
+        Thread.sleep(400);
+        assertTrue(browser.performed.isEmpty(), "paused before its first step");
+        assertEquals(2, guide.demoNext().demo().currentNumber(), "Next goes on from there");
+
+        // a play stopped, then a new demo: the old play must not move the new one on
+        guide.playDemo(Duration.ofMillis(200));
+        guide.stopDemo();
+        demo(guide, plan, Credentials.none());
+        Thread.sleep(400);
+        assertEquals(1, guide.state().demo().currentNumber());
+        assertThrows(JTestsException.class, () -> guide.playDemo(GuideSession.MAX_PLAY_PAUSE.plusSeconds(1)));
     }
 }

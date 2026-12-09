@@ -90,12 +90,12 @@ class WorkbenchTest {
             assertThrows(JTestsException.class, () -> workbench.library().saveTest(site.id(), orderTea("OrderTea", application, "x")), "a name taken");
             assertThrows(JTestsException.class, () -> workbench.library().saveTest(site.id(), orderTea("../Evil", application, "x")), "not a class name");
 
-            // a wrong password: step 1, the login, fails, even on a page that draws its form after it loads
+            // a wrong password: step 2, the login, fails, even on a page that draws its form after it loads
             workbench.sites().setLogin(site.id(), FixtureApplication.USERNAME, "wrong");
             RunRecord refused = awaitEnd(workbench, site.id(), workbench.runs().start(site.id(), List.of("OrderTea"), null, false));
             assertEquals(RunStatus.FAILED, refused.status());
-            assertEquals(TestOutcome.FAILED, refused.results().getFirst().outcome(), "the login fails, not a step after it: " + refused.results());
-            assertEquals("step01", refused.results().getFirst().testMethod());
+            assertEquals(TestOutcome.FAILED, refused.results().get(1).outcome(), "the login fails, not a step after it: " + refused.results());
+            assertEquals("step02", refused.results().get(1).testMethod());
             workbench.sites().forgetLogin(site.id());
 
             JTestsException noLogin = assertThrows(JTestsException.class, () -> workbench.runs().start(site.id(), List.of("OrderTea"), null, false));
@@ -111,18 +111,19 @@ class WorkbenchTest {
             assertEquals(RunStatus.FAILED, suite.status());
             assertEquals(1, suite.passed(), "a test is counted once, whatever its steps");
             assertEquals(1, suite.failed());
-            // each step is a result of its own: the coffee's 1 to 3 passed, 4 failed on its expected result
+            // each step is a result of its own: the coffee's 1 to 4 passed, 5 failed on its expected result
             List<TestResult> coffee = suite.results().stream().filter(result -> result.testClass().equals("OrderCoffee")).toList();
-            assertEquals(List.of("step01", "step02", "step03", "step04"), coffee.stream().map(TestResult::testMethod).toList());
-            assertEquals(TestOutcome.FAILED, coffee.get(3).outcome());
-            assertEquals("4. Save it", coffee.get(3).displayName());
-            assertEquals(List.of("OrderCoffee-step-4.png"), workbench.runs().screenshots(site.id(), suite.id()), "the page when it failed");
+            assertEquals(List.of("step01", "step02", "step03", "step04", "step05"), coffee.stream().map(TestResult::testMethod).toList());
+            assertEquals(TestOutcome.FAILED, coffee.get(4).outcome());
+            assertEquals("5. Save it", coffee.get(4).displayName());
+            assertEquals(List.of("OrderCoffee-step-5.png"), workbench.runs().screenshots(site.id(), suite.id()), "the page when it failed");
             String report = workbench.runs().report(site.id(), suite.id());
             assertTrue(report.contains("**Result: NOT PASSED**"), report);
-            assertTrue(report.contains("## OrderCoffee: failed at step 4: Save it"), report);
+            assertTrue(report.contains("## OrderCoffee: failed at step 5: Save it"), report);
             assertTrue(report.contains("**Expected:** It is saved"), report);
-            assertTrue(report.contains("4. Save it (`click button \"Save\"`): expected It is saved **← fails here**"), report);
-            assertTrue(report.contains("![The page when step 4 failed](OrderCoffee-step-4.png)"), report);
+            assertTrue(report.contains("1. Open "), report);
+            assertTrue(report.contains("5. Save it (`click button \"Save\"`): expected It is saved **← fails here**"), report);
+            assertTrue(report.contains("![The page when step 5 failed](OrderCoffee-step-5.png)"), report);
             assertTrue(report.contains("## OrderTea: passed"), report);
             assertFalse(report.contains(FixtureApplication.PASSWORD), "never the password");
 

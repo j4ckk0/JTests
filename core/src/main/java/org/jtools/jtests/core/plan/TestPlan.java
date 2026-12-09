@@ -28,7 +28,7 @@ import org.jtools.jtests.core.step.GuideStep;
 
 /**
  * A test the chat made — its plan —, as it goes from the guide to the test library: its class name ({@link org.jtools.jtests.core.script.JavaNames}),
- * what it does (the user's request), where it starts, how it logged in (its login steps, or by hand: step 1), the page
+ * what it does (the user's request), where it starts, how it logged in (its login steps, or by hand: step 2, after opening the site: step 1), the page
  * it then went to, and its steps, each with its expected result. {@link org.jtools.jtests.core.script.PlaywrightTestWriter} writes it as a JUnit test.
  */
 public record TestPlan(String className, String request, URI url, URI origin, List<GuideStep> loginSteps,
@@ -50,11 +50,14 @@ public record TestPlan(String className, String request, URI url, URI origin, Li
     /** Whether the test logs in first: its login steps, or a login by hand. */
     public boolean hasLogin() { return !loginSteps.isEmpty() || loggedInByHand; }
 
-    /** The number the login bears, when the test has one: it is the first step. */
-    public static final int LOGIN_STEP = 1;
+    /** The number opening the site bears: the first step of every test. */
+    public static final int OPEN_STEP = 1;
 
-    /** The number of its first step after the login. */
-    public int firstStepNumber() { return hasLogin() ? LOGIN_STEP + 1 : 1; }
+    /** The number the login bears, when the test has one: right after opening the site. */
+    public static final int LOGIN_STEP = 2;
+
+    /** The number of its first step after opening the site and the login. */
+    public int firstStepNumber() { return hasLogin() ? LOGIN_STEP + 1 : OPEN_STEP + 1; }
 
     /** The number its step at that index in {@link #steps()} bears, the login counted: what the chat, the browser, the test file and the report show. */
     public int stepNumber(int index) { return firstStepNumber() + index; }

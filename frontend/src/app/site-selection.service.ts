@@ -14,6 +14,8 @@ export class SiteSelectionService {
   readonly sites = signal<Site[]>([]);
   readonly selectedId = signal<string>(readSelected());
   readonly site = computed(() => this.sites().find((site) => site.id === this.selectedId()));
+  /** Whether the work bar shows its form for the site's login: any view may open it, where it asks for the login. */
+  readonly loginOpen = signal(false);
 
   constructor() {
     this.refreshSites();

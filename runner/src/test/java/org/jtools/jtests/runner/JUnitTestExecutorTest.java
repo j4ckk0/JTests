@@ -99,13 +99,14 @@ class JUnitTestExecutorTest {
             boolean allPassed = executor.start(classes, List.of("Orders"), environment, told).await();
 
             assertFalse(allPassed);
-            // one result per step: the login, then the plan's three, each test in its turn
-            assertEquals(8, told.results.size(), told.results + "\n" + String.join("\n", told.output));
-            List<TestExecutor.TestResult> tea = told.results.subList(0, 4);
+            // one result per step: opening the site, the login, then the plan's three, each test in its turn
+            assertEquals(10, told.results.size(), told.results + "\n" + String.join("\n", told.output));
+            List<TestExecutor.TestResult> tea = told.results.subList(0, 5);
             assertTrue(tea.stream().allMatch(result -> result.testClass().equals("OrderTea") && result.outcome() == TestExecutor.TestOutcome.PASSED), String.valueOf(tea));
-            assertEquals(List.of("1. Log in", "2. Name the product", "3. Save", "4. Saved"), tea.stream().map(TestExecutor.TestResult::displayName).toList());
-            TestExecutor.TestResult coffee = told.results.get(7);
-            assertEquals("step04", coffee.testMethod());
+            assertEquals("2. Log in", tea.get(1).displayName());
+            assertEquals(List.of("3. Name the product", "4. Save", "5. Saved"), tea.subList(2, 5).stream().map(TestExecutor.TestResult::displayName).toList());
+            TestExecutor.TestResult coffee = told.results.get(9);
+            assertEquals("step05", coffee.testMethod());
             assertEquals(TestExecutor.TestOutcome.FAILED, coffee.outcome());
             assertTrue(coffee.message().contains("Order saved: Coffee"), coffee.message());
         }

@@ -108,11 +108,12 @@ class WorkbenchRulesTest {
         assertEquals(List.of("Save the order", "Open the orders"), plan.steps().stream().map(step -> step.action().caption()).toList());
         assertNull(plan.steps().get(1).expected());
         String source = workbench.library().source(site.id(), "Orders");
-        assertTrue(source.indexOf("\"1. Save the order\"") < source.indexOf("\"2. Open the orders\"") && !source.contains("Help"), source);
+        assertTrue(source.indexOf("\"2. Save the order\"") < source.indexOf("\"3. Open the orders\"") && !source.contains("Help"), source);
 
         assertThrows(JTestsException.class, () -> workbench.library().editPlan(site.id(), "Orders", List.of(new PlanEdit(5, "x", false))));
         assertThrows(JTestsException.class, () -> workbench.library().editPlan(site.id(), "Orders", List.of(new PlanEdit(0, " ", false))));
-        assertThrows(JTestsException.class, () -> workbench.library().editPlan(site.id(), "Orders", List.of()));
+        assertEquals(0, workbench.library().editPlan(site.id(), "Orders", List.of()).checks(), "every step may go: it still opens the site");
+        assertEquals(List.of(), workbench.library().plan(site.id(), "Orders").steps());
     }
 
     @Test

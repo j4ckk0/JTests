@@ -87,8 +87,9 @@ class PlaywrightTestWriterTest {
         assertTrue(source.contains("class SaveAnOrder {"));
         assertTrue(source.contains("@DisplayName(\"Save an order */ evil();\")"));
         assertTrue(source.contains("@TestMethodOrder(MethodOrderer.OrderAnnotation.class)"), "the steps run in order");
-        assertTrue(source.contains("    @Test\n    @Order(1)\n    @DisplayName(\"1. Log in\")\n    void step01() {"), "the login is step 1: " + source);
-        assertTrue(source.contains("    @Order(2)\n    @DisplayName(\"2. Open the orders\")\n    void step02() {"), "the request's steps follow it");
+        assertTrue(source.contains("    @Order(1)\n    @DisplayName(\"1. Open https://app.example/\")\n    void step01() {"), "opening the site is step 1: " + source);
+        assertTrue(source.contains("    @Test\n    @Order(2)\n    @DisplayName(\"2. Log in\")\n    void step02() {"), "the login is step 2: " + source);
+        assertTrue(source.contains("    @Order(3)\n    @DisplayName(\"3. Open the orders\")\n    void step03() {"), "the request's steps follow it");
         assertTrue(source.contains("Assumptions.assumeTrue(stoppedAt == 0"), "a step after one that did not pass is not run");
         assertTrue(source.contains("System.getenv(\"JTESTS_REPORT_DIR\")"), "a failure leaves a screenshot where the run asks");
         assertTrue(source.contains("assertThat(page.locator(\"input[type=password]:visible\")).hasCount(0);"), "the login is waited for");

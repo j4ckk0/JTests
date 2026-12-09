@@ -27,8 +27,14 @@ import org.jtools.jtests.core.port.GuidedBrowser;
 import org.jtools.jtests.core.port.GuidedBrowser.BrowserException;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.LanguageModel.ModelException;
+import org.jtools.jtests.core.prompt.PageChanges;
+import org.jtools.jtests.core.prompt.SiteMapPrompt;
 import org.jtools.jtests.core.prompt.StepPrompt;
+import org.jtools.jtests.core.sitemap.PageKey;
+import org.jtools.jtests.core.sitemap.SiteMap;
+import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.Target;
 import org.jtools.jtests.core.step.InvalidStepException;
 import org.jtools.jtests.core.step.NextStep;
 import org.jtools.jtests.core.plan.PlanStep;
@@ -57,22 +63,28 @@ final class StepAsker {
 
     private StepAsker() {}
 
-    static Answer ask(SiteConnection site, Guide guide, LanguageModel model) throws ModelException, BrowserException {
+    /**
+     * The model's answer, checked; with the site's map — {@link SiteMap#NONE} when it has none —, the model is told the
+     * part that matters, and a "navigate" to a page a complete map does not know is refused.
+     */
+    static Answer ask(SiteConnection site, Guide guide, LanguageModel model, SiteMap map) throws ModelException, BrowserException {
         GuidedBrowser browser = site.loggedInBrowser();
         boolean expecting = guide.isExpecting();
         String refusal = guide.feedback();
         for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
             GuidedBrowser.PageSnapshot snapshot = browser.snapshot();
             GuidedBrowser.PageSnapshot page = new GuidedBrowser.PageSnapshot(site.scrub(snapshot.url()), site.scrub(snapshot.title()),
-                    site.scrub(snapshot.ariaTree()));
+                    site.scrub(snapshot.ariaTree()), site.scrub(snapshot.elements()));
             List<GuideStep> done = PlanStep.statements(guide.steps());
+            String changes = guide.pageBefore() == null ? "" : PageChanges.between(guide.pageBefore(), page.ariaTree());
             String answer = model.answer(expecting
-                    ? StepPrompt.expectedOf(guide.request(), done, guide.last().action(), page, refusal, model.maxPageChars())
-                    : StepPrompt.next(guide.request(), done, page, refusal, model.maxPageChars()));
+                    ? StepPrompt.expectedOf(guide.goal(), done, guide.last().action(), changes, page, refusal, model.maxPageChars())
+                    : StepPrompt.next(guide.goal(), !site.testHasNoLogin(), done, changes, SiteMapPrompt.section(map, guide.goal(), page.url()),
+                            page, refusal, model.maxPageChars()));
             try {
-                return checked(StepParser.parse(answer, site.origin()), expecting, browser);
+                return checked(StepParser.parse(answer, site.origin()), expecting, browser, page.ariaTree(), done, guide.plan().firstStepNumber(), map);
             } catch (InvalidStepException invalid) {
-                refusal = invalid.getMessage();
+                refusal = withThePages(invalid.getMessage(), answer, map);
                 String reason = refusal;
                 LOG.info(() -> "answer refused: " + reason);
             }
@@ -80,7 +92,18 @@ final class StepAsker {
         return new Answer.Refused(refusal);
     }
 
-    private static Answer checked(NextStep next, boolean expecting, GuidedBrowser browser) throws InvalidStepException, BrowserException {
+    /**
+     * A refusal of an address made up — not an address, or none of the site's —, told with the pages the map knows:
+     * the next answer is a choice among them rather than another guess.
+     */
+    static String withThePages(String refusal, String answer, SiteMap map) {
+        if (map.isEmpty() || answer == null || !answer.contains("navigate") || refusal.contains("Its pages: ")) return refusal;
+        return refusal + " Its pages: " + String.join(", ", map.keys().stream().map(SiteMapPrompt::shown).toList())
+                + ". Navigate only to one of them, its address exactly as written — or click the link that leads there.";
+    }
+
+    private static Answer checked(NextStep next, boolean expecting, GuidedBrowser browser, String tree, List<GuideStep> done, int firstNumber,
+                                  SiteMap map) throws InvalidStepException, BrowserException {
         if (next instanceof NextStep.Finished(String summary)) {
             if (expecting) throw new InvalidStepException("Propose the check of the step just done, not \"done\".");
             return new Answer.Finished(summary);
@@ -89,13 +112,58 @@ final class StepAsker {
         if (expecting && !step.action().isCheck()) {
             throw new InvalidStepException("An expected result is a check: expect_visible or expect_text, not " + step.action().jsonName() + ".");
         }
+        // only a map that reached every page says an address is none: one stopped short, or made without the login, knows some
+        if (step.action() == StepAction.NAVIGATE && !map.isEmpty() && (step.value().contains("…") || step.value().contains("?..."))) {
+            throw new InvalidStepException(step.value() + " is no address: \"?…\" is how the map writes a page's address whatever its "
+                    + "query. Click the link that leads to that page instead.");
+        }
+        if (step.action() == StepAction.NAVIGATE && map.complete()) {
+            String key = PageKey.of(java.net.URI.create(map.origin()), step.value());
+            if (key == null || !map.knows(key)) {
+                List<String> known = map.keys().stream().map(SiteMapPrompt::shown).toList();
+                throw new InvalidStepException(step.value() + " is not a page of this site that JTests knows. Its pages: "
+                        + String.join(", ", known.subList(0, Math.min(15, known.size()))) + (known.size() > 15 ? "…" : "")
+                        + ". Click the link or the button that leads where the step goes instead.");
+            }
+        }
         if (step.target() != null) {
             int found = browser.count(step.target());
+            if (found != 1) {
+                // a name the snapshot gives an element, written as its text: that element, by its role
+                Target named = byRole(step.target(), tree);
+                if (named != null && browser.count(named) == 1) {
+                    return new Answer.Step(new GuideStep(step.action(), named, step.value(), step.caption()));
+                }
+            }
+            if (found == 0 && !step.action().isCheck()) {
+                for (int i = 0; i < done.size(); i++) {
+                    if (step.target().equals(done.get(i).target())) {
+                        throw new InvalidStepException("Step " + (firstNumber + i) + " did that already: its element is gone from the page, "
+                                + "which shows it worked. Never repeat a step done: go on with the next part of the request, or answer \"done\".");
+                    }
+                }
+            }
             if (found != 1) {
                 throw new InvalidStepException("The target " + step.target().describe() + " finds " + found
                         + " elements on the page; name exactly one element the snapshot shows.");
             }
         }
         return new Answer.Step(step);
+    }
+
+    /** The element the snapshot names as the target's text says — {@code button "Cart, 1 items"} —, by its role; null when none. */
+    private static Target byRole(Target target, String tree) {
+        if (target.kind() != Target.Kind.TEXT && target.kind() != Target.Kind.LABEL) return null;
+        String quoted = "\"" + target.text() + "\"";
+        for (String line : tree.split("\n")) {
+            String item = line.strip();
+            if (item.startsWith("- ")) item = item.substring(2);
+            int at = item.indexOf(' ');
+            if (at > 0 && item.substring(at + 1).startsWith(quoted)) {
+                String role = item.substring(0, at);
+                if (StepParser.isAriaRole(role)) return Target.role(role, target.text());
+            }
+        }
+        return null;
     }
 }

@@ -1,25 +1,22 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
-import { Observable } from 'rxjs';
-import { ApiService, GuideState, SavedTest } from '../api.service';
-import { CodeView } from '../shared/code-view';
-import { ViewCall, valueOf } from '../shared/view-call';
+import { Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Observable, Subject, debounceTime, switchMap } from 'rxjs';
+import { ApiService, GuideState, Run, SavedTest } from '../api.service';
 import { ModelStateService } from '../model-state.service';
+import { SiteMapStatus } from '../shared/site-map-status';
+import { ViewCall, valueOf } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
 import { ChatDraftService } from './chat-draft.service';
-import { DemoPane } from './demo-pane';
-import { TestPane } from './test-pane';
 
 /**
- * The chat that writes a test: the site opened in a browser JTests drives, logged in with the site's login; the
- * user's request; each step the model proposes, highlighted in that browser, done once the user says so; the checks
- * that make it a test; the test saved under a name. Questions about the page — from a screenshot or its DOM — join
- * the conversation too. Its Demo tab shows a saved test step by step in that browser; its Test tab runs one. Every
- * button is one call to the server, which decides.
+ * The chat, on one screen: the test — chosen, or a new one named —; the conversation, where the user says what the
+ * test should do or how to change its steps, and JTests says what it does as it does it; the test's list of actions,
+ * which JTests builds alone, with Demo (in a browser window) and Test beside it. Every button is one call to the
+ * server, which decides.
  */
 @Component({
   selector: 'app-chat',
-  imports: [RouterLink, CodeView, DemoPane, TestPane],
+  imports: [RouterLink, SiteMapStatus],
   templateUrl: './chat.html',
   styleUrl: './chat.css',
 })
@@ -27,171 +24,298 @@ export class Chat {
   protected readonly selection = inject(SiteSelectionService);
   protected readonly modelState = inject(ModelStateService);
   private readonly api = inject(ApiService);
-  private readonly router = inject(Router);
   protected readonly call = new ViewCall();
   protected readonly value = valueOf;
+  private readonly draft = inject(ChatDraftService);
+  protected readonly chosen = this.draft.chosen;
+  protected readonly newName = this.draft.newName;
+  protected readonly message = this.draft.message;
+  protected readonly playPause = this.draft.playPause;
 
   protected readonly state = signal<GuideState | undefined>(undefined);
-  // what the user typed and read here, kept while they visit the other views
-  private readonly draft = inject(ChatDraftService);
-  protected readonly mode = this.draft.mode;
-  protected readonly message = this.draft.message;
-  protected readonly rejectReason = this.draft.rejectReason;
-  protected readonly testName = this.draft.testName;
-  protected readonly auto = this.draft.auto;
-  protected readonly answers = this.draft.answers;
-  protected readonly dom = this.draft.dom;
-  protected readonly replayPause = this.draft.replayPause;
-  protected readonly work = this.draft.work;
-  protected readonly chosenTest = this.draft.chosenTest;
-  /** The site's tests, for Demo and Test to choose from. */
+  /** The site's tests, to choose from. */
   protected readonly tests = signal<SavedTest[]>([]);
+  /** Why the new test's name cannot be used, as the server says; null when it can. */
+  protected readonly nameRefusal = signal<string | null>(null);
+  /** The test's last run, when it ran the test as it is now: what the list marks on each action. */
+  protected readonly run = signal<Run | null>(null);
+  private readonly names = new Subject<string>();
+  private readonly conversation = viewChild<ElementRef<HTMLElement>>('conversation');
 
-  protected readonly connected = computed(() => !!this.state() && this.state()!.connection !== 'disconnected');
-  protected readonly loggedIn = computed(() => this.state()?.connection === 'logged-in');
-  /** Whether the chat's browser is on the site chosen in the work bar. */
-  protected readonly onSelectedSite = computed(() => this.state()?.site === this.selection.selectedId());
+  private readonly loaded = computed(() => !!this.state());
+  /** The test chosen in the list, as the site lists it. */
+  protected readonly chosenTest = computed(() => this.tests().find((test) => test.name === this.chosen()));
+  /** A test JTests did not write as it is now: it has no list of actions, and only Test runs it. */
+  protected readonly withoutPlan = computed(() => {
+    const test = this.chosenTest();
+    return !!test && (test.byHand || !test.hasPlan || test.editedByHand);
+  });
+  /** The test the server works on, when it is the one chosen. */
+  protected readonly working = computed(() => {
+    const state = this.state();
+    return !!state && !!state.testName && state.testName === this.chosen() && state.site === this.selection.selectedId();
+  });
+  /** The new test the server works on, not saved yet: listed with the site's tests all the same. */
+  protected readonly unsaved = computed(() => {
+    const state = this.state();
+    if (!state?.testName || state.site !== this.selection.selectedId()) return '';
+    return this.tests().some((test) => test.name === state.testName) ? '' : state.testName;
+  });
+  protected readonly busy = computed(() => !!this.state()?.working);
+  protected readonly demo = computed(() => this.state()?.demo ?? null);
+  /** Each step's result in the test's last run, by step number. */
+  protected readonly marks = computed(() => {
+    const marks = new Map<number, string>();
+    for (const result of this.run()?.results ?? []) if (result.step) marks.set(result.step, result.status);
+    return marks;
+  });
+  /** Why each step failed in the test's last run, by step number. */
+  protected readonly failures = computed(() => {
+    const failures = new Map<number, string>();
+    for (const result of this.run()?.results ?? []) if (result.step && result.message) failures.set(result.step, Chat.briefly(result.message));
+    return failures;
+  });
+  protected readonly running = computed(() => this.run()?.status === 'running');
+  /** The number of the action selected in the list; null for none. */
+  protected readonly selected = signal<number | null>(null);
+  /** The step whose Delete was clicked, asking in the page whether to delete it: a browser's dialog can be blocked. */
+  protected readonly deleting = signal<number | null>(null);
+  /** Whether an action can be selected: at any time, but while a demo is on or a test runs. */
+  protected readonly selectable = computed(() => !this.running() && !(this.demo() && !this.demo()!.over));
+  private readonly composer = viewChild<ElementRef<HTMLTextAreaElement>>('composer');
 
   constructor() {
     this.call.send('Loading…', this.api.guideState(), (state) => this.show(state));
-    // Demo and Test choose among the site's tests: listed whenever one of them is shown, for the site chosen
+    // the site's tests, listed for the site chosen in the work bar, once the chat's state is known
     effect(() => {
       const site = this.selection.selectedId();
-      if (site && this.work() !== 'build') this.loadTests();
+      if (site && this.loaded()) untracked(() => this.loadTests(site));
     });
-    // a refusal stops the steps done without asking, the user reads it first; and the state is read again, which a
-    // refused call may have changed (a login the page asked for, left to the user)
+    // a login just given sets JTests to work again on the message that waited for it: the state is read again
+    let hadLogin: boolean | undefined;
     effect(() => {
-      if (this.call.error()) {
-        this.auto.set(false);
-        this.api.guideState().subscribe((state) => this.show(state));
-      }
+      const loginSet = this.selection.site()?.loginSet;
+      if (hadLogin === false && loginSet) untracked(() => this.api.guideState().subscribe((state) => this.show(state)));
+      hadLogin = loginSet;
     });
-    // the name offered follows the request: offered once for each new request, then the user's to change
+    // a refused call may have changed the state all the same: it is read again
     effect(() => {
-      const suggested = this.state()?.testName ?? '';
-      if (suggested && suggested !== this.draft.offeredName()) {
-        this.draft.offeredName.set(suggested);
-        this.testName.set(suggested);
-      }
+      if (this.call.error()) untracked(() => this.api.guideState().subscribe((state) => this.show(state)));
     });
+    // while JTests builds the test, or plays its demo, the state is read again: the conversation and the list grow
+    effect((onCleanup) => {
+      const state = this.state();
+      if (!state?.working && !state?.demo?.playing) return;
+      const timer = setTimeout(() => this.api.guideState().subscribe((now) => this.show(now)), 700);
+      onCleanup(() => clearTimeout(timer));
+    });
+    // the conversation shows its last line
+    effect(() => {
+      const lines = this.state()?.chat.length;
+      const list = this.conversation()?.nativeElement;
+      if (list && lines) setTimeout(() => (list.scrollTop = list.scrollHeight));
+    });
+    // the marks of the last run, read again whenever the test changes: an older run's step 4 may be another step
+    effect(() => {
+      const state = this.state();
+      const key = `${state?.testName}|${state?.testSource}`;
+      if (state && this.working()) untracked(() => this.loadRun(key));
+    });
+    // a run under way is followed until it ends
+    effect((onCleanup) => {
+      const run = this.run();
+      if (run?.status !== 'running') return;
+      const timer = setTimeout(() => this.api.run(run.site, run.id).subscribe((now) => this.run.set(now)), 1000);
+      onCleanup(() => clearTimeout(timer));
+    });
+    // the new test's name, checked by the server as it is typed
+    this.names
+      .pipe(debounceTime(250), switchMap((name) => this.api.nameRefusal(this.selection.selectedId(), name)))
+      .subscribe((answer) => this.nameRefusal.set(answer.refusal));
   }
 
-  /** Switches what the view is for; Demo and Test list the site's tests to choose from. */
-  protected switchTo(work: 'build' | 'demo' | 'test'): void {
-    this.work.set(work);
+  /** A failure's first words, and what the browser was waiting for: the whole of it is in the run's report. */
+  private static briefly(message: string): string {
+    const what = /message='([^'\n]*)/.exec(message)?.[1] ?? message.split('\n')[0];
+    const waiting = /waiting for ([^\n]*)/.exec(message)?.[1];
+    return waiting ? `${what.trim()} — waiting for ${waiting.trim()}` : what.trim();
   }
 
-  private loadTests(): void {
-    const site = this.selection.selectedId();
-    if (!site) return;
+  private loadTests(site: string): void {
     this.api.tests(site).subscribe({
       next: (tests) => {
         this.tests.set(tests);
-        // a test chosen on another site, or deleted since, is chosen no more
-        if (!tests.some((test) => test.name === this.chosenTest())) this.chosenTest.set('');
+        const state = this.state()!;
+        // the server's test is this site's: it is the one chosen
+        if (state.testName && state.site === site) {
+          this.chosen.set(state.testName);
+          return;
+        }
+        // a test written by hand chosen on this site: only Test runs it, the server has no test
+        const chosen = tests.find((test) => test.name === this.chosen());
+        if (chosen && (chosen.byHand || !chosen.hasPlan || chosen.editedByHand) && !state.testName) return;
+        // another site: the test the chat worked on there, when there is one
+        this.chatCall('…', this.api.switchSite(site), (now) => {
+          this.chosen.set(now.testName);
+          this.run.set(null);
+          this.selected.set(null);
+        });
       },
       error: (error) => this.call.fail(error),
     });
   }
 
-  protected connect(): void {
-    this.call.send('Opening the site and logging in…', this.api.connect(this.selection.selectedId()), (state) => {
-      this.answers.set([]);
-      this.dom.set(undefined);
-      this.show(state);
+  private lastRunKey = '';
+
+  private loadRun(key: string): void {
+    if (key === this.lastRunKey && this.run()) return;
+    this.lastRunKey = key;
+    this.api.lastRun().subscribe({ next: (answer) => this.run.set(answer.run), error: () => this.run.set(null) });
+  }
+
+  /** Works on the test chosen in the list; one written by hand has no list of actions, and only Test runs it. */
+  protected choose(name: string): void {
+    this.chosen.set(name);
+    this.selected.set(null);
+    this.run.set(null);
+    const test = this.tests().find((one) => one.name === name);
+    const withPlan = !!test && !test.byHand && test.hasPlan && !test.editedByHand;
+    this.chatCall('…', this.api.chooseTest(this.selection.selectedId(), withPlan ? name : ''));
+  }
+
+  protected typeName(name: string): void {
+    this.newName.set(name);
+    if (name.trim()) this.names.next(name.trim());
+    else this.nameRefusal.set(null);
+  }
+
+  protected create(): void {
+    const site = this.selection.selectedId();
+    this.chatCall('Creating the test…', this.api.createTest(site, this.newName().trim()), (state) => {
+      this.newName.set('');
+      this.nameRefusal.set(null);
+      this.chosen.set(state.testName);
+      this.run.set(null);
     });
+  }
+
+  /** Whether a text of JTests asks for the site's login: the chat offers to give it there. */
+  protected asksForLogin(text: string | undefined): boolean {
+    return !!text && text.includes("site's login in the bar above");
+  }
+
+  /** The site chosen, opened in a new tab of this browser. */
+  protected openSite(): void {
+    const url = this.selection.site()?.url;
+    if (url) window.open(url, '_blank', 'noopener');
+  }
+
+  /** Opens the work bar's form for the site's login, at the top of the page. */
+  protected giveLogin(): void {
+    this.selection.loginOpen.set(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /** Selects that action, or no action when it was selected. */
+  protected select(number: number): void {
+    if (!this.selectable()) return;
+    this.deleting.set(null);
+    this.selected.set(this.selected() === number ? null : number);
+  }
+
+  /** Something done to the selected action, said in the chat, which does it and says so. */
+  private sayOfSelected(message: string): void {
+    this.chatCall('…', this.api.say(message), (state) => {
+      if (!state.working) this.loadTests(this.selection.selectedId());
+    });
+  }
+
+  protected renameSelected(number: number, caption: string): void {
+    const now = prompt(`Step ${number}: what it does, for the person`, caption);
+    if (now === null || !now.trim() || now.trim() === caption) return;
+    this.sayOfSelected(`rename step ${number}: ${now.trim()}`);
+  }
+
+  protected moveSelected(number: number, up: boolean): void {
+    this.selected.set(up ? number - 1 : number + 1);
+    this.sayOfSelected(up ? `move step ${number} before step ${number - 1}` : `move step ${number} after step ${number + 1}`);
+  }
+
+  protected removeSelected(number: number): void {
+    this.deleting.set(null);
+    this.selected.set(null);
+    this.sayOfSelected(`remove step ${number}`);
+  }
+
+  /** The test's login done by hand from now on: the test pauses there for a person to log in. */
+  protected loginByHand(): void {
+    if (!confirm('Log in by hand from now on? The test will pause at the login, in a browser window, for a person to log in.')) return;
+    this.sayOfSelected('log in by hand');
+  }
+
+  /** The chat made ready to say what the selected action should do instead. */
+  protected changeSelected(number: number): void {
+    this.message.set(`change step ${number}: `);
+    setTimeout(() => this.composer()?.nativeElement.focus());
+  }
+
+  /** Deletes the test chosen, once the user agrees: its steps and its Java file. */
+  protected deleteTest(): void {
+    const name = this.chosen();
+    if (!name || !confirm(`Delete the test ${name}? Its steps and its Java file go too.`)) return;
+    const site = this.selection.selectedId();
+    this.call.send('Deleting the test…', this.api.deleteTest(site, name), () => {
+      this.chosen.set('');
+      this.run.set(null);
+      this.api.guideState().subscribe((state) => this.show(state));
+      this.loadTests(site);
+    });
+  }
+
+  /** The message sent: what the test should do, or a change of its steps. */
+  protected send(): void {
+    const message = this.message().trim();
+    if (!message) return;
+    this.chatCall('…', this.api.say(message), (state) => {
+      this.message.set('');
+      if (!state.working) this.loadTests(this.selection.selectedId());
+    });
+  }
+
+  protected stopWork(): void {
+    this.chatCall('…', this.api.stopWork());
   }
 
   protected confirmLoggedIn(): void {
     this.chatCall('…', this.api.confirmLoggedIn());
   }
 
-  protected disconnect(): void {
-    this.chatCall('Closing the browser…', this.api.disconnect(), () => this.dom.set(undefined));
+  // Demo, in a browser window
+
+  protected startDemo(): void {
+    this.chatCall('Opening the site in a browser window…', this.api.startDemo(this.playPause()));
   }
 
-  /** The composer's message: a request for a new test, or a question about the page. */
-  protected send(): void {
-    const text = this.message().trim();
-    const mode = this.mode();
-    if (mode === 'test') {
-      if (!text) return;
-      if (this.state()?.steps.length && !confirm('Start a new test? The steps of this one are dropped unless you saved it.')) return;
-      this.chatCall('Starting…', this.api.startGuide(text), () => {
-        this.message.set('');
-        this.proposeNext();
-      });
-    } else {
-      this.call.send(mode === 'screenshot' ? 'The model is looking at a screenshot…' : 'The model is reading the DOM…',
-        this.api.analyse(text, mode), (result) => {
-          this.answers.update((answers) => [...answers, { question: result.question, view: mode, answer: result.answer }]);
-          this.message.set('');
-        });
-    }
+  protected demoNext(): void {
+    this.chatCall('…', this.api.demoNext());
   }
 
-  protected proposeNext(): void {
-    this.chatCall('Asking the model for the next step…', this.api.proposeNext(), (state) => {
-      if (this.auto() && state.proposal) this.perform();
-    });
+  protected playAll(): void {
+    this.chatCall('…', this.api.playDemo(this.playPause()));
   }
 
-  /**
-   * Does the step shown, or checks the expected result shown; then, without asking, the next step — and in any case
-   * the expected result a step now waits for, which the model is asked for at once.
-   */
-  protected perform(): void {
-    this.chatCall('Doing the step…', this.api.performProposal(), (state) => {
-      if (this.auto() || (state.expecting && !state.proposal)) this.proposeNext();
-    });
+  protected pauseDemo(): void {
+    this.chatCall('…', this.api.pauseDemo());
   }
 
-  /** Keeps the last step without an expected result, then goes on when the steps are done without asking. */
-  protected skipExpected(): void {
-    this.chatCall('…', this.api.skipExpected(), () => {
-      if (this.auto()) this.proposeNext();
-    });
+  protected stopDemo(): void {
+    this.chatCall('…', this.api.stopDemo());
   }
 
-  protected reject(): void {
-    this.chatCall('…', this.api.rejectProposal(this.rejectReason()), () => this.rejectReason.set(''));
-  }
+  // Test
 
-  /** Clears the conversation for a new test, the browser kept open; asks first when there are steps not saved. */
-  protected resetChat(): void {
-    if (this.state()?.steps.length && !confirm('Clear the chat? The steps of this test are dropped unless you saved it.')) return;
-    this.chatCall('Clearing the chat…', this.api.resetChat(), () => {
-      this.answers.set([]);
-      this.message.set('');
-      this.rejectReason.set('');
-      this.auto.set(false);
-    });
-  }
-
-  protected replay(): void {
-    this.chatCall('Replaying the steps…', this.api.replay(this.replayPause()));
-  }
-
-  protected save(): void {
-    this.call.send('Saving and compiling the test…', this.api.saveGuide(this.testName()), (test) =>
-      void this.router.navigate(['/tests', test.name]),
-    );
-  }
-
-  protected readDom(): void {
-    this.call.send('Reading the DOM…', this.api.dom(), (dom) => this.dom.set(dom));
-  }
-
-  protected placeholder(): string {
-    switch (this.mode()) {
-      case 'test':
-        return 'What should the test do? “Create an order for 3 boxes of tea and check it is saved”';
-      case 'screenshot':
-        return 'A question about what the page shows (optional): “Is anything wrong on this form?”';
-      default:
-        return 'A question about the page’s DOM (optional): “Which fields have no label?”';
-    }
+  protected runTest(): void {
+    this.call.send('Starting the run…', this.api.startRun(this.selection.selectedId(), [this.chosen()], '', false), (run) => this.run.set(run));
   }
 
   private chatCall(doing: string, request: Observable<GuideState>, then?: (state: GuideState) => void): void {

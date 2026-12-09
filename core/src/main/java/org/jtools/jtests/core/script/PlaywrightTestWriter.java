@@ -53,13 +53,14 @@ public final class PlaywrightTestWriter {
 
     /**
      * The test class: the application opened once for the class, then one test per step, in order — the login first,
-     * step 1, when there is one — each named after the plan's step. A step that fails leaves a screenshot of the page
+     * step 2 after opening the site, step 1, when there is one — each named after the plan's step. A step that fails leaves a screenshot of the page
      * in {@value TestEnvironment#REPORT_DIR}, when the run gives one, and the steps after it are not run.
      */
     public static String write(TestPlan test) {
         List<TestStep> steps = new ArrayList<>();
         List<String> opening = new ArrayList<>();
         opening.add("page.navigate(" + literal(test.url().toString()) + ");");
+        steps.add(new TestStep(TestPlan.OPEN_STEP, "Open " + test.url(), opening));
         List<String> login = new ArrayList<>();
         if (test.loggedInByHand()) {
             login.add("// with the browser shown, Playwright's Inspector waits for the login by hand");
@@ -142,7 +143,7 @@ public final class PlaywrightTestWriter {
                     int stoppedAt;
 
                     @BeforeAll
-                    void openTheApplication() {
+                    void openTheBrowser() {
                         String slowMo = System.getenv("%s");
                         playwright = Playwright.create();
                         browser = playwright.chromium().launch(new BrowserType.LaunchOptions()
@@ -152,7 +153,6 @@ public final class PlaywrightTestWriter {
                         context = browser.newContext();
                         page = context.newPage();
                 """.formatted(TestEnvironment.SLOW_MO, TestEnvironment.HEADLESS, TestEnvironment.CHANNEL));
-        for (String line : opening) source.append(BODY).append(line).append('\n');
         source.append("""
                     }
 

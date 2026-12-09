@@ -42,6 +42,7 @@ import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.port.GuidedBrowser;
 import org.jtools.jtests.core.script.PlaywrightTestWriter;
 import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 
 /**
@@ -55,6 +56,8 @@ public final class PlaywrightBrowser implements GuidedBrowser {
     static final double TIMEOUT_MS = 15_000;
     /** How long a page is waited for to settle before it is read, and how long its tree must stay the same. */
     private static final double SETTLE_MS = 3_000, STABLE_MS = 300;
+    /** How long a link the site map follows may take to answer its click, and to load what it opens. */
+    private static final double FOLLOW_MS = 3_000;
     private static final Logger LOG = Logger.getLogger(PlaywrightBrowser.class.getName());
 
     private final ExecutorService owner = Executors.newSingleThreadExecutor(task -> {
@@ -67,6 +70,10 @@ public final class PlaywrightBrowser implements GuidedBrowser {
     private Page page;
     /** The session's login: a target's text may hold its placeholders, as the scrubbed page showed them to the model. */
     private Credentials credentials = Credentials.none();
+    /** The pointer a demo shows: where it stopped, for the next step's glide. */
+    private final DemoPointer pointer = new DemoPointer();
+    /** How long a demo takes over each letter it types. */
+    static final int TYPING_DELAY_MS = 110;
 
     private PlaywrightBrowser() {}
 
@@ -88,14 +95,15 @@ public final class PlaywrightBrowser implements GuidedBrowser {
         }
     }
 
-    /** What opens Playwright's Chromium: a visible window for the user, or none for the tests. */
-    public static GuidedBrowser.Launcher launcher(PlaywrightInstallation installation, boolean headless) {
-        return launcher(installation, headless, Channel.CHROMIUM);
+    /** What opens Playwright's Chromium; {@code alwaysHeadless}, never a window: the tests. */
+    public static GuidedBrowser.Launcher launcher(PlaywrightInstallation installation, boolean alwaysHeadless) {
+        return launcher(installation, alwaysHeadless, Channel.CHROMIUM);
     }
 
-    /** What opens a browser of that channel. */
-    public static GuidedBrowser.Launcher launcher(PlaywrightInstallation installation, boolean headless, Channel channel) {
-        return () -> {
+    /** What opens a browser of that channel: a window when one is asked for, unless {@code alwaysHeadless}. */
+    public static GuidedBrowser.Launcher launcher(PlaywrightInstallation installation, boolean alwaysHeadless, Channel channel) {
+        return visible -> {
+            boolean headless = alwaysHeadless || !visible;
             PlaywrightBrowser opened = new PlaywrightBrowser();
             try {
                 opened.onOwner(() -> {
@@ -131,10 +139,20 @@ public final class PlaywrightBrowser implements GuidedBrowser {
     }
 
     @Override
+    public void openForLoginByHand(URI url, Credentials credentials) throws BrowserException {
+        onOwner(() -> {
+            this.credentials = credentials;
+            page.navigate(url.toString());
+            page.waitForLoadState();
+            return null;
+        });
+    }
+
+    @Override
     public PageSnapshot snapshot() throws BrowserException {
         return onOwner(() -> {
             String tree = settledAriaTree();
-            return new PageSnapshot(page.url(), page.title(), tree);
+            return new PageSnapshot(page.url(), page.title(), tree, ElementLister.list(page));
         });
     }
 
@@ -183,28 +201,66 @@ public final class PlaywrightBrowser implements GuidedBrowser {
     }
 
     @Override
+    public void bringToFront() throws BrowserException {
+        onOwner(() -> {
+            page.bringToFront();
+            return null;
+        });
+    }
+
+    @Override
+    public void show(GuideStep step) throws BrowserException {
+        if (step.target() == null) {
+            perform(step);
+            return;
+        }
+        onOwner(() -> {
+            String value = credentials.fillIn(step.value());
+            Locator element = locator(step.target()).first();
+            pointer.glideTo(page, element);
+            switch (step.action()) {
+                case CLICK, CHECK, UNCHECK -> pointer.ripple(page);
+                default -> { }
+            }
+            if (step.action() == StepAction.FILL) {
+                // typed letter by letter, as a person would
+                element.fill("");
+                element.pressSequentially(value, new Locator.PressSequentiallyOptions().setDelay(TYPING_DELAY_MS));
+                page.waitForLoadState();
+            } else {
+                act(step, element, value);
+            }
+            return null;
+        });
+    }
+
+    @Override
     public void perform(GuideStep step) throws BrowserException {
         onOwner(() -> {
             String value = credentials.fillIn(step.value());
-            Locator element = step.target() == null ? null : locator(step.target()).first();
-            switch (step.action()) {
-                case NAVIGATE -> page.navigate(value);
-                case CLICK -> element.click();
-                case FILL -> element.fill(value);
-                case SELECT -> element.selectOption(value);
-                case CHECK -> element.check();
-                case UNCHECK -> element.uncheck();
-                case PRESS -> element.press(value);
-                case HOVER -> element.hover();
-                // a check that does not hold is the step's failure, said with what was expected: it is not recorded
-                case EXPECT_VISIBLE -> expect(() -> PlaywrightAssertions.assertThat(element).isVisible(),
-                        step.target().describe() + " is not visible");
-                case EXPECT_TEXT -> expect(() -> PlaywrightAssertions.assertThat(element).containsText(value),
-                        step.target().describe() + " does not contain \"" + step.value() + "\"");
-            }
-            page.waitForLoadState();
+            act(step, step.target() == null ? null : locator(step.target()).first(), value);
             return null;
         });
+    }
+
+    /** Does the step on its element, on the owner thread, then waits for the page it leads to. */
+    private void act(GuideStep step, Locator element, String value) {
+        switch (step.action()) {
+            case NAVIGATE -> page.navigate(value);
+            case CLICK -> element.click();
+            case FILL -> element.fill(value);
+            case SELECT -> element.selectOption(value);
+            case CHECK -> element.check();
+            case UNCHECK -> element.uncheck();
+            case PRESS -> element.press(value);
+            case HOVER -> element.hover();
+            // a check that does not hold is the step's failure, said with what was expected: it is not recorded
+            case EXPECT_VISIBLE -> expect(() -> PlaywrightAssertions.assertThat(element).isVisible(),
+                    step.target().describe() + " is not visible");
+            case EXPECT_TEXT -> expect(() -> PlaywrightAssertions.assertThat(element).containsText(value),
+                    step.target().describe() + " does not contain \"" + step.value() + "\"");
+        }
+        page.waitForLoadState();
     }
 
     @Override
@@ -225,6 +281,49 @@ public final class PlaywrightBrowser implements GuidedBrowser {
      * The page's ARIA tree once it has settled: the network quiet (or 3 s), then the same tree twice in a row (or 3 s more)
      * — what a page's scripts draw after it has loaded must be in what the model reads.
      */
+    @Override
+    public PageOutline visit(URI url) throws BrowserException {
+        return onOwner(() -> {
+            com.microsoft.playwright.Response response = page.navigate(url.toString());
+            settledAriaTree();
+            return PageOutliner.read(page, response == null ? 0 : response.status());
+        });
+    }
+
+    @Override
+    public PageOutline outline() throws BrowserException {
+        return onOwner(() -> {
+            settledAriaTree();
+            return PageOutliner.read(page, 0);
+        });
+    }
+
+    @Override
+    public String follow(OutlineLink link) throws BrowserException {
+        return onOwner(() -> {
+            // the link the map vetted, found again: never another that took its place
+            java.util.List<OutlineLink> now = PageOutliner.read(page, 0).links();
+            OutlineLink same = link.index() < now.size() && sameLink(now.get(link.index()), link) ? now.get(link.index())
+                    : now.stream().filter(other -> other.visible() && sameLink(other, link)).findFirst().orElse(null);
+            if (same == null) return page.url();
+            page.locator(PageOutliner.LINKS).nth(same.index()).click(new Locator.ClickOptions().setTimeout(FOLLOW_MS));
+            try {
+                page.waitForLoadState(com.microsoft.playwright.options.LoadState.LOAD, new Page.WaitForLoadStateOptions().setTimeout(FOLLOW_MS));
+            } catch (PlaywrightException stillLoading) {
+                // where it is going is what is asked, not that it has arrived
+            }
+            // a script's page changes its address a moment after the click
+            page.waitForTimeout(STABLE_MS);
+            // a link opening another tab: that tab closed, the map stays on its page
+            for (Page other : page.context().pages()) if (other != page) other.close();
+            return page.url();
+        });
+    }
+
+    private static boolean sameLink(OutlineLink one, OutlineLink other) {
+        return one.name().equals(other.name()) && one.href().equals(other.href());
+    }
+
     private String settledAriaTree() {
         try {
             page.waitForLoadState(com.microsoft.playwright.options.LoadState.NETWORKIDLE, new Page.WaitForLoadStateOptions().setTimeout(SETTLE_MS));

@@ -40,7 +40,7 @@ class StepHighlighterTest {
     @Test
     void drawsTheStepThenLeavesThePageAsItWas() throws Exception {
         try (FixtureApplication application = new FixtureApplication();
-             GuidedBrowser browser = PlaywrightBrowser.launcher(PlaywrightInstallation.find(), true).launch()) {
+             GuidedBrowser browser = PlaywrightBrowser.launcher(PlaywrightInstallation.find(), true).launch(false)) {
             browser.open(application.url("/home"), new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD));
             browser.snapshot();   // waits for the page to settle: the screenshots must differ by the highlight only
             byte[] before = browser.screenshot();

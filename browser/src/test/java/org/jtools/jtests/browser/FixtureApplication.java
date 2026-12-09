@@ -45,6 +45,8 @@ public final class FixtureApplication implements AutoCloseable {
     private static final String SESSION = "session=ok";
 
     private final HttpServer server;
+    /** Every request it answered, "METHOD /path", in order: what a test checks it was, or was not, asked. */
+    public final java.util.List<String> requests = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     /** On a free port, for a test. */
     public FixtureApplication() throws IOException {
@@ -79,6 +81,7 @@ public final class FixtureApplication implements AutoCloseable {
 
     private void answer(HttpExchange exchange) throws IOException {
         String path = exchange.getRequestURI().getPath();
+        requests.add(exchange.getRequestMethod() + " " + path);
         boolean loggedIn = SESSION.equals(exchange.getRequestHeaders().getFirst("Cookie"));
         if (path.equals("/login") && exchange.getRequestMethod().equals("POST")) {
             Map<String, String> form = form(exchange);
@@ -98,11 +101,17 @@ public final class FixtureApplication implements AutoCloseable {
                       <label for="product">Product</label> <input id="product" name="product">
                       <button type="submit">Save</button>
                     </form>"""));
+        } else if (path.equals("/settings")) {
+            page(exchange, "Settings", "<h1>Settings</h1><form method=\"post\" action=\"/settings\"><button type=\"submit\">Save</button></form>");
+        } else if (path.equals("/logout")) {
+            page(exchange, "Logged out", "<h1>Logged out</h1>");
         } else if (path.equals("/profile")) {
             page(exchange, "Profile", "<h1>Profile</h1><p>" + USERNAME + "</p>");
         } else {
             page(exchange, "Home", "<h1>Welcome, " + USERNAME + "</h1><input type=\"text\" name=\"q\" placeholder=\"Search\">"
-                    + "<nav><a href=\"/orders\">Orders</a> <a href=\"/help\">Help</a> <a href=\"/profile\">Profile of " + USERNAME + "</a></nav>");
+                    + "<nav><a href=\"/orders\">Orders</a> <a href=\"/help\">Help</a> <a href=\"/profile\">Profile of " + USERNAME + "</a>"
+                    + " <a href=\"#\" onclick=\"location.href = '/settings'; return false;\">Settings</a> <a href=\"/logout\">Log out</a>"
+                    + " <a href=\"#\" onclick=\"fetch('/favourites', {method: 'POST'}); return false;\">Add to favourites</a></nav>");
         }
     }
 

@@ -105,7 +105,7 @@ export class WorkBar {
   protected readonly modelState = inject(ModelStateService);
   private readonly api = inject(ApiService);
   protected readonly call = new ViewCall();
-  protected readonly loginOpen = signal(false);
+  protected readonly loginOpen = this.selection.loginOpen;
   protected readonly username = signal('');
   protected readonly password = signal('');
   protected readonly value = valueOf;

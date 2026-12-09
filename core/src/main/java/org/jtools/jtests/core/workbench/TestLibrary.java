@@ -105,7 +105,8 @@ public final class TestLibrary {
     public SavedTest editPlan(String siteId, String name, List<PlanEdit> edits) {
         synchronized (lock) {
             TestPlan plan = plan(siteId, name);
-            if (edits == null || edits.isEmpty()) throw new JTestsException("A plan keeps at least one step: delete the test instead.");
+            // every step may go: the test still opens the site, and logs in
+            if (edits == null) throw new JTestsException("No steps given: show the test again.");
             List<PlanStep> steps = new ArrayList<>();
             Set<Integer> taken = new HashSet<>();
             for (PlanEdit edit : edits) {
@@ -181,6 +182,46 @@ public final class TestLibrary {
             LOG.info(() -> "test saved: " + siteId + "/" + name);
             return tests(siteId).stream().filter(saved -> saved.name().equals(name)).findFirst().orElseThrow();
         }
+    }
+
+    /**
+     * Keeps the test the chat works on as it stands: a new test saved, or the file of one JTests saved before written
+     * again from its plan — refused for a name a suite, or a test written or edited by hand, has; and when the file
+     * does not compile, the test then kept as it was.
+     */
+    public SavedTest keepTest(String siteId, TestPlan test) {
+        synchronized (lock) {
+            sites.require(siteId);
+            String name = test.className();
+            if (!workspace.hasClass(siteId, name)) return saveTest(siteId, test);
+            TestPlan kept = plan(siteId, name);   // refuses a class that is not a test JTests wrote, as it wrote it
+            String previous = workspace.source(siteId, name);
+            String source = PlaywrightTestWriter.write(test);
+            // unchanged: its file keeps its date, and the last run its marks
+            if (kept.equals(test) && previous.equals(source)) return tests(siteId).stream().filter(one -> one.name().equals(name)).findFirst().orElseThrow();
+            workspace.writeSource(siteId, name, source);
+            compileOrRestore(siteId, name, previous);
+            TestRecord record = workspace.testRecord(siteId, name).orElseThrow();
+            workspace.writeTestRecord(siteId, name, new TestRecord(test.request(), record.created(), test.checks(),
+                    keepable(siteId, test) ? test : null, hash(source)));
+            LOG.info(() -> "test kept: " + siteId + "/" + name);
+            return tests(siteId).stream().filter(saved -> saved.name().equals(name)).findFirst().orElseThrow();
+        }
+    }
+
+    /**
+     * The test's last run, when it ran the test as it is now: the newest run of that test alone, started after its
+     * file was last written — an older run's step 4 may be another step.
+     */
+    public Optional<RunRecord> lastRunOf(String siteId, String name) {
+        sites.require(siteId);
+        if (!workspace.hasClass(siteId, name)) return Optional.empty();
+        Instant written = workspace.lastWritten(siteId, name);
+        for (RunRecord run : workspace.runs(siteId, Workspace.RUNS_LISTED)) {
+            if (!run.classes().equals(List.of(name))) continue;
+            return Instant.parse(run.startedAt()).isAfter(written) ? Optional.of(run) : Optional.empty();
+        }
+        return Optional.empty();
     }
 
     /** Deletes a test, once no suite has it. */

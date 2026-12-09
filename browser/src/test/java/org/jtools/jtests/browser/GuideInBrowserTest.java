@@ -42,6 +42,7 @@ import javax.tools.ToolProvider;
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.guide.GuideSession;
+import org.jtools.jtests.core.guide.GuideState;
 import org.jtools.jtests.core.port.GuidedBrowser;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.ModelRequest;
@@ -97,14 +98,14 @@ class GuideInBrowserTest {
 
     @Test
     void guidesAcrossPagesAndWritesAScriptThatCompiles(@TempDir Path folder) throws Exception {
-        GuideSession.State connected = jtests.connect("fixture", application.url("/home").toString(), new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD));
+        GuideState connected = jtests.newTest("fixture", application.url("/home").toString(), JavaNames.fromWords("Order some tea"),
+                "Order some tea", new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD));
         assertEquals(GuideSession.Connection.LOGGED_IN, connected.connection(), connected.message());
-        assertTrue(connected.testSource().isEmpty(), "no test before a guide starts");
+        assertTrue(connected.testSource().isEmpty(), "no test before its first step");
 
-        jtests.startGuide("Order some tea", Credentials.none());
         model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"role\",\"role\":\"link\",\"name\":\"Order\"},\"caption\":\"Open the orders\"}");
         model.answers.add("Here it is: ```json\n{\"action\":\"click\",\"target\":{\"by\":\"role\",\"role\":\"link\",\"name\":\"Orders\"},\"caption\":\"Open the orders\"}\n```");
-        GuideSession.State first = jtests.proposeNext();
+        GuideState first = jtests.proposeNext();
         assertEquals(StepAction.CLICK, first.proposal().action());
         assertTrue(model.asked.get(1).question().contains("finds 0 elements"), "the model is told why its first answer was refused");
         jtests.performProposal();
@@ -122,7 +123,7 @@ class GuideInBrowserTest {
         jtests.performProposal();
         jtests.skipExpected();   // straight on to the next action
         model.answers.add("{\"action\":\"done\",\"summary\":\"The order is saved.\"}");
-        GuideSession.State done = jtests.proposeNext();
+        GuideState done = jtests.proposeNext();
         assertEquals("The order is saved.", done.finished());
         assertNull(done.proposal());
         assertEquals(3, done.steps().size());
@@ -139,64 +140,55 @@ class GuideInBrowserTest {
     }
 
     @Test
-    void replaysTheGuide() throws Exception {
-        jtests.connect("fixture", application.url("/home").toString(), new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD));
-        jtests.startGuide("Open the orders", Credentials.none());
-        model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"Open the orders\"}");
-        jtests.proposeNext();
-        jtests.performProposal();
-        jtests.skipExpected();   // straight on to the next action
-        GuideSession.State replayed = jtests.replay(java.time.Duration.ofMillis(10));
-        assertEquals("Replayed 1 step.", replayed.message());
-    }
-
-    @Test
-    void replaysASecondGuideFromWhereItStarted() throws Exception {
-        jtests.connect("fixture", application.url("/home").toString(), new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD));
-        jtests.startGuide("Open the orders", Credentials.none());
+    void goesOnWithWhatIsAskedNextThenPlaysTheTestAsADemo() throws Exception {
+        jtests.newTest("fixture", application.url("/home").toString(), JavaNames.fromWords("Open the orders"), "Open the orders", new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD));
         model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"Open the orders\"}");
         jtests.proposeNext();
         jtests.performProposal();
         jtests.skipExpected();   // straight on to the next action
 
-        jtests.startGuide("Order tea", Credentials.none());
+        // the steps played again from the start, logged in, before the model is asked for more
+        jtests.askMore("Order tea", new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD));
+        assertTrue(jtests.state().ready(), "the browser is where step 3 leaves it");
         model.answers.add("{\"action\":\"fill\",\"target\":{\"by\":\"label\",\"text\":\"Product\"},\"value\":\"Tea\",\"caption\":\"Name it\"}");
         jtests.proposeNext();
         jtests.performProposal();
         jtests.skipExpected();   // straight on to the next action
         model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"role\",\"role\":\"button\",\"name\":\"Save\"},\"caption\":\"Save\"}");
         jtests.proposeNext();
-        GuideSession.State second = jtests.performProposal();
-        assertTrue(second.testSource().contains("page.navigate(\"" + application.url("/orders") + "\");"), second.testSource());
+        GuideState three = jtests.performProposal();
+        assertEquals(3, three.steps().size(), "the steps asked for next follow the first ones");
 
-        // logged in still: the replay finds no login form, must not take the search box for one, and goes back to /orders
-        GuideSession.State replayed = jtests.replay(java.time.Duration.ZERO);
-        assertEquals("Replayed 2 steps.", replayed.message());
+        // its demo, played to its end out of sight: logged in, then every step again
+        jtests.startDemo(new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD));
+        assertTrue(jtests.playDemo(java.time.Duration.ZERO).demo().playing());
+        for (int i = 0; i < 300 && jtests.state().demo().playing(); i++) Thread.sleep(50);
+        GuideState.DemoState played = jtests.state().demo();
+        assertTrue(played.over() && played.failure() == null, String.valueOf(played));
         assertTrue(jtests.readDom().asText().contains("Order saved: Tea"));
     }
 
     @Test
     void findsAnElementNamedAfterTheUser() {
-        jtests.connect("fixture", application.url("/home").toString(), new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD));
-        jtests.startGuide("See my profile", Credentials.none());
+        jtests.newTest("fixture", application.url("/home").toString(), JavaNames.fromWords("See my profile"), "See my profile", new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD));
         model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"role\",\"role\":\"link\",\"name\":\"Profile of {{username}}\"},\"caption\":\"Open your profile\"}");
-        GuideSession.State proposed = jtests.proposeNext();
+        GuideState proposed = jtests.proposeNext();
         assertNotNull(proposed.proposal(), "the link is found by the name the page shows, the user's");
-        GuideSession.State done = jtests.performProposal();
+        GuideState done = jtests.performProposal();
         assertTrue(done.testSource().contains("setName(\"Profile of \" + System.getenv(\"JTESTS_USERNAME\"))"), done.testSource());
         assertFalse(done.testSource().contains(FixtureApplication.USERNAME));
     }
 
     @Test
-    void logsInAtTheGuidesStartWhenTheSiteWasOpenedWithoutItsLogin() {
-        GuideSession.State opened = jtests.connect("fixture", application.url("/home").toString(), Credentials.none());
-        assertEquals(GuideSession.Connection.LOGGED_IN, opened.connection(), "opened as it is: " + opened.message());
-        assertThrows(JTestsException.class, () -> jtests.startGuide("Open the orders", Credentials.none()), "the page asks for a login");
+    void asksForTheLoginWhenTheSiteNeedsOne() {
+        JTestsException missing = assertThrows(JTestsException.class, () -> jtests.newTest("fixture", application.url("/home").toString(),
+                "OpenTheOrders", "Open the orders", Credentials.none()), "the page asks for a login");
+        assertTrue(missing.getMessage().startsWith("Missing step: the login."), missing.getMessage());
 
-        GuideSession.State started = jtests.startGuide("Open the orders", new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD));
-        assertEquals("Logged in: the login is step 1 of the test.", started.message());
-        assertTrue(started.login().addedForThisGuide());
-        assertEquals(2, started.firstStepNumber());
+        GuideState started = jtests.newTest("fixture", application.url("/home").toString(), "OpenTheOrders", "Open the orders",
+                new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD));
+        assertFalse(started.login().steps().isEmpty(), "the login is the test's step 1");
+        assertEquals(3, started.firstStepNumber());
         model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"Open the orders\"}");
         jtests.proposeNext();
         String test = jtests.performProposal().testSource();
@@ -206,21 +198,29 @@ class GuideInBrowserTest {
 
     @Test
     void showsASavedPlanStepByStep() {
-        GuideStep fillUser = new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#username"), GuideStep.USERNAME, "Type your username.");
-        TestPlan plan = new TestPlan("OrderTea", "Order tea", application.url("/home"), null, List.of(fillUser), false, null, List.of(
+        List<GuideStep> login = List.of(
+                new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#username"), GuideStep.USERNAME, "Type your username."),
+                new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#password"), GuideStep.PASSWORD, "Type your password."),
+                new GuideStep(StepAction.CLICK, Target.of(Target.Kind.CSS, "button[type=submit]"), null, "Sign in."));
+        TestPlan plan = new TestPlan("OrderTea", "Order tea", application.url("/home"), null, login, false, null, List.of(
                 new PlanStep(new GuideStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders"),
                         new GuideStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.LABEL, "Product"), null, "The order form is shown")),
                 PlanStep.of(new GuideStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Product"), "Tea", "Name the product")),
                 new PlanStep(new GuideStep(StepAction.CLICK, Target.role("button", "Save"), null, "Save it"),
                         new GuideStep(StepAction.EXPECT_TEXT, Target.of(Target.Kind.CSS, "[role=status]"), "Order saved: Tea", "It is saved"))));
-        assertThrows(JTestsException.class, () -> jtests.startDemo("fixture", plan, Credentials.none()), "it logs in: its login first");
+        jtests.loadTest("fixture", plan);
+        assertThrows(JTestsException.class, () -> jtests.startDemo(Credentials.none()), "it logs in: its login first");
 
-        GuideSession.State started = jtests.startDemo("fixture", plan, new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD));
+        GuideState started = jtests.startDemo(new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD));
         assertEquals(GuideSession.Connection.LOGGED_IN, started.connection(), started.message());
-        assertEquals(2, started.demo().currentNumber(), "logged in, step 1: step 2 is shown");
-        assertEquals(3, jtests.demoNext().demo().currentNumber());
+        assertEquals(1, started.demo().currentNumber(), "the demo starts at opening the site");
+        assertEquals(2, jtests.demoNext().demo().currentNumber(), "then the login, typed as a person would");
+        GuideState loggedIn = jtests.demoNext();
+        assertEquals(3, loggedIn.demo().currentNumber(), loggedIn.demo().failure());
+        assertTrue(jtests.readDom().asText().contains("Welcome"), "logged in by the demo itself");
         assertEquals(4, jtests.demoNext().demo().currentNumber());
-        GuideSession.State over = jtests.demoNext();
+        assertEquals(5, jtests.demoNext().demo().currentNumber());
+        GuideState over = jtests.demoNext();
         assertTrue(over.demo().over());
         assertNull(over.demo().failure(), "every step done, every expected result held");
         assertEquals("The demo is over: every step was done.", over.message());
@@ -228,10 +228,10 @@ class GuideInBrowserTest {
 
     @Test
     void leavesAWrongLoginToTheUser() {
-        GuideSession.State state = jtests.connect("fixture", application.url("/home").toString(), new Credentials(FixtureApplication.USERNAME, "wrong"));
+        GuideState state = jtests.connect("fixture", application.url("/home").toString(), new Credentials(FixtureApplication.USERNAME, "wrong"));
         assertEquals(GuideSession.Connection.LOGIN_BY_HAND, state.connection());
         assertTrue(state.message().contains("check the credentials"), state.message());
-        assertThrows(JTestsException.class, () -> jtests.startGuide("anything", Credentials.none()));
+        assertThrows(JTestsException.class, jtests::proposeNext);
     }
 
     @Test
@@ -248,8 +248,7 @@ class GuideInBrowserTest {
 
     @Test
     void readsTheDomWithTheValuesTypedButNoPassword() {
-        jtests.connect("fixture", application.url("/home").toString(), new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD));
-        jtests.startGuide("Name a product", Credentials.none());
+        jtests.newTest("fixture", application.url("/home").toString(), JavaNames.fromWords("Name a product"), "Name a product", new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD));
         model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"Open the orders\"}");
         jtests.proposeNext();
         jtests.performProposal();
@@ -273,8 +272,23 @@ class GuideInBrowserTest {
     }
 
     @Test
+    void showsAWindowForTheLoginItCouldNotDoOutOfSight() {
+        GuideState opened = jtests.connect("fixture", application.url("/home").toString(), new Credentials(FixtureApplication.USERNAME, "wrong"));
+        assertEquals(GuideSession.Connection.LOGIN_BY_HAND, opened.connection());
+        assertTrue(opened.windowShown() && opened.message().startsWith("A browser window opened for the login."), opened.message());
+    }
+
+    @Test
     void neverReadsAPasswordFromTheDom() {
-        jtests.connect("fixture", application.url("/home").toString(), new Credentials(FixtureApplication.USERNAME, "wrong"));
+        // a demo's login typed in its window, the password in its field
+        GuideStep user = new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#username"), GuideStep.USERNAME, "Type your username.");
+        GuideStep password = new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#password"), GuideStep.PASSWORD, "Type your password.");
+        GuideStep open = new GuideStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders");
+        jtests.loadTest("fixture", new TestPlan("OpenOrders", "Open the orders", application.url("/home"), null, List.of(user, password), false,
+                null, List.of(PlanStep.of(open))));
+        jtests.startDemo(new Credentials(FixtureApplication.USERNAME, "wrong"));
+        jtests.demoNext();
+        jtests.demoNext();
         String html = jtests.readDom().asText();
         assertTrue(html.contains("type=\"password\""), html);
         assertFalse(html.contains("wrong"), "the password typed is not read");

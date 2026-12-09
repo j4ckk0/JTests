@@ -130,7 +130,15 @@ public final class StepParser {
         String by = string(target, "by", 20);
         String text = string(target, "name", MAX_TEXT);
         if (text == null) text = string(target, "text", MAX_TEXT);
+        // a small model writes a selector under its own key — {"by": "css", "css": "#add"} —, or leaves "by" out for it
+        String selector = string(target, "css", MAX_TEXT);
+        if (selector == null) selector = string(target, "selector", MAX_TEXT);
+        if ((text == null || text.isEmpty()) && selector != null) {
+            text = selector;
+            if (by == null) by = Target.Kind.CSS.jsonName();
+        }
         if (text == null || text.isEmpty()) throw new InvalidStepException("The target needs a \"name\" or a \"text\".");
+        if (Target.Kind.CSS.jsonName().equals(by)) text = asSelector(text);
         for (Target.Kind kind : Target.Kind.values()) {
             if (!kind.jsonName().equals(by)) continue;
             if (kind != Target.Kind.ROLE) return Target.of(kind, text);
@@ -144,6 +152,19 @@ public final class StepParser {
         if (by != null && ARIA_ROLES.contains(by)) return Target.role(by, text);
         if (by == null && target.get("role") instanceof String role && ARIA_ROLES.contains(role)) return Target.role(role, text);
         throw new InvalidStepException("\"by\" is one of " + KINDS + "; not \"" + by + "\".");
+    }
+
+    /** Whether Playwright knows that ARIA role. */
+    public static boolean isAriaRole(String role) {
+        return ARIA_ROLES.contains(role);
+    }
+
+    /** A selector as the list of the page's elements shows it, copied whole: its "css=" and its item left out. */
+    private static String asSelector(String listed) {
+        String selector = listed.strip();
+        if (selector.startsWith("css=")) selector = selector.substring(4);
+        int item = selector.indexOf(" (of \"");
+        return (item < 0 ? selector : selector.substring(0, item)).strip();
     }
 
     private static String sameOriginUrl(String value, URI applicationOrigin) throws InvalidStepException {

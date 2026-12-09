@@ -39,6 +39,7 @@ import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.guide.GuideSession;
+import org.jtools.jtests.core.guide.GuideState;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.ModelRequest;
 import org.jtools.jtests.core.port.ModelSettings;
@@ -103,40 +104,42 @@ class ChatToRunTest {
                 jtests.useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "scripted", ""));
                 Site site = workbench.sites().save("", "Fixture", application.url("/home").toString());
                 workbench.sites().setLogin(site.id(), FixtureApplication.USERNAME, FixtureApplication.PASSWORD);
-                assertEquals(GuideSession.Connection.LOGGED_IN, jtests.connect(site.id()).connection());
+                assertEquals(GuideSession.Connection.LOGGED_IN, jtests.newTest(site.id(), "OrderTea", "Order tea").connection());
 
                 GuideSession guide = jtests.guide();
-                guide.startGuide("Order tea", Credentials.none());
                 model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"Open the orders\"}");
                 guide.proposeNext();
-                guide.performProposal();
-                guide.skipExpected();
+                jtests.keep();
+                jtests.skipExpected();
                 model.answers.add("{\"action\":\"fill\",\"target\":{\"by\":\"label\",\"text\":\"Product\"},\"value\":\"Tea\",\"caption\":\"Name it\"}");
                 guide.proposeNext();
-                guide.performProposal();
-                guide.skipExpected();
+                jtests.keep();
+                jtests.skipExpected();
                 model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"role\",\"role\":\"button\",\"name\":\"Save\"},\"caption\":\"Save it\"}");
                 guide.proposeNext();
-                guide.performProposal();
+                jtests.keep();
 
                 // the save's expected result: one that does not hold goes back to the model, which proposes another
                 model.answers.add("{\"action\":\"expect_text\",\"target\":{\"by\":\"css\",\"text\":\"[role=status]\"},\"value\":\"Order saved: Coffee\",\"caption\":\"Saved?\"}");
                 assertTrue(guide.proposeNext().proposal().action().isCheck());
-                GuideSession.State wrong = guide.performProposal();
+                GuideState wrong = jtests.keep();
                 assertTrue(wrong.expecting() && wrong.message().contains("does not hold"), wrong.message());
                 assertEquals(null, wrong.steps().getLast().expected(), "the wrong check is not recorded");
 
                 model.answers.add("{\"action\":\"expect_text\",\"target\":{\"by\":\"css\",\"text\":\"[role=status]\"},\"value\":\"Order saved: Tea\",\"caption\":\"It is saved\"}");
                 guide.proposeNext();
-                GuideSession.State checked = guide.performProposal();
+                GuideState checked = jtests.keep();
                 assertEquals(1, checked.checks());
                 assertEquals("It is saved", checked.steps().getLast().expected().caption(), "the save's expected result");
 
-                SavedTest saved = jtests.saveGuide("OrderTea");
+                // every step kept is saved at once: the test is there, its check with it
+                SavedTest saved = workbench.library().tests(site.id()).getFirst();
                 assertEquals(1, saved.checks());
+                assertTrue(jtests.lastRun().isEmpty(), "not run yet");
                 assertTrue(workbench.library().source(site.id(), "OrderTea").contains("containsText(\"Order saved: Tea\")"));
                 RunRecord run = awaitEnd(workbench, site.id(), workbench.runs().start(site.id(), List.of("OrderTea"), null, false));
                 assertEquals(RunStatus.PASSED, run.status(), String.valueOf(run));
+                assertEquals(run.id(), jtests.lastRun().orElseThrow().id(), "the run of the test as it is");
             } finally {
                 jtests.close();
             }

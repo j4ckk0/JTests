@@ -78,6 +78,8 @@ public final class OpenAiCompatibleModel implements LanguageModel {
         Map<String, Object> body = Json.obj();
         body.put("model", model);
         body.put("stream", false);
+        // a thinking model (qwen3…) answers at once with its reasoning off: on a laptop, thinking takes minutes
+        if (ollama) body.put("reasoning_effort", "none");
         body.put("messages", List.of(Map.of("role", "system", "content", request.system()), Map.of("role", "user", "content", userContent)));
         HttpRequest.Builder post = HttpRequest.newBuilder(chatUrl).timeout(TIMEOUT)
                 .header("Content-Type", "application/json")

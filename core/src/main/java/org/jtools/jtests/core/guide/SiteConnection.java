@@ -47,17 +47,24 @@ final class SiteConnection {
     private Credentials credentials = Credentials.none();
     private List<GuideStep> loginSteps = List.of();
     private boolean loggedInByHand;
+    /** Whether the browser has a window the user sees: a demo's, a login by hand's; Build's works out of sight. */
+    private boolean shown;
 
     SiteConnection(GuidedBrowser.Launcher browsers) {
         this.browsers = browsers;
     }
 
-    /** Opens the site in a new browser and logs in; the login's message. A failure leaves the site half open: forget it. */
-    String open(String site, URI target, Credentials login) throws BrowserException {
+    /**
+     * Opens the site in a new browser and logs in; the login's message. {@code shown}: in a window the user sees (a
+     * demo); otherwise out of sight (Build) — but a login that must be done by hand is shown, the user doing it there.
+     * A failure leaves the site half open: forget it.
+     */
+    String open(String site, URI target, Credentials login, boolean shown) throws BrowserException {
         closeBrowser();
         siteId = site;
         credentials = login;
-        browser = browsers.launch();
+        browser = browsers.launch(shown);
+        this.shown = shown;
         GuidedBrowser.Login done = browser.open(target, credentials);
         url = target;
         // the site's origin as it answers, once redirected (http to https, a www.): every navigate must stay on it
@@ -65,7 +72,27 @@ final class SiteConnection {
         loginSteps = done.steps();
         loggedInByHand = false;
         connection = done.loggedIn() ? Connection.LOGGED_IN : Connection.LOGIN_BY_HAND;
+        if (!done.loggedIn() && !shown) return showForLoginByHand(target, done.message());
         return done.message();
+    }
+
+    /**
+     * Opens the site anew in a window for a demo, not logged in — the demo types the login itself, the browser holding
+     * {@code login} for its placeholders. A failure leaves the site half open: forget it.
+     */
+    String openForDemo(String site, URI target, Credentials login) throws BrowserException {
+        closeBrowser();
+        siteId = site;
+        credentials = login;
+        browser = browsers.launch(true);
+        shown = true;
+        browser.openForLoginByHand(target, login);
+        url = target;
+        origin = WebAddress.originOf(target);
+        loginSteps = List.of();
+        loggedInByHand = false;
+        connection = Connection.LOGGED_IN;
+        return "";
     }
 
     /** The user has logged in by hand: the origin is the page's now, and the test will pause there for them. */
@@ -88,21 +115,28 @@ final class SiteConnection {
         credentials = login;
         if (!done.loggedIn()) {
             connection = Connection.LOGIN_BY_HAND;
-            return done.message();
+            return shown ? done.message() : showForLoginByHand(URI.create(browser().snapshot().url()), done.message());
         }
         loginSteps = done.steps();
         origin = WebAddress.originOf(URI.create(browser().snapshot().url()));
         return done.message();
     }
 
+    /**
+     * A login JTests could not do, out of sight: the page opened again at {@code at} in a window, for the user to log
+     * in there by hand. The window stays the session's browser — it is the one logged in.
+     */
+    private String showForLoginByHand(URI at, String why) throws BrowserException {
+        closeBrowser();
+        browser = browsers.launch(true);
+        shown = true;
+        browser.openForLoginByHand(at, credentials);
+        return "A browser window opened for the login. " + why;
+    }
+
     /** The login is the user's, by hand in the window: a test whose login was by hand, shown in Demo. */
     void askLoginByHand() {
         connection = Connection.LOGIN_BY_HAND;
-    }
-
-    /** Opens the site again and logs in as the connection did: a replay's start. */
-    GuidedBrowser.Login reopen() throws BrowserException {
-        return browser().open(url, credentials);
     }
 
     /** The site forgotten: the browser closed, the login and the connection gone. */
@@ -115,6 +149,7 @@ final class SiteConnection {
         origin = null;
         loginSteps = List.of();
         loggedInByHand = false;
+        shown = false;
     }
 
     /** Closes the browser without the lock: whatever holds it then fails at its next call to the browser. */
@@ -140,6 +175,9 @@ final class SiteConnection {
     }
 
     boolean isOpen() { return browser != null; }
+
+    /** Whether the browser has a window the user sees. */
+    boolean isShown() { return shown; }
 
     String siteId() { return siteId; }
 

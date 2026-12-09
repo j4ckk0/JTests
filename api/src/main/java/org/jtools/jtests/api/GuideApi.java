@@ -33,14 +33,16 @@ import org.jtools.framework.server.WebServer;
 import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.guide.GuideSession;
+import org.jtools.jtests.core.guide.GuideState;
 import org.jtools.jtests.core.port.GuidedBrowser;
 import org.jtools.jtests.core.prompt.PagePrompt;
 import org.jtools.jtests.core.plan.TestPlan;
 
 /**
- * The chat's endpoints: a site opened in the guided browser with its login, the guide step by step with each step's
- * expected result, a new chat, a saved test's demo, the page read or analysed, the guide saved as a test. Each guide
- * action answers the whole chat state ({@link #state}).
+ * The chat's endpoints: the test the chat works on — a saved one chosen, or a new one named —; the conversation, each
+ * message a change of the steps or what the test should do, which JTests builds alone and says as it goes, every
+ * change saved; the steps edited; Demo playing them in a browser window, step by step or to the end; the page read or
+ * analysed. Each action answers the whole chat state ({@link #state}); the page reads it again while JTests works.
  */
 final class GuideApi {
 
@@ -48,17 +50,19 @@ final class GuideApi {
     static final String CONNECT = WebServer.API + "/chat/connect";
     static final String CONFIRM_LOGIN = WebServer.API + "/chat/connect/confirm";
     static final String DISCONNECT = WebServer.API + "/chat/disconnect";
-    static final String GUIDE = WebServer.API + "/chat/guide";
-    static final String NEXT = WebServer.API + "/chat/next";
-    static final String PERFORM = WebServer.API + "/chat/perform";
-    static final String REJECT = WebServer.API + "/chat/reject";
-    static final String REPLAY = WebServer.API + "/chat/replay";
-    static final String RESET = WebServer.API + "/chat/reset";
-    static final String SKIP_EXPECTED = WebServer.API + "/chat/expected/skip";
+    static final String TEST = WebServer.API + "/chat/test";
+    static final String SITE = WebServer.API + "/chat/site";
+    static final String CREATE = WebServer.API + "/chat/create";
+    static final String NAME = WebServer.API + "/chat/name";
+    static final String SAY = WebServer.API + "/chat/say";
+    static final String STOP = WebServer.API + "/chat/stop";
+    static final String STEPS = WebServer.API + "/chat/steps";
+    static final String LAST_RUN = WebServer.API + "/chat/run";
     static final String DEMO = WebServer.API + "/chat/demo";
     static final String DEMO_NEXT = WebServer.API + "/chat/demo/next";
+    static final String DEMO_PLAY = WebServer.API + "/chat/demo/play";
+    static final String DEMO_PAUSE = WebServer.API + "/chat/demo/pause";
     static final String DEMO_STOP = WebServer.API + "/chat/demo/stop";
-    static final String SAVE = WebServer.API + "/chat/save";
     static final String DOM = WebServer.API + "/chat/page/dom";
     static final String ANALYSE = WebServer.API + "/chat/page/analyse";
 
@@ -66,24 +70,41 @@ final class GuideApi {
 
     static void endpoints(WebServer server, JTests application) {
         GuideSession guide = application.guide();
-        server.get(STATE, ex -> state(guide.state()))
+        server.get(STATE, ex -> {
+                    // the port the page is served on: what tells JTests itself from a site under test
+                    application.servedOn(ex.getLocalAddress().getPort());
+                    return state(guide.state());
+                })
                 .post(CONNECT, ex -> state(application.connect(text(ex.jsonObject(), "site"))))
                 .post(CONFIRM_LOGIN, ex -> state(guide.confirmLoggedIn()))
                 .post(DISCONNECT, ex -> state(guide.disconnect()))
-                .post(GUIDE, ex -> state(application.startGuide(text(ex.jsonObject(), "request"))))
-                .post(NEXT, ex -> state(guide.proposeNext()))
-                .post(PERFORM, ex -> state(guide.performProposal()))
-                .post(REJECT, ex -> state(guide.rejectProposal(text(ex.jsonObject(), "reason"))))
-                .post(REPLAY, ex -> state(guide.replay(replayPause(ex))))
-                .post(RESET, ex -> state(guide.resetGuide()))
-                .post(SKIP_EXPECTED, ex -> state(guide.skipExpected()))
-                .post(DEMO, ex -> {
+                .post(TEST, ex -> {
                     Map<String, Object> body = ex.jsonObject();
-                    return state(application.startDemo(text(body, "site"), text(body, "test")));
+                    return state(application.chooseTest(text(body, "site"), text(body, "name")));
                 })
+                .post(SITE, ex -> state(application.switchSite(text(ex.jsonObject(), "site"))))
+                .post(CREATE, ex -> {
+                    Map<String, Object> body = ex.jsonObject();
+                    return state(application.createTest(text(body, "site"), text(body, "name")));
+                })
+                .get(NAME, ex -> {
+                    Map<String, Object> out = Json.obj();
+                    out.put("refusal", application.nameRefusal(ex.query("site", ""), ex.query("name", "")));
+                    return out;
+                })
+                .post(SAY, ex -> state(application.chat(text(ex.jsonObject(), "message"))))
+                .post(STOP, ex -> state(application.stopWork()))
+                .post(STEPS, ex -> state(application.editSteps(WorkbenchApi.planEdits(ex.jsonObject()))))
+                .get(LAST_RUN, ex -> {
+                    Map<String, Object> out = Json.obj();
+                    out.put("run", application.lastRun().map(run -> WorkbenchApi.run(run, true)).orElse(null));
+                    return out;
+                })
+                .post(DEMO, ex -> state(application.playDemo(playPause(ex))))
                 .post(DEMO_NEXT, ex -> state(guide.demoNext()))
+                .post(DEMO_PLAY, ex -> state(guide.playDemo(playPause(ex))))
+                .post(DEMO_PAUSE, ex -> state(guide.pauseDemo()))
                 .post(DEMO_STOP, ex -> state(guide.stopDemo()))
-                .post(SAVE, ex -> WorkbenchApi.test(application.saveGuide(text(ex.jsonObject(), "name"))))
                 .get(DOM, ex -> dom(guide.readDom()))
                 .post(ANALYSE, ex -> {
                     Map<String, Object> body = ex.jsonObject();
@@ -93,13 +114,18 @@ final class GuideApi {
                 });
     }
 
-    static Map<String, Object> state(GuideSession.State state) {
+    static Map<String, Object> state(GuideState state) {
         Map<String, Object> out = Json.obj();
         out.put("site", state.siteId());
         out.put("connection", state.connection().jsonName());
         out.put("url", state.url());
         out.put("message", state.message());
+        out.put("testName", state.testName());
         out.put("request", state.request());
+        Map<String, Object> open = Json.obj();
+        open.put("number", TestPlan.OPEN_STEP);
+        open.put("url", state.url());
+        out.put("open", open);
         out.put("login", login(state.login()));
         List<Map<String, Object>> steps = new ArrayList<>();
         int first = state.firstStepNumber();
@@ -109,38 +135,35 @@ final class GuideApi {
         out.put("proposal", state.proposal() == null ? null : ApiSteps.step(state.proposal(), state.proposalNumber()));
         out.put("expecting", state.expecting());
         out.put("finished", state.finished());
-        out.put("testName", state.testName());
         out.put("checks", state.checks());
         out.put("testSource", state.testSource());
+        out.put("ready", state.ready());
         out.put("demo", demo(state.demo()));
+        out.put("windowShown", state.windowShown());
+        out.put("chat", state.chat().stream().map(entry -> Map.of("kind", entry.kind().jsonName(), "text", entry.text())).toList());
+        out.put("working", state.working());
         return out;
     }
 
-    /** The demo under way: its steps numbered, the one Next does; null when there is none. */
-    static Map<String, Object> demo(GuideSession.DemoState demo) {
+    /** The demo under way: the step Next does — 0 once over —; null when there is none. */
+    static Map<String, Object> demo(GuideState.DemoState demo) {
         if (demo == null) return null;
         Map<String, Object> out = Json.obj();
-        out.put("test", demo.testName());
-        out.put("request", demo.request());
-        out.put("hasLogin", demo.hasLogin());
-        out.put("loginStep", TestPlan.LOGIN_STEP);
-        List<Map<String, Object>> steps = new ArrayList<>();
-        for (int i = 0; i < demo.steps().size(); i++) steps.add(ApiSteps.planStep(demo.steps().get(i), demo.firstStepNumber() + i));
-        out.put("steps", steps);
         out.put("current", demo.currentNumber());
         out.put("over", demo.over());
         out.put("failure", demo.failure());
+        out.put("playing", demo.playing());
         return out;
     }
 
     /** The test's login, step 1, its form's steps all numbered 1; null when the test has none. */
-    static Map<String, Object> login(GuideSession.TestLogin login) {
+    static Map<String, Object> login(GuideState.TestLogin login) {
         if (login == null) return null;
         Map<String, Object> out = Json.obj();
         out.put("number", TestPlan.LOGIN_STEP);
         out.put("steps", login.steps().stream().map(step -> ApiSteps.step(step, TestPlan.LOGIN_STEP)).toList());
         out.put("byHand", login.byHand());
-        out.put("added", login.addedForThisGuide());
+        out.put("added", login.addedForThisTest());
         return out;
     }
 
@@ -152,9 +175,9 @@ final class GuideApi {
         return out;
     }
 
-    private static Duration replayPause(Exchange ex) throws IOException {
+    private static Duration playPause(Exchange ex) throws IOException {
         Object pause = ex.jsonObject().get("pauseMs");
-        if (pause == null) return GuideSession.DEFAULT_REPLAY_PAUSE;
+        if (pause == null) return GuideSession.DEFAULT_PLAY_PAUSE;
         if (pause instanceof Number ms) return Duration.ofMillis(ms.longValue());
         throw new IllegalArgumentException("pauseMs: a number of milliseconds");
     }

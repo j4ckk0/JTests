@@ -79,6 +79,12 @@ class ModelClientsTest {
         List<?> content = (List<?>) ((Map<?, ?>) messages.get(1)).get("content");
         Map<?, ?> image = (Map<?, ?>) ((Map<?, ?>) content.get(1)).get("image_url");
         assertEquals("data:image/png;base64,iVBORw==", image.get("url"));
+        assertEquals("none", sent.get("reasoning_effort"), "Ollama's thinking models answer at once");
+
+        server.stop(0);
+        String other = serve(200, "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"ok\"}}]}");
+        new OpenAiCompatibleModel("The server", other, "m", "", false).answer(new ModelRequest("system", "q", null));
+        assertEquals(null, ((Map<?, ?>) Json.parse(requestBody)).get("reasoning_effort"), "another server is asked as the OpenAI API says");
     }
 
     @Test

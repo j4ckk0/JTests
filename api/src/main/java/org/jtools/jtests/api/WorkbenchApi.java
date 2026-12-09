@@ -34,6 +34,9 @@ import org.jtools.framework.server.WebServer;
 import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.script.PlaywrightTestWriter;
+import org.jtools.jtests.core.JTests;
+import org.jtools.jtests.core.sitemap.SiteMap;
+import org.jtools.jtests.core.sitemap.SiteMaps;
 import org.jtools.jtests.core.workbench.PlanEdit;
 import org.jtools.jtests.core.workbench.RunRecord;
 import org.jtools.jtests.core.workbench.RunScheduler;
@@ -57,6 +60,10 @@ final class WorkbenchApi {
     static final String SITE_DELETE = WebServer.API + "/sites/delete";
     static final String LOGIN = WebServer.API + "/sites/login";
     static final String LOGOUT = WebServer.API + "/sites/logout";
+    static final String SITE_MAP = WebServer.API + "/sites/map";
+    static final String SITE_MAP_ANALYSE = WebServer.API + "/sites/map/analyse";
+    static final String SITE_MAP_STOP = WebServer.API + "/sites/map/stop";
+    static final String SITE_MAP_NOTES = WebServer.API + "/sites/map/notes";
     static final String TESTS = WebServer.API + "/tests";
     static final String SOURCE = WebServer.API + "/tests/source";
     static final String TEST_DELETE = WebServer.API + "/tests/delete";
@@ -73,23 +80,46 @@ final class WorkbenchApi {
 
     private WorkbenchApi() {}
 
-    static void endpoints(WebServer server, Workbench workbench) {
+    static void endpoints(WebServer server, JTests application) {
+        Workbench workbench = application.workbench();
         Sites sites = workbench.sites();
         TestLibrary library = workbench.library();
         RunScheduler runs = workbench.runs();
         server.get(WORKSPACE, ex -> Map.of("folder", workbench.workspace().root().toString()))
-                .get(SITES, ex -> sites.all().stream().map(site -> site(site, sites)).toList())
+                .get(SITES, ex -> {
+                    application.servedOn(ex.getLocalAddress().getPort());
+                    return sites.all().stream().map(site -> site(site, sites)).toList();
+                })
                 .post(SITE_SAVE, ex -> {
+                    application.servedOn(ex.getLocalAddress().getPort());
                     Map<String, Object> body = ex.jsonObject();
+                    application.refuseItself(text(body, "url"));
                     return site(sites.save(text(body, "id"), text(body, "name"), text(body, "url")), sites);
                 })
                 .post(SITE_DELETE, ex -> {
                     sites.delete(text(ex.jsonObject(), "site"));
                     return Map.of("ok", true);
                 })
+                .get(SITE_MAP, ex -> siteMap(application, sites.require(ex.query("site", ""))))
+                .post(SITE_MAP_ANALYSE, ex -> {
+                    Site site = sites.require(text(ex.jsonObject(), "site"));
+                    application.analyseSite(site.id());
+                    return siteMap(application, site);
+                })
+                .post(SITE_MAP_STOP, ex -> {
+                    Site site = sites.require(text(ex.jsonObject(), "site"));
+                    application.siteMaps().stop(site.id());
+                    return siteMap(application, site);
+                })
+                .post(SITE_MAP_NOTES, ex -> {
+                    Map<String, Object> body = ex.jsonObject();
+                    Site site = sites.require(text(body, "site"));
+                    application.siteMaps().saveNotes(site, text(body, "notes"));
+                    return siteMap(application, site);
+                })
                 .post(LOGIN, ex -> {
                     Map<String, Object> body = ex.jsonObject();
-                    sites.setLogin(text(body, "site"), text(body, "username"), text(body, "password"));
+                    application.giveLogin(text(body, "site"), text(body, "username"), text(body, "password"));
                     return site(sites.require(text(body, "site")), sites);
                 })
                 .post(LOGOUT, ex -> {
@@ -102,21 +132,11 @@ final class WorkbenchApi {
                 .get(TEST_PLAN, ex -> plan(library.plan(ex.query("site", ""), ex.query("name", ""))))
                 .post(TEST_PLAN, ex -> {
                     Map<String, Object> body = ex.jsonObject();
-                    List<PlanEdit> edits = new ArrayList<>();
-                    if (body.get("steps") instanceof List<?> steps) {
-                        for (Object step : steps) {
-                            if (!(step instanceof Map<?, ?> one) || !(one.get("from") instanceof Number from)) {
-                                throw new IllegalArgumentException("steps: [{from, caption, expected}]");
-                            }
-                            edits.add(new PlanEdit(from.intValue(), one.get("caption") instanceof String caption ? caption : "",
-                                    Boolean.TRUE.equals(one.get("expected"))));
-                        }
-                    }
-                    return test(library.editPlan(text(body, "site"), text(body, "name"), edits));
+                    return test(application.editTest(text(body, "site"), text(body, "name"), planEdits(body)));
                 })
                 .post(TEST_DELETE, ex -> {
                     Map<String, Object> body = ex.jsonObject();
-                    library.deleteTest(text(body, "site"), text(body, "name"));
+                    application.deleteTest(text(body, "site"), text(body, "name"));
                     return Map.of("ok", true);
                 })
                 .get(SUITES, ex -> library.suites(ex.query("site", "")).stream().map(WorkbenchApi::suite).toList())
@@ -141,7 +161,9 @@ final class WorkbenchApi {
                         runs.report(ex.query("site", ""), ex.query("id", "")).getBytes(StandardCharsets.UTF_8)))
                 .get(RUN_SCREENSHOT, ex -> Answer.bytes("image/png", runs.screenshot(ex.query("site", ""), ex.query("id", ""), ex.query("name", ""))))
                 .post(RUN_START, ex -> {
+                    application.servedOn(ex.getLocalAddress().getPort());
                     Map<String, Object> body = ex.jsonObject();
+                    application.refuseItself(sites.require(text(body, "site")).url());
                     return run(runs.start(text(body, "site"), texts(body, "tests"), text(body, "suite"), flag(body, "watch")).record(), true);
                 })
                 .post(RUN_CANCEL, ex -> {
@@ -157,6 +179,30 @@ final class WorkbenchApi {
         out.put("name", site.name());
         out.put("url", site.url());
         out.put("loginSet", sites.hasLogin(site.id()));
+        return out;
+    }
+
+    /** A site's map: its file as it is, how many pages it knows and when it was analysed, and its analysis under way or last. */
+    static Map<String, Object> siteMap(JTests application, Site site) {
+        SiteMaps maps = application.siteMaps();
+        SiteMap map = maps.read(site.id());
+        SiteMaps.Analysis analysis = maps.analysis(site.id());
+        Map<String, Object> out = Json.obj();
+        out.put("site", site.id());
+        out.put("pages", map.pages().size());
+        out.put("analysedAt", map.analysedAt());
+        out.put("notes", map.notes());
+        out.put("markdown", maps.markdown(site.id()));
+        out.put("file", application.workbench().workspace().siteMapFile(site.id()).toString());
+        out.put("running", analysis.running());
+        out.put("found", analysis.pagesFound());
+        out.put("at", analysis.at());
+        out.put("naming", analysis.naming());
+        out.put("summary", map.summary());
+        out.put("describedBy", map.describedBy());
+        out.put("complete", map.complete());
+        // how the last analysis ended: told by the analysis this session, else by the map's file
+        out.put("note", analysis.running() || !analysis.note().isEmpty() ? analysis.note() : map.stoppedShort());
         return out;
     }
 
@@ -197,6 +243,21 @@ final class WorkbenchApi {
     }
 
     /** A run, with its results and output only in {@code detail}: a list of runs shows their summaries. */
+    /** A plan's steps as the user edited them: {@code steps: [{from, caption, expected}]}, in their new order. */
+    static List<PlanEdit> planEdits(Map<String, Object> body) {
+        List<PlanEdit> edits = new ArrayList<>();
+        if (body.get("steps") instanceof List<?> steps) {
+            for (Object step : steps) {
+                if (!(step instanceof Map<?, ?> one) || !(one.get("from") instanceof Number from)) {
+                    throw new IllegalArgumentException("steps: [{from, caption, expected}]");
+                }
+                edits.add(new PlanEdit(from.intValue(), one.get("caption") instanceof String caption ? caption : "",
+                        Boolean.TRUE.equals(one.get("expected"))));
+            }
+        }
+        return edits;
+    }
+
     static Map<String, Object> run(RunRecord run, boolean detail) {
         Map<String, Object> out = Json.obj();
         out.put("id", run.id());

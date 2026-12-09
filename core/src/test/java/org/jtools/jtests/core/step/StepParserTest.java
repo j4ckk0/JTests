@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
@@ -88,6 +89,16 @@ class StepParserTest {
                 "{\"action\":\"navigate\",\"target\":{\"by\":\"url\",\"value\":\"/orders\"},\"caption\":\"c\"}")).step();
         assertEquals(StepAction.NAVIGATE, step.action());
         assertEquals("https://app.example:8443/orders", step.value());
+    }
+
+    @Test
+    void readsASelectorAsTheListOfElementsShowsIt() throws Exception {
+        for (String target : List.of("{\"by\": \"css\", \"css\": \"#add-to-cart\"}", "{\"css\": \"#add-to-cart\"}",
+                "{\"by\": \"css\", \"text\": \"css=#add-to-cart (of \\\"Sauce Labs Backpack\\\")\"}")) {
+            NextStep.Proposed step = (NextStep.Proposed) StepParser.parse(
+                    "{\"action\": \"click\", \"target\": " + target + ", \"caption\": \"Add it\"}", ORIGIN);
+            assertEquals(Target.of(Target.Kind.CSS, "#add-to-cart"), step.step().target(), target);
+        }
     }
 
     @Test

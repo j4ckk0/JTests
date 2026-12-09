@@ -22,6 +22,7 @@ package org.jtools.jtests.core.workbench;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.time.Instant;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
@@ -96,6 +97,16 @@ public final class Workspace {
         }).toList()));
     }
 
+    /** A site's map, as its {@code site.md} holds it: what its analysis found, and the user's notes; empty when it has none. */
+    public String siteMap(String siteId) {
+        Path file = siteMapFile(siteId);
+        return Files.exists(file) ? read(file) : "";
+    }
+
+    public void writeSiteMap(String siteId, String markdown) { write(siteMapFile(siteId), markdown); }
+
+    public Path siteMapFile(String siteId) { return site(siteId).resolve("site.md"); }
+
     /** The folder of a site's Java classes, its tests' and suites'. */
     public Path javaFolder(String siteId) { return site(siteId).resolve("java"); }
 
@@ -117,6 +128,15 @@ public final class Workspace {
 
     public boolean hasClass(String siteId, String className) {
         return Files.exists(javaFile(siteId, className));
+    }
+
+    /** When the class's file was last written. */
+    public Instant lastWritten(String siteId, String className) {
+        try {
+            return Files.getLastModifiedTime(javaFile(siteId, className)).toInstant();
+        } catch (IOException failed) {
+            throw new JTestsException("Cannot read " + className + ".java: " + failed.getMessage());
+        }
     }
 
     public String source(String siteId, String className) {

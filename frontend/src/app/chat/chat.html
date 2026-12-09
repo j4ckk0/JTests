@@ -1,248 +1,251 @@
-<div class="layout">
-  <section class="conversation-panel panel" aria-label="Chat">
-    <div class="row chat-head">
-      <div class="modes-tabs" role="tablist" aria-label="Mode">
-        <button type="button" role="tab" [class.on]="work() === 'build'" [attr.aria-selected]="work() === 'build'" (click)="switchTo('build')" title="Build a test, step by step">Build</button>
-        <button type="button" role="tab" [class.on]="work() === 'demo'" [attr.aria-selected]="work() === 'demo'" (click)="switchTo('demo')" title="Show a test's steps, one at a time">Demo</button>
-        <button type="button" role="tab" [class.on]="work() === 'test'" [attr.aria-selected]="work() === 'test'" (click)="switchTo('test')" title="Run a test, its report">Test</button>
-      </div>
-      <span class="grow"></span>
-      @if (work() === 'build' && (state()?.request || answers().length)) {
-        <button type="button" class="secondary" (click)="resetChat()" [disabled]="!!call.busy()" title="Clear the conversation; the browser stays open">New chat</button>
-      }
-    </div>
-    @if (work() === 'demo') {
-      <app-demo-pane class="mode-pane" [state]="state()" [tests]="tests()" (changed)="show($event)" />
-    }
-    @if (work() === 'test') {
-      <app-test-pane class="mode-pane" [tests]="tests()" />
-    }
-    @if (work() === 'build') {
-    <ol class="conversation" aria-live="polite">
-      @if (!state()?.request && !answers().length) {
-        <li class="hint muted">
-          @if (!connected()) {
-            Open the site first (on the right), then say here what the test should do.
-          } @else {
-            Say what the test should do, below: the model proposes one step at a time, highlighted in the browser window.
-          }
-        </li>
-      }
-      @if (state(); as state) {
-        @if (state.request) {
-          <li class="user">{{ state.request }}</li>
-          @if (state.login; as login) {
-            <li class="bot login" [class.added]="login.added">
-              <span class="number">{{ login.number }}</span>
-              @if (login.added) {
-                <strong>Missing step: the login.</strong> Added as step {{ login.number }}: JTests logged in with the site's login.
-              } @else if (login.byHand) {
-                The login, done by hand: the test pauses there for you to log in again.
-              } @else {
-                The login, done when the site was opened.
-              }
-              @for (step of login.steps; track $index) {
-                <code>{{ step.shown }}</code>
-              }
-            </li>
-            @if (!state.steps.length) {
-              <li class="bot next muted">Then, from step {{ state.firstStepNumber }}: what you asked, ending with its checks.</li>
-            }
-          }
-        }
-        @for (step of state.steps; track step.number) {
-          <li class="bot done" [class.check]="step.check">
-            <span class="number">{{ step.number }}</span>
-            @if (step.check) {
-              <span class="badge passed">check</span>
-            }
-            {{ step.caption }}
-            <code>{{ step.shown }}</code>
-            @if (step.expected; as expected) {
-              <div class="expected"><span class="badge passed">expected</span> {{ expected.caption }} <code>{{ expected.shown }}</code></div>
-            }
-          </li>
-        }
-        @if (state.proposal; as next) {
-          <li class="bot proposal" [class.expectation]="state.expecting">
-            <span class="number">{{ next.number }}</span>
-            @if (state.expecting) {
-              <span class="badge passed">expected result</span>
-            } @else if (next.check) {
-              <span class="badge passed">check</span>
-            }
-            {{ next.caption }}
-            <code>{{ next.shown }}</code>
-            <p class="muted">
-              {{ state.expecting ? 'What step ' + next.number + ' should have done, checked on the page as it is now.' : 'Highlighted in the browser window.' }}
-            </p>
-            <div class="row">
-              <button type="button" (click)="perform()" [disabled]="!!call.busy()">{{ state.expecting ? 'Check it' : 'Do it' }}</button>
-              <input placeholder="why not (optional)" [value]="rejectReason()" (input)="rejectReason.set(value($event))" />
-              <button type="button" class="secondary" (click)="reject()" [disabled]="!!call.busy()">Not this one</button>
-              @if (state.expecting) {
-                <button type="button" class="secondary" (click)="skipExpected()" [disabled]="!!call.busy()" title="Keep the step without an expected result">Skip</button>
-              }
-            </div>
-          </li>
-        }
-        @if (state.message && state.request) {
-          <li class="bot note muted">{{ state.message }}</li>
-        }
-        @if (state.finished; as finished) {
-          <li class="bot finished">{{ finished }}</li>
-        }
-      }
-      @for (answer of answers(); track $index) {
-        <li class="user">{{ answer.question }} <span class="muted">({{ answer.view === 'screenshot' ? 'screenshot' : 'DOM' }})</span></li>
-        <li class="bot answer">{{ answer.answer }}</li>
-      }
-      @if (call.busy(); as doing) {
-        <li class="busy" role="status">{{ doing }}</li>
-      }
-      @if (call.error(); as error) {
-        <li class="error" role="alert">{{ error }}</li>
-      }
-    </ol>
-
-    @if (state()?.request && loggedIn()) {
-      <div class="row tools">
-        @if (!state()?.proposal && !state()?.finished) {
-          <button type="button" (click)="proposeNext()" [disabled]="!!call.busy()">{{ state()?.expecting ? 'Its expected result' : 'Next step' }}</button>
-          @if (state()?.expecting) {
-            <button type="button" class="secondary" (click)="skipExpected()" [disabled]="!!call.busy()">Skip it</button>
-          }
-        }
-        <label class="inline"><input type="checkbox" [checked]="auto()" (change)="auto.set($any($event.target).checked)" /> do the steps without asking</label>
-        @if (state()?.steps?.length) {
-          <button type="button" class="secondary" (click)="replay()" [disabled]="!!call.busy()">Replay</button>
-        }
-      </div>
-    }
-
-    <form class="composer" (submit)="$event.preventDefault(); send()">
-      <div class="modes" role="radiogroup" aria-label="What the message is">
-        <label class="inline"><input type="radio" name="mode" [checked]="mode() === 'test'" (change)="mode.set('test')" /> write a test</label>
-        <label class="inline"><input type="radio" name="mode" [checked]="mode() === 'screenshot'" (change)="mode.set('screenshot')" /> ask about the page (screenshot)</label>
-        <label class="inline"><input type="radio" name="mode" [checked]="mode() === 'dom'" (change)="mode.set('dom')" /> ask about the page (DOM)</label>
-      </div>
-      <div class="row send">
-        <textarea rows="3" class="grow" [placeholder]="placeholder()" [value]="message()" (input)="message.set(value($event))"
-          (keydown.control.enter)="send()" aria-label="Message"></textarea>
-        <button type="submit" [disabled]="!!call.busy() || !loggedIn() || !modelState.current()?.ready || (mode() === 'test' && !message().trim())">Send</button>
-      </div>
-      <p class="muted">
-        Ctrl+Enter sends.
-        @if (!modelState.current()?.ready) {
-          Choose a <a routerLink="/model">language model</a> first.
-        }
-      </p>
-    </form>
-    }
-  </section>
-
-  <aside class="side stack">
-    <section class="panel session" aria-label="Session">
-      <h2>Session</h2>
-      @if (selection.site(); as site) {
-        <dl>
-          <dt>Site</dt>
-          <dd><strong>{{ site.name }}</strong><br /><span class="muted">{{ site.url }}</span></dd>
-          <dt>Login</dt>
-          <dd>
-            @if (site.loginSet) {
-              <span class="badge passed">given for this session</span>
-            } @else {
-              <span class="badge">none</span> <span class="muted">JTests will not log in: give it in the bar above.</span>
-            }
-          </dd>
-          <dt>Browser</dt>
-          <dd>
-            @if (connected()) {
-              <span class="badge passed">{{ loggedIn() ? 'open' : 'open: log in by hand' }}</span>
-              <span class="muted">{{ state()?.message }}</span>
-            } @else {
-              <span class="badge">closed</span>
-            }
-          </dd>
-          <dt>Model</dt>
-          <dd>
-            @if (modelState.current()?.ready) {
-              <span class="badge passed">{{ modelState.current()?.provider === 'embedded' ? 'integrated' : modelState.current()?.model }}</span>
-            } @else {
-              <span class="badge failed">none</span>
-            }
-            <a routerLink="/model">change</a>
-          </dd>
-        </dl>
+@if (!selection.selectedId()) {
+  <p class="panel hint">Add the site to test first, in <a routerLink="/sites">Sites</a>.</p>
+} @else {
+  <div class="chat">
+    <div class="left">
+      <section class="panel site-box" aria-label="Web site">
+        <h2>1. The web site</h2>
         <div class="row">
-          @if (!connected()) {
-            <button type="button" (click)="connect()" [disabled]="!!call.busy()">Open the site</button>
-          } @else {
-            @if (state()?.connection === 'login-by-hand') {
-              <button type="button" (click)="confirmLoggedIn()" [disabled]="!!call.busy()">I am logged in</button>
+          <select class="grow" (change)="selection.select(value($event))" aria-label="Web site" [disabled]="busy()">
+            @for (site of selection.sites(); track site.id) {
+              <option [value]="site.id" [selected]="site.id === selection.selectedId()">{{ site.name }} — {{ site.url }}</option>
             }
-            @if (!onSelectedSite()) {
-              <button type="button" class="secondary" (click)="connect()" [disabled]="!!call.busy()">Open {{ site.name }} instead</button>
-            }
-            <button type="button" class="secondary" (click)="disconnect()" [disabled]="!!call.busy()">Close the browser</button>
-          }
+          </select>
+          <button type="button" class="secondary" (click)="openSite()" [disabled]="!selection.site()?.url"
+            title="Open the site in a new tab of this browser">Open the site</button>
         </div>
-      } @else {
-        <p>Add the site to test first, in <a routerLink="/sites">Sites</a>.</p>
-      }
-    </section>
+        <p class="muted small">
+          <span class="badge" [class.passed]="selection.site()?.loginSet">{{ selection.site()?.loginSet ? 'Its login: given for this session' : 'Its login: none given' }}</span>
+          <button type="button" class="link" (click)="giveLogin()">{{ selection.site()?.loginSet ? 'change it' : 'give it' }}</button>
+          · <a routerLink="/sites">Add or change a site</a>
+        </p>
+        <app-site-map-status [site]="selection.selectedId()" />
+      </section>
 
-    @if (state()?.steps?.length) {
-      <section class="panel">
-        <h2>Save the test</h2>
-        <form class="save stack" (submit)="$event.preventDefault(); save()">
-          <label class="field">
-            Class name
-            <input [value]="testName()" (input)="testName.set(value($event))" aria-label="Test name" />
-          </label>
-          <span class="muted">
-            {{ state()!.steps.length }} step{{ state()!.steps.length === 1 ? '' : 's' }},
-            @if (state()!.checks) {
-              {{ state()!.checks }} check{{ state()!.checks === 1 ? '' : 's' }}
+      <section class="panel test-box" aria-label="Test">
+        <h2>2. The test</h2>
+        <div class="row">
+          <select class="grow" (change)="choose(value($event))" aria-label="Test" [disabled]="busy()">
+            <option value="" [selected]="!chosen()">Choose a test…</option>
+            @if (unsaved()) {
+              <option [value]="unsaved()" [selected]="unsaved() === chosen()">{{ unsaved() }} (new)</option>
+            }
+            @for (test of tests(); track test.name) {
+              <option [value]="test.name" [selected]="test.name === chosen()">{{ test.name }}{{ test.byHand ? ' (written by hand)' : '' }}</option>
+            }
+          </select>
+          <button type="button" class="danger" (click)="deleteTest()" [disabled]="!!call.busy() || busy() || !chosenTest()"
+            title="Delete this test: its steps and its Java file">Delete</button>
+        </div>
+        <form class="new-test" (submit)="$event.preventDefault(); create()">
+          <span class="muted">or a new one:</span>
+          <input [value]="newName()" (input)="typeName(value($event))" [class.invalid]="!!nameRefusal()" placeholder="AddTheBackpack"
+            aria-label="New test name" [disabled]="busy()" />
+          <button type="submit" [disabled]="!!call.busy() || busy() || !newName().trim() || !!nameRefusal()">Create</button>
+        </form>
+        @if (nameRefusal(); as refusal) {
+          <p class="field-error" role="alert">{{ refusal }}</p>
+        } @else {
+          <p class="muted small">A capital letter first, then letters and digits only: OrderTea, Login2.</p>
+        }
+      </section>
+
+      <section class="panel chat-box" aria-label="Chat">
+        <h2>3. The chat</h2>
+        <ol class="conversation" #conversation aria-live="polite">
+          @if (working()) {
+            @for (line of state()!.chat; track $index) {
+              <li class="line" [class]="line.kind">{{ line.text }}
+                @if (line.kind === 'problem' && asksForLogin(line.text)) {
+                  <button type="button" class="link" (click)="giveLogin()">give it</button>
+                }
+              </li>
+            }
+          }
+          @if (busy()) {
+            <li class="line working" role="status"><span class="spinner" aria-hidden="true"></span> JTests is working…</li>
+          }
+        </ol>
+        @if (call.error(); as error) {
+          <p class="error" role="alert">{{ error }}
+            @if (asksForLogin(error)) {
+              <button type="button" class="link" (click)="giveLogin()">give it</button>
+            }
+          </p>
+        }
+        @if (state()?.connection === 'login-by-hand') {
+          <div class="row by-hand">
+            <span class="grow">Log in by hand in the browser window that opened, then:</span>
+            <button type="button" (click)="confirmLoggedIn()" [disabled]="!!call.busy()">I am logged in</button>
+          </div>
+        }
+        <form class="composer" (submit)="$event.preventDefault(); send()">
+          <textarea #composer rows="2" [value]="message()" (input)="message.set(value($event))" (keydown.enter)="$event.preventDefault(); send()"
+            [disabled]="!working()" aria-label="Message"
+            [placeholder]="state()?.steps?.length ? 'What next? Or: remove step 3 · move step 4 before step 2 · change step 2: click the cart' : 'What should the test do?'"></textarea>
+          <div class="composer-buttons">
+            <button type="submit" [disabled]="!!call.busy() || !working() || !message().trim() || !modelState.current()?.ready"
+              [title]="busy() ? 'JTests takes it once it has finished' : 'Send it'">Send</button>
+            @if (busy()) {
+              <button type="button" class="secondary" (click)="stopWork()" title="Stop now: the answer or the step under way is given up, the enqueued messages dropped">Stop</button>
+            }
+          </div>
+        </form>
+        @if (!modelState.current()?.ready) {
+          <p class="muted small">Choose a <a routerLink="/model">language model</a> first: it finds the actions.</p>
+        } @else if (!modelState.current()?.remote) {
+          <p class="muted small">Enter sends. A small local model misses elements at times: online, Claude does best (<a routerLink="/model">Language model</a>).</p>
+        } @else {
+          <p class="muted small">Enter sends.</p>
+        }
+      </section>
+    </div>
+
+    <section class="panel actions-box" aria-label="The test's actions">
+      <div class="row actions-head">
+        <h2 class="grow">4. The actions</h2>
+        <button type="button" class="secondary" (click)="startDemo()" [disabled]="!!call.busy() || busy() || !working() || !state()?.steps?.length"
+          title="Play the test in a browser window, from its start, slowly">Demo</button>
+        <button type="button" (click)="runTest()" [disabled]="!!call.busy() || busy() || running() || !(working() ? state()?.steps?.length : withoutPlan())"
+          title="Run the whole test, and write its report">Test</button>
+      </div>
+
+      @if (demo(); as demo) {
+        <div class="demo-bar">
+          <span class="grow">
+            @if (demo.failure) {
+              <span class="error">{{ demo.failure }}</span>
+            } @else if (demo.over) {
+              <span class="ok">Demo over: every action was done, and its expected result held.</span>
             } @else {
-              <span class="error">no check yet: it would only fail on an element it does not find</span>
+              Demo in the browser window: step {{ demo.current }} is highlighted.
+              <span class="warning">Don't use the mouse or the keyboard in that window until the demo ends.</span>
             }
           </span>
-          <div class="row"><button type="submit" [disabled]="!!call.busy() || !testName()">Save as test</button></div>
-        </form>
-      </section>
-    }
+          @if (!demo.over) {
+            <button type="button" (click)="demoNext()" [disabled]="!!call.busy() || demo.playing || state()?.connection !== 'logged-in'">Next</button>
+            @if (demo.playing) {
+              <button type="button" (click)="pauseDemo()" [disabled]="!!call.busy()">Pause</button>
+            } @else {
+              <button type="button" (click)="playAll()" [disabled]="!!call.busy() || state()?.connection !== 'logged-in'">Play all</button>
+            }
+            <select (change)="playPause.set(+value($event))" [disabled]="demo.playing" aria-label="Pause before each action">
+              <option value="1000" [selected]="playPause() === 1000">1 s</option>
+              <option value="2000" [selected]="playPause() === 2000">2 s</option>
+              <option value="4000" [selected]="playPause() === 4000">4 s</option>
+              <option value="6000" [selected]="playPause() === 6000">6 s</option>
+              <option value="10000" [selected]="playPause() === 10000">10 s</option>
+            </select>
+          }
+          <button type="button" class="link" (click)="stopDemo()" [disabled]="!!call.busy()">Close</button>
+        </div>
+      }
+      @if (run(); as run) {
+        <div class="test-bar">
+          <span class="badge" [class.passed]="run.status === 'passed'" [class.failed]="run.status !== 'passed' && run.status !== 'running'">
+            Test {{ run.status }}
+          </span>
+          @if (!running()) {
+            <a [routerLink]="['/runs', run.id]">The report</a>
+          }
+        </div>
+      }
 
-    <details class="panel howto" [open]="!state()?.request">
-      <summary><h2>How it works</h2></summary>
-      <ol>
-        <li><strong>Open the site</strong> above: JTests opens it in a browser window of its own and logs in with the login you gave. Given later, the login is done when a page asks for it, and opens the test.</li>
-        <li><strong>Say what the test should do</strong> in the chat, as you would tell a colleague: “Add the backpack to the cart and check the cart shows 1 item”.</li>
-        <li>The model proposes <strong>one step at a time</strong>, highlighted in the browser window: <em>Do it</em>, or <em>Not this one</em> with why — the model is told.</li>
-        <li>After each step, its <strong>expected result</strong>: what the step should have changed, proposed by the model and checked on the page. <em>Check it</em> keeps it, <em>Skip</em> goes on without. The test checks it after that step.</li>
-        <li><strong>Save the test</strong>, then run it from Tests; <em>Replay</em> plays the steps again first if you wish.</li>
-      </ol>
-      <p class="muted">
-        <em>Ask about the page</em> sends the model a screenshot (a model that reads images) or the page's DOM, with your
-        question; its answer joins the chat. Nothing is installed in the site nor in the browser.
-      </p>
-    </details>
-
-    @if (state()?.testSource; as source) {
-      <section class="panel">
-        <h2>The test so far</h2>
-        <app-code-view [source]="source" [fileName]="(testName() || 'Test') + '.java'" />
-      </section>
-    }
-    @if (connected()) {
-      <section class="panel">
-        <div class="row"><h2>The page's DOM</h2><span class="grow"></span><button type="button" class="secondary" (click)="readDom()" [disabled]="!!call.busy()">Read it</button></div>
-        <p class="muted">Read through the browser JTests drives: nothing is installed in the site nor in the browser.</p>
-        @if (dom(); as dom) {
-          <app-code-view [source]="dom.text" fileName="page.html" />
+      @if (working() && state(); as state) {
+        <ol class="actions">
+          <li class="action" [class.selectable]="selectable()" [class.selected]="selected() === state.open.number"
+            [class.current]="demo()?.current === state.open.number" [attr.tabindex]="selectable() ? 0 : null"
+            (click)="select(state.open.number)" (keydown.enter)="select(state.open.number)">
+            <div class="line-head">
+              <span class="number">{{ state.open.number }}</span>
+              <span class="caption">Open the site</span>
+              @if (marks().get(state.open.number); as mark) {
+                <span class="badge" [class.passed]="mark === 'passed'" [class.failed]="mark !== 'passed'">{{ mark }}</span>
+              }
+            </div>
+            <code>navigate {{ state.open.url }}</code>
+            @if (selected() === state.open.number && selectable()) {
+              <p class="step-details muted">Every run of the test starts here, at the site's address as Sites gives it.</p>
+            }
+          </li>
+          @if (state.login; as login) {
+            <li class="action" [class.selectable]="selectable()" [class.selected]="selected() === login.number"
+              [class.current]="demo()?.current === login.number" [attr.tabindex]="selectable() ? 0 : null"
+              (click)="select(login.number)" (keydown.enter)="select(login.number)">
+              <div class="line-head">
+                <span class="number">{{ login.number }}</span>
+                <span class="caption">{{ login.byHand ? 'Log in, by hand' : 'Log in' }}</span>
+                @if (marks().get(login.number); as mark) {
+                  <span class="badge" [class.passed]="mark === 'passed'" [class.failed]="mark !== 'passed'">{{ mark }}</span>
+                }
+              </div>
+              @if (selected() === login.number && selectable()) {
+                <div class="step-details" (click)="$event.stopPropagation()">
+                  @if (login.byHand) {
+                    <p class="muted">A person logs in by hand, in the browser window: the test pauses there until it is done.</p>
+                  } @else {
+                    <p class="muted">How it logs in, with the site's login given in the bar above — never written in the test:</p>
+                    @for (part of login.steps; track $index) {
+                      <code>{{ part.shown }}</code>
+                    }
+                    <div class="step-tools">
+                      <button type="button" class="secondary" (click)="loginByHand()" [disabled]="!!call.busy() || busy()"
+                        title="For a site with a captcha, or a code sent by text message">Log in by hand instead</button>
+                    </div>
+                  }
+                </div>
+              }
+            </li>
+          }
+          @for (step of state.steps; track $index; let first = $first; let last = $last) {
+            <li class="action" [class.current]="demo()?.current === step.number" [class.selectable]="selectable()"
+              [class.selected]="selected() === step.number" [attr.tabindex]="selectable() ? 0 : null" [attr.aria-selected]="selected() === step.number"
+              (click)="select(step.number)" (keydown.enter)="select(step.number)"
+              [class.done]="!!demo() && (demo()!.current === 0 ? !demo()!.failure : step.number < demo()!.current)">
+              <div class="line-head">
+                <span class="number">{{ step.number }}</span>
+                <span class="caption">{{ step.caption }}</span>
+                @if (marks().get(step.number); as mark) {
+                  <span class="badge" [class.passed]="mark === 'passed'" [class.failed]="mark !== 'passed'">{{ mark }}</span>
+                }
+              </div>
+              <code>{{ step.shown }}</code>
+              @if (step.expected; as expected) {
+                <div class="expected">✓ {{ expected.caption }} <code>{{ expected.shown }}</code></div>
+              }
+              @if (failures().get(step.number); as why) {
+                <div class="why error">{{ why }}</div>
+              }
+              @if (selected() === step.number && selectable()) {
+                <div class="step-tools" (click)="$event.stopPropagation()">
+                  <button type="button" class="secondary" (click)="renameSelected(step.number, step.caption)" [disabled]="!!call.busy() || busy()" title="Change what it says it does">Edit</button>
+                  <button type="button" class="secondary" (click)="moveSelected(step.number, true)" [disabled]="!!call.busy() || busy() || first" title="Move it up">↑</button>
+                  <button type="button" class="secondary" (click)="moveSelected(step.number, false)" [disabled]="!!call.busy() || busy() || last" title="Move it down">↓</button>
+                  <button type="button" class="secondary" (click)="changeSelected(step.number)" [disabled]="!!call.busy() || busy()" title="Say in the chat what it should do instead">Change…</button>
+                  <button type="button" class="danger" (click)="deleting.set(step.number)" [disabled]="!!call.busy() || busy()" title="Delete it">Delete</button>
+                  @if (deleting() === step.number) {
+                    <span class="confirm" role="alert">Delete step {{ step.number }}?
+                      <button type="button" class="danger" (click)="removeSelected(step.number)" [disabled]="!!call.busy() || busy()">Yes, delete it</button>
+                      <button type="button" class="secondary" (click)="deleting.set(null)">No</button>
+                    </span>
+                  }
+                  @if (busy()) {
+                    <span class="muted small">once JTests has finished</span>
+                  }
+                </div>
+              }
+            </li>
+          }
+          @if (!state.steps.length) {
+            <li class="empty muted">{{ busy() ? 'The actions appear here as JTests finds them.' : 'No action yet: say in the chat what the test should do.' }}</li>
+          }
+        </ol>
+        @if (state.steps.length && !state.checks) {
+          <p class="muted small">No check yet: the test would only fail on an element it does not find. Ask for one: “check the cart shows 1”.</p>
         }
-      </section>
-    }
-  </aside>
-</div>
+      } @else {
+        <p class="empty muted">{{ withoutPlan() ? 'Written by hand: no list of actions.' : 'Choose or create a test.' }}</p>
+      }
+    </section>
+  </div>
+}

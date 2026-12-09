@@ -6,14 +6,15 @@
 } @else {
   <header>
     <jtools-menu-bar [name]="about()?.name ?? 'JTests'" (stopped)="stopped.set(true)">
-      <p about>JTests writes Playwright tests by chatting with a language model in a browser it drives, then runs them.</p>
+      <p about>JTests builds Playwright tests from what you tell it, with a language model and a browser it drives, then shows and runs them.</p>
     </jtools-menu-bar>
     <app-work-bar />
   </header>
 
   <div class="body">
     <nav aria-label="Views">
-      <a routerLink="/chat" routerLinkActive="active">Chat</a>
+      <a routerLink="/build" routerLinkActive="active">Build</a>
+      <hr />
       <a routerLink="/tests" routerLinkActive="active">Tests</a>
       <a routerLink="/suites" routerLinkActive="active">Suites</a>
       <a routerLink="/runs" routerLinkActive="active">Runs</a>

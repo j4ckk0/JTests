@@ -1,11 +1,13 @@
 import { Component, inject, signal } from '@angular/core';
 import { ApiService, Site } from '../api.service';
+import { SiteMapStatus } from '../shared/site-map-status';
 import { ViewCall, valueOf } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
 
 /** The sites under test: added, renamed, readdressed, removed; each one's login for this session; the one worked on. */
 @Component({
   selector: 'app-sites',
+  imports: [SiteMapStatus],
   template: `
     <h1>Sites</h1>
     <div class="stack">
@@ -33,7 +35,7 @@ import { SiteSelectionService } from '../site-selection.service';
       <section class="panel">
         <table class="list">
           <thead>
-            <tr><th>Site</th><th>Address</th><th>Login</th><th></th></tr>
+            <tr><th>Site</th><th>Address</th><th>Login</th><th>Map</th><th></th></tr>
           </thead>
           <tbody>
             @for (site of selection.sites(); track site.id) {
@@ -61,6 +63,7 @@ import { SiteSelectionService } from '../site-selection.service';
                     }
                   }
                 </td>
+                <td><app-site-map-status [site]="site.id" /></td>
                 <td class="row">
                   <button type="button" class="secondary" (click)="selection.select(site.id)" [disabled]="site.id === selection.selectedId()">
                     Work on it
@@ -70,7 +73,7 @@ import { SiteSelectionService } from '../site-selection.service';
                 </td>
               </tr>
             } @empty {
-              <tr><td colspan="4" class="muted">No site yet: add the first one above.</td></tr>
+              <tr><td colspan="5" class="muted">No site yet: add the first one above.</td></tr>
             }
           </tbody>
         </table>

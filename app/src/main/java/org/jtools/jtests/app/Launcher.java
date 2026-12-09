@@ -60,7 +60,7 @@ public final class Launcher {
         WebApp.named(JTests.NAME).id("jtests").defaultPort(DEFAULT_PORT)
                 .option("--browser", "NAME", "the browser guides and tests run in: chrome or msedge (this computer's; by default Chrome, else Edge), or chromium (a project's own)",
                         name -> asked = PlaywrightBrowser.Channel.named(name))
-                .flag("--headless", "guide without a browser window (a trial, a machine with no display)", () -> headless = true)
+                .flag("--headless", "never open a browser window, not even for a demo (a trial, a machine with no display)", () -> headless = true)
                 .option("--workspace", "DIR", "the folder of the sites and their tests (default: ~/.jtests/workspace)",
                         dir -> workspace = Path.of(dir))
                 // made once the command line is read: it names the workspace and the browser
@@ -85,9 +85,9 @@ public final class Launcher {
 
     private static JTests application() {
         Workbench workbench = new Workbench(new Workspace(workspace), new JUnitTestExecutor(), Launcher::testEnvironment);
-        return new JTests(() -> {
+        return new JTests(visible -> {
             PlaywrightInstallation installation = PlaywrightInstallation.find();
-            return PlaywrightBrowser.launcher(installation, headless, installation.channel(asked)).launch();
+            return PlaywrightBrowser.launcher(installation, headless, installation.channel(asked)).launch(visible);
         }, MODELS, new PreferencesModelSettingsStore(), workbench);
     }
 

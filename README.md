@@ -5,24 +5,29 @@ language model guides a real browser, step by step, and JTests checks every step
 plain JUnit 5 and Playwright for Java code, portable enough to validate any environment, production included. Mind
 the tests that change data there.
 
-It works in three modes:
+It works in three modes, from one page, **Build**:
 
-- **Build**: say what a test should do (*“add the backpack to the cart and check the cart shows 1”*). JTests opens the
-  site in a browser it drives and logs in: the login is step 1. The model proposes one step at a time, highlighted in
-  the window, and you say **Do it** or **Not this one**. After each step, the model proposes its **expected result**,
-  which JTests checks on the page. You save the plan as a test, and edit it later: reorder, explain, delete.
-- **Demo**: shows a saved test in the browser, **one step per Next**, each step highlighted with its explanation and
-  its expected result checked. It is a way to show a person how to do it.
-- **Test**: runs the test as its JUnit class in a JVM of its own, as CI would, **one result per step**. A failure
+- **Build**: choose the site and a test, or create one, then say in the chat what it should do: *“add the backpack to
+  the cart”*. Each line, or numbered item, of a message adds **one step**: an action the model finds on the page, and
+  its **expected result**, which JTests checks there. JTests works out of sight and says what it does: it opens the
+  site (step 1) and logs in (step 2), and before adding a step it plays the test's steps again from the start. Change
+  the steps in the chat (*remove step 3*, *move step 4 before step 3*, *change step 3: click the cart*, *rename step
+  3: …*, *log in by hand*) or with a step's buttons. *Stop* stops at once. Each step is saved as it is added.
+- **Demo**: plays the test in a browser window from its start: the login typed, a pointer going to each element, each
+  step highlighted with its explanation, then done and its expected result checked: **one step per Next**, or **Play
+  all**, slowly. It is a way to show a person how to do it.
+- **Test**: runs the test as its JUnit class in a JVM of its own, as CI would — quickly, without highlights —, **one
+  result per step**. A failure
   leaves a screenshot of the page and a **bug report** in Markdown: passed or not, the failing step, what was
   expected and what happened, the steps to reproduce, the stack trace, the site and the browser.
 
+**Analyse the site** maps a site once, for the model to know its pages: JTests follows its links out of sight — never
+a button, a form, nor a link like *Log out*, *Reset* or *Delete* — and writes the site's `site.md`: each page, what it
+shows, where its links lead; then the language model says what each page is for and what people call it
+(*products*, *catalogue*…). At each step the model gets the part of the map that matters, with your **notes** on the
+site; an address the site does not have is refused.
+
 JTests also lists your tests with their last result, groups them into suites, and follows each run live.
-
-![The chat: a step proposed, highlighted in the browser it drives](doc/images/chat.png)
-
-The chat can also **read the page's DOM** and have the model **analyse the page**, from a screenshot or from that
-DOM: *“is anything wrong on this form?”*
 
 ## Download
 
@@ -68,11 +73,10 @@ The archives are not signed: Windows may warn about `JTests.exe` (*More info ▸
 2. In the bar above every view, click **No login** and give the site's login *for this session*.
 3. **Language model**: in a with-model version, the integrated one is already chosen. Otherwise choose Ollama, a
    server, or Claude.
-4. **Chat ▸ Build ▸ Open the site**, then say what the test should do. For each step: *Do it*, or *Not this one*
-   (with why: the model is told). After each step, its expected result: *Check it*, or *Skip*. Name the test and
-   **Save as test**.
-5. **Chat ▸ Demo**: choose the test, then **Next** for each step. **Chat ▸ Test**: run it, then read its run and its
-   **bug report**.
+4. **Build**: once per site, **Analyse the site**, for the model to know its pages. Then choose a test, or create
+   one (a name such as *AddTheBackpack*), and say in the chat what it should do, a step per line.
+5. Beside the list of actions, **Demo** shows the test in a window, step by step (**Next**) or all (**Play all**);
+   **Test** runs it, then shows each step's result and its **bug report**.
 6. **Tests**: choose tests and **Run** them, with *watch the browser* to see them; a test's page edits its plan. **Runs**
    follows each run live: each step as it ends, a failure's message, trace and screenshot, and the report.
 7. **Suites**: pick tests, put them in order, and save the suite; run it like a test.
@@ -84,11 +88,11 @@ practising test automation, and the small shop the project's tests drive, which 
 
 | View | What you do there |
 |---|---|
-| **Chat** | **Build**: open the site and write a test step by step, each step with its expected result; *Do the steps without asking* runs them one after the other, *Replay* plays them again, *New chat* starts over. Switch the message to *ask about the page* (screenshot or DOM) to question the model about it; *Read it* shows the page's DOM. **Demo**: a saved test shown one step per *Next*. **Test**: a saved test run, then its run and report. |
+| **Build** | 1. The site: its login for the session, *Open the site* in a new tab, its map (*Analyse the site*). 2. The test: chosen, or created. 3. The chat: what the test should do, a step per line, or a change of its steps; JTests says what it does, and *Stop* stops it. 4. The actions: select one to edit, move, change or delete it; *Demo* and *Test*. |
 | **Tests** | The site's tests, their checks, their last result. Choose some to *Run*, *Make a suite of them*, or *Delete*. A test's page edits its plan (reorder, explain, delete a step, drop an expected result) and shows its Java source, with Copy and Download. |
 | **Suites** | A suite: a name (a Java class), a title, tests picked and ordered. *Save*, *Run*, *Delete*; its JUnit class is shown. |
 | **Runs** | Each run, live: each step's result as it ends, a failure's message, trace and screenshot, the output, the bug report (Markdown); *Stop* while under way. |
-| **Sites** | Add a site, change or remove it, give or forget its login for the session. |
+| **Sites** | Add a site, change or remove it, give or forget its login for the session, analyse it: its map, and your notes for the model (*See it*). |
 | **Language model** | The integrated model (with-model versions: nothing to set); Ollama (its address and a model); a server (its address, model and key); or Claude (`claude-opus-5-5`, your API key). |
 
 ![A failed run: the test's message and trace](doc/images/run.png)
@@ -108,10 +112,11 @@ practising test automation, and the small shop the project's tests drive, which 
   in a model's prompt or in a test (a test reads it from its environment). You give it again each time JTests
   starts. Wherever it appears in a page, a DOM or an error, it is replaced by `{{username}}` or `{{password}}` before
   anything leaves the browser JTests drives. A screenshot cannot be scrubbed: what the window shows, the model sees.
-- **What the model is sent**: your request; the page's title, address and accessibility tree; the steps done; the
-  reasons you give with *Not this one*; and, when you ask, the page's DOM or a screenshot. The table above says where
-  it goes. A Claude API key stays in memory only (or is read from `ANTHROPIC_API_KEY`).
-- **What JTests keeps**: the sites and tests in its workspace (below; never a login); your choice of model —
+- **What the model is sent**: what you ask; the steps done; the page's title, address and accessibility tree, and the
+  elements a step can act on; the part of the site's map that matters, with your notes. To name a site's pages: what
+  its analysis kept of each (address, title, headings, buttons and fields, links). The table above says where it
+  goes. A Claude API key stays in memory only (or is read from `ANTHROPIC_API_KEY`).
+- **What JTests keeps**: the sites, their maps (`site.md`) and tests in its workspace (below; never a login); your choice of model —
   provider, address, model, never the key — in your Java user preferences (`org/jtools/jtests/model`); its log in
   `~/.jtests/logs/`; the port and its other settings in `jtests.ini` beside the program and in the *Settings* menu.
 - **Nothing is installed** in the site you test, nor in the browser: JTests reads the DOM and does the steps through
@@ -155,7 +160,7 @@ A saved test is a plain JUnit 5 class for Playwright for Java: it runs in your o
 |---|---|
 | `--workspace DIR` | the folder of the sites and their tests (default `~/.jtests/workspace`) |
 | `--browser chrome\|msedge` | the browser guides and tests run in (default: Chrome if installed, else Edge) |
-| `--headless` | guides without a browser window |
+| `--headless` | never opens a browser window, not even for a demo or a login by hand |
 | `--port N` | the port of JTests' page (default 8096, or `jtests.ini`'s) |
 | `--no-browser` | starts without opening JTests' page; it then runs until stopped |
 | `--keep-alive` | keeps running once the last page is closed |

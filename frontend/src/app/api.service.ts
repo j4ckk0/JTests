@@ -18,28 +18,40 @@ export interface Step {
   expected?: Step | null;
 }
 
-/** The chat (GET api/chat, and the answer of every chat action). */
+/** One line of the conversation: the user's, or JTests' saying what it does (info), did (done), or could not do (problem). */
+export interface ChatEntry {
+  /** queued: the user's, sent while JTests worked, taken once it has finished. */
+  kind: 'user' | 'queued' | 'info' | 'done' | 'problem';
+  text: string;
+}
+
+/** The chat (GET api/chat, and the answer of every chat action): the test it works on, its steps and the conversation. */
 export interface GuideState {
   site: string;
   connection: 'disconnected' | 'logged-in' | 'login-by-hand';
   url: string;
   message: string;
+  /** The test worked on: a saved one, or a new one saved once its first step is added; empty for none. */
+  testName: string;
   request: string;
-  /** The test's login, its step 1, when it has one; the request's steps are numbered after it. */
+  /** Opening the site: step 1 of every test. */
+  open: { number: number; url: string };
+  /** The test's login, step 2, when it has one; its other steps are numbered after it. */
   login: TestLogin | null;
-  /** The number of the first step after the login: 2 when the test logs in, else 1. */
+  /** The number of the first step after opening the site and the login: 3 when the test logs in, else 2. */
   firstStepNumber: number;
   steps: Step[];
-  proposal: Step | null;
-  /** The last step waits for its expected result: the proposal, when there is one, is that check. */
-  expecting: boolean;
-  /** A saved test shown step by step, when one is. */
-  demo: DemoState | null;
-  finished: string | null;
-  /** The class name the test would be saved under. */
-  testName: string;
   checks: number;
   testSource: string;
+  /** The browser is where the last step left it. */
+  ready: boolean;
+  /** The test played in a browser window, step by step, when it is. */
+  demo: DemoState | null;
+  /** The browser has a window the user sees: a demo, a login by hand. */
+  windowShown: boolean;
+  chat: ChatEntry[];
+  /** JTests is building the test: the state is read again until it is done. */
+  working: boolean;
 }
 
 /** A saved test's plan, as its detail view edits it. */
@@ -62,28 +74,24 @@ export interface PlanEdit {
   expected: boolean;
 }
 
-/** A saved test's plan shown step by step in the chat's browser. */
+/** The test played out of sight, step by step or to its end. */
 export interface DemoState {
-  test: string;
-  request: string;
-  /** It logs in first, done as the demo starts: step {@link loginStep}. */
-  hasLogin: boolean;
-  loginStep: number;
-  steps: Step[];
   /** The step Next does; 0 once over. */
   current: number;
   over: boolean;
   /** Why it stopped before its end. */
   failure: string | null;
+  /** Its steps are being played one after another. */
+  playing: boolean;
 }
 
 /** The test's login: the steps that fill its form (never the login itself), or a login by hand. */
 export interface TestLogin {
-  /** The step it is: 1. */
+  /** The step it is: 2, after opening the site. */
   number: number;
   steps: Step[];
   byHand: boolean;
-  /** It was missing when the guide started: JTests did it then, and says so. */
+  /** It was missing when the test started: JTests did it then, and says so. */
   added: boolean;
 }
 
@@ -114,6 +122,30 @@ export interface ModelChoice {
 }
 
 /** A site under test; whether its login was given this session, never the login. */
+/** A site's map (the server's sitemap): what its analysis found, the user's notes, and its analysis under way or last. */
+export interface SiteMapView {
+  site: string;
+  /** How many pages the map knows; 0 before an analysis. */
+  pages: number;
+  /** Whether the analysis reached every page the site's links lead to; a map stopped short knows some. */
+  complete: boolean;
+  analysedAt: string;
+  notes: string;
+  /** The map's file as it is: site.md. */
+  markdown: string;
+  file: string;
+  running: boolean;
+  /** While it runs: the pages found so far, and the one it reads; then whether the model is naming them. */
+  found: number;
+  at: string;
+  naming: boolean;
+  /** What the site is for, in one sentence, and the model that said it and named the pages; empty when none did. */
+  summary: string;
+  describedBy: string;
+  /** How the last analysis ended, when it stopped short or failed; empty otherwise. */
+  note: string;
+}
+
 export interface Site {
   id: string;
   name: string;
@@ -241,6 +273,25 @@ export class ApiService {
     return this.http.post<Site>('api/sites/logout', { site });
   }
 
+  /** The site's map: how many pages it knows, its file, its analysis under way or how the last one ended. */
+  siteMap(site: string): Observable<SiteMapView> {
+    return this.http.get<SiteMapView>('api/sites/map', { params: { site } });
+  }
+
+  /** Starts analysing the site out of sight: its pages found by their links, for the model. */
+  analyseSite(site: string): Observable<SiteMapView> {
+    return this.http.post<SiteMapView>('api/sites/map/analyse', { site });
+  }
+
+  stopSiteAnalysis(site: string): Observable<SiteMapView> {
+    return this.http.post<SiteMapView>('api/sites/map/stop', { site });
+  }
+
+  /** The user's notes on the site, given to the model with its map and kept when it is analysed again. */
+  saveSiteNotes(site: string, notes: string): Observable<SiteMapView> {
+    return this.http.post<SiteMapView>('api/sites/map/notes', { site, notes });
+  }
+
   // the tests and suites
 
   tests(site: string): Observable<SavedTest[]> {
@@ -324,25 +375,44 @@ export class ApiService {
     return this.http.post<GuideState>('api/chat/disconnect', {});
   }
 
-  startGuide(request: string): Observable<GuideState> {
-    return this.http.post<GuideState>('api/chat/guide', { request });
+  /** Works on that saved test of the site; an empty name, on none. */
+  chooseTest(site: string, name: string): Observable<GuideState> {
+    return this.http.post<GuideState>('api/chat/test', { site, name });
   }
 
-  proposeNext(): Observable<GuideState> {
-    return this.http.post<GuideState>('api/chat/next', {});
+  /** The chat on that site: the test it worked on there, when there is one. */
+  switchSite(site: string): Observable<GuideState> {
+    return this.http.post<GuideState>('api/chat/site', { site });
   }
 
-  performProposal(): Observable<GuideState> {
-    return this.http.post<GuideState>('api/chat/perform', {});
+  /** A new test of the site, under that name. */
+  createTest(site: string, name: string): Observable<GuideState> {
+    return this.http.post<GuideState>('api/chat/create', { site, name });
   }
 
-  rejectProposal(reason: string): Observable<GuideState> {
-    return this.http.post<GuideState>('api/chat/reject', { reason });
+  /** Why that name cannot be a new test of the site; null when it can. */
+  nameRefusal(site: string, name: string): Observable<{ refusal: string | null }> {
+    return this.http.get<{ refusal: string | null }>('api/chat/name', { params: { site, name } });
   }
 
-  /** Shows a saved test's plan in the chat's browser, step by step. */
-  startDemo(site: string, test: string): Observable<GuideState> {
-    return this.http.post<GuideState>('api/chat/demo', { site, test });
+  /** A message of the chat: what the test should do, or a change of its steps. */
+  say(message: string): Observable<GuideState> {
+    return this.http.post<GuideState>('api/chat/say', { message });
+  }
+
+  /** Stops JTests' work after the step under way. */
+  stopWork(): Observable<GuideState> {
+    return this.http.post<GuideState>('api/chat/stop', {});
+  }
+
+  /** The test's last run, when it ran the test as it is now. */
+  lastRun(): Observable<{ run: Run | null }> {
+    return this.http.get<{ run: Run | null }>('api/chat/run');
+  }
+
+  /** Plays the test from its start to its end in a browser window, each step highlighted for {@link pauseMs} first. */
+  startDemo(pauseMs: number): Observable<GuideState> {
+    return this.http.post<GuideState>('api/chat/demo', { pauseMs });
   }
 
   /** Does the step shown and checks its expected result, then shows the next. */
@@ -350,27 +420,17 @@ export class ApiService {
     return this.http.post<GuideState>('api/chat/demo/next', {});
   }
 
+  /** Plays the demo's steps one after another, each highlighted for {@link pauseMs} first. */
+  playDemo(pauseMs: number): Observable<GuideState> {
+    return this.http.post<GuideState>('api/chat/demo/play', { pauseMs });
+  }
+
+  pauseDemo(): Observable<GuideState> {
+    return this.http.post<GuideState>('api/chat/demo/pause', {});
+  }
+
   stopDemo(): Observable<GuideState> {
     return this.http.post<GuideState>('api/chat/demo/stop', {});
-  }
-
-  /** The last step kept without an expected result. */
-  skipExpected(): Observable<GuideState> {
-    return this.http.post<GuideState>('api/chat/expected/skip', {});
-  }
-
-  /** A new chat: the request and its steps cleared, the browser kept where it is. */
-  resetChat(): Observable<GuideState> {
-    return this.http.post<GuideState>('api/chat/reset', {});
-  }
-
-  replay(pauseMs: number): Observable<GuideState> {
-    return this.http.post<GuideState>('api/chat/replay', { pauseMs });
-  }
-
-  /** Saves the chat's guide as a test of its site. */
-  saveGuide(name: string): Observable<SavedTest> {
-    return this.http.post<SavedTest>('api/chat/save', { name });
   }
 
   dom(): Observable<PageDom> {

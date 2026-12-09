@@ -61,10 +61,11 @@ class JTestsApiTest {
 
     private final HttpClient http = HttpClient.newHttpClient();
     private WebServer server;
+    private JTests application;
 
     @BeforeEach
     void start(@TempDir Path workspace) throws Exception {
-        JTests application = new JTests(() -> { throw new BrowserException("no browser in this test"); },
+        application = new JTests(visible -> { throw new BrowserException("no browser in this test"); },
                 settings -> { throw new AssertionError("no model is asked"); }, ModelSettingsStore.inMemory(),
                 new Workbench(new Workspace(workspace), new NoExecutor(), Map::of));
         server = JTestsApi.endpoints(new WebServer(), application).start("127.0.0.1", 0);
@@ -136,11 +137,18 @@ class JTestsApiTest {
 
     @Test
     void refusesWhatCannotBeDoneNowWithAReason() throws Exception {
-        HttpResponse<String> next = send(GuideApi.NEXT, "{}");
+        HttpResponse<String> next = send(GuideApi.SAY, "{\"message\":\"Add the backpack\"}");
         assertEquals(409, next.statusCode());
-        assertTrue(((Map<?, ?>) Json.parse(next.body())).get("error").toString().contains("Connect"));
+        assertTrue(((Map<?, ?>) Json.parse(next.body())).get("error").toString().contains("Choose a test"));
         assertEquals(409, send(GuideApi.CONNECT, "{\"site\":\"nowhere\"}").statusCode());
         assertEquals(409, send(WorkbenchApi.SITE_SAVE, "{\"name\":\"x\",\"url\":\"file:///etc/passwd\"}").statusCode());
+        HttpResponse<String> itself = send(WorkbenchApi.SITE_SAVE, "{\"name\":\"Me\",\"url\":\"" + server.url() + "\"}");
+        assertEquals(409, itself.statusCode(), "JTests itself is not a site to test: its page would act on it");
+        assertTrue(itself.body().contains("is this JTests itself"), itself.body());
+        String me = application.workbench().sites().save("", "Me", server.url()).id();
+        HttpResponse<String> mapped = send(WorkbenchApi.SITE_MAP_ANALYSE, "{\"site\":\"" + me + "\"}");
+        assertEquals(409, mapped.statusCode(), "nor a site to map: its links would act on it");
+        assertTrue(mapped.body().contains("is this JTests itself"), mapped.body());
         assertEquals(409, send(WorkbenchApi.TESTS + "?site=..%2Fetc", null).statusCode());
         assertEquals(400, send(JTestsApi.MODEL, "{\"provider\":\"gpt\"}").statusCode());
         assertEquals(400, send(WorkbenchApi.SUITE_SAVE, "{\"site\":\"x\",\"tests\":\"OrderTea\"}").statusCode());

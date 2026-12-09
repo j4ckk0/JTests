@@ -3,6 +3,37 @@
 What each version brought, newest first: `scripts/linux/release.sh` publishes a version with its "## <version>"
 section as the notes.
 
+## 1.2.0
+
+One page, **Build**, in four boxes: the site, the test, the chat, and the test's actions, with **Demo** and **Test**
+beside them. And **site maps**, for the model to know a site's pages.
+
+- **Build**: choose the site, then a test or a new one (its name checked as you type), and say in the chat what it
+  should do. Each line, or numbered item, of a message adds one step: an action the model finds on the page, and its
+  expected result, checked there. JTests works out of sight and says in the chat what it does. Before adding, it plays
+  the test's steps again from the start. Opening the site is step 1, the login step 2; every step is saved as it is
+  added.
+- The steps change in the chat (*remove*, *move*, *change*, *rename step N*, *log in by hand*) or with a selected
+  step's buttons; the last step can be deleted, the login switched to one done by hand. A message sent while JTests
+  works is enqueued; **Stop** stops at once, the model's answer under way given up.
+- A message that stopped for want of the site's login goes on once the login is given.
+- **Demo** plays the test in a window from its start: the login typed, a pointer going to each element, each step
+  highlighted; **Next**, or **Play all** with a pause of 1 to 10 s; the window brought to the front.
+- **Site maps**: *Analyse the site* (in Sites and Build) follows the site's links out of sight — the links a script
+  follows are clicked; never a button, a form, nor a link like *Log out*, *Reset* or *Delete*; 30 pages, 3 links deep,
+  3 minutes at most — and writes the site's `site.md`: each page, what it shows, where its links lead. Then the
+  language model says, in one short question, what each page is for and what people call it. Your notes in it are
+  kept, and given to the model. At each step the model gets the part of the map that matters; against a complete map,
+  an address the site does not have is refused, with its pages. The analysis asks for the site's login when none was
+  given; a page whose address shows the login is left out.
+- The model reads the elements of the page a step can act on, each with a selector, those whose words match the
+  request first, and what the last step changed on the page.
+- The test chosen on each site is remembered while JTests runs; after a restart, Build opens on no test.
+- *Open the site* opens it in a new tab of your browser; the site's login and its map show as green badges once given.
+- JTests refuses to build, show, run or map a test of its own page.
+- Ollama's qwen3 models answer without their thinking aloud (`reasoning_effort: none`): much faster. On a computer
+  without a graphics card, qwen3:1.7b answers within the 3-minute limit where qwen3:4b does not.
+
 ## 1.1.0
 
 Three modes: **Build** a test as a plan, each step with its expected result; show it in **Demo**, one step at a time;

@@ -1,215 +1,316 @@
-/* Two columns: the chat, as tall as the window, and beside it the session, the guide and the test being made. */
-.layout {
+/* Three boxes as tall as the window: the test and the chat on the left, the actions on the right. */
+.chat {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(20rem, 2fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 1rem;
-  align-items: start;
-}
-
-/* The window's height less the menu bar, the work bar, the footer and the view's margins: the chat scrolls inside. */
-.conversation-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
   height: calc(100vh - 12rem);
-  min-height: 26rem;
-  box-sizing: border-box;
+  min-height: 30rem;
 }
 
-.side {
-  position: sticky;
-  top: 1rem;
-  max-height: calc(100vh - 12rem);
-  overflow-y: auto;
-}
-
-@media (max-width: 1100px) {
-  .layout {
+@media (max-width: 1000px) {
+  .chat {
     grid-template-columns: 1fr;
-  }
-  .conversation-panel {
     height: auto;
   }
-  .side {
-    position: static;
-    max-height: none;
-  }
 }
 
-.chat-head {
-  padding-bottom: 0.5rem;
-  border-bottom: 1px solid var(--border);
+.left {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-height: 0;
 }
 
-.chat-head h2 {
-  margin: 0;
+.panel h2 {
+  margin: 0 0 0.6rem;
+  font-size: 1.05rem;
+}
+
+.test-box .row,
+.site-box .row {
+  gap: 0.5rem;
+  align-items: center;
+}
+
+/* The site's list and its Open button on one line, the list taking what is left. */
+.site-box .row {
+  flex-wrap: nowrap;
+}
+
+.site-box select {
+  min-width: 0;
+}
+
+.new-test {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+
+.new-test input {
+  flex: 1;
+}
+
+input.invalid {
+  border-color: var(--error);
+  outline-color: var(--error);
+}
+
+.field-error {
+  margin: 0.35rem 0 0;
+  color: var(--error);
+  font-size: 0.85rem;
+}
+
+.small {
+  margin: 0.35rem 0 0;
+  font-size: 0.85rem;
+}
+
+.chat-box,
+.actions-box {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.chat-box {
+  flex: 1;
 }
 
 .conversation {
   list-style: none;
-  padding: 0;
   margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.35rem;
   flex: 1;
-  min-height: 12rem;
+  min-height: 8rem;
   overflow-y: auto;
 }
 
-.conversation li {
-  padding: 0.6rem 0.8rem;
-  border-radius: 10px;
-  max-width: 90%;
+.line {
+  padding: 0.4rem 0.7rem;
+  border-radius: 8px;
+  max-width: 92%;
+  white-space: pre-wrap;
 }
 
-.conversation .hint {
-  max-width: none;
-  margin: auto;
-  text-align: center;
-}
-
-.conversation .user {
+.line.user {
   align-self: flex-end;
   background: var(--accent);
   color: #fff;
 }
 
-.conversation .user .muted {
-  color: inherit;
-  opacity: 0.8;
+.line.queued {
+  align-self: flex-end;
+  border: 1px dashed var(--accent);
+  color: var(--accent);
 }
 
-.conversation .bot {
-  align-self: flex-start;
-  background: var(--background);
-  border: 1px solid var(--border);
+.line.info {
+  color: var(--muted);
 }
 
-.conversation .proposal {
-  border: 2px solid #e8590c;
-}
-
-.conversation .login.added {
-  border: 2px solid var(--accent);
-}
-
-.conversation .proposal.expectation {
-  border-color: var(--accent);
-}
-
-.expected {
-  margin-top: 0.35rem;
-  font-size: 0.9rem;
-}
-
-.conversation .finished {
+.line.done {
   background: var(--ok-fill);
   color: var(--ok-text);
 }
 
-.conversation .answer {
-  white-space: pre-wrap;
+.line.problem {
+  background: var(--error-fill);
+  color: var(--error-text);
+}
+
+.line.working {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.spinner {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  vertical-align: -0.1rem;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.by-hand {
+  margin-top: 0.5rem;
+}
+
+.composer {
+  display: flex;
+  gap: 0.5rem;
+  align-items: stretch;
+  margin-top: 0.6rem;
+}
+
+.composer textarea {
+  flex: 1;
+  resize: vertical;
+}
+
+.actions-head {
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.actions-head h2 {
+  margin: 0;
+}
+
+.demo-bar,
+.test-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.actions {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.action {
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.action.current {
+  border: 2px solid #e8590c;
+}
+
+.action.done .caption {
+  color: var(--muted);
+}
+
+.line-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.caption {
+  flex: 1;
 }
 
 .number {
-  display: inline-block;
   min-width: 1.4rem;
   font-weight: 600;
 }
 
 code {
   display: block;
-  margin-top: 0.25rem;
+  margin-top: 0.15rem;
+  margin-left: 1.9rem;
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: 0.8rem;
 }
 
-.tools {
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--border);
+.expected,
+.why {
+  margin-top: 0.2rem;
+  margin-left: 1.9rem;
+  font-size: 0.86rem;
 }
 
-.composer {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--border);
+.expected {
+  color: var(--ok-text);
 }
 
-.composer p {
-  margin: 0;
+.expected code {
+  margin-left: 0;
 }
 
-.send {
-  align-items: stretch;
+.empty {
+  margin: auto;
+  text-align: center;
 }
 
-.modes {
-  display: flex;
-  gap: 1rem;
-  flex-wrap: wrap;
+.hint {
+  max-width: 30rem;
 }
 
-.session dl {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0.5rem 0.75rem;
-  margin: 0 0 0.75rem;
-  align-items: baseline;
+.warning {
+  display: block;
+  margin-top: 0.2rem;
+  color: #b45309;
+  font-weight: 600;
 }
 
-.session dt {
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-
-.session dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.howto summary {
+.action.selectable {
   cursor: pointer;
-  list-style-position: outside;
 }
 
-.howto summary h2 {
-  display: inline;
+.action.selectable:hover {
+  background: var(--hover);
 }
 
-.howto ol {
-  padding-left: 1.25rem;
-  margin: 0.75rem 0;
+.action.selected {
+  border-color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.step-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.45rem 0 0 1.9rem;
+  cursor: default;
+}
+
+.step-tools button {
+  padding: 0.2rem 0.6rem;
+}
+
+.step-tools .confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+
+.step-details {
+  margin: 0.4rem 0 0 1.9rem;
+  cursor: default;
+}
+
+.step-details p {
+  margin: 0 0 0.25rem;
+}
+
+.step-details code,
+.step-details .step-tools {
+  margin-left: 0;
+}
+
+.composer-buttons {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 0.35rem;
 }
-
-/* Build, Demo, Test: what the chat panel is for */
-.modes-tabs {
-  display: inline-flex;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-.modes-tabs button {
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  color: var(--text);
-  padding: 0.4rem 1rem;
-}
-
-.modes-tabs button.on {
-  background: var(--accent);
-  color: #fff;
-}
-
-.mode-pane {
-  flex: 1;
-  overflow-y: auto;
-}
-

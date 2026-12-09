@@ -1,0 +1,345 @@
+package org.jtools.jtests.core.guide;
+
+/*-
+ * #%L
+ * JTests core
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
+import org.jtools.jtests.core.JTests;
+import org.jtools.jtests.core.port.LanguageModel;
+import org.jtools.jtests.core.port.LanguageModel.ModelException;
+import org.jtools.jtests.core.port.ModelRequest;
+import org.jtools.jtests.core.port.ModelSettings;
+import org.jtools.jtests.core.port.ModelSettingsStore;
+import org.jtools.jtests.core.port.TestExecutor;
+import org.jtools.jtests.core.sitemap.SiteMap;
+import org.jtools.jtests.core.sitemap.SiteMapMarkdown;
+import org.jtools.jtests.core.workbench.PlanEdit;
+import org.jtools.jtests.core.workbench.Site;
+import org.jtools.jtests.core.workbench.Workbench;
+import org.jtools.jtests.core.workbench.Workspace;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** The chat's test is saved at every step, and the Tests view's edits and deletes are its own too: neither undoes the other. */
+class ChatAndLibraryTest {
+
+    /** Compiles everything, runs nothing. */
+    private static final TestExecutor COMPILER = new TestExecutor() {
+        @Override
+        public void compile(Path sources, List<String> classNames, Path classes) {}
+
+        @Override
+        public Execution start(Path classes, List<String> classNames, Map<String, String> environment, Listener listener) {
+            throw new UnsupportedOperationException("no runs here");
+        }
+    };
+
+    private static final LanguageModel CLICK_ORDERS = new LanguageModel() {
+        @Override
+        public String answer(ModelRequest request) {
+            return "{\"action\":\"click\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"Open the orders\"}";
+        }
+
+        @Override
+        public String describe() { return "fake"; }
+    };
+
+    @Test
+    void savesEveryStepAndFollowsTheTestsViewsEditsAndDeletes(@TempDir Path folder) {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        JTests jtests = new JTests(visible -> new GuideSessionTest.FakeBrowser(), settings -> CLICK_ORDERS, ModelSettingsStore.inMemory(), workbench);
+        jtests.useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+
+        jtests.newTest(site.id(), "OpenOrders", "Open the orders");
+        assertTrue(workbench.library().tests(site.id()).isEmpty(), "nothing kept before the first step");
+        for (int i = 0; i < 2; i++) {
+            jtests.guide().proposeNext();
+            jtests.keep();
+            jtests.skipExpected();
+        }
+        assertEquals(2, workbench.library().plan(site.id(), "OpenOrders").steps().size(), "each step saved as it is kept");
+
+        // the test's page edits it: the chat shows it so, and its next step goes on from it
+        jtests.editTest(site.id(), "OpenOrders", List.of(new PlanEdit(1, "Open them again", false)));
+        assertEquals(List.of("Open them again"), captions(jtests.guide().state()));
+        jtests.askMore("Then open them once more");
+        jtests.guide().proposeNext();
+        jtests.keep();
+        assertEquals(List.of("Open them again", "Open the orders"),
+                workbench.library().plan(site.id(), "OpenOrders").steps().stream().map(step -> step.action().caption()).toList());
+
+        // another site: none there; back: the same test, with its steps
+        Site other = workbench.sites().save("", "Other", "https://other.example/");
+        assertEquals("", jtests.switchSite(other.id()).testName());
+        assertEquals("OpenOrders", jtests.switchSite(site.id()).testName(), "each site its own test");
+        assertEquals(2, jtests.guide().state().steps().size());
+        // the program run again on the same workspace: no test chosen, on any site
+        JTests again = new JTests(visible -> new GuideSessionTest.FakeBrowser(), settings -> CLICK_ORDERS, ModelSettingsStore.inMemory(), workbench);
+        assertEquals("", again.guide().state().testName(), "a restart opens no test");
+        assertEquals("", again.switchSite(site.id()).testName());
+
+        // the Tests view deletes it: the chat works on none, and nothing writes it again
+        jtests.deleteTest(site.id(), "OpenOrders");
+        assertEquals("", jtests.guide().state().testName());
+        assertTrue(workbench.library().tests(site.id()).isEmpty());
+    }
+
+    @Test
+    void buildsWhatTheChatAsksAloneAndSaysWhatItDoes(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        JTests jtests = new JTests(visible -> new GuideSessionTest.FakeBrowser(), settings -> CLICK_ORDERS, ModelSettingsStore.inMemory(), workbench);
+        jtests.useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+        assertEquals("\"orderTea\" is not a name JTests can use: a capital letter, then letters and digits (OrderTea, LoginSmoke2).",
+                jtests.nameRefusal(site.id(), "orderTea"));
+
+        jtests.createTest(site.id(), "OpenOrders");
+        assertTrue(workbench.library().tests(site.id()).isEmpty(), "nothing kept, nor the site opened, before the chat says what it does");
+        GuideState asked = jtests.chat("Open the orders");
+        assertTrue(asked.working());
+        GuideState enqueued = jtests.chat("rename step 2: Open the list of orders");
+        assertTrue(enqueued.chat().stream().anyMatch(line -> line.text().equals("Enqueued: rename step 2: Open the list of orders")),
+                "said while JTests works: enqueued");
+        GuideState done = awaitEnd(jtests);
+        for (int i = 0; i < 100 && done.chat().stream().noneMatch(line -> line.text().startsWith("Step 2 now reads")); i++) {
+            Thread.sleep(20);
+            done = jtests.guide().state();
+        }
+        assertEquals("Open the list of orders", done.steps().getFirst().action().caption(), "then taken, once JTests had finished");
+        List<String> said = done.chat().stream().map(GuideState.ChatEntry::text).toList();
+        assertTrue(said.contains("Step 2 added: Open the orders (click text \"Orders\")"), String.valueOf(said));
+        assertEquals(1, done.steps().size(), "one step for the one thing asked: the model's further actions are not added");
+        assertEquals(1, workbench.library().plan(site.id(), "OpenOrders").steps().size(), "the step saved as it was added");
+
+        assertTrue(jtests.chat("move step 2 after step 2").chat().getLast().text().startsWith("Step 2 moved"));
+        GuideState removed = jtests.chat("remove step 2");
+        assertEquals(List.of(), removed.steps(), "the last step may go too: the test still opens the site");
+        assertTrue(removed.chat().getLast().text().startsWith("Step 2 removed"), removed.chat().getLast().text());
+        assertEquals(List.of(), workbench.library().plan(site.id(), "OpenOrders").steps());
+    }
+
+    @Test
+    void playsTheStepsAgainBeforeAddingWhatTheMessageAloneSays(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        GuideSessionTest.FakeBrowser browser = new GuideSessionTest.FakeBrowser();
+        List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
+        LanguageModel recording = new LanguageModel() {
+            @Override
+            public String answer(ModelRequest request) throws ModelException {
+                asked.add(request.question());
+                return CLICK_ORDERS.answer(request);
+            }
+
+            @Override
+            public String describe() { return "fake"; }
+        };
+        JTests jtests = new JTests(visible -> browser, settings -> recording, ModelSettingsStore.inMemory(), workbench);
+        jtests.useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+        jtests.createTest(site.id(), "OpenOrders");
+        jtests.chat("Open the orders");
+        awaitEnd(jtests);
+        assertEquals(List.of("Open the orders"), captions(jtests.guide().state()));
+
+        browser.performed.clear();
+        asked.clear();
+        jtests.chat("Then look at the first one");
+        GuideState done = awaitEnd(jtests);
+        List<String> said = done.chat().stream().map(GuideState.ChatEntry::text).toList();
+        assertTrue(said.contains("Playing steps 1 to 2 out of sight, to add after step 2…"), String.valueOf(said));
+        assertTrue(said.contains("Steps 1 to 2 done: the new actions go after step 2."), String.valueOf(said));
+        assertEquals("Open the orders", browser.performed.getFirst().caption(), "step 2 played again before the model is asked");
+        assertTrue(asked.getFirst().startsWith("Request of the person:\nThen look at the first one\n\n"),
+                "the model works on the message alone: " + asked.getFirst());
+        assertEquals("Open the orders\nThen: Then look at the first one", done.request(), "the test's record keeps every message");
+
+        asked.clear();
+        jtests.chat("1. Open them\n2. Open them once more");
+        GuideState two = awaitEnd(jtests);
+        assertEquals(4, two.steps().size(), "one step for each numbered line, after the two there were");
+        assertTrue(asked.stream().anyMatch(question -> question.startsWith("Request of the person:\nOpen them once more\n")), "each line asked alone");
+    }
+
+    @Test
+    void givesTheModelTheSiteMapAndRefusesAnAddressItDoesNotKnow(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        java.util.Queue<String> answers = new java.util.ArrayDeque<>(List.of(
+                "{\"action\":\"navigate\",\"value\":\"https://app.example/all-orders\",\"caption\":\"Go to the orders\"}",
+                "{\"action\":\"navigate\",\"value\":\"https://app.example/orders/item?...\",\"caption\":\"Go to an order\"}",
+                "{\"action\":\"click\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"Open the orders\"}",
+                "{\"action\":\"expect_visible\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"The orders are shown\"}"));
+        List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
+        LanguageModel scripted = new LanguageModel() {
+            @Override
+            public String answer(ModelRequest request) {
+                asked.add(request.question());
+                String next = answers.poll();
+                return next != null ? next : "{\"action\":\"done\",\"summary\":\"Done.\"}";
+            }
+
+            @Override
+            public String describe() { return "fake"; }
+        };
+        JTests jtests = new JTests(visible -> new GuideSessionTest.FakeBrowser(), settings -> scripted, ModelSettingsStore.inMemory(), workbench);
+        jtests.useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+        workbench.workspace().writeSiteMap(site.id(), SiteMapMarkdown.write(new SiteMap(
+                "https://app.example", "2026-12-09 10:00", "", List.of(
+                        new SiteMap.Page("/home", "Home", List.of("Welcome"), List.of(),
+                                List.of(new SiteMap.Link("Orders", "/orders"))),
+                        new SiteMap.Page("/orders", "Orders", List.of("Your orders"), List.of(), List.of()),
+                new SiteMap.Page("/orders/item?…", "Order", List.of(), List.of(), List.of())),
+                "The orders are under Orders.")));
+
+        jtests.createTest(site.id(), "OpenOrders");
+        jtests.chat("Open the orders");
+        GuideState done = awaitEnd(jtests);
+
+        assertEquals(List.of("Open the orders"), captions(done), "the click, once the made-up address was refused");
+        assertTrue(asked.getFirst().contains("What JTests knows of the site's pages, its map:"), asked.getFirst());
+        assertTrue(asked.getFirst().contains("- /orders — Orders — Your orders (from this page: the link \"Orders\")"), asked.getFirst());
+        assertTrue(asked.getFirst().contains("The orders are under Orders."), "the person's notes too");
+        assertTrue(asked.get(1).contains("https://app.example/all-orders is not a page of this site that JTests knows. Its pages: /home, /orders,"),
+                asked.get(1));
+        assertTrue(asked.get(2).contains("https://app.example/orders/item?... is no address"), "the map's mark for any query is no address: " + asked.get(2));
+    }
+
+    @Test
+    void tellsTheSitesPagesWhenAnAddressIsMadeUp() {
+        SiteMap map = new SiteMap("https://www.saucedemo.com", "2026-12-09 10:00", "", List.of(
+                new SiteMap.Page("/inventory.html", "Swag Labs", List.of("Products"), List.of(), List.of()),
+                new SiteMap.Page("/inventory-item.html?…", "Swag Labs", List.of(), List.of(), List.of())), "");
+        String answer = "{\"action\":\"navigate\",\"value\":\"/inventory-item.html?product=Sauce Labs Backpack\",\"caption\":\"Go\"}";
+        assertEquals("\"/inventory-item.html?product=Sauce Labs Backpack\" is not a URL. Its pages: /inventory.html, /inventory-item.html (reached by its link only)."
+                + " Navigate only to one of them, its address exactly as written — or click the link that leads there.",
+                StepAsker.withThePages("\"/inventory-item.html?product=Sauce Labs Backpack\" is not a URL.", answer, map));
+        assertEquals("The target finds 0 elements.", StepAsker.withThePages("The target finds 0 elements.", "{\"action\":\"click\"}", map), "only a navigate's");
+        assertEquals("Not a URL.", StepAsker.withThePages("Not a URL.", answer, SiteMap.NONE), "only with a map");
+    }
+
+    @Test
+    void refusesNoAddressAgainstAPartialMap(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        LanguageModel navigates = new LanguageModel() {
+            @Override
+            public String answer(ModelRequest request) {
+                return request.question().contains("The step just done")
+                        ? "{\"action\":\"expect_visible\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"Shown\"}"
+                        : "{\"action\":\"navigate\",\"value\":\"https://app.example/all-orders\",\"caption\":\"Go to the orders\"}";
+            }
+
+            @Override
+            public String describe() { return "fake"; }
+        };
+        JTests jtests = new JTests(visible -> new GuideSessionTest.FakeBrowser(), settings -> navigates, ModelSettingsStore.inMemory(), workbench);
+        jtests.useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+        workbench.workspace().writeSiteMap(site.id(), SiteMapMarkdown.write(new SiteMap("https://app.example", "2026-12-09 10:00",
+                "The site asks for a login: give it, then analyse the site again.",
+                List.of(new SiteMap.Page("/home", "Sign in", List.of(), List.of(), List.of())), "")));
+
+        jtests.createTest(site.id(), "OpenOrders");
+        jtests.chat("Open the orders");
+        GuideState done = awaitEnd(jtests);
+        assertEquals(List.of("Go to the orders"), captions(done), "a map made without the login knows only some pages: no address is refused");
+    }
+
+    @Test
+    void stopsAtOnceWhileTheModelIsStillThinking(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        java.util.concurrent.CountDownLatch asked = new java.util.concurrent.CountDownLatch(1);
+        LanguageModel thinking = new LanguageModel() {
+            @Override
+            public String answer(ModelRequest request) throws ModelException {
+                asked.countDown();
+                try {
+                    Thread.sleep(60_000);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new ModelException("Interrupted while fake was answering.");
+                }
+                throw new AssertionError("the model's answer is given up");
+            }
+
+            @Override
+            public String describe() { return "fake"; }
+        };
+        JTests jtests = new JTests(visible -> new GuideSessionTest.FakeBrowser(), settings -> thinking, ModelSettingsStore.inMemory(), workbench);
+        jtests.useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+        jtests.createTest(site.id(), "OpenOrders");
+        jtests.chat("Open the orders");
+        assertTrue(asked.await(5, java.util.concurrent.TimeUnit.SECONDS), "the model is asked");
+
+        long stoppedAt = System.nanoTime();
+        jtests.stopWork();
+        GuideState stopped = awaitEnd(jtests);
+        assertTrue(System.nanoTime() - stoppedAt < 2_000_000_000L, "stopped without waiting for the model's answer");
+        assertFalse(stopped.working());
+        List<String> said = stopped.chat().stream().map(line -> line.kind() + " " + line.text()).toList();
+        assertTrue(said.contains("INFO Stopping…") && said.contains("INFO Stopped."), String.valueOf(said));
+        assertTrue(said.stream().noneMatch(line -> line.startsWith("PROBLEM")), "a stop is no problem: " + said);
+        assertEquals(List.of(), stopped.steps());
+    }
+
+    @Test
+    void goesOnWithTheMessageThatWaitedForTheLogin(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        GuideSessionTest.FakeBrowser browser = new GuideSessionTest.FakeBrowser();
+        browser.loginForm = true;
+        JTests jtests = new JTests(visible -> browser, settings -> CLICK_ORDERS, ModelSettingsStore.inMemory(), workbench);
+        jtests.useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+
+        jtests.createTest(site.id(), "OpenOrders");
+        jtests.chat("Open the orders");
+        GuideState stopped = awaitEnd(jtests);
+        assertTrue(stopped.chat().getLast().text().contains("JTests goes on with your message"), stopped.chat().getLast().text());
+        assertEquals(List.of(), stopped.steps());
+
+        jtests.giveLogin(site.id(), "someone", "secret");
+        GuideState done = awaitEnd(jtests);
+        List<String> said = done.chat().stream().map(GuideState.ChatEntry::text).toList();
+        assertTrue(said.contains("The login is given: JTests goes on with your message."), String.valueOf(said));
+        assertEquals("Open the orders", said.get(said.indexOf("The login is given: JTests goes on with your message.") + 1), "the message said again");
+        assertTrue(done.login() != null, "the login is step 2");
+        assertEquals(List.of("Open the orders"), captions(done));
+
+        jtests.giveLogin(site.id(), "someone", "secret");
+        assertEquals(done.chat().size(), jtests.guide().state().chat().size(), "nothing waits any more: a login given again does nothing");
+    }
+
+    private static GuideState awaitEnd(JTests jtests) throws InterruptedException {
+        for (int i = 0; i < 200 && jtests.guide().state().working(); i++) Thread.sleep(20);
+        return jtests.guide().state();
+    }
+
+    private static List<String> captions(GuideState state) {
+        return state.steps().stream().map(step -> step.action().caption()).toList();
+    }
+}

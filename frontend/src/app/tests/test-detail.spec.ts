@@ -12,8 +12,8 @@ const TEST: SavedTest = {
 };
 const PLAN: TestPlan = {
   hasLogin: true,
-  loginStep: 1,
-  firstStepNumber: 2,
+  loginStep: 2,
+  firstStepNumber: 3,
   loginByHand: false,
   url: 'https://shop.example/',
   steps: [
@@ -41,7 +41,8 @@ describe('TestDetail', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     const page = fixture.nativeElement as HTMLElement;
-    expect(page.querySelector('.plan-steps li')?.textContent).toContain('Log in');
+    expect(page.querySelectorAll('.plan-steps li')[0].textContent).toContain('Open the site');
+    expect(page.querySelectorAll('.plan-steps li')[1].textContent).toContain('Log in');
 
     const captions = () => [...page.querySelectorAll<HTMLInputElement>('input.caption')];
     captions()[1].value = 'Save the order';

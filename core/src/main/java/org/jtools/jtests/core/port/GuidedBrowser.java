@@ -36,8 +36,16 @@ public interface GuidedBrowser extends AutoCloseable {
     /** How a login went, and the steps that did it — the generated test repeats them, its credentials from the environment. */
     record Login(boolean loggedIn, List<GuideStep> steps, String message) {}
 
-    /** What a model reads of the page: its address, title, and accessibility tree as Playwright's ARIA snapshot (YAML). */
-    record PageSnapshot(String url, String title, String ariaTree) {}
+    /**
+     * What a model reads of the page: its address, title, accessibility tree as Playwright's ARIA snapshot (YAML), and
+     * the elements a step can act on, one per line, each with a CSS selector that finds it alone when there is one.
+     */
+    record PageSnapshot(String url, String title, String ariaTree, String elements) {
+        /** A page read without its list of elements. */
+        public PageSnapshot(String url, String title, String ariaTree) {
+            this(url, title, ariaTree, "");
+        }
+    }
 
     /**
      * The page's DOM as the browser holds it now, read through the browser's own debugging connection — nothing is
@@ -63,6 +71,12 @@ public interface GuidedBrowser extends AutoCloseable {
      */
     Login open(URI url, Credentials credentials) throws BrowserException;
 
+    /**
+     * Opens the page for the user to log in on by hand: no login tried, the credentials kept all the same, as
+     * {@link #open} keeps them — a step's target may hold their placeholders, as the page shows them once logged in.
+     */
+    void openForLoginByHand(URI url, Credentials credentials) throws BrowserException;
+
     PageSnapshot snapshot() throws BrowserException;
 
     /** Whether the page shows a login form now: a password field in view. */
@@ -84,8 +98,52 @@ public interface GuidedBrowser extends AutoCloseable {
 
     void clearHighlight() throws BrowserException;
 
+    /** Brings the browser's window in front of the others, for the person to watch it; a browser without one does nothing. */
+    default void bringToFront() throws BrowserException {}
+
+    /**
+     * Does the step as a person would, for a demo: a pointer glides to its element and clicks there, a field is typed
+     * letter by letter. The same step as {@link #perform}, only seen; a browser without a pointer just does it.
+     */
+    default void show(GuideStep step) throws BrowserException {
+        perform(step);
+    }
+
     /** Does the step, the session's credentials (given to {@link #open} or {@link #logIn}) replacing its placeholders. */
     void perform(GuideStep step) throws BrowserException;
+
+    /**
+     * What the site map keeps of a page: its address, the HTTP status it was served with (0 when the page changed
+     * without one, as a script's page does), its title and headings, its visible buttons and fields, and its links.
+     * Never what a field holds.
+     */
+    record PageOutline(String url, int status, String title, List<String> headings, List<String> controls, List<OutlineLink> links) {}
+
+    /**
+     * A link of the page, by its place among the page's links: its name, its {@code href} as written — empty when it
+     * has none —, that address made absolute, and whether it is in view (only a link in view can be followed by a click).
+     */
+    record OutlineLink(int index, String name, String href, String address, boolean visible) {}
+
+    /** Opens that address — no step of a test, no login — and reads its outline: the site map's way from page to page. */
+    default PageOutline visit(URI url) throws BrowserException {
+        throw new BrowserException("This browser cannot map a site.");
+    }
+
+    /** The outline of the page as it is now. */
+    default PageOutline outline() throws BrowserException {
+        throw new BrowserException("This browser cannot map a site.");
+    }
+
+    /**
+     * Clicks that link of the page, as a person following it would, and answers the address the browser is at then —
+     * the same one when the link led nowhere: a link a script follows, which its {@code href} does not say. The link
+     * is found again just before: at its place when it is still there with its name and {@code href}, else the first
+     * in view that has them; none, and nothing is clicked.
+     */
+    default String follow(OutlineLink link) throws BrowserException {
+        throw new BrowserException("This browser cannot map a site.");
+    }
 
     @Override
     void close();
@@ -97,9 +155,13 @@ public interface GuidedBrowser extends AutoCloseable {
         public BrowserException(String message, Throwable cause) { super(message, cause); }
     }
 
-    /** Opens a new browser window: the browser module's, given to {@code JTests} by the program. */
+    /**
+     * Opens a new browser: the browser module's, given to {@code JTests} by the program. {@code visible} asks for a
+     * window the user sees (a demo, a login by hand); otherwise none, the browser working out of sight. The program
+     * may open none even when one is asked for (its {@code --headless}).
+     */
     @FunctionalInterface
     interface Launcher {
-        GuidedBrowser launch() throws BrowserException;
+        GuidedBrowser launch(boolean visible) throws BrowserException;
     }
 }

@@ -26,35 +26,83 @@ import java.util.List;
 
 import org.jtools.jtests.core.step.GuideStep;
 import org.jtools.jtests.core.plan.PlanStep;
+import org.jtools.jtests.core.plan.TestPlan;
 
 /**
- * One guide of the chat: what the user asked, the page it started from, the steps done with their expected results,
- * the step on offer, and what the model is told of its last answer — declined, or an expected result that did not
- * hold. {@link GuideSession}'s lock guards it.
+ * The test the chat works on: its name, the site's address and origin, its login and the page it starts from, what
+ * the user asked, its steps with their expected results, the step on offer, and what the model is told of its last
+ * answer — declined, or an expected result that did not hold. It is a new test, or a saved one loaded as it is.
+ * {@link GuideSession}'s lock guards it.
  */
 final class Guide {
 
     /** How many expected results that do not hold are tried for a step before it is kept without one. */
     static final int MAX_EXPECTED_TRIES = 3;
 
+    private String testName = "";
+    private String siteId = "";
+    /** What the test was asked, every message of the chat that added to it: the test's own record. */
     private String request = "";
-    /** The page the guide started from: the test and the replay go there once logged in. */
-    private URI startUrl;
+    /** What the model works toward now: the message being worked on alone, its steps added after those there are. */
+    private String goal = "";
+    private URI url;
+    private URI origin;
+    private List<GuideStep> loginSteps = List.of();
+    private boolean loggedInByHand;
+    /** The navigate to the page the test starts from, once logged in, when it is not the site's address; null otherwise. */
+    private GuideStep start;
     private final List<PlanStep> steps = new ArrayList<>();
     private GuideStep proposal;
     private String finished;
     private String feedback = "";
-    /** Whether the login was missing and done when this guide started: the chat says it added it. */
+    /** Whether the login was missing and done when this test started: the chat says it added it. */
     private boolean loginAdded;
     /** Whether the last step, an action, waits for its expected result: what the model is asked next. */
     private boolean expecting;
     /** How many expected results proposed for the last step did not hold on the page. */
     private int expectedTries;
+    /** The page's accessibility tree, scrubbed, before the last action was done: what it changed is told to the model. */
+    private String pageBefore;
 
-    /** A new guide for that request, from that page; an empty request and no page, none. */
-    void reset(String asked, URI from) {
+    /** A new test of that name for that request, on the site as it was opened: its login, the page it starts from. */
+    void begin(String name, String site, String asked, URI address, URI siteOrigin, List<GuideStep> login, boolean byHand, GuideStep from) {
+        clear();
+        testName = name;
+        siteId = site;
         request = asked;
-        startUrl = from;
+        goal = asked;
+        url = address;
+        origin = siteOrigin;
+        loginSteps = List.copyOf(login);
+        loggedInByHand = byHand;
+        start = from;
+    }
+
+    /** A saved test, as its plan says. */
+    void load(String site, TestPlan plan) {
+        clear();
+        testName = plan.className();
+        siteId = site;
+        request = plan.request();
+        url = plan.url();
+        origin = plan.origin();
+        loginSteps = plan.loginSteps();
+        loggedInByHand = plan.loggedInByHand();
+        start = plan.start();
+        steps.addAll(plan.steps());
+    }
+
+    /** No test. */
+    void clear() {
+        testName = "";
+        siteId = "";
+        request = "";
+        goal = "";
+        url = null;
+        origin = null;
+        loginSteps = List.of();
+        loggedInByHand = false;
+        start = null;
         steps.clear();
         proposal = null;
         finished = null;
@@ -62,9 +110,57 @@ final class Guide {
         loginAdded = false;
         expecting = false;
         expectedTries = 0;
+        pageBefore = null;
+    }
+
+    /**
+     * What the user asks next: steps to add after those there are. The model works on that message alone — what the
+     * test was asked before is done, or was changed since —; the test's record keeps it after the rest.
+     */
+    void askMore(String more) {
+        request = request.isBlank() ? more : request + "\nThen: " + more;
+        goal = more;
+        finished = null;
+        proposal = null;
+        feedback = "";
+    }
+
+    /** Whether the test is new and nothing was asked of it yet: the site is opened, and the test begun, on the first request. */
+    boolean isFresh() { return hasTest() && request.isEmpty() && steps.isEmpty(); }
+
+    /** The steps from {@code index} on taken out, to be put back by {@link #append}: a step being changed, and those after it. */
+    List<PlanStep> cut(int index) {
+        List<PlanStep> taken = new ArrayList<>(steps.subList(index, steps.size()));
+        steps.subList(index, steps.size()).clear();
+        proposal = null;
+        expecting = false;
+        finished = null;
+        return taken;
+    }
+
+    /** Steps put back at the end. */
+    void append(List<PlanStep> more) {
+        steps.addAll(more);
+    }
+
+    /** What the model is asked for now — what replaces a step —, the test's own record left as it is. */
+    void ask(String now) {
+        goal = now;
+        finished = null;
+        feedback = "";
+    }
+
+    /** The test as it stands, its plan: what is saved, shown, played and run. */
+    TestPlan plan() {
+        return new TestPlan(testName, request, url, origin, loginSteps, loggedInByHand, start, steps);
     }
 
     void loginAdded() { loginAdded = true; }
+
+    /** The page as it was before the action about to be done. */
+    void pageBefore(String tree) { pageBefore = tree; }
+
+    String pageBefore() { return pageBefore; }
 
     boolean isLoginAdded() { return loginAdded; }
 
@@ -77,11 +173,11 @@ final class Guide {
     /** The model says the request is fulfilled. */
     void finish(String summary) {
         proposal = null;
-        finished = summary.isBlank() ? "The guide is complete." : summary;
+        finished = summary.isBlank() ? "The test does what was asked." : summary;
         feedback = "";
     }
 
-    /** The step on offer, done: it joins the guide. */
+    /** The step on offer, done: it joins the test. */
     void accept() {
         steps.add(PlanStep.of(proposal));
         // an action is followed by its expected result; a check stands on its own
@@ -130,9 +226,17 @@ final class Guide {
 
     void dropProposal() { proposal = null; }
 
+    boolean hasTest() { return !testName.isEmpty(); }
+
+    String testName() { return testName; }
+
+    String siteId() { return siteId; }
+
     String request() { return request; }
 
-    URI startUrl() { return startUrl; }
+    String goal() { return goal; }
+
+    URI url() { return url; }
 
     List<PlanStep> steps() { return List.copyOf(steps); }
 

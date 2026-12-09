@@ -65,7 +65,7 @@ import { SiteSelectionService } from '../site-selection.service';
                 </td>
               </tr>
             } @empty {
-              <tr><td colspan="5" class="muted">No test yet: create one by chatting, in <a routerLink="/chat">Chat</a>.</td></tr>
+              <tr><td colspan="5" class="muted">No test yet: build one in <a routerLink="/build">Build</a>.</td></tr>
             }
           </tbody>
         </table>

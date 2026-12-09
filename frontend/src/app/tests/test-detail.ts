@@ -54,6 +54,7 @@ interface PlanRow {
           <p class="muted">Its file was edited by hand since it was saved: its plan no longer says what it does. Edit the file, or build the test again in the chat.</p>
         } @else {
           <ol class="plan-steps">
+            <li class="login"><span class="number">1</span> Open the site <span class="muted">{{ plan()!.url }}</span></li>
             @if (plan()?.hasLogin) {
               <li class="login"><span class="number">{{ plan()!.loginStep }}</span> {{ plan()!.loginByHand ? 'Log in by hand' : 'Log in' }} <span class="muted">with the site's login</span></li>
             }
@@ -72,7 +73,7 @@ interface PlanRow {
                 </div>
                 <button type="button" class="link" (click)="move(i, -1)" [disabled]="i === 0" title="Up">↑</button>
                 <button type="button" class="link" (click)="move(i, 1)" [disabled]="last" title="Down">↓</button>
-                <button type="button" class="link" (click)="removeStep(i)" [disabled]="rows().length === 1" title="Delete the step">✕</button>
+                <button type="button" class="link" (click)="removeStep(i)" title="Delete the step">✕</button>
               </li>
             }
           </ol>
