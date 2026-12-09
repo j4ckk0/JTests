@@ -33,7 +33,7 @@ import java.util.Optional;
 import org.jtools.jtests.core.port.TestExecutor.TestOutcome;
 import org.jtools.jtests.core.port.TestExecutor.TestResult;
 import org.jtools.jtests.core.plan.TestPlan;
-import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
@@ -98,10 +98,10 @@ class WorkspaceTest {
     @Test
     void keepsATestsPlanAndReadsItBackChecked(@TempDir Path folder) throws Exception {
         Workspace workspace = new Workspace(folder);
-        GuideStep fill = new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#user"), GuideStep.USERNAME, "Type your username.");
-        GuideStep add = new GuideStep(StepAction.CLICK, Target.role("button", "Add to cart"), null, "Add the backpack");
-        GuideStep badge = new GuideStep(StepAction.EXPECT_TEXT, Target.of(Target.Kind.CSS, ".cart-badge"), "1", "The cart shows 1");
-        GuideStep start = new GuideStep(StepAction.NAVIGATE, null, "https://www.shop.example/inventory", "Go where the guide started.");
+        BrowserStep fill = new BrowserStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#user"), BrowserStep.USERNAME, "Type your username.");
+        BrowserStep add = new BrowserStep(StepAction.CLICK, Target.role("button", "Add to cart"), null, "Add the backpack");
+        BrowserStep badge = new BrowserStep(StepAction.EXPECT_TEXT, Target.of(Target.Kind.CSS, ".cart-badge"), "1", "The cart shows 1");
+        BrowserStep start = new BrowserStep(StepAction.NAVIGATE, null, "https://www.shop.example/inventory", "Go where the guide started.");
         TestPlan plan = new TestPlan("AddTheBackpack", "Add the backpack", URI.create("https://shop.example/"),
                 URI.create("https://www.shop.example"), List.of(fill), false, start, List.of(new PlanStep(add, badge)));
         workspace.writeTestRecord("shop", "AddTheBackpack", new TestRecord("Add the backpack", "2026-12-07T10:00:00Z", 1, plan, "abc"));

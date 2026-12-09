@@ -29,7 +29,7 @@ import java.time.Clock;
 import java.util.List;
 
 import org.jtools.jtests.core.Credentials;
-import org.jtools.jtests.core.port.GuidedBrowser;
+import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.sitemap.SiteMap;
 import org.jtools.jtests.core.sitemap.SiteMapMarkdown;
 import org.jtools.jtests.core.sitemap.SiteMapper;
@@ -41,7 +41,7 @@ class SiteMapInBrowserTest {
     @Test
     void mapsTheShopWithoutChangingAnythingOnIt() throws Exception {
         try (FixtureApplication shop = new FixtureApplication();
-             GuidedBrowser browser = PlaywrightBrowser.launcher(PlaywrightInstallation.find(), true).launch(false)) {
+             Browser browser = PlaywrightBrowser.launcher(PlaywrightInstallation.find(), true).launch(false)) {
             SiteMapper.Outcome outcome = SiteMapper.map(browser, shop.url("/home"), new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD),
                     Clock.systemUTC(), new SiteMapper.Progress() {
                         @Override

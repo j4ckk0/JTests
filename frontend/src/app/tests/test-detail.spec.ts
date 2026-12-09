@@ -7,8 +7,8 @@ import { answerSharedState } from '../testing';
 import { TestDetail } from './test-detail';
 
 const TEST: SavedTest = {
-  name: 'Orders', request: 'Open the orders', created: '2026-12-07T10:00:00Z', checks: 1, byHand: false,
-  lastStatus: '', lastRunAt: '', hasPlan: true, editedByHand: false,
+  name: 'Orders', request: 'Open the orders', created: '2026-12-07T10:00:00Z', checks: 1, writtenByHand: false,
+  lastStatus: '', lastRunAt: '', hasPlan: true, editedByHand: false, demoable: true,
 };
 const PLAN: TestPlan = {
   hasLogin: true,

@@ -22,6 +22,7 @@ package org.jtools.jtests.runner;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -36,7 +37,7 @@ import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.TestExecutor.TestOutcome;
 import org.jtools.jtests.core.port.TestExecutor.TestResult;
-import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
@@ -56,13 +57,13 @@ class WorkbenchTest {
     private static TestPlan orderTea(String className, FixtureApplication application, String expected) {
         // step 1 opens the site, 2 is the login, then 3 to 5; the save's expected result is the test's check
         return new TestPlan(className, "Order tea", application.url("/home"), null, List.of(
-                new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#username"), GuideStep.USERNAME, "Type your username."),
-                new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#password"), GuideStep.PASSWORD, "Type your password."),
-                new GuideStep(StepAction.CLICK, Target.of(Target.Kind.CSS, "form button"), null, "Send the login form.")), false, null, List.of(
-                PlanStep.of(new GuideStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders")),
-                PlanStep.of(new GuideStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Product"), "Tea", "Name the product")),
-                new PlanStep(new GuideStep(StepAction.CLICK, Target.role("button", "Save"), null, "Save it"),
-                        new GuideStep(StepAction.EXPECT_TEXT, Target.of(Target.Kind.CSS, "[role=status]"), expected, "It is saved"))));
+                new BrowserStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#username"), BrowserStep.USERNAME, "Type your username."),
+                new BrowserStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#password"), BrowserStep.PASSWORD, "Type your password."),
+                new BrowserStep(StepAction.CLICK, Target.of(Target.Kind.CSS, "form button"), null, "Send the login form.")), false, null, List.of(
+                PlanStep.of(new BrowserStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders")),
+                PlanStep.of(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Product"), "Tea", "Name the product")),
+                new PlanStep(new BrowserStep(StepAction.CLICK, Target.role("button", "Save"), null, "Save it"),
+                        new BrowserStep(StepAction.EXPECT_TEXT, Target.of(Target.Kind.CSS, "[role=status]"), expected, "It is saved"))));
     }
 
     private static RunRecord awaitEnd(Workbench workbench, String siteId, TestRun run) throws InterruptedException {
@@ -84,11 +85,11 @@ class WorkbenchTest {
             Site site = workbench.sites().save("", "The Fixture Shop", application.url("/home").toString());
             assertEquals("the-fixture-shop", site.id());
 
-            SavedTest saved = workbench.library().saveTest(site.id(), orderTea("OrderTea", application, "Order saved: Tea"));
+            SavedTest saved = workbench.library().save(site.id(), orderTea("OrderTea", application, "Order saved: Tea"));
             assertEquals(1, saved.checks());
-            workbench.library().saveTest(site.id(), orderTea("OrderCoffee", application, "Order saved: Coffee"));
-            assertThrows(JTestsException.class, () -> workbench.library().saveTest(site.id(), orderTea("OrderTea", application, "x")), "a name taken");
-            assertThrows(JTestsException.class, () -> workbench.library().saveTest(site.id(), orderTea("../Evil", application, "x")), "not a class name");
+            workbench.library().save(site.id(), orderTea("OrderCoffee", application, "Order saved: Coffee"));
+            assertNotNull(workbench.library().nameRefusal(site.id(), "OrderTea"), "a name taken");
+            assertThrows(JTestsException.class, () -> workbench.library().save(site.id(), orderTea("../Evil", application, "x")), "not a class name");
 
             // a wrong password: step 2, the login, fails, even on a page that draws its form after it loads
             workbench.sites().setLogin(site.id(), FixtureApplication.USERNAME, "wrong");
@@ -154,7 +155,7 @@ class WorkbenchTest {
                 }
             });
             Site site = workbench.sites().save("", "Shop", application.url("/home").toString());
-            workbench.library().saveTest(site.id(), orderTea("OrderTea", application, "Order saved: Tea"));
+            workbench.library().save(site.id(), orderTea("OrderTea", application, "Order saved: Tea"));
             workbench.sites().setLogin(site.id(), FixtureApplication.USERNAME, FixtureApplication.PASSWORD);
             TestRun run = workbench.runs().start(site.id(), List.of("OrderTea"), null, false);
             // stopped while its test runs, once its browser is being driven: a fixed wait would race a fast run

@@ -27,7 +27,7 @@ import com.microsoft.playwright.Frame;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.PlaywrightException;
 
-import org.jtools.jtests.core.port.GuidedBrowser.PageDom;
+import org.jtools.jtests.core.port.Browser.PageDom;
 
 /**
  * Reads a page's DOM through Playwright's connection to the browser — the same the browser's developer tools use —

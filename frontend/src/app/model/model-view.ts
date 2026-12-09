@@ -3,7 +3,7 @@ import { ApiService, Provider } from '../api.service';
 import { ViewCall, valueOf } from '../shared/view-call';
 import { ModelStateService } from '../model-state.service';
 
-/** The language model the chat asks: none, the integrated one (a "with model" distribution), Ollama, a server, or Claude — whose use sends the pages to Anthropic. */
+/** The language model Build asks: none, the integrated one (a "with model" distribution), Ollama, a server, or Claude — whose use sends the pages to Anthropic. */
 @Component({
   selector: 'app-model-view',
   template: `

@@ -23,16 +23,19 @@ package org.jtools.jtests.core.workbench;
 import java.util.Map;
 import java.util.function.Supplier;
 
+import org.jtools.jtests.core.OwnAddress;
 import org.jtools.jtests.core.port.TestExecutor;
 
 /**
  * The user's work on their sites, in one {@link Workspace}: the {@link Sites} and their logins, the {@link TestLibrary}
  * of tests and suites, and the {@link RunScheduler} that runs them. They share one lock, so that a site, a test or a
- * suite is never changed under a check another makes. How tests compile and run is the {@link TestExecutor}'s.
+ * suite is never changed under a check another makes, and one {@link OwnAddress}, so that no site is saved nor run
+ * that is JTests itself. How tests compile and run is the {@link TestExecutor}'s.
  */
 public final class Workbench {
 
     private final Workspace workspace;
+    private final OwnAddress ownAddress = new OwnAddress();
     private final Sites sites;
     private final TestLibrary library;
     private final RunScheduler runs;
@@ -41,12 +44,15 @@ public final class Workbench {
     public Workbench(Workspace workspace, TestExecutor executor, Supplier<Map<String, String>> browserEnvironment) {
         Object lock = new Object();
         this.workspace = workspace;
-        this.sites = new Sites(workspace, lock);
+        this.sites = new Sites(workspace, ownAddress, lock);
         this.library = new TestLibrary(workspace, executor, sites, lock);
-        this.runs = new RunScheduler(workspace, executor, sites, library, browserEnvironment, lock);
+        this.runs = new RunScheduler(workspace, executor, sites, library, browserEnvironment, ownAddress, lock);
     }
 
     public Workspace workspace() { return workspace; }
+
+    /** This program's own address: what no site may be, nor Build, a demo or a site's map act on. */
+    public OwnAddress ownAddress() { return ownAddress; }
 
     public Sites sites() { return sites; }
 

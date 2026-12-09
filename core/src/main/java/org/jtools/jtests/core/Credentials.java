@@ -22,7 +22,7 @@ package org.jtools.jtests.core;
 
 import java.util.Objects;
 
-import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.BrowserStep;
 
 /**
  * The login the user gave for the application under guide: held in memory for the session only — never written to
@@ -52,7 +52,7 @@ public final class Credentials {
 
     /** A step's value with its placeholders replaced by the credentials: what the browser types. */
     public String fillIn(String value) {
-        return value == null ? null : value.replace(GuideStep.USERNAME, username).replace(GuideStep.PASSWORD, password);
+        return value == null ? null : value.replace(BrowserStep.USERNAME, username).replace(BrowserStep.PASSWORD, password);
     }
 
     /**
@@ -62,8 +62,8 @@ public final class Credentials {
     public String scrub(String text) {
         if (text == null) return null;
         String scrubbed = text;
-        if (password.length() >= SCRUBBED_FROM_LENGTH) scrubbed = scrubbed.replace(password, GuideStep.PASSWORD);
-        if (username.length() >= SCRUBBED_FROM_LENGTH) scrubbed = scrubbed.replace(username, GuideStep.USERNAME);
+        if (password.length() >= SCRUBBED_FROM_LENGTH) scrubbed = scrubbed.replace(password, BrowserStep.PASSWORD);
+        if (username.length() >= SCRUBBED_FROM_LENGTH) scrubbed = scrubbed.replace(username, BrowserStep.USERNAME);
         return scrubbed;
     }
 

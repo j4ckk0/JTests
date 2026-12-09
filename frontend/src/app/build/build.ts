@@ -1,0 +1,325 @@
+import { Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Observable, Subject, debounceTime, switchMap } from 'rxjs';
+import { ApiService, BuildState, Run, SavedTest } from '../api.service';
+import { ModelStateService } from '../model-state.service';
+import { SiteMapStatus } from '../shared/site-map-status';
+import { ViewCall, valueOf } from '../shared/view-call';
+import { SiteSelectionService } from '../site-selection.service';
+import { BuildDraftService } from './build-draft.service';
+
+/**
+ * Build, on one screen: the web site, its login and its map; the test — chosen, or a new one named —; the
+ * conversation, where the user says what the test should do or how to change its steps, and JTests says what it does
+ * as it does it; the test's list of actions, which JTests builds alone, with Demo (in a browser window) and Test beside
+ * it. Every button is one call to the server, which decides.
+ */
+@Component({
+  selector: 'app-build',
+  imports: [RouterLink, SiteMapStatus],
+  templateUrl: './build.html',
+  styleUrl: './build.css',
+})
+export class Build {
+  protected readonly selection = inject(SiteSelectionService);
+  protected readonly modelState = inject(ModelStateService);
+  private readonly api = inject(ApiService);
+  protected readonly call = new ViewCall();
+  protected readonly value = valueOf;
+  private readonly draft = inject(BuildDraftService);
+  protected readonly chosen = this.draft.chosen;
+  protected readonly newName = this.draft.newName;
+  protected readonly message = this.draft.message;
+  protected readonly playPause = this.draft.playPause;
+
+  protected readonly state = signal<BuildState | undefined>(undefined);
+  /** The site's tests, to choose from. */
+  protected readonly tests = signal<SavedTest[]>([]);
+  /** Why the new test's name cannot be used, as the server says; null when it can. */
+  protected readonly nameRefusal = signal<string | null>(null);
+  /** The test's last run, when it ran the test as it is now: what the list marks on each action. */
+  protected readonly run = signal<Run | null>(null);
+  private readonly names = new Subject<string>();
+  private readonly conversation = viewChild<ElementRef<HTMLElement>>('conversation');
+
+  private readonly loaded = computed(() => !!this.state());
+  /** The test chosen in the list, as the site lists it. */
+  protected readonly chosenTest = computed(() => this.tests().find((test) => test.name === this.chosen()));
+  /** A test JTests did not write as it is now: it has no list of actions, and only Test runs it. */
+  protected readonly withoutPlan = computed(() => {
+    const test = this.chosenTest();
+    return !!test && !test.demoable;
+  });
+  /** The test the server works on, when it is the one chosen. */
+  protected readonly working = computed(() => {
+    const state = this.state();
+    return !!state && !!state.testName && state.testName === this.chosen() && state.site === this.selection.selectedId();
+  });
+  /** The new test the server works on, not saved yet: listed with the site's tests all the same. */
+  protected readonly unsaved = computed(() => {
+    const state = this.state();
+    if (!state?.testName || state.site !== this.selection.selectedId()) return '';
+    return this.tests().some((test) => test.name === state.testName) ? '' : state.testName;
+  });
+  protected readonly busy = computed(() => !!this.state()?.working);
+  protected readonly demo = computed(() => this.state()?.demo ?? null);
+  /** Each step's result in the test's last run, by step number. */
+  protected readonly marks = computed(() => {
+    const marks = new Map<number, string>();
+    for (const result of this.run()?.results ?? []) if (result.step) marks.set(result.step, result.status);
+    return marks;
+  });
+  /** Why each step failed in the test's last run, by step number. */
+  protected readonly failures = computed(() => {
+    const failures = new Map<number, string>();
+    for (const result of this.run()?.results ?? []) if (result.step && result.message) failures.set(result.step, Build.briefly(result.message));
+    return failures;
+  });
+  protected readonly running = computed(() => this.run()?.status === 'running');
+  /** The number of the action selected in the list; null for none. */
+  protected readonly selected = signal<number | null>(null);
+  /** The step whose Delete was clicked, asking in the page whether to delete it: a browser's dialog can be blocked. */
+  protected readonly deleting = signal<number | null>(null);
+  /** Whether an action can be selected: at any time, but while a demo is on or a test runs. */
+  protected readonly selectable = computed(() => !this.running() && !(this.demo() && !this.demo()!.over));
+  private readonly composer = viewChild<ElementRef<HTMLTextAreaElement>>('composer');
+
+  constructor() {
+    this.call.send('Loading…', this.api.buildState(), (state) => this.show(state));
+    // the site's tests, listed for the site chosen in the work bar, once Build's state is known
+    effect(() => {
+      const site = this.selection.selectedId();
+      if (site && this.loaded()) untracked(() => this.loadTests(site));
+    });
+    // a login just given sets JTests to work again on the message that waited for it: the state is read again
+    let hadLogin: boolean | undefined;
+    effect(() => {
+      const loginSet = this.selection.site()?.loginSet;
+      if (hadLogin === false && loginSet) untracked(() => this.api.buildState().subscribe((state) => this.show(state)));
+      hadLogin = loginSet;
+    });
+    // a refused call may have changed the state all the same: it is read again
+    effect(() => {
+      if (this.call.error()) untracked(() => this.api.buildState().subscribe((state) => this.show(state)));
+    });
+    // while JTests builds the test, or plays its demo, the state is read again: the conversation and the list grow
+    effect((onCleanup) => {
+      const state = this.state();
+      if (!state?.working && !state?.demo?.playing) return;
+      const timer = setTimeout(() => this.api.buildState().subscribe((now) => this.show(now)), 700);
+      onCleanup(() => clearTimeout(timer));
+    });
+    // the conversation shows its last line
+    effect(() => {
+      const lines = this.state()?.chat.length;
+      const list = this.conversation()?.nativeElement;
+      if (list && lines) setTimeout(() => (list.scrollTop = list.scrollHeight));
+    });
+    // the marks of the last run, read again whenever the test changes: an older run's step 4 may be another step
+    effect(() => {
+      const state = this.state();
+      const key = `${state?.testName}|${state?.testSource}`;
+      if (state && this.working()) untracked(() => this.loadRun(key));
+    });
+    // a run under way is followed until it ends
+    effect((onCleanup) => {
+      const run = this.run();
+      if (run?.status !== 'running') return;
+      const timer = setTimeout(() => this.api.run(run.site, run.id).subscribe((now) => this.run.set(now)), 1000);
+      onCleanup(() => clearTimeout(timer));
+    });
+    // the new test's name, checked by the server as it is typed
+    this.names
+      .pipe(debounceTime(250), switchMap((name) => this.api.nameRefusal(this.selection.selectedId(), name)))
+      .subscribe((answer) => this.nameRefusal.set(answer.refusal));
+  }
+
+  /** A failure's first words, and what the browser was waiting for: the whole of it is in the run's report. */
+  private static briefly(message: string): string {
+    const what = /message='([^'\n]*)/.exec(message)?.[1] ?? message.split('\n')[0];
+    const waiting = /waiting for ([^\n]*)/.exec(message)?.[1];
+    return waiting ? `${what.trim()} — waiting for ${waiting.trim()}` : what.trim();
+  }
+
+  private loadTests(site: string): void {
+    this.api.tests(site).subscribe({
+      next: (tests) => {
+        this.tests.set(tests);
+        const state = this.state()!;
+        // the server's test is this site's: it is the one chosen
+        if (state.testName && state.site === site) {
+          this.chosen.set(state.testName);
+          return;
+        }
+        // a test written by hand chosen on this site: only Test runs it, the server has no test
+        const chosen = tests.find((test) => test.name === this.chosen());
+        if (chosen && !chosen.demoable && !state.testName) return;
+        // another site: the test Build worked on there, when there is one
+        this.chatCall('…', this.api.switchSite(site), (now) => {
+          this.chosen.set(now.testName);
+          this.run.set(null);
+          this.selected.set(null);
+        });
+      },
+      error: (error) => this.call.fail(error),
+    });
+  }
+
+  private lastRunKey = '';
+
+  private loadRun(key: string): void {
+    if (key === this.lastRunKey && this.run()) return;
+    this.lastRunKey = key;
+    this.api.lastRun().subscribe({ next: (answer) => this.run.set(answer.run), error: () => this.run.set(null) });
+  }
+
+  /** Works on the test chosen in the list; one written by hand has no list of actions, and only Test runs it. */
+  protected choose(name: string): void {
+    this.chosen.set(name);
+    this.selected.set(null);
+    this.run.set(null);
+    const test = this.tests().find((one) => one.name === name);
+    this.chatCall('…', this.api.chooseTest(this.selection.selectedId(), test?.demoable ? name : ''));
+  }
+
+  protected typeName(name: string): void {
+    this.newName.set(name);
+    if (name.trim()) this.names.next(name.trim());
+    else this.nameRefusal.set(null);
+  }
+
+  protected create(): void {
+    const site = this.selection.selectedId();
+    this.chatCall('Creating the test…', this.api.createTest(site, this.newName().trim()), (state) => {
+      this.newName.set('');
+      this.nameRefusal.set(null);
+      this.chosen.set(state.testName);
+      this.run.set(null);
+    });
+  }
+
+  /** The site chosen, opened in a new tab of this browser. */
+  protected openSite(): void {
+    const url = this.selection.site()?.url;
+    if (url) window.open(url, '_blank', 'noopener');
+  }
+
+  /** Opens the work bar's form for the site's login, at the top of the page. */
+  protected giveLogin(): void {
+    this.selection.loginOpen.set(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /** Selects that action, or no action when it was selected. */
+  protected select(number: number): void {
+    if (!this.selectable()) return;
+    this.deleting.set(null);
+    this.selected.set(this.selected() === number ? null : number);
+  }
+
+  /** A step button's change of the selected action: the server does it, and says so in the chat as if it had been typed there. */
+  private stepCall(request: Observable<BuildState>): void {
+    this.chatCall('…', request, (state) => {
+      if (!state.working) this.loadTests(this.selection.selectedId());
+    });
+  }
+
+  protected renameSelected(number: number, caption: string): void {
+    const now = prompt(`Step ${number}: what it does, for the person`, caption);
+    if (now === null || !now.trim() || now.trim() === caption) return;
+    this.stepCall(this.api.renameStep(number, now.trim()));
+  }
+
+  protected moveSelected(number: number, up: boolean): void {
+    this.selected.set(up ? number - 1 : number + 1);
+    this.stepCall(up ? this.api.moveStep(number, number - 1, true) : this.api.moveStep(number, number + 1, false));
+  }
+
+  protected removeSelected(number: number): void {
+    this.deleting.set(null);
+    this.selected.set(null);
+    this.stepCall(this.api.removeStep(number));
+  }
+
+  /** The test's login done by hand from now on: the test pauses there for a person to log in. */
+  protected loginByHand(): void {
+    if (!confirm('Log in by hand from now on? The test will pause at the login, in a browser window, for a person to log in.')) return;
+    this.stepCall(this.api.loginByHand());
+  }
+
+  /** The chat made ready to say what the selected action should do instead. */
+  protected changeSelected(number: number): void {
+    this.message.set(`change step ${number}: `);
+    setTimeout(() => this.composer()?.nativeElement.focus());
+  }
+
+  /** Deletes the test chosen, once the user agrees: its steps and its Java file. */
+  protected deleteTest(): void {
+    const name = this.chosen();
+    if (!name || !confirm(`Delete the test ${name}? Its steps and its Java file go too.`)) return;
+    const site = this.selection.selectedId();
+    this.call.send('Deleting the test…', this.api.deleteTest(site, name), () => {
+      this.chosen.set('');
+      this.run.set(null);
+      this.api.buildState().subscribe((state) => this.show(state));
+      this.loadTests(site);
+    });
+  }
+
+  /** The message sent: what the test should do, or a change of its steps. */
+  protected send(): void {
+    const message = this.message().trim();
+    if (!message) return;
+    this.chatCall('…', this.api.say(message), (state) => {
+      this.message.set('');
+      if (!state.working) this.loadTests(this.selection.selectedId());
+    });
+  }
+
+  protected stopWork(): void {
+    this.chatCall('…', this.api.stopWork());
+  }
+
+  protected confirmLoggedIn(): void {
+    this.chatCall('…', this.api.confirmLoggedIn());
+  }
+
+  // Demo, in a browser window
+
+  protected startDemo(): void {
+    this.chatCall('Opening the site in a browser window…', this.api.startDemo(this.playPause()));
+  }
+
+  protected demoNext(): void {
+    this.chatCall('…', this.api.demoNext());
+  }
+
+  protected playAll(): void {
+    this.chatCall('…', this.api.playDemo(this.playPause()));
+  }
+
+  protected pauseDemo(): void {
+    this.chatCall('…', this.api.pauseDemo());
+  }
+
+  protected stopDemo(): void {
+    this.chatCall('…', this.api.stopDemo());
+  }
+
+  // Test
+
+  protected runTest(): void {
+    this.call.send('Starting the run…', this.api.startRun(this.selection.selectedId(), [this.chosen()], '', false), (run) => this.run.set(run));
+  }
+
+  private chatCall(doing: string, request: Observable<BuildState>, then?: (state: BuildState) => void): void {
+    this.call.send(doing, request, (state) => {
+      this.show(state);
+      then?.(state);
+    });
+  }
+
+  protected show(state: BuildState): void {
+    this.state.set(state);
+  }
+}

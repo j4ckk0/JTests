@@ -31,9 +31,12 @@ public enum StepAction {
     CLICK(true, false),
     FILL(true, true),
     SELECT(true, true),
-    /** Ticks a checkbox or a radio button: Playwright's check(), "tick" for the model, which reads "check" as "verify". */
-    CHECK(true, false),
-    UNCHECK(true, false),
+    /**
+     * Ticks a checkbox or a radio button: Playwright's check(). Named "tick", here as for the model, because a check,
+     * in JTests, verifies the page ({@link #isCheck()}).
+     */
+    TICK(true, false),
+    UNTICK(true, false),
     PRESS(true, true),
     HOVER(true, false),
     /** Opens a URL of the application's own origin: the value is that URL. */
@@ -63,13 +66,12 @@ public enum StepAction {
     /** Whether the step checks the page rather than acts on it. */
     public boolean isCheck() { return this == EXPECT_VISIBLE || this == EXPECT_TEXT; }
 
-    /** The name in the JSON a model answers and the page shows: {@code click}, {@code fill}, {@code expect_text}… */
+    /**
+     * The name in the JSON a model answers, the plans keep and the page shows: {@code click}, {@code tick},
+     * {@code expect_text}… — the constant's name in lower case, so a constant renamed changes what is on disk.
+     */
     public String jsonName() {
-        return switch (this) {
-            case CHECK -> "tick";
-            case UNCHECK -> "untick";
-            default -> name().toLowerCase(Locale.ROOT);
-        };
+        return name().toLowerCase(Locale.ROOT);
     }
 
     /** The action a JSON name names, or empty. */

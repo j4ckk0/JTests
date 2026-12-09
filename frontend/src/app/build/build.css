@@ -1,0 +1,317 @@
+/* Three boxes as tall as the window: the test and the chat on the left, the actions on the right. */
+.build {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem;
+  height: calc(100vh - 12rem);
+  min-height: 30rem;
+}
+
+@media (max-width: 1000px) {
+  .build {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+}
+
+.left {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-height: 0;
+}
+
+.panel h2 {
+  margin: 0 0 0.6rem;
+  font-size: 1.05rem;
+}
+
+.test-box .row,
+.site-box .row {
+  gap: 0.5rem;
+  align-items: center;
+}
+
+/* The site's list and its Open button on one line, the list taking what is left. */
+.site-box .row {
+  flex-wrap: nowrap;
+}
+
+.site-box select {
+  min-width: 0;
+}
+
+.new-test {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+
+.new-test input {
+  flex: 1;
+}
+
+input.invalid {
+  border-color: var(--error);
+  outline-color: var(--error);
+}
+
+.field-error {
+  margin: 0.35rem 0 0;
+  color: var(--error);
+  font-size: 0.85rem;
+}
+
+.small {
+  margin: 0.35rem 0 0;
+  font-size: 0.85rem;
+}
+
+.chat-box,
+.actions-box {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.chat-box {
+  flex: 1;
+}
+
+.conversation {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  flex: 1;
+  min-height: 8rem;
+  overflow-y: auto;
+}
+
+.line {
+  padding: 0.4rem 0.7rem;
+  border-radius: 8px;
+  max-width: 92%;
+  white-space: pre-wrap;
+}
+
+.line.user {
+  align-self: flex-end;
+  background: var(--accent);
+  color: #fff;
+}
+
+.line.queued {
+  align-self: flex-end;
+  border: 1px dashed var(--accent);
+  color: var(--accent);
+}
+
+.line.info {
+  color: var(--muted);
+}
+
+.line.done {
+  background: var(--ok-fill);
+  color: var(--ok-text);
+}
+
+.line.problem,
+.line.login-needed {
+  background: var(--error-fill);
+  color: var(--error-text);
+}
+
+.line.working {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.spinner {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  vertical-align: -0.1rem;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.by-hand {
+  margin-top: 0.5rem;
+}
+
+.composer {
+  display: flex;
+  gap: 0.5rem;
+  align-items: stretch;
+  margin-top: 0.6rem;
+}
+
+.composer textarea {
+  flex: 1;
+  resize: vertical;
+}
+
+.actions-head {
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.actions-head h2 {
+  margin: 0;
+}
+
+.demo-bar,
+.test-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.actions {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.action {
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.action.current {
+  border: 2px solid #e8590c;
+}
+
+.action.done .caption {
+  color: var(--muted);
+}
+
+.line-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.caption {
+  flex: 1;
+}
+
+.number {
+  min-width: 1.4rem;
+  font-weight: 600;
+}
+
+code {
+  display: block;
+  margin-top: 0.15rem;
+  margin-left: 1.9rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.expected,
+.why {
+  margin-top: 0.2rem;
+  margin-left: 1.9rem;
+  font-size: 0.86rem;
+}
+
+.expected {
+  color: var(--ok-text);
+}
+
+.expected code {
+  margin-left: 0;
+}
+
+.empty {
+  margin: auto;
+  text-align: center;
+}
+
+.hint {
+  max-width: 30rem;
+}
+
+.warning {
+  display: block;
+  margin-top: 0.2rem;
+  color: #b45309;
+  font-weight: 600;
+}
+
+.action.selectable {
+  cursor: pointer;
+}
+
+.action.selectable:hover {
+  background: var(--hover);
+}
+
+.action.selected {
+  border-color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.step-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.45rem 0 0 1.9rem;
+  cursor: default;
+}
+
+.step-tools button {
+  padding: 0.2rem 0.6rem;
+}
+
+.step-tools .confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+
+.step-details {
+  margin: 0.4rem 0 0 1.9rem;
+  cursor: default;
+}
+
+.step-details p {
+  margin: 0 0 0.25rem;
+}
+
+.step-details code,
+.step-details .step-tools {
+  margin-left: 0;
+}
+
+.composer-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}

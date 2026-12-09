@@ -36,11 +36,11 @@ import java.util.List;
 import java.util.Map;
 
 import org.jtools.jtests.core.Credentials;
-import org.jtools.jtests.core.port.GuidedBrowser;
+import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.LanguageModel.ModelException;
 import org.jtools.jtests.core.port.ModelRequest;
-import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.Target;
 import org.jtools.jtests.core.workbench.Site;
 import org.jtools.jtests.core.workbench.Workspace;
@@ -59,7 +59,7 @@ class SiteMapTest {
      * offers a way out, a reset, an action, another site, a file, a page that is not there and two links that show the
      * user's name. It records what it visits and clicks.
      */
-    static final class FakeShop implements GuidedBrowser {
+    static final class FakeShop implements Browser {
         final List<String> visited = new ArrayList<>();
         final List<String> clicked = new ArrayList<>();
         String path = "/";
@@ -113,13 +113,13 @@ class SiteMapTest {
         public int count(Target target) { return 1; }
 
         @Override
-        public void highlight(GuideStep step, int number) {}
+        public void highlight(BrowserStep step, int number) {}
 
         @Override
         public void clearHighlight() {}
 
         @Override
-        public void perform(GuideStep step) {}
+        public void perform(BrowserStep step) {}
 
         @Override
         public void close() {}
@@ -212,10 +212,38 @@ class SiteMapTest {
         SiteMapper.Outcome outcome = SiteMapper.map(new FakeShop(), URI.create("https://shop.example/"), Credentials.none(), CLOCK, quiet());
         assertEquals(List.of("/"), outcome.map().keys());
         assertTrue(outcome.note().startsWith("The site asks for a login"), outcome.note());
+        assertTrue(outcome.needsLogin(), "the login, given, maps the pages behind it");
         assertFalse(outcome.map().complete(), "a map without the login knows only some pages");
         SiteMap read = SiteMapMarkdown.read(SiteMapMarkdown.write(outcome.map()));
         assertEquals(outcome.note(), read.stoppedShort(), "why it is partial, kept in its file");
         assertFalse(read.complete());
+    }
+
+    @Test
+    void tellsAnAnalysisThatStoppedAtTheLoginPageFromAnyOther(@TempDir Path folder) throws Exception {
+        SiteMapper.Outcome refused = SiteMapper.map(new FakeShop(), URI.create("https://shop.example/"), new Credentials("bob", "wrong"), CLOCK, quiet());
+        assertTrue(refused.note().startsWith("The login did not work"), refused.note());
+        assertTrue(refused.needsLogin(), "a login that did not work is asked for again");
+        assertFalse(SiteMapper.map(new FakeShop(), URI.create("https://shop.example/"), LOGIN, CLOCK, quiet()).needsLogin());
+
+        // after a restart, only the map's file tells how its analysis ended: its note, in the words the mapper wrote
+        Workspace workspace = new Workspace(folder);
+        SiteMaps maps = new SiteMaps(workspace, visible -> new FakeShop(), () -> { throw new org.jtools.jtests.core.JTestsException("none"); }, CLOCK);
+        assertFalse(maps.analysis("shop").needsLogin(), "no map, no analysis");
+        workspace.writeSiteMap("shop", SiteMapMarkdown.write(refused.map()));
+        assertEquals(refused.note(), maps.analysis("shop").note());
+        assertTrue(maps.analysis("shop").needsLogin());
+        workspace.writeSiteMap("shop", SiteMapMarkdown.write(new SiteMap("https://shop.example", "2026-12-09 10:00",
+                "The site asks for a login: give it, then analyse the site again.", List.of(), "")));
+        assertTrue(maps.analysis("shop").needsLogin(), "an older map's shorter words");
+        workspace.writeSiteMap("shop", SiteMapMarkdown.write(new SiteMap("https://shop.example", "2026-12-09 10:00",
+                "The site logged JTests out at /bye: the map stops there.", List.of(), "")));
+        assertFalse(maps.analysis("shop").needsLogin(), "logged out on the way: the login worked");
+
+        // this session's analysis tells it from then on
+        maps.analyse(new Site("shop", "Shop", "https://shop.example/"), Credentials.none());
+        for (int i = 0; i < 200 && maps.analysis("shop").running(); i++) Thread.sleep(10);
+        assertTrue(maps.analysis("shop").needsLogin(), maps.analysis("shop").note());
     }
 
     @Test
@@ -350,8 +378,8 @@ class SiteMapTest {
     @Test
     void keepsTheMapWhenTheModelDoesNotAnswerAsAsked() {
         List<SiteMap.Page> asked = List.of(new SiteMap.Page("/cart", "Shop", List.of(), List.of(), List.of()));
-        assertNull(org.jtools.jtests.core.prompt.PageNamesPrompt.read("I cannot help with that.", asked, ORIGIN, LOGIN));
-        assertNull(org.jtools.jtests.core.prompt.PageNamesPrompt.read("{not json}", asked, ORIGIN, LOGIN));
+        assertNull(PageNamesPrompt.read("I cannot help with that.", asked, ORIGIN, LOGIN));
+        assertNull(PageNamesPrompt.read("{not json}", asked, ORIGIN, LOGIN));
     }
 
     private static SiteMapper.Progress quiet() {

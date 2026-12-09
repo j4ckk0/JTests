@@ -111,7 +111,7 @@ public final class Workspace {
     public Path javaFolder(String siteId) { return site(siteId).resolve("java"); }
 
     /** The folder a run, or a save's compile check, compiles into; removed once it is done. */
-    public Path buildFolder(String siteId, String runId) { return site(siteId).resolve("build").resolve(checked(RUN_ID, runId, "run")); }
+    public Path compileFolder(String siteId, String runId) { return site(siteId).resolve("build").resolve(checked(RUN_ID, runId, "run")); }
 
     /** Every class of the site's Java folder, by name. */
     public List<String> javaClasses(String siteId) {

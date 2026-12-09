@@ -1,0 +1,439 @@
+package org.jtools.jtests.core.build;
+
+/*-
+ * #%L
+ * JTests core
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.net.URI;
+import java.time.Duration;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import org.jtools.jtests.core.Credentials;
+import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.port.Browser;
+import org.jtools.jtests.core.port.LanguageModel;
+import org.jtools.jtests.core.port.ModelRequest;
+import org.jtools.jtests.core.prompt.PagePrompt;
+import org.jtools.jtests.core.plan.TestPlan;
+import org.jtools.jtests.core.step.BrowserStep;
+import org.jtools.jtests.core.plan.PlanStep;
+import org.jtools.jtests.core.step.StepAction;
+import org.jtools.jtests.core.step.Target;
+import org.junit.jupiter.api.Test;
+
+/** Build's rules with a browser and a model of the test's own: no Chromium, no model server. */
+class BuildSessionTest {
+
+    /** A browser that answers at once, one link on its page, and counts what it is asked. */
+    static class FakeBrowser implements Browser {
+        final AtomicInteger clears = new AtomicInteger(), highlights = new AtomicInteger();
+        final List<BrowserStep> performed = new java.util.concurrent.CopyOnWriteArrayList<>();
+        volatile boolean closed;
+        /** Whether the page shows a login form, until a login is done. */
+        volatile boolean loginForm;
+        /** The credentials a page opened for a login by hand was given. */
+        volatile Credentials keptForHand;
+
+        @Override
+        public Login open(URI url, Credentials credentials) { return new Login(true, List.of(), "Logged in."); }
+
+        @Override
+        public void openForLoginByHand(URI url, Credentials credentials) { keptForHand = credentials; }
+
+        @Override
+        public PageSnapshot snapshot() { return new PageSnapshot("https://app.example/home", "Home", "- link \"Orders\""); }
+
+        @Override
+        public boolean asksForLogin() { return loginForm; }
+
+        @Override
+        public Login logIn(Credentials credentials) {
+            loginForm = false;
+            return new Login(true, List.of(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#user"), BrowserStep.USERNAME, "Type your username."),
+                    new BrowserStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#password"), BrowserStep.PASSWORD, "Type your password.")), "Logged in.");
+        }
+
+        @Override
+        public PageDom dom() { return new PageDom("https://app.example/home", List.of()); }
+
+        @Override
+        public byte[] screenshot() { return new byte[] {1}; }
+
+        @Override
+        public int count(Target target) { return 1; }
+
+        @Override
+        public void highlight(BrowserStep step, int number) { highlights.incrementAndGet(); }
+
+        @Override
+        public void clearHighlight() { clears.incrementAndGet(); }
+
+        /** A check of a text "absent" does not hold, as on a page that does not show it. */
+        @Override
+        public void perform(BrowserStep step) throws BrowserException {
+            if ("absent".equals(step.value())) throw new BrowserException("The check does not hold: no such text.");
+            performed.add(step);
+        }
+
+        @Override
+        public void close() { closed = true; }
+    }
+
+    private static final String CLICK_ORDERS = "{\"action\":\"click\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"Open\"}";
+
+    private static final String EXPECT_ORDERS = "{\"action\":\"expect_visible\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"The orders are shown\"}";
+    private static final String EXPECT_ABSENT = "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"value\":\"absent\",\"caption\":\"Absent\"}";
+
+    /** A model that answers these, in order, then "done". */
+    private static LanguageModel scripted(String... answers) {
+        Deque<String> left = new ArrayDeque<>(List.of(answers));
+        return new LanguageModel() {
+            @Override
+            public String answer(ModelRequest request) { return left.isEmpty() ? "{\"action\":\"done\",\"summary\":\"done\"}" : left.removeFirst(); }
+
+            @Override
+            public String describe() { return "scripted"; }
+        };
+    }
+
+    private static LanguageModel answering(String answer) {
+        return new LanguageModel() {
+            @Override
+            public String answer(ModelRequest request) { return answer; }
+
+            @Override
+            public String describe() { return "fake"; }
+        };
+    }
+
+    @Test
+    void forgetsTheSiteWhenItCannotBeOpened() {
+        BuildSession session = new BuildSession(visible -> { throw new Browser.BrowserException("no browser"); }, () -> answering(CLICK_ORDERS));
+        assertThrows(JTestsException.class, () -> session.connect("shop", "https://app.example/", Credentials.none()));
+        assertEquals(Connection.DISCONNECTED, session.state().connection());
+        assertEquals("", session.state().siteId());
+    }
+
+    @Test
+    void logsInFirstWhenThePageAsksForItAndOpensTheTestWithTheLogin() {
+        FakeBrowser browser = new FakeBrowser();
+        BuildSession session = new BuildSession(visible -> browser, () -> answering(CLICK_ORDERS));
+        browser.loginForm = true;   // the site's login not given yet
+
+        JTestsException noLogin = assertThrows(LoginMissingException.class,
+                () -> session.newTest("shop", HOME, "OpenTheOrders", "Open the orders", Credentials.none()));
+        assertTrue(noLogin.getMessage().startsWith("Missing step: the login."), noLogin.getMessage());
+
+        BuildState started = session.newTest("shop", HOME, "OpenTheOrders", "Open the orders", new Credentials("alice", "pw-1"));
+        assertTrue(started.login().addedForThisTest(), "the chat says the login was missing, and added");
+        assertEquals(2, started.login().steps().size());
+        assertEquals(3, started.firstStepNumber(), "opening the site is step 1, the login step 2, the request's steps follow");
+        assertEquals("Logged in: the login is step 2 of the test, after opening the site.", started.message());
+        session.proposeNext();
+        session.performProposal();
+        String test = session.state().testSource();
+        assertTrue(test.indexOf("@DisplayName(\"2. Log in\")") < test.indexOf("@DisplayName(\"3. Open\")"), "the login comes first: " + test);
+        assertFalse(test.contains("pw-1") || test.contains("alice"), "never the login itself");
+        // its demo logs in too: refused without the login, a refusal the page offers to settle by giving it
+        assertThrows(LoginMissingException.class, () -> session.startDemo(Credentials.none()));
+    }
+
+    private static final String HOME = "https://app.example/home";
+
+    /** The plan worked on, then its demo started. */
+    private static BuildState demo(BuildSession session, TestPlan plan, Credentials login) {
+        session.loadTest("shop", plan);
+        return session.startDemo(login);
+    }
+
+    @Test
+    void attachesToAnActionTheExpectedResultThatHolds() {
+        FakeBrowser browser = new FakeBrowser();
+        LanguageModel model = scripted(CLICK_ORDERS, CLICK_ORDERS, EXPECT_ABSENT, EXPECT_ORDERS, CLICK_ORDERS);
+        BuildSession session = new BuildSession(visible -> browser, () -> model);
+        session.newTest("shop", HOME, "OpenTheOrders", "Open the orders", Credentials.none());
+        session.proposeNext();
+        assertEquals(2, assertInstanceOf(StepOutcome.Added.class, session.performProposal()).number());
+
+        // a click is not a check: refused, the model asked again; its check does not hold: told, and asked again
+        StepOutcome.Check offered = assertInstanceOf(StepOutcome.Check.class, session.proposeNext(), "an action waits for its expected result");
+        assertEquals(StepAction.EXPECT_TEXT, offered.step().action());
+        StepOutcome.NotHeld failed = assertInstanceOf(StepOutcome.NotHeld.class, session.performProposal());
+        assertTrue(failed.message().contains("does not hold"), failed.message());
+        assertInstanceOf(StepOutcome.Check.class, session.proposeNext(), "the step still waits for its expected result");
+        StepOutcome.Checked checked = assertInstanceOf(StepOutcome.Checked.class, session.performProposal());
+        assertEquals(2, checked.number());
+        assertEquals("The orders are shown", checked.check().caption());
+        BuildState held = session.state();
+        assertEquals(StepAction.EXPECT_VISIBLE, held.steps().getFirst().expected().action(), "the check joins its step");
+        assertEquals(1, held.checks());
+        assertTrue(held.testSource().contains("// expected: The orders are shown"), held.testSource());
+        assertEquals(StepAction.CLICK, assertInstanceOf(StepOutcome.Action.class, session.proposeNext(), "then the next step").step().action());
+    }
+
+    @Test
+    void neverHangsOnAnExpectedResult() {
+        FakeBrowser browser = new FakeBrowser();
+        BuildSession session = new BuildSession(visible -> browser, () -> answering(CLICK_ORDERS));
+        session.newTest("shop", HOME, "OpenTheOrders", "Open the orders", Credentials.none());
+        session.proposeNext();
+        session.performProposal();
+        // a model that never answers a check: the step goes on without an expected result
+        StepOutcome.NoExpected without = assertInstanceOf(StepOutcome.NoExpected.class, session.proposeNext());
+        assertEquals("No expected result found for step 2: it is kept without one.", without.message());
+        assertEquals(without.message(), session.state().message());
+        assertEquals(StepAction.CLICK, assertInstanceOf(StepOutcome.Action.class, session.proposeNext(), "the next action").step().action());
+        session.performProposal();
+        session.skipExpected();
+        assertInstanceOf(StepOutcome.Action.class, session.proposeNext(), "the user may skip it too: the next action is asked for");
+    }
+
+    @Test
+    void showsASavedPlanStepByStepAndStopsWhereItsExpectedResultDoesNotHold() {
+        FakeBrowser browser = new FakeBrowser();
+        BuildSession session = new BuildSession(visible -> browser, () -> answering(CLICK_ORDERS));
+        BrowserStep open = new BrowserStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders");
+        BrowserStep shown = new BrowserStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.TEXT, "Orders"), null, "The orders are shown");
+        BrowserStep absent = new BrowserStep(StepAction.EXPECT_TEXT, Target.of(Target.Kind.TEXT, "Orders"), "absent", "Absent");
+        TestPlan plan = new TestPlan("OpenOrders", "Open the orders", URI.create("https://app.example/home"), null, List.of(), false, null,
+                List.of(new PlanStep(open, shown), new PlanStep(open, absent)));
+
+        BuildState started = demo(session, plan, Credentials.none());
+        assertEquals(1, started.demo().currentNumber(), "the demo starts at opening the site");
+        assertTrue(browser.highlights.get() > 0);
+        assertEquals(2, session.demoNext().demo().currentNumber(), "the site opened, the test's first step is shown");
+        browser.performed.clear();
+        BuildState second = session.demoNext();
+        assertEquals(List.of(open, shown), browser.performed, "the step, then its expected result");
+        assertEquals(3, second.demo().currentNumber());
+        BuildState stopped = session.demoNext();
+        assertTrue(stopped.demo().over());
+        assertTrue(stopped.demo().failure().startsWith("Step 3 was done, but its expected result does not hold"), stopped.demo().failure());
+        assertThrows(JTestsException.class, session::demoNext, "nothing more to do");
+        assertEquals(null, session.stopDemo().demo());
+    }
+
+    @Test
+    void drawsTheDemosStepAgainAfterAScreenshot() {
+        FakeBrowser browser = new FakeBrowser();
+        BuildSession session = new BuildSession(visible -> browser, () -> answering("A list of orders."));
+        BrowserStep open = new BrowserStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders");
+        demo(session, new TestPlan("OpenOrders", "Open the orders", URI.create("https://app.example/home"), null, List.of(),
+                false, null, List.of(PlanStep.of(open))), Credentials.none());
+        int highlights = browser.highlights.get();
+        session.analysePage("", PagePrompt.View.SCREENSHOT);
+        assertEquals(highlights + 1, browser.highlights.get(), "the step Next does is highlighted again");
+    }
+
+    @Test
+    void waitsForALoginByHandBeforeTheDemoGoesOn() {
+        FakeBrowser browser = new FakeBrowser();
+        BuildSession session = new BuildSession(visible -> browser, () -> answering(CLICK_ORDERS));
+        BrowserStep open = new BrowserStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders");
+        TestPlan plan = new TestPlan("OpenOrders", "Open the orders", URI.create("https://app.example/home"), null, List.of(), true, null,
+                List.of(PlanStep.of(open)));
+        BuildState started = demo(session, plan, Credentials.none());
+        assertTrue(started.windowShown() && started.demo().currentNumber() == 1, "the demo starts at opening the site, in a window");
+        assertEquals(2, session.demoNext().demo().currentNumber(), "the site opened: the login by hand is next");
+        BuildState asked = session.demoNext();
+        assertEquals(Connection.LOGIN_BY_HAND, asked.connection(), "its login is the user's, in the window");
+        assertThrows(JTestsException.class, session::demoNext, "not before the login");
+        session.confirmLoggedIn();
+        browser.performed.clear();
+        assertEquals(3, session.demoNext().demo().currentNumber(), "logged in: step 3 shown");
+        assertTrue(browser.performed.isEmpty(), "nothing done yet");
+        assertTrue(session.demoNext().demo().over());
+        assertEquals(List.of(open), browser.performed);
+    }
+
+    @Test
+    void putsTheTestAsideAndKeepsTheBrowser() {
+        FakeBrowser browser = new FakeBrowser();
+        BuildSession session = new BuildSession(visible -> browser, () -> answering(CLICK_ORDERS));
+        session.newTest("shop", HOME, "OpenTheOrders", "Open the orders", Credentials.none());
+        session.proposeNext();
+        session.performProposal();
+        session.proposeNext();
+        int clears = browser.clears.get();
+
+        BuildState cleared = session.clearTest();
+        assertEquals("", cleared.testName());
+        assertEquals(List.of(), cleared.steps());
+        assertThrows(JTestsException.class, session::performProposal, "no step on offer any more");
+        assertEquals("", cleared.testSource());
+        assertTrue(browser.clears.get() > clears, "the step on offer is no longer highlighted");
+        assertEquals(Connection.LOGGED_IN, cleared.connection(), "the browser stays, logged in");
+        assertFalse(browser.closed);
+    }
+
+    @Test
+    void keepsTheStepOnOfferHighlightedWhenTheDomIsRead() {
+        FakeBrowser browser = new FakeBrowser();
+        BuildSession session = new BuildSession(visible -> browser, () -> answering(CLICK_ORDERS));
+        session.newTest("shop", HOME, "OpenTheOrders", "Open the orders", Credentials.none());
+        session.proposeNext();
+        int clears = browser.clears.get();
+        session.readDom();
+        assertEquals(clears, browser.clears.get(), "the highlight is not cleared");
+    }
+
+    @Test
+    void closesTheBrowserWithoutWaitingForTheModel() throws Exception {
+        FakeBrowser browser = new FakeBrowser();
+        CountDownLatch asked = new CountDownLatch(1), release = new CountDownLatch(1);
+        LanguageModel slow = new LanguageModel() {
+            @Override
+            public String answer(ModelRequest request) {
+                asked.countDown();
+                try {
+                    release.await();
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+                return CLICK_ORDERS;
+            }
+
+            @Override
+            public String describe() { return "slow"; }
+        };
+        BuildSession session = new BuildSession(visible -> browser, () -> slow);
+        session.newTest("shop", HOME, "OpenTheOrders", "Open the orders", Credentials.none());
+        Thread thinking = Thread.ofVirtual().start(() -> {
+            try {
+                session.proposeNext();
+            } catch (RuntimeException ignored) {
+                // the browser closed under it
+            }
+        });
+        asked.await();
+        assertTimeoutPreemptively(Duration.ofSeconds(2), session::close, "the stop does not wait for the model's answer");
+        assertTrue(browser.closed);
+        release.countDown();
+        thinking.join();
+    }
+
+    @Test
+    void buildsOutOfSightAndShowsTheDemoInAWindow() {
+        FakeBrowser browser = new FakeBrowser();
+        List<Boolean> windows = new java.util.ArrayList<>();
+        BuildSession session = new BuildSession(visible -> {
+            windows.add(visible);
+            return browser;
+        }, () -> answering(CLICK_ORDERS));
+        BuildState opened = session.newTest("shop", HOME, "OpenTheOrders", "Open the orders", Credentials.none());
+        assertFalse(opened.windowShown(), "the test is built out of sight");
+        assertEquals("OpenTheOrders", opened.testName());
+        session.proposeNext();
+        session.performProposal();
+        assertTrue(session.startDemo(Credentials.none()).windowShown(), "the demo is shown in a window");
+        assertEquals(List.of(false, true), windows);
+    }
+
+    @Test
+    void showsAWindowOnlyForALoginByHand() {
+        FakeBrowser refusing = new FakeBrowser() {
+            @Override
+            public Login open(URI url, Credentials credentials) {
+                return credentials.isEmpty() ? super.open(url, credentials) : new Login(false, List.of(), "The login form was not left.");
+            }
+        };
+        List<Boolean> windows = new java.util.ArrayList<>();
+        BuildSession session = new BuildSession(visible -> {
+            windows.add(visible);
+            return refusing;
+        }, () -> answering(CLICK_ORDERS));
+        BuildState opened = session.newTest("shop", HOME, "OpenTheOrders", "Open the orders", new Credentials("ann", "secret"));
+        assertEquals(Connection.LOGIN_BY_HAND, opened.connection());
+        assertTrue(opened.windowShown() && opened.message().contains("window"), opened.message());
+        assertEquals(List.of(false, true), windows, "out of sight first, then a window for the user to log in");
+        assertEquals("ann", refusing.keptForHand.username(), "kept for the steps that name the user, never tried again");
+        assertThrows(JTestsException.class, session::proposeNext, "not before the login");
+        BuildState started = session.confirmLoggedIn();
+        assertTrue(started.ready() && started.login().byHand(), "the test starts there, its login by hand");
+    }
+
+    @Test
+    void showsASavedTestAtOnceAndPlaysItsStepsOnlyWhenAskedForMore() {
+        FakeBrowser browser = new FakeBrowser();
+        AtomicInteger launches = new AtomicInteger();
+        BuildSession session = new BuildSession(visible -> {
+            launches.incrementAndGet();
+            return browser;
+        }, () -> answering(CLICK_ORDERS));
+        BrowserStep open = new BrowserStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders");
+        BrowserStep shown = new BrowserStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.TEXT, "Orders"), null, "The orders are shown");
+        TestPlan plan = new TestPlan("OpenOrders", "Open the orders", URI.create(HOME), null, List.of(), false, null,
+                List.of(new PlanStep(open, shown), PlanStep.of(open)));
+
+        BuildState loaded = session.loadTest("shop", plan);
+        assertEquals(2, loaded.steps().size());
+        assertFalse(loaded.ready());
+        assertEquals(0, launches.get(), "choosing a test does not act on the site");
+        assertThrows(JTestsException.class, session::proposeNext, "the steps are played first");
+
+        BuildState more = session.askMore("Open the help", Credentials.none());
+        assertEquals(1, launches.get());
+        assertEquals(List.of(open, shown, open), browser.performed, "the steps played again, out of sight");
+        assertTrue(more.ready() && more.request().endsWith("Then: Open the help"), more.request());
+        assertEquals(StepAction.CLICK, assertInstanceOf(StepOutcome.Action.class, session.proposeNext()).step().action());
+    }
+
+    @Test
+    void playsADemoToItsEndAndPausesOrStopsIt() throws Exception {
+        FakeBrowser browser = new FakeBrowser();
+        BuildSession session = new BuildSession(visible -> browser, () -> answering(CLICK_ORDERS));
+        BrowserStep open = new BrowserStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders");
+        TestPlan plan = new TestPlan("OpenOrders", "Open the orders", URI.create("https://app.example/home"), null, List.of(), false, null,
+                List.of(PlanStep.of(open), PlanStep.of(open), PlanStep.of(open)));
+
+        demo(session, plan, Credentials.none());
+        assertTrue(session.playDemo(Duration.ZERO).demo().playing());
+        for (int i = 0; i < 200 && session.state().demo().playing(); i++) Thread.sleep(10);
+        BuildState played = session.state();
+        assertTrue(played.demo().over() && !played.demo().playing() && played.demo().failure() == null, String.valueOf(played.demo()));
+        assertEquals(4, browser.performed.size(), "the site opened, then every step done");
+
+        browser.performed.clear();
+        demo(session, plan, Credentials.none());
+        session.playDemo(Duration.ofMillis(200));
+        assertFalse(session.pauseDemo().demo().playing());
+        Thread.sleep(400);
+        assertTrue(browser.performed.isEmpty(), "paused before its first step");
+        assertEquals(2, session.demoNext().demo().currentNumber(), "Next goes on from there");
+
+        // a play stopped, then a new demo: the old play must not move the new one on
+        session.playDemo(Duration.ofMillis(200));
+        session.stopDemo();
+        demo(session, plan, Credentials.none());
+        Thread.sleep(400);
+        assertEquals(1, session.state().demo().currentNumber());
+        assertThrows(JTestsException.class, () -> session.playDemo(BuildSession.MAX_PLAY_PAUSE.plusSeconds(1)));
+    }
+}

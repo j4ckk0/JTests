@@ -39,10 +39,10 @@ import java.util.regex.Pattern;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.WebAddress;
-import org.jtools.jtests.core.port.GuidedBrowser;
-import org.jtools.jtests.core.port.GuidedBrowser.BrowserException;
-import org.jtools.jtests.core.port.GuidedBrowser.OutlineLink;
-import org.jtools.jtests.core.port.GuidedBrowser.PageOutline;
+import org.jtools.jtests.core.port.Browser;
+import org.jtools.jtests.core.port.Browser.BrowserException;
+import org.jtools.jtests.core.port.Browser.OutlineLink;
+import org.jtools.jtests.core.port.Browser.PageOutline;
 
 /**
  * A site's pages found as a person browsing it would find them, out of sight: the site opened and logged in, then
@@ -82,6 +82,10 @@ public final class SiteMapper {
     /** What a page that is not there says of itself. */
     private static final Pattern NOT_FOUND = Pattern.compile("(?iu)(^|\\W)(404|not\\s+found|introuvable|error|erreur|forbidden|unavailable)(\\W|$)");
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+    /** How the note of an analysis that stopped at the login page begins, when no login was given. */
+    static final String LOGIN_NOT_GIVEN = "The site asks for a login";
+    /** How the note of an analysis that stopped at the login page begins, when the login given did not work. */
+    static final String LOGIN_REFUSED = "The login did not work";
 
     /** What the analysis tells as it goes, and whether it should stop. */
     public interface Progress {
@@ -90,12 +94,15 @@ public final class SiteMapper {
         boolean stopAsked();
     }
 
-    /** The map, and why it stopped short of its limits' end, when it did; empty otherwise. */
-    public record Outcome(SiteMap map, String note) {}
+    /**
+     * The map, and why it stopped short of its limits' end, when it did — empty otherwise —; {@code needsLogin} when it
+     * stopped at the login page, for want of the site's login or because it did not work.
+     */
+    public record Outcome(SiteMap map, String note, boolean needsLogin) {}
 
     private record Visit(String address, String key, int depth) {}
 
-    private final GuidedBrowser browser;
+    private final Browser browser;
     private final URI origin;
     private final Credentials login;
     private final Clock clock;
@@ -105,7 +112,7 @@ public final class SiteMapper {
     /** The pages mapped or waiting to be: each is visited once. */
     private final Set<String> seen = new HashSet<>();
 
-    private SiteMapper(GuidedBrowser browser, URI origin, Credentials login, Clock clock, Progress progress) {
+    private SiteMapper(Browser browser, URI origin, Credentials login, Clock clock, Progress progress) {
         this.browser = browser;
         this.origin = origin;
         this.login = login;
@@ -114,7 +121,7 @@ public final class SiteMapper {
     }
 
     /** Maps the site at that address with that browser, logged in with {@code login} when its page asks for one. */
-    public static Outcome map(GuidedBrowser browser, URI site, Credentials login, Clock clock, Progress progress) throws BrowserException {
+    public static Outcome map(Browser browser, URI site, Credentials login, Clock clock, Progress progress) throws BrowserException {
         return new SiteMapper(browser, WebAddress.originOf(site), login, clock, progress).run(site);
     }
 
@@ -131,8 +138,12 @@ public final class SiteMapper {
                 pages.put(key, page(key, first, List.of()));
                 seen.add(key);
             }
-            if (login.isEmpty()) return outcome(analysedAt, "The site asks for a login: give it, then analyse the site again to map the pages behind it.");
-            if (!browser.logIn(login).loggedIn() || browser.asksForLogin()) return outcome(analysedAt, "The login did not work: only the login page is mapped.");
+            if (login.isEmpty()) {
+                return outcome(analysedAt, LOGIN_NOT_GIVEN + ": give it, then analyse the site again to map the pages behind it.", true);
+            }
+            if (!browser.logIn(login).loggedIn() || browser.asksForLogin()) {
+                return outcome(analysedAt, LOGIN_REFUSED + ": only the login page is mapped.", true);
+            }
             loggedIn = true;
             first = browser.outline();
             // a site that shows its login form at the address of the page behind it: that page, now
@@ -255,12 +266,24 @@ public final class SiteMapper {
         return !written.isEmpty() && !written.startsWith("#") && !written.regionMatches(true, 0, "javascript:", 0, 11);
     }
 
-    /** The map of the pages found, their links to those alone: a link to a page that was not there, or not reached, says nothing true. */
+    /**
+     * Whether a map's note — the analysis' own, or as its file keeps it — says it stopped at the login page. The file
+     * keeps no more than the note: its words are read, those this class writes.
+     */
+    public static boolean stoppedAtTheLogin(String note) {
+        return note.startsWith(LOGIN_NOT_GIVEN) || note.startsWith(LOGIN_REFUSED);
+    }
+
     private Outcome outcome(String analysedAt, String note) {
+        return outcome(analysedAt, note, false);
+    }
+
+    /** The map of the pages found, their links to those alone: a link to a page that was not there, or not reached, says nothing true. */
+    private Outcome outcome(String analysedAt, String note, boolean needsLogin) {
         List<SiteMap.Page> mapped = pages.values().stream()
                 .map(page -> new SiteMap.Page(page.key(), page.title(), page.headings(), page.controls(),
                         page.links().stream().filter(link -> pages.containsKey(link.to())).toList()))
                 .toList();
-        return new Outcome(new SiteMap(origin.toString(), analysedAt, note, mapped, ""), note);
+        return new Outcome(new SiteMap(origin.toString(), analysedAt, note, mapped, ""), note, needsLogin);
     }
 }

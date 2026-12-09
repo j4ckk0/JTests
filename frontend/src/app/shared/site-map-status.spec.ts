@@ -9,7 +9,7 @@ import { SiteMapStatus } from './site-map-status';
 
 const NONE: SiteMapView = {
   site: 'shop', pages: 0, complete: false, analysedAt: '', notes: '', markdown: '', file: '/w/sites/shop/site.md', running: false, found: 0, at: '',
-  naming: false, summary: '', describedBy: '', note: '',
+  naming: false, summary: '', describedBy: '', note: '', needsLogin: false,
 };
 
 describe('SiteMapStatus', () => {
@@ -104,5 +104,20 @@ describe('SiteMapStatus', () => {
     expect(page.querySelector('a')?.getAttribute('href')).toBe('/sites/shop/map');
     expect(page.textContent).toContain('the map stops there');
     expect(button(page, 'Analyse again')).toBeDefined();
+    expect(button(page, 'Give it and analyse again')).toBeUndefined();
+  });
+
+  it('offers to give the login when the server says the analysis stopped for want of it', async () => {
+    const { page, fixture } = await shown({ ...NONE, pages: 1, analysedAt: '2026-12-09 10:00', note: 'Only the sign-in page is mapped.', needsLogin: true });
+    expect(page.textContent).toContain('Only the sign-in page is mapped.');
+    button(page, 'Give it and analyse again')?.click();
+    fixture.detectChanges();
+    expect(page.querySelector('form.ask-login')).not.toBeNull();
+  });
+
+  it('reads whether the login is needed from the server, never from the note’s words', async () => {
+    const { page } = await shown({ ...NONE, pages: 1, analysedAt: '2026-12-09 10:00',
+      note: 'The site asks for a login: give it, then analyse the site again to map the pages behind it.', needsLogin: false });
+    expect(button(page, 'Give it and analyse again')).toBeUndefined();
   });
 });

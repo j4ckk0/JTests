@@ -1,0 +1,746 @@
+package org.jtools.jtests.core.build;
+
+/*-
+ * #%L
+ * JTests core
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import java.net.URI;
+import java.time.Duration;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.logging.Logger;
+
+import org.jtools.jtests.core.Credentials;
+import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.WebAddress;
+import org.jtools.jtests.core.plan.PlanStep;
+import org.jtools.jtests.core.plan.TestPlan;
+import org.jtools.jtests.core.port.Browser;
+import org.jtools.jtests.core.port.Browser.BrowserException;
+import org.jtools.jtests.core.port.LanguageModel;
+import org.jtools.jtests.core.port.LanguageModel.ModelException;
+import org.jtools.jtests.core.prompt.PagePrompt;
+import org.jtools.jtests.core.script.PlaywrightTestWriter;
+import org.jtools.jtests.core.sitemap.SiteMap;
+import org.jtools.jtests.core.step.BrowserStep;
+import org.jtools.jtests.core.step.NextStep;
+import org.jtools.jtests.core.step.StepAction;
+
+/**
+ * Build: a test built and shown, one test at a time — a new one, or a saved one loaded as it is: its steps are
+ * the list Build adds to and Demo plays. Build, out of sight: the model asked for the next step from the page, that
+ * step checked and framed, then done and kept, then its expected result — the builder going on without asking the
+ * user ({@link TestBuilder}), its step loop steered by the {@link StepOutcome} each move returns. Demo, in a browser
+ * window: the steps played again, each highlighted first, one per Next or one after another ({@link DemoControl}). The
+ * site is opened only when it must be — before the model is asked for more, as the demo starts —: choosing a test
+ * never acts on the site. It also reads the page's DOM, and has the model analyse the page.
+ * The user's messages are the {@link Conversation}'s, which sets the builder to work on this session's test. Every
+ * operation holds the same lock, except closing the browser, which never waits; {@link #state()} answers at once with
+ * the state the last one left.
+ */
+public final class BuildSession {
+
+    /** The pause before each step of a demo played to its end, when none is asked for. */
+    public static final Duration DEFAULT_PLAY_PAUSE = Duration.ofSeconds(2);
+    /** The longest pause before each step of a demo played to its end. */
+    public static final Duration MAX_PLAY_PAUSE = Duration.ofSeconds(10);
+    private static final Logger LOG = Logger.getLogger(BuildSession.class.getName());
+
+    /** A test to save, and the site it was made on — both read at once, under the lock. */
+    public record TestToSave(String siteId, TestPlan test) {}
+
+    /** What waits for the user's login by hand. */
+    private enum AfterLogin { NOTHING, START_THE_TEST, PLAY_THE_STEPS }
+
+    private final Supplier<LanguageModel> models;
+    private final Object lock = new Object();
+    private final SiteConnection site;
+    private final TestDraft draft = new TestDraft();
+    private final ChatLog chat = new ChatLog();
+    private final DemoControl demo;
+    private String message = "";
+    private volatile BuildState state;
+    /** Whether the browser is where the test's last step left it: the model can go on from there. */
+    private boolean ready;
+    private AfterLogin afterLogin = AfterLogin.NOTHING;
+    /**
+     * The conversation that works on the user's messages about this session's test: whether it is at work shows in
+     * the state, and holds up a change of test. Null for a session used without one.
+     */
+    private volatile Conversation conversation;
+
+    /** The map of a site, by its id, for the model: {@link SiteMap#NONE} until the program gives its maps. */
+    private volatile Function<String, SiteMap> siteMaps = siteId -> SiteMap.NONE;
+
+    /** {@code models} gives the model the user chose, or refuses when there is none. */
+    public BuildSession(Browser.Launcher browsers, Supplier<LanguageModel> models) {
+        this.site = new SiteConnection(browsers);
+        this.models = models;
+        this.demo = new DemoControl(lock, site, said -> message = said, this::publish);
+        publish();
+    }
+
+    public BuildState state() { return state; }
+
+    /** Where the model's questions take a site's map from: its part for each step, and the pages a "navigate" may go to. */
+    public void useSiteMaps(Function<String, SiteMap> maps) { siteMaps = maps; }
+
+    /** The conversation that works on the user's messages about this session's test: one, set as it is made. */
+    void attach(Conversation conversation) { this.conversation = conversation; }
+
+    /**
+     * Opens a site out of sight and logs in with its credentials, which stay in memory only; empty ones, no login. A
+     * login JTests cannot do is left to the user, in a window. The test worked on is put aside.
+     */
+    public BuildState connect(String siteId, String address, Credentials siteLogin) {
+        synchronized (lock) {
+            demo.end();
+            draft.clear();
+            openSite(siteId, WebAddress.parse(address), siteLogin, false);
+            LOG.info(() -> "connected to " + site.origin() + ": " + site.connection().jsonName());
+            return publish();
+        }
+    }
+
+    /** The user has logged in by hand, in the window: what waited for it goes on — the new test starts, or its steps are played. */
+    public BuildState confirmLoggedIn() {
+        synchronized (lock) {
+            try {
+                site.confirmLoggedIn();
+                message = "Logged in by hand.";
+                AfterLogin next = afterLogin;
+                afterLogin = AfterLogin.NOTHING;
+                if (next == AfterLogin.START_THE_TEST) startHere(draft.testName(), draft.siteId(), draft.request(), Credentials.none());
+                if (next == AfterLogin.PLAY_THE_STEPS) playTheStepsOutOfSight();
+            } catch (BrowserException failure) {
+                throw site.failure(failure);
+            }
+            return publish();
+        }
+    }
+
+    /** Closes the browser at once — a model's answer awaited then fails at its next step —; the test stays. */
+    public BuildState disconnect() {
+        site.closeNow();
+        synchronized (lock) {
+            forgetSite();
+            return publish();
+        }
+    }
+
+    /**
+     * Starts a new test of that name for what the user asks: the site opened anew out of sight and logged in with
+     * {@code siteLogin}, the site's login given this session. A page that asks for a login the test does not have yet
+     * is logged in first, and that login becomes step 2, after opening the site; without one, the user is asked for it.
+     * Nothing is kept until the first step is.
+     */
+    public BuildState newTest(String siteId, String address, String name, String asked, Credentials siteLogin) {
+        if (asked == null || asked.isBlank()) throw new JTestsException("Say what the test should do.");
+        synchronized (lock) {
+            demo.end();
+            draft.clear();
+            URI url = WebAddress.parse(address);
+            try {
+                openSite(siteId, url, siteLogin, false);
+                if (site.connection() == Connection.LOGIN_BY_HAND) {
+                    draft.begin(name, siteId, asked.strip(), site.url(), site.origin(), List.of(), false, null);
+                    afterLogin = AfterLogin.START_THE_TEST;
+                    return publish();
+                }
+                startHere(name, siteId, asked.strip(), siteLogin);
+            } catch (BrowserException failure) {
+                keepTheNewTest(name, siteId, url);
+                throw site.failure(failure);
+            } catch (RuntimeException refused) {
+                keepTheNewTest(name, siteId, url);
+                throw refused;
+            }
+            return publish();
+        }
+    }
+
+    /** The new test kept, nothing asked of it yet, when its start failed: Build still works on it. */
+    private void keepTheNewTest(String name, String siteId, URI url) {
+        if (!draft.hasTest()) {
+            draft.begin(name, siteId, "", url, WebAddress.originOf(url), List.of(), false, null);
+            publish();
+        }
+    }
+
+    /** Works on a saved test, as its plan says: its steps shown at once, the site left as it is until it is needed. */
+    public BuildState loadTest(String siteId, TestPlan plan) {
+        synchronized (lock) {
+            refuseWhileWorking();
+            demo.end();
+            draft.load(siteId, plan);
+            ready = false;
+            afterLogin = AfterLogin.NOTHING;
+            message = "";
+            beginTheChatAgain();
+            return publish();
+        }
+    }
+
+    /** A new test of that name, nothing asked of it yet: the site is opened, and the test begun, on its first request. */
+    public BuildState createTest(String siteId, String address, String name) {
+        synchronized (lock) {
+            refuseWhileWorking();
+            demo.end();
+            site.clearHighlightQuietly();
+            URI url = WebAddress.parse(address);
+            draft.begin(name, siteId, "", url, WebAddress.originOf(url), List.of(), false, null);
+            ready = false;
+            afterLogin = AfterLogin.NOTHING;
+            message = "";
+            beginTheChatAgain();
+            return publish();
+        }
+    }
+
+    /** A line of the conversation, scrubbed of the credentials. */
+    public BuildState addToChat(ChatEntry.Kind kind, String text) {
+        synchronized (lock) {
+            chat.add(kind, site.scrub(text));
+            return publish();
+        }
+    }
+
+    /**
+     * The user's words handed to the builder, under the lock: refused while the conversation works already, and
+     * without a test; a demo under way ended; then {@code atWork} marks the conversation at work, and the words are
+     * said in the chat — the state published says both.
+     */
+    BuildState handToTheBuilder(String said, Runnable atWork) {
+        synchronized (lock) {
+            refuseWhileWorking();
+            if (!draft.hasTest()) throw new JTestsException("Choose a test, or create one, first.");
+            demo.end();
+            atWork.run();
+            chat.add(ChatEntry.Kind.USER, site.scrub(said));
+            return publish();
+        }
+    }
+
+    /** The state published again, under the lock: once the conversation has finished, it says it no longer works. */
+    BuildState publishAgain() {
+        synchronized (lock) {
+            return publish();
+        }
+    }
+
+    /**
+     * A line of the conversation added at once, never waiting for the lock the builder may hold: the state as the last
+     * operation left it, with the chat as it is now. The text is written as it is: what the user typed is
+     * {@link #scrub scrubbed} first.
+     */
+    BuildState addToChatAtOnce(ChatEntry.Kind kind, String text) {
+        chat.add(kind, text);
+        return withTheChatNow();
+    }
+
+    /** That text with the site's credentials taken out. */
+    String scrub(String text) { return site.scrub(text); }
+
+    /** The state as the last operation left it, with the conversation as it is now: read without the lock. */
+    BuildState withTheChatNow() {
+        BuildState last = state;
+        return new BuildState(last.siteId(), last.connection(), last.url(), last.message(), last.testName(), last.request(), last.login(),
+                last.steps(), last.firstStepNumber(), last.checks(), last.testSource(), last.ready(), last.demo(), last.windowShown(),
+                chat.entries(), conversationBusy());
+    }
+
+    /** What the model works on now: one step of what the message asks. */
+    void askFor(String step) {
+        synchronized (lock) {
+            draft.ask(step);
+        }
+    }
+
+    /** Whether the steps are not played again before more are added: a test logged in by hand, whose login is done. */
+    boolean keepsTheBrowser() {
+        synchronized (lock) {
+            return ready && draft.plan().loginByHand();
+        }
+    }
+
+    /** Refused while the conversation works on a message: a change of test, a demo, another message's work. */
+    private void refuseWhileWorking() {
+        Conversation talk = conversation;
+        if (talk != null) talk.refuseWhileWorking();
+    }
+
+    /** Whether the conversation is at work, on a message or taking the enqueued ones: the state says so to the page. */
+    private boolean conversationBusy() {
+        Conversation talk = conversation;
+        return talk != null && talk.isBusy();
+    }
+
+    /** The chat begun again, on another test or on none: its lines cleared, the message that waited for the login forgotten. */
+    private void beginTheChatAgain() {
+        chat.clear();
+        Conversation talk = conversation;
+        if (talk != null) talk.forgetTheWaiting();
+    }
+
+    boolean isFresh() {
+        synchronized (lock) {
+            return draft.isFresh();
+        }
+    }
+
+    /** The new test begun on its first request: the site opened anew out of sight and logged in. */
+    BuildState beginOnFirstRequest(String request, Credentials siteLogin) {
+        String name, siteId;
+        URI address;
+        synchronized (lock) {
+            name = draft.testName();
+            siteId = draft.siteId();
+            address = draft.url();
+        }
+        return newTest(siteId, address.toString(), name, request, siteLogin);
+    }
+
+    /**
+     * The step at {@code index}, and those after it, taken out, and the browser taken where the step before it left
+     * the page, for the model to find what replaces it: the steps taken out, to put back after it.
+     */
+    List<PlanStep> cutForChange(int index, String instruction, Credentials siteLogin) {
+        synchronized (lock) {
+            List<PlanStep> taken = draft.cut(index);
+            draft.ask(instruction);
+            ready = false;
+            try {
+                goToTheLastStep(siteLogin);
+                if (!ready) throw new JTestsException(message);
+            } catch (RuntimeException failed) {
+                draft.append(taken);
+                publish();
+                throw failed;
+            }
+            publish();
+            return taken;
+        }
+    }
+
+    /** The steps taken out put back after the one that replaced the first of them. */
+    BuildState putBack(List<PlanStep> after) {
+        synchronized (lock) {
+            if (draft.isExpecting()) draft.skipExpected();
+            draft.dropProposal();
+            draft.append(after);
+            ready = false;
+            return publish();
+        }
+    }
+
+    /** The browser taken where the test's last step leaves it, every step played out of sight: a step that fails says so. */
+    BuildState playToTheEnd(Credentials siteLogin) {
+        synchronized (lock) {
+            goToTheLastStep(siteLogin);
+            return publish();
+        }
+    }
+
+    /** Works on no test. */
+    public BuildState clearTest() {
+        synchronized (lock) {
+            refuseWhileWorking();
+            beginTheChatAgain();
+            demo.end();
+            site.clearHighlightQuietly();
+            draft.clear();
+            ready = false;
+            afterLogin = AfterLogin.NOTHING;
+            message = "";
+            return publish();
+        }
+    }
+
+    /**
+     * Steps to add after the test's steps: every step played again first, from the start — the site opened anew out
+     * of sight, logged in —, so that the model goes on from where they truly leave the page; a step that no longer
+     * works stops it there. A login by hand already done is kept, with the browser: the person is not asked again.
+     */
+    public BuildState askMore(String more, Credentials siteLogin) {
+        if (more == null || more.isBlank()) throw new JTestsException("Say what the test should do next.");
+        synchronized (lock) {
+            if (!draft.hasTest()) throw new JTestsException("Choose a test, or start a new one.");
+            demo.end();
+            message = "";
+            if (!keepsTheBrowser()) goToTheLastStep(siteLogin);
+            // a login by hand first: the user says it again once logged in
+            if (ready) draft.askMore(more.strip());
+            return publish();
+        }
+    }
+
+    /** A saved test whose steps were edited: its steps as they are now, the step now at {@code i} at {@code from.get(i)} before. */
+    public BuildState showEditedPlan(TestPlan plan, List<Integer> from) {
+        synchronized (lock) {
+            boolean sameSteps = from.size() == draft.steps().size()
+                    && java.util.stream.IntStream.range(0, from.size()).allMatch(i -> from.get(i) == i);
+            draft.load(draft.siteId(), plan);
+            // only the captions changed: the browser is where it was; otherwise the steps are played again first
+            ready = ready && sameSteps;
+            message = "";
+            return publish();
+        }
+    }
+
+    /**
+     * Asks the model for the next step from the page as it is now, checks it — a step of the closed set, on one
+     * element of the page, on the application's own site — and frames it on the page; or ends when the model says
+     * the request is fulfilled. While the last step awaits its expected result, that check is asked for instead, and
+     * the step is kept without one when none comes. An answer refused is asked again with the reason,
+     * {@value StepAsker#ATTEMPTS} times in all. What the builder steers by; public, as {@link #performProposal} and
+     * {@link #skipExpected} are, for the tests that build a test step by step in a real browser.
+     */
+    public StepOutcome.Offer proposeNext() {
+        synchronized (lock) {
+            if (!draft.hasTest()) throw new JTestsException("Choose a test, or start a new one.");
+            if (!ready) throw new JTestsException("Say what the test should do next: the steps are played again first.");
+            Browser browser = site.loggedInBrowser();
+            LanguageModel model = models.get();
+            message = "";
+            site.clearHighlightQuietly();
+            StepOutcome.Offer offer;
+            try {
+                offer = switch (StepAsker.ask(site, draft, model, siteMaps.apply(draft.siteId()))) {
+                    case NextStep.Finished(String summary) -> new StepOutcome.Finished(draft.finish(summary));
+                    case NextStep.Proposed(BrowserStep step) -> {
+                        int number = proposalNumber();
+                        browser.highlight(step, number);
+                        draft.propose(step);
+                        LOG.info(() -> "step " + number + " proposed by " + model.describe() + ": " + step.action().jsonName());
+                        yield draft.isExpecting() ? new StepOutcome.Check(step, number) : new StepOutcome.Action(step, number);
+                    }
+                    case NextStep.Refused(String lastRefusal) -> {
+                        if (!draft.isExpecting()) {
+                            throw new JTestsException("The model gave no step that can be shown after " + StepAsker.ATTEMPTS
+                                    + " tries. The last one: " + lastRefusal);
+                        }
+                        // an expected result never holds the test up: the step goes on without one
+                        message = "No expected result found for step " + proposalNumber() + ": it is kept without one.";
+                        draft.skipExpected();
+                        yield new StepOutcome.NoExpected(message);
+                    }
+                };
+            } catch (ModelException | BrowserException failure) {
+                throw site.failure(failure);
+            }
+            publish();
+            return offer;
+        }
+    }
+
+    /** Does what is on offer: the action ({@link #performAction}), or the check of the last step's result ({@link #performCheck}). */
+    public StepOutcome performProposal() {
+        synchronized (lock) {
+            return draft.isExpecting() ? performCheck() : performAction();
+        }
+    }
+
+    /** The action on offer done by the browser: it joins the test, and waits for its expected result. */
+    StepOutcome.Added performAction() {
+        synchronized (lock) {
+            Browser browser = site.loggedInBrowser();
+            if (draft.proposal() == null) throw new JTestsException("No step on offer: say what the test should do next.");
+            if (draft.isExpecting()) throw new IllegalStateException("A check is on offer, not an action.");
+            message = "";
+            try {
+                browser.clearHighlight();
+                draft.pageBefore(site.scrub(browser.snapshot().ariaTree()));
+                browser.perform(draft.proposal());
+            } catch (BrowserException failure) {
+                throw site.failure(failure);
+            }
+            draft.accept();
+            publish();
+            return new StepOutcome.Added(draft.last(), stepNumber(draft.steps().size() - 1));
+        }
+    }
+
+    /**
+     * The check on offer tried on the page: it joins the last step when it holds — and when it does not, the model is
+     * told why and asked for another, never more than {@link TestDraft#MAX_EXPECTED_TRIES} times: the step is then kept
+     * without one.
+     */
+    StepOutcome.CheckResult performCheck() {
+        synchronized (lock) {
+            Browser browser = site.loggedInBrowser();
+            if (draft.proposal() == null) throw new JTestsException("No step on offer: say what the test should do next.");
+            if (!draft.isExpecting()) throw new IllegalStateException("An action is on offer, not a check.");
+            message = "";
+            BrowserStep check = draft.proposal();
+            int number = stepNumber(draft.steps().size() - 1);
+            try {
+                browser.clearHighlight();
+                browser.perform(check);
+            } catch (BrowserException doesNotHold) {
+                boolean again = draft.expectedFailed("The expected result " + check.describe() + " does not hold on the page: "
+                        + site.scrub(doesNotHold.getMessage()) + " Propose another check of what the step changed.");
+                message = again ? "That expected result does not hold on the page: another is asked for."
+                        : "No expected result held for step " + number + ": it is kept without one.";
+                publish();
+                return again ? new StepOutcome.NotHeld(message) : new StepOutcome.NoExpected(message);
+            }
+            draft.acceptExpected();
+            publish();
+            return new StepOutcome.Checked(check, number);
+        }
+    }
+
+    /** The last step kept without an expected result: the user's choice, when none the model proposes fits. */
+    public BuildState skipExpected() {
+        synchronized (lock) {
+            if (!draft.isExpecting()) throw new JTestsException("No step waits for its expected result.");
+            site.clearHighlightQuietly();
+            draft.skipExpected();
+            message = "";
+            return publish();
+        }
+    }
+
+    /** Declines the step on offer: the model is told so, and why, when it is asked for the next one. */
+    void rejectProposal(String reason) {
+        synchronized (lock) {
+            if (draft.proposal() == null) throw new JTestsException("No step to decline.");
+            draft.reject(reason);
+            site.clearHighlightQuietly();
+            publish();
+        }
+    }
+
+    /**
+     * Shows the test from its start, in a browser window, one step at a time: the site opened anew, its first step
+     * highlighted. The login is a step of the demo — typed with {@code siteLogin}, the site's login given this session,
+     * or done by the user when the test's login is by hand.
+     */
+    public BuildState startDemo(Credentials siteLogin) {
+        synchronized (lock) {
+            refuseWhileWorking();
+            if (!draft.hasSteps()) throw new JTestsException("The test has no step to show yet.");
+            TestPlan plan = draft.plan();
+            if (!plan.loginSteps().isEmpty() && siteLogin.isEmpty()) {
+                throw new LoginMissingException("This test logs in: give the site's login in the bar above, then start the demo again.");
+            }
+            draft.dropProposal();
+            ready = false;
+            afterLogin = AfterLogin.NOTHING;
+            try {
+                demo.start(draft.siteId(), plan, siteLogin);
+            } catch (BrowserException failure) {
+                JTestsException refused = site.failure(failure);
+                forgetSite();
+                publish();
+                throw refused;
+            }
+            return publish();
+        }
+    }
+
+    /** Does the demo's step shown and checks its expected result, then shows the next one ({@link DemoControl#next}). */
+    public BuildState demoNext() { return demo.next(); }
+
+    /** Plays the demo's steps one after another to its end, {@code pause} before each ({@link DemoControl#play}). */
+    public BuildState playDemo(Duration pause) { return demo.play(pause); }
+
+    /** Pauses a demo being played: the step highlighted stays, for Next or for Play all again. */
+    public BuildState pauseDemo() { return demo.pause(); }
+
+    /** Ends the demo; the browser stays where it is. */
+    public BuildState stopDemo() { return demo.stop(); }
+
+    /**
+     * The page's DOM as the browser holds it now — read through the browser's own connection, nothing installed in
+     * the application — scrubbed of the credentials.
+     */
+    public Browser.PageDom readDom() {
+        synchronized (lock) {
+            site.requireOpen();
+            try {
+                return PageInspection.dom(site);
+            } catch (BrowserException failure) {
+                throw site.failure(failure);
+            }
+        }
+    }
+
+    /**
+     * The model's analysis of the page as it is now, seen as a screenshot (a model that reads images) or as its DOM;
+     * {@code question} may be empty. A screenshot cannot be scrubbed: what the page shows is what the model sees.
+     */
+    public String analysePage(String question, PagePrompt.View view) {
+        synchronized (lock) {
+            site.requireOpen();
+            LanguageModel model = models.get();
+            try {
+                // the step highlighted is drawn again once the screenshot is taken: the demo's, or the step on offer
+                String answer = demo.isOn()
+                        ? PageInspection.analyse(site, model, question, view, demo.highlighted(), demo.highlightedNumber())
+                        : PageInspection.analyse(site, model, question, view, draft.proposal(), proposalNumber());
+                LOG.info(() -> "page analysed from its " + view.name().toLowerCase(Locale.ROOT) + " by " + model.describe());
+                return answer;
+            } catch (ModelException | BrowserException failure) {
+                throw site.failure(failure);
+            }
+        }
+    }
+
+    /** The test as it stands, to save, with its site: refused before it has a step. */
+    public TestToSave testToSave() {
+        synchronized (lock) {
+            if (!draft.hasTest() || !draft.hasSteps()) throw new JTestsException("No step yet: there is nothing to save.");
+            return new TestToSave(draft.siteId(), draft.plan());
+        }
+    }
+
+    /** The site of the test worked on; empty when there is none. */
+    public String testSiteId() {
+        synchronized (lock) {
+            return draft.siteId();
+        }
+    }
+
+    /** The program's end: the browser closed at once, never waiting for a model's answer. */
+    public void close() {
+        site.closeNow();
+    }
+
+    /** Opens the site anew — in a window when {@code shown}, else out of sight; a failure forgets it, the page told so. */
+    private void openSite(String siteId, URI address, Credentials login, boolean shown) {
+        ready = false;
+        afterLogin = AfterLogin.NOTHING;
+        try {
+            message = site.open(siteId, address, login, shown);
+        } catch (BrowserException failure) {
+            JTestsException refused = site.failure(failure);
+            forgetSite();
+            publish();
+            throw refused;
+        }
+    }
+
+    /**
+     * The new test started on the page the browser shows now, logged in: a page that asks for a login the test does
+     * not have yet is logged in first; the page it starts from is where the browser is.
+     */
+    private void startHere(String name, String siteId, String request, Credentials siteLogin) throws BrowserException {
+        Browser browser = site.loggedInBrowser();
+        // read first: it waits for the page to settle, a login form its scripts draw included
+        browser.snapshot();
+        boolean loginAdded = site.testHasNoLogin() && browser.asksForLogin();
+        if (loginAdded) logInFirst(siteLogin);
+        URI here = URI.create(browser.snapshot().url());
+        BrowserStep start = here.equals(site.url()) ? null
+                : new BrowserStep(StepAction.NAVIGATE, null, site.scrub(here.toString()), "Go where the test starts.");
+        draft.begin(name, siteId, request, site.url(), site.origin(), site.loginSteps(), site.loginByHand(), start);
+        if (loginAdded) draft.loginAdded();
+        ready = true;
+    }
+
+    /**
+     * The browser taken where the test's last step leaves it: the site opened anew out of sight and logged in as the
+     * test does, then its steps played. A login by hand waits for the user, in a window.
+     */
+    private void goToTheLastStep(Credentials siteLogin) {
+        TestPlan plan = draft.plan();
+        if (!plan.loginSteps().isEmpty() && siteLogin.isEmpty()) {
+            throw new LoginMissingException("This test logs in: give the site's login in the bar above, and JTests goes on with your message.");
+        }
+        openSite(draft.siteId(), plan.url(), plan.loginSteps().isEmpty() ? Credentials.none() : siteLogin, plan.loginByHand());
+        if (plan.loginByHand()) site.askLoginByHand();
+        if (site.connection() == Connection.LOGIN_BY_HAND) {
+            afterLogin = AfterLogin.PLAY_THE_STEPS;
+            message = "Log in by hand in the browser window, then say you are logged in: the test's steps are played from there.";
+            return;
+        }
+        try {
+            playTheStepsOutOfSight();
+        } catch (BrowserException failure) {
+            throw site.failure(failure);
+        }
+    }
+
+    /** The test's steps played from where the login left the browser; a step that fails stops there. */
+    private void playTheStepsOutOfSight() throws BrowserException {
+        Browser browser = site.loggedInBrowser();
+        TestPlan plan = draft.plan();
+        if (plan.start() != null) browser.perform(plan.start());
+        for (int i = 0; i < plan.steps().size(); i++) {
+            PlanStep step = plan.steps().get(i);
+            int number = plan.stepNumber(i);
+            try {
+                for (BrowserStep statement : step.statements()) browser.perform(statement);
+            } catch (BrowserException failure) {
+                throw new JTestsException("Step " + number + " no longer works on the site: " + site.scrub(failure.getMessage())
+                        + " Change it or delete it, then say again what the test should do.");
+            }
+        }
+        ready = true;
+    }
+
+    /** The login the page asks for, done now and put at the test's start; refused, with what to do, when there is none. */
+    private void logInFirst(Credentials siteLogin) throws BrowserException {
+        if (siteLogin.isEmpty()) {
+            throw new LoginMissingException("Missing step: the login. This page asks for one: give the site's login in the bar above, "
+                    + "and JTests goes on with your message. The login becomes step " + TestPlan.LOGIN_STEP + ".");
+        }
+        message = site.logInHere(siteLogin);
+        if (site.connection() == Connection.LOGIN_BY_HAND) {
+            publish();
+            throw new JTestsException(message);
+        }
+        message = "Logged in: the login is step " + TestPlan.LOGIN_STEP + " of the test, after opening the site.";
+        LOG.info(() -> "logged in at the test's start: " + site.origin());
+    }
+
+    /** The number the step on offer bears: the next step's, or the last step's while its expected result is awaited. */
+    private int proposalNumber() {
+        return stepNumber(draft.steps().size() - (draft.isExpecting() ? 1 : 0));
+    }
+
+    /** The number a step of the test bears: the plan's rule, opening the site step 1, its login step 2 when it has one. */
+    private int stepNumber(int index) {
+        return draft.plan().stepNumber(index);
+    }
+
+    /** The site forgotten: the browser closed, the login and the connection gone; the test stays, its browser to go back to. */
+    private void forgetSite() {
+        demo.end();
+        site.forget();
+        ready = false;
+        afterLogin = AfterLogin.NOTHING;
+        draft.dropProposal();
+        message = "";
+    }
+
+    private BuildState publish() {
+        TestPlan test = draft.plan();
+        String source = draft.hasSteps() ? PlaywrightTestWriter.write(test) : "";
+        BuildState.TestLogin login = test.hasLogin() ? new BuildState.TestLogin(test.loginSteps(), test.loginByHand(), draft.isLoginAdded()) : null;
+        URI address = draft.hasTest() ? draft.url() : site.url();
+        state = new BuildState(draft.hasTest() ? draft.siteId() : site.siteId(), site.connection(), address == null ? "" : address.toString(), message,
+                draft.testName(), draft.request(), login, test.steps(), test.firstStepNumber(), test.checks(), source, ready,
+                demo.state(), site.isShown(), chat.entries(), conversationBusy());
+        return state;
+    }
+}

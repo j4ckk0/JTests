@@ -55,7 +55,7 @@ import { ViewCall, valueOf } from './view-call';
         }
         @if (!map.running && map.note) {
           <span class="note">{{ map.note }}
-            @if (asksForLogin(map.note)) {
+            @if (map.needsLogin) {
               <button type="button" class="link" (click)="asking.set(true)">Give it and analyse again</button>
             }
           </span>
@@ -167,11 +167,6 @@ export class SiteMapStatus {
   protected start(): void {
     this.asking.set(false);
     this.call.send('…', this.api.analyseSite(this.site()), (map) => this.show(map));
-  }
-
-  /** Whether the analysis ended for want of the site's login. */
-  protected asksForLogin(note: string): boolean {
-    return note.startsWith('The site asks for a login') || note.startsWith('The login did not work');
   }
 
   protected stop(): void {

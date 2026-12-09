@@ -24,13 +24,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.BrowserStep;
 
 /**
  * A step of a plan: an action — or a check standing on its own — and the result expected once it is done, a check of
  * the page; none for a check standing on its own, or a step kept without one.
  */
-public record PlanStep(GuideStep action, GuideStep expected) {
+public record PlanStep(BrowserStep action, BrowserStep expected) {
 
     public PlanStep {
         Objects.requireNonNull(action, "action");
@@ -40,17 +40,17 @@ public record PlanStep(GuideStep action, GuideStep expected) {
     }
 
     /** A step without an expected result. */
-    public static PlanStep of(GuideStep action) { return new PlanStep(action, null); }
+    public static PlanStep of(BrowserStep action) { return new PlanStep(action, null); }
 
     /** How many checks it holds: its expected result, and the action itself when it is a check. */
     public int checks() { return (action.action().isCheck() ? 1 : 0) + (expected != null ? 1 : 0); }
 
     /** The step's statements in the order they are done: the action, then its expected result. */
-    public List<GuideStep> statements() { return expected == null ? List.of(action) : List.of(action, expected); }
+    public List<BrowserStep> statements() { return expected == null ? List.of(action) : List.of(action, expected); }
 
     /** Every statement of these steps, in order: what a model is told was done. */
-    public static List<GuideStep> statements(List<PlanStep> steps) {
-        List<GuideStep> all = new ArrayList<>();
+    public static List<BrowserStep> statements(List<PlanStep> steps) {
+        List<BrowserStep> all = new ArrayList<>();
         for (PlanStep step : steps) all.addAll(step.statements());
         return all;
     }

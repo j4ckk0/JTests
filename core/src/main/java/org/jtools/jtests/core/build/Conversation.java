@@ -1,0 +1,323 @@
+package org.jtools.jtests.core.build;
+
+/*-
+ * #%L
+ * JTests core
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.function.BiFunction;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import java.util.stream.IntStream;
+
+import org.jtools.jtests.core.Credentials;
+import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.StoppableWork;
+import org.jtools.jtests.core.build.BuildSession.TestToSave;
+import org.jtools.jtests.core.build.ChatEntry.Kind;
+import org.jtools.jtests.core.plan.PlanEdit;
+import org.jtools.jtests.core.plan.TestPlan;
+
+/**
+ * The chat's messages about the test worked on, taken in order. A simple change of the steps — "remove step 3", "move
+ * step 4 before step 2", a step explained otherwise, the login by hand — is done and saved at once; the page's step
+ * buttons send it as a command ({@link #take(ChatCommand)}), which the chat shows as the words it stands for. Steps to
+ * add, or a step changed in words, are the builder's ({@link TestBuilder}), on a thread of its own, one message at a
+ * time: the page reads the state meanwhile, a message sent then is enqueued and taken once the builder has finished, and Stop
+ * cuts its wait short and drops the enqueued ones. A message the builder could not do for want of the site's login
+ * ({@link LoginMissingException}) is kept, and said again once the login is given. Every change of the session's
+ * state is the session's, under its lock; whether the conversation is at work is read without it.
+ */
+public final class Conversation {
+
+    /** What the builder says when the user stopped it. */
+    static final String STOPPED = "Stopped.";
+    private static final Logger LOG = Logger.getLogger(Conversation.class.getName());
+
+    private final BuildSession session;
+    private final Consumer<TestToSave> keep;
+    private final BiFunction<TestToSave, List<PlanEdit>, TestPlan> edit;
+    private final Function<String, Credentials> logins;
+    private final Consumer<String> refuseItself;
+
+    /** Whether the builder is at work on a message: set as it starts under the session's lock, read and unset without it. */
+    private volatile boolean working;
+    /** Whether the messages enqueued are being taken, once the builder has finished: the page still reads the state again meanwhile. */
+    private volatile boolean draining;
+    /** The builder's job, a new one each time it is set to work: Stop asks it to stop, and cuts its wait short. */
+    private volatile StoppableWork job = new StoppableWork(STOPPED);
+    /** The user's messages sent while the builder works, in order, each with what it asks: taken once it has finished. */
+    private final Queue<Enqueued> queued = new ConcurrentLinkedQueue<>();
+    /** The message that stopped for want of the site's login: said again once it is given; null when none waits. */
+    private volatile String waitingForLogin;
+
+    /**
+     * The conversation about the session's test. {@code keep} saves the test as it stands; {@code edit} saves it, then
+     * edits its saved steps and gives its plan as saved now; {@code logins} gives the login given this session for a
+     * site, by its id, none without one; {@code refuseItself} refuses an address that is this JTests itself, whose
+     * page a test must not act on.
+     */
+    public Conversation(BuildSession session, Consumer<TestToSave> keep, BiFunction<TestToSave, List<PlanEdit>, TestPlan> edit,
+                        Function<String, Credentials> logins, Consumer<String> refuseItself) {
+        this.session = session;
+        this.keep = keep;
+        this.edit = edit;
+        this.logins = logins;
+        this.refuseItself = refuseItself;
+        session.attach(this);
+    }
+
+    /**
+     * A message of the chat about the test worked on: enqueued while the builder works; a simple change of the steps
+     * done at once; a step changed in words, or what the test should do next, given to the builder, which says in
+     * the chat what it does. Every change is saved.
+     */
+    public BuildState take(String message) {
+        if (message == null || message.isBlank()) throw new JTestsException("Say what the test should do.");
+        return take(ChatCommand.read(message), message);
+    }
+
+    /**
+     * A change of the steps the page's buttons ask — or any command — taken as the message the user would have typed
+     * for it ({@link ChatCommand#said}): the same checks, the same lines in the chat, and nothing read back from words.
+     */
+    public BuildState take(ChatCommand command) {
+        return take(command, command.said());
+    }
+
+    /** What the user asked, and the words the chat shows for it: what they typed, or what they would have typed. */
+    private BuildState take(ChatCommand command, String message) {
+        BuildState state = session.state();
+        if (state.testName().isEmpty()) throw new JTestsException("Choose a test, or create one, first.");
+        refuseItself.accept(state.url());
+        if (working) return enqueue(command, message.strip());
+        return switch (command) {
+            case ChatCommand.Build build -> build(build.request(), siteLogin());
+            case ChatCommand.Change change -> changeStep(message, indexOf(state, change.number()), change.instruction(), siteLogin());
+            case ChatCommand.Remove remove -> {
+                int index = indexOf(state, remove.number());
+                List<PlanEdit> edits = new ArrayList<>(edits(state));
+                edits.remove(index);
+                String caption = state.steps().get(index).action().caption().replaceAll("[.\\s]+$", "");
+                yield editInChat(message, edits, "Step " + remove.number() + " removed: " + caption
+                        + (index < edits.size() ? ". The steps after it are numbered one less." : "."));
+            }
+            case ChatCommand.LoginByHand byHand -> loginByHand(message);
+            case ChatCommand.Rename rename -> {
+                int index = indexOf(state, rename.number());
+                List<PlanEdit> edits = new ArrayList<>(edits(state));
+                PlanEdit was = edits.get(index);
+                edits.set(index, new PlanEdit(was.from(), rename.caption(), was.keepExpected()));
+                yield editInChat(message, edits, "Step " + rename.number() + " now reads: " + rename.caption());
+            }
+            case ChatCommand.Move move -> {
+                int from = indexOf(state, move.number());
+                int to = indexOf(state, move.target());
+                List<PlanEdit> all = edits(state);
+                List<PlanEdit> edits = new ArrayList<>(all);
+                PlanEdit moved = edits.remove(from);
+                edits.add(edits.indexOf(all.get(to)) + (move.before() ? 0 : 1), moved);
+                yield editInChat(message, edits, "Step " + move.number() + " moved " + (move.before() ? "before" : "after") + " step "
+                        + move.target() + ": the steps are numbered again.");
+            }
+        };
+    }
+
+    /**
+     * Stops the builder at once: the model's answer, or the browser's steps, it waits for are given up; the messages
+     * enqueued are dropped. Never waits for the builder.
+     */
+    public BuildState stop() {
+        StoppableWork now = job;
+        if (working && !now.stopAsked()) session.addToChatAtOnce(Kind.INFO, "Stopping…");
+        now.stop();
+        if (!queued.isEmpty()) {
+            queued.clear();
+            session.addToChatAtOnce(Kind.INFO, "Your enqueued messages are dropped.");
+        }
+        return session.withTheChatNow();
+    }
+
+    /**
+     * The site's login was just given: the message that stopped for want of it, when the session's test is on that
+     * site, is taken again, as if it had just been said.
+     */
+    public void loginGiven(String siteId) {
+        if (!session.testSiteId().equals(siteId) || working) return;
+        String waiting = waitingForLogin;
+        waitingForLogin = null;
+        if (waiting == null) return;
+        session.addToChat(Kind.INFO, "The login is given: JTests goes on with your message.");
+        try {
+            take(waiting);
+        } catch (JTestsException refused) {
+            session.addToChat(Kind.of(refused), refused.getMessage());
+        }
+    }
+
+    /** Refuses what must wait for the builder: another message's work, a change of test, a demo. */
+    void refuseWhileWorking() {
+        if (working) throw new JTestsException("JTests is still working on your last request: wait, or stop it.");
+    }
+
+    /** Whether the conversation is at work — the builder on a message, or the enqueued ones being taken: the state says so. */
+    boolean isBusy() { return working || draining; }
+
+    /** The message that waited for the site's login forgotten: the session works on another test, its chat begun again. */
+    void forgetTheWaiting() { waitingForLogin = null; }
+
+    /** What the user asked added to the test, on the builder's thread: see {@link TestBuilder#build}. */
+    private BuildState build(String request, Credentials siteLogin) {
+        return runBuilder(request, builder -> builder.build(request, siteLogin));
+    }
+
+    /** The test's step of that index changed as the user said, on the builder's thread: see {@link TestBuilder#changeStep}. */
+    private BuildState changeStep(String said, int index, String instruction, Credentials siteLogin) {
+        return runBuilder(said, builder -> builder.changeStep(index, instruction, siteLogin));
+    }
+
+    /**
+     * The user's words in the conversation, then the builder's task on a thread of its own, with a new job for Stop;
+     * once it has finished, the messages enqueued meanwhile are taken. A message refused for want of the site's login
+     * is kept, to say again once it is given.
+     */
+    private BuildState runBuilder(String said, Consumer<TestBuilder> task) {
+        StoppableWork now = new StoppableWork(STOPPED);
+        session.handToTheBuilder(said, () -> {
+            working = true;
+            job = now;
+            waitingForLogin = null;
+        });
+        Thread.ofVirtual().name("test-builder").start(() -> {
+            try {
+                task.accept(new TestBuilder(session, now, keep));
+            } catch (LoginMissingException missing) {
+                // the builder said why in the chat already
+                waitingForLogin = said;
+            } catch (RuntimeException unexpected) {
+                LOG.log(Level.WARNING, "the builder stopped", unexpected);
+                session.addToChat(Kind.PROBLEM, "Something went wrong: " + unexpected.getMessage());
+            } finally {
+                draining = true;
+                working = false;
+                try {
+                    takeTheEnqueued();
+                } finally {
+                    draining = false;
+                    session.publishAgain();
+                }
+            }
+        });
+        return session.state();
+    }
+
+    /** A message enqueued: what it asks, and the words the chat shows for it. */
+    private record Enqueued(ChatCommand command, String message) {}
+
+    /**
+     * A message sent while the builder works: said in the conversation as enqueued, and taken once it has finished.
+     * Never waits for the builder.
+     */
+    private BuildState enqueue(ChatCommand command, String message) {
+        queued.add(new Enqueued(command, message));
+        return session.addToChatAtOnce(Kind.QUEUED, "Enqueued: " + session.scrub(message));
+    }
+
+    /** The messages enqueued while the builder worked, taken in order, until one sets it to work again. */
+    private void takeTheEnqueued() {
+        for (Enqueued next = queued.poll(); next != null; next = queued.poll()) {
+            try {
+                take(next.command(), next.message());
+            } catch (JTestsException refused) {
+                session.addToChat(Kind.of(refused), refused.getMessage());
+            }
+            if (working) return;
+        }
+    }
+
+    /**
+     * The test's login done by hand from now on — a site with a captcha, a code by text message —: JTests' login steps
+     * dropped, the test pausing there, in a window, for a person to log in.
+     */
+    private BuildState loginByHand(String message) {
+        refuseWhileWorking();
+        session.addToChat(Kind.USER, message);
+        BuildState state = session.state();
+        if (state.steps().isEmpty()) return session.addToChat(Kind.PROBLEM, "The test has no step yet: say first what it should do.");
+        if (state.login() != null && state.login().byHand()) return session.addToChat(Kind.INFO, "The login is already by hand.");
+        TestToSave current = session.testToSave();
+        TestPlan plan = current.test();
+        TestPlan byHand = plan.withLoginByHand();
+        try {
+            keep.accept(new TestToSave(current.siteId(), byHand));
+        } catch (JTestsException refused) {
+            return session.addToChat(Kind.PROBLEM, refused.getMessage());
+        }
+        session.showEditedPlan(byHand, IntStream.range(0, plan.steps().size()).boxed().toList());
+        return session.addToChat(Kind.DONE, "Step " + TestPlan.LOGIN_STEP + " is now a login by hand: the test pauses there, "
+                + "in a browser window, for a person to log in. Run it with its window shown.");
+    }
+
+    /** A simple change the chat asked, done and saved at once, and said in the conversation. */
+    private BuildState editInChat(String message, List<PlanEdit> edits, String done) {
+        refuseWhileWorking();
+        session.addToChat(Kind.USER, message);
+        try {
+            TestPlan saved = edit.apply(session.testToSave(), edits);
+            session.showEditedPlan(saved, edits.stream().map(PlanEdit::from).toList());
+        } catch (JTestsException refused) {
+            return session.addToChat(Kind.PROBLEM, refused.getMessage());
+        }
+        return session.addToChat(Kind.DONE, done);
+    }
+
+    /** The test's steps as they are, for an edit. */
+    private static List<PlanEdit> edits(BuildState state) {
+        List<PlanEdit> edits = new ArrayList<>();
+        for (int i = 0; i < state.steps().size(); i++) {
+            edits.add(new PlanEdit(i, state.steps().get(i).action().caption(), state.steps().get(i).expected() != null));
+        }
+        return edits;
+    }
+
+    /** The index, in the test's steps, of the step the user numbered; refused for the login and for a step there is not. */
+    private static int indexOf(BuildState state, int number) {
+        if (number == TestPlan.OPEN_STEP) throw new JTestsException("Step 1 opens the site: it stays, at the address the test was made with.");
+        if (state.login() != null && number == TestPlan.LOGIN_STEP) {
+            throw new JTestsException("Step " + number + " is the login: select it to see how it logs in, or say “log in by hand”.");
+        }
+        int index = number - state.firstStepNumber();
+        if (index < 0 || index >= state.steps().size()) {
+            throw new JTestsException(state.steps().isEmpty() ? "The test has no step yet." : "There is no step " + number + ": the steps are "
+                    + state.firstStepNumber() + " to " + (state.firstStepNumber() + state.steps().size() - 1) + ".");
+        }
+        return index;
+    }
+
+    /** The login given this session for the site of the test worked on; none without one. */
+    private Credentials siteLogin() {
+        String siteId = session.testSiteId();
+        return siteId.isEmpty() ? Credentials.none() : logins.apply(siteId);
+    }
+}

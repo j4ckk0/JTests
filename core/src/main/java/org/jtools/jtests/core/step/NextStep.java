@@ -21,14 +21,18 @@ package org.jtools.jtests.core.step;
  */
 
 /**
- * What a language model answers when asked for the next step of a guide: a step to show and perform, or the end of
- * the guide with what it says was done.
+ * What a language model answers when asked for the next step of a test: a step to show and perform, or the end of
+ * the request with what it says was done. {@link StepParser} reads one of these two from an answer; {@link Refused} is
+ * the verdict of the one who asks, once no answer could be used — never the parser's.
  */
 public sealed interface NextStep {
 
-    /** A step to highlight, then perform once the user agrees. */
-    record Proposed(GuideStep step) implements NextStep {}
+    /** A step to highlight, then perform. */
+    record Proposed(BrowserStep step) implements NextStep {}
 
     /** The user's request is fulfilled (or cannot be): the model's last word to them. */
     record Finished(String summary) implements NextStep {}
+
+    /** No answer could be used, however many times the model was asked: why the last one was refused. */
+    record Refused(String lastRefusal) implements NextStep {}
 }

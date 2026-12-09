@@ -23,7 +23,7 @@ package org.jtools.jtests.api;
 import java.util.List;
 import java.util.Map;
 
-/** What every endpoint reads of a JSON body: a string, a list of strings, a flag — anything else is a 400. */
+/** What every endpoint reads of a JSON body: a string, a list of strings, a whole number, a flag — anything else is a 400. */
 final class ApiBodies {
 
     private ApiBodies() {}
@@ -41,6 +41,12 @@ final class ApiBodies {
         if (value == null) return List.of();
         if (value instanceof List<?> list && list.stream().allMatch(String.class::isInstance)) return list.stream().map(String.class::cast).toList();
         throw new IllegalArgumentException(key + ": a list of strings");
+    }
+
+    /** A whole number — a step's —: required. */
+    static int number(Map<String, Object> body, String key) {
+        if (body.get(key) instanceof Number number && number.doubleValue() == number.intValue()) return number.intValue();
+        throw new IllegalArgumentException(key + ": a whole number");
     }
 
     static boolean flag(Map<String, Object> body, String key) {

@@ -30,7 +30,7 @@ import java.net.URI;
 import java.util.List;
 
 import org.jtools.jtests.core.plan.TestPlan;
-import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 import org.junit.jupiter.api.Test;
@@ -40,8 +40,8 @@ class PlaywrightTestWriterTest {
     @Test
     void refusesAsATestsNameEveryClassAGeneratedTestOrSuiteImports() {
         String test = PlaywrightTestWriter.write(TestPlan.ofActions("Orders", "Open the orders", URI.create("https://app.example/"),
-                List.of(new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#user"), GuideStep.USERNAME, "Type it")), false, null,
-                List.of(new GuideStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders"))));
+                List.of(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#user"), BrowserStep.USERNAME, "Type it")), false, null,
+                List.of(new BrowserStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders"))));
         String suite = SuiteWriter.write("Everything", "Everything", List.of("Orders"));
         java.util.regex.Matcher imported = java.util.regex.Pattern.compile("(?m)^import (?:static )?[\\w.]+\\.([A-Z]\\w*)(?:\\.\\w+)?;").matcher(test + suite);
         int found = 0;
@@ -59,11 +59,11 @@ class PlaywrightTestWriterTest {
     @Test
     void writesEachStepAsOneStatement() {
         assertEquals("page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName(\"Save\").setExact(true)).first().click();",
-                PlaywrightTestWriter.statement(new GuideStep(StepAction.CLICK, Target.role("button", "Save"), null, "")));
+                PlaywrightTestWriter.statement(new BrowserStep(StepAction.CLICK, Target.role("button", "Save"), null, "")));
         assertEquals("page.getByLabel(\"Email\", new Page.GetByLabelOptions().setExact(true)).first().fill(\"me+\" + System.getenv(\"JTESTS_USERNAME\"));",
-                PlaywrightTestWriter.statement(new GuideStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Email"), "me+{{username}}", "")));
+                PlaywrightTestWriter.statement(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Email"), "me+{{username}}", "")));
         assertEquals("assertThat(page.getByRole(AriaRole.STATUS, new Page.GetByRoleOptions().setName(\"Saved\").setExact(true)).first()).containsText(\"Tea\");",
-                PlaywrightTestWriter.statement(new GuideStep(StepAction.EXPECT_TEXT, Target.role("status", "Saved"), "Tea", "")));
+                PlaywrightTestWriter.statement(new BrowserStep(StepAction.EXPECT_TEXT, Target.role("status", "Saved"), "Tea", "")));
     }
 
     @Test
@@ -82,8 +82,8 @@ class PlaywrightTestWriterTest {
     void writesAJUnitTestThatLogsInFromTheEnvironmentAndWaitsForIt() {
         String source = PlaywrightTestWriter.write(TestPlan.ofActions("SaveAnOrder", "Save an order\n*/ evil();",
                 URI.create("https://app.example/"),
-                List.of(new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#user"), GuideStep.USERNAME, "")), false, null,
-                List.of(new GuideStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders"))));
+                List.of(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#user"), BrowserStep.USERNAME, "")), false, null,
+                List.of(new BrowserStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders"))));
         assertTrue(source.contains("class SaveAnOrder {"));
         assertTrue(source.contains("@DisplayName(\"Save an order */ evil();\")"));
         assertTrue(source.contains("@TestMethodOrder(MethodOrderer.OrderAnnotation.class)"), "the steps run in order");

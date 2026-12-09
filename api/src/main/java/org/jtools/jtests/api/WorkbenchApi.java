@@ -32,12 +32,12 @@ import java.util.Map;
 import org.jtools.framework.server.Answer;
 import org.jtools.framework.server.WebServer;
 import org.jtools.framework.support.Json;
+import org.jtools.jtests.core.plan.PlanEdit;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.script.PlaywrightTestWriter;
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.sitemap.SiteMap;
 import org.jtools.jtests.core.sitemap.SiteMaps;
-import org.jtools.jtests.core.workbench.PlanEdit;
 import org.jtools.jtests.core.workbench.RunRecord;
 import org.jtools.jtests.core.workbench.RunScheduler;
 import org.jtools.jtests.core.workbench.SavedTest;
@@ -86,14 +86,9 @@ final class WorkbenchApi {
         TestLibrary library = workbench.library();
         RunScheduler runs = workbench.runs();
         server.get(WORKSPACE, ex -> Map.of("folder", workbench.workspace().root().toString()))
-                .get(SITES, ex -> {
-                    application.servedOn(ex.getLocalAddress().getPort());
-                    return sites.all().stream().map(site -> site(site, sites)).toList();
-                })
+                .get(SITES, ex -> sites.all().stream().map(site -> site(site, sites)).toList())
                 .post(SITE_SAVE, ex -> {
-                    application.servedOn(ex.getLocalAddress().getPort());
                     Map<String, Object> body = ex.jsonObject();
-                    application.refuseItself(text(body, "url"));
                     return site(sites.save(text(body, "id"), text(body, "name"), text(body, "url")), sites);
                 })
                 .post(SITE_DELETE, ex -> {
@@ -161,9 +156,7 @@ final class WorkbenchApi {
                         runs.report(ex.query("site", ""), ex.query("id", "")).getBytes(StandardCharsets.UTF_8)))
                 .get(RUN_SCREENSHOT, ex -> Answer.bytes("image/png", runs.screenshot(ex.query("site", ""), ex.query("id", ""), ex.query("name", ""))))
                 .post(RUN_START, ex -> {
-                    application.servedOn(ex.getLocalAddress().getPort());
                     Map<String, Object> body = ex.jsonObject();
-                    application.refuseItself(sites.require(text(body, "site")).url());
                     return run(runs.start(text(body, "site"), texts(body, "tests"), text(body, "suite"), flag(body, "watch")).record(), true);
                 })
                 .post(RUN_CANCEL, ex -> {
@@ -203,6 +196,7 @@ final class WorkbenchApi {
         out.put("complete", map.complete());
         // how the last analysis ended: told by the analysis this session, else by the map's file
         out.put("note", analysis.running() || !analysis.note().isEmpty() ? analysis.note() : map.stoppedShort());
+        out.put("needsLogin", analysis.needsLogin());
         return out;
     }
 
@@ -212,11 +206,12 @@ final class WorkbenchApi {
         out.put("request", test.request());
         out.put("created", test.created());
         out.put("checks", test.checks());
-        out.put("byHand", test.byHand());
+        out.put("writtenByHand", test.writtenByHand());
         out.put("lastStatus", test.lastStatus());
         out.put("lastRunAt", test.lastRunAt());
         out.put("hasPlan", test.hasPlan());
         out.put("editedByHand", test.editedByHand());
+        out.put("demoable", test.demoable());
         return out;
     }
 
@@ -224,7 +219,7 @@ final class WorkbenchApi {
     static Map<String, Object> plan(TestPlan plan) {
         Map<String, Object> out = Json.obj();
         out.put("hasLogin", plan.hasLogin());
-        out.put("loginByHand", plan.loggedInByHand());
+        out.put("loginByHand", plan.loginByHand());
         out.put("url", plan.url().toString());
         out.put("loginStep", TestPlan.LOGIN_STEP);
         out.put("firstStepNumber", plan.firstStepNumber());

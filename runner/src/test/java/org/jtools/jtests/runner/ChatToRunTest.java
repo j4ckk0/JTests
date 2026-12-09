@@ -27,10 +27,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentLinkedDeque;
 
 import org.jtools.jtests.browser.FixtureApplication;
 import org.jtools.jtests.browser.PlaywrightBrowser;
@@ -38,15 +38,16 @@ import org.jtools.jtests.browser.PlaywrightInstallation;
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.JTestsException;
-import org.jtools.jtests.core.guide.GuideSession;
-import org.jtools.jtests.core.guide.GuideState;
+import org.jtools.jtests.core.build.BuildState;
+import org.jtools.jtests.core.build.ChatEntry;
+import org.jtools.jtests.core.build.Connection;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.ModelRequest;
 import org.jtools.jtests.core.port.ModelSettings;
 import org.jtools.jtests.core.port.ModelSettingsStore;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.script.TestEnvironment;
-import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 import org.jtools.jtests.core.workbench.SavedTest;
@@ -66,9 +67,9 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class ChatToRunTest {
 
-    /** A model that answers what the test scripted, in order. */
+    /** A model that answers what the test scripted, in order: asked on the builder's thread, scripted on the test's. */
     static final class ScriptedModel implements LanguageModel {
-        final Deque<String> answers = new ArrayDeque<>();
+        final Deque<String> answers = new ConcurrentLinkedDeque<>();
 
         @Override
         public String answer(ModelRequest request) {
@@ -87,6 +88,19 @@ class ChatToRunTest {
         }
     }
 
+    /** The chat's state once the builder has done what the last message asked, in a real browser: up to a minute. */
+    private static BuildState awaitBuilt(JTests jtests) throws InterruptedException {
+        for (int i = 0; i < 600 && jtests.state().working(); i++) Thread.sleep(100);
+        BuildState state = jtests.state();
+        assertFalse(state.working(), "the builder still works: " + said(state));
+        return state;
+    }
+
+    /** What the chat said, to explain a failure. */
+    private static String said(BuildState state) {
+        return state.chat().stream().map(ChatEntry::text).toList().toString();
+    }
+
     private static RunRecord awaitEnd(Workbench workbench, String siteId, TestRun run) throws InterruptedException {
         for (int i = 0; i < 600 && run.status() == RunStatus.RUNNING; i++) Thread.sleep(100);
         Thread.sleep(300);   // the run's file is written once it has ended
@@ -101,42 +115,39 @@ class ChatToRunTest {
             JTests jtests = new JTests(PlaywrightBrowser.launcher(PlaywrightInstallation.find(), true), settings -> model,
                     ModelSettingsStore.inMemory(), workbench);
             try {
-                jtests.useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "scripted", ""));
+                jtests.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "scripted", ""));
                 Site site = workbench.sites().save("", "Fixture", application.url("/home").toString());
                 workbench.sites().setLogin(site.id(), FixtureApplication.USERNAME, FixtureApplication.PASSWORD);
-                assertEquals(GuideSession.Connection.LOGGED_IN, jtests.newTest(site.id(), "OrderTea", "Order tea").connection());
+                jtests.createTest(site.id(), "OrderTea");
 
-                GuideSession guide = jtests.guide();
+                // a message per step; the model's "done" when asked for an expected result is refused, so the first two
+                // steps are kept without one
                 model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"Open the orders\"}");
-                guide.proposeNext();
-                jtests.keep();
-                jtests.skipExpected();
+                jtests.chat("Open the orders");
+                BuildState opened = awaitBuilt(jtests);
+                assertEquals(Connection.LOGGED_IN, opened.connection(), opened.message());
+                assertEquals(1, opened.steps().size(), said(opened));
                 model.answers.add("{\"action\":\"fill\",\"target\":{\"by\":\"label\",\"text\":\"Product\"},\"value\":\"Tea\",\"caption\":\"Name it\"}");
-                guide.proposeNext();
-                jtests.keep();
-                jtests.skipExpected();
-                model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"role\",\"role\":\"button\",\"name\":\"Save\"},\"caption\":\"Save it\"}");
-                guide.proposeNext();
-                jtests.keep();
+                jtests.chat("Name the product Tea");
+                assertEquals(2, awaitBuilt(jtests).steps().size());
 
                 // the save's expected result: one that does not hold goes back to the model, which proposes another
+                model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"role\",\"role\":\"button\",\"name\":\"Save\"},\"caption\":\"Save it\"}");
                 model.answers.add("{\"action\":\"expect_text\",\"target\":{\"by\":\"css\",\"text\":\"[role=status]\"},\"value\":\"Order saved: Coffee\",\"caption\":\"Saved?\"}");
-                assertTrue(guide.proposeNext().proposal().action().isCheck());
-                GuideState wrong = jtests.keep();
-                assertTrue(wrong.expecting() && wrong.message().contains("does not hold"), wrong.message());
-                assertEquals(null, wrong.steps().getLast().expected(), "the wrong check is not recorded");
-
                 model.answers.add("{\"action\":\"expect_text\",\"target\":{\"by\":\"css\",\"text\":\"[role=status]\"},\"value\":\"Order saved: Tea\",\"caption\":\"It is saved\"}");
-                guide.proposeNext();
-                GuideState checked = jtests.keep();
+                jtests.chat("Save it");
+                BuildState checked = awaitBuilt(jtests);
+                assertTrue(said(checked).contains("That expected result does not hold on the page: another is asked for."), said(checked));
+                assertEquals(3, checked.steps().size(), said(checked));
                 assertEquals(1, checked.checks());
-                assertEquals("It is saved", checked.steps().getLast().expected().caption(), "the save's expected result");
+                assertEquals("It is saved", checked.steps().getLast().expected().caption(), "the save's expected result, not the wrong one");
 
                 // every step kept is saved at once: the test is there, its check with it
                 SavedTest saved = workbench.library().tests(site.id()).getFirst();
                 assertEquals(1, saved.checks());
                 assertTrue(jtests.lastRun().isEmpty(), "not run yet");
                 assertTrue(workbench.library().source(site.id(), "OrderTea").contains("containsText(\"Order saved: Tea\")"));
+                assertFalse(workbench.library().source(site.id(), "OrderTea").contains("Order saved: Coffee"), "the wrong check is not recorded");
                 RunRecord run = awaitEnd(workbench, site.id(), workbench.runs().start(site.id(), List.of("OrderTea"), null, false));
                 assertEquals(RunStatus.PASSED, run.status(), String.valueOf(run));
                 assertEquals(run.id(), jtests.lastRun().orElseThrow().id(), "the run of the test as it is");
@@ -151,9 +162,9 @@ class ChatToRunTest {
         try (FixtureApplication application = new FixtureApplication()) {
             Workbench workbench = new Workbench(new Workspace(folder), new JUnitTestExecutor(), ChatToRunTest::environment);
             Site site = workbench.sites().save("", "Public", application.url("/home").toString());
-            workbench.library().saveTest(site.id(), TestPlan.ofActions("SignInIsOffered", "The sign-in is offered",
+            workbench.library().save(site.id(), TestPlan.ofActions("SignInIsOffered", "The sign-in is offered",
                     application.url("/home"), List.of(), false, null,
-                    List.of(new GuideStep(StepAction.EXPECT_VISIBLE, Target.role("heading", "Sign in"), null, "A sign-in"))));
+                    List.of(new BrowserStep(StepAction.EXPECT_VISIBLE, Target.role("heading", "Sign in"), null, "A sign-in"))));
             assertTrue(!TestEnvironment.readsLogin(workbench.library().source(site.id(), "SignInIsOffered")));
             RunRecord run = awaitEnd(workbench, site.id(), workbench.runs().start(site.id(), List.of("SignInIsOffered"), null, false));
             assertEquals(RunStatus.PASSED, run.status(), String.valueOf(run));

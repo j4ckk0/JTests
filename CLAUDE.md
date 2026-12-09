@@ -14,13 +14,13 @@ business; an Angular page is its view only. It serves `http://127.0.0.1:8096/`, 
 
 | Module | Key files |
 |---|---|
-| `core/` the business, pure Java | `JTests.java` (the one entry point); `guide/` (Build's chat: `GuideSession`, `TestBuilder`, `StepAsker`, `ChatCommand`, `SiteConnection`, `Guide`, `Demo`, `DemoPlayer`), `workbench/` (`Sites`, `TestLibrary`, `RunScheduler`, the workspace's files and records), `plan/` (`TestPlan`, `PlanStep`: a test's plan), `sitemap/` (a site's map: `SiteMapper` follows its links out of sight, `SiteMaps` runs it, `site.md` keeps it with the user's notes), `step/`, `prompt/`, `script/` (the JUnit test and suite writers, `TestEnvironment`), `port/` (doc/ARCHITECTURE.md) |
+| `core/` the business, pure Java | `JTests.java` (the one entry point: Build goes through it), `ModelChoice` (the model chosen), `OwnAddress` (JTests never acts on its own page); `build/` (Build: `BuildSession`, `Conversation` (its chat's messages in order), `TestBuilder` (steered by `StepOutcome`), `StepAsker`, `ChatCommand`, `SiteConnection`, `TestDraft` (the test being edited), `DemoControl` (`Demo`, `DemoPlayer`)), `workbench/` (`Sites`, `TestLibrary`, `RunScheduler`, the workspace's files and records), `plan/` (`TestPlan`, `PlanStep`, `PlanEdit`: a test's plan and its edits), `sitemap/` (a site's map: `SiteMapper` follows its links out of sight, `SiteMaps` runs it, `site.md` keeps it with the user's notes), `step/`, `prompt/`, `script/` (the JUnit test and suite writers, `TestEnvironment`), `port/` (doc/ARCHITECTURE.md) |
 | `browser/` Playwright | `PlaywrightBrowser.java` (one owner thread), `LoginFormFiller`, `StepHighlighter`, `DemoPointer`, `ElementLister`, `PageOutliner`, `DomReader`, `PlaywrightInstallation` (Node.js, browsers, which browser), `InstalledBrowsers` |
 | `model/` | `EmbeddedModel` (llama.cpp + Qwen3-1.7B in a with-model distribution's `llm/`), `OpenAiCompatibleModel` (Ollama, servers), `ClaudeModel` (Anthropic Java SDK), `ModelCatalogue` |
 | `runner/` JUnit | `JUnitTestExecutor` (javac, a JVM per run), `JUnitChildRunner` (that JVM's main) |
-| `api/` | `JTestsApi.java` (`endpoints(server, application)`), `GuideApi` (the chat), `WorkbenchApi` (sites, tests, suites, runs) |
+| `api/` | `JTestsApi.java` (`endpoints(server, application)`), `BuildApi` (Build, routes `/api/chat/*`), `WorkbenchApi` (sites, tests, suites, runs) |
 | `frontend/` Angular, signals, standalone, zoneless | `src/app/api.service.ts` (TS mirror of the API), `app.ts`, `app.routes.ts`, ; `@jtools/web` is unpacked in `target/jtools-web` |
-| `frontend/src/app/` | the views `chat/`, `tests/`, `suites/`, `runs/`, `sites/`, `model/`; `shared/` (work bar, code view); `site-selection.service.ts`, `model-state.service.ts` |
+| `frontend/src/app/` | the views `build/`, `tests/`, `suites/`, `runs/`, `sites/`, `model/`; `shared/` (work bar, code view); `site-selection.service.ts`, `model-state.service.ts` |
 | `app/` | `Launcher.java` (a `WebApp` with the API's endpoints; `--browser`, `--headless`, `--workspace`) |
 
 ## Commands
@@ -49,7 +49,7 @@ scripts/linux/package.sh [--with-model]  # releases/jtests-<version>-{linux.tar.
   English.
 - **The model's answers are data, never code**: a step comes from the closed set `StepAction`, is checked by
   `StepParser` and `StepAsker`, and the test is written by `PlaywrightTestWriter` — never compile or run model output.
-- **A test the chat wrote has a plan** (`tests/<Name>.json`: its steps, each with its expected result; `PlanJson`):
+- **A test Build wrote has a plan** (`tests/<Name>.json`: its steps, each with its expected result; `PlanJson`):
   its `.java` is written from it (one ordered JUnit test per step: opening the site step 1, the login step 2), Demo
   plays it, Build and its page edit it. The `.java` is what runs; once edited by hand (its hash differs), the plan no longer describes it and Demo and
   plan editing refuse it. A plan read from disk goes through `StepParser` again: a file is not trusted more than a

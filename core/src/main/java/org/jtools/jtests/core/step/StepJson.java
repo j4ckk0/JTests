@@ -32,7 +32,7 @@ public final class StepJson {
 
     private StepJson() {}
 
-    public static Map<String, Object> of(GuideStep step) {
+    public static Map<String, Object> of(BrowserStep step) {
         Map<String, Object> json = Json.obj();
         json.put("action", step.action().jsonName());
         if (step.target() != null) {

@@ -20,13 +20,16 @@ export interface Step {
 
 /** One line of the conversation: the user's, or JTests' saying what it does (info), did (done), or could not do (problem). */
 export interface ChatEntry {
-  /** queued: the user's, sent while JTests worked, taken once it has finished. */
-  kind: 'user' | 'queued' | 'info' | 'done' | 'problem';
+  /**
+   * queued: the user's, sent while JTests worked, taken once it has finished. login-needed: a problem the site's login
+   * settles, none given this session — the page offers to give it there.
+   */
+  kind: 'user' | 'queued' | 'info' | 'done' | 'problem' | 'login-needed';
   text: string;
 }
 
 /** The chat (GET api/chat, and the answer of every chat action): the test it works on, its steps and the conversation. */
-export interface GuideState {
+export interface BuildState {
   site: string;
   connection: 'disconnected' | 'logged-in' | 'login-by-hand';
   url: string;
@@ -143,6 +146,8 @@ export interface SiteMapView {
   describedBy: string;
   /** How the last analysis ended, when it stopped short or failed; empty otherwise. */
   note: string;
+  /** The last analysis stopped at the login page, for want of the site's login or because it did not work: given, an analysis maps the pages behind it. */
+  needsLogin: boolean;
 }
 
 /** A site under test; whether its login was given this session, never the login. */
@@ -159,7 +164,7 @@ export interface SavedTest {
   created: string;
   /** How many checks it has; -1 for a test written by hand. */
   checks: number;
-  byHand: boolean;
+  writtenByHand: boolean;
   /** passed, failed, skipped… or empty if never run. */
   lastStatus: string;
   lastRunAt: string;
@@ -167,6 +172,8 @@ export interface SavedTest {
   hasPlan: boolean;
   /** Its file was changed by hand since JTests wrote it: its plan no longer describes it. */
   editedByHand: boolean;
+  /** JTests can show and edit it — its plan is kept and still describes its file —: Build works on it, Demo plays it. Otherwise only Test runs it. */
+  demoable: boolean;
 }
 
 export interface TestSuite {
@@ -221,7 +228,7 @@ export interface PageDom {
 }
 
 /**
- * The page's only door to the server's business: one method per endpoint it calls of the API (JTestsApi, GuideApi
+ * The page's only door to the server's business: one method per endpoint it calls of the API (JTestsApi, BuildApi
  * and WorkbenchApi on the server); the endpoints every program has — api/about, api/settings, api/quit — are
  * @jtools/web's ProgramApiService. The page decides nothing — it shows what these answer and sends what the user
  * asks. The paths are relative to the page's base href, so the page works under any prefix the server is given.
@@ -357,37 +364,37 @@ export class ApiService {
     return this.http.post('api/runs/cancel', { id });
   }
 
-  // the chat
+  // Build
 
-  guideState(): Observable<GuideState> {
-    return this.http.get<GuideState>('api/chat');
+  buildState(): Observable<BuildState> {
+    return this.http.get<BuildState>('api/chat');
   }
 
-  connect(site: string): Observable<GuideState> {
-    return this.http.post<GuideState>('api/chat/connect', { site });
+  connect(site: string): Observable<BuildState> {
+    return this.http.post<BuildState>('api/chat/connect', { site });
   }
 
-  confirmLoggedIn(): Observable<GuideState> {
-    return this.http.post<GuideState>('api/chat/connect/confirm', {});
+  confirmLoggedIn(): Observable<BuildState> {
+    return this.http.post<BuildState>('api/chat/connect/confirm', {});
   }
 
-  disconnect(): Observable<GuideState> {
-    return this.http.post<GuideState>('api/chat/disconnect', {});
+  disconnect(): Observable<BuildState> {
+    return this.http.post<BuildState>('api/chat/disconnect', {});
   }
 
   /** Works on that saved test of the site; an empty name, on none. */
-  chooseTest(site: string, name: string): Observable<GuideState> {
-    return this.http.post<GuideState>('api/chat/test', { site, name });
+  chooseTest(site: string, name: string): Observable<BuildState> {
+    return this.http.post<BuildState>('api/chat/test', { site, name });
   }
 
-  /** The chat on that site: the test it worked on there, when there is one. */
-  switchSite(site: string): Observable<GuideState> {
-    return this.http.post<GuideState>('api/chat/site', { site });
+  /** Build on that site: the test it worked on there, when there is one. */
+  switchSite(site: string): Observable<BuildState> {
+    return this.http.post<BuildState>('api/chat/site', { site });
   }
 
   /** A new test of the site, under that name. */
-  createTest(site: string, name: string): Observable<GuideState> {
-    return this.http.post<GuideState>('api/chat/create', { site, name });
+  createTest(site: string, name: string): Observable<BuildState> {
+    return this.http.post<BuildState>('api/chat/create', { site, name });
   }
 
   /** Why that name cannot be a new test of the site; null when it can. */
@@ -396,13 +403,34 @@ export class ApiService {
   }
 
   /** A message of the chat: what the test should do, or a change of its steps. */
-  say(message: string): Observable<GuideState> {
-    return this.http.post<GuideState>('api/chat/say', { message });
+  say(message: string): Observable<BuildState> {
+    return this.http.post<BuildState>('api/chat/say', { message });
+  }
+
+  // the step buttons: each sends the change itself, which the chat shows as the message it stands for
+
+  removeStep(number: number): Observable<BuildState> {
+    return this.http.post<BuildState>('api/chat/steps/remove', { number });
+  }
+
+  /** Step {@link number} put just before step {@link target}, or just after it. */
+  moveStep(number: number, target: number, before: boolean): Observable<BuildState> {
+    return this.http.post<BuildState>('api/chat/steps/move', { number, target, before });
+  }
+
+  /** Step {@link number} explained otherwise: what it does, for the person. */
+  renameStep(number: number, caption: string): Observable<BuildState> {
+    return this.http.post<BuildState>('api/chat/steps/rename', { number, caption });
+  }
+
+  /** The test's login done by hand from now on: the test pauses there for a person to log in. */
+  loginByHand(): Observable<BuildState> {
+    return this.http.post<BuildState>('api/chat/steps/login-by-hand', {});
   }
 
   /** Stops JTests' work after the step under way. */
-  stopWork(): Observable<GuideState> {
-    return this.http.post<GuideState>('api/chat/stop', {});
+  stopWork(): Observable<BuildState> {
+    return this.http.post<BuildState>('api/chat/stop', {});
   }
 
   /** The test's last run, when it ran the test as it is now. */
@@ -411,26 +439,26 @@ export class ApiService {
   }
 
   /** Plays the test from its start to its end in a browser window, each step highlighted for {@link pauseMs} first. */
-  startDemo(pauseMs: number): Observable<GuideState> {
-    return this.http.post<GuideState>('api/chat/demo', { pauseMs });
+  startDemo(pauseMs: number): Observable<BuildState> {
+    return this.http.post<BuildState>('api/chat/demo', { pauseMs });
   }
 
   /** Does the step shown and checks its expected result, then shows the next. */
-  demoNext(): Observable<GuideState> {
-    return this.http.post<GuideState>('api/chat/demo/next', {});
+  demoNext(): Observable<BuildState> {
+    return this.http.post<BuildState>('api/chat/demo/next', {});
   }
 
   /** Plays the demo's steps one after another, each highlighted for {@link pauseMs} first. */
-  playDemo(pauseMs: number): Observable<GuideState> {
-    return this.http.post<GuideState>('api/chat/demo/play', { pauseMs });
+  playDemo(pauseMs: number): Observable<BuildState> {
+    return this.http.post<BuildState>('api/chat/demo/play', { pauseMs });
   }
 
-  pauseDemo(): Observable<GuideState> {
-    return this.http.post<GuideState>('api/chat/demo/pause', {});
+  pauseDemo(): Observable<BuildState> {
+    return this.http.post<BuildState>('api/chat/demo/pause', {});
   }
 
-  stopDemo(): Observable<GuideState> {
-    return this.http.post<GuideState>('api/chat/demo/stop', {});
+  stopDemo(): Observable<BuildState> {
+    return this.http.post<BuildState>('api/chat/demo/stop', {});
   }
 
   dom(): Observable<PageDom> {

@@ -31,7 +31,7 @@ import org.jtools.jtests.browser.PlaywrightBrowser;
 import org.jtools.jtests.browser.PlaywrightInstallation;
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.JTestsException;
-import org.jtools.jtests.core.port.GuidedBrowser.BrowserException;
+import org.jtools.jtests.core.port.Browser.BrowserException;
 import org.jtools.jtests.core.script.TestEnvironment;
 import org.jtools.jtests.core.workbench.Workbench;
 import org.jtools.jtests.core.workbench.Workspace;
@@ -40,7 +40,7 @@ import org.jtools.jtests.runner.JUnitTestExecutor;
 
 /**
  * The program: JToolsFramework's {@link WebApp} — the command line, jtests.ini, the browser, the stop once the last
- * page is closed — serving JTests's API, with the guide's browser (Playwright), the language models, the workspace and
+ * page is closed — serving JTests's API, with Build's browser (Playwright), the language models, the workspace and
  * the test runner wired in. {@code --help} lists the options; {@link PlaywrightInstallation#channel} says which browser guides and tests run in.
  */
 public final class Launcher {

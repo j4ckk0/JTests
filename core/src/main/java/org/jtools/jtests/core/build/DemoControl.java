@@ -1,0 +1,164 @@
+package org.jtools.jtests.core.build;
+
+/*-
+ * #%L
+ * JTests core
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import java.time.Duration;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import java.util.logging.Logger;
+
+import org.jtools.jtests.core.Credentials;
+import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.plan.TestPlan;
+import org.jtools.jtests.core.port.Browser.BrowserException;
+import org.jtools.jtests.core.step.BrowserStep;
+
+/**
+ * The demo of the session's test, in a browser window: begun at its first step, then each step done at Next, or all
+ * played one after another ({@link DemoPlayer}), paused, stopped; its window brought in front of the others as it
+ * goes, for the person to watch it. It shares {@link BuildSession}'s lock — its controls take it, its other methods
+ * are called under it — and speaks through the session: the message the session's state shows, then that state
+ * published, both under the lock.
+ */
+final class DemoControl {
+
+    private static final Logger LOG = Logger.getLogger(DemoControl.class.getName());
+
+    private final Object lock;
+    private final SiteConnection site;
+    private final Consumer<String> message;
+    private final Supplier<BuildState> publish;
+    private final Demo demo = new Demo();
+    private final DemoPlayer player;
+
+    /**
+     * The demo of a session whose lock is {@code lock}, on its site: {@code message} sets the message its state shows,
+     * {@code publish} publishes that state. Kept apart, so that a play that ends is published once it has stopped.
+     */
+    DemoControl(Object lock, SiteConnection site, Consumer<String> message, Supplier<BuildState> publish) {
+        this.lock = lock;
+        this.site = site;
+        this.message = message;
+        this.publish = publish;
+        this.player = new DemoPlayer(lock);
+    }
+
+    /**
+     * The demo of {@code plan} begun, under the session's lock: the demo under way ended, the site opened anew in a
+     * window, its first step highlighted, the window brought to the front. A failure leaves the site half open: the
+     * session forgets it.
+     */
+    void start(String siteId, TestPlan plan, Credentials siteLogin) throws BrowserException {
+        end();
+        message.accept(demo.open(site, siteId, plan, siteLogin));
+        windowToFront();
+        LOG.info(() -> "demo of " + plan.className() + " started");
+    }
+
+    /**
+     * Does the step shown and checks its expected result, then shows the next one; a step that cannot be done, or an
+     * expected result that does not hold, ends the demo there, and says why.
+     */
+    BuildState next() {
+        synchronized (lock) {
+            if (!demo.isOn() || demo.isOver()) throw new JTestsException("No demo step to do: start the demo.");
+            player.stop();
+            windowToFront();
+            message.accept(demo.next(site));
+            return publish.get();
+        }
+    }
+
+    /**
+     * Plays the demo's steps one after another to its end, each highlighted for {@code pause} before it is done and
+     * its expected result checked; a step that cannot be done, or an expected result that does not hold, ends it there.
+     */
+    BuildState play(Duration pause) {
+        if (pause.isNegative() || pause.compareTo(BuildSession.MAX_PLAY_PAUSE) > 0) {
+            throw new JTestsException("A demo pauses from 0 to " + BuildSession.MAX_PLAY_PAUSE.toSeconds() + " s before each step.");
+        }
+        synchronized (lock) {
+            if (!demo.isOn() || demo.isOver()) throw new JTestsException("No demo step to do: start the demo.");
+            site.requireLoggedIn();
+            windowToFront();
+            if (!player.isPlaying()) player.play(pause, this::playStep, publish::get);
+            return publish.get();
+        }
+    }
+
+    /** Pauses a demo being played: the step highlighted stays, for Next or for Play all again. */
+    BuildState pause() {
+        synchronized (lock) {
+            player.stop();
+            return publish.get();
+        }
+    }
+
+    /** Ends the demo; the browser stays where it is. */
+    BuildState stop() {
+        synchronized (lock) {
+            end();
+            site.clearHighlightQuietly();
+            message.accept("");
+            return publish.get();
+        }
+    }
+
+    /** The demo ended, and its play with it: under the session's lock, as another of its operations begins. */
+    void end() {
+        player.stop();
+        demo.stop();
+    }
+
+    /** What the page shows of the demo, under the session's lock; null when there is none. */
+    BuildState.DemoState state() { return demo.state(player.isPlaying()); }
+
+    /** Whether a demo is under way, over or not. */
+    boolean isOn() { return demo.isOn(); }
+
+    /** The action highlighted in the browser now, drawn again once a screenshot is taken; null once over. */
+    BrowserStep highlighted() { return demo.highlighted(); }
+
+    /** The number of the step highlighted now; 0 once over. */
+    int highlightedNumber() { return demo.isOver() ? 0 : demo.currentNumber(); }
+
+    /** A step of the demo played, under the lock: whether there is another to play. */
+    private boolean playStep() {
+        try {
+            message.accept(demo.next(site));
+        } catch (JTestsException failure) {
+            message.accept(failure.getMessage());
+            return false;
+        }
+        if (demo.isOver()) return false;
+        publish.get();
+        return true;
+    }
+
+    /** The demo's window brought in front of the others, for the person to watch it; a window that cannot come says nothing. */
+    private void windowToFront() {
+        try {
+            if (site.isOpen()) site.browser().bringToFront();
+        } catch (BrowserException ignored) {
+            // the desktop keeps the window where it is: the demo plays all the same
+        }
+    }
+}

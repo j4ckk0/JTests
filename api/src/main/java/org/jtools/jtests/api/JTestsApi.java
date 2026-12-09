@@ -28,14 +28,16 @@ import org.jtools.framework.server.WebServer;
 import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.ModelChoice;
 import org.jtools.jtests.core.port.ModelSettings;
 
 /**
  * JTests's HTTP API: each endpoint reads the request, asks {@link JTests}, and turns its answer into JSON. A
- * translation and nothing more: a rule found here belongs in core. The chat's endpoints are {@link GuideApi}'s, the
+ * translation and nothing more: a rule found here belongs in core. Build's endpoints are {@link BuildApi}'s, the
  * sites', tests', suites' and runs' {@link WorkbenchApi}'s, the language model's here; the page's TypeScript mirror
- * of them all is frontend/src/app/api.service.ts. A refusal is {"error"} with 409 (not now) or 400 (malformed). The
- * credentials come in, and never go out; nor does the API key.
+ * of them all is frontend/src/app/api.service.ts. A refusal is {"error"} with 409 (not now) or 400 (malformed); a
+ * Build call refused for want of the site's login says so too, {"error", "needsLogin": true}. The credentials
+ * come in, and never go out; nor does the API key.
  */
 public final class JTestsApi {
 
@@ -44,30 +46,35 @@ public final class JTestsApi {
 
     private JTestsApi() {}
 
-    /** Registers the endpoints on the server, answered by the application. */
+    /**
+     * Registers the endpoints on the server, answered by the application. The server is the one that serves the page:
+     * its port, which it knows from its start on, before any request, tells JTests itself from a site under test.
+     */
     public static WebServer endpoints(WebServer server, JTests application) {
-        GuideApi.endpoints(server, application);
+        application.workbench().ownAddress().servedOn(server::port);
+        BuildApi.endpoints(server, application);
         WorkbenchApi.endpoints(server, application);
+        ModelChoice modelChoice = application.modelChoice();
         return server
-                .get(MODEL, ex -> model(application))
+                .get(MODEL, ex -> model(modelChoice))
                 .post(MODEL, ex -> {
-                    application.useModel(modelSettings(ex.jsonObject()));
-                    return model(application);
+                    modelChoice.useModel(modelSettings(ex.jsonObject()));
+                    return model(modelChoice);
                 })
-                .post(MODELS_AVAILABLE, ex -> Map.of("models", application.availableModels(modelSettings(ex.jsonObject()))))
+                .post(MODELS_AVAILABLE, ex -> Map.of("models", modelChoice.availableModels(modelSettings(ex.jsonObject()))))
                 .refuse(JTestsException.class, 409);
     }
 
-    static Map<String, Object> model(JTests application) {
-        ModelSettings model = application.modelSettings();
+    static Map<String, Object> model(ModelChoice modelChoice) {
+        ModelSettings model = modelChoice.modelSettings();
         Map<String, Object> out = Json.obj();
         out.put("provider", model.provider().jsonName());
         out.put("url", model.url());
         out.put("model", model.model());
         out.put("remote", model.provider().isRemote());
-        out.put("apiKeySet", application.apiKeySet());
+        out.put("apiKeySet", modelChoice.apiKeySet());
         out.put("ready", model.isComplete());
-        out.put("embedded", application.offers(ModelSettings.Provider.EMBEDDED));
+        out.put("embedded", modelChoice.offers(ModelSettings.Provider.EMBEDDED));
         // what the page offers when the user picks a provider
         out.put("ollamaUrl", ModelSettings.OLLAMA_URL);
         out.put("claudeModel", ModelSettings.CLAUDE_MODEL);

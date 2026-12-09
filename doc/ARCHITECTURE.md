@@ -21,20 +21,20 @@ browser, a model and a test runner as interfaces (`core/port/`); the other modul
 
 | Module | Package | What it is |
 |---|---|---|
-| `core` | `org.jtools.jtests.core` | `JTests`, the one entry point: the model chosen, the chat, the workbench, and what joins them (the chat opened on a site with its login, its guide saved as a test); `Credentials`, in memory, scrubbed from every text; `WebAddress` (a site's address, and the origin a guide stays on) |
-| | `….core.guide` | `GuideSession` — the page's **Build** (the API's routes are `/api/chat/*`), under one lock: the test worked on, its state for the page (`GuideState`) and conversation (`ChatLog`); `ChatCommand` (what a message asks: a change of the steps, or steps to add, one per line); `TestBuilder` (the steps a message asks for found by the model and added on a thread of its own, the test's steps played again first, said in the chat as it goes; `Stop` interrupts its wait); `StepAsker` (the model's answer for one step, checked); `SiteConnection` (the browser, out of sight or in a window, the login, the origin), `Guide` (the plan's steps, the step on offer, the expected result awaited), `Demo` (the test shown in a window from its start) and `DemoPlayer` (the demo played to its end, a pause before each step, on a thread of its own) |
-| | `….core.workbench` | `Workbench`, which holds `Sites` (the sites, their logins in memory), `TestLibrary` (tests and suites) and `RunScheduler` (runs, one at a time); `Workspace` (the files, and the records it keeps: `TestRecord` with its plan in `PlanJson`, `TestSuite`, `RunRecord` in `RunJson`, a run's screenshots); `TestRun` (a run as it goes), `RunStatus`, `RunReport` (a run's Markdown bug report), `PlanEdit`, `Site`, `SavedTest` |
-| | `….core.step` | a step: `GuideStep`, `StepAction` (the closed set, its checks), `Target` (how an element is found), `StepParser` (a model's answer, or a stored step, read and checked), `StepJson` (a step in that very shape) |
-| | `….core.prompt` | what a model is asked: `StepPrompt` (the next step), `ElementMatches` (the page's elements that match the request, put first), `PageChanges` (what the last step changed), `SiteMapPrompt` (the site map's part for a step), `PageNamesPrompt` (what a site's pages are for and are called), `PagePrompt` (a screenshot or the DOM analysed) |
-| | `….core.sitemap` | a site's map: `SiteMapper` (its pages found by their links, out of sight — never a button, a form, nor a way out), `SiteMaps` (an analysis per site on a thread of its own, then the pages named by the model), `SiteMap`, `PageKey` (a page's key: its path, "?…" for any query), `SiteMapMarkdown` (`site.md`, the user's notes kept) |
-| | `….core.plan` | `TestPlan` (a test the chat made: its steps from the login, step 1, on, and the rule that numbers them), `PlanStep` (a plan's step: an action and its expected result) |
+| `core` | `org.jtools.jtests.core` | `JTests`, the one entry point: the model chosen, Build, the workbench, and what joins them (Build opened on a site with its login, its test saved as a test of it); `ModelChoice` (the language model chosen: its settings kept, its API key in memory only, a site's login refused as either); `OwnAddress` (the page's own address, told by its server's port: JTests never builds, shows, runs nor maps its own page); `Credentials`, in memory, scrubbed from every text; `WebAddress` (a site's address, and the origin a guide stays on); `StoppableWork` (a job that can be stopped, its wait interrupted at once: Build's builder, a site's analysis) |
+| | `….core.build` | `BuildSession` — the page's **Build** (the API's routes are `/api/chat/*`), under one lock: the test worked on, its state for the page (`BuildState`) and conversation (`ChatLog`, its lines `ChatEntry`); `Conversation` (the chat's messages taken in order: a change of the steps done at once, else the builder set to work on a thread of its own, a message sent meanwhile enqueued; Stop; a message stopped for want of the site's login, `LoginMissingException`, said again once it is given); `ChatCommand` (what a message asks: a change of the steps, or steps to add, one per line; the page's step buttons send its records, each said in the chat as the words it stands for); `TestBuilder` (the steps a message asks for found by the model and added, the test's steps played again first, said in the chat as it goes; `Stop` interrupts its wait), its step loop steered by the `StepOutcome` each of the session's moves returns (an action or a check on offer, a step added, a check held or not, the request fulfilled) rather than by the page's state; `StepAsker` (the model's answer for one step, checked: a `NextStep`); `SiteConnection` (the browser, out of sight or in a window, its `Connection`, the login, the origin), `TestDraft` (the test being edited: the plan's steps, the step on offer, the expected result awaited); `DemoControl` (the demo's Next, Play all, Pause and Stop, under the session's lock, its window brought to the front), with `Demo` (the test shown in a window from its start) and `DemoPlayer` (the demo played to its end, a pause before each step, on a thread of its own) |
+| | `….core.workbench` | `Workbench`, which holds `Sites` (the sites, their logins in memory), `TestLibrary` (tests and suites) and `RunScheduler` (runs, one at a time), and the `OwnAddress` that `Sites.save` and `RunScheduler.start` refuse; `Workspace` (the files, and the records it keeps: `TestRecord` with its plan in `PlanJson`, `TestSuite`, `RunRecord` in `RunJson`, a run's screenshots); `TestRun` (a run as it goes), `RunStatus`, `RunReport` (a run's Markdown bug report), `Site`, `SavedTest` |
+| | `….core.step` | a step: `BrowserStep`, `StepAction` (the closed set, its checks), `Target` (how an element is found), `StepParser` (a model's answer, or a stored step, read and checked), `StepJson` (a step in that very shape) |
+| | `….core.prompt` | what a model is asked: `StepPrompt` (the next step), `ElementMatches` (the page's elements that match the request, put first), `PageChanges` (what the last step changed), `SiteMapPrompt` (the site map's part for a step), `PagePrompt` (a screenshot or the DOM analysed) |
+| | `….core.sitemap` | a site's map: `SiteMapper` (its pages found by their links, out of sight — never a button, a form, nor a way out), `SiteMaps` (an analysis per site on a thread of its own, then the pages named by the model, `PageNamesPrompt` asking what each is for and is called), `SiteMap`, `PageKey` (a page's key: its path, "?…" for any query), `SiteMapMarkdown` (`site.md`, the user's notes kept) |
+| | `….core.plan` | `TestPlan` (a test Build made: its steps from the login, step 1, on, and the rule that numbers them), `PlanStep` (a plan's step: an action and its expected result), `PlanEdit` (a step as the user edited it; `TestPlan.edited` applies the edits) |
 | | `….core.script` | `PlaywrightTestWriter` (a plan as a JUnit 5 class of one ordered test per step), `TestEnvironment` (the variables a saved test reads, and a run's environment), `SuiteWriter` (a JUnit Platform suite), `JavaNames` (the names allowed) |
-| | `….core.port` | `GuidedBrowser`, `LanguageModel`, `LanguageModels`, `ModelRequest`, `ModelSettings`, `ModelSettingsStore`, `TestExecutor` |
+| | `….core.port` | `Browser`, `LanguageModel`, `LanguageModels`, `ModelRequest`, `ModelSettings`, `ModelSettingsStore`, `TestExecutor` |
 | `browser` | `org.jtools.jtests.browser` | `PlaywrightBrowser` (every call on the one thread that owns Playwright), `LoginFormFiller`, `StepHighlighter`, `DemoPointer` (the demo's drawn pointer), `ElementLister` (the elements a step can act on), `PageOutliner` (what a site map keeps of a page), `DomReader`, `PlaywrightInstallation` (Node.js, browsers, and which browser to drive), `InstalledBrowsers` (where Chrome and Edge are looked for); its test-jar: `FixtureApplication`, the runner's tests' too |
 | `model` | `org.jtools.jtests.model` | `EmbeddedModel` (llama.cpp's llama-server, started from `llm/` beside the jar — or the `jtests.llm` property — on 127.0.0.1), `OpenAiCompatibleModel` (Ollama, vLLM… — the JDK's HttpClient), `ClaudeModel` (Anthropic's Java SDK), `ModelCatalogue` |
 | `runner` | `org.jtools.jtests.runner` | `JUnitTestExecutor` (javac, then a JVM of its own, killed with what it started), `JUnitChildRunner` (that JVM's main: the JUnit Platform, each result told as a line) |
-| `api` | `org.jtools.jtests.api` | `JTestsApi` (the model, and the others registered), `GuideApi` (the chat), `WorkbenchApi` (sites, tests, suites, runs), `ApiSteps` (a step as both answer it) |
-| `frontend` | — (Angular) | the page: `chat/`, `tests/`, `suites/`, `runs/`, `sites/`, `model/`, `shared/` (the work bar, the code view); `SiteSelectionService` (the sites, the one worked on), `ModelStateService` (the model chosen) |
+| `api` | `org.jtools.jtests.api` | `JTestsApi` (the model, and the others registered), `BuildApi` (Build), `WorkbenchApi` (sites, tests, suites, runs), `ApiSteps` (a step as both answer it) |
+| `frontend` | — (Angular) | the page: `build/`, `tests/`, `suites/`, `runs/`, `sites/`, `model/`, `shared/` (the work bar, the code view); `SiteSelectionService` (the sites, the one worked on), `ModelStateService` (the model chosen) |
 | `app` | `org.jtools.jtests.app` | the program: `Launcher`, a `WebApp` serving the API; `PreferencesModelSettingsStore` |
 
 **The model's words are data, never code.** A model answers one step as JSON; `StepParser` accepts only the closed
@@ -52,34 +52,36 @@ the page, the program's jar, the jlink distributions) and the scripts. Its `doc/
 
 ## The API
 
-Each step of the chat's state carries `shown`, the step as a person reads it. The `/delete`, `/cancel` and
+Each step of Build's state carries `shown`, the step as a person reads it. The `/delete`, `/cancel` and
 `/sites/delete` endpoints answer `{ok: true}`. A refusal is `{"error"}` with 409 (not now: not connected, no model, a name taken, a run under way…) or 400
-(malformed). A site is named by `?site=` or the body's `site`.
+(malformed); a Build call refused for want of the site's login (`LoginMissingException`) is `{"error", "needsLogin": true}`,
+for the page to offer to give it (`ViewCall.needsLogin`). A site is named by `?site=` or the body's `site`. The page reads
+what it acts on from fields, never from the server's sentences.
 
 | Endpoint | Body | core |
 |---|---|---|
-| `GET`/`POST /api/model` | `{provider: none\|embedded\|ollama\|openai-compatible\|claude, url, model, apiKey}` | `JTests.modelSettings()`, `useModel(…)`: `{provider, url, model, remote, apiKeySet, ready, embedded, ollamaUrl, claudeModel}` |
-| `POST /api/model/available` | `{provider, url, apiKey}` | `JTests.availableModels(…)`: `{models}`, the names the provider serves (the key typed, else the one kept) |
-| `GET /api/chat` | | `GuideSession.state()`: `{site, connection, url, message, testName, request, open, login, steps, firstStepNumber, checks, testSource, ready, demo, chat: [{kind, text}], working}` |
+| `GET`/`POST /api/model` | `{provider: none\|embedded\|ollama\|openai-compatible\|claude, url, model, apiKey}` | `JTests.modelChoice()`: `modelSettings()`, `useModel(…)`: `{provider, url, model, remote, apiKeySet, ready, embedded, ollamaUrl, claudeModel}` |
+| `POST /api/model/available` | `{provider, url, apiKey}` | `ModelChoice.availableModels(…)`: `{models}`, the names the provider serves (the key typed, else the one kept) |
+| `GET /api/chat` | | `JTests.state()`: `{site, connection, url, message, testName, request, open, login, steps, firstStepNumber, checks, testSource, ready, demo, chat: [{kind, text}], working}`; `kind`: `user`, `queued`, `info`, `done`, `problem`, or `login-needed` (a problem the site's login settles: the page offers to give it on that line) |
 | `POST /api/chat/test`, `/site` | `{site, name}`, `{site}` | `JTests.chooseTest(…)` (an empty name: none), `switchSite(…)`: the test worked on there this session |
 | `POST /api/chat/create`, `GET /api/chat/name?site=&name=` | `{site, name}` | `createTest(…)`; `nameRefusal(…)`: `{refusal}`, null when the name can be used |
 | `POST /api/chat/say`, `/stop` | `{message}` | `JTests.chat(…)`: a change of the steps done at once, else the builder set to work (`working`), a message sent meanwhile enqueued; `stopWork()`: at once |
-| `POST /api/chat/steps` | `{steps: [{from, caption, expected}]}` | `editSteps(…)` |
+| `POST /api/chat/steps/remove`, `/steps/move`, `/steps/rename`, `/steps/login-by-hand` | `{number}`, `{number, target, before}`, `{number, caption}`, `{}` | the step buttons: `JTests.chat(ChatCommand)` with the `ChatCommand` record itself, taken as the message it stands for (`ChatCommand.said()`, which the chat shows): the same checks and chat lines as typed, nothing read back from words |
 | `POST /api/chat/connect`, `/connect/confirm`, `/disconnect` | `{site}` | `connect(…)`, `confirmLoggedIn()` (a login by hand done), `disconnect()` |
 | `GET /api/chat/run` | | the test's last run: `{run}` |
-| `POST /api/chat/demo`, `/demo/next`, `/demo/play`, `/demo/pause`, `/demo/stop` | `/demo`, `/play`: `{pauseMs}` | `JTests.playDemo(…)` (opens the window and plays), `demoNext()`, `playDemo(…)`, `pauseDemo()`, `stopDemo()`: the state's `demo`, `playing` while it plays |
+| `POST /api/chat/demo`, `/demo/next`, `/demo/play`, `/demo/pause`, `/demo/stop` | `/demo`, `/play`: `{pauseMs}` | `JTests.startDemo(…)` (opens the window and plays), `demoNext()`, `playDemo(…)` (plays on from the step shown), `pauseDemo()`, `stopDemo()`: the state's `demo`, `playing` while it plays |
 | `GET /api/chat/page/dom` | | `readDom()`: `{url, frames: [{url, html}], text}` |
 | `POST /api/chat/page/analyse` | `{question, view: screenshot\|dom}` | `analysePage(…)`: `{question, answer}` (the question asked) |
 | `GET /api/workspace` | | `{folder}` |
-| `GET /api/sites`, `POST /api/sites/save`, `/delete` | `{id, name, url}`, `{site}` | `Workbench.sites()`: `all()`, `save(…)`, `delete(…)`: `{id, name, url, loginSet}` |
+| `GET /api/sites`, `POST /api/sites/save`, `/delete` | `{id, name, url}`, `{site}` | `Workbench.sites()`: `all()`, `save(…)` (JTests itself refused), `delete(…)`: `{id, name, url, loginSet}` |
 | `POST /api/sites/login`, `/logout` | `{site, username, password}`, `{site}` | `JTests.giveLogin(…)` (a message that waited for it said again), `sites().forgetLogin(…)` |
-| `GET /api/sites/map?site=`, `POST /api/sites/map/analyse`, `/stop`, `/notes` | `{site}`, `{site, notes}` | `JTests.siteMaps()`, `analyseSite(…)`: `{site, pages, complete, analysedAt, summary, describedBy, notes, markdown, file, running, found, at, naming, note}` |
-| `GET /api/tests?site=`, `POST /api/tests/delete` | `{site, name}` | `library().tests(…)`: `[{name, request, created, checks, byHand, lastStatus, lastRunAt}]`, `deleteTest(…)` |
+| `GET /api/sites/map?site=`, `POST /api/sites/map/analyse`, `/stop`, `/notes` | `{site}`, `{site, notes}` | `JTests.siteMaps()`, `analyseSite(…)`: `{site, pages, complete, analysedAt, summary, describedBy, notes, markdown, file, running, found, at, naming, note, needsLogin}`; `needsLogin`: the last analysis stopped at the login page, not given or refused (`SiteMaps.analysis`: this session's, else as the map's file tells it) |
+| `GET /api/tests?site=`, `POST /api/tests/delete` | `{site, name}` | `library().tests(…)`: `[{name, request, created, checks, writtenByHand, lastStatus, lastRunAt, hasPlan, editedByHand, demoable}]` (`demoable`: `SavedTest.demoable()`, its plan kept and still its file's — Build works on it, Demo plays it), `JTests.deleteTest(…)` |
 | `GET /api/tests/source?site=&name=` | | `library().source(…)`: `{name, source}`, a test's or a suite's Java |
-| `GET`/`POST /api/tests/plan` | `{site, name, steps: [{from, caption, expected}]}` | `library().plan(…)`, `editPlan(…)`: the plan's steps; edited, the test written again |
+| `GET`/`POST /api/tests/plan` | `{site, name, steps: [{from, caption, expected}]}` | `library().plan(…)`, `JTests.editTest(…)`: the plan's steps; edited, the test written again (and shown so by Build when it works on it) |
 | `GET /api/suites?site=`, `POST /api/suites/save`, `/delete` | `{site, name, title, tests}` | `library().suites(…)`, `saveSuite(…)`, `deleteSuite(…)` |
 | `GET /api/runs?site=`, `GET /api/runs/one?site=&id=` | | `runs().list(…)`, `find(…)`: `{id, title, status, passed, failed…}`, with `results` and `output` for one run |
-| `POST /api/runs/start`, `/cancel` | `{site, tests, suite, watch}`, `{id}` | `runs().start(…)`, `cancel(…)` |
+| `POST /api/runs/start`, `/cancel` | `{site, tests, suite, watch}`, `{id}` | `runs().start(…)` (a site that is JTests itself refused), `cancel(…)` |
 | `GET /api/runs/report?site=&id=`, `/screenshot?site=&id=&name=` | | `runs().report(…)`: Markdown; `screenshot(…)`: PNG |
 
 Its TypeScript mirror is `frontend/src/app/api.service.ts`.
@@ -87,10 +89,20 @@ Its TypeScript mirror is `frontend/src/app/api.service.ts`.
 ## Where a new feature goes
 
 1. **core**: the business — the model, the rules, the state — with its tests (`core/src/test`), no HTTP.
-2. **api**: an endpoint in `GuideApi` (the chat), `WorkbenchApi` (sites, tests, suites, runs) or `JTestsApi` (the model) reading the request, calling core, returning a Map/List tree (a refusal is a
+2. **api**: an endpoint in `BuildApi` (Build), `WorkbenchApi` (sites, tests, suites, runs) or `JTestsApi` (the model) reading the request, calling core, returning a Map/List tree (a refusal is a
    `WebServer.Refusal`, which the page reads with `apiErrorMessage`); tested against a `WebServer` on port 0.
 3. **frontend**: a method in `ApiService`, a component showing its answer, a route in `app.routes.ts`; tested with
    vitest (`*.spec.ts`), the HTTP calls faked by `HttpTestingController`.
+
+**What goes through `JTests`, and what does not.** Anything about Build goes through `JTests`: the chat, the test it
+works on, its browser, its demo, the page it reads — `BuildApi` calls `JTests` only, its state included
+(`JTests.state()`). So does an operation that joins parts, or that Build must hear of: a login given (a message
+waiting for it is said again), a test edited or deleted from its page (Build may be working on it), a site's
+analysis (given the site's login). A plain read or write of one part is called on that part directly:
+`workbench().sites()`, `library()`, `runs()`, `siteMaps()`, and `modelChoice()` for the model. Such a part keeps its
+own rules — `Sites.save` and `RunScheduler.start` refuse JTests' own page (`OwnAddress`), `TestLibrary` a name taken —
+so the API decides nothing either way. The one other call is wiring: `JTestsApi.endpoints` gives `OwnAddress` the
+port of the server it is mounted on, once, which the server knows from its start, before any request.
 
 ## How the program finds what it runs on
 
@@ -105,14 +117,21 @@ Its TypeScript mirror is `frontend/src/app/api.service.ts`.
 
 ## What is left for later
 
-The reviews before and after 1.0.0 fixed the bugs they found and gave the business its structure: the chat split into
-its connection and its guide, the workbench into the sites, the test library and the runs, the workspace's records
+The reviews before and after 1.0.0 fixed the bugs they found and gave the business its structure: Build's session split
+into its connection and its draft, the workbench into the sites, the test library and the runs, the workspace's records
 typed, one address rule, one home for the tests' environment. What remains:
 
-- **`GuideSession`** is past its threshold (about 900 lines): the test's creation and loading, the demo's operations
-  and the builder's waits are three parts that could go to classes of their own.
-- **One name per concept** across Java, JSON and TypeScript: the API's routes are `/api/chat/*` for the guide's
-  operations, `siteId` / `site`, "embedded" / "integrated" (the page says "integrated").
+- **`BuildSession`** is still past its threshold (755 lines), once the conversation (`Conversation`) and the demo
+  (`DemoControl`) have left it. It keeps the test's lifecycle (new, created, loaded, cleared, edited), the connection
+  and the login, the moves the builder asks for (`proposeNext`, `performAction`, `performCheck`: about 125 lines, which
+  could go to the builder's side), the replay to the test's last step (`cutForChange`, `putBack`, `playToTheEnd`,
+  `goToTheLastStep`: about 80 lines), and publishing the state. The replay stays: it reads and writes the session's
+  `ready`, `afterLogin` and `message` and opens the site through it, so a class of its own would need all of them
+  back. One read of the page's state is left in the builder: `TestBuilder.build` checks `ready` once the site is
+  opened or the steps played again, and says the state's `message` when it is not.
+- **One name per concept** across Java, JSON and TypeScript: Build is named so everywhere (`core.build`, `BuildApi`,
+  the page's `build/`) but in the API's routes, still `/api/chat/*`; `siteId` / `site`, "embedded" / "integrated" (the
+  page says "integrated").
 - Smaller: `PlaywrightBrowser.Channel` as a top-level type, the OS checks in one place, `SuiteWriter`'s literals in a
   `JavaLiterals` class, a parity test between `PlaywrightTestWriter.statement`/`locator` and
   `PlaywrightBrowser.perform`/`locator`.

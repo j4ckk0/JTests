@@ -30,6 +30,7 @@ import java.util.logging.Logger;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.OwnAddress;
 import org.jtools.jtests.core.port.TestExecutor;
 import org.jtools.jtests.core.port.TestExecutor.TestExecutionException;
 import org.jtools.jtests.core.plan.TestPlan;
@@ -48,27 +49,31 @@ public final class RunScheduler {
     private final Sites sites;
     private final TestLibrary library;
     private final Supplier<Map<String, String>> browserEnvironment;
+    private final OwnAddress ownAddress;
     /** The workbench's one lock: a run starts on the tests as they are, none saved or deleted meanwhile. */
     private final Object lock;
     private volatile TestRun current;
 
     RunScheduler(Workspace workspace, TestExecutor executor, Sites sites, TestLibrary library,
-                 Supplier<Map<String, String>> browserEnvironment, Object lock) {
+                 Supplier<Map<String, String>> browserEnvironment, OwnAddress ownAddress, Object lock) {
         this.workspace = workspace;
         this.executor = executor;
         this.sites = sites;
         this.library = library;
         this.browserEnvironment = browserEnvironment;
+        this.ownAddress = ownAddress;
         this.lock = lock;
     }
 
     /**
      * Starts a run of tests, or of a suite — one run at a time —, in the background: the site's login is given to
-     * the tests that log in, and refused to start without one. {@code watch}: the browser shown, slowed down.
+     * the tests that log in, and refused to start without one. {@code watch}: the browser shown, slowed down. A site
+     * kept from before that is JTests' own page now is refused: its tests would act on this very program.
      */
     public TestRun start(String siteId, List<String> tests, String suite, boolean watch) {
         synchronized (lock) {
             Site site = sites.require(siteId);
+            ownAddress.refuseItself(site.url());
             if (current != null && current.status() == RunStatus.RUNNING) throw new JTestsException("A run is under way: wait for it, or stop it.");
             boolean ofSuite = suite != null && !suite.isEmpty();
             List<String> classes = ofSuite ? List.of(suite) : tests == null ? List.of() : List.copyOf(tests);
@@ -149,7 +154,7 @@ public final class RunScheduler {
     }
 
     private void execute(TestRun run, List<String> classes, Map<String, String> environment) {
-        Path build = workspace.buildFolder(run.siteId(), run.id());
+        Path build = workspace.compileFolder(run.siteId(), run.id());
         try {
             executor.compile(workspace.javaFolder(run.siteId()), classes, build);
             if (run.status() != RunStatus.RUNNING) return;

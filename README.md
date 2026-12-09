@@ -177,7 +177,7 @@ A saved test is a plain JUnit 5 class for Playwright for Java: it runs in your o
 ```
  JTests' page               the program (Java)                              the browser it drives (Chrome, Edge)
  ┌──────────────────┐ HTTP ┌───────────────────────────────────────────┐ Playwright ┌─────────────────────┐
- │ site · login ·   │────▶ │ api ─▶ core: the chat (GuideSession)      │──────────▶ │ the site under test │
+ │ site · login ·   │────▶ │ api ─▶ core: the chat (BuildSession)      │──────────▶ │ the site under test │
  │ chat · tests ·   │ JSON │              the workbench: sites, tests, │            └─────────────────────┘
  │ suites · runs ·  │      │              suites, runs (Workspace)     │
  │ model            │      │ model: integrated (llama.cpp) · Ollama ·  │  a JVM of its own per run:
@@ -248,14 +248,14 @@ runtime, Node.js, the licences; `llm-*`: the integrated model). The version is s
 ## Project layout
 
 ```
-core/      JTests: Build's chat (guide/), the site maps (sitemap/), the workbench (workbench/), a test's plan
+core/      JTests: Build (build/), the site maps (sitemap/), the workbench (workbench/), a test's plan
            (plan/), the steps (step/), the prompts (prompt/), the test and suite writers (script/), the ports (port/)
 browser/   PlaywrightBrowser: the guided browser, the login form, the highlight, the demo's pointer, the page's
            elements and outline read, the DOM read, Chrome or Edge found
 model/     ModelCatalogue: the integrated model (EmbeddedModel), Ollama or an OpenAI-compatible server, Claude
 runner/    JUnitTestExecutor: the tests compiled and run in a JVM of their own (JUnitChildRunner)
-api/       JTestsApi, GuideApi, WorkbenchApi: the HTTP API over core
-frontend/  the Angular page: chat/, tests/, suites/, runs/, sites/, model/ (src/app/api.service.ts: the API's mirror)
+api/       JTestsApi, BuildApi, WorkbenchApi: the HTTP API over core
+frontend/  the Angular page: build/, tests/, suites/, runs/, sites/, model/ (src/app/api.service.ts: the API's mirror)
 app/       Launcher: the program; src/assembly: the distributions
 doc/       ARCHITECTURE.md (the modules, the API, where a feature goes), COMPONENTS.md (what a distribution carries),
            PRACTICE-SITES.md (sites to try JTests on)

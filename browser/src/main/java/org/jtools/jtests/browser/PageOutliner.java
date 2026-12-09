@@ -27,8 +27,8 @@ import java.util.Map;
 
 import com.microsoft.playwright.Page;
 
-import org.jtools.jtests.core.port.GuidedBrowser.OutlineLink;
-import org.jtools.jtests.core.port.GuidedBrowser.PageOutline;
+import org.jtools.jtests.core.port.Browser.OutlineLink;
+import org.jtools.jtests.core.port.Browser.PageOutline;
 
 /**
  * What the site map reads of a page: its title, its headings — a page's name, even when it is a styled

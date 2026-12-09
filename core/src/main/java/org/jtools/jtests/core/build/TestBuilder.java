@@ -1,0 +1,251 @@
+package org.jtools.jtests.core.build;
+
+/*-
+ * #%L
+ * JTests core
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+
+import org.jtools.jtests.core.Credentials;
+import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.StoppableWork;
+import org.jtools.jtests.core.build.BuildSession.TestToSave;
+import org.jtools.jtests.core.build.ChatEntry.Kind;
+import org.jtools.jtests.core.plan.PlanStep;
+import org.jtools.jtests.core.plan.TestPlan;
+import org.jtools.jtests.core.step.BrowserStep;
+
+/**
+ * Build's builder: a message adds steps after the test's — one step for each thing it asks, one per line or
+ * numbered item, each an action found by the model with its expected result —, without asking the user, and said in
+ * the conversation as it goes. Each step added is kept at once. It runs on the conversation's builder thread, each
+ * step under the session's lock; Stop asks its job to stop, and cuts its wait short.
+ */
+final class TestBuilder {
+
+    /** What the user can do when the model finds nothing. */
+    static final String STRONGER_MODEL = " Say it otherwise, change a step — or choose a stronger language model (Claude online, "
+            + "qwen3 offline): small models miss elements.";
+
+    private final BuildSession session;
+    private final StoppableWork job;
+    private final Consumer<TestToSave> keep;
+    /** The model's summary when it last said the request was fulfilled: why nothing was added for a thing asked. */
+    private String fulfilled;
+
+    TestBuilder(BuildSession session, StoppableWork job, Consumer<TestToSave> keep) {
+        this.session = session;
+        this.job = job;
+        this.keep = keep;
+    }
+
+    /**
+     * What the user asked, added to the test, one step for each thing it asks: the site opened first for a new test,
+     * the test's steps played again for one that has some. A missing login is said, then thrown on
+     * ({@link LoginMissingException}): the conversation keeps the message for when the login is given.
+     */
+    void build(String request, Credentials siteLogin) {
+        try {
+            BuildState state;
+            boolean fresh = session.isFresh();
+            if (fresh) {
+                say(Kind.INFO, "Opening the site out of sight, and logging in…");
+                state = stoppable(() -> session.beginOnFirstRequest(request, siteLogin));
+            } else {
+                int last = lastNumber(session.state());
+                say(Kind.INFO, session.keepsTheBrowser()
+                        ? "Going on from step " + last + ", where the browser is: the login by hand is kept."
+                        : "Playing " + upTo(last).toLowerCase(java.util.Locale.ROOT) + " out of sight, to add after step " + last + "…");
+                state = stoppable(() -> session.askMore(request, siteLogin));
+            }
+            if (!state.ready()) {
+                say(Kind.PROBLEM, state.message().isEmpty() ? "The site is not ready." : state.message());
+                return;
+            }
+            if (fresh) say(Kind.DONE, state.login() != null ? "Logged in: the login is step " + TestPlan.LOGIN_STEP + ", after opening the site." : "The site is open: opening it is step " + TestPlan.OPEN_STEP + ".");
+            else say(Kind.DONE, upTo(lastNumber(state)) + " done: the new actions go after step " + lastNumber(state) + ".");
+            List<String> asked = ChatCommand.stepsAsked(request);
+            for (String step : asked) {
+                if (job.stopAsked()) {
+                    stopped();
+                    return;
+                }
+                session.askFor(step);
+                say(Kind.INFO, asked.size() == 1 ? "Finding the step…" : "Finding the step for “" + step + "”…");
+                if (!addStep() && !job.stopAsked()) {
+                    say(Kind.INFO, "Nothing added for “" + step + "”"
+                            + (fulfilled == null || fulfilled.isBlank() ? "." : ": " + fulfilled));
+                }
+            }
+        } catch (JTestsException refused) {
+            problemOrStopped(refused);
+            if (refused instanceof LoginMissingException missing) throw missing;
+        }
+    }
+
+    /**
+     * The step at {@code index} replaced by what the user said: the browser taken to the step before it, the model
+     * asked for the one action that does it, with its expected result, then the steps after it played again to see
+     * they still work. A missing login, as the browser is taken there, is said, then thrown on, as in {@link #build}.
+     */
+    void changeStep(int index, String instruction, Credentials siteLogin) {
+        int number = session.state().firstStepNumber() + index;
+        List<PlanStep> after;
+        try {
+            say(Kind.INFO, "Going to step " + number + " out of sight…");
+            after = stoppable(() -> session.cutForChange(index, instruction, siteLogin));
+        } catch (JTestsException refused) {
+            problemOrStopped(refused);
+            if (refused instanceof LoginMissingException missing) throw missing;
+            return;
+        }
+        boolean replaced = false;
+        try {
+            say(Kind.INFO, "Finding the action that does it…");
+            replaced = addStep();
+        } catch (JTestsException refused) {
+            problemOrStopped(refused);
+        }
+        List<PlanStep> rest = replaced ? after.subList(1, after.size()) : after;
+        session.putBack(rest);
+        if (!replaced) {
+            say(job.stopAsked() ? Kind.INFO : Kind.PROBLEM, "Step " + number + " is left as it was.");
+            return;
+        }
+        keep.accept(session.testToSave());
+        if (rest.isEmpty()) return;
+        try {
+            say(Kind.INFO, "Playing the steps after it, to check they still work…");
+            stoppable(() -> session.playToTheEnd(siteLogin));
+            say(Kind.DONE, "The steps after it still work.");
+        } catch (JTestsException broken) {
+            problemOrStopped(broken);
+        }
+    }
+
+    /** The number of the test's last step: its last action's, else its login's, else opening the site's. */
+    private static int lastNumber(BuildState state) {
+        if (!state.steps().isEmpty()) return state.firstStepNumber() + state.steps().size() - 1;
+        return state.login() != null ? TestPlan.LOGIN_STEP : TestPlan.OPEN_STEP;
+    }
+
+    /** "Step 1", or "Steps 1 to N". */
+    private static String upTo(int last) {
+        return last == TestPlan.OPEN_STEP ? "Step 1" : "Steps 1 to " + last;
+    }
+
+    /**
+     * Adds one action, with its expected result: whether it did — not when the model says there is nothing to do, or
+     * the user stopped it. A step still waiting for its expected result — the last message stopped before it came —
+     * has it settled first: this call ends only once an action of its own is added and settled.
+     */
+    private boolean addStep() {
+        boolean added = false;
+        while (!job.stopAsked()) {
+            StepOutcome.Offer offer;
+            try {
+                offer = stoppable(session::proposeNext);
+            } catch (JTestsException nothing) {
+                if (job.stopAsked()) throw nothing;
+                throw new JTestsException(nothing.getMessage() + STRONGER_MODEL);
+            }
+            switch (offer) {
+                case StepOutcome.Finished(String summary) -> {
+                    fulfilled = summary;
+                    return added;
+                }
+                case StepOutcome.NoExpected(String message) -> {
+                    // no expected result found: the action stays without one
+                    say(Kind.INFO, message);
+                    keep.accept(session.testToSave());
+                    if (added) return true;
+                }
+                case StepOutcome.Check _ -> {
+                    if (checkExpected() && added) return true;
+                }
+                case StepOutcome.Action _ -> {
+                    if (added) {
+                        // one step per thing asked: a further action is not this one's to add
+                        session.rejectProposal("");
+                        return true;
+                    }
+                    StepOutcome.Added done = stoppable(session::performAction);
+                    added = true;
+                    PlanStep step = done.step();
+                    say(Kind.DONE, "Step " + done.number() + " added: " + step.action().caption() + " (" + step.action().describe() + ")");
+                    keep.accept(session.testToSave());
+                }
+            }
+        }
+        stopped();
+        return added;
+    }
+
+    /**
+     * The expected result on offer checked on the page: kept when it holds, else another is asked for. Whether the
+     * step is settled: its expected result held, or it is kept without one.
+     */
+    private boolean checkExpected() {
+        return switch (stoppable(session::performCheck)) {
+            case StepOutcome.Checked(BrowserStep check, int number) -> {
+                say(Kind.DONE, "Step " + number + " checked: " + check.caption());
+                keep.accept(session.testToSave());
+                yield true;
+            }
+            case StepOutcome.NotHeld(String message) -> {
+                say(Kind.INFO, message);
+                yield false;
+            }
+            case StepOutcome.NoExpected(String message) -> {
+                say(Kind.INFO, message);
+                keep.accept(session.testToSave());
+                yield true;
+            }
+        };
+    }
+
+    /** What the builder says when the user stopped it, once; any other refusal, as a problem — one the site's login settles, so. */
+    private void problemOrStopped(JTestsException refused) {
+        if (job.stopAsked()) stopped();
+        else say(Kind.of(refused), refused.getMessage());
+    }
+
+    private boolean saidStopped;
+
+    private void stopped() {
+        if (saidStopped) return;
+        saidStopped = true;
+        say(Kind.INFO, Conversation.STOPPED);
+    }
+
+    /**
+     * A wait of the builder — the model's answer, the browser opening the site or playing steps — which Stop cuts
+     * short: then it ends with {@value Conversation#STOPPED}. What the builder saves is never inside one, so that no
+     * file is left half written.
+     */
+    private <T> T stoppable(Supplier<T> wait) {
+        return job.waitFor(wait::get);
+    }
+
+    private void say(Kind kind, String text) {
+        session.addToChat(kind, text);
+    }
+}

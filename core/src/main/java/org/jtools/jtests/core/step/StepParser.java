@@ -67,8 +67,8 @@ public final class StepParser {
     }
 
     /** A step stored in a plan, read with the very checks a model's answer goes through: the file is not trusted either. */
-    public static GuideStep stored(Map<?, ?> json, URI applicationOrigin) throws InvalidStepException {
-        if (fromJson(json, applicationOrigin) instanceof NextStep.Proposed(GuideStep step)) return step;
+    public static BrowserStep stored(Map<?, ?> json, URI applicationOrigin) throws InvalidStepException {
+        if (fromJson(json, applicationOrigin) instanceof NextStep.Proposed(BrowserStep step)) return step;
         throw new InvalidStepException("A plan's step is an action, not \"done\".");
     }
 
@@ -100,7 +100,7 @@ public final class StepParser {
             throw new InvalidStepException("\"" + value + "\" is not a key: name one as Playwright does, Enter or Control+A.");
         }
         if (action == StepAction.NAVIGATE) value = sameOriginUrl(value, applicationOrigin);
-        return new NextStep.Proposed(new GuideStep(action, target, value, caption.strip()));
+        return new NextStep.Proposed(new BrowserStep(action, target, value, caption.strip()));
     }
 
     /** The URL of a target written {"by": "url", "value": "/orders"}, or null. */

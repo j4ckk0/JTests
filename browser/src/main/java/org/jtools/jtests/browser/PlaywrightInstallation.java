@@ -28,7 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import org.jtools.jtests.core.port.GuidedBrowser.BrowserException;
+import org.jtools.jtests.core.port.Browser.BrowserException;
 
 /**
  * Where Playwright's driver finds what it runs on. In a project: external/'s Node.js and Chromium (scripts/linux/setup.sh),

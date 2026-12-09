@@ -28,7 +28,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.logging.Logger;
 
-import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.BrowserType;
 import com.microsoft.playwright.Locator;
@@ -39,19 +38,19 @@ import com.microsoft.playwright.assertions.PlaywrightAssertions;
 import com.microsoft.playwright.options.AriaRole;
 
 import org.jtools.jtests.core.Credentials;
-import org.jtools.jtests.core.port.GuidedBrowser;
+import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.script.PlaywrightTestWriter;
-import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 
 /**
- * The browser of the chat or of a site's analysis, on Playwright for Java: one Chromium, Chrome or Edge — a window, or
+ * The browser of Build or of a site's analysis, on Playwright for Java: one Chromium, Chrome or Edge — a window, or
  * out of sight —, one page. Playwright's objects belong to the thread that made them, while the server's requests come
  * on threads of their own; so every call is handed to the one thread this browser owns, and waited for. No trace nor
  * video is recorded: the page holds the user's data.
  */
-public final class PlaywrightBrowser implements GuidedBrowser {
+public final class PlaywrightBrowser implements Browser {
 
     /** How long Playwright waits for an element or a page before it gives up, in milliseconds. */
     static final double TIMEOUT_MS = 15_000;
@@ -67,7 +66,7 @@ public final class PlaywrightBrowser implements GuidedBrowser {
         return thread;
     });
     private Playwright playwright;
-    private Browser browser;
+    private com.microsoft.playwright.Browser browser;
     private Page page;
     /** The session's login: a target's text may hold its placeholders, as the scrubbed page showed them to the model. */
     private Credentials credentials = Credentials.none();
@@ -97,12 +96,12 @@ public final class PlaywrightBrowser implements GuidedBrowser {
     }
 
     /** What opens Playwright's Chromium; {@code alwaysHeadless}, never a window: the tests. */
-    public static GuidedBrowser.Launcher launcher(PlaywrightInstallation installation, boolean alwaysHeadless) {
+    public static Browser.Launcher launcher(PlaywrightInstallation installation, boolean alwaysHeadless) {
         return launcher(installation, alwaysHeadless, Channel.CHROMIUM);
     }
 
     /** What opens a browser of that channel: a window when one is asked for, unless {@code alwaysHeadless}. */
-    public static GuidedBrowser.Launcher launcher(PlaywrightInstallation installation, boolean alwaysHeadless, Channel channel) {
+    public static Browser.Launcher launcher(PlaywrightInstallation installation, boolean alwaysHeadless, Channel channel) {
         return visible -> {
             boolean headless = alwaysHeadless || !visible;
             PlaywrightBrowser opened = new PlaywrightBrowser();
@@ -113,8 +112,8 @@ public final class PlaywrightBrowser implements GuidedBrowser {
                             new BrowserType.LaunchOptions().setHeadless(headless).setChannel(channel.playwrightName));
                     // a visible window: the page as large as the user makes it; none: a laptop's screen
                     BrowserContext context = opened.browser.newContext(headless
-                            ? new Browser.NewContextOptions().setViewportSize(1280, 800)
-                            : new Browser.NewContextOptions().setViewportSize(null));
+                            ? new com.microsoft.playwright.Browser.NewContextOptions().setViewportSize(1280, 800)
+                            : new com.microsoft.playwright.Browser.NewContextOptions().setViewportSize(null));
                     opened.page = context.newPage();
                     opened.page.setDefaultTimeout(TIMEOUT_MS);
                     return null;
@@ -186,7 +185,7 @@ public final class PlaywrightBrowser implements GuidedBrowser {
     }
 
     @Override
-    public void highlight(GuideStep step, int number) throws BrowserException {
+    public void highlight(BrowserStep step, int number) throws BrowserException {
         onOwner(() -> {
             StepHighlighter.draw(page, step.target() == null ? null : locator(step.target()).first(), number, step.caption());
             return null;
@@ -210,7 +209,7 @@ public final class PlaywrightBrowser implements GuidedBrowser {
     }
 
     @Override
-    public void show(GuideStep step) throws BrowserException {
+    public void show(BrowserStep step) throws BrowserException {
         if (step.target() == null) {
             perform(step);
             return;
@@ -220,7 +219,7 @@ public final class PlaywrightBrowser implements GuidedBrowser {
             Locator element = locator(step.target()).first();
             pointer.glideTo(page, element);
             switch (step.action()) {
-                case CLICK, CHECK, UNCHECK -> pointer.ripple(page);
+                case CLICK, TICK, UNTICK -> pointer.ripple(page);
                 default -> { }
             }
             if (step.action() == StepAction.FILL) {
@@ -236,7 +235,7 @@ public final class PlaywrightBrowser implements GuidedBrowser {
     }
 
     @Override
-    public void perform(GuideStep step) throws BrowserException {
+    public void perform(BrowserStep step) throws BrowserException {
         onOwner(() -> {
             String value = credentials.fillIn(step.value());
             act(step, step.target() == null ? null : locator(step.target()).first(), value);
@@ -245,14 +244,14 @@ public final class PlaywrightBrowser implements GuidedBrowser {
     }
 
     /** Does the step on its element, on the owner thread, then waits for the page it leads to. */
-    private void act(GuideStep step, Locator element, String value) {
+    private void act(BrowserStep step, Locator element, String value) {
         switch (step.action()) {
             case NAVIGATE -> page.navigate(value);
             case CLICK -> element.click();
             case FILL -> element.fill(value);
             case SELECT -> element.selectOption(value);
-            case CHECK -> element.check();
-            case UNCHECK -> element.uncheck();
+            case TICK -> element.check();
+            case UNTICK -> element.uncheck();
             case PRESS -> element.press(value);
             case HOVER -> element.hover();
             // a check that does not hold is the step's failure, said with what was expected: it is not recorded

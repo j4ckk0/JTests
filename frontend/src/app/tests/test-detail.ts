@@ -26,7 +26,7 @@ interface PlanRow {
     <section class="panel stack">
       @if (test(); as test) {
         <p>
-          {{ test.byHand ? 'Written by hand.' : test.request }}
+          {{ test.writtenByHand ? 'Written by hand.' : test.request }}
           @if (test.checks === 0) {
             <span class="badge failed">no check: it can only fail on an element it does not find</span>
           }
@@ -49,7 +49,7 @@ interface PlanRow {
       <section class="panel stack plan">
         <h2>The plan</h2>
         @if (!test.hasPlan) {
-          <p class="muted">{{ test.byHand ? 'Written by hand: it has no plan.' : 'It has no plan: saved before plans were kept, or with a step JTests could not keep (the log says which). Build it again in the chat to have one.' }}</p>
+          <p class="muted">{{ test.writtenByHand ? 'Written by hand: it has no plan.' : 'It has no plan: saved before plans were kept, or with a step JTests could not keep (the log says which). Build it again in the chat to have one.' }}</p>
         } @else if (test.editedByHand) {
           <p class="muted">Its file was edited by hand since it was saved: its plan no longer says what it does. Edit the file, or build the test again in the chat.</p>
         } @else {
@@ -171,7 +171,7 @@ export class TestDetail {
       this.api.tests(site).subscribe((tests) => {
         const test = tests.find((one) => one.name === name);
         this.test.set(test);
-        if (test?.hasPlan && !test.editedByHand) this.loadPlan();
+        if (test?.demoable) this.loadPlan();
       });
     });
   }

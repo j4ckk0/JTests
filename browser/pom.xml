@@ -10,7 +10,7 @@
   </parent>
   <artifactId>jtests-browser</artifactId>
   <name>JTests browser</name>
-  <description>The browser a guide runs in: core's GuidedBrowser on Playwright for Java, every call made on the one thread that owns it; the driver run with the project's Node.js and Chromium (external/playwright).</description>
+  <description>The browser JTests drives: core's Browser port on Playwright for Java, every call made on the one thread that owns it; the driver run with the project's Node.js and Chromium (external/playwright).</description>
   <dependencies>
     <dependency>
       <groupId>org.jtools</groupId>

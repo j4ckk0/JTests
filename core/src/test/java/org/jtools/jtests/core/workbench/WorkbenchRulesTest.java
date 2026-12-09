@@ -36,8 +36,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.port.TestExecutor;
+import org.jtools.jtests.core.plan.PlanEdit;
 import org.jtools.jtests.core.plan.TestPlan;
-import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
@@ -64,7 +65,23 @@ class WorkbenchRulesTest {
 
     private static TestPlan test(String name) {
         return TestPlan.ofActions(name, "Open the orders", URI.create("https://app.example/"), List.of(), false, null,
-                List.of(new GuideStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.TEXT, "Orders"), null, "")));
+                List.of(new BrowserStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.TEXT, "Orders"), null, "")));
+    }
+
+    @Test
+    void neverTakesJTestsItselfForASite(@TempDir Path folder) {
+        Workbench workbench = new Workbench(new Workspace(folder), new FakeExecutor(), Map::of);
+        assertEquals("me", workbench.sites().save("", "Me", "http://127.0.0.1:8096/").id(), "no page served yet: any address is a site");
+        workbench.ownAddress().servedOn(() -> 8096);
+        for (String itself : List.of("http://localhost:8096/", "http://127.0.0.1:8096/#/tests", "http://[::1]:8096/")) {
+            JTestsException refused = assertThrows(JTestsException.class, () -> workbench.sites().save("", "Me", itself));
+            assertTrue(refused.getMessage().contains("is this JTests itself"), refused.getMessage());
+        }
+        workbench.sites().save("", "Other", "http://localhost:8097/");
+        workbench.sites().save("", "Remote", "http://shop.example:8096/");
+        JTestsException run = assertThrows(JTestsException.class, () -> workbench.runs().start("me", List.of("Any"), "", false),
+                "a site kept from before that is JTests itself now");
+        assertTrue(run.getMessage().contains("is this JTests itself"), run.getMessage());
     }
 
     @Test
@@ -72,8 +89,8 @@ class WorkbenchRulesTest {
         Workbench workbench = new Workbench(new Workspace(folder), new FakeExecutor(), Map::of);
         Site site = workbench.sites().save("", "Shop", "https://app.example/");
         TestPlan plan = TestPlan.ofActions("OpenOrders", "Open the orders", URI.create("https://app.example/"), List.of(), false, null,
-                List.of(new GuideStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.TEXT, "Orders"), null, "The orders are shown")));
-        SavedTest saved = workbench.library().saveTest(site.id(), plan);
+                List.of(new BrowserStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.TEXT, "Orders"), null, "The orders are shown")));
+        SavedTest saved = workbench.library().save(site.id(), plan);
         assertTrue(saved.hasPlan() && !saved.editedByHand());
         assertEquals(plan, workbench.library().plan(site.id(), "OpenOrders"));
 
@@ -86,17 +103,36 @@ class WorkbenchRulesTest {
         Files.writeString(folder.resolve("sites/shop/java/ByHand.java"), "class ByHand {}");
         JTestsException byHand = assertThrows(JTestsException.class, () -> workbench.library().plan(site.id(), "ByHand"));
         assertTrue(byHand.getMessage().contains("written by hand"), byHand.getMessage());
+
+        // what the page reads to offer Build and Demo: exactly the tests whose plan is given
+        workbench.library().save(site.id(), TestPlan.ofActions("ListOrders", "List the orders", URI.create("https://app.example/"), List.of(), false,
+                null, List.of(new BrowserStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.TEXT, "Orders"), null, "The orders are shown"))));
+        Files.writeString(folder.resolve("sites/shop/java/SavedBeforePlans.java"), "class SavedBeforePlans {}");
+        workbench.workspace().writeTestRecord(site.id(), "SavedBeforePlans", new TestRecord("Saved before plans", "2026-12-06T10:00:00Z", 1));
+        Map<String, Boolean> demoable = new java.util.TreeMap<>();
+        for (SavedTest test : workbench.library().tests(site.id())) {
+            demoable.put(test.name(), test.demoable());
+            boolean planGiven;
+            try {
+                workbench.library().plan(site.id(), test.name());
+                planGiven = true;
+            } catch (JTestsException refused) {
+                planGiven = false;
+            }
+            assertEquals(planGiven, test.demoable(), test.name());
+        }
+        assertEquals(Map.of("ByHand", false, "ListOrders", true, "OpenOrders", false, "SavedBeforePlans", false), demoable);
     }
 
     @Test
     void editsAPlanAndWritesItsTestAgain(@TempDir Path folder) {
         Workbench workbench = new Workbench(new Workspace(folder), new FakeExecutor(), Map::of);
         Site site = workbench.sites().save("", "Shop", "https://app.example/");
-        GuideStep open = new GuideStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders");
-        GuideStep shown = new GuideStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.LABEL, "Product"), null, "The form is shown");
-        GuideStep help = new GuideStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Help"), null, "Open the help");
-        GuideStep save = new GuideStep(StepAction.CLICK, Target.role("button", "Save"), null, "Save");
-        workbench.library().saveTest(site.id(), new TestPlan("Orders", "Open the orders", URI.create("https://app.example/"), null,
+        BrowserStep open = new BrowserStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders");
+        BrowserStep shown = new BrowserStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.LABEL, "Product"), null, "The form is shown");
+        BrowserStep help = new BrowserStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Help"), null, "Open the help");
+        BrowserStep save = new BrowserStep(StepAction.CLICK, Target.role("button", "Save"), null, "Save");
+        workbench.library().save(site.id(), new TestPlan("Orders", "Open the orders", URI.create("https://app.example/"), null,
                 List.of(), false, null, List.of(new PlanStep(open, shown), PlanStep.of(help), PlanStep.of(save))));
 
         // the help dropped, the save first and explained otherwise, the orders' expected result dropped
@@ -121,8 +157,8 @@ class WorkbenchRulesTest {
         FakeExecutor executor = new FakeExecutor();
         Workbench workbench = new Workbench(new Workspace(folder), executor, Map::of);
         Site site = workbench.sites().save("", "Shop", "https://app.example/");
-        workbench.library().saveTest(site.id(), test("OrderTea"));
-        workbench.library().saveTest(site.id(), test("OrderCoffee"));
+        workbench.library().save(site.id(), test("OrderTea"));
+        workbench.library().save(site.id(), test("OrderCoffee"));
         workbench.library().saveSuite(site.id(), "Smoke", "", List.of("OrderTea"));
         String before = workbench.library().source(site.id(), "Smoke");
         executor.refused = "Smoke";
@@ -135,7 +171,7 @@ class WorkbenchRulesTest {
     void deletesOnlyTheTestsItHas(@TempDir Path folder) {
         Workbench workbench = new Workbench(new Workspace(folder), new FakeExecutor(), Map::of);
         Site site = workbench.sites().save("", "Shop", "https://app.example/");
-        workbench.library().saveTest(site.id(), test("OrderTea"));
+        workbench.library().save(site.id(), test("OrderTea"));
         workbench.library().saveSuite(site.id(), "Smoke", "", List.of("OrderTea"));
         assertThrows(JTestsException.class, () -> workbench.library().deleteTest(site.id(), "Nothing"));
         assertThrows(JTestsException.class, () -> workbench.library().deleteTest(site.id(), "Smoke"), "a suite is not a test");

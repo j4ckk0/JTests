@@ -47,7 +47,7 @@ import { SiteSelectionService } from '../site-selection.service';
               <tr>
                 <td><input type="checkbox" [attr.aria-label]="'Choose ' + test.name" [checked]="chosen().includes(test.name)" (change)="choose(test.name, $any($event.target).checked)" /></td>
                 <td><a [routerLink]="['/tests', test.name]">{{ test.name }}</a></td>
-                <td>{{ test.byHand ? 'written by hand' : test.request }}</td>
+                <td>{{ test.writtenByHand ? 'written by hand' : test.request }}</td>
                 <td>
                   @if (test.checks === 0) {
                     <span class="badge failed" title="It can only fail on an element it does not find">none</span>

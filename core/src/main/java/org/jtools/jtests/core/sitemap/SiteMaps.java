@@ -28,51 +28,61 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.StoppableWork;
 import org.jtools.jtests.core.WebAddress;
-import org.jtools.jtests.core.port.GuidedBrowser;
+import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.LanguageModel.ModelException;
-import org.jtools.jtests.core.prompt.PageNamesPrompt;
 import org.jtools.jtests.core.workbench.Site;
 import org.jtools.jtests.core.workbench.Workspace;
 
 /**
  * The sites' maps: each read from its {@code site.md}, and its analysis — one at a time for a site — on a thread of
- * its own, with a browser of its own, out of sight: never the chat's, which it leaves where it is. The pages found,
+ * its own, with a browser of its own, out of sight: never Build's, which it leaves where it is. The pages found,
  * the language model chosen is asked what each is for and what people call it ({@link PageNamesPrompt}); a model
  * that is slow, absent or stopped leaves the map as found. A new analysis keeps the notes the user wrote.
  */
 public final class SiteMaps {
 
     private static final Logger LOG = Logger.getLogger(SiteMaps.class.getName());
+    /** The note of an analysis stopped while the model named its pages, or before it could. */
+    private static final String STOPPED_NAMING = "Stopped before the model said what the pages are for.";
 
     /**
      * A site's analysis: under way, with the pages found so far and the one it reads, or {@code naming} them with the
-     * model; or how the last one ended.
+     * model; or how the last one ended — {@code needsLogin} when it stopped at the login page, for want of the site's
+     * login or because it did not work: given, an analysis again maps the pages behind it.
      */
-    public record Analysis(boolean running, int pagesFound, String at, boolean naming, String note) {
-        public static final Analysis NONE = new Analysis(false, 0, "", false, "");
+    public record Analysis(boolean running, int pagesFound, String at, boolean naming, String note, boolean needsLogin) {
+        public static final Analysis NONE = new Analysis(false, 0, "", false, "", false);
+
+        /** Under way: the pages found so far, the one it reads, whether the model names them. */
+        static Analysis underWay(int pagesFound, String at, boolean naming) {
+            return new Analysis(true, pagesFound, at, naming, "", false);
+        }
+
+        /** Ended: the pages found, and why it stopped short, when it did. */
+        static Analysis ended(int pagesFound, String note, boolean needsLogin) {
+            return new Analysis(false, pagesFound, "", false, note, needsLogin);
+        }
     }
 
     private final Workspace workspace;
-    private final GuidedBrowser.Launcher browsers;
+    private final Browser.Launcher browsers;
     /** The language model chosen; it refuses when none is. */
     private final Supplier<LanguageModel> models;
     private final Clock clock;
-    /** The thread of each analysis while it waits for the model, which Stop interrupts. */
-    private final Map<String, Thread> naming = new ConcurrentHashMap<>();
-    private final Object namingLock = new Object();
     private final Map<String, Analysis> analyses = new ConcurrentHashMap<>();
-    private final Map<String, AtomicBoolean> stops = new ConcurrentHashMap<>();
-    private final Set<GuidedBrowser> open = ConcurrentHashMap.newKeySet();
+    /** Each site's last analysis, which Stop asks to stop: its wait for the model's answer is cut short. */
+    private final Map<String, StoppableWork> jobs = new ConcurrentHashMap<>();
+    private final Set<Browser> open = ConcurrentHashMap.newKeySet();
 
-    public SiteMaps(Workspace workspace, GuidedBrowser.Launcher browsers, Supplier<LanguageModel> models, Clock clock) {
+    public SiteMaps(Workspace workspace, Browser.Launcher browsers, Supplier<LanguageModel> models, Clock clock) {
         this.workspace = workspace;
         this.browsers = browsers;
         this.models = models;
@@ -97,25 +107,30 @@ public final class SiteMaps {
 
     public String markdown(String siteId) { return workspace.siteMap(siteId); }
 
-    public Analysis analysis(String siteId) { return analyses.getOrDefault(siteId, Analysis.NONE); }
+    /**
+     * The site's analysis under way, or how its last one ended: this session's; else, before any analysis since JTests
+     * started, as the map's file tells it — why it stopped short, and so whether at the login page.
+     */
+    public Analysis analysis(String siteId) {
+        Analysis thisSession = analyses.get(siteId);
+        if (thisSession != null) return thisSession;
+        String stoppedShort = read(siteId).stoppedShort();
+        return Analysis.ended(0, stoppedShort, SiteMapper.stoppedAtTheLogin(stoppedShort));
+    }
 
     /** Starts mapping the site, logged in with {@code login} when its page asks for one; refused while it maps it already. */
     public void analyse(Site site, Credentials login) {
-        if (analysis(site.id()).running()) throw new JTestsException("JTests is analysing this site already.");
-        AtomicBoolean stop = new AtomicBoolean();
-        stops.put(site.id(), stop);
-        analyses.put(site.id(), new Analysis(true, 0, "", false, ""));
-        Thread.ofVirtual().name("site-map").start(() -> run(site, login, stop));
+        if (analyses.getOrDefault(site.id(), Analysis.NONE).running()) throw new JTestsException("JTests is analysing this site already.");
+        StoppableWork job = new StoppableWork(STOPPED_NAMING);
+        jobs.put(site.id(), job);
+        analyses.put(site.id(), Analysis.underWay(0, "", false));
+        Thread.ofVirtual().name("site-map").start(() -> run(site, login, job));
     }
 
     /** Asks the site's analysis to stop: the pages found until then are kept; the model's answer under way, given up. */
     public void stop(String siteId) {
-        AtomicBoolean stop = stops.get(siteId);
-        if (stop != null) stop.set(true);
-        synchronized (namingLock) {
-            Thread waiting = naming.get(siteId);
-            if (waiting != null) waiting.interrupt();
-        }
+        StoppableWork job = jobs.get(siteId);
+        if (job != null) job.stop();
     }
 
     /** The user's notes on the site, kept in its map — a map of no page yet, when it has none. */
@@ -127,21 +142,21 @@ public final class SiteMaps {
 
     /** The program's end: every analysis stopped, its browser closed. */
     public void close() {
-        stops.values().forEach(stop -> stop.set(true));
-        open.forEach(GuidedBrowser::close);
+        jobs.values().forEach(StoppableWork::stop);
+        open.forEach(Browser::close);
     }
 
-    private void run(Site site, Credentials login, AtomicBoolean stop) {
-        GuidedBrowser browser = null;
+    private void run(Site site, Credentials login, StoppableWork job) {
+        Browser browser = null;
         try {
             browser = browsers.launch(false);
             open.add(browser);
             SiteMapper.Outcome outcome = SiteMapper.map(browser, URI.create(site.url()), login, clock, new SiteMapper.Progress() {
                 @Override
-                public void at(String key, int pagesFound) { analyses.put(site.id(), new Analysis(true, pagesFound, key, false, "")); }
+                public void at(String key, int pagesFound) { analyses.put(site.id(), Analysis.underWay(pagesFound, key, false)); }
 
                 @Override
-                public boolean stopAsked() { return stop.get(); }
+                public boolean stopAsked() { return job.stopAsked(); }
             });
             // closed before the model is asked: both take much of this computer's memory
             open.remove(browser);
@@ -151,14 +166,14 @@ public final class SiteMaps {
             // the pages kept at once: the map serves while the model names them
             workspace.writeSiteMap(site.id(), SiteMapMarkdown.write(found));
             LOG.info(() -> "site mapped: " + site.id() + ", " + found.pages().size() + " pages");
-            analyses.put(site.id(), new Analysis(true, found.pages().size(), "", true, ""));
-            Named named = name(site.id(), found, login, stop);
+            analyses.put(site.id(), Analysis.underWay(found.pages().size(), "", true));
+            Named named = name(found, login, job);
             if (named.map() != found) workspace.writeSiteMap(site.id(), SiteMapMarkdown.write(named.map()));
             String note = String.join(" ", List.of(outcome.note(), named.note()).stream().filter(said -> !said.isEmpty()).toList());
-            analyses.put(site.id(), new Analysis(false, found.pages().size(), "", false, note));
-        } catch (GuidedBrowser.BrowserException | RuntimeException failed) {
+            analyses.put(site.id(), Analysis.ended(found.pages().size(), note, outcome.needsLogin()));
+        } catch (Browser.BrowserException | RuntimeException failed) {
             String why = login.scrub(String.valueOf(failed.getMessage()));
-            analyses.put(site.id(), new Analysis(false, 0, "", false, "The analysis stopped: " + why));
+            analyses.put(site.id(), Analysis.ended(0, "The analysis stopped: " + why, false));
             LOG.warning(() -> "site map of " + site.id() + " failed: " + why);
         } finally {
             if (browser != null) {
@@ -171,8 +186,11 @@ public final class SiteMaps {
     /** The map with what the model said of its pages, and why it has not, when it has not. */
     private record Named(SiteMap map, String note) {}
 
-    /** The map's pages described by the language model chosen, a few pages a question; as they were when it cannot. */
-    private Named name(String siteId, SiteMap map, Credentials login, AtomicBoolean stop) {
+    /**
+     * The map's pages described by the language model chosen, a few pages a question; as they were when it cannot, or
+     * when the analysis is stopped — the model's answer awaited then given up.
+     */
+    private Named name(SiteMap map, Credentials login, StoppableWork job) {
         if (map.isEmpty()) return new Named(map, "");
         LanguageModel model;
         try {
@@ -182,30 +200,21 @@ public final class SiteMaps {
         }
         List<SiteMap.Page> pages = new ArrayList<>(map.pages());
         String summary = "";
-        synchronized (namingLock) {
-            naming.put(siteId, Thread.currentThread());
-        }
         try {
             for (int from = 0; from < pages.size(); from += PageNamesPrompt.PAGES_PER_QUESTION) {
-                if (stop.get()) return new Named(map, "Stopped before the model said what the pages are for.");
                 int to = Math.min(pages.size(), from + PageNamesPrompt.PAGES_PER_QUESTION);
                 List<SiteMap.Page> asked = List.copyOf(pages.subList(from, to));
-                String answer = model.answer(PageNamesPrompt.question(map, asked));
+                String answer = job.waitFor(() -> model.answer(PageNamesPrompt.question(map, asked)));
                 PageNamesPrompt.Answer read = PageNamesPrompt.read(answer, asked, URI.create(map.origin()), login);
                 if (read == null) return new Named(map, model.describe() + " did not answer as asked: the pages have no purpose nor other names.");
                 for (int i = 0; i < read.pages().size(); i++) pages.set(from + i, read.pages().get(i));
                 if (summary.isEmpty()) summary = read.summary();
             }
             return new Named(map.described(summary, pages, model.describe()), "");
+        } catch (StoppableWork.Stopped stopped) {
+            return new Named(map, stopped.getMessage());
         } catch (ModelException failed) {
-            if (stop.get()) return new Named(map, "Stopped before the model said what the pages are for.");
             return new Named(map, login.scrub(String.valueOf(failed.getMessage())) + " The pages are mapped, without their purpose nor other names.");
-        } finally {
-            synchronized (namingLock) {
-                naming.remove(siteId);
-                // an interruption that came as the answer ended is not carried on to the file's writing
-                Thread.interrupted();
-            }
         }
     }
 

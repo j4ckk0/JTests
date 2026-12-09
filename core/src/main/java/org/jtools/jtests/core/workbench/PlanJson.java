@@ -28,7 +28,7 @@ import java.util.Map;
 import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.WebAddress;
 import org.jtools.jtests.core.plan.TestPlan;
-import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.InvalidStepException;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.step.StepJson;
@@ -48,7 +48,7 @@ final class PlanJson {
         json.put("url", plan.url().toString());
         json.put("origin", plan.origin().toString());
         json.put("login", plan.loginSteps().stream().map(StepJson::of).toList());
-        json.put("loginByHand", plan.loggedInByHand());
+        json.put("loginByHand", plan.loginByHand());
         json.put("start", plan.start() == null ? null : StepJson.of(plan.start()));
         json.put("steps", plan.steps().stream().map(step -> {
             Map<String, Object> one = Json.obj();
@@ -66,15 +66,15 @@ final class PlanJson {
         URI stored = address(json.get("origin"));
         // the origin the site answered on is kept only if it is the same site: www. or not, never another
         URI origin = stored != null && WebAddress.sameSite(stored, url) ? stored : WebAddress.originOf(url);
-        List<GuideStep> login = new ArrayList<>();
+        List<BrowserStep> login = new ArrayList<>();
         if (json.get("login") instanceof List<?> steps) for (Object step : steps) login.add(step(step, origin));
-        GuideStep start = json.get("start") == null ? null : step(json.get("start"), origin);
+        BrowserStep start = json.get("start") == null ? null : step(json.get("start"), origin);
         List<PlanStep> steps = new ArrayList<>();
         if (json.get("steps") instanceof List<?> all) {
             for (Object one : all) {
                 if (!(one instanceof Map<?, ?> planStep)) throw new InvalidStepException("A plan's step is an object.");
-                GuideStep action = step(planStep.get("step"), origin);
-                GuideStep expected = planStep.get("expected") == null ? null : step(planStep.get("expected"), origin);
+                BrowserStep action = step(planStep.get("step"), origin);
+                BrowserStep expected = planStep.get("expected") == null ? null : step(planStep.get("expected"), origin);
                 if (expected != null && !expected.action().isCheck()) throw new InvalidStepException("An expected result is a check.");
                 steps.add(new PlanStep(action, expected));
             }
@@ -82,7 +82,7 @@ final class PlanJson {
         return new TestPlan(className, request, url, origin, login, Boolean.TRUE.equals(json.get("loginByHand")), start, steps);
     }
 
-    private static GuideStep step(Object json, URI origin) throws InvalidStepException {
+    private static BrowserStep step(Object json, URI origin) throws InvalidStepException {
         if (!(json instanceof Map<?, ?> step)) throw new InvalidStepException("A plan's step is an object.");
         return StepParser.stored(step, origin);
     }

@@ -28,21 +28,24 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.OwnAddress;
 import org.jtools.jtests.core.WebAddress;
 
 /**
  * The sites to test, kept in the {@link Workspace}, and their logins: in memory only, one per site, gone when the
- * program stops.
+ * program stops. JTests itself is never saved as one.
  */
 public final class Sites {
 
     private final Workspace workspace;
+    private final OwnAddress ownAddress;
     /** The workbench's one lock: a site is not deleted while a test of it is saved. */
     private final Object lock;
     private final Map<String, Credentials> logins = new ConcurrentHashMap<>();
 
-    Sites(Workspace workspace, Object lock) {
+    Sites(Workspace workspace, OwnAddress ownAddress, Object lock) {
         this.workspace = workspace;
+        this.ownAddress = ownAddress;
         this.lock = lock;
     }
 
@@ -54,9 +57,13 @@ public final class Sites {
                 .orElseThrow(() -> new JTestsException("No site \"" + id + "\": choose one, or add it."));
     }
 
-    /** Adds a site, or renames and readdresses one: {@code id} empty for a new one, its id then made of its name. */
+    /**
+     * Adds a site, or renames and readdresses one: {@code id} empty for a new one, its id then made of its name. Its
+     * address is refused when it is JTests' own page, which its tests would act on.
+     */
     public Site save(String id, String name, String url) {
         synchronized (lock) {
+            ownAddress.refuseItself(url);
             if (name == null || name.isBlank()) throw new JTestsException("Give the site a name.");
             String address = WebAddress.parse(url).toString();
             List<Site> sites = new ArrayList<>(all());

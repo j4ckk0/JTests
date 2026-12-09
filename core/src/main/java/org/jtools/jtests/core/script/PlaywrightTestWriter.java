@@ -28,7 +28,7 @@ import java.util.regex.Pattern;
 
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
-import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.Target;
 
 /**
@@ -46,7 +46,7 @@ public final class PlaywrightTestWriter {
     public static final String PASSWORD_FIELD = "input[type=password]:visible";
     /** How long the login form must stay gone for the login to count as done: as long as the guide's login waits. */
     public static final long LOGIN_GONE_FOR_MS = 1_500;
-    private static final Pattern PLACEHOLDER = Pattern.compile(Pattern.quote(GuideStep.USERNAME) + "|" + Pattern.quote(GuideStep.PASSWORD));
+    private static final Pattern PLACEHOLDER = Pattern.compile(Pattern.quote(BrowserStep.USERNAME) + "|" + Pattern.quote(BrowserStep.PASSWORD));
     private static final String BODY = "        ";
     private static final Pattern STEP_METHOD = Pattern.compile("step(\\d+)");
 
@@ -64,14 +64,14 @@ public final class PlaywrightTestWriter {
         opening.add("page.navigate(" + literal(test.url().toString()) + ");");
         steps.add(new TestStep(TestPlan.OPEN_STEP, "Open " + test.url(), opening));
         List<String> login = new ArrayList<>();
-        if (test.loggedInByHand()) {
+        if (test.loginByHand()) {
             login.add("// with the browser shown, Playwright's Inspector waits for the login by hand");
             login.add("Assumptions.assumeTrue(" + literal("false") + ".equals(System.getenv(" + literal(TestEnvironment.HEADLESS)
                     + ")), " + literal("logs in by hand: run it with " + TestEnvironment.HEADLESS + "=false") + ");");
             login.add("page.pause();");
         } else if (!test.loginSteps().isEmpty()) {
             login.add("// with " + TestEnvironment.USERNAME + " and " + TestEnvironment.PASSWORD + " from the environment, then until it is done");
-            for (GuideStep step : test.loginSteps()) login.add(statement(step));
+            for (BrowserStep step : test.loginSteps()) login.add(statement(step));
             // a page whose scripts draw its login form shows none for a moment, a refused login's included: the form
             // must stay gone, as the guide's login waited for it
             login.add("page.waitForTimeout(" + LOGIN_GONE_FOR_MS + ");");
@@ -84,7 +84,7 @@ public final class PlaywrightTestWriter {
         }
         if (test.hasLogin()) {
             login.addAll(start);
-            steps.add(new TestStep(TestPlan.LOGIN_STEP, test.loggedInByHand() ? "Log in by hand" : "Log in", login));
+            steps.add(new TestStep(TestPlan.LOGIN_STEP, test.loginByHand() ? "Log in by hand" : "Log in", login));
         } else {
             opening.addAll(start);
         }
@@ -218,14 +218,14 @@ public final class PlaywrightTestWriter {
     private record TestStep(int number, String caption, List<String> lines) {}
 
     /** One step as one statement. */
-    static String statement(GuideStep step) {
+    static String statement(BrowserStep step) {
         return switch (step.action()) {
             case NAVIGATE -> "page.navigate(" + valueExpression(step.value()) + ");";
             case CLICK -> locator(step.target()) + ".click();";
             case FILL -> locator(step.target()) + ".fill(" + valueExpression(step.value()) + ");";
             case SELECT -> locator(step.target()) + ".selectOption(" + valueExpression(step.value()) + ");";
-            case CHECK -> locator(step.target()) + ".check();";
-            case UNCHECK -> locator(step.target()) + ".uncheck();";
+            case TICK -> locator(step.target()) + ".check();";
+            case UNTICK -> locator(step.target()) + ".uncheck();";
             case PRESS -> locator(step.target()) + ".press(" + literal(step.value()) + ");";
             case HOVER -> locator(step.target()) + ".hover();";
             case EXPECT_VISIBLE -> "assertThat(" + locator(step.target()) + ").isVisible();";
@@ -255,7 +255,7 @@ public final class PlaywrightTestWriter {
         int from = 0;
         while (placeholder.find()) {
             if (placeholder.start() > from) parts.add(literal(value.substring(from, placeholder.start())));
-            parts.add(placeholder.group().equals(GuideStep.USERNAME) ? "System.getenv(" + literal(TestEnvironment.USERNAME) + ")"
+            parts.add(placeholder.group().equals(BrowserStep.USERNAME) ? "System.getenv(" + literal(TestEnvironment.USERNAME) + ")"
                     : "System.getenv(" + literal(TestEnvironment.PASSWORD) + ")");
             from = placeholder.end();
         }

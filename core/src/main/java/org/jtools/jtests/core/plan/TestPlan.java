@@ -21,19 +21,24 @@ package org.jtools.jtests.core.plan;
  */
 
 import java.net.URI;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
+import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.WebAddress;
-import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.BrowserStep;
+import org.jtools.jtests.core.step.StepParser;
 
 /**
- * A test the chat made — its plan —, as it goes from the guide to the test library: its class name
+ * A test Build made — its plan —, as it goes from the session that built it to the test library: its class name
  * ({@link org.jtools.jtests.core.script.JavaNames}), what it does (the user's request), where it starts (step 1,
  * opening the site), how it logged in (step 2: its login steps, or by hand), the page it then went to, and its steps,
  * each with its expected result. {@link org.jtools.jtests.core.script.PlaywrightTestWriter} writes it as a JUnit test.
  */
-public record TestPlan(String className, String request, URI url, URI origin, List<GuideStep> loginSteps,
-                         boolean loggedInByHand, GuideStep start, List<PlanStep> steps) {
+public record TestPlan(String className, String request, URI url, URI origin, List<BrowserStep> loginSteps,
+                         boolean loginByHand, BrowserStep start, List<PlanStep> steps) {
 
     /** {@code origin}: the site's as it answered, once redirected — every navigate stays on it; null, the address's own. */
     public TestPlan {
@@ -43,13 +48,13 @@ public record TestPlan(String className, String request, URI url, URI origin, Li
     }
 
     /** A test whose steps have no expected result: each action stands alone. */
-    public static TestPlan ofActions(String className, String request, URI url, List<GuideStep> loginSteps, boolean loggedInByHand,
-                                       GuideStep start, List<GuideStep> actions) {
-        return new TestPlan(className, request, url, null, loginSteps, loggedInByHand, start, actions.stream().map(PlanStep::of).toList());
+    public static TestPlan ofActions(String className, String request, URI url, List<BrowserStep> loginSteps, boolean loginByHand,
+                                       BrowserStep start, List<BrowserStep> actions) {
+        return new TestPlan(className, request, url, null, loginSteps, loginByHand, start, actions.stream().map(PlanStep::of).toList());
     }
 
     /** Whether the test logs in first: its login steps, or a login by hand. */
-    public boolean hasLogin() { return !loginSteps.isEmpty() || loggedInByHand; }
+    public boolean hasLogin() { return !loginSteps.isEmpty() || loginByHand; }
 
     /** The number opening the site bears: the first step of every test. */
     public static final int OPEN_STEP = 1;
@@ -69,5 +74,37 @@ public record TestPlan(String className, String request, URI url, URI origin, Li
     /** How many checks its steps hold: their expected results, and the steps that are checks themselves. */
     public int checks() {
         return steps.stream().mapToInt(PlanStep::checks).sum();
+    }
+
+    /**
+     * This plan as the user edited it: its steps in the order the edits give, each with the explanation it now has,
+     * its expected result kept or dropped — refused for a step it does not have, or one given twice, and for an
+     * explanation empty or too long. Every step may go: the test still opens the site, and logs in.
+     */
+    public TestPlan edited(List<PlanEdit> edits) {
+        if (edits == null) throw new JTestsException("No steps given: show the test again.");
+        List<PlanStep> edited = new ArrayList<>();
+        Set<Integer> taken = new HashSet<>();
+        for (PlanEdit edit : edits) {
+            if (edit.from() < 0 || edit.from() >= steps.size() || !taken.add(edit.from())) {
+                throw new JTestsException("These are not the steps of " + className + "'s plan: show it again.");
+            }
+            String caption = edit.caption() == null ? "" : edit.caption().strip();
+            int number = stepNumber(edited.size());
+            if (caption.isEmpty()) throw new JTestsException("Step " + number + " needs its explanation: what it does, for the person.");
+            if (caption.length() > StepParser.MAX_CAPTION) {
+                throw new JTestsException("Step " + number + "'s explanation is longer than " + StepParser.MAX_CAPTION + " characters.");
+            }
+            PlanStep saved = steps.get(edit.from());
+            BrowserStep action = saved.action();
+            edited.add(new PlanStep(new BrowserStep(action.action(), action.target(), action.value(), caption),
+                    edit.keepExpected() ? saved.expected() : null));
+        }
+        return new TestPlan(className, request, url, origin, loginSteps, loginByHand, start, edited);
+    }
+
+    /** This plan with its login done by hand: its login steps dropped, the test pausing there for a person to log in. */
+    public TestPlan withLoginByHand() {
+        return new TestPlan(className, request, url, origin, List.of(), true, start, steps);
     }
 }

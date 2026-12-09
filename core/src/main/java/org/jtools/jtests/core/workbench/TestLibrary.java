@@ -25,28 +25,23 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.logging.Logger;
 
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.port.TestExecutor;
 import org.jtools.jtests.core.port.TestExecutor.TestExecutionException;
+import org.jtools.jtests.core.plan.PlanEdit;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.script.JavaNames;
 import org.jtools.jtests.core.script.PlaywrightTestWriter;
 import org.jtools.jtests.core.script.SuiteWriter;
-import org.jtools.jtests.core.step.GuideStep;
 import org.jtools.jtests.core.step.InvalidStepException;
-import org.jtools.jtests.core.plan.PlanStep;
-import org.jtools.jtests.core.step.StepParser;
 
 /**
- * Each site's tests and suites: a test the chat saved, or one written by hand in the workspace, and the suites made
+ * Each site's tests and suites: a test Build saved, or one written by hand in the workspace, and the suites made
  * of them. A class is kept only once it compiles.
  */
 public final class TestLibrary {
@@ -99,41 +94,16 @@ public final class TestLibrary {
     }
 
     /**
-     * Edits a test's plan — its steps reordered, deleted, explained otherwise, an expected result dropped — and writes
-     * its file again from it; refused, the test kept as it was, when the file does not compile.
+     * Edits a test's plan ({@link TestPlan#edited}) — its steps reordered, deleted, explained otherwise, an expected
+     * result dropped — and writes its file again from it; refused, the test kept as it was, when the file does not
+     * compile.
      */
     public SavedTest editPlan(String siteId, String name, List<PlanEdit> edits) {
         synchronized (lock) {
-            TestPlan plan = plan(siteId, name);
-            // every step may go: the test still opens the site, and logs in
-            if (edits == null) throw new JTestsException("No steps given: show the test again.");
-            List<PlanStep> steps = new ArrayList<>();
-            Set<Integer> taken = new HashSet<>();
-            for (PlanEdit edit : edits) {
-                if (edit.from() < 0 || edit.from() >= plan.steps().size() || !taken.add(edit.from())) {
-                    throw new JTestsException("These are not the steps of " + name + "'s plan: show it again.");
-                }
-                String caption = edit.caption() == null ? "" : edit.caption().strip();
-                int number = plan.stepNumber(steps.size());
-                if (caption.isEmpty()) throw new JTestsException("Step " + number + " needs its explanation: what it does, for the person.");
-                if (caption.length() > StepParser.MAX_CAPTION) {
-                    throw new JTestsException("Step " + number + "'s explanation is longer than " + StepParser.MAX_CAPTION + " characters.");
-                }
-                PlanStep saved = plan.steps().get(edit.from());
-                GuideStep action = saved.action();
-                steps.add(new PlanStep(new GuideStep(action.action(), action.target(), action.value(), caption),
-                        edit.keepExpected() ? saved.expected() : null));
-            }
-            TestPlan edited = new TestPlan(plan.className(), plan.request(), plan.url(), plan.origin(), plan.loginSteps(),
-                    plan.loggedInByHand(), plan.start(), steps);
-            String previous = workspace.source(siteId, name);
-            String source = PlaywrightTestWriter.write(edited);
-            workspace.writeSource(siteId, name, source);
-            compileOrRestore(siteId, name, previous);
-            TestRecord record = workspace.testRecord(siteId, name).orElseThrow();
-            workspace.writeTestRecord(siteId, name, new TestRecord(record.request(), record.created(), edited.checks(), edited, hash(source)));
+            TestPlan edited = plan(siteId, name).edited(edits);
+            writeFromPlan(siteId, edited, workspace.source(siteId, name));
             LOG.info(() -> "plan edited: " + siteId + "/" + name);
-            return tests(siteId).stream().filter(test -> test.name().equals(name)).findFirst().orElseThrow();
+            return savedTest(siteId, name);
         }
     }
 
@@ -164,49 +134,70 @@ public final class TestLibrary {
     }
 
     /**
-     * Saves a test the chat wrote, under its class name: refused when the name is taken or not a Java class name, and
-     * when the test does not compile — nothing is kept then.
+     * Why that name cannot be a new test of the site — not a Java class name, or a test's or suite's already —; null
+     * when it can. The one rule for a new test's name: the Build dialog asks it as the name is typed, and a new test
+     * is saved only under a name it accepts.
      */
-    public SavedTest saveTest(String siteId, TestPlan test) {
+    public String nameRefusal(String siteId, String name) {
+        String className = name == null ? "" : name.strip();
+        String refusal = JavaNames.refusal(className);
+        if (refusal != null) return refusal;
+        boolean taken = tests(siteId).stream().anyMatch(test -> test.name().equals(className))
+                || suites(siteId).stream().anyMatch(suite -> suite.name().equals(className));
+        return taken ? "This site already has a test or suite named " + className + "." : null;
+    }
+
+    /**
+     * Saves the test Build works on as it stands: a new test added, or the file of one JTests saved before written
+     * again from its plan — refused for a name a suite, or a test written or edited by hand, has; and when the file
+     * does not compile, the test then kept as it was.
+     */
+    public SavedTest save(String siteId, TestPlan test) {
         synchronized (lock) {
             sites.require(siteId);
             String name = test.className();
-            String refusal = JavaNames.refusal(name);
-            if (refusal != null) throw new JTestsException(refusal);
-            if (workspace.hasClass(siteId, name)) throw new JTestsException("A test or suite of this site is named " + name + ": choose another name.");
-            String source = PlaywrightTestWriter.write(test);
-            workspace.writeSource(siteId, name, source);
-            compileOrRestore(siteId, name, null);
-            workspace.writeTestRecord(siteId, name, new TestRecord(test.request(), Instant.now().toString(), test.checks(),
-                    keepable(siteId, test) ? test : null, hash(source)));
-            LOG.info(() -> "test saved: " + siteId + "/" + name);
-            return tests(siteId).stream().filter(saved -> saved.name().equals(name)).findFirst().orElseThrow();
+            if (!workspace.hasClass(siteId, name)) return add(siteId, test);
+            TestPlan kept = plan(siteId, name);   // refuses a class that is not a test JTests wrote, as it wrote it
+            String previous = workspace.source(siteId, name);
+            // unchanged: its file keeps its date, and the last run its marks
+            if (kept.equals(test) && previous.equals(PlaywrightTestWriter.write(test))) return savedTest(siteId, name);
+            writeFromPlan(siteId, test, previous);
+            LOG.info(() -> "test kept: " + siteId + "/" + name);
+            return savedTest(siteId, name);
         }
     }
 
     /**
-     * Keeps the test the chat works on as it stands: a new test saved, or the file of one JTests saved before written
-     * again from its plan — refused for a name a suite, or a test written or edited by hand, has; and when the file
-     * does not compile, the test then kept as it was.
+     * Adds a new test, under its class name: refused when the name cannot be a new test's ({@link #nameRefusal}), and
+     * when the test does not compile — nothing is kept then.
      */
-    public SavedTest keepTest(String siteId, TestPlan test) {
-        synchronized (lock) {
-            sites.require(siteId);
-            String name = test.className();
-            if (!workspace.hasClass(siteId, name)) return saveTest(siteId, test);
-            TestPlan kept = plan(siteId, name);   // refuses a class that is not a test JTests wrote, as it wrote it
-            String previous = workspace.source(siteId, name);
-            String source = PlaywrightTestWriter.write(test);
-            // unchanged: its file keeps its date, and the last run its marks
-            if (kept.equals(test) && previous.equals(source)) return tests(siteId).stream().filter(one -> one.name().equals(name)).findFirst().orElseThrow();
-            workspace.writeSource(siteId, name, source);
-            compileOrRestore(siteId, name, previous);
-            TestRecord record = workspace.testRecord(siteId, name).orElseThrow();
-            workspace.writeTestRecord(siteId, name, new TestRecord(test.request(), record.created(), test.checks(),
-                    keepable(siteId, test) ? test : null, hash(source)));
-            LOG.info(() -> "test kept: " + siteId + "/" + name);
-            return tests(siteId).stream().filter(saved -> saved.name().equals(name)).findFirst().orElseThrow();
-        }
+    private SavedTest add(String siteId, TestPlan test) {
+        String name = test.className();
+        String refusal = nameRefusal(siteId, name);
+        if (refusal != null) throw new JTestsException(refusal);
+        writeFromPlan(siteId, test, null);
+        LOG.info(() -> "test saved: " + siteId + "/" + name);
+        return savedTest(siteId, name);
+    }
+
+    /**
+     * Writes a test's file from its plan, then its record — what it was asked, when it was first saved, its plan, its
+     * file's fingerprint —; refused, the test as it was, when the file does not compile. {@code previous}: its source
+     * until now; null for a new test, saved now.
+     */
+    private void writeFromPlan(String siteId, TestPlan plan, String previous) {
+        String name = plan.className();
+        String source = PlaywrightTestWriter.write(plan);
+        workspace.writeSource(siteId, name, source);
+        compileOrRestore(siteId, name, previous);
+        String created = previous == null ? Instant.now().toString() : workspace.testRecord(siteId, name).orElseThrow().created();
+        workspace.writeTestRecord(siteId, name, new TestRecord(plan.request(), created, plan.checks(),
+                keepable(siteId, plan) ? plan : null, hash(source)));
+    }
+
+    /** The site's test of that name, as {@link #tests} lists it. */
+    private SavedTest savedTest(String siteId, String name) {
+        return tests(siteId).stream().filter(test -> test.name().equals(name)).findFirst().orElseThrow();
     }
 
     /**
@@ -281,7 +272,7 @@ public final class TestLibrary {
      * its previous source back, or none.
      */
     private void compileOrRestore(String siteId, String name, String previous) {
-        Path check = workspace.buildFolder(siteId, Workspace.newRunId());
+        Path check = workspace.compileFolder(siteId, Workspace.newRunId());
         try {
             executor.compile(workspace.javaFolder(siteId), List.of(name), check);
         } catch (TestExecutionException failed) {

@@ -30,9 +30,9 @@ import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.options.AriaRole;
 
 import org.jtools.jtests.core.Credentials;
-import org.jtools.jtests.core.port.GuidedBrowser.Login;
+import org.jtools.jtests.core.port.Browser.Login;
 import org.jtools.jtests.core.script.PlaywrightTestWriter;
-import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 
@@ -72,7 +72,7 @@ final class LoginFormFiller {
 
     private final Page page;
     private final Credentials credentials;
-    private final List<GuideStep> steps = new ArrayList<>();
+    private final List<BrowserStep> steps = new ArrayList<>();
 
     private LoginFormFiller(Page page, Credentials credentials) {
         this.page = page;
@@ -96,7 +96,7 @@ final class LoginFormFiller {
         if (password.count() == 0) {
             if (username == null) return new Login(true, List.of(), "No login form on the page: it is open as it is.");
             // a login field alone: the password comes on the next page (a two-step login)
-            fill(username, GuideStep.USERNAME, "Type your username.");
+            fill(username, BrowserStep.USERNAME, "Type your username.");
             submit(username);
             try {
                 password.first().waitFor(new Locator.WaitForOptions().setTimeout(FIELD_WAIT_MS));
@@ -104,10 +104,10 @@ final class LoginFormFiller {
                 return byHand("No password field came after the login.");
             }
         } else if (username != null) {
-            fill(username, GuideStep.USERNAME, "Type your username.");
+            fill(username, BrowserStep.USERNAME, "Type your username.");
         }
         Locator passwordField = password.first();
-        fill(passwordField, GuideStep.PASSWORD, "Type your password.");
+        fill(passwordField, BrowserStep.PASSWORD, "Type your password.");
         submit(passwordField);
         if (!leftTheLoginForm()) return byHand("The login form is still shown: check the credentials.");
         page.waitForLoadState();
@@ -162,17 +162,17 @@ final class LoginFormFiller {
 
     private void fill(Locator field, String placeholder, String caption) {
         field.fill(credentials.fillIn(placeholder));
-        steps.add(new GuideStep(StepAction.FILL, ownTarget(field), placeholder, caption));
+        steps.add(new BrowserStep(StepAction.FILL, ownTarget(field), placeholder, caption));
     }
 
     /** Sends the form the field belongs to: its submit button, else a button named like one, else Enter in the field. */
     private void submit(Locator field) {
         Locator button = submitButton(field);
         if (button != null) {
-            steps.add(new GuideStep(StepAction.CLICK, ownTarget(button), null, "Send the login form."));
+            steps.add(new BrowserStep(StepAction.CLICK, ownTarget(button), null, "Send the login form."));
             button.click();
         } else {
-            steps.add(new GuideStep(StepAction.PRESS, ownTarget(field), "Enter", "Send the login form."));
+            steps.add(new BrowserStep(StepAction.PRESS, ownTarget(field), "Enter", "Send the login form."));
             field.press("Enter");
         }
     }

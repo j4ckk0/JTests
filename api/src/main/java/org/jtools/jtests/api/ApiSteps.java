@@ -24,9 +24,9 @@ import java.util.Map;
 
 import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.plan.PlanStep;
-import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.BrowserStep;
 
-/** A step as the API answers it, for the chat's state and for a test's plan alike: numbered, and as a person reads it. */
+/** A step as the API answers it, for Build's state and for a test's plan alike: numbered, and as a person reads it. */
 final class ApiSteps {
 
     private ApiSteps() {}
@@ -38,7 +38,7 @@ final class ApiSteps {
         return out;
     }
 
-    static Map<String, Object> step(GuideStep step, int number) {
+    static Map<String, Object> step(BrowserStep step, int number) {
         Map<String, Object> out = Json.obj();
         out.put("number", number);
         out.put("action", step.action().jsonName());

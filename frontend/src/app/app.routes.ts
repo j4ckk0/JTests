@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { Chat } from './chat/chat';
+import { Build } from './build/build';
 import { ModelView } from './model/model-view';
 import { RunDetail } from './runs/run-detail';
 import { Runs } from './runs/runs';
@@ -12,7 +12,7 @@ import { Tests } from './tests/tests';
 /** The page's places; their parameters reach the components as inputs (withComponentInputBinding). */
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'build' },
-  { path: 'build', component: Chat, title: 'Build · JTests' },
+  { path: 'build', component: Build, title: 'Build · JTests' },
   // the address of earlier versions, bookmarked
   { path: 'chat', redirectTo: 'build' },
   { path: 'tests', component: Tests, title: 'Tests · JTests' },

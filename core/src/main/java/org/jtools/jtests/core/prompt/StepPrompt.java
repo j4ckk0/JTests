@@ -22,9 +22,9 @@ package org.jtools.jtests.core.prompt;
 
 import java.util.List;
 
-import org.jtools.jtests.core.port.GuidedBrowser.PageSnapshot;
+import org.jtools.jtests.core.port.Browser.PageSnapshot;
 import org.jtools.jtests.core.port.ModelRequest;
-import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.BrowserStep;
 
 /**
  * What a language model is asked for the next step of a guide, or for the expected result of the step just done: the
@@ -76,42 +76,22 @@ public final class StepPrompt {
     private StepPrompt() {}
 
     /**
-     * The question for the next step. {@code feedback} is why the previous answer was refused, or empty; the tree is
-     * already scrubbed of the credentials, and cut beyond {@code maxTree} characters — the model told so — to fit its
-     * context.
+     * The question for the next step: {@code loggedIn} when the test's login, its step 2, is already done; told what
+     * the last step changed on the page ({@link PageChanges}) and the part of the site's map that matters for it
+     * ({@link SiteMapPrompt}), each empty for none. {@code feedback} is why the previous answer was refused, or empty;
+     * the tree is already scrubbed of the credentials, and cut beyond {@code maxTree} characters — the model told so —
+     * to fit its context.
      */
-    public static ModelRequest next(String request, List<GuideStep> done, PageSnapshot page, String feedback, int maxTree) {
-        return next(request, false, done, page, feedback, maxTree);
-    }
-
-    /** The question for the next step, {@code loggedIn} when the test's login, its step 2, is already done. */
-    public static ModelRequest next(String request, boolean loggedIn, List<GuideStep> done, PageSnapshot page, String feedback, int maxTree) {
-        return next(request, loggedIn, done, "", page, feedback, maxTree);
-    }
-
-    /** The question for the next step, told what the last step changed on the page ({@link PageChanges}). */
-    public static ModelRequest next(String request, boolean loggedIn, List<GuideStep> done, String changes, PageSnapshot page, String feedback,
-                                    int maxTree) {
-        return next(request, loggedIn, done, changes, "", page, feedback, maxTree);
-    }
-
-    /** The question for the next step, with the part of the site's map that matters for it ({@link SiteMapPrompt}); empty for none. */
-    public static ModelRequest next(String request, boolean loggedIn, List<GuideStep> done, String changes, String siteMap, PageSnapshot page,
+    public static ModelRequest next(String request, boolean loggedIn, List<BrowserStep> done, String changes, String siteMap, PageSnapshot page,
                                     String feedback, int maxTree) {
         return question(request, loggedIn, done, changes, siteMap, page, feedback, maxTree, "");
     }
 
     /**
-     * The question for the expected result of the step just done: one check of what it changed on the page, which
-     * the test makes after that step. The page is the one the step left.
+     * The question for the expected result of the step just done: one check of what it changed on the page
+     * ({@code changes}, empty for none), which the test makes after that step. The page is the one the step left.
      */
-    public static ModelRequest expectedOf(String request, List<GuideStep> done, GuideStep last, PageSnapshot page, String feedback,
-                                          int maxTree) {
-        return expectedOf(request, done, last, "", page, feedback, maxTree);
-    }
-
-    /** The question for the expected result of the step just done, told what it changed on the page. */
-    public static ModelRequest expectedOf(String request, List<GuideStep> done, GuideStep last, String changes, PageSnapshot page,
+    public static ModelRequest expectedOf(String request, List<BrowserStep> done, BrowserStep last, String changes, PageSnapshot page,
                                           String feedback, int maxTree) {
         String task = "\nThe step just done: " + last.describe() + " — " + last.caption() + "\n"
                 + "Do not propose the next step. Propose ONE check that proves this step worked, on the page as it is now:\n"
@@ -120,7 +100,7 @@ public final class StepPrompt {
         return question(request, false, done, changes, "", page, feedback, maxTree, task);
     }
 
-    private static ModelRequest question(String request, boolean loggedIn, List<GuideStep> done, String changes, String siteMap,
+    private static ModelRequest question(String request, boolean loggedIn, List<BrowserStep> done, String changes, String siteMap,
                                          PageSnapshot page, String feedback, int maxTree, String task) {
         StringBuilder question = new StringBuilder();
         question.append("Request of the person:\n").append(request.strip()).append("\n\n");

@@ -28,8 +28,8 @@ import java.nio.file.Path;
 import java.util.Arrays;
 
 import org.jtools.jtests.core.Credentials;
-import org.jtools.jtests.core.port.GuidedBrowser;
-import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.port.Browser;
+import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 import org.junit.jupiter.api.Test;
@@ -40,11 +40,11 @@ class StepHighlighterTest {
     @Test
     void drawsTheStepThenLeavesThePageAsItWas() throws Exception {
         try (FixtureApplication application = new FixtureApplication();
-             GuidedBrowser browser = PlaywrightBrowser.launcher(PlaywrightInstallation.find(), true).launch(false)) {
+             Browser browser = PlaywrightBrowser.launcher(PlaywrightInstallation.find(), true).launch(false)) {
             browser.open(application.url("/home"), new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD));
             browser.snapshot();   // waits for the page to settle: the screenshots must differ by the highlight only
             byte[] before = browser.screenshot();
-            browser.highlight(new GuideStep(StepAction.CLICK, Target.role("link", "Orders"), null, "Open the orders to create a new one"), 1);
+            browser.highlight(new BrowserStep(StepAction.CLICK, Target.role("link", "Orders"), null, "Open the orders to create a new one"), 1);
             byte[] highlighted = browser.screenshot();
             Files.write(Path.of("browser/target/highlight.png"), highlighted);
             browser.clearHighlight();

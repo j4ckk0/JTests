@@ -41,7 +41,7 @@ class StepParserTest {
     @Test
     void readsAStepFromTheJsonInTheAnswer() throws Exception {
         NextStep next = parse("Sure!\n```json\n{\"action\":\"click\",\"target\":{\"by\":\"role\",\"role\":\"button\",\"name\":\"Save\"},\"caption\":\"Save it\"}\n```");
-        GuideStep step = assertInstanceOf(NextStep.Proposed.class, next).step();
+        BrowserStep step = assertInstanceOf(NextStep.Proposed.class, next).step();
         assertEquals(StepAction.CLICK, step.action());
         assertEquals(Target.role("button", "Save"), step.target());
         assertEquals("Save it", step.caption());
@@ -54,20 +54,20 @@ class StepParserTest {
 
     @Test
     void keepsTheCredentialPlaceholdersInAValue() throws Exception {
-        GuideStep step = ((NextStep.Proposed) parse(
+        BrowserStep step = ((NextStep.Proposed) parse(
                 "{\"action\":\"fill\",\"target\":{\"by\":\"label\",\"text\":\"Login\"},\"value\":\"{{username}}\",\"caption\":\"c\"}")).step();
-        assertEquals(GuideStep.USERNAME, step.value());
+        assertEquals(BrowserStep.USERNAME, step.value());
     }
 
     @Test
     void resolvesARelativeUrlOnTheApplicationsOrigin() throws Exception {
-        GuideStep step = ((NextStep.Proposed) parse("{\"action\":\"navigate\",\"value\":\"/orders?id=3\",\"caption\":\"c\"}")).step();
+        BrowserStep step = ((NextStep.Proposed) parse("{\"action\":\"navigate\",\"value\":\"/orders?id=3\",\"caption\":\"c\"}")).step();
         assertEquals("https://app.example:8443/orders?id=3", step.value());
     }
 
     @Test
     void readsANavigateToALinkAsAClickOnIt() throws Exception {
-        GuideStep step = ((NextStep.Proposed) parse(
+        BrowserStep step = ((NextStep.Proposed) parse(
                 "{\"action\":\"navigate\",\"target\":{\"by\":\"role\",\"role\":\"link\",\"name\":\"Orders\"},\"caption\":\"c\"}")).step();
         assertEquals(StepAction.CLICK, step.action());
         assertEquals(Target.role("link", "Orders"), step.target());
@@ -77,7 +77,7 @@ class StepParserTest {
     void readsAnExpectTextWithoutItsTextAsTheElementShown() throws Exception {
         NextStep.Proposed shown = (NextStep.Proposed) StepParser.parse(
                 "{\"action\":\"expect_text\",\"target\":{\"by\":\"label\",\"text\":\"Product\"},\"caption\":\"The form is shown\"}", ORIGIN);
-        assertEquals(new GuideStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.LABEL, "Product"), null, "The form is shown"), shown.step());
+        assertEquals(new BrowserStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.LABEL, "Product"), null, "The form is shown"), shown.step());
         NextStep.Proposed empty = (NextStep.Proposed) StepParser.parse(
                 "{\"action\":\"expect_text\",\"target\":{\"by\":\"label\",\"text\":\"Product\"},\"value\":\"\",\"caption\":\"Shown\"}", ORIGIN);
         assertEquals(StepAction.EXPECT_VISIBLE, empty.step().action(), "an empty text, as well");
@@ -85,7 +85,7 @@ class StepParserTest {
 
     @Test
     void readsANavigateWhoseUrlIsWrittenAsItsTarget() throws Exception {
-        GuideStep step = ((NextStep.Proposed) parse(
+        BrowserStep step = ((NextStep.Proposed) parse(
                 "{\"action\":\"navigate\",\"target\":{\"by\":\"url\",\"value\":\"/orders\"},\"caption\":\"c\"}")).step();
         assertEquals(StepAction.NAVIGATE, step.action());
         assertEquals("https://app.example:8443/orders", step.value());
@@ -103,7 +103,7 @@ class StepParserTest {
 
     @Test
     void readsARoleWrittenAsBy() throws Exception {
-        GuideStep step = ((NextStep.Proposed) parse(
+        BrowserStep step = ((NextStep.Proposed) parse(
                 "{\"action\":\"click\",\"target\":{\"by\":\"link\",\"name\":\"Orders\"},\"caption\":\"c\"}")).step();
         assertEquals(Target.role("link", "Orders"), step.target());
         step = ((NextStep.Proposed) parse("{\"action\":\"click\",\"target\":{\"role\":\"button\",\"name\":\"Save\"},\"caption\":\"c\"}")).step();

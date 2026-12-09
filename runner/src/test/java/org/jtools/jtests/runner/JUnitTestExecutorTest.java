@@ -39,7 +39,7 @@ import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.script.PlaywrightTestWriter;
 import org.jtools.jtests.core.script.TestEnvironment;
 import org.jtools.jtests.core.script.SuiteWriter;
-import org.jtools.jtests.core.step.GuideStep;
+import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 import org.junit.jupiter.api.Test;
@@ -51,10 +51,10 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class JUnitTestExecutorTest {
 
-    private static final List<GuideStep> LOGIN = List.of(
-            new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#username"), GuideStep.USERNAME, "Type your username."),
-            new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#password"), GuideStep.PASSWORD, "Type your password."),
-            new GuideStep(StepAction.CLICK, Target.of(Target.Kind.CSS, "form button"), null, "Send the login form."));
+    private static final List<BrowserStep> LOGIN = List.of(
+            new BrowserStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#username"), BrowserStep.USERNAME, "Type your username."),
+            new BrowserStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#password"), BrowserStep.PASSWORD, "Type your password."),
+            new BrowserStep(StepAction.CLICK, Target.of(Target.Kind.CSS, "form button"), null, "Send the login form."));
 
     /** What a run told, in order. */
     static final class Told implements TestExecutor.Listener {
@@ -73,10 +73,10 @@ class JUnitTestExecutorTest {
 
     private static String orderTest(String className, String expected, FixtureApplication application) {
         return PlaywrightTestWriter.write(TestPlan.ofActions(className, "Order " + expected, application.url("/home"),
-                LOGIN, false, new GuideStep(StepAction.NAVIGATE, null, application.url("/orders").toString(), "Go to the orders"), List.of(
-                new GuideStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Product"), "Tea", "Name the product"),
-                new GuideStep(StepAction.CLICK, Target.role("button", "Save"), null, "Save"),
-                new GuideStep(StepAction.EXPECT_TEXT, Target.of(Target.Kind.CSS, "[role=status]"), "Order saved: " + expected, "Saved"))));
+                LOGIN, false, new BrowserStep(StepAction.NAVIGATE, null, application.url("/orders").toString(), "Go to the orders"), List.of(
+                new BrowserStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Product"), "Tea", "Name the product"),
+                new BrowserStep(StepAction.CLICK, Target.role("button", "Save"), null, "Save"),
+                new BrowserStep(StepAction.EXPECT_TEXT, Target.of(Target.Kind.CSS, "[role=status]"), "Order saved: " + expected, "Saved"))));
     }
 
     @Test

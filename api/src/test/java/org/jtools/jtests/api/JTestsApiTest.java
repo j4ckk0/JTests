@@ -35,9 +35,16 @@ import java.util.Map;
 import org.jtools.framework.server.WebServer;
 import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.JTests;
-import org.jtools.jtests.core.port.GuidedBrowser.BrowserException;
+import org.jtools.jtests.core.plan.TestPlan;
+import org.jtools.jtests.core.port.Browser.BrowserException;
 import org.jtools.jtests.core.port.ModelSettingsStore;
 import org.jtools.jtests.core.port.TestExecutor;
+import org.jtools.jtests.core.sitemap.SiteMap;
+import org.jtools.jtests.core.sitemap.SiteMapMarkdown;
+import org.jtools.jtests.core.step.BrowserStep;
+import org.jtools.jtests.core.step.StepAction;
+import org.jtools.jtests.core.step.Target;
+import org.jtools.jtests.core.workbench.Site;
 import org.jtools.jtests.core.workbench.Workbench;
 import org.jtools.jtests.core.workbench.Workspace;
 import org.junit.jupiter.api.AfterEach;
@@ -90,7 +97,7 @@ class JTestsApiTest {
 
     @Test
     void answersTheChatDisconnectedAndNoModel() throws Exception {
-        assertEquals("disconnected", ((Map<?, ?>) json(GuideApi.STATE, null)).get("connection"));
+        assertEquals("disconnected", ((Map<?, ?>) json(BuildApi.STATE, null)).get("connection"));
         assertEquals("none", ((Map<?, ?>) json(JTestsApi.MODEL, null)).get("provider"));
     }
 
@@ -135,20 +142,102 @@ class JTestsApiTest {
         assertEquals(false, chosen.get("apiKeySet"));
     }
 
+    /** A site, Shop, and its test OrderTea — logging in with {@code login}, its other steps those given — the chat works on. */
+    private void workOnATest(List<BrowserStep> login, BrowserStep... steps) throws Exception {
+        json(WorkbenchApi.SITE_SAVE, "{\"name\":\"Shop\",\"url\":\"https://shop.example/\"}");
+        application.workbench().library().save("shop", TestPlan.ofActions("OrderTea", "Order tea", URI.create("https://shop.example/"), login, false,
+                null, List.of(steps)));
+        json(BuildApi.TEST, "{\"site\":\"shop\",\"name\":\"OrderTea\"}");
+    }
+
+    private static BrowserStep click(String text, String caption) {
+        return new BrowserStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, text), null, caption);
+    }
+
+    private static List<?> captions(Map<?, ?> state) {
+        return ((List<?>) state.get("steps")).stream().map(step -> ((Map<?, ?>) step).get("caption")).toList();
+    }
+
+    @Test
+    void changesTheStepsFromTheirButtonsAndSaysSoInTheChat() throws Exception {
+        workOnATest(List.of(), click("Orders", "Open the orders"), click("Tea", "Choose the tea"));
+        Map<?, ?> renamed = (Map<?, ?>) json(BuildApi.STEP_RENAME, "{\"number\":2,\"caption\":\"Open the list of orders\"}");
+        assertEquals(List.of(Map.of("kind", "user", "text", "rename step 2: Open the list of orders"),
+                Map.of("kind", "done", "text", "Step 2 now reads: Open the list of orders")), renamed.get("chat"), "the chat reads as if it was typed");
+        assertEquals(List.of("Choose the tea", "Open the list of orders"),
+                captions((Map<?, ?>) json(BuildApi.STEP_MOVE, "{\"number\":3,\"target\":2,\"before\":true}")));
+        assertEquals(List.of("Open the list of orders", "Choose the tea"),
+                captions((Map<?, ?>) json(BuildApi.STEP_MOVE, "{\"number\":2,\"target\":3,\"before\":false}")));
+        Map<?, ?> removed = (Map<?, ?>) json(BuildApi.STEP_REMOVE, "{\"number\":3}");
+        assertEquals(List.of("Open the list of orders"), captions(removed));
+        Map<?, ?> said = (Map<?, ?>) ((List<?>) removed.get("chat")).get(((List<?>) removed.get("chat")).size() - 2);
+        assertEquals(Map.of("kind", "user", "text", "remove step 3"), said);
+        Map<?, ?> byHand = (Map<?, ?>) json(BuildApi.STEP_LOGIN_BY_HAND, "{}");
+        assertEquals(true, ((Map<?, ?>) byHand.get("login")).get("byHand"));
+        assertEquals(List.of("Open the list of orders"), application.workbench().library().plan("shop", "OrderTea").steps().stream()
+                .map(step -> step.action().caption()).toList(), "every change saved");
+
+        HttpResponse<String> opening = send(BuildApi.STEP_REMOVE, "{\"number\":1}");
+        assertEquals(409, opening.statusCode(), "refused as the typed message is: step 1 opens the site");
+        assertTrue(opening.body().contains("Step 1 opens the site"), opening.body());
+        assertEquals(400, send(BuildApi.STEP_REMOVE, "{\"number\":\"three\"}").statusCode());
+        assertEquals(400, send(BuildApi.STEP_MOVE, "{\"number\":2}").statusCode());
+    }
+
+    @Test
+    void saysWhenTheSitesLoginWouldSettleARefusal() throws Exception {
+        workOnATest(List.of(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#user"), BrowserStep.USERNAME, "Type your username")),
+                click("Orders", "Open the orders"));
+        HttpResponse<String> demo = send(BuildApi.DEMO, "{\"pauseMs\":1000}");
+        assertEquals(409, demo.statusCode(), demo.body());
+        Map<?, ?> refusal = (Map<?, ?>) Json.parse(demo.body());
+        assertEquals(true, refusal.get("needsLogin"), "the page offers to give the login there");
+        assertTrue(refusal.get("error").toString().startsWith("This test logs in"), demo.body());
+
+        HttpResponse<String> other = send(BuildApi.STEP_REMOVE, "{\"number\":1}");
+        assertEquals(409, other.statusCode());
+        assertFalse(((Map<?, ?>) Json.parse(other.body())).containsKey("needsLogin"), "any other refusal is the error alone");
+        json(WorkbenchApi.LOGIN, "{\"site\":\"shop\",\"username\":\"bob\",\"password\":\"pw-bob-1\"}");
+        HttpResponse<String> given = send(BuildApi.DEMO, "{\"pauseMs\":1000}");
+        assertEquals(409, given.statusCode(), "the login given, the demo goes on to open the site: here, there is no browser");
+        assertFalse(((Map<?, ?>) Json.parse(given.body())).containsKey("needsLogin"), given.body());
+    }
+
+    @Test
+    void tellsTheTestsJTestsCanShowAndAMapThatStoppedAtTheLogin() throws Exception {
+        workOnATest(List.of(), click("Orders", "Open the orders"));
+        application.workbench().workspace().writeSource("shop", "ByHand", "class ByHand {}");
+        Map<String, Object> demoable = new java.util.TreeMap<>();
+        for (Object test : (List<?>) json(WorkbenchApi.TESTS + "?site=shop", null)) demoable.put((String) ((Map<?, ?>) test).get("name"), ((Map<?, ?>) test).get("demoable"));
+        assertEquals(Map.of("ByHand", false, "OrderTea", true), demoable);
+
+        assertEquals(false, ((Map<?, ?>) json(WorkbenchApi.SITE_MAP + "?site=shop", null)).get("needsLogin"));
+        application.workbench().workspace().writeSiteMap("shop", SiteMapMarkdown.write(new SiteMap("https://shop.example", "2026-12-09 10:00",
+                "The site asks for a login: give it, then analyse the site again to map the pages behind it.", List.of(), "")));
+        Map<?, ?> map = (Map<?, ?>) json(WorkbenchApi.SITE_MAP + "?site=shop", null);
+        assertEquals(true, map.get("needsLogin"), "as the map's file tells it, after a restart");
+        assertTrue(map.get("note").toString().startsWith("The site asks for a login"));
+    }
+
     @Test
     void refusesWhatCannotBeDoneNowWithAReason() throws Exception {
-        HttpResponse<String> next = send(GuideApi.SAY, "{\"message\":\"Add the backpack\"}");
+        HttpResponse<String> next = send(BuildApi.SAY, "{\"message\":\"Add the backpack\"}");
         assertEquals(409, next.statusCode());
         assertTrue(((Map<?, ?>) Json.parse(next.body())).get("error").toString().contains("Choose a test"));
-        assertEquals(409, send(GuideApi.CONNECT, "{\"site\":\"nowhere\"}").statusCode());
+        assertEquals(409, send(BuildApi.CONNECT, "{\"site\":\"nowhere\"}").statusCode());
         assertEquals(409, send(WorkbenchApi.SITE_SAVE, "{\"name\":\"x\",\"url\":\"file:///etc/passwd\"}").statusCode());
         HttpResponse<String> itself = send(WorkbenchApi.SITE_SAVE, "{\"name\":\"Me\",\"url\":\"" + server.url() + "\"}");
         assertEquals(409, itself.statusCode(), "JTests itself is not a site to test: its page would act on it");
         assertTrue(itself.body().contains("is this JTests itself"), itself.body());
-        String me = application.workbench().sites().save("", "Me", server.url()).id();
+        // a site kept from an earlier session, whose address is this JTests's now: as the workspace's file holds it
+        String me = "me";
+        application.workbench().workspace().saveSites(List.of(new Site(me, "Me", server.url())));
         HttpResponse<String> mapped = send(WorkbenchApi.SITE_MAP_ANALYSE, "{\"site\":\"" + me + "\"}");
         assertEquals(409, mapped.statusCode(), "nor a site to map: its links would act on it");
         assertTrue(mapped.body().contains("is this JTests itself"), mapped.body());
+        HttpResponse<String> run = send(WorkbenchApi.RUN_START, "{\"site\":\"" + me + "\",\"tests\":[\"OrderTea\"]}");
+        assertEquals(409, run.statusCode(), "nor a site to run tests on");
+        assertTrue(run.body().contains("is this JTests itself"), run.body());
         assertEquals(409, send(WorkbenchApi.TESTS + "?site=..%2Fetc", null).statusCode());
         assertEquals(400, send(JTestsApi.MODEL, "{\"provider\":\"gpt\"}").statusCode());
         assertEquals(400, send(WorkbenchApi.SUITE_SAVE, "{\"site\":\"x\",\"tests\":\"OrderTea\"}").statusCode());
