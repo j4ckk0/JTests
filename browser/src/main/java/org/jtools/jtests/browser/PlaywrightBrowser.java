@@ -46,9 +46,10 @@ import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 
 /**
- * The browser of a guide, on Playwright for Java: one Chromium window, one page. Playwright's objects belong to the
- * thread that made them, while the server's requests come on threads of their own; so every call is handed to the
- * one thread this browser owns, and waited for. No trace nor video is recorded: the page holds the user's data.
+ * The browser of the chat or of a site's analysis, on Playwright for Java: one Chromium, Chrome or Edge — a window, or
+ * out of sight —, one page. Playwright's objects belong to the thread that made them, while the server's requests come
+ * on threads of their own; so every call is handed to the one thread this browser owns, and waited for. No trace nor
+ * video is recorded: the page holds the user's data.
  */
 public final class PlaywrightBrowser implements GuidedBrowser {
 
@@ -277,10 +278,6 @@ public final class PlaywrightBrowser implements GuidedBrowser {
         }
     }
 
-    /**
-     * The page's ARIA tree once it has settled: the network quiet (or 3 s), then the same tree twice in a row (or 3 s more)
-     * — what a page's scripts draw after it has loaded must be in what the model reads.
-     */
     @Override
     public PageOutline visit(URI url) throws BrowserException {
         return onOwner(() -> {
@@ -324,6 +321,10 @@ public final class PlaywrightBrowser implements GuidedBrowser {
         return one.name().equals(other.name()) && one.href().equals(other.href());
     }
 
+    /**
+     * The page's ARIA tree once it has settled: the network quiet (or 3 s), then the same tree twice in a row (or 3 s more)
+     * — what a page's scripts draw after it has loaded must be in what the model reads.
+     */
     private String settledAriaTree() {
         try {
             page.waitForLoadState(com.microsoft.playwright.options.LoadState.NETWORKIDLE, new Page.WaitForLoadStateOptions().setTimeout(SETTLE_MS));

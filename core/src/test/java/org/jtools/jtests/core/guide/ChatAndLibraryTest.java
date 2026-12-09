@@ -44,7 +44,11 @@ import org.jtools.jtests.core.workbench.Workspace;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** The chat's test is saved at every step, and the Tests view's edits and deletes are its own too: neither undoes the other. */
+/**
+ * The chat through {@link JTests}, on a workspace of the test's own: its test saved at every step, the Tests view's
+ * edits and deletes followed — neither undoes the other —; messages enqueued, kept for the login, played and stopped;
+ * the site map given to the model.
+ */
 class ChatAndLibraryTest {
 
     /** Compiles everything, runs nothing. */

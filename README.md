@@ -13,19 +13,21 @@ It works in three modes, from one page, **Build**:
   site (step 1) and logs in (step 2), and before adding a step it plays the test's steps again from the start. Change
   the steps in the chat (*remove step 3*, *move step 4 before step 3*, *change step 3: click the cart*, *rename step
   3: …*, *log in by hand*) or with a step's buttons. *Stop* stops at once. Each step is saved as it is added.
-- **Demo**: plays the test in a browser window from its start: the login typed, a pointer going to each element, each
-  step highlighted with its explanation, then done and its expected result checked: **one step per Next**, or **Play
-  all**, slowly. It is a way to show a person how to do it.
+- **Demo**: plays the test in a browser window from its start, at once, 4 s before each step: the login typed, a
+  pointer going to each element, each step highlighted with its explanation, then done and its expected result
+  checked. **Pause**, then **Next**, goes one step at a time; **Play all** goes on. It is a way to show a person how to
+  do it.
 - **Test**: runs the test as its JUnit class in a JVM of its own, as CI would — quickly, without highlights —, **one
   result per step**. A failure
   leaves a screenshot of the page and a **bug report** in Markdown: passed or not, the failing step, what was
   expected and what happened, the steps to reproduce, the stack trace, the site and the browser.
 
-**Analyse the site** maps a site once, for the model to know its pages: JTests follows its links out of sight — never
-a button, a form, nor a link like *Log out*, *Reset* or *Delete* — and writes the site's `site.md`: each page, what it
-shows, where its links lead; then the language model says what each page is for and what people call it
-(*products*, *catalogue*…). At each step the model gets the part of the map that matters, with your **notes** on the
-site; an address the site does not have is refused.
+**Analyse the site** maps a site once, for the model to know its pages: JTests logs in out of sight with the login
+given for the session, follows the site's links — never a button, a form, nor a link like *Log out*, *Reset* or
+*Delete* — and writes the site's `site.md`: each page, what it shows, where its links lead; then the language model
+says what each page is for and what people call it (*products*, *catalogue*…). At each step the model gets the part
+of the map that matters, with your **notes** on the site; against a map that reached every page, an address the site
+does not have is refused.
 
 JTests also lists your tests with their last result, groups them into suites, and follows each run live.
 
@@ -39,8 +41,8 @@ unpack and run, with nothing to install: it carries its own Java runtime and the
 
 | Archive | Size | Language model |
 |---|---|---|
-| `jtests-1.1.0-<platform>` | about 140 MB | one you choose in it: Ollama or an OpenAI-compatible server on your computer or network, or Claude |
-| `jtests-1.1.0-<platform>-with-model` | about 1.8 GB | the same, plus an **integrated model**, Qwen3-1.7B, run by llama.cpp on your computer: it works at once, with nothing leaving the computer |
+| `jtests-1.2.0-<platform>` | about 150 MB | one you choose in it: Ollama or an OpenAI-compatible server on your computer or network, or Claude |
+| `jtests-1.2.0-<platform>-with-model` | about 1.9 GB | the same, plus an **integrated model**, Qwen3-1.7B, run by llama.cpp on your computer: it works at once, with nothing leaving the computer |
 
 The integrated model is small and runs on the processor. It needs about 2 GB of free memory, and up to a few minutes
 to load the first time. It reads at most 20,000 characters of a page, does not read screenshots, and guides simple
@@ -75,7 +77,7 @@ The archives are not signed: Windows may warn about `JTests.exe` (*More info ▸
    server, or Claude.
 4. **Build**: once per site, **Analyse the site**, for the model to know its pages. Then choose a test, or create
    one (a name such as *AddTheBackpack*), and say in the chat what it should do, a step per line.
-5. Beside the list of actions, **Demo** shows the test in a window, step by step (**Next**) or all (**Play all**);
+5. Beside the list of actions, **Demo** plays the test in a window (**Pause**, then **Next**, for one step at a time);
    **Test** runs it, then shows each step's result and its **bug report**.
 6. **Tests**: choose tests and **Run** them, with *watch the browser* to see them; a test's page edits its plan. **Runs**
    follows each run live: each step as it ends, a failure's message, trace and screenshot, and the report.
@@ -99,19 +101,19 @@ practising test automation, and the small shop the project's tests drive, which 
 
 ## Choosing a language model
 
-| Model | What it needs | Where what it reads goes | Screenshots |
-|---|---|---|---|
-| **The integrated one** (with-model versions) | nothing | stays on your computer | no |
-| **Ollama** | Ollama running, and a model pulled (`ollama pull qwen2.5:7b`) | your computer | with a vision model (`llama3.2-vision`, `qwen2.5vl`) |
-| **An OpenAI-compatible server** (vLLM, llama.cpp, LM Studio…) | its address, a model, a key if it asks one | that server: your network, or the internet if its address is there | if the model reads images |
-| **Claude** | an API key (typed, or `ANTHROPIC_API_KEY`) | Anthropic | yes |
+| Model | What it needs | Where what it reads goes |
+|---|---|---|
+| **The integrated one** (with-model versions) | nothing | stays on your computer |
+| **Ollama** | Ollama running, and a model pulled (`ollama pull qwen3:1.7b`); on a computer without a graphics card, qwen3:1.7b answers within JTests' 3-minute limit, qwen3:4b may not | your computer |
+| **An OpenAI-compatible server** (vLLM, llama.cpp, LM Studio…) | its address, a model, a key if it asks one | that server: your network, or the internet if its address is there |
+| **Claude** | an API key (typed, or `ANTHROPIC_API_KEY`) | Anthropic |
 
 ## Your data
 
 - **Each site's login** stays in JTests' memory while it runs: it is never written to disk, never logged, never put
   in a model's prompt or in a test (a test reads it from its environment). You give it again each time JTests
   starts. Wherever it appears in a page, a DOM or an error, it is replaced by `{{username}}` or `{{password}}` before
-  anything leaves the browser JTests drives. A screenshot cannot be scrubbed: what the window shows, the model sees.
+  anything leaves the browser JTests drives.
 - **What the model is sent**: what you ask; the steps done; the page's title, address and accessibility tree, and the
   elements a step can act on; the part of the site's map that matters, with your notes. To name a site's pages: what
   its analysis kept of each (address, title, headings, buttons and fields, links). The table above says where it
@@ -120,8 +122,8 @@ practising test automation, and the small shop the project's tests drive, which 
   provider, address, model, never the key — in your Java user preferences (`org/jtools/jtests/model`); its log in
   `~/.jtests/logs/`; the port and its other settings in `jtests.ini` beside the program and in the *Settings* menu.
 - **Nothing is installed** in the site you test, nor in the browser: JTests reads the DOM and does the steps through
-  the browser's own debugging connection (Playwright). The only thing it adds to a page is a step's highlight, an
-  overlay it removes before the page is read or acted on.
+  the browser's own debugging connection (Playwright). The only things it adds to a page are a step's highlight and,
+  in a demo, a drawn pointer: overlays the clicks go through, the highlight removed before the page is read.
 - **This computer only**: JTests answers `127.0.0.1` alone. `--host 0.0.0.0` would let anyone who can reach the port
   drive the browser with this session's logins and run tests on your computer: keep the default.
 - **Your right to automate**: test only sites you are entitled to use this way — read their terms of use. Some
@@ -135,9 +137,11 @@ The sites and their tests are kept in `~/.jtests/workspace` (`--workspace DIR` f
 ```
 sites.json                       the sites: name, address — never a login
 sites/<site>/java/<Name>.java    the tests and the suites: what is shown, and what runs (edit them by hand if you wish)
-sites/<site>/tests/<Name>.json   what JTests knows of a test: its request, when, its checks
+sites/<site>/tests/<Name>.json   a test's plan: its steps, each with its expected result, and its request
+sites/<site>/site.md             the site's map, with your notes for the model — yours to read and to write in
 sites/<site>/suites/<Name>.json  a suite: its title, its tests in order — its .java is written from it
 sites/<site>/runs/<id>.json      each run: its results, the end of its output — scrubbed of the login
+sites/<site>/runs/<id>/          a run's screenshots, one per failed step
 ```
 
 ### Running the saved tests elsewhere
@@ -189,7 +193,7 @@ A saved test is a plain JUnit 5 class for Playwright for Java: it runs in your o
    with one step as JSON, from a **closed set**: click, fill, select, tick, untick, press, hover, navigate, and the
    checks expect_visible and expect_text — or done. JTests checks it: an action of the set, an element the page has
    exactly once, a URL of the site's own origin. A refused answer is asked again with the reason, three times at
-   most. The step is highlighted; you agree; it is done — a check is verified there and then.
+   most. The step is done out of sight, its expected result asked for and checked there, and the test saved.
 3. **The test** is written by JTests from the steps done, never by the model: a JUnit 5 class with a fresh browser
    context, the login as the guide did it (then checked gone), the steps, and the checks as Playwright assertions. It
    is compiled when saved, and refused if it does not compile.
@@ -213,7 +217,7 @@ scripts/linux/ci.sh                    # the same, quiet, the page's dependencie
 scripts/linux/run.sh                   # build if needed, start, open the browser (--no-browser, --keep-alive…)
 scripts/linux/stop.sh                  # stop the servers still running
 scripts/linux/package.sh               # releases/jtests-<version>-linux.tar.gz, -windows.zip
-scripts/linux/package.sh --with-model  # and the three -with-model archives
+scripts/linux/package.sh --with-model  # and the two -with-model archives
 ```
 
 On Windows the same scripts end in `.bat`; the distributions are built on Linux (their unpacking uses GNU `tar`).
@@ -244,9 +248,10 @@ runtime, Node.js, the licences; `llm-*`: the integrated model). The version is s
 ## Project layout
 
 ```
-core/      JTests: the chat (guide/), the workbench (workbench/), the steps (step/), the prompts (prompt/),
-           the test and suite writers (script/), the ports (port/)
-browser/   PlaywrightBrowser: the guided browser, the login form, the highlight, the DOM read, Chrome or Edge found
+core/      JTests: Build's chat (guide/), the site maps (sitemap/), the workbench (workbench/), a test's plan
+           (plan/), the steps (step/), the prompts (prompt/), the test and suite writers (script/), the ports (port/)
+browser/   PlaywrightBrowser: the guided browser, the login form, the highlight, the demo's pointer, the page's
+           elements and outline read, the DOM read, Chrome or Edge found
 model/     ModelCatalogue: the integrated model (EmbeddedModel), Ollama or an OpenAI-compatible server, Claude
 runner/    JUnitTestExecutor: the tests compiled and run in a JVM of their own (JUnitChildRunner)
 api/       JTestsApi, GuideApi, WorkbenchApi: the HTTP API over core
@@ -261,8 +266,8 @@ doc/       ARCHITECTURE.md (the modules, the API, where a feature goes), COMPONE
 [NOTICE](NOTICE) lists every third-party component JTests carries, with its source and licence. Each distribution
 holds their licence texts in `licences/`, `jre/legal/`, `node/LICENSE` and, with the model, `llm/`.
 
-- **In `jtests.jar`**: Playwright for Java, Anthropic's Java SDK and their dependencies, under the Apache License 2.0
-  or MIT; JUnit 5, to compile and run the saved tests, under the Eclipse Public License 2.0 (carried unmodified, its
+- **In `jtests.jar`**: JToolsFramework, Playwright for Java, Anthropic's Java SDK and their dependencies, under the
+  Apache License 2.0 or MIT; the page's Angular (MIT), RxJS (Apache License 2.0) and tslib (0BSD); JUnit 5, to compile and run the saved tests, under the Eclipse Public License 2.0 (carried unmodified, its
   source at https://github.com/junit-team/junit5).
 - **Beside it**: a Java runtime (Eclipse Temurin, GPL v2 with the "Classpath" exception) and Node.js (MIT); in the
   with-model versions, llama.cpp (MIT) and Qwen3-1.7B (Apache License 2.0).

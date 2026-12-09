@@ -32,12 +32,13 @@ import org.jtools.jtests.core.step.GuideStep;
 import org.jtools.jtests.core.step.Target;
 
 /**
- * Writes a guide's plan as a JUnit 5 test class for Playwright for Java: the application opened in a browser for the
- * class, then one test per step — the login as the guide did it, its form then checked gone; each step's action and
- * its expected result, the checks as Playwright assertions —, so that a run tells which step did not pass. Written by
- * JTests from validated steps — never by a model — every text quoted as a Java literal. The environment says the login ({@value TestEnvironment#USERNAME},
- * {@value TestEnvironment#PASSWORD}) and how to run: {@value TestEnvironment#HEADLESS}, {@value TestEnvironment#SLOW_MO},
- * {@value TestEnvironment#CHANNEL}. Targets are found as the browser module finds them.
+ * Writes a guide's plan as a JUnit 5 test class for Playwright for Java: a browser opened for the class, then one test
+ * per step — opening the site; the login as the guide did it, its form then checked gone; each step's action and its
+ * expected result, the checks as Playwright assertions —, so that a run tells which step did not pass. Written by
+ * JTests from validated steps — never by a model — every text quoted as a Java literal. The environment says the
+ * login ({@value TestEnvironment#USERNAME}, {@value TestEnvironment#PASSWORD}) and how to run:
+ * {@value TestEnvironment#HEADLESS}, {@value TestEnvironment#SLOW_MO}, {@value TestEnvironment#CHANNEL}. Targets are
+ * found as the browser module finds them.
  */
 public final class PlaywrightTestWriter {
 
@@ -52,9 +53,10 @@ public final class PlaywrightTestWriter {
     private PlaywrightTestWriter() {}
 
     /**
-     * The test class: the application opened once for the class, then one test per step, in order — the login first,
-     * step 2 after opening the site, step 1, when there is one — each named after the plan's step. A step that fails leaves a screenshot of the page
-     * in {@value TestEnvironment#REPORT_DIR}, when the run gives one, and the steps after it are not run.
+     * The test class: a browser opened once for the class, then one test per step, in order — opening the site
+     * (step 1), the login when there is one (step 2), then the plan's steps — each named after its step. A step that
+     * fails leaves a screenshot of the page in {@value TestEnvironment#REPORT_DIR}, when the run gives one, and the
+     * steps after it are not run.
      */
     public static String write(TestPlan test) {
         List<TestStep> steps = new ArrayList<>();

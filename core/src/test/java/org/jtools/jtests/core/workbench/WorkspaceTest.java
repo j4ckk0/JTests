@@ -82,6 +82,15 @@ class WorkspaceTest {
         assertEquals(new TestResult("OrderCoffee", "", "Order coffee", TestOutcome.FAILED, 901, "expected Coffee", "at OrderCoffee"),
                 run.results().get(1), "a result of 1.0.0: no test method");
         assertEquals(Optional.of(TestOutcome.FAILED), run.outcomeOf("OrderCoffee"));
+        // a test that logs in by hand, run without a window: its site opened, then nothing more run
+        RunRecord byHand = new RunRecord("20261209-100000-cd34", "shop", "ByHand", "chrome", List.of("ByHand"), RunStatus.PASSED, "", "", "", "",
+                List.of(new TestResult("ByHand", "step01", "1. Open", TestOutcome.PASSED, 10, "", ""),
+                        new TestResult("ByHand", "step02", "2. Log in by hand", TestOutcome.ABORTED, 1, "logs in by hand", ""),
+                        new TestResult("ByHand", "step03", "3. Open the orders", TestOutcome.ABORTED, 1, "Not run: step 2 did not pass.", "")),
+                List.of());
+        assertEquals(Optional.of(TestOutcome.ABORTED), byHand.outcomeOf("ByHand"), "a test passes only when every step ran and passed");
+        assertEquals(0, byHand.passed());
+        assertEquals(1, byHand.skipped(), "counted as not run");
         assertEquals("", run.browser(), "a run of 1.0.0 did not say its browser");
         assertEquals(List.of("a line"), run.output());
     }

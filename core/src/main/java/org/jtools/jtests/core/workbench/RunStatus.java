@@ -25,7 +25,7 @@ import java.util.Locale;
 /** How a run is, or how it ended. */
 public enum RunStatus {
     RUNNING, PASSED, FAILED, CANCELLED,
-    /** Every test was skipped: one that logs in by hand, run without a window. */
+    /** Every test was skipped. */
     SKIPPED,
     /** It could not run: a test that does not compile, a browser that is not installed. */
     ERROR;

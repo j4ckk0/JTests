@@ -31,8 +31,8 @@ import org.jtools.jtests.core.script.PlaywrightTestWriter;
 import org.jtools.jtests.core.plan.PlanStep;
 
 /**
- * A run's report, in Markdown, to hand over as a bug report: passed or not, then for each test that did not pass the
- * step that failed, what was expected and what happened, the steps to reproduce it, the page's screenshot, the stack
+ * A run's report, in Markdown, to hand over as a bug report: passed or not, then for each failed test the step that
+ * failed, what was expected and what happened, the steps to reproduce it, the page's screenshot, the stack
  * trace; and the run's site, browser and times. Every text in it comes from the run, which is scrubbed of the site's
  * login; a screenshot shows the page as it was, which cannot be.
  */

@@ -9,10 +9,10 @@ import { SiteSelectionService } from '../site-selection.service';
 import { ChatDraftService } from './chat-draft.service';
 
 /**
- * The chat, on one screen: the test — chosen, or a new one named —; the conversation, where the user says what the
- * test should do or how to change its steps, and JTests says what it does as it does it; the test's list of actions,
- * which JTests builds alone, with Demo (in a browser window) and Test beside it. Every button is one call to the
- * server, which decides.
+ * The chat, on one screen: the web site, its login and its map; the test — chosen, or a new one named —; the
+ * conversation, where the user says what the test should do or how to change its steps, and JTests says what it does
+ * as it does it; the test's list of actions, which JTests builds alone, with Demo (in a browser window) and Test beside
+ * it. Every button is one call to the server, which decides.
  */
 @Component({
   selector: 'app-chat',

@@ -46,7 +46,7 @@ public record RunRecord(String id, String siteId, String title, String browser, 
     public int failed() { return count(TestOutcome.FAILED); }
 
     /** Skipped, or aborted by a failed assumption: not run. */
-    public int skipped() { return count(TestOutcome.SKIPPED); }
+    public int skipped() { return count(TestOutcome.SKIPPED) + count(TestOutcome.ABORTED); }
 
     /** The test classes that gave results, in the order they did. */
     public List<String> testClasses() {
@@ -54,15 +54,17 @@ public record RunRecord(String id, String siteId, String title, String browser, 
     }
 
     /**
-     * How a test class ended in this run, its steps' results together: failed if one failed, passed if one passed and
-     * none failed — the steps after a failure are skipped —, skipped if none ran.
+     * How a test class ended in this run, its steps' results together: failed if one failed; else aborted or skipped
+     * if one did not run — a login by hand run without a window, the steps after it —, for a test passes only when
+     * every one of its steps did; passed then.
      */
     public Optional<TestOutcome> outcomeOf(String testClass) {
         List<TestOutcome> outcomes = results.stream().filter(result -> result.testClass().equals(testClass)).map(TestResult::outcome).toList();
         if (outcomes.isEmpty()) return Optional.empty();
         if (outcomes.contains(TestOutcome.FAILED)) return Optional.of(TestOutcome.FAILED);
-        if (outcomes.contains(TestOutcome.PASSED)) return Optional.of(TestOutcome.PASSED);
-        return Optional.of(TestOutcome.SKIPPED);
+        if (outcomes.contains(TestOutcome.ABORTED)) return Optional.of(TestOutcome.ABORTED);
+        if (outcomes.contains(TestOutcome.SKIPPED)) return Optional.of(TestOutcome.SKIPPED);
+        return Optional.of(TestOutcome.PASSED);
     }
 
     private int count(TestOutcome wanted) {

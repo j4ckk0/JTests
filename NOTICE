@@ -56,7 +56,10 @@ What those artifacts carry inside them, each with its licence file in licences/:
   Playwright's driver: the npm packages bundled in playwright-core — driver/package/ThirdPartyNotices.txt and
   lib/*.LICENSE
   OkHttp: the public suffix list — okhttp3/internal/publicsuffix/NOTICE
-  The page (jtests-frontend): Angular, RxJS, tslib — static/licences/3rdpartylicenses.txt
+  The page (jtests-frontend), npm, carried minified — static/licences/3rdpartylicenses.txt:
+    Angular 22.2.5 (@angular/core, common, platform-browser, router) — https://github.com/angular/angular — MIT
+    RxJS 7.8.2 — https://github.com/ReactiveX/rxjs — Apache License 2.0
+    tslib 2.9.1 — https://github.com/microsoft/tslib — 0BSD
 
 -------------------------------------------------------------------------------------------------------------------
 Carried by the distributions beside the program, each with its licence

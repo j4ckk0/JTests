@@ -49,7 +49,8 @@ import org.jtools.jtests.core.workbench.Workbench;
 /**
  * JTests: the one entry point to its business, for the server as for any other Java program. The language model the
  * user chose; the chat that writes a test in a browser ({@link GuideSession}); the sites, tests, suites and runs
- * ({@link Workbench}); and what joins them — the chat opened on a site with its login, its guide saved as a test of it.
+ * ({@link Workbench}); the sites' maps ({@link SiteMaps}); and what joins them — the chat opened on a site with its
+ * login, its guide saved as a test of it.
  */
 public final class JTests {
 
@@ -306,7 +307,7 @@ public final class JTests {
         }
     }
 
-    /** Asks the chat's builder to stop after the step under way. */
+    /** Stops the chat's builder at once, its enqueued messages dropped. */
     public GuideState stopWork() {
         return guide.stopWork();
     }
@@ -322,7 +323,7 @@ public final class JTests {
 
     /** The index, in the test's steps, of the step the user numbered; refused for the login and for a step there is not. */
     private static int indexOf(GuideState state, int number) {
-        if (number == TestPlan.OPEN_STEP) throw new JTestsException("Step 1 opens the site: it stays. Its address is the site's, in Sites.");
+        if (number == TestPlan.OPEN_STEP) throw new JTestsException("Step 1 opens the site: it stays, at the address the test was made with.");
         if (state.login() != null && number == TestPlan.LOGIN_STEP) {
             throw new JTestsException("Step " + number + " is the login: select it to see how it logs in, or say “log in by hand”.");
         }
@@ -467,7 +468,7 @@ public final class JTests {
         return siteId.isEmpty() ? Credentials.none() : workbench.sites().login(siteId);
     }
 
-    /** The program's end: the chat's browser closed, a run under way stopped. */
+    /** The program's end: the chat's browser closed, a run under way and a site's analysis stopped. */
     public void close() {
         workbench.close();
         guide.close();

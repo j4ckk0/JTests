@@ -156,7 +156,7 @@ final class GuideApi {
         return out;
     }
 
-    /** The test's login, step 1, its form's steps all numbered 1; null when the test has none. */
+    /** The test's login, step 2, its form's steps all numbered 2; null when the test has none. */
     static Map<String, Object> login(GuideState.TestLogin login) {
         if (login == null) return null;
         Map<String, Object> out = Json.obj();

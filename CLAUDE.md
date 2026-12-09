@@ -14,8 +14,8 @@ business; an Angular page is its view only. It serves `http://127.0.0.1:8096/`, 
 
 | Module | Key files |
 |---|---|
-| `core/` the business, pure Java | `JTests.java` (the one entry point); `guide/` (the chat: `GuideSession`, `SiteConnection`, `Guide`, `Demo`, `DemoPlayer`), `workbench/` (`Sites`, `TestLibrary`, `RunScheduler`, the workspace's files and records), `plan/` (`TestPlan`, `PlanStep`: a test's plan), `sitemap/` (a site's map: `SiteMapper` follows its links out of sight, `SiteMaps` runs it, `site.md` keeps it with the user's notes), `step/`, `prompt/`, `script/` (the JUnit test and suite writers, `TestEnvironment`), `port/` (doc/ARCHITECTURE.md) |
-| `browser/` Playwright | `PlaywrightBrowser.java` (one owner thread), `LoginFormFiller`, `StepHighlighter`, `DomReader`, `PlaywrightInstallation` (Node.js, browsers, which browser), `InstalledBrowsers` |
+| `core/` the business, pure Java | `JTests.java` (the one entry point); `guide/` (Build's chat: `GuideSession`, `TestBuilder`, `StepAsker`, `ChatCommand`, `SiteConnection`, `Guide`, `Demo`, `DemoPlayer`), `workbench/` (`Sites`, `TestLibrary`, `RunScheduler`, the workspace's files and records), `plan/` (`TestPlan`, `PlanStep`: a test's plan), `sitemap/` (a site's map: `SiteMapper` follows its links out of sight, `SiteMaps` runs it, `site.md` keeps it with the user's notes), `step/`, `prompt/`, `script/` (the JUnit test and suite writers, `TestEnvironment`), `port/` (doc/ARCHITECTURE.md) |
+| `browser/` Playwright | `PlaywrightBrowser.java` (one owner thread), `LoginFormFiller`, `StepHighlighter`, `DemoPointer`, `ElementLister`, `PageOutliner`, `DomReader`, `PlaywrightInstallation` (Node.js, browsers, which browser), `InstalledBrowsers` |
 | `model/` | `EmbeddedModel` (llama.cpp + Qwen3-1.7B in a with-model distribution's `llm/`), `OpenAiCompatibleModel` (Ollama, servers), `ClaudeModel` (Anthropic Java SDK), `ModelCatalogue` |
 | `runner/` JUnit | `JUnitTestExecutor` (javac, a JVM per run), `JUnitChildRunner` (that JVM's main) |
 | `api/` | `JTestsApi.java` (`endpoints(server, application)`), `GuideApi` (the chat), `WorkbenchApi` (sites, tests, suites, runs) |
@@ -48,7 +48,7 @@ scripts/linux/package.sh [--with-model]  # releases/jtests-<version>-{linux.tar.
 - **Style**: comments and docs in plain explanatory prose stating intent. Commit messages: a feature title in plain
   English.
 - **The model's answers are data, never code**: a step comes from the closed set `StepAction`, is checked by
-  `StepParser` and `GuideSession`, and the test is written by `PlaywrightTestWriter` — never compile or run model output.
+  `StepParser` and `StepAsker`, and the test is written by `PlaywrightTestWriter` — never compile or run model output.
 - **A test the chat wrote has a plan** (`tests/<Name>.json`: its steps, each with its expected result; `PlanJson`):
   its `.java` is written from it (one ordered JUnit test per step: opening the site step 1, the login step 2), Demo
   plays it, Build and its page edit it. The `.java` is what runs; once edited by hand (its hash differs), the plan no longer describes it and Demo and
@@ -67,6 +67,6 @@ scripts/linux/package.sh [--with-model]  # releases/jtests-<version>-{linux.tar.
   Its driver runs with `external/node`, its Chromium in `external/playwright/browsers` (`setup.local.sh` / `.bat`);
   in a distribution, with `node/` beside the jar and the installed Chrome or Edge — never a Chromium of ours
   (Google's Chrome for Testing: not redistributable). What a distribution carries: doc/COMPONENTS.md, NOTICE.
-- **Third parties**: a new library, font, image or service goes in NOTICE and README ("Third-party resources") with
+- **Third parties**: a new library, font, image or service goes in NOTICE and README ("Third-party software and trademarks") with
   its source and licence before it is used.
 - `tmp/` is gitignored scratch space. Test servers use port 0 or 18000+; the browser tests run Chromium headless.

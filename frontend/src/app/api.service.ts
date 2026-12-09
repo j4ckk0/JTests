@@ -57,9 +57,9 @@ export interface GuideState {
 /** A saved test's plan, as its detail view edits it. */
 export interface TestPlan {
   hasLogin: boolean;
-  /** The number the login bears: step 1. */
+  /** The number the login bears: step 2, after opening the site. */
   loginStep: number;
-  /** The number of the first step after the login. */
+  /** The number of the first step after opening the site and the login. */
   firstStepNumber: number;
   loginByHand: boolean;
   url: string;
@@ -74,7 +74,7 @@ export interface PlanEdit {
   expected: boolean;
 }
 
-/** The test played out of sight, step by step or to its end. */
+/** The test played in a browser window, step by step or to its end. */
 export interface DemoState {
   /** The step Next does; 0 once over. */
   current: number;
@@ -121,7 +121,6 @@ export interface ModelChoice {
   apiKey: string;
 }
 
-/** A site under test; whether its login was given this session, never the login. */
 /** A site's map (the server's sitemap): what its analysis found, the user's notes, and its analysis under way or last. */
 export interface SiteMapView {
   site: string;
@@ -146,6 +145,7 @@ export interface SiteMapView {
   note: string;
 }
 
+/** A site under test; whether its login was given this session, never the login. */
 export interface Site {
   id: string;
   name: string;
@@ -177,7 +177,7 @@ export interface TestSuite {
 
 export interface TestResult {
   testClass: string;
-  /** The plan's step it is, 1 for the login; 0 for a test written by hand. */
+  /** The plan's step it is: 1 opens the site, 2 is the login; 0 for a test written by hand. */
   step: number;
   displayName: string;
   status: string;
@@ -221,8 +221,8 @@ export interface PageDom {
 }
 
 /**
- * The page's only door to the server's business: one method per endpoint of the API (JTestsApi, GuideApi and
- * WorkbenchApi on the server); the endpoints every program has — api/about, api/settings, api/quit — are
+ * The page's only door to the server's business: one method per endpoint it calls of the API (JTestsApi, GuideApi
+ * and WorkbenchApi on the server); the endpoints every program has — api/about, api/settings, api/quit — are
  * @jtools/web's ProgramApiService. The page decides nothing — it shows what these answer and sends what the user
  * asks. The paths are relative to the page's base href, so the page works under any prefix the server is given.
  */

@@ -48,8 +48,8 @@ import org.jtools.jtests.core.workbench.TestSuite;
 import org.jtools.jtests.core.workbench.Workbench;
 
 /**
- * The workbench's endpoints: the sites and their logins (taken, never answered), the tests with their Java sources
- * and plans, the suites, the runs started, followed and stopped, with their reports and screenshots. A site is named
+ * The workbench's endpoints: the sites and their logins (taken, never answered), the sites' maps and their analysis,
+ * the tests with their Java sources and plans, the suites, the runs started, followed and stopped, with their reports and screenshots. A site is named
  * by {@code ?site=} or a body's {@code site}.
  */
 final class WorkbenchApi {
@@ -220,7 +220,7 @@ final class WorkbenchApi {
         return out;
     }
 
-    /** A test's plan, as the page edits it: its steps numbered after the login, each with its expected result. */
+    /** A test's plan, as the page edits it: its steps numbered after opening the site and the login, each with its expected result. */
     static Map<String, Object> plan(TestPlan plan) {
         Map<String, Object> out = Json.obj();
         out.put("hasLogin", plan.hasLogin());
@@ -242,7 +242,6 @@ final class WorkbenchApi {
         return out;
     }
 
-    /** A run, with its results and output only in {@code detail}: a list of runs shows their summaries. */
     /** A plan's steps as the user edited them: {@code steps: [{from, caption, expected}]}, in their new order. */
     static List<PlanEdit> planEdits(Map<String, Object> body) {
         List<PlanEdit> edits = new ArrayList<>();
@@ -258,6 +257,7 @@ final class WorkbenchApi {
         return edits;
     }
 
+    /** A run, with its results and output only in {@code detail}: a list of runs shows their summaries. */
     static Map<String, Object> run(RunRecord run, boolean detail) {
         Map<String, Object> out = Json.obj();
         out.put("id", run.id());

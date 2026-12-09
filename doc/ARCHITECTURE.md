@@ -30,7 +30,7 @@ browser, a model and a test runner as interfaces (`core/port/`); the other modul
 | | `….core.plan` | `TestPlan` (a test the chat made: its steps from the login, step 1, on, and the rule that numbers them), `PlanStep` (a plan's step: an action and its expected result) |
 | | `….core.script` | `PlaywrightTestWriter` (a plan as a JUnit 5 class of one ordered test per step), `TestEnvironment` (the variables a saved test reads, and a run's environment), `SuiteWriter` (a JUnit Platform suite), `JavaNames` (the names allowed) |
 | | `….core.port` | `GuidedBrowser`, `LanguageModel`, `LanguageModels`, `ModelRequest`, `ModelSettings`, `ModelSettingsStore`, `TestExecutor` |
-| `browser` | `org.jtools.jtests.browser` | `PlaywrightBrowser` (every call on the one thread that owns Playwright), `LoginFormFiller`, `StepHighlighter`, `DomReader`, `PlaywrightInstallation` (Node.js, browsers, and which browser to drive), `InstalledBrowsers` (where Chrome and Edge are looked for); its test-jar: `FixtureApplication`, the runner's tests' too |
+| `browser` | `org.jtools.jtests.browser` | `PlaywrightBrowser` (every call on the one thread that owns Playwright), `LoginFormFiller`, `StepHighlighter`, `DemoPointer` (the demo's drawn pointer), `ElementLister` (the elements a step can act on), `PageOutliner` (what a site map keeps of a page), `DomReader`, `PlaywrightInstallation` (Node.js, browsers, and which browser to drive), `InstalledBrowsers` (where Chrome and Edge are looked for); its test-jar: `FixtureApplication`, the runner's tests' too |
 | `model` | `org.jtools.jtests.model` | `EmbeddedModel` (llama.cpp's llama-server, started from `llm/` beside the jar — or the `jtests.llm` property — on 127.0.0.1), `OpenAiCompatibleModel` (Ollama, vLLM… — the JDK's HttpClient), `ClaudeModel` (Anthropic's Java SDK), `ModelCatalogue` |
 | `runner` | `org.jtools.jtests.runner` | `JUnitTestExecutor` (javac, then a JVM of its own, killed with what it started), `JUnitChildRunner` (that JVM's main: the JUnit Platform, each result told as a line) |
 | `api` | `org.jtools.jtests.api` | `JTestsApi` (the model, and the others registered), `GuideApi` (the chat), `WorkbenchApi` (sites, tests, suites, runs), `ApiSteps` (a step as both answer it) |
@@ -38,7 +38,8 @@ browser, a model and a test runner as interfaces (`core/port/`); the other modul
 | `app` | `org.jtools.jtests.app` | the program: `Launcher`, a `WebApp` serving the API; `PreferencesModelSettingsStore` |
 
 **The model's words are data, never code.** A model answers one step as JSON; `StepParser` accepts only the closed
-set, `GuideSession` only an element the page has once and a URL of the site's origin; the test is written by
+set, `StepAsker` only an element the page has once and a URL of the site's origin (and, against a complete site map,
+a page it knows); the test is written by
 `PlaywrightTestWriter`, every text quoted as a Java literal. The page under guide is untrusted too: its text may hold
 words meant to steer the model, which the prompts mark as data. **A saved test's `.java` is the test**: what is shown,
 what runs; a suite's is written from its list.

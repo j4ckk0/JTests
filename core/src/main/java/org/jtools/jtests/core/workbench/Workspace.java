@@ -45,9 +45,9 @@ import org.jtools.jtests.core.step.InvalidStepException;
 /**
  * The user's tests on disk, one folder: the sites ({@code sites.json}), and for each site its Java classes — tests and
  * suites, what is compiled and run — ({@code sites/<id>/java/}), what JTests knows of each test and suite
- * ({@code tests/}, {@code suites/}) and its runs ({@code runs/}). A test's {@code .java} is the test: what is shown and
- * what runs, edited by hand if the user wishes. No credential is ever written here. Every name that becomes a path is
- * checked first: a site's id, a class name, a run's id.
+ * ({@code tests/}, {@code suites/}), its runs ({@code runs/}) and its map ({@code site.md}). A test's {@code .java} is
+ * the test: what is shown and what runs, edited by hand if the user wishes. No credential is ever written here. Every
+ * name that becomes a path is checked first: a site's id, a class name, a run's id.
  */
 public final class Workspace {
 
@@ -272,7 +272,7 @@ public final class Workspace {
         return LocalDateTime.now().format(RUN_TIME) + "-" + UUID.randomUUID().toString().substring(0, 4);
     }
 
-    /** Removes a site's folder — its runs and builds — once it is out of the list. */
+    /** Removes a site's folder — its runs, builds and map — once it is out of the list. */
     public void deleteSiteFolder(String siteId) { deleteTree(site(siteId)); }
 
     /** Removes a folder and what it holds: a build, a site's folder. */

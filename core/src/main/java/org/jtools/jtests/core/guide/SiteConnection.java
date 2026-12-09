@@ -56,7 +56,8 @@ final class SiteConnection {
 
     /**
      * Opens the site in a new browser and logs in; the login's message. {@code shown}: in a window the user sees (a
-     * demo); otherwise out of sight (Build) — but a login that must be done by hand is shown, the user doing it there.
+     * test whose login is by hand); otherwise out of sight — but a login that must be done by hand is shown, the user
+     * doing it there.
      * A failure leaves the site half open: forget it.
      */
     String open(String site, URI target, Credentials login, boolean shown) throws BrowserException {
@@ -134,7 +135,7 @@ final class SiteConnection {
         return "A browser window opened for the login. " + why;
     }
 
-    /** The login is the user's, by hand in the window: a test whose login was by hand, shown in Demo. */
+    /** The login is the user's, by hand in the window: a test whose login is by hand, played again in Build or shown in Demo. */
     void askLoginByHand() {
         connection = Connection.LOGIN_BY_HAND;
     }

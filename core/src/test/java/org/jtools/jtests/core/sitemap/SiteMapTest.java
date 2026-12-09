@@ -56,7 +56,8 @@ class SiteMapTest {
 
     /**
      * A shop behind a login: its home links to the orders by an address, to the settings by a script (href "#"), and
-     * offers a way out, a reset, another site, a file and a page that is not there. It counts what it is asked.
+     * offers a way out, a reset, an action, another site, a file, a page that is not there and two links that show the
+     * user's name. It records what it visits and clicks.
      */
     static final class FakeShop implements GuidedBrowser {
         final List<String> visited = new ArrayList<>();

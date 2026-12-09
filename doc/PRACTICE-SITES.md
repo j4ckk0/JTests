@@ -32,10 +32,10 @@ a Tea and check the order is saved". Ctrl+C stops it. It keeps nothing: an order
 ## A first test
 
 1. **Add the site:** in *Sites*, add SauceDemo with the address above, then give its login.
-2. **Ask for a flow:** in *Chat*, open the site and ask, for example, "Add the backpack to the cart and check the cart
-   shows 1 item".
-3. **Accept the steps:** agree to each step JTests proposes and highlights in the browser.
-4. **Save and run:** save the test, then run it from *Tests*.
+2. **Map it:** in *Build*, *Analyse the site*, for the model to know its pages.
+3. **Say the steps:** create a test, then say in the chat what it should do, a step per line: "Add the backpack to the
+   cart", then "Check the cart shows 1 item". JTests adds each step, out of sight, and saves the test.
+4. **Show and run:** *Demo* shows it in a window; *Test* runs it.
 
 The integrated model, in a "with model" distribution, guides short flows like that one. For longer ones such as a
 checkout, a larger model guides better: Ollama with a 7B model or more, or Claude.

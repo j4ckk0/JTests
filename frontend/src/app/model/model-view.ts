@@ -71,13 +71,14 @@ import { ModelStateService } from '../model-state.service';
       }
       @if (provider() === 'claude') {
         <p class="notice">
-          With Claude, what JTests reads of the site — its pages' structure and DOM, the screenshots you analyse, your
-          requests — is sent to Anthropic. The site's login is never sent. The API key stays in memory, never on disk.
+          With Claude, what JTests reads of the site — its pages' structure and the elements a step can act on, the
+          site's map and your notes, your requests — is sent to Anthropic. The site's login is never sent. The API key
+          stays in memory, never on disk.
         </p>
       }
       <p class="muted">
-        A model that reads images (llama3.2-vision, qwen2.5vl, Claude) can also analyse screenshots; any can guide and
-        analyse the DOM. A larger model guides better.
+        A larger model guides better. On a computer without a graphics card, a small one answers in time: qwen3:1.7b
+        does within JTests' 3-minute limit, where qwen3:4b may not.
       </p>
       <div class="row">
         <button type="button" (click)="save()" [disabled]="!!call.busy()">Use this model</button>

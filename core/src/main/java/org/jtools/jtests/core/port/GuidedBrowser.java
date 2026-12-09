@@ -29,7 +29,7 @@ import org.jtools.jtests.core.step.Target;
 
 /**
  * The browser a guide runs in, as {@code GuideSession} drives it: the browser module implements it with Playwright. One
- * window, one page, the user watching; every method waits until the browser has done it.
+ * page, in a window the user watches or out of sight ({@link Launcher}); every method waits until the browser is done.
  */
 public interface GuidedBrowser extends AutoCloseable {
 

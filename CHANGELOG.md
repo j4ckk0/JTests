@@ -17,12 +17,13 @@ beside them. And **site maps**, for the model to know a site's pages.
   step's buttons; the last step can be deleted, the login switched to one done by hand. A message sent while JTests
   works is enqueued; **Stop** stops at once, the model's answer under way given up.
 - A message that stopped for want of the site's login goes on once the login is given.
-- **Demo** plays the test in a window from its start: the login typed, a pointer going to each element, each step
-  highlighted; **Next**, or **Play all** with a pause of 1 to 10 s; the window brought to the front.
+- **Demo** plays the test in a window from its start, at once: the login typed, a pointer going to each element, each
+  step highlighted, a pause of 1 to 10 s before each; **Pause**, then **Next**, for one step at a time; the window
+  brought to the front.
 - **Site maps**: *Analyse the site* (in Sites and Build) follows the site's links out of sight — the links a script
   follows are clicked; never a button, a form, nor a link like *Log out*, *Reset* or *Delete*; 30 pages, 3 links deep,
   3 minutes at most — and writes the site's `site.md`: each page, what it shows, where its links lead. Then the
-  language model says, in one short question, what each page is for and what people call it. Your notes in it are
+  language model says, in a short question per 15 pages, what each page is for and what people call it. Your notes in it are
   kept, and given to the model. At each step the model gets the part of the map that matters; against a complete map,
   an address the site does not have is refused, with its pages. The analysis asks for the site's login when none was
   given; a page whose address shows the login is left out.

@@ -33,8 +33,9 @@ import com.sun.net.httpserver.HttpServer;
 
 /**
  * A small web application to guide through in the tests: a login form, a home page that greets the user by name and
- * has a search box, an orders page with a form — so that a guide logs in, crosses pages, fills and saves. The login
- * form and the orders form are drawn by a script after the page has loaded, as a single-page application draws them.
+ * has a search box, an orders page with a form — so that a guide logs in, crosses pages, fills and saves —, and links
+ * a site map must follow (one by a script) or leave alone (the log-out, one that posts). The login form and the orders
+ * form are drawn by a script after the page has loaded, as a single-page application draws them.
  * This computer only: on port 0 in the tests; on its own, to try JTests on ({@link #main}, scripts/linux/fixture.local.sh).
  */
 public final class FixtureApplication implements AutoCloseable {

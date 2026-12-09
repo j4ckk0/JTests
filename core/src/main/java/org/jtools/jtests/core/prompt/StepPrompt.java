@@ -84,7 +84,7 @@ public final class StepPrompt {
         return next(request, false, done, page, feedback, maxTree);
     }
 
-    /** The question for the next step, {@code loggedIn} when the test's login, its step 1, is already done. */
+    /** The question for the next step, {@code loggedIn} when the test's login, its step 2, is already done. */
     public static ModelRequest next(String request, boolean loggedIn, List<GuideStep> done, PageSnapshot page, String feedback, int maxTree) {
         return next(request, loggedIn, done, "", page, feedback, maxTree);
     }

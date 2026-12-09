@@ -54,7 +54,7 @@ import org.junit.jupiter.api.io.TempDir;
 class WorkbenchTest {
 
     private static TestPlan orderTea(String className, FixtureApplication application, String expected) {
-        // step 1 the login, then 2 to 4; the save's expected result is the test's check
+        // step 1 opens the site, 2 is the login, then 3 to 5; the save's expected result is the test's check
         return new TestPlan(className, "Order tea", application.url("/home"), null, List.of(
                 new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#username"), GuideStep.USERNAME, "Type your username."),
                 new GuideStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#password"), GuideStep.PASSWORD, "Type your password."),

@@ -112,11 +112,11 @@ final class StepAsker {
         if (expecting && !step.action().isCheck()) {
             throw new InvalidStepException("An expected result is a check: expect_visible or expect_text, not " + step.action().jsonName() + ".");
         }
-        // only a map that reached every page says an address is none: one stopped short, or made without the login, knows some
         if (step.action() == StepAction.NAVIGATE && !map.isEmpty() && (step.value().contains("…") || step.value().contains("?..."))) {
             throw new InvalidStepException(step.value() + " is no address: \"?…\" is how the map writes a page's address whatever its "
                     + "query. Click the link that leads to that page instead.");
         }
+        // only a map that reached every page says an address is none: one stopped short, or made without the login, knows some
         if (step.action() == StepAction.NAVIGATE && map.complete()) {
             String key = PageKey.of(java.net.URI.create(map.origin()), step.value());
             if (key == null || !map.knows(key)) {

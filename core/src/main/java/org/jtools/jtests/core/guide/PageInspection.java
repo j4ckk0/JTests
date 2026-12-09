@@ -47,8 +47,8 @@ final class PageInspection {
 
     /**
      * A model's analysis of the page, seen as a screenshot or as its DOM; {@code question} may be empty. A screenshot
-     * cannot be scrubbed: what the window shows is what the model sees. {@code highlighted}, numbered {@code number},
-     * is the step on offer, highlighted again once the screenshot is taken.
+     * cannot be scrubbed: what the page shows is what the model sees. {@code highlighted}, numbered {@code number}, is
+     * the step highlighted — the demo's, or the step on offer —, drawn again once the screenshot is taken.
      */
     static String analyse(SiteConnection site, LanguageModel model, String question, PagePrompt.View view, GuideStep highlighted,
                           int number) throws ModelException, BrowserException {

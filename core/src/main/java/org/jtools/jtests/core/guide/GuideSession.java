@@ -47,13 +47,13 @@ import org.jtools.jtests.core.step.StepAction;
 
 /**
  * The chat that builds and shows a test, one test at a time — a new one, or a saved one loaded as it is: its steps are
- * the list Build adds to and Demo plays. The browser works out of sight; the page sees it as screenshots, each step
- * with the page at it. Build: the model asked for the next step from the page, that step checked and framed, done
- * once the user keeps it, then its expected result. Demo: the steps played again, each highlighted first, one per Next
- * or one after another. The browser goes where the test's last step left it only when it must — before the model is
- * asked for more, as the demo starts —: choosing a test never acts on the site. It also reads the page's DOM, and has
- * the model analyse the page. Every operation holds the same lock, except closing the browser, which never waits;
- * {@link #state()} answers at once with the state the last one left.
+ * the list Build adds to and Demo plays. Build, out of sight: the model asked for the next step from the page, that
+ * step checked and framed, then done and kept, then its expected result — the builder going on without asking the
+ * user ({@link TestBuilder}). Demo, in a browser window: the steps played again, each highlighted first, one per Next
+ * or one after another. The site is opened only when it must be — before the model is asked for more, as the demo
+ * starts —: choosing a test never acts on the site. It also reads the page's DOM, and has the model analyse the page.
+ * Every operation holds the same lock, except closing the browser, which never waits; {@link #state()} answers at once
+ * with the state the last one left.
  */
 public final class GuideSession {
 
@@ -109,10 +109,10 @@ public final class GuideSession {
     /** The message that stopped for want of the site's login: said again once it is given; null when none. */
     private volatile String waitingForLogin;
 
-    /** {@code models} gives the model the user chose, or refuses when there is none. */
     /** The map of a site, by its id, for the model: {@link SiteMap#NONE} until the program gives its maps. */
     private volatile Function<String, SiteMap> siteMaps = siteId -> SiteMap.NONE;
 
+    /** {@code models} gives the model the user chose, or refuses when there is none. */
     public GuideSession(GuidedBrowser.Launcher browsers, Supplier<LanguageModel> models) {
         this.site = new SiteConnection(browsers);
         this.models = models;
@@ -167,8 +167,8 @@ public final class GuideSession {
     /**
      * Starts a new test of that name for what the user asks: the site opened anew out of sight and logged in with
      * {@code siteLogin}, the site's login given this session. A page that asks for a login the test does not have yet
-     * is logged in first, and that login becomes step 2, after opening the site; without one, the user is asked for it. Nothing is kept until
-     * the first step is.
+     * is logged in first, and that login becomes step 2, after opening the site; without one, the user is asked for it.
+     * Nothing is kept until the first step is.
      */
     public GuideState newTest(String siteId, String address, String name, String asked, Credentials siteLogin) {
         if (asked == null || asked.isBlank()) throw new JTestsException("Say what the test should do.");
@@ -244,9 +244,9 @@ public final class GuideSession {
     }
 
     /**
-     * Builds the test from what the user said, on a thread of its own, narrating in the conversation: the steps the
-     * model finds added one after another, each checked and kept with {@code keep}, until the request is fulfilled,
-     * the model finds nothing, or the user stops it. Refused while it works already.
+     * Builds the test from what the user said, on a thread of its own, narrating in the conversation: one step for each
+     * thing the message asks, each found by the model, checked and kept with {@code keep}, unless the user stops it
+     * first ({@link TestBuilder#build}). Refused while it works already.
      */
     public GuideState build(String said, Credentials siteLogin, Consumer<GuideToSave> keep) {
         return work(said, () -> new TestBuilder(this, keep).build(said, siteLogin));
@@ -257,7 +257,6 @@ public final class GuideSession {
         return work(said, () -> new TestBuilder(this, keep).change(index, instruction, siteLogin));
     }
 
-    /** Asks the builder at work to stop after the step under way, the messages enqueued dropped; never waits for it. */
     /**
      * Stops the builder at once: the model's answer, or the browser's steps, it waits for are given up; the messages
      * enqueued are dropped. Never waits for the builder.
@@ -541,8 +540,7 @@ public final class GuideSession {
     }
 
     /**
-     * Keeps the step on offer, which the browser does and which joins the test with the page at it; or checks the
-     * expected result on offer, which joins the last step when it holds — and when it does not, the model is told why
+     * Keeps the step on offer, which the browser does and which joins the test; or checks the expected result on offer, which joins the last step when it holds — and when it does not, the model is told why
      * and asked for another, never more than {@link Guide#MAX_EXPECTED_TRIES} times: the step is then kept without one.
      */
     public GuideState performProposal() {
@@ -589,7 +587,7 @@ public final class GuideSession {
         }
     }
 
-    /** The user declines the step on offer: the model is told so, and why, when it is asked for the next one. */
+    /** Declines the step on offer: the model is told so, and why, when it is asked for the next one. */
     public GuideState rejectProposal(String reason) {
         synchronized (lock) {
             if (guide.proposal() == null) throw new JTestsException("No step to decline.");
@@ -600,9 +598,9 @@ public final class GuideSession {
     }
 
     /**
-     * Shows the test from its start, out of sight, one step at a time: the site opened anew and logged in — with
-     * {@code siteLogin}, the site's login given this session, when the test logs in; by the user, in a window, when its
-     * login is by hand —, its first step highlighted.
+     * Shows the test from its start, in a browser window, one step at a time: the site opened anew, its first step
+     * highlighted. The login is a step of the demo — typed with {@code siteLogin}, the site's login given this session,
+     * or done by the user when the test's login is by hand.
      */
     public GuideState startDemo(Credentials siteLogin) {
         synchronized (lock) {
@@ -735,7 +733,7 @@ public final class GuideSession {
         site.closeNow();
     }
 
-    /** Opens the site anew out of sight; a failure forgets it, the page told so. */
+    /** Opens the site anew — in a window when {@code shown}, else out of sight; a failure forgets it, the page told so. */
     private void open(String siteId, URI address, Credentials login, boolean shown) {
         ready = false;
         afterLogin = AfterLogin.NOTHING;
@@ -769,7 +767,7 @@ public final class GuideSession {
 
     /**
      * The browser taken where the test's last step leaves it: the site opened anew out of sight and logged in as the
-     * test does, then its steps played, each step's page kept as its picture. A login by hand waits for the user.
+     * test does, then its steps played. A login by hand waits for the user, in a window.
      */
     private void goToTheLastStep(Credentials siteLogin) {
         TestPlan plan = guide.plan();

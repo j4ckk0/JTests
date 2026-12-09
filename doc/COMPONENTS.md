@@ -48,8 +48,8 @@ the chat's, not the tests' when they run. Nothing else in JTests uses it.
 
 ## The integrated model — `llm/`, with-model distributions only
 
-**What it is for.** In the chat, a language model reads the page and proposes the next step of a test; it also
-answers questions about the page. A with-model distribution carries one, so that JTests works with nothing else
+**What it is for.** In Build, a language model reads the page and finds each step of a test; it also says what a
+site's pages are for, when the site is analysed. A with-model distribution carries one, so that JTests works with nothing else
 installed and nothing leaving the computer. When no other model has been chosen, JTests uses it (*Language model ▸
 The integrated model*). It is a small model, run on the processor: it guides simple flows, answers in seconds to a
 minute, and does not read screenshots — a larger model (Ollama, a server, Claude) guides better.
