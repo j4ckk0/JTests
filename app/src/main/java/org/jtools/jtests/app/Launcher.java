@@ -40,8 +40,9 @@ import org.jtools.jtests.runner.JUnitTestExecutor;
 
 /**
  * The program: JToolsFramework's {@link WebApp} — the command line, jtests.ini, the browser, the stop once the last
- * page is closed — serving JTests's API, with Build's browser (Playwright), the language models, the workspace and
- * the test runner wired in. {@code --help} lists the options; {@link PlaywrightInstallation#channel} says which browser guides and tests run in.
+ * page is closed — serving JTests's API, with Build's browser (Playwright), the language models, the workspace, the
+ * test runner and the files a ready-to-run suite carries ({@link ProgramFiles}) wired in. {@code --help} lists the
+ * options; {@link PlaywrightInstallation#channel} says which browser guides and tests run in.
  */
 public final class Launcher {
 
@@ -84,7 +85,7 @@ public final class Launcher {
     }
 
     private static JTests application() {
-        Workbench workbench = new Workbench(new Workspace(workspace), new JUnitTestExecutor(), Launcher::testEnvironment);
+        Workbench workbench = new Workbench(new Workspace(workspace), new JUnitTestExecutor(), Launcher::testEnvironment, ProgramFiles::find);
         return new JTests(visible -> {
             PlaywrightInstallation installation = PlaywrightInstallation.find();
             return PlaywrightBrowser.launcher(installation, headless, installation.channel(asked)).launch(visible);

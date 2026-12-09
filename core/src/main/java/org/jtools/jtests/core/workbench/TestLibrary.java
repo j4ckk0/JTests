@@ -31,6 +31,7 @@ import java.util.Optional;
 import java.util.logging.Logger;
 
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.WebAddress;
 import org.jtools.jtests.core.port.TestExecutor;
 import org.jtools.jtests.core.port.TestExecutor.TestExecutionException;
 import org.jtools.jtests.core.plan.PlanEdit;
@@ -80,17 +81,24 @@ public final class TestLibrary {
 
     /**
      * A test's plan, to play in Demo: refused for a test that has none — written by hand, or by JTests 1.0.0 — and
-     * for one whose file was edited by hand since, which its plan no longer describes.
+     * for one whose file was edited by hand since, which its plan no longer describes. It is on the site's address as
+     * it is now ({@link TestPlan#rebasedOn}): Build and Demo go where the site is, its file following once JTests next
+     * writes it.
      */
     public TestPlan plan(String siteId, String name) {
-        sites.require(siteId);
+        Site site = sites.require(siteId);
         TestRecord record = workspace.testRecord(siteId, name).orElseThrow(() -> new JTestsException(
                 "The test " + name + " was written by hand: it has no plan to show."));
         if (record.plan() == null) throw new JTestsException("The test " + name + " has no plan to show: it was saved before plans were kept.");
         if (editedByHand(siteId, name, record)) {
             throw new JTestsException("The test " + name + " was edited by hand since it was saved: its plan no longer says what it does.");
         }
-        return record.plan();
+        return onTheSiteNow(site, record.plan());
+    }
+
+    /** A plan moved onto the site's address as it is now: the same site, perhaps in another environment than its own. */
+    private static TestPlan onTheSiteNow(Site site, TestPlan plan) {
+        return plan.rebasedOn(WebAddress.parse(site.url()));
     }
 
     /**
@@ -152,9 +160,10 @@ public final class TestLibrary {
      * again from its plan — refused for a name a suite, or a test written or edited by hand, has; and when the file
      * does not compile, the test then kept as it was.
      */
-    public SavedTest save(String siteId, TestPlan test) {
+    public SavedTest save(String siteId, TestPlan given) {
         synchronized (lock) {
-            sites.require(siteId);
+            // a test Build loaded before the site's address changed is written at the address it has now
+            TestPlan test = onTheSiteNow(sites.require(siteId), given);
             String name = test.className();
             if (!workspace.hasClass(siteId, name)) return add(siteId, test);
             TestPlan kept = plan(siteId, name);   // refuses a class that is not a test JTests wrote, as it wrote it
@@ -181,18 +190,92 @@ public final class TestLibrary {
     }
 
     /**
+     * Puts a test read from a JTests file in the site ({@link TestTransfer}): its plan, on the site's address as it is
+     * now, written as JTests writes its tests — a new test, or in place of the site's test of that name, whatever that
+     * one was (written or edited by hand, saved without its plan). Refused for a name a suite has, or one a new test
+     * cannot have; and when the file does not compile, the site's test then as it was. {@code created}: when the test
+     * was first saved, where it was made.
+     */
+    SavedTest putPlan(String siteId, TestPlan given, String created) {
+        synchronized (lock) {
+            TestPlan test = onTheSiteNow(sites.require(siteId), given);
+            String name = test.className();
+            String previous = previousSource(siteId, name);
+            writeFromPlan(siteId, test, previous, created);
+            LOG.info(() -> "test imported: " + siteId + "/" + name);
+            return savedTest(siteId, name);
+        }
+    }
+
+    /**
+     * Puts Java written by hand, read from a JTests file, in the site as a test written by hand: a new test, or in
+     * place of the site's test of that name, whose record goes — JTests no longer wrote it. Refused as
+     * {@link #putPlan} is.
+     */
+    SavedTest putJava(String siteId, String name, String source) {
+        synchronized (lock) {
+            sites.require(siteId);
+            String previous = previousSource(siteId, name);
+            workspace.writeSource(siteId, name, source);
+            compileOrRestore(siteId, name, previous);
+            workspace.deleteTestRecord(siteId, name);
+            LOG.info(() -> "test written by hand imported: " + siteId + "/" + name);
+            return savedTest(siteId, name);
+        }
+    }
+
+    /** The source of the site's test that an imported one takes the place of; null for a name that can be a new test's. */
+    private String previousSource(String siteId, String name) {
+        if (isSuite(siteId, name)) throw new JTestsException("A suite of this site is named " + name + ".");
+        if (workspace.hasClass(siteId, name)) return workspace.source(siteId, name);
+        String refusal = nameRefusal(siteId, name);
+        if (refusal != null) throw new JTestsException(refusal);
+        return null;
+    }
+
+    /**
      * Writes a test's file from its plan, then its record — what it was asked, when it was first saved, its plan, its
      * file's fingerprint —; refused, the test as it was, when the file does not compile. {@code previous}: its source
      * until now; null for a new test, saved now.
      */
     private void writeFromPlan(String siteId, TestPlan plan, String previous) {
+        writeFromPlan(siteId, plan, previous, previous == null ? Instant.now().toString()
+                : workspace.testRecord(siteId, plan.className()).orElseThrow().created());
+    }
+
+    /** The same, the test first saved at {@code created}. */
+    private void writeFromPlan(String siteId, TestPlan plan, String previous, String created) {
         String name = plan.className();
         String source = PlaywrightTestWriter.write(plan);
         workspace.writeSource(siteId, name, source);
         compileOrRestore(siteId, name, previous);
-        String created = previous == null ? Instant.now().toString() : workspace.testRecord(siteId, name).orElseThrow().created();
         workspace.writeTestRecord(siteId, name, new TestRecord(plan.request(), created, plan.checks(),
                 keepable(siteId, plan) ? plan : null, hash(source)));
+    }
+
+    /**
+     * Brings up to date, before a run, the files of these tests that JTests wrote and nobody edited since: one whose
+     * plan, on the site's address as it is now, no longer writes the file as it is — the site moved to another
+     * environment, or JTests writes its tests otherwise — is written again from it, its record with it, so that what
+     * runs is what the plan says, where the site is. A test written or edited by hand, a suite, and a test saved before
+     * plans were kept are left as they are; one whose new file does not compile too, the log saying why.
+     */
+    void bringUpToDate(String siteId, List<String> names) {
+        Site site = sites.require(siteId);
+        for (String name : names) {
+            Optional<TestRecord> record = workspace.testRecord(siteId, name);
+            if (record.isEmpty() || record.get().plan() == null || record.get().sourceHash() == null || !workspace.hasClass(siteId, name)) continue;
+            String source = workspace.source(siteId, name);
+            if (!record.get().sourceHash().equals(hash(source))) continue;
+            TestPlan plan = onTheSiteNow(site, record.get().plan());
+            if (PlaywrightTestWriter.write(plan).equals(source)) continue;
+            try {
+                writeFromPlan(siteId, plan, source);
+                LOG.info(() -> "test written again for " + site.url() + ": " + siteId + "/" + name);
+            } catch (JTestsException refused) {
+                LOG.warning(() -> "test " + siteId + "/" + name + " left as it was: " + refused.getMessage());
+            }
+        }
     }
 
     /** The site's test of that name, as {@link #tests} lists it. */

@@ -24,18 +24,25 @@ import static org.jtools.jtests.api.ApiBodies.flag;
 import static org.jtools.jtests.api.ApiBodies.text;
 import static org.jtools.jtests.api.ApiBodies.texts;
 
+import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
 import org.jtools.framework.server.Answer;
+import org.jtools.framework.server.Http;
 import org.jtools.framework.server.WebServer;
 import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.plan.PlanEdit;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.script.PlaywrightTestWriter;
 import org.jtools.jtests.core.JTests;
+import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.sitemap.SiteMap;
 import org.jtools.jtests.core.sitemap.SiteMaps;
 import org.jtools.jtests.core.workbench.RunRecord;
@@ -45,12 +52,17 @@ import org.jtools.jtests.core.workbench.Site;
 import org.jtools.jtests.core.workbench.Sites;
 import org.jtools.jtests.core.workbench.TestLibrary;
 import org.jtools.jtests.core.workbench.TestSuite;
+import org.jtools.jtests.core.workbench.TestTransfer;
 import org.jtools.jtests.core.workbench.Workbench;
+
+import com.sun.net.httpserver.HttpExchange;
 
 /**
  * The workbench's endpoints: the sites and their logins (taken, never answered), the sites' maps and their analysis,
- * the tests with their Java sources and plans, the suites, the runs started, followed and stopped, with their reports and screenshots. A site is named
- * by {@code ?site=} or a body's {@code site}.
+ * the tests with their Java sources and plans, the suites, the tests and suites exported — a ready-to-run suite written
+ * to the exports folder, then downloaded from there — and imported, the runs
+ * started, followed and stopped, with their reports and screenshots. A site is named by {@code ?site=} or a body's
+ * {@code site}.
  */
 final class WorkbenchApi {
 
@@ -68,6 +80,11 @@ final class WorkbenchApi {
     static final String SOURCE = WebServer.API + "/tests/source";
     static final String TEST_DELETE = WebServer.API + "/tests/delete";
     static final String TEST_PLAN = WebServer.API + "/tests/plan";
+    static final String TEST_EXPORT = WebServer.API + "/tests/export";
+    static final String TEST_EXPORT_RUNNABLE = WebServer.API + "/tests/export/runnable";
+    static final String TEST_EXPORT_FILE = WebServer.API + "/tests/export/file";
+    static final String TEST_IMPORT_PREVIEW = WebServer.API + "/tests/import/preview";
+    static final String TEST_IMPORT = WebServer.API + "/tests/import";
     static final String SUITES = WebServer.API + "/suites";
     static final String SUITE_SAVE = WebServer.API + "/suites/save";
     static final String SUITE_DELETE = WebServer.API + "/suites/delete";
@@ -134,6 +151,36 @@ final class WorkbenchApi {
                     application.deleteTest(text(body, "site"), text(body, "name"));
                     return Map.of("ok", true);
                 })
+                // a download: the file's name in Content-Disposition, for the browser to save it under
+                .get(TEST_EXPORT, ex -> {
+                    TestTransfer.Export export = workbench.transfer().export(ex.query("site", ""), names(ex.query("tests", "")),
+                            names(ex.query("suites", "")), TestTransfer.Format.fromJsonName(ex.query("format", ""))
+                                    .orElseThrow(() -> new IllegalArgumentException("format: jtests, maven or gradle (a ready-to-run suite: POST "
+                                            + TEST_EXPORT_RUNNABLE + ")")));
+                    return Answer.bytes(export.contentType(), export.bytes())
+                            .withHeader("Content-Disposition", "attachment; filename=\"" + export.fileName() + "\"");
+                })
+                // written to the exports folder, which takes a while: where it is, for the page to say and download it
+                .post(TEST_EXPORT_RUNNABLE, ex -> {
+                    Map<String, Object> body = ex.jsonObject();
+                    TestTransfer.RunnableExport export = workbench.transfer().exportRunnable(text(body, "site"), texts(body, "tests"), texts(body, "suites"));
+                    Map<String, Object> out = Json.obj();
+                    out.put("file", export.file().toString());
+                    out.put("fileName", export.fileName());
+                    out.put("size", export.size());
+                    out.put("platform", export.platform().id());
+                    return out;
+                })
+                // hundreds of megabytes, streamed from the disk rather than held in memory: a handler of its own
+                .handle(TEST_EXPORT_FILE, ex -> exportedFile(ex, workbench))
+                .post(TEST_IMPORT_PREVIEW, ex -> {
+                    Map<String, Object> body = ex.jsonObject();
+                    return importReport(workbench.transfer().preview(text(body, "site"), text(body, "file"), importChoices(body)));
+                })
+                .post(TEST_IMPORT, ex -> {
+                    Map<String, Object> body = ex.jsonObject();
+                    return importReport(application.importTests(text(body, "site"), text(body, "file"), importChoices(body)));
+                })
                 .get(SUITES, ex -> library.suites(ex.query("site", "")).stream().map(WorkbenchApi::suite).toList())
                 .post(SUITE_SAVE, ex -> {
                     Map<String, Object> body = ex.jsonObject();
@@ -163,6 +210,30 @@ final class WorkbenchApi {
                     runs.cancel(text(ex.jsonObject(), "id"));
                     return Map.of("ok", true);
                 });
+    }
+
+    /** A ready-to-run suite's file, {@code ?name=}, as a download: refused for a name that is not one of the exports folder's. */
+    private static void exportedFile(HttpExchange ex, Workbench workbench) throws IOException {
+        // the server closes the exchange once the handler returns
+        if (!Http.METHOD_GET.equals(ex.getRequestMethod())) {
+            ex.getResponseHeaders().set("Allow", Http.METHOD_GET);
+            Http.error(ex, 405, "GET only");
+            return;
+        }
+        Path file;
+        try {
+            file = workbench.transfer().exportedFile(Http.query(ex, "name"));
+        } catch (JTestsException refused) {
+            Http.error(ex, 404, refused.getMessage());
+            return;
+        }
+        String type = file.getFileName().toString().endsWith(".zip") ? "application/zip" : "application/gzip";
+        ex.getResponseHeaders().set("Content-Type", type);
+        ex.getResponseHeaders().set("Content-Disposition", "attachment; filename=\"" + file.getFileName() + "\"");
+        ex.sendResponseHeaders(200, Files.size(file));
+        try (OutputStream out = ex.getResponseBody()) {
+            Files.copy(file, out);
+        }
     }
 
     /** A site, with whether its login was given this session — never the login. */
@@ -234,6 +305,48 @@ final class WorkbenchApi {
         out.put("name", suite.name());
         out.put("title", suite.title());
         out.put("tests", suite.tests());
+        return out;
+    }
+
+    /** Names given in a query as {@code A,B}: class names hold no comma. */
+    static List<String> names(String query) {
+        return Arrays.stream(query.split(",")).map(String::strip).filter(name -> !name.isEmpty()).toList();
+    }
+
+    /** The user's choices for an import: {@code replace} the site's tests and suites of the same name; {@code trustHandWritten}. */
+    static TestTransfer.Choices importChoices(Map<String, Object> body) {
+        return new TestTransfer.Choices(flag(body, "replace"), flag(body, "trustHandWritten"));
+    }
+
+    /** What an import does, or did, test by test and suite by suite, with what the file says of itself. */
+    static Map<String, Object> importReport(TestTransfer.ImportReport report) {
+        Map<String, Object> out = Json.obj();
+        out.put("fromSite", report.fromSite());
+        out.put("fromUrl", report.fromUrl());
+        out.put("jtests", report.jtests());
+        out.put("exportedAt", report.exportedAt());
+        out.put("handWritten", report.handWritten());
+        out.put("tests", report.tests().stream().map(test -> {
+            Map<String, Object> one = Json.obj();
+            one.put("name", test.name());
+            one.put("request", test.request());
+            one.put("handWritten", test.handWritten());
+            one.put("note", test.note());
+            one.put("exists", test.exists());
+            one.put("action", test.action().jsonName());
+            one.put("reason", test.reason());
+            return one;
+        }).toList());
+        out.put("suites", report.suites().stream().map(suite -> {
+            Map<String, Object> one = Json.obj();
+            one.put("name", suite.name());
+            one.put("title", suite.title());
+            one.put("tests", suite.tests());
+            one.put("exists", suite.exists());
+            one.put("action", suite.action().jsonName());
+            one.put("reason", suite.reason());
+            return one;
+        }).toList());
         return out;
     }
 

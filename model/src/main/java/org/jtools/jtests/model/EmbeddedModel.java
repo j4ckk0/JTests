@@ -27,13 +27,11 @@ import java.net.URISyntaxException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
-import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
 
@@ -41,42 +39,44 @@ import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.ModelRequest;
 
 /**
- * The model a "with model" distribution carries: llama.cpp's server and the weights in {@code llm/}, beside the
- * program's jar (or where the system property {@value #FOLDER_PROPERTY} says). The server is started at the first
- * question — on a free port of this computer only, its reasoning ("thinking") off, so that it answers at once — and
- * stopped with the program; the questions go to it as to any OpenAI-compatible server. Nothing leaves the computer.
+ * An integrated model: llama.cpp's server running a GGUF model on this computer — one imported into JTests' data
+ * folder ({@code ~/.jtests/llm}, a model pack's llama.cpp), or the one a with-model distribution carries in its
+ * {@code llm/}; core's {@code IntegratedModels} finds them. The server is started at the first question — on a free
+ * port of this computer only, its reasoning ("thinking") off, so that it answers at once — and stopped with the
+ * program, or when another model is chosen; the questions go to it as to any OpenAI-compatible server. Nothing leaves
+ * the computer.
  */
 public final class EmbeddedModel implements LanguageModel, AutoCloseable {
 
-    public static final String FOLDER_PROPERTY = "jtests.llm";
     /** A small model on a laptop's processor: the page it is given is kept short, for its context and its speed. */
     static final int MAX_PAGE_CHARS = 20_000;
     /** Its context, in tokens: the prompt, the page and the answer. */
     static final int CONTEXT_TOKENS = 16_384;
     /** How long the weights may take to load before the model is given up. */
     static final Duration LOAD_TIMEOUT = Duration.ofMinutes(3);
+    /** How long a stop waits for the server's process to be gone. */
+    static final Duration STOP_TIMEOUT = Duration.ofSeconds(5);
     private static final Pattern THINKING = Pattern.compile("(?s)<think>.*?</think>");
-    private static final boolean WINDOWS = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("windows");
     private static final Logger LOG = Logger.getLogger(EmbeddedModel.class.getName());
 
-    private final Path folder;
+    private final Path server;
+    private final Path model;
+    private final String name;
     /** Volatile: stopped without the monitor, so that the program's stop never waits for an answer under way. */
-    private volatile Process server;
+    private volatile Process process;
+    /** Stops the server whatever ends this JVM, while it runs: it must not outlive it. */
+    private volatile Thread shutdownHook;
     private OpenAiCompatibleModel client;
 
-    private EmbeddedModel(Path folder) {
-        this.folder = folder;
-        // the server is a process of its own: whatever ends this JVM, it must not outlive it
-        Runtime.getRuntime().addShutdownHook(Thread.ofPlatform().unstarted(this::close));
+    /** That model, run by llama.cpp's server at that path; {@code name}: the model's, as the user chose it. */
+    EmbeddedModel(Path server, Path model, String name) {
+        this.server = server;
+        this.model = model;
+        this.name = name;
     }
 
-    /** The integrated model of this program, when it carries one: llm/ with llama-server and model.gguf. */
-    public static Optional<EmbeddedModel> find() {
-        return folder().map(EmbeddedModel::new);
-    }
-
-    /** Whether this program carries a model. */
-    public static boolean available() { return folder().isPresent(); }
+    /** Whether this is that server running that model. */
+    boolean runs(Path otherServer, Path otherModel) { return server.equals(otherServer) && model.equals(otherModel); }
 
     @Override
     public synchronized String answer(ModelRequest request) throws ModelException {
@@ -88,49 +88,72 @@ public final class EmbeddedModel implements LanguageModel, AutoCloseable {
     }
 
     @Override
-    public String describe() { return "the integrated model (Qwen3-1.7B, llama.cpp)"; }
+    public String describe() { return "the integrated model (" + name + ", llama.cpp)"; }
 
     @Override
     public int maxPageChars() { return MAX_PAGE_CHARS; }
 
-    /** Stops the server, and what it started — at once: an answer under way then fails. */
+    /**
+     * Stops the server, and what it started — at once: an answer under way then fails. It waits a few seconds for the
+     * process to be gone, so that its files can be replaced or removed next: Windows refuses that while it runs.
+     */
     @Override
     public void close() {
-        Process running = server;
-        server = null;
+        Process running = process;
+        process = null;
         if (running != null) {
             running.descendants().forEach(ProcessHandle::destroyForcibly);
             running.destroyForcibly();
-            LOG.info("the integrated model stopped");
+            try {
+                running.waitFor(STOP_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+            LOG.info(() -> "the integrated model stopped: " + name);
+        }
+        Thread hook = shutdownHook;
+        shutdownHook = null;
+        if (hook != null && hook != Thread.currentThread()) {
+            try {
+                Runtime.getRuntime().removeShutdownHook(hook);
+            } catch (IllegalStateException stopping) {
+                // the JVM is ending: the hook runs, or has run
+            }
         }
     }
 
     /** The client of the server, the server started first if it is not running. */
     private OpenAiCompatibleModel started() throws ModelException {
-        Process running = server;
+        Process running = process;
         if (running != null && running.isAlive() && client != null) return client;
         close();
         client = null;
         int port = freePort();
-        List<String> command = new ArrayList<>(List.of(folder.resolve(WINDOWS ? "llama-server.exe" : "llama-server").toString(),
-                "-m", folder.resolve("model.gguf").toString(), "--host", "127.0.0.1", "--port", String.valueOf(port),
-                "-c", String.valueOf(CONTEXT_TOKENS), "--reasoning", "off", "--no-webui"));
         try {
-            server = new ProcessBuilder(command).directory(folder.toFile()).redirectErrorStream(true)
+            process = new ProcessBuilder(command(port)).directory(server.getParent().toFile()).redirectErrorStream(true)
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
         } catch (IOException failed) {
             throw new ModelException("The integrated model could not be started: " + failed.getMessage(), failed);
         }
+        Thread hook = Thread.ofPlatform().unstarted(this::close);
+        shutdownHook = hook;
+        Runtime.getRuntime().addShutdownHook(hook);
         String url = "http://127.0.0.1:" + port;
-        LOG.info(() -> "the integrated model starting on " + url);
+        LOG.info(() -> "the integrated model " + name + " starting on " + url);
         try {
             awaitReady(url);
         } catch (ModelException failed) {
             close();   // no server left behind, half started
             throw failed;
         }
-        client = new OpenAiCompatibleModel("The integrated model", url, "qwen3-1.7b", "", false);
+        client = new OpenAiCompatibleModel("The integrated model", url, name, "", false);
         return client;
+    }
+
+    /** The server's command line: the model, on that port of this computer only, its context, no thinking, no page of its own. */
+    List<String> command(int port) {
+        return new ArrayList<>(List.of(server.toString(), "-m", model.toString(), "--host", "127.0.0.1", "--port", String.valueOf(port),
+                "-c", String.valueOf(CONTEXT_TOKENS), "--reasoning", "off", "--no-webui"));
     }
 
     /** Waits for the server to have loaded the weights: its /health answers 200 then. */
@@ -138,10 +161,10 @@ public final class EmbeddedModel implements LanguageModel, AutoCloseable {
         HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
         long deadline = System.nanoTime() + LOAD_TIMEOUT.toNanos();
         while (System.nanoTime() < deadline) {
-            Process running = server;
+            Process running = process;
             if (running == null) throw new ModelException("The integrated model was stopped as it started.");
             if (!running.isAlive()) {
-                throw new ModelException("The integrated model stopped as it started (exit " + running.exitValue() + "): is there memory enough (2 GB)?");
+                throw new ModelException("The integrated model stopped as it started (exit " + running.exitValue() + "): is there memory enough for " + name + ", about the size of its file?");
             }
             try {
                 HttpResponse<Void> health = http.send(HttpRequest.newBuilder(new URI(url + "/health")).timeout(Duration.ofSeconds(2)).build(),
@@ -169,20 +192,5 @@ public final class EmbeddedModel implements LanguageModel, AutoCloseable {
         } catch (IOException failed) {
             throw new ModelException("No port is free for the integrated model: " + failed.getMessage(), failed);
         }
-    }
-
-    /** llm/ beside the program's jar — the distribution's —, or the system property's. */
-    private static Optional<Path> folder() {
-        String named = System.getProperty(FOLDER_PROPERTY);
-        List<Path> candidates = new ArrayList<>();
-        if (named != null) candidates.add(Path.of(named));
-        try {
-            Path jar = Path.of(EmbeddedModel.class.getProtectionDomain().getCodeSource().getLocation().toURI());
-            if (jar.getParent() != null) candidates.add(jar.getParent().resolve("llm"));
-        } catch (URISyntaxException | RuntimeException unknown) {
-            // a class loaded from nowhere a path names: only the system property can name the folder
-        }
-        return candidates.stream().filter(candidate -> Files.isRegularFile(candidate.resolve("model.gguf"))
-                && Files.isExecutable(candidate.resolve(WINDOWS ? "llama-server.exe" : "llama-server"))).findFirst();
     }
 }

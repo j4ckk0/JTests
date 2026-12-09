@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -71,9 +72,10 @@ class JUnitTestExecutorTest {
         public void output(String line) { output.add(line); }
     }
 
-    private static String orderTest(String className, String expected, FixtureApplication application) {
-        return PlaywrightTestWriter.write(TestPlan.ofActions(className, "Order " + expected, application.url("/home"),
-                LOGIN, false, new BrowserStep(StepAction.NAVIGATE, null, application.url("/orders").toString(), "Go to the orders"), List.of(
+    /** A test that orders, made with the site at {@code madeAt}: it goes to the orders' page there after the login. */
+    private static String orderTest(String className, String expected, URI madeAt) {
+        return PlaywrightTestWriter.write(TestPlan.ofActions(className, "Order " + expected, madeAt.resolve("/home"),
+                LOGIN, false, new BrowserStep(StepAction.NAVIGATE, null, madeAt.resolve("/orders").toString(), "Go to the orders"), List.of(
                 new BrowserStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Product"), "Tea", "Name the product"),
                 new BrowserStep(StepAction.CLICK, Target.role("button", "Save"), null, "Save"),
                 new BrowserStep(StepAction.EXPECT_TEXT, Target.of(Target.Kind.CSS, "[role=status]"), "Order saved: " + expected, "Saved"))));
@@ -83,8 +85,9 @@ class JUnitTestExecutorTest {
     void runsTheTestsAndTheirSuiteInAJvmOfTheirOwn(@TempDir Path folder) throws Exception {
         try (FixtureApplication application = new FixtureApplication()) {
             Path sources = Files.createDirectories(folder.resolve("java"));
-            Files.writeString(sources.resolve("OrderTea.java"), orderTest("OrderTea", "Tea", application));
-            Files.writeString(sources.resolve("OrderCoffee.java"), orderTest("OrderCoffee", "Coffee", application));
+            Files.writeString(sources.resolve("OrderTea.java"), orderTest("OrderTea", "Tea", application.url("/")));
+            // made where nothing answers now: the environment says where the site is, and the test goes there
+            Files.writeString(sources.resolve("OrderCoffee.java"), orderTest("OrderCoffee", "Coffee", URI.create("http://127.0.0.1:9/")));
             Files.writeString(sources.resolve("Orders.java"), SuiteWriter.write("Orders", "The orders", List.of("OrderTea", "OrderCoffee")));
 
             JUnitTestExecutor executor = new JUnitTestExecutor();
@@ -95,6 +98,7 @@ class JUnitTestExecutorTest {
             Map<String, String> environment = new HashMap<>(PlaywrightInstallation.find().environment());
             environment.put(TestEnvironment.USERNAME, FixtureApplication.USERNAME);
             environment.put(TestEnvironment.PASSWORD, FixtureApplication.PASSWORD);
+            environment.put(TestEnvironment.SITE_URL, application.url("/home").toString());
             Told told = new Told();
             boolean allPassed = executor.start(classes, List.of("Orders"), environment, told).await();
 
@@ -105,6 +109,8 @@ class JUnitTestExecutorTest {
             assertTrue(tea.stream().allMatch(result -> result.testClass().equals("OrderTea") && result.outcome() == TestExecutor.TestOutcome.PASSED), String.valueOf(tea));
             assertEquals("2. Log in", tea.get(1).displayName());
             assertEquals(List.of("3. Name the product", "4. Save", "5. Saved"), tea.subList(2, 5).stream().map(TestExecutor.TestResult::displayName).toList());
+            assertTrue(told.results.subList(5, 9).stream().allMatch(result -> result.outcome() == TestExecutor.TestOutcome.PASSED),
+                    "the coffee's test went where the environment says the site is: " + told.results.subList(5, 9));
             TestExecutor.TestResult coffee = told.results.get(9);
             assertEquals("step05", coffee.testMethod());
             assertEquals(TestExecutor.TestOutcome.FAILED, coffee.outcome());

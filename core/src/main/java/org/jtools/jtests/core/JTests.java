@@ -31,6 +31,7 @@ import org.jtools.jtests.core.build.BuildSession;
 import org.jtools.jtests.core.build.BuildState;
 import org.jtools.jtests.core.build.ChatCommand;
 import org.jtools.jtests.core.build.Conversation;
+import org.jtools.jtests.core.integrated.IntegratedModels;
 import org.jtools.jtests.core.plan.PlanEdit;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.Browser;
@@ -42,12 +43,14 @@ import org.jtools.jtests.core.sitemap.SiteMaps;
 import org.jtools.jtests.core.workbench.RunRecord;
 import org.jtools.jtests.core.workbench.SavedTest;
 import org.jtools.jtests.core.workbench.Site;
+import org.jtools.jtests.core.workbench.TestTransfer;
 import org.jtools.jtests.core.workbench.Workbench;
 
 /**
  * JTests: the one entry point to its business, for the server as for any other Java program. The language model the
- * user chose ({@link ModelChoice}); Build — the chat that writes a test in a browser ({@link BuildSession}), its
- * messages taken in order ({@link Conversation}), its demo —; the sites, tests, suites and runs ({@link Workbench});
+ * user chose ({@link ModelChoice}), with the integrated models imported into the data folder beside the workspace;
+ * Build — the chat that writes a test in a browser ({@link BuildSession}), its messages taken in order
+ * ({@link Conversation}), its demo —; the sites, tests, suites and runs ({@link Workbench});
  * the sites' maps ({@link SiteMaps}); and what joins them — Build opened on a site with its login, its test saved
  * as a test of it. Everything about Build goes through here; the workbench's plain reads and writes need not
  * (doc/ARCHITECTURE.md, "Where a new feature goes").
@@ -70,7 +73,8 @@ public final class JTests {
     public JTests(Browser.Launcher browsers, LanguageModels models, ModelSettingsStore settingsStore, Workbench workbench) {
         this.workbench = workbench;
         this.ownAddress = workbench.ownAddress();
-        this.modelChoice = new ModelChoice(models, settingsStore, workbench.sites()::isLogin);
+        this.modelChoice = new ModelChoice(models, settingsStore, workbench.sites()::isLogin,
+                new IntegratedModels(workbench.workspace().llmFolder(), IntegratedModels.programFolders()));
         this.build = new BuildSession(browsers, modelChoice::model);
         this.conversation = new Conversation(build, this::keepTest, this::editSaved, siteId -> workbench.sites().login(siteId), ownAddress::refuseItself);
         this.siteMaps = new SiteMaps(workbench.workspace(), browsers, modelChoice::model, Clock.systemDefaultZone());
@@ -214,6 +218,20 @@ public final class JTests {
         chatTests.remove(siteId, name);
     }
 
+    /**
+     * Imports a JTests file into the site, with the user's choices ({@link TestTransfer#importFile}); Build, when it
+     * works on a test the file replaced, works on none — its next step must not write the old test again.
+     */
+    public TestTransfer.ImportReport importTests(String siteId, String fileText, TestTransfer.Choices choices) {
+        TestTransfer.ImportReport report = workbench.transfer().importFile(siteId, fileText, choices);
+        for (TestTransfer.TestItem test : report.tests()) {
+            if (test.action() != TestTransfer.Action.REPLACE) continue;
+            if (worksOn(siteId, test.name())) build.clearTest();
+            chatTests.remove(siteId, test.name());
+        }
+        return report;
+    }
+
     /** Shows the test Build works on from its start, in a browser window, and plays it to its end, a pause before each step. */
     public BuildState startDemo(Duration pause) {
         ownAddress.refuseItself(build.state().url());
@@ -259,8 +277,9 @@ public final class JTests {
         return siteId.isEmpty() ? Credentials.none() : workbench.sites().login(siteId);
     }
 
-    /** The program's end: Build's browser closed, a run under way and a site's analysis stopped. */
+    /** The program's end: Build's browser closed, a run under way, a site's analysis and a model's import stopped. */
     public void close() {
+        modelChoice.integrated().close();
         workbench.close();
         build.close();
         siteMaps.close();

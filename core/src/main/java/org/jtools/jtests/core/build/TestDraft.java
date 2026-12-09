@@ -139,6 +139,26 @@ final class TestDraft {
         steps.addAll(more);
     }
 
+    /**
+     * The site answers on that origin now — its address moved, then redirected (http to https, a www.) —: the test's
+     * origin, and its navigates on the one it had, follow it, as a new test's would ({@link TestPlan#answeredOn}).
+     */
+    void followOrigin(URI answered) {
+        TestPlan followed = plan().answeredOn(answered);
+        origin = followed.origin();
+        loginSteps = followed.loginSteps();
+        start = followed.start();
+        steps.clear();
+        steps.addAll(followed.steps());
+    }
+
+    /** Steps taken out while the test was on the origin {@code before}, on its origin now: to be put back among its steps. */
+    List<PlanStep> onTheOriginNow(List<PlanStep> taken, URI before) {
+        return new TestPlan(testName, request, url, before, List.of(), false, null, taken).answeredOn(origin).steps();
+    }
+
+    URI origin() { return origin; }
+
     /** What the model is asked for now — what replaces a step —, the test's own record left as it is. */
     void ask(String now) {
         goal = now;

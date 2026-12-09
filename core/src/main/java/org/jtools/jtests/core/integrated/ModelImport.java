@@ -1,0 +1,314 @@
+package org.jtools.jtests.core.integrated;
+
+/*-
+ * #%L
+ * JTests core
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.FileSystems;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.Locale;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import java.util.stream.Stream;
+
+import org.jtools.jtests.core.JTestsException;
+
+/**
+ * The import of a model into JTests' data folder, from a file of this computer named by its path: JTests runs here,
+ * and a model weighs gigabytes, so the page never sends it — the program reads it from the disk. A model pack
+ * ({@code .tar.gz}, {@code .zip}) is unpacked and checked against its manifest ({@link PackImport}); a GGUF model
+ * ({@code .gguf}) is checked to be one and copied into {@code models/}, to run on the llama.cpp a pack brought. One
+ * import at a time, on a thread of its own: the page polls its {@link State}, and may cancel it. Whatever ends it —
+ * done, refused, failed, cancelled —, nothing half written is left where the integrated model is looked for: a pack is
+ * unpacked into a folder of its own and moved into place once checked whole, a GGUF copied into a {@code .part} file
+ * renamed once complete.
+ */
+public final class ModelImport {
+
+    /** Where an import is. */
+    public enum Status {
+        IDLE, RUNNING, DONE, FAILED, CANCELLED;
+
+        /** As the API says it: {@code idle}, {@code running}… */
+        public String jsonName() { return name().toLowerCase(Locale.ROOT); }
+    }
+
+    /** What is imported: a model pack, or a GGUF model. */
+    public enum Kind {
+        PACK, GGUF;
+
+        public String jsonName() { return name().toLowerCase(Locale.ROOT); }
+
+        /** The kind of a file, by its name's end: a pack's archive, or a GGUF model; none for any other. */
+        static Kind of(String fileName) {
+            String name = fileName.toLowerCase(Locale.ROOT);
+            if (name.endsWith(".tar.gz") || name.endsWith(".tgz") || name.endsWith(".zip")) return PACK;
+            if (name.endsWith(IntegratedModels.GGUF)) return GGUF;
+            return null;
+        }
+    }
+
+    /**
+     * An import as the page shows it: the file, what it does now ({@code step}), how far — {@code done} bytes of
+     * {@code total} —, and once ended, what it did or why not ({@code message}) and the model it brought.
+     */
+    public record State(Status status, String file, Kind kind, String step, long done, long total, String message, String model) {
+        static final State IDLE = new State(Status.IDLE, "", null, "", 0, 0, "", "");
+
+        State at(String now, long bytes, long of) { return new State(status, file, kind, now, bytes, of, message, model); }
+
+        State ended(Status end, String why, String imported) { return new State(end, file, kind, "", done, total, why, imported); }
+    }
+
+    /** How an import is told to stop between its chunks. */
+    static final class Cancelled extends RuntimeException {
+        Cancelled() {
+            super("cancelled", null, false, false);
+        }
+    }
+
+    /** A GGUF model's first four bytes. */
+    private static final byte[] GGUF_MAGIC = {'G', 'G', 'U', 'F'};
+    /** What is kept free on the disk beyond what an import writes. */
+    private static final long SPARE = 64L << 20;
+    private static final int CHUNK = 1 << 20;
+    private static final Logger LOG = Logger.getLogger(ModelImport.class.getName());
+
+    private final IntegratedModels models;
+    private volatile State state = State.IDLE;
+    private volatile boolean cancelAsked;
+    /** Run after each chunk copied: a test holds the copy there, to cancel it half way. */
+    volatile Runnable afterChunk = () -> {};
+
+    ModelImport(IntegratedModels models) {
+        this.models = models;
+    }
+
+    State state() { return state; }
+
+    /**
+     * Starts importing the file at that path: refused at once when it is not a file JTests imports, or what it needs
+     * is not there — llama.cpp, for a GGUF model; room on the disk —; the rest is checked as it is read.
+     */
+    synchronized State start(String path) {
+        if (state.status() == Status.RUNNING) throw new JTestsException("An import is under way: wait for it to end, or cancel it.");
+        Path file = existingFile(path);
+        Kind kind = Kind.of(file.getFileName().toString());
+        if (kind == null) {
+            throw new JTestsException(file.getFileName() + " is neither a model pack (.tar.gz, .zip) nor a GGUF model (.gguf): JTests imports those.");
+        }
+        long size = sizeOf(file);
+        if (kind == Kind.GGUF) checkGguf(file);
+        // a pack unpacks to a little more than its archive: its model barely compresses, its libraries do
+        checkRoom(kind == Kind.PACK ? size + size / 10 : size);
+        cancelAsked = false;
+        state = new State(Status.RUNNING, file.toString(), kind, "Starting", 0, size, "", "");
+        Thread.ofPlatform().name("model import").daemon(true).start(() -> run(file, kind));
+        return state;
+    }
+
+    /** Asks the import under way to stop at its next chunk; what it wrote is removed. */
+    State cancel() {
+        cancelAsked = true;
+        return state;
+    }
+
+    private void run(Path file, Kind kind) {
+        try {
+            if (kind == Kind.PACK) {
+                ModelPack pack = new PackImport(this, models, file).run();
+                state = state.ended(Status.DONE, "Imported " + pack.model().name() + " (" + pack.modelName() + ") and llama.cpp "
+                        + pack.llamaCpp().build() + ", with their licences.", pack.modelName());
+            } else {
+                String name = copyGguf(file);
+                state = state.ended(Status.DONE, "Imported " + name + ". Use only a model whose licence allows your use: JTests does not check it.", name);
+            }
+            LOG.info(() -> "model imported: " + state.model());
+        } catch (Cancelled cancelled) {
+            state = state.ended(Status.CANCELLED, "Import cancelled: nothing of it was kept.", "");
+        } catch (JTestsException refused) {
+            state = state.ended(Status.FAILED, refused.getMessage(), "");
+        } catch (IOException | RuntimeException failed) {
+            LOG.log(Level.WARNING, "model import failed", failed);
+            String why = failed.getMessage() == null ? failed.getClass().getSimpleName() : failed.getMessage();
+            state = state.ended(Status.FAILED, "The import failed: " + why + ". Is there room enough on the disk?", "");
+        }
+    }
+
+    /** Copies a GGUF model into {@code models/}, as a {@code .part} file renamed once complete. Its name, there. */
+    private String copyGguf(Path file) throws IOException {
+        String name = modelName(file.getFileName().toString());
+        Path folder = models.modelsFolder();
+        Files.createDirectories(folder);
+        Path part = folder.resolve("." + name + ".part");
+        try {
+            try (InputStream in = Files.newInputStream(file); OutputStream out = Files.newOutputStream(part)) {
+                copy(in, out, null, "Copying " + file.getFileName(), state.total());
+            }
+            Path target = folder.resolve(name);
+            models.change(() -> {
+                Files.move(part, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                // a pack's model of the same name replaced: its licence is not this file's
+                Files.deleteIfExists(IntegratedModels.licenceOf(target));
+            });
+            return name;
+        } finally {
+            Files.deleteIfExists(part);
+        }
+    }
+
+    /**
+     * Copies a stream to another, in chunks, each one looked at for a cancel, its SHA-256 computed on the way when a
+     * digest is given; tells the progress when {@code total} is the copy's own (a GGUF's), not the archive's.
+     */
+    long copy(InputStream in, OutputStream out, MessageDigest digest, String step, long total) throws IOException {
+        byte[] buffer = new byte[CHUNK];
+        long copied = 0;
+        int read;
+        while ((read = in.read(buffer)) >= 0) {
+            checkCancelled();
+            out.write(buffer, 0, read);
+            if (digest != null) digest.update(buffer, 0, read);
+            copied += read;
+            if (total > 0) progress(step, copied, total);
+            afterChunk.run();
+        }
+        return copied;
+    }
+
+    void checkCancelled() {
+        if (cancelAsked) throw new Cancelled();
+    }
+
+    void progress(String step, long done, long total) {
+        State now = state;
+        if (now.status() == Status.RUNNING) state = now.at(step, done, total);
+    }
+
+    /** A file's SHA-256 digest. */
+    static MessageDigest sha256() {
+        try {
+            return MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException none) {
+            throw new IllegalStateException("every JDK has SHA-256", none);
+        }
+    }
+
+    static String hex(MessageDigest digest) { return HexFormat.of().formatHex(digest.digest()); }
+
+    /** Whether a file begins as a GGUF model does: "GGUF". */
+    static boolean isGguf(Path file) {
+        try (InputStream in = Files.newInputStream(file)) {
+            return java.util.Arrays.equals(in.readNBytes(GGUF_MAGIC.length), GGUF_MAGIC);
+        } catch (IOException unreadable) {
+            return false;
+        }
+    }
+
+    /** Marks a file executable for everyone who may read it, where the file system has modes: llama.cpp's server and libraries. */
+    static void makeExecutable(Path file) throws IOException {
+        if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+            Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rwxr-xr-x"));
+        }
+    }
+
+    /** Removes a folder and all it holds; nothing when it is not there. */
+    static void deleteTree(Path folder) throws IOException {
+        if (!Files.exists(folder, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return;
+        try (Stream<Path> all = Files.walk(folder)) {
+            for (Path path : all.sorted(java.util.Comparator.reverseOrder()).toList()) Files.deleteIfExists(path);
+        }
+    }
+
+    /** A GGUF model of the user's: llama.cpp to run it, and the file one — "GGUF" first —, not one imported already. */
+    private void checkGguf(Path file) {
+        if (models.server().isEmpty()) {
+            throw new JTestsException("A GGUF model runs on llama.cpp, which a model pack brings: import a model pack first, then this model.");
+        }
+        if (!isGguf(file)) throw new JTestsException(file.getFileName() + " is not a GGUF model: its file does not begin with \"GGUF\".");
+        try {
+            Path folder = models.modelsFolder();
+            if (Files.isDirectory(folder) && file.toRealPath().startsWith(folder.toRealPath())) {
+                throw new JTestsException(file.getFileName() + " is imported already.");
+            }
+        } catch (IOException unreadable) {
+            throw new JTestsException(file + " cannot be read: " + unreadable.getMessage());
+        }
+    }
+
+    /** Room on the data folder's disk for what the import writes, about. */
+    private void checkRoom(long size) {
+        try {
+            Files.createDirectories(models.folder());
+            long free = Files.getFileStore(models.folder()).getUsableSpace();
+            if (free < size + SPARE) {
+                throw new JTestsException("There is not room enough on the disk of " + models.folder() + ": the import needs "
+                        + gigabytes(size + SPARE) + ", " + gigabytes(free) + " are free.");
+            }
+        } catch (IOException unknown) {
+            throw new JTestsException(models.folder() + " cannot be written: " + unknown.getMessage());
+        }
+    }
+
+    /** The file a path names on this computer: there, a file, readable. */
+    private static Path existingFile(String path) {
+        String given = path == null ? "" : path.strip();
+        if (given.length() >= 2 && given.startsWith("\"") && given.endsWith("\"")) given = given.substring(1, given.length() - 1);
+        if (given.isEmpty()) throw new JTestsException("Give the path of the file to import: a model pack or a GGUF model.");
+        Path file;
+        try {
+            file = Path.of(given.startsWith("~/") || given.startsWith("~\\") ? System.getProperty("user.home") + given.substring(1) : given);
+        } catch (InvalidPathException notAPath) {
+            throw new JTestsException(given + " is not a path on this computer.");
+        }
+        if (!file.isAbsolute()) throw new JTestsException("Give the file's whole path, from the root: " + given + " is not one.");
+        if (!Files.exists(file)) throw new JTestsException("There is no file " + file + " on this computer.");
+        if (!Files.isRegularFile(file)) throw new JTestsException(file + " is not a file.");
+        if (!Files.isReadable(file)) throw new JTestsException(file + " cannot be read: JTests may not open it.");
+        return file;
+    }
+
+    private static long sizeOf(Path file) {
+        try {
+            return Files.size(file);
+        } catch (IOException unreadable) {
+            throw new JTestsException(file + " cannot be read: " + unreadable.getMessage());
+        }
+    }
+
+    /** A model's name in {@code models/}: its file's, every character a file system might read otherwise replaced. */
+    static String modelName(String fileName) {
+        String stem = fileName.substring(0, fileName.length() - IntegratedModels.GGUF.length()).replaceAll("[^A-Za-z0-9._+-]", "_");
+        while (stem.startsWith(".")) stem = stem.substring(1);
+        if (stem.isEmpty()) stem = "model";
+        return stem + IntegratedModels.GGUF;
+    }
+
+    static String gigabytes(long bytes) { return String.format(Locale.ROOT, "%.1f GB", bytes / 1e9); }
+}

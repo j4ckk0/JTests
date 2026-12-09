@@ -73,18 +73,29 @@ sources, which Adoptium publishes for each release.
 Node.js 24.21.0, for the distribution's platform — https://nodejs.org/dist/v24.21.0/ — MIT License, with the
 licences of what it embeds (V8, ICU, libuv, OpenSSL, zlib…): node/LICENSE. Playwright's driver runs on it.
 
-The "with model" distributions only:
-  llama.cpp b10896, for the distribution's platform — https://github.com/ggml-org/llama.cpp/releases/tag/b10896 —
-  MIT License: llm/LICENSE. Its release build, of which JTests runs llama-server, on the user's computer.
-  LLVM's OpenMP runtime (llm/libomp.dll), inside llama.cpp's Windows build — the licence its LICENSE-LLVM-OpenMP
-  gives (Apache License 2.0 with LLVM Exceptions): llm/LICENSE-LLVM-OpenMP.
-  Qwen3-1.7B, 8-bit GGUF (Qwen3-1.7B-Q8_0.gguf, SHA-256 061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a)
-  — https://huggingface.co/Qwen/Qwen3-1.7B-GGUF — Apache License 2.0: llm/model-LICENSE. Carried unmodified.
+A distribution carries no language model (the model packs below do), and no browser. The Chromium Playwright
+installs for the project's own tests is Google's "Chrome for Testing": its ABOUT file reads "Copyright Google LLC. All
+rights reserved", under Google's terms, and its WidevineCdm/LICENSE forbids distributing that component without a
+licence from Google. A distribution drives the Google Chrome or Microsoft Edge installed on the computer.
 
-A distribution carries no browser. The Chromium Playwright installs for the project's own tests is Google's
-"Chrome for Testing": its ABOUT file reads "Copyright Google LLC. All rights reserved", under Google's terms, and
-its WidevineCdm/LICENSE forbids distributing that component without a licence from Google. A distribution drives
-the Google Chrome or Microsoft Edge installed on the computer.
+-------------------------------------------------------------------------------------------------------------------
+Carried by the model packs (jtests-<version>-model-qwen3-1.7b-linux.tar.gz, -windows.zip), each with its licence
+-------------------------------------------------------------------------------------------------------------------
+
+A model pack is downloaded apart from the distributions and imported in JTests, which unpacks it, with its licences,
+into its data folder (~/.jtests/llm/); doc/COMPONENTS.md says what each part is for. Paths below are in the pack's llm/.
+
+llama.cpp b10896, for the pack's platform — https://github.com/ggml-org/llama.cpp/releases/tag/b10896 — MIT License:
+LICENSE. Of its release build, llama-server and the libraries it loads, carried unmodified; JTests runs llama-server
+on the user's computer.
+LLVM's OpenMP runtime (libomp.dll), inside llama.cpp's Windows build — the licence its LICENSE-LLVM-OpenMP gives
+(Apache License 2.0 with LLVM Exceptions): LICENSE-LLVM-OpenMP. The Windows pack only.
+Qwen3-1.7B, 8-bit GGUF (models/Qwen3-1.7B-Q8_0.gguf, SHA-256
+061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a) — https://huggingface.co/Qwen/Qwen3-1.7B-GGUF —
+Apache License 2.0: models/Qwen3-1.7B-Q8_0-LICENSE. Carried unmodified.
+
+A GGUF model the user imports of their own is theirs, under its own terms, which JTests does not check.
+JTests 1.2.0's "with model" distributions carried the same llama.cpp and Qwen3-1.7B in llm/ beside the program.
 
 -------------------------------------------------------------------------------------------------------------------
 Downloaded into external/ on the developer's computer (scripts/linux/setup.sh), not redistributed
@@ -110,6 +121,6 @@ Trademarks
 -------------------------------------------------------------------------------------------------------------------
 
 Playwright, Claude, Anthropic, Google Chrome, Chrome for Testing, Chromium, Microsoft Edge, Ollama, OpenAI, Qwen,
-Node.js, Java, Temurin, Adoptium, Angular, JUnit, llama.cpp, Hugging Face, Linux and Windows are trademarks of
-their respective owners. JTests is not affiliated with, nor endorsed by, any of them; it names them only to say what
+Node.js, Java, Temurin, Adoptium, Angular, JUnit, llama.cpp, Hugging Face, IntelliJ IDEA, Eclipse, Maven, Gradle,
+Linux and Windows are trademarks of their respective owners. JTests is not affiliated with, nor endorsed by, any of them; it names them only to say what
 it works with.

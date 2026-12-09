@@ -20,25 +20,29 @@ package org.jtools.jtests.core.script;
  * #L%
  */
 
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.jtools.jtests.core.WebAddress;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.step.BrowserStep;
+import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 
 /**
  * Writes a guide's plan as a JUnit 5 test class for Playwright for Java: a browser opened for the class, then one test
  * per step — opening the site; the login as the guide did it, its form then checked gone; each step's action and its
  * expected result, the checks as Playwright assertions —, so that a run tells which step did not pass. Written by
- * JTests from validated steps — never by a model — every text quoted as a Java literal. The environment says the
- * login ({@value TestEnvironment#USERNAME}, {@value TestEnvironment#PASSWORD}) and how to run:
- * {@value TestEnvironment#HEADLESS}, {@value TestEnvironment#SLOW_MO}, {@value TestEnvironment#CHANNEL}. Targets are
- * found as the browser module finds them.
+ * JTests from validated steps — never by a model — every text quoted as a Java literal. The environment says where
+ * the site is ({@value TestEnvironment#SITE_URL}: the test opens it, and goes to its pages at their paths on its
+ * origin, so that it runs on the same site in any environment), the login ({@value TestEnvironment#USERNAME},
+ * {@value TestEnvironment#PASSWORD}) and how to run: {@value TestEnvironment#HEADLESS}, {@value TestEnvironment#SLOW_MO},
+ * {@value TestEnvironment#CHANNEL}. Targets are found as the browser module finds them.
  */
 public final class PlaywrightTestWriter {
 
@@ -49,6 +53,8 @@ public final class PlaywrightTestWriter {
     private static final Pattern PLACEHOLDER = Pattern.compile(Pattern.quote(BrowserStep.USERNAME) + "|" + Pattern.quote(BrowserStep.PASSWORD));
     private static final String BODY = "        ";
     private static final Pattern STEP_METHOD = Pattern.compile("step(\\d+)");
+    /** How a navigate to a page of the site starts: its path on the site's origin, wherever the site is. */
+    private static final String TO_A_PAGE_OF_THE_SITE = "page.navigate(onTheSite(";
 
     private PlaywrightTestWriter() {}
 
@@ -56,12 +62,13 @@ public final class PlaywrightTestWriter {
      * The test class: a browser opened once for the class, then one test per step, in order — opening the site
      * (step 1), the login when there is one (step 2), then the plan's steps — each named after its step. A step that
      * fails leaves a screenshot of the page in {@value TestEnvironment#REPORT_DIR}, when the run gives one, and the
-     * steps after it are not run.
+     * steps after it are not run. The site is where {@value TestEnvironment#SITE_URL} says, else at the address the
+     * test was made with; each navigate to one of its pages is that page's path on the site's origin.
      */
     public static String write(TestPlan test) {
         List<TestStep> steps = new ArrayList<>();
         List<String> opening = new ArrayList<>();
-        opening.add("page.navigate(" + literal(test.url().toString()) + ");");
+        opening.add("page.navigate(SITE_URL);");
         steps.add(new TestStep(TestPlan.OPEN_STEP, "Open " + test.url(), opening));
         List<String> login = new ArrayList<>();
         if (test.loginByHand()) {
@@ -71,7 +78,7 @@ public final class PlaywrightTestWriter {
             login.add("page.pause();");
         } else if (!test.loginSteps().isEmpty()) {
             login.add("// with " + TestEnvironment.USERNAME + " and " + TestEnvironment.PASSWORD + " from the environment, then until it is done");
-            for (BrowserStep step : test.loginSteps()) login.add(statement(step));
+            for (BrowserStep step : test.loginSteps()) login.add(statement(step, test.origin()));
             // a page whose scripts draw its login form shows none for a moment, a refused login's included: the form
             // must stay gone, as the guide's login waited for it
             login.add("page.waitForTimeout(" + LOGIN_GONE_FOR_MS + ");");
@@ -80,7 +87,7 @@ public final class PlaywrightTestWriter {
         List<String> start = new ArrayList<>();
         if (test.start() != null) {
             start.add("// " + comment(test.start().caption()));
-            start.add(statement(test.start()));
+            start.add(statement(test.start(), test.origin()));
         }
         if (test.hasLogin()) {
             login.addAll(start);
@@ -91,7 +98,7 @@ public final class PlaywrightTestWriter {
         for (int i = 0; i < test.steps().size(); i++) {
             PlanStep step = test.steps().get(i);
             List<String> lines = new ArrayList<>();
-            lines.add(statement(step.action()));
+            lines.add(statement(step.action(), test.origin()));
             if (step.expected() != null) {
                 lines.add("// expected: " + comment(step.expected().caption()));
                 lines.add(statement(step.expected()));
@@ -102,6 +109,8 @@ public final class PlaywrightTestWriter {
         source.append("// A test written by JTests").append(test.request().isBlank() ? "" : ": " + comment(test.request())).append('\n');
         source.append("//\n");
         source.append("// JUnit 5 and Playwright for Java (com.microsoft.playwright:playwright), one test per step. Its environment:\n");
+        source.append("//   ").append(TestEnvironment.SITE_URL).append("=<address>   the site's address, when it is not ")
+                .append(comment(test.url().toString())).append(": its pages keep their paths\n");
         if (!test.loginSteps().isEmpty()) {
             source.append("//   ").append(TestEnvironment.USERNAME).append(", ").append(TestEnvironment.PASSWORD).append("   the login of ")
                     .append(comment(test.url().getScheme() + "://" + test.url().getRawAuthority())).append('\n');
@@ -136,6 +145,8 @@ public final class PlaywrightTestWriter {
         source.append("@TestInstance(TestInstance.Lifecycle.PER_CLASS)\n");
         source.append("@TestMethodOrder(MethodOrderer.OrderAnnotation.class)\n");
         source.append("class ").append(test.className()).append(" {\n\n");
+        source.append("    /** The site's address: ").append(TestEnvironment.SITE_URL).append(" when it is set, else the address the test was made with. */\n");
+        source.append("    static final String SITE_URL = siteUrl(").append(literal(test.url().toString())).append(");\n\n");
         source.append("""
                     Playwright playwright;
                     Browser browser;
@@ -198,9 +209,42 @@ public final class PlaywrightTestWriter {
                             throw failure;
                         }
                     }
-                }
-                """.formatted(TestEnvironment.REPORT_DIR));
+
+                    /** %s when it is set, else {@code madeWith}: the address the test was made with. */
+                    static String siteUrl(String madeWith) {
+                        String given = System.getenv("%s");
+                        return given == null || given.isBlank() ? madeWith : given.strip();
+                    }
+                """.formatted(TestEnvironment.REPORT_DIR, TestEnvironment.SITE_URL, TestEnvironment.SITE_URL));
+        if (steps.stream().anyMatch(step -> step.lines().stream().anyMatch(line -> line.startsWith(TO_A_PAGE_OF_THE_SITE)))) {
+            source.append(onTheSite(test));
+        }
+        source.append("}\n");
         return source.toString();
+    }
+
+    /**
+     * The generated class's {@code onTheSite}: a page's path on the origin of the site's address. Where the test was
+     * made, the site may have answered on another origin than its address's — redirected to https, or to its www. —:
+     * while the address is there, the pages are on the origin it answered on, so that the test goes where it went.
+     */
+    private static String onTheSite(TestPlan test) {
+        StringBuilder method = new StringBuilder("""
+
+                    /** A page of the site: its path, on the origin of the site's address — the same page, wherever the site is. */
+                    static String onTheSite(String path) {
+                        java.net.URI site = java.net.URI.create(SITE_URL);
+                """);
+        URI madeAt = WebAddress.originOf(test.url());
+        if (madeAt.equals(test.origin())) {
+            method.append("        return site.getScheme() + \"://\" + site.getRawAuthority() + path;\n");
+        } else {
+            method.append("        String origin = site.getScheme() + \"://\" + site.getRawAuthority();\n");
+            method.append("        // where the test was made, the site answered on another origin, once redirected: its pages are there\n");
+            method.append("        return (origin.equals(").append(literal(madeAt.toString())).append(") ? ").append(literal(test.origin().toString()))
+                    .append(" : origin) + path;\n");
+        }
+        return method.append("    }\n").toString();
     }
 
     /** The name of a step's test method: {@code step01}, {@code step12} — the plan's step a result belongs to. */
@@ -217,7 +261,16 @@ public final class PlaywrightTestWriter {
     /** A step of the test class: its number, its caption, its statements. */
     private record TestStep(int number, String caption, List<String> lines) {}
 
-    /** One step as one statement. */
+    /**
+     * One step as one statement, a navigate on the site's {@code origin} written as its path on the site's origin
+     * wherever the site is ({@code onTheSite}); a navigate elsewhere, or with no origin given, as it is.
+     */
+    static String statement(BrowserStep step, URI origin) {
+        String path = step.action() == StepAction.NAVIGATE ? WebAddress.pathOn(step.value(), origin) : null;
+        return path == null ? statement(step) : TO_A_PAGE_OF_THE_SITE + valueExpression(path) + "));";
+    }
+
+    /** One step as one statement, a navigate to its address as it is. */
     static String statement(BrowserStep step) {
         return switch (step.action()) {
             case NAVIGATE -> "page.navigate(" + valueExpression(step.value()) + ");";

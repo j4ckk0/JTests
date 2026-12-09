@@ -41,14 +41,15 @@ unpack and run, with nothing to install: it carries its own Java runtime and the
 
 ### Which version?
 
-| Archive | Size | Language model |
+| Archive | Size | What it is |
 |---|---|---|
-| `jtests-1.2.0-<platform>` | about 150 MB | one you choose in it: Ollama or an OpenAI-compatible server on your computer or network, or Claude |
-| `jtests-1.2.0-<platform>-with-model` | about 1.9 GB | the same, plus an **integrated model**, Qwen3-1.7B, run by llama.cpp on your computer: it works at once, with nothing leaving the computer |
+| `jtests-<version>-<platform>` (`.tar.gz`, `.zip`) | about 150 MB | JTests. Its language model is one you choose in it: Ollama or an OpenAI-compatible server on your computer or network, or Claude — or an integrated one, imported from a model pack |
+| `jtests-<version>-model-qwen3-1.7b-<platform>` | about 1.8 GB | a **model pack**, downloaded apart if you want it: Qwen3-1.7B and llama.cpp, which runs it on your computer, with nothing leaving it. Import it in JTests: *Language model ▸ Import a model…* |
 
 The integrated model is small and runs on the processor. It needs about 2 GB of free memory, and up to a few minutes
 to load the first time. It reads at most 20,000 characters of a page, does not read screenshots, and guides simple
-flows. A larger model (`qwen2.5:7b` or more in Ollama, or Claude) guides better.
+flows. A larger model (`qwen2.5:7b` or more in Ollama, or Claude) guides better. JTests 1.2.0 had `-with-model`
+archives, the model inside: they keep working, and a model pack now brings the same model to any JTests.
 
 Platforms: **Linux** (x64), **Windows** (x64).
 
@@ -75,8 +76,8 @@ The archives are not signed: Windows may warn about `JTests.exe` (*More info ▸
 
 1. **Sites ▸ Add a site**: a name and its address.
 2. In the bar above every view, click **No login** and give the site's login *for this session*.
-3. **Language model**: in a with-model version, the integrated one is already chosen. Otherwise choose Ollama, a
-   server, or Claude.
+3. **Language model**: choose Ollama, a server, or Claude; or *Import a model…*, a model pack downloaded beside
+   JTests, then *Use it*. A JTests started with no model chosen yet uses the integrated one, once there is one.
 4. **Build**: once per site, **Analyse the site**, for the model to know its pages. Then choose a test, or create
    one (a name such as *AddTheBackpack*), and say in the chat what it should do, a step per line.
 5. Beside the list of actions, **Demo** plays the test in a window (**Pause**, then **Next**, for one step at a time);
@@ -93,22 +94,37 @@ practising test automation, and the small shop the project's tests drive, which 
 | View | What you do there |
 |---|---|
 | **Build** | 1. The site: its login for the session, *Open the site* in a new tab, its map (*Analyse the site*). 2. The test: chosen, or created. 3. The chat: what the test should do, a step per line, or a change of its steps; JTests says what it does, and *Stop* stops it. 4. The actions: select one to edit, move, change or delete it; *Demo* and *Test*. |
-| **Tests** | The site's tests, their checks, their last result. Choose some to *Run*, *Make a suite of them*, or *Delete*. A test's page edits its plan (reorder, explain, delete a step, drop an expected result) and shows its Java source, with Copy and Download. |
-| **Suites** | A suite: a name (a Java class), a title, tests picked and ordered. *Save*, *Run*, *Delete*; its JUnit class is shown. |
+| **Tests** | The site's tests, their checks, their last result. Choose some to *Run*, *Make a suite of them*, *Export* or *Delete*; *Import…* a JTests file. A test's page edits its plan (reorder, explain, delete a step, drop an expected result) and shows its Java source, with Copy and Download. |
+| **Suites** | A suite: a name (a Java class), a title, tests picked and ordered. *Save*, *Run*, *Export* (its tests with it), *Delete*; its JUnit class is shown. |
 | **Runs** | Each run, live: each step's result as it ends, a failure's message, trace and screenshot, the output, the bug report (Markdown); *Stop* while under way. |
 | **Sites** | Add a site, change or remove it, give or forget its login for the session, analyse it: its map, and your notes for the model (*See it*). |
-| **Language model** | The integrated model (with-model versions: nothing to set); Ollama (its address and a model); a server (its address, model and key); or Claude (`claude-opus-5-5`, your API key). |
+| **Language model** | An integrated model — *Import a model…* (a model pack, or a GGUF file of your own, by its path on this computer), then *Use it* or *Remove* —; Ollama (its address and a model); a server (its address, model and key); or Claude (`claude-opus-5-5`, your API key). |
 
 ![A failed run: each step's result, the failing step, and the page when it failed](doc/images/run.png)
 
 ## Choosing a language model
 
+Where to download one, and which suits your computer: [doc/MODELS.md](doc/MODELS.md), also under *Help ▸ Language
+models to download…*.
+
 | Model | What it needs | Where what it reads goes |
 |---|---|---|
-| **The integrated one** (with-model versions) | nothing | stays on your computer |
+| **An integrated one** (a model pack, imported) | the pack, or a GGUF model and a pack's llama.cpp | stays on your computer |
 | **Ollama** | Ollama running, and a model pulled (`ollama pull qwen3:1.7b`); on a computer without a graphics card, qwen3:1.7b answers within JTests' 3-minute limit, qwen3:4b may not | your computer |
 | **An OpenAI-compatible server** (vLLM, llama.cpp, LM Studio…) | its address, a model, a key if it asks one | that server: your network, or the internet if its address is there |
 | **Claude** | an API key (typed, or `ANTHROPIC_API_KEY`) | Anthropic |
+
+**Importing a model**: *Language model ▸ Import a model…* takes a file of this computer by its path, typed or found
+with *Browse…* — JTests reads it from the disk, never through the page:
+
+- a **model pack** (`.tar.gz` on Linux, `.zip` on Windows): checked before anything is kept — made for this platform,
+  each file against the SHA-256 its manifest gives —, then unpacked into `~/.jtests/llm/` with its licences;
+- a **GGUF model** (`.gguf`) of your own, Qwen3-4B for instance: checked to be one, copied into
+  `~/.jtests/llm/models/`, and run on the llama.cpp a pack brought — import a pack first. Use only a model whose
+  licence allows your use: JTests does not check it.
+
+The import shows how far it is, and *Cancel* stops it, nothing kept. The models imported are listed under *The
+integrated model*, to *Use* or *Remove*. [doc/MODELS.md](doc/MODELS.md) says more.
 
 ## Your data
 
@@ -122,7 +138,9 @@ practising test automation, and the small shop the project's tests drive, which 
   goes. A Claude API key stays in memory only (or is read from `ANTHROPIC_API_KEY`).
 - **What JTests keeps**: the sites, their maps (`site.md`) and tests in its workspace (below; never a login); your choice of model —
   provider, address, model, never the key — in your Java user preferences (`org/jtools/jtests/model`); its log in
-  `~/.jtests/logs/`; the port and its other settings in `jtests.ini` beside the program and in the *Settings* menu.
+  `~/.jtests/logs/`; the port and its other settings in `jtests.ini` beside the program and in the *Settings* menu;
+  the ready-to-run suites you export in `~/.jtests/exports/` (`exports/` beside the `--workspace` given), never a
+  login; the models you import, with their licences, in `~/.jtests/llm/` (`llm/` beside the `--workspace` given).
 - **Nothing is installed** in the site you test, nor in the browser: JTests reads the DOM and does the steps through
   the browser's own debugging connection (Playwright). The only things it adds to a page are a step's highlight and,
   in a demo, a drawn pointer: overlays the clicks go through, the highlight removed before the page is read.
@@ -153,10 +171,55 @@ A saved test is a plain JUnit 5 class for Playwright for Java: it runs in your o
 
 | Variable | What |
 |---|---|
+| `JTESTS_SITE_URL=https://test.example.com/` | the site's address: the test opens it, and goes to each of the site's pages at its path there (by default, the address it was made with) |
 | `JTESTS_USERNAME`, `JTESTS_PASSWORD` | the site's login, for a test that logs in |
 | `JTESTS_HEADLESS=false` | shows the browser (it runs without a window by default) |
 | `JTESTS_SLOW_MO=500` | milliseconds between actions, to watch it |
 | `JTESTS_BROWSER_CHANNEL=chrome` (or `msedge`) | this computer's Chrome or Edge, rather than Playwright's Chromium |
+
+**In another environment** — the same site at another address, staging then test then production —, the tests go
+where the site is. In JTests, that is the address *Sites* gives: change it, and Build, Demo and the runs follow it; a
+test JTests wrote is written again for it before its next run (one you edited by hand is left as it is: it is yours).
+To move a workspace, copy its folder (or point `--workspace` at it), set the site's address in *Sites*, and give the
+site's login for the session; the site's map serves again once the site is analysed at its new address. Outside
+JTests, set `JTESTS_SITE_URL`.
+
+### Export and import
+
+In **Tests**, choose tests and **Export** them; in **Suites**, **Export** the suite shown, its tests with it:
+
+| Format | What it holds | For |
+|---|---|---|
+| **JTests file** (`<site>-tests.jtests.json`) | readable JSON: the site's name and address (never its login); each test JTests wrote as its plan, each test written or edited by hand as its Java; the suites | another JTests: another computer, another site, another environment |
+| **Maven project** (`<site>-tests-maven.zip`) | `pom.xml`, the tests' and suites' Java in `src/test/java`, a README | IntelliJ IDEA, Eclipse, `mvn test`, a build server |
+| **Gradle project** (`<site>-tests-gradle.zip`) | `build.gradle.kts`, the same sources and README; no Gradle wrapper (IntelliJ IDEA and Eclipse bring their own Gradle) | the same, with Gradle |
+| **Ready-to-run suite (this computer's platform)** (`<site>-<suite>-linux.tar.gz`, `-windows.zip`) | the tests and suites compiled, with what runs them: a Java runtime, Node.js, JTests' runner (with Playwright for Java and JUnit), their licences, `run-tests.sh` or `run-tests.bat`, a README | a computer, or a CI job, with nothing installed but Chrome or Edge |
+
+A project names JUnit and Playwright for Java at the versions JTests compiles the tests with, and holds neither a
+library (Maven or Gradle downloads them, and Playwright its browsers) nor a login: its README lists the environment
+the tests read. Its tests JTests wrote are written first for the site's address as *Sites* gives it, as before a run.
+
+**A ready-to-run suite** needs no Java, Maven nor IDE: unpack it and run `./run-tests.sh` (Linux) or `run-tests.bat`
+(Windows). It prints each step's result as it ends (`✓ 3. Open the orders`, `✗ 5. Save the order — why`), the
+totals, writes `reports/report.md` beside the screenshots of the failed steps, and exits 0 when every test passed, 1
+otherwise — what a CI job needs. `JTESTS_SITE_URL` points it at another environment, `JTESTS_USERNAME` and
+`JTESTS_PASSWORD` give the login (it holds none), `JTESTS_HEADLESS=false` shows the browser; it drives the Chrome
+installed, else Edge, or the one `JTESTS_BROWSER_CHANNEL` names. It carries this JTests' own runtime and Node.js, so
+it is made for the platform JTests runs on — Linux x64 or Windows x64 —, and weighs about as much as a distribution,
+150 MB (200 MB from a source build, whose runtime is the whole JDK). Writing it takes up to a minute: JTests
+writes it into `~/.jtests/exports/`, beside the workspace, says where, and the browser downloads it. From a source
+build, the licences it carries are those the build collects (`app/target/dist/licences`); JTests refuses to make one
+when a part or its licence is missing.
+
+**Import…**, in **Tests**, brings a JTests file into the site chosen in the bar. A preview first: each test, new or
+already on the site; each suite; the tests that are Java written by hand. Then your choices: replace what the site has
+under the same names, or keep it; and Java written by hand is imported only if you tick that you trust where the file
+comes from — it runs on this computer when its test runs. A test's plan is checked as a model's answer is, moved onto
+the site's address, and JTests writes its Java; a suite is written from its list, and left out when it holds a test
+neither in the file nor on the site. A file JTests cannot read is refused whole, nothing imported.
+
+**To move tests to another environment**: export a JTests file, add the site at its other address in *Sites* (in
+this JTests or another), and import the file into it: the tests go to the new address.
 
 ## Command-line options
 
@@ -200,7 +263,7 @@ A saved test is a plain JUnit 5 class for Playwright for Java: it runs in your o
    context, the login as the guide did it (then checked gone), the steps, and the checks as Playwright assertions. It
    is compiled when saved, and refused if it does not compile.
 4. **A run** compiles the tests (or the suite) with JTests' own javac and runs them in a JVM of their own on the JUnit
-   Platform, the site's login in its environment; each result comes back as it ends. One run at a time; a run stopped
+   Platform, the site's address and login in its environment; each result comes back as it ends. One run at a time; a run stopped
    is killed with its browser.
 
 ## Building from source
@@ -213,13 +276,13 @@ Windows 10 and later.
 scripts/linux/setup.sh                 # external/: JDK 25, Maven, Node.js, each platform's jmods, Playwright's driver
                                        # and Chromium (for the project's own tests), each platform's Node.js for the
                                        # distributions (setup.local.sh) — once
-scripts/linux/setup.sh --model         # also llama.cpp and Qwen3-1.7B (1.7 GB), for the with-model distributions
+scripts/linux/setup.sh --model         # also llama.cpp and Qwen3-1.7B (1.7 GB), for the model packs
 scripts/linux/build.sh                 # mvn clean package: app/target/jtests.jar, every test (Java and the page's)
 scripts/linux/ci.sh                    # the same, quiet, the page's dependencies exactly as package-lock.json has them
 scripts/linux/run.sh                   # build if needed, start, open the browser (--no-browser, --keep-alive…)
 scripts/linux/stop.sh                  # stop the servers still running
 scripts/linux/package.sh               # releases/jtests-<version>-linux.tar.gz, -windows.zip
-scripts/linux/package.sh --with-model  # and the two -with-model archives
+scripts/linux/package.sh --with-model  # and the two model packs, -model-qwen3-1.7b-linux.tar.gz, -windows.zip
 ```
 
 On Windows the same scripts end in `.bat`; the distributions are built on Linux (their unpacking uses GNU `tar`).
@@ -239,19 +302,25 @@ start` serves the page on `http://localhost:4200/`, sending `/api` to the server
 
 The program finds Playwright's Node.js and browsers in `external/` above its working folder or its jar (or where the
 system properties `jtests.node` and `jtests.browsers` say); in a distribution, `node/` beside `jtests.jar`, and the
-installed Chrome or Edge. The integrated model is looked for in `llm/` beside the jar (or the `jtests.llm` property).
+installed Chrome or Edge. The integrated models are looked for in JTests' data folder, `llm/` beside the workspace
+(`~/.jtests/llm`: what an import writes), and in `llm/` beside the jar (or the `jtests.llm` property), where a 1.2.0
+with-model distribution carries its own.
 
 **Packaging**: each distribution is JToolsFramework's — the jar, its launchers, a Java runtime jlink trims to the
-modules JTests uses — remade with the Node.js of its platform and the licences of what it carries in `licences/`;
-the with-model ones add `llm/`. What each holds is declared in `app/src/assembly/` (`base-*`: the program, its
-runtime, Node.js, the licences; `llm-*`: the integrated model). The version is said once, as `<revision>` in
+modules JTests uses — remade with the Node.js of its platform and the licences of what it carries in `licences/`.
+A model pack is `llm/` alone: llama.cpp's server for the platform with the libraries it loads, the model, their
+licences, and its manifest (`jtests-model-pack.json`: the platform, the model, llama.cpp's build, every file's
+SHA-256), which `ModelPackBuild` writes and the import reads. What each holds is declared in `app/src/assembly/`
+(`base-*`: the program, its runtime, Node.js, the licences; `model-pack-*`: a model pack); `-Djtests.releases=DIR`
+writes the archives elsewhere than `releases/`. The version is said once, as `<revision>` in
 `pom.xml`, with its four-part form `jtools.app.windowsVersion` for the `.exe`.
 
 ## Project layout
 
 ```
 core/      JTests: Build (build/), the site maps (sitemap/), the workbench (workbench/), a test's plan
-           (plan/), the steps (step/), the prompts (prompt/), the test and suite writers (script/), the ports (port/)
+           (plan/), the steps (step/), the prompts (prompt/), the test and suite writers (script/), the integrated
+           models and their import (integrated/), the ports (port/)
 browser/   PlaywrightBrowser: the guided browser, the login form, the highlight, the demo's pointer, the page's
            elements and outline read, the DOM read, Chrome or Edge found
 model/     ModelCatalogue: the integrated model (EmbeddedModel), Ollama or an OpenAI-compatible server, Claude
@@ -259,25 +328,30 @@ runner/    JUnitTestExecutor: the tests compiled and run in a JVM of their own (
 api/       JTestsApi, BuildApi, WorkbenchApi: the HTTP API over core
 frontend/  the Angular page: build/, tests/, suites/, runs/, sites/, model/ (src/app/api.service.ts: the API's mirror)
 app/       Launcher: the program; src/assembly: the distributions
-doc/       ARCHITECTURE.md (the modules, the API, where a feature goes), COMPONENTS.md (what a distribution carries),
-           PRACTICE-SITES.md (sites to try JTests on)
+doc/       ARCHITECTURE.md (the modules, the API, where a feature goes), COMPONENTS.md (what a distribution and a
+           model pack carry), MODELS.md (the models to download, and their import), PRACTICE-SITES.md (sites to try
+           JTests on)
 ```
 
 ## Third-party software and trademarks
 
 [NOTICE](NOTICE) lists every third-party component JTests carries, with its source and licence. Each distribution
-holds their licence texts in `licences/`, `jre/legal/`, `node/LICENSE` and, with the model, `llm/`.
+holds their licence texts in `licences/`, `jre/legal/` and `node/LICENSE`; a model pack, its own beside what it holds.
 
 - **In `jtests.jar`**: JToolsFramework, Playwright for Java, Anthropic's Java SDK and their dependencies, under the
   Apache License 2.0 or MIT; the page's Angular (MIT), RxJS (Apache License 2.0) and tslib (0BSD); JUnit 5, to compile and run the saved tests, under the Eclipse Public License 2.0 (carried unmodified, its
   source at https://github.com/junit-team/junit5).
-- **Beside it**: a Java runtime (Eclipse Temurin, GPL v2 with the "Classpath" exception) and Node.js (MIT); in the
-  with-model versions, llama.cpp (MIT) and Qwen3-1.7B (Apache License 2.0).
+- **Beside it**: a Java runtime (Eclipse Temurin, GPL v2 with the "Classpath" exception) and Node.js (MIT).
+- **In a model pack**, downloaded apart: llama.cpp (MIT; on Windows with LLVM's OpenMP runtime, Apache License 2.0
+  with LLVM Exceptions) and Qwen3-1.7B (Apache License 2.0). A GGUF model you import of your own comes under its own
+  terms, which JTests does not check.
+- **In a ready-to-run suite** you export: the same `jtests.jar`, Java runtime and Node.js, with the same `NOTICE`,
+  `licences/`, `jre/legal/` and `node/LICENSE` ([doc/COMPONENTS.md](doc/COMPONENTS.md)); no browser, no model.
 
 This is not legal advice: for a commercial distribution, have a lawyer read the terms.
 
-Playwright, Claude, Google Chrome, Microsoft Edge, Ollama, Qwen, Node.js and the other product names here are
-trademarks of their respective owners. JTests is not affiliated with, nor endorsed by, any of them.
+Playwright, Claude, Google Chrome, Microsoft Edge, Ollama, Qwen, Node.js, IntelliJ IDEA, Eclipse, Maven, Gradle and
+the other product names here are trademarks of their respective owners. JTests is not affiliated with, nor endorsed by, any of them.
 
 ## Licence
 

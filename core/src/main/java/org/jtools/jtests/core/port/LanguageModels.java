@@ -20,17 +20,28 @@ package org.jtools.jtests.core.port;
  * #L%
  */
 
+import java.nio.file.Path;
 import java.util.List;
+
+import org.jtools.jtests.core.integrated.IntegratedModel;
 
 /** Makes the language model the user's settings name: the model module's, given to {@code JTests} by the program. */
 @FunctionalInterface
 public interface LanguageModels {
 
-    /** The model of complete settings ({@link ModelSettings#isComplete()}). */
+    /** The model of complete settings ({@link ModelSettings#isComplete()}) of a provider other than the integrated one. */
     LanguageModel of(ModelSettings settings);
 
-    /** Whether this program can give a model of that provider: the integrated one only in a "with model" distribution. */
-    default boolean offers(ModelSettings.Provider provider) { return provider != ModelSettings.Provider.EMBEDDED; }
+    /**
+     * The integrated model: llama.cpp's server, at that path, running that GGUF model on this computer. One at a time:
+     * asking for another stops the one running. A program that runs none refuses.
+     */
+    default LanguageModel integrated(Path server, IntegratedModel model) {
+        throw new IllegalStateException("this program runs no integrated model");
+    }
+
+    /** Stops the integrated model's server, when it runs: before its files are replaced or removed, or another provider chosen. */
+    default void stopIntegrated() {}
 
     /**
      * The models the provider of these settings serves, by the names to choose from, sorted: asked of the server, or of

@@ -1,17 +1,16 @@
 # What a distribution carries, and why
 
-A JTests distribution — `jtests-<version>-<platform>` and its `-with-model` twin — is a folder you unpack and run:
-nothing to install. Besides JTests itself, it carries the programs JTests needs to run, each with its licence. This
-page says what each one is, what JTests uses it for, where it sits in the folder, its licence and where its source is.
-[NOTICE](../NOTICE) lists them too, with the Java libraries inside `jtests.jar`.
+A JTests distribution — `jtests-<version>-<platform>` — is a folder you unpack and run: nothing to install. Besides
+JTests itself, it carries the programs JTests needs to run, each with its licence. This page says what each one is,
+what JTests uses it for, where it sits in the folder, its licence and where its source is; then what a **model pack**
+carries — the integrated model, downloaded apart and imported in JTests. [NOTICE](../NOTICE) lists them too, with the
+Java libraries inside `jtests.jar`.
 
 | Folder | What | Why JTests needs it | Licence (its text) |
 |---|---|---|---|
 | `jtests.jar` | JTests and the Java libraries it uses | the program | Apache License 2.0 (`LICENSE`), the libraries' in `NOTICE` |
 | `jre/` | a Java 25 runtime (Eclipse Temurin), trimmed to the modules JTests uses | runs `jtests.jar` | GPL v2 with the "Classpath" exception (`jre/legal/`) |
 | `node/` | the Node.js executable, 24.21.0 | runs Playwright's driver | MIT, with what Node.js embeds (`node/LICENSE`) |
-| `llm/` (with-model only) | llama.cpp's server, b10896 | runs the integrated model on the computer | MIT (`llm/LICENSE`) |
-| `llm/model.gguf` (with-model only) | Qwen3-1.7B, 8-bit weights | the integrated language model | Apache License 2.0 (`llm/model-LICENSE`) |
 
 ## The Java runtime — `jre/`
 
@@ -46,33 +45,51 @@ the chat's, not the tests' when they run. Nothing else in JTests uses it.
   Node.js for every platform, 230 MB in each distribution. JTests leaves it out and carries the one Node.js its
   platform needs.
 
-## The integrated model — `llm/`, with-model distributions only
+## What a model pack carries — the integrated model
 
 **What it is for.** In Build, a language model reads the page and finds each step of a test; it also says what a
-site's pages are for, when the site is analysed. A with-model distribution carries one, so that JTests works with nothing else
-installed and nothing leaving the computer. When no other model has been chosen, JTests uses it (*Language model ▸
-The integrated model*). It is a small model, run on the processor: it guides simple flows, answers in seconds to a
-minute, and does not read screenshots — a larger model (Ollama, a server, Claude) guides better.
+site's pages are for, when the site is analysed. A model pack brings one that JTests runs itself, so that it works
+with nothing else installed and nothing leaving the computer: llama.cpp, which runs a model on the processor, and
+Qwen3-1.7B. It is a small model: it guides simple flows, answers in seconds to a minute, and does not read
+screenshots — a larger model (Ollama, a server, Claude) guides better. The distributions carry none, so that they stay
+light: the packs are downloaded apart, `jtests-<version>-model-qwen3-1.7b-linux.tar.gz` and `-windows.zip`, and
+imported in JTests (*Language model ▸ Import a model…*), which unpacks them into its data folder, `~/.jtests/llm/`
+([MODELS.md](MODELS.md)).
 
-### llama.cpp's server — `llm/llama-server`
+A pack is the folder `llm/`, each file of it named, with its SHA-256, in its manifest:
+
+| Path in `llm/` | What | Licence (its text) |
+|---|---|---|
+| `jtests-model-pack.json` | the manifest: what the pack is, its platform, the model, llama.cpp's build, the sources, every file's SHA-256 and the libraries' links | — |
+| `llama-server` (`llama-server.exe`), `libllama-server-impl.so`, `libllama*.so*`, `libmtmd.so*`, `libggml*.so*` (Windows: the `.dll` of the same names) | llama.cpp's server, b10896, and the libraries it loads — ggml's CPU back ends among them, of which it picks the one this processor runs best | MIT (`LICENSE`) |
+| `libomp.dll` (Windows only) | LLVM's OpenMP runtime, which llama.cpp's Windows build loads | Apache License 2.0 with LLVM Exceptions (`LICENSE-LLVM-OpenMP`) |
+| `models/Qwen3-1.7B-Q8_0.gguf` | Qwen3-1.7B, 8-bit weights | Apache License 2.0 (`models/Qwen3-1.7B-Q8_0-LICENSE`) |
+
+### llama.cpp's server — `llama-server`
 
 The program that runs the model. At the chat's first question JTests starts it on a free port of this computer only
-(`127.0.0.1`), its reasoning ("thinking") off, and asks it as an OpenAI-compatible server; it stops it with itself.
+(`127.0.0.1`), its reasoning ("thinking") off, and asks it as an OpenAI-compatible server; it stops it with itself, or
+when another model is chosen.
 
-- **What is carried**: llama.cpp's build b10896 for the platform, as its project publishes it — `llama-server`, the
-  libraries it loads (`libggml*`, `libllama*`), and the other tools of the build, which JTests does not use.
-- **Licence**: the MIT License (`llm/LICENSE`, "Copyright (c) 2023-2026 The ggml authors").
+- **What is carried**: of llama.cpp's build b10896 for the platform, as its project publishes it, the server and the
+  libraries it loads — not the other tools of the build, which JTests does not use. On Linux, the libraries keep
+  their symbolic links (`libllama.so.0` → `libllama.so.0.4.0`), which the import makes again.
+- **Licence**: the MIT License (`LICENSE`, "Copyright (c) 2023-2026 The ggml authors").
 - **Source**: https://github.com/ggml-org/llama.cpp, the release and tag `b10896`.
 
-### Qwen3-1.7B — `llm/model.gguf`
+### Qwen3-1.7B — `models/Qwen3-1.7B-Q8_0.gguf`
 
-The model's weights: Qwen3-1.7B, published by the Qwen team, 8-bit, in llama.cpp's GGUF format, as Qwen
-publishes it.
+The model's weights: Qwen3-1.7B, published by the Qwen team, 8-bit, in llama.cpp's GGUF format, as Qwen publishes it.
 
 - **File**: `Qwen3-1.7B-Q8_0.gguf`, carried unmodified, SHA-256
-  `061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a` — `sha256sum llm/model.gguf` checks it.
-- **Licence**: the Apache License 2.0 (`llm/model-LICENSE`, the licence file of the model's repository).
+  `061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a` — the build checks it, the manifest gives it,
+  the import checks it again.
+- **Licence**: the Apache License 2.0 (`models/Qwen3-1.7B-Q8_0-LICENSE`, the licence file of the model's repository).
 - **Source**: https://huggingface.co/Qwen/Qwen3-1.7B-GGUF.
+
+A GGUF model the user imports of their own goes into `models/` too, with no licence beside it: JTests does not vet it,
+and says to use only a model whose licence allows the use. A 1.2.0 with-model distribution carried the same llama.cpp
+and model in `llm/` beside its jar (`llm/model.gguf`, `llm/model-LICENSE`): JTests still runs it there.
 
 ## What a distribution does not carry: a browser
 
@@ -82,9 +99,35 @@ distributed without a licence from Google. A distribution therefore drives the *
 installed on the computer** — Chrome if both are, or the one `--browser chrome|msedge` names. JTests installs nothing
 in it: no extension, no profile of yours (Playwright starts it with a profile of its own).
 
+## What a ready-to-run suite carries
+
+A **ready-to-run suite** (*Export ▸ Ready-to-run suite*) is a site's tests and suites, compiled, with what runs them
+on a computer where nothing is installed but Chrome or Edge: `run-tests.sh` (or `run-tests.bat`) starts JTests'
+`ConsoleRunner` on the runtime it carries, which runs the tests on the JUnit Platform and drives the browser through
+Playwright. It redistributes the same components as a distribution, taken from the JTests that exports it — so it
+exists for that JTests' platform only, Linux x64 (`.tar.gz`, its executables 0755) or Windows x64 (`.zip`):
+
+| Path | What | From a distribution | From a source build |
+|---|---|---|---|
+| `jtests.jar` | JTests (its runner, `ConsoleRunner`), Playwright for Java, JUnit, the libraries `NOTICE` lists | `jtests.jar` | `app/target/jtests.jar` |
+| `jre/` | the Java runtime, with its `legal/` (followed where the JDK links its licence files) | `jre/` | the JDK it runs on, `external/jdk`, without `lib/src.zip` — larger |
+| `node/node`, `node/LICENSE` | Node.js, for Playwright's driver, and its licence | `node/` | `external/node/bin/node`, `external/node/LICENSE` |
+| `licences/` | the licence texts of the libraries in `jtests.jar`, `Apache-2.0.txt`, `README.md` | `licences/` | `app/target/dist/licences` (the build collects them), `app/src/licences`, `LICENSE` |
+| `LICENSE`, `NOTICE` | JTests' licence and notice | beside the jar | the project's |
+| `tests/` | the user's tests and suites: `classes/`, `java/`, `run.properties` | — | — |
+| `README.md`, `run-tests.sh` / `.bat` | how to run it; the launcher | written by JTests | written by JTests |
+
+Each component keeps the licence it has in a distribution, its text beside it, unmodified; `NOTICE` needs no new
+entry, for nothing else is carried. **No browser**: as a distribution, it drives the Chrome or Edge installed (or the
+one `JTESTS_BROWSER_CHANNEL` names; with `PLAYWRIGHT_BROWSERS_PATH` set, a Chromium of the user's own). JTests refuses
+to write one when a component or its licence text is missing (`RunnableSuite.check`, `ProgramFiles`) rather than
+ship it without, and from a JTests run from its classes, which has no jar to carry.
+
 ## Building a distribution
 
 `scripts/linux/setup.sh` downloads each platform's Node.js into `external/dist/`, and with `--model` llama.cpp for
 each platform, the model (checked against its SHA-256) and the two licences — the URLs and versions are those
-`externals.conf` names. `scripts/linux/package.sh` (and `--with-model`) then makes the archives in `releases/`
-(`app/pom.xml`, profiles `dist` and `dist-model`; `app/src/assembly/`).
+`externals.conf` names. `scripts/linux/package.sh` then makes the archives in `releases/`, and with `--with-model` the
+two model packs (`app/pom.xml`, profiles `dist` and `dist-model`; `app/src/assembly/`: `base-*`, `linux.xml`,
+`windows.xml`, `model-pack-*.xml`). A pack's manifest is written by `ModelPackBuild`, the class whose reader the import
+uses, from the files the profile gathered; it refuses weights whose SHA-256 is not `MODEL_SHA256`.

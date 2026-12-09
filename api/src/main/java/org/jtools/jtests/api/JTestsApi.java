@@ -29,12 +29,16 @@ import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.ModelChoice;
+import org.jtools.jtests.core.integrated.ImportableFiles;
+import org.jtools.jtests.core.integrated.IntegratedModels;
+import org.jtools.jtests.core.integrated.ModelImport;
 import org.jtools.jtests.core.port.ModelSettings;
 
 /**
  * JTests's HTTP API: each endpoint reads the request, asks {@link JTests}, and turns its answer into JSON. A
  * translation and nothing more: a rule found here belongs in core. Build's endpoints are {@link BuildApi}'s, the
- * sites', tests', suites' and runs' {@link WorkbenchApi}'s, the language model's here; the page's TypeScript mirror
+ * sites', tests', suites' and runs' {@link WorkbenchApi}'s, the language model's here — with the integrated models
+ * imported, which the page names by their file's path on this computer, never sends —; the page's TypeScript mirror
  * of them all is frontend/src/app/api.service.ts. A refusal is {"error"} with 409 (not now) or 400 (malformed); a
  * Build call refused for want of the site's login says so too, {"error", "needsLogin": true}. The credentials
  * come in, and never go out; nor does the API key.
@@ -43,6 +47,11 @@ public final class JTestsApi {
 
     public static final String MODEL = WebServer.API + "/model";
     public static final String MODELS_AVAILABLE = WebServer.API + "/model/available";
+    public static final String INTEGRATED = WebServer.API + "/model/integrated";
+    public static final String INTEGRATED_IMPORT = INTEGRATED + "/import";
+    public static final String INTEGRATED_IMPORT_CANCEL = INTEGRATED + "/import/cancel";
+    public static final String INTEGRATED_REMOVE = INTEGRATED + "/remove";
+    public static final String INTEGRATED_FILES = INTEGRATED + "/files";
 
     private JTestsApi() {}
 
@@ -55,6 +64,7 @@ public final class JTestsApi {
         BuildApi.endpoints(server, application);
         WorkbenchApi.endpoints(server, application);
         ModelChoice modelChoice = application.modelChoice();
+        IntegratedModels integrated = modelChoice.integrated();
         return server
                 .get(MODEL, ex -> model(modelChoice))
                 .post(MODEL, ex -> {
@@ -62,6 +72,14 @@ public final class JTestsApi {
                     return model(modelChoice);
                 })
                 .post(MODELS_AVAILABLE, ex -> Map.of("models", modelChoice.availableModels(modelSettings(ex.jsonObject()))))
+                .get(INTEGRATED, ex -> integrated(modelChoice))
+                .post(INTEGRATED_IMPORT, ex -> importState(integrated.startImport(text(ex.jsonObject(), "path"))))
+                .post(INTEGRATED_IMPORT_CANCEL, ex -> importState(integrated.cancelImport()))
+                .post(INTEGRATED_REMOVE, ex -> {
+                    modelChoice.removeIntegrated(text(ex.jsonObject(), "name"));
+                    return integrated(modelChoice);
+                })
+                .get(INTEGRATED_FILES, ex -> files(integrated.browse(ex.query("folder", ""))))
                 .refuse(JTestsException.class, 409);
     }
 
@@ -73,11 +91,66 @@ public final class JTestsApi {
         out.put("model", model.model());
         out.put("remote", model.provider().isRemote());
         out.put("apiKeySet", modelChoice.apiKeySet());
-        out.put("ready", model.isComplete());
+        out.put("ready", modelChoice.ready());
         out.put("embedded", modelChoice.offers(ModelSettings.Provider.EMBEDDED));
         // what the page offers when the user picks a provider
         out.put("ollamaUrl", ModelSettings.OLLAMA_URL);
         out.put("claudeModel", ModelSettings.CLAUDE_MODEL);
+        return out;
+    }
+
+    /**
+     * The integrated models: where they are imported, llama.cpp's build there, each model — {@code carried} by a
+     * with-model distribution, else imported; its {@code licence}'s path, empty for a file of the user's own —, the one
+     * chosen, and the import under way or the last one.
+     */
+    static Map<String, Object> integrated(ModelChoice modelChoice) {
+        IntegratedModels integrated = modelChoice.integrated();
+        Map<String, Object> out = Json.obj();
+        out.put("folder", integrated.folder().toString());
+        out.put("server", integrated.server().isPresent());
+        out.put("llamaCpp", integrated.installedPack().map(pack -> pack.llamaCpp().build()).orElse(""));
+        out.put("runnable", integrated.runnable());
+        out.put("chosen", modelChoice.chosenIntegrated());
+        out.put("models", integrated.models().stream().map(model -> {
+            Map<String, Object> one = Json.obj();
+            one.put("name", model.name());
+            one.put("size", model.size());
+            one.put("licence", model.licence() == null ? "" : model.licence().toString());
+            one.put("carried", model.carried());
+            return one;
+        }).toList());
+        out.put("importing", importState(integrated.importState()));
+        return out;
+    }
+
+    static Map<String, Object> importState(ModelImport.State state) {
+        Map<String, Object> out = Json.obj();
+        out.put("status", state.status().jsonName());
+        out.put("file", state.file());
+        out.put("kind", state.kind() == null ? "" : state.kind().jsonName());
+        out.put("step", state.step());
+        out.put("done", state.done());
+        out.put("total", state.total());
+        out.put("message", state.message());
+        out.put("model", state.model());
+        return out;
+    }
+
+    static Map<String, Object> files(ImportableFiles.Listing listing) {
+        Map<String, Object> out = Json.obj();
+        out.put("folder", listing.folder());
+        out.put("parent", listing.parent());
+        out.put("roots", listing.roots());
+        out.put("folders", listing.folders().stream().map(folder -> Map.of("name", folder.name(), "path", folder.path())).toList());
+        out.put("files", listing.files().stream().map(file -> {
+            Map<String, Object> one = Json.obj();
+            one.put("name", file.name());
+            one.put("path", file.path());
+            one.put("size", file.size());
+            one.put("kind", file.kind().jsonName());
+            return one;
+        }).toList());
         return out;
     }
 

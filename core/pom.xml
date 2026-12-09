@@ -17,4 +17,24 @@
       <artifactId>jtools-support</artifactId>
     </dependency>
   </dependencies>
+
+  <build>
+    <resources>
+      <!-- versions.properties is written with the build's versions (Versions); any other resource is copied as it is -->
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>true</filtering>
+        <includes>
+          <include>org/jtools/jtests/core/versions.properties</include>
+        </includes>
+      </resource>
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>false</filtering>
+        <excludes>
+          <exclude>org/jtools/jtests/core/versions.properties</exclude>
+        </excludes>
+      </resource>
+    </resources>
+  </build>
 </project>

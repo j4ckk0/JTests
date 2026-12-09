@@ -23,14 +23,15 @@ package org.jtools.jtests.core.workbench;
 import java.util.Map;
 import java.util.function.Supplier;
 
+import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.OwnAddress;
 import org.jtools.jtests.core.port.TestExecutor;
 
 /**
  * The user's work on their sites, in one {@link Workspace}: the {@link Sites} and their logins, the {@link TestLibrary}
- * of tests and suites, and the {@link RunScheduler} that runs them. They share one lock, so that a site, a test or a
- * suite is never changed under a check another makes, and one {@link OwnAddress}, so that no site is saved nor run
- * that is JTests itself. How tests compile and run is the {@link TestExecutor}'s.
+ * of tests and suites, the {@link RunScheduler} that runs them, and the {@link TestTransfer} that exports and imports
+ * them. They share one lock, so that a site, a test or a suite is never changed under a check another makes, and one
+ * {@link OwnAddress}, so that no site is saved nor run that is JTests itself. How tests compile and run is the {@link TestExecutor}'s.
  */
 public final class Workbench {
 
@@ -39,14 +40,28 @@ public final class Workbench {
     private final Sites sites;
     private final TestLibrary library;
     private final RunScheduler runs;
+    private final TestTransfer transfer;
 
-    /** {@code browserEnvironment}: what the tests' JVM needs to run Playwright — its Node.js, its browsers, or the installed browser's channel. */
-    public Workbench(Workspace workspace, TestExecutor executor, Supplier<Map<String, String>> browserEnvironment) {
+    /**
+     * {@code browserEnvironment}: what the tests' JVM needs to run Playwright — its Node.js, its browsers, or the
+     * installed browser's channel. {@code runnableParts}: what a ready-to-run suite carries from this JTests — its
+     * runtime, Node.js, jar and their licences —, found when one is made; refused with why when they are not there.
+     */
+    public Workbench(Workspace workspace, TestExecutor executor, Supplier<Map<String, String>> browserEnvironment,
+                     Supplier<RunnableParts> runnableParts) {
         Object lock = new Object();
         this.workspace = workspace;
         this.sites = new Sites(workspace, ownAddress, lock);
         this.library = new TestLibrary(workspace, executor, sites, lock);
         this.runs = new RunScheduler(workspace, executor, sites, library, browserEnvironment, ownAddress, lock);
+        this.transfer = new TestTransfer(workspace, sites, library, executor, runnableParts, lock);
+    }
+
+    /** A workbench that makes no ready-to-run suite: one used from its classes, with no jar nor runtime to carry. */
+    public Workbench(Workspace workspace, TestExecutor executor, Supplier<Map<String, String>> browserEnvironment) {
+        this(workspace, executor, browserEnvironment, () -> {
+            throw new JTestsException("This JTests makes no ready-to-run suite: it runs without the jar, the runtime and the licences one carries.");
+        });
     }
 
     public Workspace workspace() { return workspace; }
@@ -59,6 +74,9 @@ public final class Workbench {
     public TestLibrary library() { return library; }
 
     public RunScheduler runs() { return runs; }
+
+    /** The tests and suites exported — a JTests file, a Maven or Gradle project, a ready-to-run suite — and a JTests file imported. */
+    public TestTransfer transfer() { return transfer; }
 
     /** The program's end: a run under way is stopped. */
     public void close() { runs.close(); }

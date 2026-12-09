@@ -22,6 +22,25 @@ describe('App', () => {
     expect(page.querySelector('footer')?.textContent).toContain('1.2.3');
   });
 
+  it('opens the pages of the models to download and of JTests’ releases from Help', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    TestBed.inject(HttpTestingController).expectOne('api/about').flush({ name: 'JTests', version: '1.2.3' });
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    const button = (text: string) => [...page.querySelectorAll('button')].find((b) => b.textContent?.trim().startsWith(text)) as HTMLButtonElement;
+    button('Help').click();
+    fixture.detectChanges();
+    const opened = vi.spyOn(window, 'open').mockReturnValue(null);
+    button('Language models to download').click();
+    expect(opened).toHaveBeenCalledWith('https://github.com/j4ckk0/JTests/blob/main/doc/MODELS.md', '_blank', 'noopener');
+    button('Help').click();
+    fixture.detectChanges();
+    button('JTests releases').click();
+    expect(opened).toHaveBeenCalledWith('https://github.com/j4ckk0/JTests/releases', '_blank', 'noopener');
+    opened.mockRestore();
+  });
+
   it('says so when the server cannot be reached', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();

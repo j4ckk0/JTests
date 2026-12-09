@@ -38,6 +38,7 @@ import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.port.TestExecutor;
 import org.jtools.jtests.core.plan.PlanEdit;
 import org.jtools.jtests.core.plan.TestPlan;
+import org.jtools.jtests.core.script.TestEnvironment;
 import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.step.StepAction;
@@ -48,9 +49,10 @@ import org.junit.jupiter.api.io.TempDir;
 /** The workbench's rules on a workspace of the test's own, with an executor that pretends to compile and never runs. */
 class WorkbenchRulesTest {
 
-    /** An executor whose compiler refuses whatever {@code refused} names, and whose runs never start. */
+    /** An executor whose compiler refuses whatever {@code refused} names, and whose runs never start: it keeps their environment. */
     static final class FakeExecutor implements TestExecutor {
         volatile String refused = "";
+        volatile Map<String, String> environment = Map.of();
 
         @Override
         public void compile(Path sources, List<String> classNames, Path classes) throws TestExecutionException {
@@ -59,8 +61,15 @@ class WorkbenchRulesTest {
 
         @Override
         public Execution start(Path classes, List<String> classNames, Map<String, String> environment, Listener listener) {
+            this.environment = Map.copyOf(environment);
             throw new UnsupportedOperationException("no runs here");
         }
+    }
+
+    /** A run once it has ended: here, at its start, which never comes. */
+    private static void awaitEnd(TestRun run) throws InterruptedException {
+        for (int i = 0; i < 200 && run.status() == RunStatus.RUNNING; i++) Thread.sleep(20);
+        assertTrue(run.status() != RunStatus.RUNNING, "the run ended");
     }
 
     private static TestPlan test(String name) {
@@ -150,6 +159,75 @@ class WorkbenchRulesTest {
         assertThrows(JTestsException.class, () -> workbench.library().editPlan(site.id(), "Orders", List.of(new PlanEdit(0, " ", false))));
         assertEquals(0, workbench.library().editPlan(site.id(), "Orders", List.of()).checks(), "every step may go: it still opens the site");
         assertEquals(List.of(), workbench.library().plan(site.id(), "Orders").steps());
+    }
+
+    @Test
+    void runsTheTestsWhereTheSiteIsNow(@TempDir Path folder) throws Exception {
+        FakeExecutor executor = new FakeExecutor();
+        Workbench workbench = new Workbench(new Workspace(folder), executor, Map::of);
+        Site site = workbench.sites().save("", "Shop", "https://app.example/");
+        workbench.library().save(site.id(), test("OrderTea"));
+        workbench.sites().save(site.id(), "Shop", "https://test.example/shop/");
+        awaitEnd(workbench.runs().start(site.id(), List.of("OrderTea"), null, false));
+        assertEquals("https://test.example/shop/", executor.environment.get(TestEnvironment.SITE_URL));
+    }
+
+    @Test
+    void writesAgainBeforeARunOnlyTheTestsItWroteThatNobodyEdited(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), new FakeExecutor(), Map::of);
+        Site site = workbench.sites().save("", "Shop", "https://app.example/");
+        BrowserStep toOrders = new BrowserStep(StepAction.NAVIGATE, null, "https://app.example/orders?status=open", "Open the orders");
+        for (String name : List.of("OpenOrders", "WrittenBefore", "EditedByHand")) {
+            workbench.library().save(site.id(), TestPlan.ofActions(name, "Open the orders", URI.create("https://app.example/"), List.of(), false, null,
+                    List.of(toOrders)));
+        }
+        workbench.library().saveSuite(site.id(), "Smoke", "", List.of("OpenOrders", "WrittenBefore", "EditedByHand"));
+        Path java = folder.resolve("sites/shop/java");
+        // written as an older JTests wrote it, the site's address in it: its record's fingerprint is that file's
+        String old = Files.readString(java.resolve("WrittenBefore.java")).replace("page.navigate(SITE_URL);", "page.navigate(\"https://app.example/\");");
+        Files.writeString(java.resolve("WrittenBefore.java"), old);
+        TestRecord record = workbench.workspace().testRecord(site.id(), "WrittenBefore").orElseThrow();
+        workbench.workspace().writeTestRecord(site.id(), "WrittenBefore", new TestRecord(record.request(), record.created(), record.checks(),
+                record.plan(), TestLibrary.hash(old)));
+        String byHand = Files.readString(java.resolve("EditedByHand.java")).replace("// A test written by JTests", "// A test written by JTests, then by hand");
+        Files.writeString(java.resolve("EditedByHand.java"), byHand);
+        String suite = Files.readString(java.resolve("Smoke.java"));
+        String openOrders = Files.readString(java.resolve("OpenOrders.java"));
+
+        // the file an older JTests wrote is written as JTests writes it now; the others are left as they are
+        awaitEnd(workbench.runs().start(site.id(), null, "Smoke", false));
+        assertTrue(Files.readString(java.resolve("WrittenBefore.java")).contains("page.navigate(SITE_URL);"));
+        assertEquals(openOrders, Files.readString(java.resolve("OpenOrders.java")));
+        assertEquals(byHand, Files.readString(java.resolve("EditedByHand.java")), "a test edited by hand is left as it is");
+        assertEquals(suite, Files.readString(java.resolve("Smoke.java")), "and a suite");
+
+        // the site moved: Build and Demo go there at once, its files follow at the next run
+        workbench.sites().save(site.id(), "Shop", "https://test.example/");
+        TestPlan there = workbench.library().plan(site.id(), "OpenOrders");
+        assertEquals(URI.create("https://test.example/"), there.url());
+        assertEquals("https://test.example/orders?status=open", there.steps().getFirst().action().value());
+        assertEquals(openOrders, Files.readString(java.resolve("OpenOrders.java")), "not written on reading");
+
+        awaitEnd(workbench.runs().start(site.id(), null, "Smoke", false));
+        for (String name : List.of("OpenOrders", "WrittenBefore")) {
+            String source = workbench.library().source(site.id(), name);
+            assertTrue(source.contains("static final String SITE_URL = siteUrl(\"https://test.example/\");"), source);
+            assertTrue(source.contains("page.navigate(onTheSite(\"/orders?status=open\"));"), source);
+            assertEquals(there.steps(), workbench.library().plan(site.id(), name).steps(), "its plan kept, on the site where it is now");
+            assertEquals(URI.create("https://test.example"), workbench.workspace().testRecord(site.id(), name).orElseThrow().plan().origin(),
+                    "its plan's file follows");
+        }
+        assertTrue(workbench.library().tests(site.id()).stream().filter(test -> !test.name().equals("EditedByHand")).noneMatch(SavedTest::editedByHand),
+                "written again by JTests, its fingerprint with it");
+        assertEquals(byHand, Files.readString(java.resolve("EditedByHand.java")));
+        assertEquals(suite, Files.readString(java.resolve("Smoke.java")));
+
+        // once: a run after it writes nothing again
+        String upToDate = Files.readString(java.resolve("OpenOrders.java"));
+        String fingerprint = workbench.workspace().testRecord(site.id(), "OpenOrders").orElseThrow().sourceHash();
+        awaitEnd(workbench.runs().start(site.id(), List.of("OpenOrders"), null, false));
+        assertEquals(upToDate, Files.readString(java.resolve("OpenOrders.java")));
+        assertEquals(fingerprint, workbench.workspace().testRecord(site.id(), "OpenOrders").orElseThrow().sourceHash());
     }
 
     @Test

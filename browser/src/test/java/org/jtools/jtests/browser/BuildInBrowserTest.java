@@ -297,6 +297,23 @@ class BuildInBrowserTest {
         assertFalse(html.contains("wrong"), "the password typed is not read");
     }
 
+    @Test
+    void writesATestThatGoesWhereTheSiteIsAndCompiles(@TempDir Path folder) throws Exception {
+        BrowserStep start = new BrowserStep(StepAction.NAVIGATE, null, application.url("/orders?all#top").toString(), "Go where the test starts.");
+        BrowserStep mine = new BrowserStep(StepAction.NAVIGATE, null, application.url("/users/") + BrowserStep.USERNAME, "Open my page");
+        BrowserStep away = new BrowserStep(StepAction.NAVIGATE, null, "https://elsewhere.example/", "Leave");
+        String test = org.jtools.jtests.core.script.PlaywrightTestWriter.write(TestPlan.ofActions("GoesWhereTheSiteIs", "Go where the site is",
+                application.url("/home"), List.of(), false, start, List.of(mine, away)));
+        assertTrue(test.contains("page.navigate(onTheSite(\"/orders?all#top\"));"), test);
+        assertCompiles(test, "GoesWhereTheSiteIs", folder);
+        // made where the site answered on another origin than its address's: the helper that keeps going there compiles too
+        String redirected = org.jtools.jtests.core.script.PlaywrightTestWriter.write(new TestPlan("AnsweredElsewhere", "", java.net.URI.create("http://shop.example/"),
+                java.net.URI.create("https://www.shop.example"), List.of(), false, null,
+                List.of(PlanStep.of(new BrowserStep(StepAction.NAVIGATE, null, "https://www.shop.example/orders", "Open the orders")))));
+        assertTrue(redirected.contains("origin.equals(\"http://shop.example\")"), redirected);
+        assertCompiles(redirected, "AnsweredElsewhere", folder);
+    }
+
     /** The test class as a person would compile it: against Playwright and JUnit, the classpath of these tests. */
     private static void assertCompiles(String script, String className, Path folder) throws Exception {
         Path source = folder.resolve(className + ".java");

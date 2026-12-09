@@ -65,4 +65,18 @@ public final class WebAddress {
     public static boolean isOn(URI url, URI origin) {
         return url.getScheme() != null && url.getRawAuthority() != null && originOf(url).equals(origin);
     }
+
+    /**
+     * What follows the origin in an address written on it — its path, query and fragment, as written; empty for the
+     * origin alone —, or null when it is not on that origin. Read from the text, never parsed: a step's address may
+     * hold a placeholder no URI accepts, and it must still be told apart.
+     */
+    public static String pathOn(String url, URI origin) {
+        if (url == null || origin == null) return null;
+        String prefix = origin.toString();
+        if (!url.startsWith(prefix)) return null;
+        String rest = url.substring(prefix.length());
+        // the origin ends there: http://shop.example:80 is not the start of http://shop.example:8080
+        return rest.isEmpty() || "/?#".indexOf(rest.charAt(0)) >= 0 ? rest : null;
+    }
 }

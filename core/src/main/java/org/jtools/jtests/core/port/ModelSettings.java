@@ -25,20 +25,20 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Which language model JTests asks, as the user set it: none until they choose; the one a "with model" distribution
- * carries; a local one (Ollama, or any OpenAI-compatible server) by its address and model; or Claude, whose use sends
+ * Which language model JTests asks, as the user set it: none until they choose; an integrated one, which JTests runs
+ * itself with llama.cpp — by its file's name, or the first one there when none is named —; a local one (Ollama, or any OpenAI-compatible server) by its address and model; or Claude, whose use sends
  * the page's structure, its DOM and screenshots to Anthropic. The API key is kept in memory only, never with the rest
  * ({@link ModelSettingsStore}).
  */
 public record ModelSettings(Provider provider, String url, String model, String apiKey) {
 
-    /** The integrated model, which nothing has to say more of. */
+    /** The integrated model, the first one there: a with-model distribution's, else the first imported. */
     public static ModelSettings embedded() { return new ModelSettings(Provider.EMBEDDED, "", "", ""); }
 
     /** Where the model runs. */
     public enum Provider {
         NONE,
-        /** The model a "with model" distribution carries, run by llama.cpp beside the program: nothing to set. */
+        /** A GGUF model JTests runs itself with llama.cpp: imported from a model pack, or a with-model distribution's; its file's name as the model. */
         EMBEDDED,
         OLLAMA, OPENAI_COMPATIBLE, CLAUDE;
 

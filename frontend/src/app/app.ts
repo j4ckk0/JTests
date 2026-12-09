@@ -16,6 +16,14 @@ export class App {
   protected readonly error = signal<string | undefined>(undefined);
   /** Set once File ▸ Quit has stopped the server: the page then says so and nothing else. */
   protected readonly stopped = signal(false);
+  /** Where to get a language model, and JTests' own downloads: pages on GitHub, for a distribution carries no doc/. */
+  protected readonly modelsPage = 'https://github.com/j4ckk0/JTests/blob/main/doc/MODELS.md';
+  protected readonly releasesPage = 'https://github.com/j4ckk0/JTests/releases';
+
+  /** A page of the web opened in a new tab of this browser. */
+  protected openPage(url: string): void {
+    window.open(url, '_blank', 'noopener');
+  }
 
   constructor() {
     inject(ProgramApiService)

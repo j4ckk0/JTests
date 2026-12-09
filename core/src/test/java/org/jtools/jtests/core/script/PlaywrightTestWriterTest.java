@@ -29,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.net.URI;
 import java.util.List;
 
+import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.StepAction;
@@ -95,6 +96,44 @@ class PlaywrightTestWriterTest {
         assertTrue(source.contains("assertThat(page.locator(\"input[type=password]:visible\")).hasCount(0);"), "the login is waited for");
         assertTrue(source.contains("// A test written by JTests: Save an order */ evil();\n"), "the request stays on its comment line");
         assertFalse(source.contains("page.pause()"));
+    }
+
+    @Test
+    void goesToTheSiteWhereTheEnvironmentSaysAndToItsPagesByTheirPaths() {
+        BrowserStep user = new BrowserStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#user"), BrowserStep.USERNAME, "Type it");
+        BrowserStep start = new BrowserStep(StepAction.NAVIGATE, null, "https://app.example/home?tab=1", "Go where the test starts.");
+        String source = PlaywrightTestWriter.write(TestPlan.ofActions("Orders", "Open the orders", URI.create("https://app.example/shop/"),
+                List.of(user), false, start, List.of(
+                        new BrowserStep(StepAction.NAVIGATE, null, "https://app.example/orders?status=open#top", "Open the orders"),
+                        new BrowserStep(StepAction.NAVIGATE, null, "https://app.example/users/{{username}}", "Open my page"),
+                        new BrowserStep(StepAction.NAVIGATE, null, "https://app.example:8443/x", "Another port"),
+                        new BrowserStep(StepAction.NAVIGATE, null, "https://elsewhere.example/x", "Leave"))));
+        assertTrue(source.contains("//   JTESTS_SITE_URL=<address>   the site's address, when it is not https://app.example/shop/"), source);
+        assertTrue(source.contains("    static final String SITE_URL = siteUrl(\"https://app.example/shop/\");\n"), source);
+        assertTrue(source.contains("String given = System.getenv(\"JTESTS_SITE_URL\");"), "the address read from the environment");
+        assertTrue(source.contains("    @DisplayName(\"1. Open https://app.example/shop/\")\n    void step01() {\n        step(1, () -> {\n"
+                + "            page.navigate(SITE_URL);\n"), "step 1 opens the site where it is, named as it was: " + source);
+        assertTrue(source.contains("            // Go where the test starts.\n            page.navigate(onTheSite(\"/home?tab=1\"));\n"), source);
+        assertTrue(source.contains("page.navigate(onTheSite(\"/orders?status=open#top\"));"), "a page of the site: its path, query and fragment");
+        assertTrue(source.contains("page.navigate(onTheSite(\"/users/\" + System.getenv(\"JTESTS_USERNAME\")));"), "its placeholders read as ever");
+        assertTrue(source.contains("page.navigate(\"https://app.example:8443/x\");"), "another port is another origin: " + source);
+        assertTrue(source.contains("page.navigate(\"https://elsewhere.example/x\");"), "another site's address as it is");
+        assertTrue(source.contains("        return site.getScheme() + \"://\" + site.getRawAuthority() + path;\n"), source);
+        assertFalse(source.contains("origin.equals("), "the site answered on its address's own origin");
+
+        String clicks = PlaywrightTestWriter.write(TestPlan.ofActions("Clicks", "", URI.create("https://app.example/"), List.of(), false, null,
+                List.of(new BrowserStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders"))));
+        assertTrue(clicks.contains("page.navigate(SITE_URL);"));
+        assertFalse(clicks.contains("onTheSite"), "no helper a test does not use");
+    }
+
+    @Test
+    void goesWhereTheSiteAnsweredWhileItIsWhereTheTestWasMade() {
+        // made at http://app.example, the site answered on https://www.app.example: unset, the test goes where it went
+        String source = PlaywrightTestWriter.write(new TestPlan("Orders", "", URI.create("http://app.example/"), URI.create("https://www.app.example"),
+                List.of(), false, null, List.of(PlanStep.of(new BrowserStep(StepAction.NAVIGATE, null, "https://www.app.example/orders", "Open the orders")))));
+        assertTrue(source.contains("page.navigate(onTheSite(\"/orders\"));"), source);
+        assertTrue(source.contains("        return (origin.equals(\"http://app.example\") ? \"https://www.app.example\" : origin) + path;\n"), source);
     }
 
     @Test

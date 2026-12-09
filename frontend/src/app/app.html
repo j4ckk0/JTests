@@ -7,6 +7,8 @@
   <header>
     <jtools-menu-bar [name]="about()?.name ?? 'JTests'" (stopped)="stopped.set(true)">
       <p about>JTests builds Playwright tests from what you tell it, with a language model and a browser it drives, then shows and runs them.</p>
+      <button helpItems type="button" (click)="openPage(modelsPage)">Language models to download…</button>
+      <button helpItems type="button" (click)="openPage(releasesPage)">JTests releases…</button>
     </jtools-menu-bar>
     <app-work-bar />
   </header>

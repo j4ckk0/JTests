@@ -20,41 +20,69 @@ package org.jtools.jtests.model;
  * #L%
  */
 
+import java.nio.file.Path;
 import java.util.List;
-import java.util.Optional;
 
+import org.jtools.jtests.core.integrated.IntegratedModel;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.LanguageModel.ModelException;
 import org.jtools.jtests.core.port.LanguageModels;
 import org.jtools.jtests.core.port.ModelSettings;
 
 /**
- * The language models JTests can ask, made from the user's settings: the integrated one when this program carries it,
- * Ollama, a server, Claude. The last one made is kept while the settings stay the same — a Claude client holds its own
- * connections, which every step would otherwise open again; the integrated model is one for the program, its server
- * started once. Closed with the program.
+ * The language models JTests can ask, made from the user's settings: an integrated one, Ollama, a server, Claude. The
+ * last one made is kept while the settings stay the same — a Claude client holds its own connections, which every step
+ * would otherwise open again. The integrated model is one at a time, its server started once: asking for another GGUF
+ * stops the one running, and core stops it before its files are replaced or removed. Closed with the program.
  */
 public final class ModelCatalogue implements LanguageModels, AutoCloseable {
 
-    private final Optional<EmbeddedModel> embedded = EmbeddedModel.find();
     private ModelSettings lastSettings;
     private LanguageModel lastModel;
+    /** The integrated model asked last, its server running or not. */
+    private EmbeddedModel embedded;
 
     @Override
     public synchronized LanguageModel of(ModelSettings settings) {
         if (!settings.equals(lastSettings)) {
-            // the model it replaces lets go of its connections; the integrated one stays, the program's
+            // the model it replaces lets go of its connections
             if (lastModel instanceof ClaudeModel replaced) replaced.close();
             lastModel = switch (settings.provider()) {
-                case EMBEDDED -> embedded.orElseThrow(() -> new IllegalStateException("no integrated model in this program"));
                 case OLLAMA -> new OpenAiCompatibleModel("Ollama", settings.url(), settings.model(), settings.apiKey(), true);
                 case OPENAI_COMPATIBLE -> new OpenAiCompatibleModel("The server", settings.url(), settings.model(), settings.apiKey(), false);
                 case CLAUDE -> new ClaudeModel(settings.model(), settings.apiKey());
+                case EMBEDDED -> throw new IllegalArgumentException("the integrated model is made by integrated(server, model)");
                 case NONE -> throw new IllegalArgumentException("no model chosen");
             };
             lastSettings = settings;
         }
         return lastModel;
+    }
+
+    @Override
+    public LanguageModel integrated(Path server, IntegratedModel model) {
+        EmbeddedModel replaced = null;
+        EmbeddedModel asked;
+        synchronized (this) {
+            if (embedded == null || !embedded.runs(server, model.file())) {
+                replaced = embedded;
+                embedded = new EmbeddedModel(server, model.file(), model.name());
+            }
+            asked = embedded;
+        }
+        // stopped out of the monitor: a stop never waits for an answer under way
+        if (replaced != null) replaced.close();
+        return asked;
+    }
+
+    @Override
+    public void stopIntegrated() {
+        EmbeddedModel running;
+        synchronized (this) {
+            running = embedded;
+            embedded = null;
+        }
+        if (running != null) running.close();
     }
 
     @Override
@@ -67,15 +95,12 @@ public final class ModelCatalogue implements LanguageModels, AutoCloseable {
         };
     }
 
-    @Override
-    public boolean offers(ModelSettings.Provider provider) {
-        return provider != ModelSettings.Provider.EMBEDDED || embedded.isPresent();
-    }
-
     /** The program's end: the Claude client's connections let go, the integrated model's server stopped. */
     @Override
-    public synchronized void close() {
-        if (lastModel instanceof ClaudeModel claude) claude.close();
-        embedded.ifPresent(EmbeddedModel::close);
+    public void close() {
+        synchronized (this) {
+            if (lastModel instanceof ClaudeModel claude) claude.close();
+        }
+        stopIntegrated();
     }
 }

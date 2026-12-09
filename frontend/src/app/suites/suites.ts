@@ -2,16 +2,17 @@ import { Component, computed, effect, inject, input, signal } from '@angular/cor
 import { Router, RouterLink } from '@angular/router';
 import { ApiService, SavedTest, TestSuite } from '../api.service';
 import { CodeView } from '../shared/code-view';
+import { ExportControl } from '../shared/export-control';
 import { ViewCall, valueOf } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
 
 /**
  * The site's suites: each one a JUnit suite of its tests, in their order. Made or changed here — a name, a title, the
- * tests picked and ordered —, run, its Java class shown, deleted.
+ * tests picked and ordered —, run, exported with its tests, its Java class shown, deleted.
  */
 @Component({
   selector: 'app-suites',
-  imports: [RouterLink, CodeView],
+  imports: [RouterLink, CodeView, ExportControl],
   template: `
     <h1>Suites @if (selection.site(); as site) { <span class="muted">of {{ site.name }}</span> }</h1>
     @if (!selection.site()) {
@@ -70,6 +71,7 @@ import { SiteSelectionService } from '../site-selection.service';
             @if (editing()) {
               <button type="button" (click)="startRun()" [disabled]="!!call.busy()">Run</button>
               <label class="inline"><input type="checkbox" [checked]="watch()" (change)="watch.set($any($event.target).checked)" /> watch the browser</label>
+              <app-export-control [suites]="shownSuite()" />
               <button type="button" class="danger" (click)="remove()" [disabled]="!!call.busy()">Delete</button>
             }
           </div>
@@ -147,6 +149,8 @@ export class Suites {
   protected readonly picked = signal<string[]>([]);
   protected readonly source = signal('');
   protected readonly watch = signal(false);
+  /** The suite shown, as the export takes it: its tests come with it. */
+  protected readonly shownSuite = computed(() => (this.editing() ? [this.editing()!.name] : []));
   protected readonly unpicked = computed(() => this.tests().filter((test) => !this.picked().includes(test.name)));
 
   constructor() {

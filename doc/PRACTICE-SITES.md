@@ -37,7 +37,7 @@ a Tea and check the order is saved". Ctrl+C stops it. It keeps nothing: an order
    cart", then "Check the cart shows 1 item". JTests adds each step, out of sight, and saves the test.
 4. **Show and run:** *Demo* shows it in a window; *Test* runs it.
 
-The integrated model, in a "with model" distribution, guides short flows like that one. For longer ones such as a
+The integrated model, Qwen3-1.7B from its model pack, guides short flows like that one. For longer ones such as a
 checkout, a larger model guides better: Ollama with a 7B model or more, or Claude.
 
 ## Before you start

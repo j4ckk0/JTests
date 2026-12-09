@@ -28,6 +28,8 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +37,7 @@ import java.util.Map;
 import org.jtools.framework.server.WebServer;
 import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.JTests;
+import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.Browser.BrowserException;
 import org.jtools.jtests.core.port.ModelSettingsStore;
@@ -44,6 +47,7 @@ import org.jtools.jtests.core.sitemap.SiteMapMarkdown;
 import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
+import org.jtools.jtests.core.workbench.RunnableParts;
 import org.jtools.jtests.core.workbench.Site;
 import org.jtools.jtests.core.workbench.Workbench;
 import org.jtools.jtests.core.workbench.Workspace;
@@ -69,12 +73,19 @@ class JTestsApiTest {
     private final HttpClient http = HttpClient.newHttpClient();
     private WebServer server;
     private JTests application;
+    private Path folder;
+    /** What a ready-to-run suite carries; none, as for a JTests run from its classes, until a test gives some. */
+    private volatile RunnableParts parts;
 
     @BeforeEach
-    void start(@TempDir Path workspace) throws Exception {
+    void start(@TempDir Path folder) throws Exception {
+        this.folder = folder;
         application = new JTests(visible -> { throw new BrowserException("no browser in this test"); },
                 settings -> { throw new AssertionError("no model is asked"); }, ModelSettingsStore.inMemory(),
-                new Workbench(new Workspace(workspace), new NoExecutor(), Map::of));
+                new Workbench(new Workspace(folder.resolve("workspace")), new NoExecutor(), Map::of, () -> {
+                    if (parts == null) throw new JTestsException("no ready-to-run suite in this test");
+                    return parts;
+                }));
         server = JTestsApi.endpoints(new WebServer(), application).start("127.0.0.1", 0);
     }
 
@@ -220,6 +231,52 @@ class JTestsApiTest {
     }
 
     @Test
+    void downloadsTheTestsAndImportsAFileAfterItsPreview() throws Exception {
+        workOnATest(List.of(), click("Orders", "Open the orders"));
+        json(WorkbenchApi.LOGIN, "{\"site\":\"shop\",\"username\":\"bob\",\"password\":\"pw-bob-1\"}");
+        HttpResponse<byte[]> file = download(WorkbenchApi.TEST_EXPORT + "?site=shop&tests=OrderTea&format=jtests");
+        assertEquals(200, file.statusCode());
+        assertEquals("attachment; filename=\"shop-tests.jtests.json\"", file.headers().firstValue("Content-Disposition").orElse(""));
+        assertTrue(file.headers().firstValue("Content-Type").orElse("").startsWith("application/json"));
+        String text = new String(file.body(), StandardCharsets.UTF_8);
+        assertFalse(text.contains("pw-bob-1"), "never the login");
+        HttpResponse<byte[]> maven = download(WorkbenchApi.TEST_EXPORT + "?site=shop&suites=&tests=OrderTea&format=maven");
+        assertEquals("application/zip", maven.headers().firstValue("Content-Type").orElse(""));
+        assertEquals("attachment; filename=\"shop-tests-maven.zip\"", maven.headers().firstValue("Content-Disposition").orElse(""));
+        assertEquals("PK", new String(maven.body(), 0, 2, StandardCharsets.US_ASCII));
+        assertEquals(400, download(WorkbenchApi.TEST_EXPORT + "?site=shop&tests=OrderTea&format=pdf").statusCode());
+        assertEquals(409, download(WorkbenchApi.TEST_EXPORT + "?site=shop&tests=Nothing&format=gradle").statusCode());
+
+        json(WorkbenchApi.SITE_SAVE, "{\"name\":\"Staging\",\"url\":\"https://staging.shop.example/\"}");
+        String body = Json.write(Map.of("site", "staging", "file", text));
+        Map<?, ?> preview = (Map<?, ?>) json(WorkbenchApi.TEST_IMPORT_PREVIEW, body);
+        assertEquals("Shop", preview.get("fromSite"));
+        assertEquals(0, ((Number) preview.get("handWritten")).intValue());
+        Map<?, ?> test = (Map<?, ?>) ((List<?>) preview.get("tests")).getFirst();
+        assertEquals("OrderTea", test.get("name"));
+        assertEquals("add", test.get("action"));
+        assertEquals(false, test.get("exists"));
+        assertEquals(List.of(), json(WorkbenchApi.TESTS + "?site=staging", null), "a preview imports nothing");
+        Map<?, ?> done = (Map<?, ?>) json(WorkbenchApi.TEST_IMPORT, body);
+        assertEquals("add", ((Map<?, ?>) ((List<?>) done.get("tests")).getFirst()).get("action"));
+        assertEquals("OrderTea", ((Map<?, ?>) ((List<?>) json(WorkbenchApi.TESTS + "?site=staging", null)).getFirst()).get("name"));
+
+        // the test Build works on, replaced from a file: Build works on none
+        Map<?, ?> replaced = (Map<?, ?>) json(WorkbenchApi.TEST_IMPORT, Json.write(Map.of("site", "shop", "file", text, "replace", true)));
+        assertEquals("replace", ((Map<?, ?>) ((List<?>) replaced.get("tests")).getFirst()).get("action"));
+        assertEquals("", ((Map<?, ?>) json(BuildApi.STATE, null)).get("testName"));
+
+        HttpResponse<String> foreign = send(WorkbenchApi.TEST_IMPORT, Json.write(Map.of("site", "staging", "file", "{\"tests\": []}")));
+        assertEquals(409, foreign.statusCode());
+        assertTrue(((Map<?, ?>) Json.parse(foreign.body())).get("error").toString().contains("not a JTests file"), foreign.body());
+        assertEquals(400, send(WorkbenchApi.TEST_IMPORT_PREVIEW, "{\"site\":\"staging\",\"file\":\"x\",\"replace\":\"yes\"}").statusCode());
+    }
+
+    private HttpResponse<byte[]> download(String path) throws Exception {
+        return http.send(HttpRequest.newBuilder(URI.create(server.url() + path.substring(1))).build(), HttpResponse.BodyHandlers.ofByteArray());
+    }
+
+    @Test
     void refusesWhatCannotBeDoneNowWithAReason() throws Exception {
         HttpResponse<String> next = send(BuildApi.SAY, "{\"message\":\"Add the backpack\"}");
         assertEquals(409, next.statusCode());
@@ -241,5 +298,121 @@ class JTestsApiTest {
         assertEquals(409, send(WorkbenchApi.TESTS + "?site=..%2Fetc", null).statusCode());
         assertEquals(400, send(JTestsApi.MODEL, "{\"provider\":\"gpt\"}").statusCode());
         assertEquals(400, send(WorkbenchApi.SUITE_SAVE, "{\"site\":\"x\",\"tests\":\"OrderTea\"}").statusCode());
+    }
+
+    /** Parts laid out as a distribution's: what the export carries, with their licences. */
+    private RunnableParts distribution(Path dist) throws Exception {
+        for (String file : List.of("jre/bin/java", "jre/legal/java.base/LICENSE", "node/node", "node/LICENSE", "jtests.jar", "LICENSE", "NOTICE",
+                "licences/README.md")) {
+            Files.createDirectories(dist.resolve(file).getParent());
+            Files.writeString(dist.resolve(file), file);
+        }
+        return new RunnableParts(RunnableParts.Platform.LINUX_X64, dist.resolve("jre"), dist.resolve("node/node"), dist.resolve("node/LICENSE"),
+                dist.resolve("jtests.jar"), "org.jtools.jtests.runner.ConsoleRunner", dist.resolve("LICENSE"), dist.resolve("NOTICE"),
+                List.of(dist.resolve("licences")));
+    }
+
+    @Test
+    void writesAReadyToRunSuiteThenServesItsFileAndNoOther() throws Exception {
+        json(WorkbenchApi.SITE_SAVE, "{\"name\":\"Shop\",\"url\":\"https://shop.example/\"}");
+        application.workbench().library().save("shop", TestPlan.ofActions("SeeOrders", "See the orders", URI.create("https://shop.example/"), List.of(),
+                false, null, List.of(new BrowserStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.TEXT, "Orders"), null, "The orders are shown"))));
+        String body = "{\"site\":\"shop\",\"tests\":[\"SeeOrders\"],\"suites\":[]}";
+
+        HttpResponse<String> refused = send(WorkbenchApi.TEST_EXPORT_RUNNABLE, body);
+        assertEquals(409, refused.statusCode(), refused.body());
+        assertTrue(refused.body().contains("no ready-to-run suite in this test"), "why, in the refusal: " + refused.body());
+
+        parts = distribution(folder.resolve("jtests-1.2.1"));
+        Map<?, ?> written = (Map<?, ?>) json(WorkbenchApi.TEST_EXPORT_RUNNABLE, body);
+        Path file = folder.resolve("exports/shop-SeeOrders-linux.tar.gz");
+        assertEquals(file.toString(), written.get("file"), "beside the workspace");
+        assertEquals("shop-SeeOrders-linux.tar.gz", written.get("fileName"));
+        assertEquals(Files.size(file), ((Number) written.get("size")).longValue());
+        assertEquals("linux", written.get("platform"));
+
+        HttpResponse<byte[]> download = http.send(HttpRequest.newBuilder(URI.create(server.url() + WorkbenchApi.TEST_EXPORT_FILE.substring(1)
+                + "?name=shop-SeeOrders-linux.tar.gz")).build(), HttpResponse.BodyHandlers.ofByteArray());
+        assertEquals(200, download.statusCode());
+        assertEquals("attachment; filename=\"shop-SeeOrders-linux.tar.gz\"", download.headers().firstValue("Content-Disposition").orElse(""));
+        assertEquals("application/gzip", download.headers().firstValue("Content-Type").orElse(""));
+        assertTrue(java.util.Arrays.equals(Files.readAllBytes(file), download.body()), "the file, as it was written");
+
+        for (String name : List.of("..%2Fworkspace%2Fsites.json", "sites.json", "shop-Gone-linux.tar.gz")) {
+            HttpResponse<String> other = send(WorkbenchApi.TEST_EXPORT_FILE + "?name=" + name, null);
+            assertEquals(404, other.statusCode(), name);
+            assertTrue(other.body().contains("\"error\""), other.body());
+        }
+        HttpResponse<String> asBytes = send(WorkbenchApi.TEST_EXPORT + "?site=shop&tests=SeeOrders&format=runnable", null);
+        assertEquals(400, asBytes.statusCode());
+        assertTrue(asBytes.body().contains(WorkbenchApi.TEST_EXPORT_RUNNABLE), "where a ready-to-run suite is made: " + asBytes.body());
+    }
+
+    /** The integrated models as the page sees them, waiting for an import under way to end, as the page polls. */
+    private Map<?, ?> integrated() throws Exception {
+        for (int i = 0; i < 400; i++) {
+            Map<?, ?> integrated = (Map<?, ?>) json(JTestsApi.INTEGRATED, null);
+            if (!"running".equals(((Map<?, ?>) integrated.get("importing")).get("status"))) return integrated;
+            Thread.sleep(25);
+        }
+        throw new AssertionError("the import did not end");
+    }
+
+    private static List<String> names(Map<?, ?> integrated) {
+        return ((List<?>) integrated.get("models")).stream().map(model -> String.valueOf(((Map<?, ?>) model).get("name"))).toList();
+    }
+
+    @Test
+    void importsChoosesAndRemovesIntegratedModels() throws Exception {
+        Map<?, ?> none = integrated();
+        assertEquals(folder.resolve("llm").toString(), none.get("folder"), "beside the workspace");
+        assertEquals(false, none.get("server"));
+        assertEquals(List.of(), none.get("models"));
+        assertEquals("idle", ((Map<?, ?>) none.get("importing")).get("status"));
+        Path mine = Files.write(Files.createDirectories(folder.resolve("Downloads")).resolve("Mine-Q4.gguf"),
+                "GGUF my weights".getBytes(StandardCharsets.US_ASCII));
+        HttpResponse<String> noLlama = send(JTestsApi.INTEGRATED_IMPORT, "{\"path\":" + Json.string(mine.toString()) + "}");
+        assertEquals(409, noLlama.statusCode());
+        assertTrue(noLlama.body().contains("import a model pack first"), noLlama.body());
+
+        // what a pack's import leaves: llama.cpp's server and a model
+        Path llm = Files.createDirectories(folder.resolve("llm/models"));
+        Path server = Files.writeString(folder.resolve("llm/llama-server"), "#!/bin/sh\n");
+        assertTrue(server.toFile().setExecutable(true));
+        Files.write(llm.resolve("Tiny-Q8_0.gguf"), "GGUF tiny".getBytes(StandardCharsets.US_ASCII));
+        Files.writeString(llm.resolve("Tiny-Q8_0-LICENSE"), "Apache License 2.0");
+        Map<?, ?> started = (Map<?, ?>) json(JTestsApi.INTEGRATED_IMPORT, "{\"path\":" + Json.string(mine.toString()) + "}");
+        assertEquals("gguf", started.get("kind"));
+        Map<?, ?> imported = integrated();
+        Map<?, ?> importing = (Map<?, ?>) imported.get("importing");
+        assertEquals("done", importing.get("status"), importing.toString());
+        assertEquals("Mine-Q4.gguf", importing.get("model"));
+        assertEquals(List.of("Mine-Q4.gguf", "Tiny-Q8_0.gguf"), names(imported));
+        Map<?, ?> tiny = (Map<?, ?>) ((List<?>) imported.get("models")).get(1);
+        assertEquals(llm.resolve("Tiny-Q8_0-LICENSE").toString(), tiny.get("licence"));
+        assertEquals(false, tiny.get("carried"));
+        assertEquals("", ((Map<?, ?>) ((List<?>) imported.get("models")).get(0)).get("licence"), "the user's own file: no licence of JTests'");
+        assertEquals(true, ((Map<?, ?>) json(JTestsApi.MODEL, null)).get("embedded"), "offered once a model can run");
+
+        Map<?, ?> chosen = (Map<?, ?>) json(JTestsApi.MODEL, "{\"provider\":\"embedded\",\"model\":\"Tiny-Q8_0.gguf\"}");
+        assertEquals("embedded", chosen.get("provider"));
+        assertEquals("Tiny-Q8_0.gguf", chosen.get("model"));
+        assertEquals("Tiny-Q8_0.gguf", integrated().get("chosen"));
+        assertEquals(409, send(JTestsApi.MODEL, "{\"provider\":\"embedded\",\"model\":\"Gone.gguf\"}").statusCode());
+
+        Map<?, ?> removed = (Map<?, ?>) json(JTestsApi.INTEGRATED_REMOVE, "{\"name\":\"Tiny-Q8_0.gguf\"}");
+        assertEquals(List.of("Mine-Q4.gguf"), names(removed));
+        assertEquals("Mine-Q4.gguf", removed.get("chosen"), "the first one left is the integrated model now");
+        assertFalse(Files.exists(llm.resolve("Tiny-Q8_0-LICENSE")));
+        assertEquals(409, send(JTestsApi.INTEGRATED_REMOVE, "{\"name\":\"../sites.json\"}").statusCode());
+
+        Map<?, ?> files = (Map<?, ?>) json(JTestsApi.INTEGRATED_FILES + "?folder=" + java.net.URLEncoder.encode(folder.resolve("Downloads").toString(),
+                StandardCharsets.UTF_8), null);
+        Map<?, ?> file = (Map<?, ?>) ((List<?>) files.get("files")).getFirst();
+        assertEquals(List.of("Mine-Q4.gguf", mine.toString(), "gguf", Files.size(mine)),
+                List.of(file.get("name"), file.get("path"), file.get("kind"), ((Number) file.get("size")).longValue()));
+        assertEquals(1, ((List<?>) files.get("files")).size());
+        assertEquals(folder.toString(), files.get("parent"));
+        assertEquals(409, send(JTestsApi.INTEGRATED_FILES + "?folder=" + java.net.URLEncoder.encode(mine.toString(), StandardCharsets.UTF_8), null).statusCode());
     }
 }

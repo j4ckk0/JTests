@@ -17,6 +17,13 @@
     <!-- what the distributions carry besides (scripts/linux/setup.local.sh), and where they are unpacked -->
     <jtests.dist.archives>${maven.multiModuleProjectDirectory}/external/dist</jtests.dist.archives>
     <jtests.dist.unpacked>${project.build.directory}/dist</jtests.dist.unpacked>
+    <!-- where the archives go: releases/, or another folder for a trial (-Djtests.releases=…), releases/ left alone -->
+    <jtests.releases>${maven.multiModuleProjectDirectory}/releases</jtests.releases>
+    <!-- the model the model packs carry: its name, and its file in a pack — externals.conf's MODEL, which
+         ModelPackBuild checks; the packs' assembly ids and jtools.conf's PACKAGE_ARCHIVES say model-qwen3-1.7b -->
+    <jtests.pack.model>Qwen3-1.7B</jtests.pack.model>
+    <jtests.pack.modelFile>Qwen3-1.7B-Q8_0.gguf</jtests.pack.modelFile>
+    <jtests.pack.work>${jtests.dist.unpacked}/model-pack</jtests.pack.work>
   </properties>
 
   <dependencies>
@@ -68,6 +75,30 @@
               <transformers combine.children="append">
                 <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
               </transformers>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <!-- the licence and notice files each library of the jar carries, one folder per library: the jar keeps only
+             one of each name, and every library's must reach a distribution (app/src/licences/README.md) — and a
+             ready-to-run suite exported from a source build, which takes them from here (ProgramFiles) -->
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>dist-licences</id>
+            <phase>prepare-package</phase>
+            <goals>
+              <goal>unpack-dependencies</goal>
+            </goals>
+            <configuration>
+              <includeScope>runtime</includeScope>
+              <useSubDirectoryPerArtifact>true</useSubDirectoryPerArtifact>
+              <stripVersion>true</stripVersion>
+              <stripType>true</stripType>
+              <outputDirectory>${jtests.dist.unpacked}/licences</outputDirectory>
+              <includes>META-INF/LICENSE*,META-INF/NOTICE*,META-INF/*-LICENSE,META-INF/licenses/**,driver/package/LICENSE,driver/package/NOTICE,driver/package/ThirdPartyNotices.txt,driver/package/lib/*.LICENSE,okhttp3/internal/publicsuffix/NOTICE,static/licences/3rdpartylicenses.txt</includes>
             </configuration>
           </execution>
         </executions>
@@ -136,29 +167,6 @@
             </executions>
           </plugin>
           <plugin>
-            <!-- the licence and notice files each library of the jar carries, one folder per library: the jar keeps
-                 only one of each name, and every library's must reach the distribution (app/src/licences/README.md) -->
-            <groupId>org.apache.maven.plugins</groupId>
-            <artifactId>maven-dependency-plugin</artifactId>
-            <executions>
-              <execution>
-                <id>dist-licences</id>
-                <phase>prepare-package</phase>
-                <goals>
-                  <goal>unpack-dependencies</goal>
-                </goals>
-                <configuration>
-                  <includeScope>runtime</includeScope>
-                  <useSubDirectoryPerArtifact>true</useSubDirectoryPerArtifact>
-                  <stripVersion>true</stripVersion>
-                  <stripType>true</stripType>
-                  <outputDirectory>${jtests.dist.unpacked}/licences</outputDirectory>
-                  <includes>META-INF/LICENSE*,META-INF/NOTICE*,META-INF/*-LICENSE,META-INF/licenses/**,driver/package/LICENSE,driver/package/NOTICE,driver/package/ThirdPartyNotices.txt,driver/package/lib/*.LICENSE,okhttp3/internal/publicsuffix/NOTICE,static/licences/3rdpartylicenses.txt</includes>
-                </configuration>
-              </execution>
-            </executions>
-          </plugin>
-          <plugin>
             <!-- after jtools-parent's distributions in the same phase: a parent's plugins run before a module's own -->
             <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-assembly-plugin</artifactId>
@@ -173,7 +181,7 @@
                 <configuration>
                   <finalName>${jtools.app.id}-${project.version}</finalName>
                   <appendAssemblyId>true</appendAssemblyId>
-                  <outputDirectory>${maven.multiModuleProjectDirectory}/releases</outputDirectory>
+                  <outputDirectory>${jtests.releases}</outputDirectory>
                   <tarLongFileMode>posix</tarLongFileMode>
                   <descriptors>
                     <descriptor>src/assembly/linux.xml</descriptor>
@@ -187,10 +195,14 @@
       </build>
     </profile>
     <!--
-      mvn package -Pdist,dist-model (scripts/linux/package.sh with its with-model option: jtools.conf's PACKAGE_OPTION): the same
-      two again, "with model" — llama.cpp's server for the platform and Qwen3-1.7B's weights in llm/, each with its
-      licence, from external/dist/ (scripts/linux/setup.sh with its model option):
-        releases/jtests-<version>-linux-with-model.tar.gz, -windows-with-model.zip
+      mvn package -Pdist,dist-model (scripts/linux/package.sh with its with-model option: jtools.conf's PACKAGE_OPTION):
+      besides the distributions, which carry no model, a model pack per platform — an archive of llm/ alone, what JTests
+      imports into its data folder (Language model ▸ Import a model…): llama.cpp's server for the platform with the
+      libraries it loads, Qwen3-1.7B's weights, their licences, and a manifest (jtests-model-pack.json: the platform,
+      the model, llama.cpp's build, each file's SHA-256), from external/dist/ (scripts/linux/setup.sh with its model
+      option):
+        releases/jtests-<version>-model-qwen3-1.7b-linux.tar.gz, -model-qwen3-1.7b-windows.zip
+      It needs no distribution: mvn package -Pdist-model -Djtests.releases=<folder> makes the packs alone, elsewhere.
     -->
     <profile>
       <id>dist-model</id>
@@ -201,14 +213,14 @@
             <artifactId>maven-antrun-plugin</artifactId>
             <executions>
               <execution>
-                <id>dist-model-unpack</id>
+                <id>dist-model-pack</id>
                 <phase>prepare-package</phase>
                 <goals>
                   <goal>run</goal>
                 </goals>
                 <configuration>
                   <target>
-                    <fail message="no ${jtests.dist.archives}/model.gguf or llama.cpp: the &quot;with model&quot; distributions need them, run scripts/linux/setup.sh --model (scripts\windows\setup.bat --model)">
+                    <fail message="no ${jtests.dist.archives}/model.gguf or llama.cpp: the model packs need them, run scripts/linux/setup.sh --model (scripts\windows\setup.bat --model)">
                       <condition><not><and>
                         <available file="${jtests.dist.archives}/model.gguf"/>
                         <available file="${jtests.dist.archives}/model-LICENSE"/>
@@ -217,13 +229,37 @@
                         <available file="${jtests.dist.archives}/llm-windows.zip"/>
                       </and></not></condition>
                     </fail>
-                    <!-- the system tar, not Ant's: llama.cpp's libraries are a soname and symlinks to it, which Ant
-                         would write as empty files the loader refuses. The Windows build has none: unzip does. -->
-                    <mkdir dir="${jtests.dist.unpacked}/llm/linux"/>
+                    <delete dir="${jtests.pack.work}"/>
+                    <mkdir dir="${jtests.pack.work}/linux/models"/>
+                    <mkdir dir="${jtests.pack.work}/windows/models"/>
+                    <!-- of llama.cpp's build, the server and what it loads only — the libraries it links (readelf: its
+                         -impl library, llama-common, llama, mtmd, ggml, ggml-base) and ggml's CPU back ends, which it
+                         picks among as it starts —, not the other tools. The system tar, not Ant's: the libraries are a
+                         soname and symbolic links to it, which Ant would write as empty files the loader refuses. -->
                     <exec executable="tar" failonerror="true">
-                      <arg line="-xzf ${jtests.dist.archives}/llm-linux.tar.gz -C ${jtests.dist.unpacked}/llm/linux --strip-components 1"/>
+                      <arg line="-xzf ${jtests.dist.archives}/llm-linux.tar.gz -C ${jtests.pack.work}/linux --strip-components 1 --wildcards --no-wildcards-match-slash */llama-server */libllama-server-impl.so */libllama-common.so* */libllama.so* */libmtmd.so* */libggml.so* */libggml-base.so* */libggml-cpu-*.so"/>
                     </exec>
-                    <unzip src="${jtests.dist.archives}/llm-windows.zip" dest="${jtests.dist.unpacked}/llm/windows"/>
+                    <!-- the same on Windows (its DLLs' imports), with LLVM's OpenMP runtime ggml loads and its licence -->
+                    <unzip src="${jtests.dist.archives}/llm-windows.zip" dest="${jtests.pack.work}/windows">
+                      <patternset includes="llama-server.exe, llama-server-impl.dll, llama-common.dll, llama.dll, mtmd.dll, ggml.dll, ggml-base.dll, ggml-cpu-*.dll, libomp.dll, LICENSE-LLVM-OpenMP"/>
+                    </unzip>
+                    <!-- llama.cpp's licence at the tag, and the model's beside the model: Qwen3-1.7B-Q8_0-LICENSE -->
+                    <copy file="${jtests.dist.archives}/llm-LICENSE" tofile="${jtests.pack.work}/linux/LICENSE"/>
+                    <copy file="${jtests.dist.archives}/llm-LICENSE" tofile="${jtests.pack.work}/windows/LICENSE"/>
+                    <basename property="jtests.pack.modelStem" file="${jtests.pack.modelFile}" suffix=".gguf"/>
+                    <copy file="${jtests.dist.archives}/model-LICENSE" tofile="${jtests.pack.work}/linux/models/${jtests.pack.modelStem}-LICENSE"/>
+                    <copy file="${jtests.dist.archives}/model-LICENSE" tofile="${jtests.pack.work}/windows/models/${jtests.pack.modelStem}-LICENSE"/>
+                    <!-- each pack's manifest, by the class that reads it on import: the files' SHA-256, the model's
+                         checked against externals.conf's MODEL_SHA256, llama.cpp's build read there too -->
+                    <java classname="org.jtools.jtests.core.integrated.ModelPackBuild" classpathref="maven.runtime.classpath" fork="true" failonerror="true">
+                      <arg value="${maven.multiModuleProjectDirectory}/externals.conf"/>
+                      <arg value="${project.version}"/>
+                      <arg value="${jtests.pack.model}"/>
+                      <arg value="${jtests.dist.archives}/model.gguf"/>
+                      <arg value="${jtests.pack.modelFile}"/>
+                      <arg value="linux=${jtests.pack.work}/linux"/>
+                      <arg value="windows=${jtests.pack.work}/windows"/>
+                    </java>
                   </target>
                 </configuration>
               </execution>
@@ -236,7 +272,7 @@
             <version>3.7.1</version>
             <executions>
               <execution>
-                <id>dist-model-archives</id>
+                <id>dist-model-packs</id>
                 <phase>package</phase>
                 <goals>
                   <goal>single</goal>
@@ -244,11 +280,11 @@
                 <configuration>
                   <finalName>${jtools.app.id}-${project.version}</finalName>
                   <appendAssemblyId>true</appendAssemblyId>
-                  <outputDirectory>${maven.multiModuleProjectDirectory}/releases</outputDirectory>
+                  <outputDirectory>${jtests.releases}</outputDirectory>
                   <tarLongFileMode>posix</tarLongFileMode>
                   <descriptors>
-                    <descriptor>src/assembly/linux-with-model.xml</descriptor>
-                    <descriptor>src/assembly/windows-with-model.xml</descriptor>
+                    <descriptor>src/assembly/model-pack-linux.xml</descriptor>
+                    <descriptor>src/assembly/model-pack-windows.xml</descriptor>
                   </descriptors>
                 </configuration>
               </execution>

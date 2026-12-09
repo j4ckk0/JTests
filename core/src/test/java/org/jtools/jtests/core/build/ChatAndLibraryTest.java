@@ -32,6 +32,7 @@ import java.util.Map;
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.plan.PlanEdit;
+import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.LanguageModel.ModelException;
 import org.jtools.jtests.core.port.ModelRequest;
@@ -40,6 +41,8 @@ import org.jtools.jtests.core.port.ModelSettingsStore;
 import org.jtools.jtests.core.port.TestExecutor;
 import org.jtools.jtests.core.sitemap.SiteMap;
 import org.jtools.jtests.core.sitemap.SiteMapMarkdown;
+import org.jtools.jtests.core.step.BrowserStep;
+import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.workbench.Site;
 import org.jtools.jtests.core.workbench.Workbench;
 import org.jtools.jtests.core.workbench.Workspace;
@@ -239,6 +242,44 @@ class ChatAndLibraryTest {
         BuildState two = awaitEnd(jtests);
         assertEquals(4, two.steps().size(), "one step for each numbered line, after the two there were");
         assertTrue(asked.stream().anyMatch(question -> question.startsWith("Request of the person:\nOpen them once more\n")), "each line asked alone");
+    }
+
+    @Test
+    void buildsAndShowsASavedTestWhereTheSiteIsNow(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        // the site at its new address answers on its www.
+        BuildSessionTest.FakeBrowser browser = new BuildSessionTest.FakeBrowser() {
+            @Override
+            public PageSnapshot snapshot() { return new PageSnapshot("https://www.test.example/home", "Home", "- link \"Orders\""); }
+        };
+        JTests jtests = new JTests(visible -> browser, settings -> CLICK_ORDERS, ModelSettingsStore.inMemory(), workbench);
+        jtests.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+        workbench.library().save(site.id(), TestPlan.ofActions("OpenOrders", "Open the orders", java.net.URI.create("https://app.example/home"),
+                List.of(), false, null, List.of(new BrowserStep(StepAction.NAVIGATE, null, "https://app.example/orders?all", "Go to the orders"))));
+
+        workbench.sites().save(site.id(), "Shop", "https://test.example/home");
+        BuildState chosen = jtests.chooseTest(site.id(), "OpenOrders");
+        assertEquals("https://test.example/home", chosen.url());
+        assertEquals("https://test.example/orders?all", chosen.steps().getFirst().action().value(), "its pages at their paths there");
+
+        jtests.startDemo(java.time.Duration.ZERO);
+        for (int i = 0; i < 200 && !jtests.state().demo().over(); i++) Thread.sleep(20);
+        assertEquals(List.of("https://test.example/home", "https://test.example/orders?all"),
+                browser.performed.stream().map(BrowserStep::value).toList(), "the demo goes where the site is");
+        jtests.stopDemo();
+
+        // the steps played again where the site answers, on its www.: the test follows it there, and is saved so
+        jtests.chat("Open the orders");
+        BuildState done = awaitEnd(jtests);
+        assertEquals(List.of("Go to the orders", "Open the orders"), captions(done), String.valueOf(done.chat()));
+        TestPlan saved = workbench.library().plan(site.id(), "OpenOrders");
+        assertEquals(java.net.URI.create("https://test.example/home"), saved.url());
+        assertEquals(java.net.URI.create("https://www.test.example"), saved.origin());
+        assertEquals("https://www.test.example/orders?all", saved.steps().getFirst().action().value());
+        String source = workbench.library().source(site.id(), "OpenOrders");
+        assertTrue(source.contains("static final String SITE_URL = siteUrl(\"https://test.example/home\");"), source);
+        assertTrue(source.contains("page.navigate(onTheSite(\"/orders?all\"));"), source);
     }
 
     @Test

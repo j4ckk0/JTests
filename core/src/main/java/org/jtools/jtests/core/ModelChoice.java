@@ -20,9 +20,12 @@ package org.jtools.jtests.core;
  * #L%
  */
 
+import java.nio.file.Path;
 import java.util.List;
 import java.util.function.Predicate;
 
+import org.jtools.jtests.core.integrated.IntegratedModel;
+import org.jtools.jtests.core.integrated.IntegratedModels;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.LanguageModel.ModelException;
 import org.jtools.jtests.core.port.LanguageModels;
@@ -33,7 +36,9 @@ import org.jtools.jtests.core.port.ModelSettingsStore;
  * The language model the user chose, for Build and the sites' maps to ask. Its settings are kept in the store, its
  * API key in memory only — the one typed, else the one set before for the same provider at the same address, never
  * sent to another. A site's login is refused as a model or a key: a browser's password manager fills it into the
- * model's form, and the model would receive it.
+ * model's form, and the model would receive it. The integrated models ({@link IntegratedModels}) — those JTests runs
+ * itself, imported or a with-model distribution's — are chosen here by name, and removed through here, so that a
+ * removed model is no longer the one chosen.
  */
 public final class ModelChoice {
 
@@ -41,32 +46,82 @@ public final class ModelChoice {
     private final ModelSettingsStore store;
     /** Whether a text is a site's login given this session: one that must never reach a model. */
     private final Predicate<String> isSiteLogin;
+    private final IntegratedModels integrated;
     private volatile ModelSettings settings;
 
-    ModelChoice(LanguageModels models, ModelSettingsStore store, Predicate<String> isSiteLogin) {
+    ModelChoice(LanguageModels models, ModelSettingsStore store, Predicate<String> isSiteLogin, IntegratedModels integrated) {
         this.models = models;
         this.store = store;
         this.isSiteLogin = isSiteLogin;
+        this.integrated = integrated;
+        // the files of the model running are never replaced nor removed under it
+        integrated.whenChanging(models::stopIntegrated);
         ModelSettings saved = store.load().withApiKey("");
-        // a "with model" distribution answers at once: its integrated model, until the user chooses another
-        this.settings = !saved.isComplete() && models.offers(ModelSettings.Provider.EMBEDDED) ? ModelSettings.embedded() : saved;
+        // a JTests that can run an integrated model answers at once: with it, until the user chooses another
+        this.settings = !saved.isComplete() && integrated.runnable() ? ModelSettings.embedded() : saved;
     }
 
-    /** Whether this program can give a model of that provider: the integrated one only in a "with model" distribution. */
-    public boolean offers(ModelSettings.Provider provider) { return models.offers(provider); }
+    /** Whether this program can give a model of that provider: the integrated one once a model and llama.cpp are there. */
+    public boolean offers(ModelSettings.Provider provider) {
+        return provider != ModelSettings.Provider.EMBEDDED || integrated.runnable();
+    }
+
+    /** The integrated models: those JTests can run, their import, the chooser's folders. */
+    public IntegratedModels integrated() { return integrated; }
+
+    /** The integrated model chosen, by its name — the first one there when the choice names none —; empty when another provider is. */
+    public String chosenIntegrated() {
+        ModelSettings chosen = settings;
+        if (chosen.provider() != ModelSettings.Provider.EMBEDDED) return "";
+        try {
+            return integrated.resolve(chosen.model()).name();
+        } catch (JTestsException gone) {
+            return "";
+        }
+    }
 
     /** The model chosen, without its API key. */
     public ModelSettings modelSettings() { return settings.withApiKey(""); }
 
     public boolean apiKeySet() { return !settings.apiKey().isEmpty(); }
 
+    /** Whether the model chosen can be asked: its settings complete, and for an integrated one, llama.cpp and a model there. */
+    public boolean ready() {
+        ModelSettings chosen = settings;
+        return chosen.isComplete() && offers(chosen.provider());
+    }
+
     /** Sets the model to ask: its API key kept in memory, the rest in the store. */
     public synchronized void useModel(ModelSettings chosen) {
-        if (!models.offers(chosen.provider())) throw new JTestsException("This JTests carries no integrated model: choose another, or take the \"with model\" version.");
+        if (chosen.provider() == ModelSettings.Provider.EMBEDDED) {
+            if (integrated.server().isEmpty()) {
+                throw new JTestsException("This JTests has no integrated model yet: import a model pack (Language model ▸ Import a model…), or choose another.");
+            }
+            integrated.resolve(chosen.model());
+        }
         if (isSiteLogin.test(chosen.model())) throw notASiteLogin();
         String key = keyFor(chosen);
+        ModelSettings before = settings;
+        // the integrated model left lets go of its memory, gigabytes of it
+        if (before.provider() == ModelSettings.Provider.EMBEDDED
+                && !(chosen.provider() == ModelSettings.Provider.EMBEDDED && chosen.model().equals(before.model()))) {
+            models.stopIntegrated();
+        }
         settings = chosen.withApiKey(key);
         store.save(chosen.withApiKey(""));
+    }
+
+    /**
+     * Removes an imported integrated model ({@link IntegratedModels#remove}); when it was the one chosen, the choice is
+     * the first integrated model left, or none.
+     */
+    public synchronized void removeIntegrated(String name) {
+        boolean chosen = chosenIntegrated().equals(name);
+        integrated.remove(name);
+        if (chosen) {
+            settings = integrated.runnable() ? ModelSettings.embedded() : ModelSettings.none();
+            store.save(settings);
+        }
     }
 
     /**
@@ -89,6 +144,12 @@ public final class ModelChoice {
     LanguageModel model() {
         ModelSettings chosen = settings;
         if (!chosen.isComplete()) throw new JTestsException("Choose a language model first: the integrated one, Ollama on this computer, a server, or Claude.");
+        if (chosen.provider() == ModelSettings.Provider.EMBEDDED) {
+            IntegratedModel model = integrated.resolve(chosen.model());
+            Path server = integrated.server().orElseThrow(() -> new JTestsException(
+                    "llama.cpp, which runs the integrated model, is not there any more: import a model pack again."));
+            return models.integrated(server, model);
+        }
         return models.of(chosen);
     }
 

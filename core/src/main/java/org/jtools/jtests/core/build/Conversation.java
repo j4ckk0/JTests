@@ -303,7 +303,7 @@ public final class Conversation {
 
     /** The index, in the test's steps, of the step the user numbered; refused for the login and for a step there is not. */
     private static int indexOf(BuildState state, int number) {
-        if (number == TestPlan.OPEN_STEP) throw new JTestsException("Step 1 opens the site: it stays, at the address the test was made with.");
+        if (number == TestPlan.OPEN_STEP) throw new JTestsException("Step 1 opens the site: it stays, at the site's address.");
         if (state.login() != null && number == TestPlan.LOGIN_STEP) {
             throw new JTestsException("Step " + number + " is the login: select it to see how it logs in, or say “log in by hand”.");
         }

@@ -71,6 +71,25 @@ public final class Workspace {
 
     public Path root() { return root; }
 
+    /**
+     * The folder ready-to-run suites are written to: beside the workspace, not in it — {@code ~/.jtests/exports}
+     * beside {@code ~/.jtests/workspace} —, so that a workspace holds the user's tests only, and a trial's
+     * {@code --workspace} keeps its exports beside it.
+     */
+    public Path exportsFolder() {
+        Path parent = root.getParent();
+        return parent == null ? root.resolve("exports") : parent.resolve("exports");
+    }
+
+    /**
+     * The folder of the integrated models imported, with the llama.cpp that runs them: beside the workspace too —
+     * {@code ~/.jtests/llm} —, so that a trial's {@code --workspace} imports its models beside it, not into the user's.
+     */
+    public Path llmFolder() {
+        Path parent = root.getParent();
+        return parent == null ? root.resolve("llm") : parent.resolve("llm");
+    }
+
     // the sites
 
     public List<Site> sites() {

@@ -325,18 +325,20 @@ public final class BuildSession {
     List<PlanStep> cutForChange(int index, String instruction, Credentials siteLogin) {
         synchronized (lock) {
             List<PlanStep> taken = draft.cut(index);
+            // the steps played may follow the site onto another origin: those taken out follow it too
+            URI before = draft.origin();
             draft.ask(instruction);
             ready = false;
             try {
                 goToTheLastStep(siteLogin);
                 if (!ready) throw new JTestsException(message);
             } catch (RuntimeException failed) {
-                draft.append(taken);
+                draft.append(draft.onTheOriginNow(taken, before));
                 publish();
                 throw failed;
             }
             publish();
-            return taken;
+            return draft.onTheOriginNow(taken, before);
         }
     }
 
@@ -680,9 +682,14 @@ public final class BuildSession {
         }
     }
 
-    /** The test's steps played from where the login left the browser; a step that fails stops there. */
+    /**
+     * The test's steps played from where the login left the browser; a step that fails stops there. A site that
+     * answers on another origin of its own than the test's — its address moved, then redirected — has the test follow
+     * it first: the model's steps are checked against the origin it answers on, and the plan must agree with them.
+     */
     private void playTheStepsOutOfSight() throws BrowserException {
         Browser browser = site.loggedInBrowser();
+        if (WebAddress.sameSite(site.origin(), draft.url())) draft.followOrigin(site.origin());
         TestPlan plan = draft.plan();
         if (plan.start() != null) browser.perform(plan.start());
         for (int i = 0; i < plan.steps().size(); i++) {

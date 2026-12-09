@@ -14,9 +14,9 @@ business; an Angular page is its view only. It serves `http://127.0.0.1:8096/`, 
 
 | Module | Key files |
 |---|---|
-| `core/` the business, pure Java | `JTests.java` (the one entry point: Build goes through it), `ModelChoice` (the model chosen), `OwnAddress` (JTests never acts on its own page); `build/` (Build: `BuildSession`, `Conversation` (its chat's messages in order), `TestBuilder` (steered by `StepOutcome`), `StepAsker`, `ChatCommand`, `SiteConnection`, `TestDraft` (the test being edited), `DemoControl` (`Demo`, `DemoPlayer`)), `workbench/` (`Sites`, `TestLibrary`, `RunScheduler`, the workspace's files and records), `plan/` (`TestPlan`, `PlanStep`, `PlanEdit`: a test's plan and its edits), `sitemap/` (a site's map: `SiteMapper` follows its links out of sight, `SiteMaps` runs it, `site.md` keeps it with the user's notes), `step/`, `prompt/`, `script/` (the JUnit test and suite writers, `TestEnvironment`), `port/` (doc/ARCHITECTURE.md) |
+| `core/` the business, pure Java | `JTests.java` (the one entry point: Build goes through it), `ModelChoice` (the model chosen), `OwnAddress` (JTests never acts on its own page); `build/` (Build: `BuildSession`, `Conversation` (its chat's messages in order), `TestBuilder` (steered by `StepOutcome`), `StepAsker`, `ChatCommand`, `SiteConnection`, `TestDraft` (the test being edited), `DemoControl` (`Demo`, `DemoPlayer`)), `workbench/` (`Sites`, `TestLibrary`, `RunScheduler`, the workspace's files and records), `plan/` (`TestPlan`, `PlanStep`, `PlanEdit`: a test's plan and its edits), `integrated/` (a model pack or a .gguf imported, the models listed), `sitemap/` (a site's map: `SiteMapper` follows its links out of sight, `SiteMaps` runs it, `site.md` keeps it with the user's notes), `step/`, `prompt/`, `script/` (the JUnit test and suite writers, `TestEnvironment`), `port/` (doc/ARCHITECTURE.md) |
 | `browser/` Playwright | `PlaywrightBrowser.java` (one owner thread), `LoginFormFiller`, `StepHighlighter`, `DemoPointer`, `ElementLister`, `PageOutliner`, `DomReader`, `PlaywrightInstallation` (Node.js, browsers, which browser), `InstalledBrowsers` |
-| `model/` | `EmbeddedModel` (llama.cpp + Qwen3-1.7B in a with-model distribution's `llm/`), `OpenAiCompatibleModel` (Ollama, servers), `ClaudeModel` (Anthropic Java SDK), `ModelCatalogue` |
+| `model/` | `EmbeddedModel` (llama.cpp + a GGUF model: a model pack imported into `~/.jtests/llm/`, or a 1.2.0 with-model distribution's `llm/`), `OpenAiCompatibleModel` (Ollama, servers), `ClaudeModel` (Anthropic Java SDK), `ModelCatalogue` |
 | `runner/` JUnit | `JUnitTestExecutor` (javac, a JVM per run), `JUnitChildRunner` (that JVM's main) |
 | `api/` | `JTestsApi.java` (`endpoints(server, application)`), `BuildApi` (Build, routes `/api/chat/*`), `WorkbenchApi` (sites, tests, suites, runs) |
 | `frontend/` Angular, signals, standalone, zoneless | `src/app/api.service.ts` (TS mirror of the API), `app.ts`, `app.routes.ts`, ; `@jtools/web` is unpacked in `target/jtools-web` |
@@ -27,14 +27,14 @@ business; an Angular page is its view only. It serves `http://127.0.0.1:8096/`, 
 
 ```bash
 scripts/linux/setup.sh [--force] [--model]  # external/: JDK 25, Maven, Node 24, jmods, Playwright's driver + Chromium,
-                                     # dist/ (each platform's Node.js; --model: llama.cpp + Qwen3-1.7B)
+                                     # dist/ (each platform's Node.js; --model: llama.cpp + Qwen3-1.7B, for the model packs)
 scripts/linux/build.sh [-DskipTests] # clean build, every test (JUnit + vitest)
 scripts/linux/ci.sh                  # quiet, npm ci; the pre-push hook runs it
 scripts/linux/run.sh [--rebuild] [--port N] [--no-browser] [--keep-alive]
 scripts/linux/stop.sh [--port N]
 scripts/linux/fixture.local.sh [--port N]  # the tests' fake shop on its own, 127.0.0.1:18080 (doc/PRACTICE-SITES.md)
-scripts/linux/package.sh [--with-model]  # releases/jtests-<version>-{linux.tar.gz,windows.zip}
-                                     # (+ -with-model); built on Linux
+scripts/linux/package.sh [--with-model]  # releases/jtests-<version>-{linux.tar.gz,windows.zip}; --with-model also
+                                     # the model packs -model-qwen3-1.7b-{linux.tar.gz,windows.zip}; built on Linux
 ```
 
 ## Conventions

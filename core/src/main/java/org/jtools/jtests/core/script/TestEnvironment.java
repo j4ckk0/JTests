@@ -32,6 +32,11 @@ import org.jtools.jtests.core.Credentials;
  */
 public final class TestEnvironment {
 
+    /**
+     * The site's address: the test opens it, and goes to each of its pages at its path on that address's origin —
+     * the same site in another environment. Unset, the address the test was made with.
+     */
+    public static final String SITE_URL = "JTESTS_SITE_URL";
     public static final String USERNAME = "JTESTS_USERNAME";
     public static final String PASSWORD = "JTESTS_PASSWORD";
     /** {@code false} shows the browser; by default a test runs without a window. */
@@ -63,11 +68,13 @@ public final class TestEnvironment {
     }
 
     /**
-     * A run's: the browser's part, the login when the tests read it ({@link Credentials#none()} otherwise), watched or
-     * not, and the folder its failures' screenshots go to.
+     * A run's: the browser's part, the site's address now ({@code siteUrl}: the tests go there, wherever they were
+     * made), the login when the tests read it ({@link Credentials#none()} otherwise), watched or not, and the folder
+     * its failures' screenshots go to.
      */
-    public static Map<String, String> forRun(Map<String, String> browser, Credentials login, boolean watch, Path reports) {
+    public static Map<String, String> forRun(Map<String, String> browser, String siteUrl, Credentials login, boolean watch, Path reports) {
         Map<String, String> environment = new HashMap<>(browser);
+        environment.put(SITE_URL, siteUrl);
         environment.put(REPORT_DIR, reports.toAbsolutePath().toString());
         if (!login.isEmpty()) {
             environment.put(USERNAME, login.username());

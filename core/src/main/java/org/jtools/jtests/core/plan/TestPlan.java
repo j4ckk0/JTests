@@ -29,6 +29,7 @@ import java.util.Set;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.WebAddress;
 import org.jtools.jtests.core.step.BrowserStep;
+import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.StepParser;
 
 /**
@@ -106,5 +107,45 @@ public record TestPlan(String className, String request, URI url, URI origin, Li
     /** This plan with its login done by hand: its login steps dropped, the test pausing there for a person to log in. */
     public TestPlan withLoginByHand() {
         return new TestPlan(className, request, url, origin, List.of(), true, start, steps);
+    }
+
+    /**
+     * This plan on the site at its address now — the same site in another environment: {@code siteUrl} its address,
+     * every navigate on its origin moved onto the new one, its path, query and fragment kept. The origin the site
+     * answered on is kept while the address stays on the same origin; otherwise it is the new address's own, until
+     * the site answers ({@link #answeredOn}). This very plan when the address has not changed.
+     */
+    public TestPlan rebasedOn(URI siteUrl) {
+        if (siteUrl == null || siteUrl.equals(url)) return this;
+        URI newOrigin = WebAddress.originOf(siteUrl).equals(WebAddress.originOf(url)) ? origin : WebAddress.originOf(siteUrl);
+        return movedTo(siteUrl, newOrigin);
+    }
+
+    /**
+     * This plan on the origin the site answers on now — once redirected, http to https or to its www. —, every
+     * navigate on its origin moved onto that one: the origin the model's steps are checked against, which the plan's
+     * must agree with to read back. This very plan when it is the plan's origin already.
+     */
+    public TestPlan answeredOn(URI answered) {
+        if (answered == null || answered.equals(origin)) return this;
+        return movedTo(url, answered);
+    }
+
+    /** The plan at that address and origin, its navigates on its origin, or on its address's, moved onto the new origin. */
+    private TestPlan movedTo(URI newUrl, URI newOrigin) {
+        List<URI> from = List.of(origin, WebAddress.originOf(url));
+        return new TestPlan(className, request, newUrl, newOrigin, loginSteps.stream().map(step -> moved(step, from, newOrigin)).toList(),
+                loginByHand, start == null ? null : moved(start, from, newOrigin),
+                steps.stream().map(step -> new PlanStep(moved(step.action(), from, newOrigin), step.expected())).toList());
+    }
+
+    /** A navigate on one of those origins, onto another at the same path; any other step as it is. */
+    private static BrowserStep moved(BrowserStep step, List<URI> from, URI to) {
+        if (step.action() != StepAction.NAVIGATE) return step;
+        for (URI origin : from) {
+            String path = WebAddress.pathOn(step.value(), origin);
+            if (path != null) return new BrowserStep(StepAction.NAVIGATE, null, to + path, step.caption());
+        }
+        return step;
     }
 }

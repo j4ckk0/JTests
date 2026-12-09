@@ -66,9 +66,11 @@ public final class RunScheduler {
     }
 
     /**
-     * Starts a run of tests, or of a suite — one run at a time —, in the background: the site's login is given to
-     * the tests that log in, and refused to start without one. {@code watch}: the browser shown, slowed down. A site
-     * kept from before that is JTests' own page now is refused: its tests would act on this very program.
+     * Starts a run of tests, or of a suite — one run at a time —, in the background: the tests go to the site at its
+     * address now ({@link TestEnvironment#SITE_URL}), the files JTests wrote brought up to date first
+     * ({@link TestLibrary#bringUpToDate}); the site's login is given to the tests that log in, and refused to start
+     * without one. {@code watch}: the browser shown, slowed down. A site kept from before that is JTests' own page now
+     * is refused: its tests would act on this very program.
      */
     public TestRun start(String siteId, List<String> tests, String suite, boolean watch) {
         synchronized (lock) {
@@ -83,12 +85,14 @@ public final class RunScheduler {
                 if (!workspace.hasClass(siteId, name)) throw new JTestsException("This site has no test or suite " + name + ".");
                 testsRun.addAll(library.isSuite(siteId, name) ? workspace.suite(siteId, name).tests() : List.of(name));
             }
+            // the files JTests wrote brought up to date first: at the site's address now, written as JTests writes them
+            library.bringUpToDate(siteId, testsRun);
             Credentials login = sites.login(siteId);
             boolean logsIn = testsRun.stream().anyMatch(name -> TestEnvironment.readsLogin(workspace.source(siteId, name)));
             if (logsIn && login.isEmpty()) throw new JTestsException("These tests log in: give the login of " + site.name() + " for this session first.");
             String id = Workspace.newRunId();
             Map<String, String> browser = browserEnvironment.get();
-            Map<String, String> environment = TestEnvironment.forRun(browser, logsIn ? login : Credentials.none(), watch,
+            Map<String, String> environment = TestEnvironment.forRun(browser, site.url(), logsIn ? login : Credentials.none(), watch,
                     workspace.runFolder(siteId, id));
             String title = ofSuite ? workspace.suite(siteId, suite).title() : String.join(", ", classes);
             TestRun run = new TestRun(id, siteId, title, browser.getOrDefault(TestEnvironment.CHANNEL, "chromium"), classes, login);

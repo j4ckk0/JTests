@@ -1,11 +1,16 @@
 import { Component, inject, signal } from '@angular/core';
-import { ApiService, Provider } from '../api.service';
+import { ApiService, ModelState, Provider } from '../api.service';
 import { ViewCall, valueOf } from '../shared/view-call';
 import { ModelStateService } from '../model-state.service';
+import { IntegratedModelsPanel } from './integrated-models';
 
-/** The language model Build asks: none, the integrated one (a "with model" distribution), Ollama, a server, or Claude — whose use sends the pages to Anthropic. */
+/**
+ * The language model Build asks: none, an integrated one (run on this computer by llama.cpp: imported below, or a
+ * with-model distribution's), Ollama, a server, or Claude — whose use sends the pages to Anthropic.
+ */
 @Component({
   selector: 'app-model-view',
+  imports: [IntegratedModelsPanel],
   template: `
     <h1>Language model</h1>
     <section class="panel stack">
@@ -14,8 +19,8 @@ import { ModelStateService } from '../model-state.service';
           Provider
           <select [value]="provider()" (change)="pick($any(value($event)))">
             <option value="none">None</option>
-            @if (modelState.current()?.embedded) {
-              <option value="embedded">The integrated model (Qwen3-1.7B, on this computer)</option>
+            @if (modelState.current()?.embedded || provider() === 'embedded') {
+              <option value="embedded">The integrated model, on this computer{{ provider() === 'embedded' && model() ? ' (' + model() + ')' : '' }}</option>
             }
             <option value="ollama">Ollama, on this computer</option>
             <option value="openai-compatible">A server (OpenAI-compatible: vLLM, llama.cpp, LM Studio…)</option>
@@ -65,8 +70,8 @@ import { ModelStateService } from '../model-state.service';
       }
       @if (provider() === 'embedded') {
         <p class="muted">
-          Carried by this JTests and run on this computer by llama.cpp: nothing leaves it. A small model, on the
-          processor: it guides simple flows, answers in seconds to a minute, and does not read screenshots.
+          Run on this computer by llama.cpp: nothing leaves it. Choose which below. A small model, on the processor,
+          guides simple flows, answers in seconds to a minute, and does not read screenshots.
         </p>
       }
       @if (provider() === 'claude') {
@@ -90,6 +95,7 @@ import { ModelStateService } from '../model-state.service';
         <p class="error" role="alert">{{ error }}</p>
       }
     </section>
+    <app-integrated-models (chosen)="adopt($event)" />
   `,
   styles: `
     .available {
@@ -142,6 +148,8 @@ export class ModelView {
     this.provider.set(provider);
     this.saved.set(false);
     const defaults = this.modelState.current();
+    // the integrated model chosen before, else the first one there
+    if (provider === 'embedded') this.model.set(defaults?.provider === 'embedded' ? defaults.model : '');
     if (provider === 'ollama' && !this.url() && defaults) this.url.set(defaults.ollamaUrl);
     if (provider === 'claude' && !this.model() && defaults) this.model.set(defaults.claudeModel);
     this.available.set(undefined);
@@ -163,6 +171,14 @@ export class ModelView {
       this.api.availableModels({ provider, url: this.url(), model: '', apiKey: this.apiKey() }),
       (answer) => this.available.set(answer.models),
     );
+  }
+
+  /** An integrated model chosen in its panel: the provider shown is the one chosen now. */
+  protected adopt(model: ModelState): void {
+    this.provider.set(model.provider);
+    this.url.set(model.url);
+    this.model.set(model.model);
+    this.saved.set(true);
   }
 
   protected choose(name: string): void {

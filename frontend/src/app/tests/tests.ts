@@ -1,17 +1,20 @@
 import { Component, effect, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService, SavedTest } from '../api.service';
+import { readText } from '../shared/download';
+import { ExportControl } from '../shared/export-control';
 import { LocalTime } from '../shared/local-time';
 import { ViewCall, valueOf } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
+import { ChosenFile, ImportPanel } from './import-panel';
 
 /**
  * The site's tests: each one's request, its checks, its last result. Some chosen: run them — the browser hidden, or
- * shown to watch —, make a suite of them, delete them.
+ * shown to watch —, make a suite of them, export them, delete them. And a JTests file imported, after its preview.
  */
 @Component({
   selector: 'app-tests',
-  imports: [RouterLink, LocalTime],
+  imports: [RouterLink, LocalTime, ExportControl, ImportPanel],
   template: `
     <h1>Tests @if (selection.site(); as site) { <span class="muted">of {{ site.name }}</span> }</h1>
     @if (!selection.site()) {
@@ -22,7 +25,10 @@ import { SiteSelectionService } from '../site-selection.service';
           <button type="button" (click)="runChosen()" [disabled]="!chosen().length || !!call.busy()">Run {{ chosen().length || '' }}</button>
           <label class="inline"><input type="checkbox" [checked]="watch()" (change)="watch.set($any($event.target).checked)" /> watch the browser</label>
           <button type="button" class="secondary" (click)="makeSuite()" [disabled]="!chosen().length">Make a suite of them</button>
+          <app-export-control [tests]="chosen()" [disabled]="!chosen().length" [label]="'Export ' + (chosen().length || '')" />
           <button type="button" class="danger" (click)="deleteChosen()" [disabled]="!chosen().length || !!call.busy()">Delete</button>
+          <button type="button" class="secondary" (click)="picker.click()">Import…</button>
+          <input #picker type="file" accept=".json,application/json" hidden aria-label="The JTests file to import" (change)="chooseFile($any($event.target))" />
           <span class="grow"></span>
           <input placeholder="Filter" [value]="filter()" (input)="filter.set(value($event))" aria-label="Filter the tests" />
         </div>
@@ -31,6 +37,9 @@ import { SiteSelectionService } from '../site-selection.service';
         }
         @if (call.error(); as error) {
           <p class="error" role="alert">{{ error }}</p>
+        }
+        @if (importing(); as file) {
+          <app-import-panel [file]="file" (imported)="load(selection.selectedId())" (closed)="importing.set(undefined)" />
         }
         <table class="list">
           <thead>
@@ -85,11 +94,14 @@ export class Tests {
   protected readonly chosen = signal<string[]>([]);
   protected readonly filter = signal('');
   protected readonly watch = signal(false);
+  /** The JTests file chosen to import, read: its preview shown, then the import. */
+  protected readonly importing = signal<ChosenFile | undefined>(undefined);
 
   constructor() {
     effect(() => {
       const site = this.selection.selectedId();
       this.chosen.set([]);
+      this.importing.set(undefined);
       if (site) this.load(site);
     });
   }
@@ -137,7 +149,18 @@ export class Tests {
     next(0);
   }
 
-  private load(site: string): void {
+  /** A JTests file chosen: its text read, for its preview. The picker is emptied, so that the same file can be chosen again. */
+  protected chooseFile(picker: HTMLInputElement): void {
+    const file = picker.files?.[0];
+    picker.value = '';
+    if (!file) return;
+    readText(file).then(
+      (text) => this.importing.set({ name: file.name, text }),
+      () => this.call.fail(`${file.name} could not be read.`),
+    );
+  }
+
+  protected load(site: string): void {
     this.call.send('Loading…', this.api.tests(site), (tests) => this.tests.set(tests));
   }
 }

@@ -1,6 +1,7 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, catchError, from, switchMap, throwError } from 'rxjs';
+import { readText } from './shared/download';
 
 /** One step of a guide, as the server checked it. */
 export interface Step {
@@ -109,7 +110,7 @@ export interface ModelState {
   remote: boolean;
   apiKeySet: boolean;
   ready: boolean;
-  /** Whether this JTests carries an integrated model (a "with model" distribution). */
+  /** Whether the integrated model can run: llama.cpp and a model, imported from a model pack or a with-model distribution's. */
   embedded: boolean;
   /** What the page offers when the user picks Ollama, or Claude. */
   ollamaUrl: string;
@@ -122,6 +123,56 @@ export interface ModelChoice {
   model: string;
   /** Empty: the key set before for the same provider and address is kept. */
   apiKey: string;
+}
+
+/** A model JTests runs itself with llama.cpp: a GGUF file imported into its data folder, or a with-model distribution's. */
+export interface IntegratedModel {
+  /** Its file's name: what the choice of the integrated model names. */
+  name: string;
+  size: number;
+  /** Its licence's path, when a model pack brought it; empty for a file of the user's own. */
+  licence: string;
+  /** A with-model distribution carries it: it cannot be removed. */
+  carried: boolean;
+}
+
+export type ImportStatus = 'idle' | 'running' | 'done' | 'failed' | 'cancelled';
+
+/** The import of a model under way, or the last one: what it does, how far — done bytes of total —, how it ended. */
+export interface ModelImportState {
+  status: ImportStatus;
+  file: string;
+  kind: 'pack' | 'gguf' | '';
+  step: string;
+  done: number;
+  total: number;
+  message: string;
+  /** The model it brought, by name. */
+  model: string;
+}
+
+/** The integrated models: where they are imported, llama.cpp there, the models, the one chosen, the import. */
+export interface IntegratedModels {
+  folder: string;
+  /** Whether llama.cpp's server is there: a pack brought it, or a with-model distribution carries it. */
+  server: boolean;
+  /** llama.cpp's release, when a pack brought it. */
+  llamaCpp: string;
+  runnable: boolean;
+  /** The integrated model chosen, when the provider is the integrated one; empty otherwise. */
+  chosen: string;
+  models: IntegratedModel[];
+  importing: ModelImportState;
+}
+
+/** A folder of this computer, for the import's chooser: the folders in it, and the files JTests can import. */
+export interface ImportableFolder {
+  folder: string;
+  /** The folder above; empty at a root. */
+  parent: string;
+  roots: string[];
+  folders: { name: string; path: string }[];
+  files: { name: string; path: string; size: number; kind: 'pack' | 'gguf' }[];
 }
 
 /** A site's map (the server's sitemap): what its analysis found, the user's notes, and its analysis under way or last. */
@@ -180,6 +231,64 @@ export interface TestSuite {
   name: string;
   title: string;
   tests: string[];
+}
+
+/**
+ * What an export is: a JTests file (to import into another JTests), a project of the tests for Maven or Gradle (a zip),
+ * or a ready-to-run suite for this computer's platform (written to the exports folder, then downloaded).
+ */
+export type ExportFormat = 'jtests' | 'maven' | 'gradle' | 'runnable';
+
+/** A ready-to-run suite, written: where (`file`, on the server's computer), its name, its size in bytes, its platform. */
+export interface RunnableExport {
+  file: string;
+  fileName: string;
+  size: number;
+  platform: 'linux' | 'windows';
+}
+
+/** What an import does with a test or a suite of the file: adds it, replaces the site's of that name, or leaves it out. */
+export type ImportAction = 'add' | 'replace' | 'skip';
+
+/** The user's choices for an import: replace what the site has under the same names (else keep it); import Java written by hand. */
+export interface ImportChoices {
+  replace: boolean;
+  trustHandWritten: boolean;
+}
+
+/** A test of a JTests file, and what the import does with it — with why, when it is left out. */
+export interface ImportedTest {
+  name: string;
+  request: string;
+  /** Java written or edited by hand: code that runs on this computer, imported only when the user trusts the file. */
+  handWritten: boolean;
+  /** Why it is Java rather than a plan. */
+  note: string;
+  /** The site has a test of that name. */
+  exists: boolean;
+  action: ImportAction;
+  reason: string;
+}
+
+export interface ImportedSuite {
+  name: string;
+  title: string;
+  tests: string[];
+  exists: boolean;
+  action: ImportAction;
+  reason: string;
+}
+
+/** What importing a JTests file does (the preview), or did: test by test, suite by suite, with what the file says of itself. */
+export interface ImportReport {
+  fromSite: string;
+  fromUrl: string;
+  jtests: string;
+  exportedAt: string;
+  /** How many of its tests are Java written by hand: the user's trust is asked for them. */
+  handWritten: number;
+  tests: ImportedTest[];
+  suites: ImportedSuite[];
 }
 
 export interface TestResult {
@@ -250,6 +359,28 @@ export class ApiService {
   /** The models a provider serves, asked of it with the key typed, else the one kept: the names to choose from. */
   availableModels(choice: ModelChoice): Observable<{ models: string[] }> {
     return this.http.post<{ models: string[] }>('api/model/available', choice);
+  }
+
+  integratedModels(): Observable<IntegratedModels> {
+    return this.http.get<IntegratedModels>('api/model/integrated');
+  }
+
+  /** Starts importing a model pack or a GGUF model, named by its path on this computer: the server reads it from the disk. */
+  importModel(path: string): Observable<ModelImportState> {
+    return this.http.post<ModelImportState>('api/model/integrated/import', { path });
+  }
+
+  cancelModelImport(): Observable<ModelImportState> {
+    return this.http.post<ModelImportState>('api/model/integrated/import/cancel', {});
+  }
+
+  removeIntegratedModel(name: string): Observable<IntegratedModels> {
+    return this.http.post<IntegratedModels>('api/model/integrated/remove', { name });
+  }
+
+  /** A folder of this computer for the import's chooser; none named, the user's downloads. */
+  importableFiles(folder: string): Observable<ImportableFolder> {
+    return this.http.get<ImportableFolder>('api/model/integrated/files', { params: { folder } });
   }
 
   // the sites and their logins
@@ -333,6 +464,43 @@ export class ApiService {
 
   deleteSuite(site: string, name: string): Observable<unknown> {
     return this.http.post('api/suites/delete', { site, name });
+  }
+
+  /**
+   * A site's tests and suites as a file to save — a suite's tests come with it —: its name is the answer's
+   * Content-Disposition (saveDownload). A refusal is read as the JSON it is, for apiErrorMessage.
+   */
+  exportTests(site: string, tests: string[], suites: string[], format: ExportFormat): Observable<HttpResponse<Blob>> {
+    return this.http
+      .get('api/tests/export', {
+        params: { site, tests: tests.join(','), suites: suites.join(','), format },
+        observe: 'response',
+        responseType: 'blob',
+      })
+      .pipe(catchError(refusalAsJson));
+  }
+
+  /**
+   * Writes a ready-to-run suite of those tests and suites into the exports folder — it takes a while, a few hundred
+   * megabytes — and says where; {@link exportedFileUrl} downloads it.
+   */
+  exportRunnable(site: string, tests: string[], suites: string[]): Observable<RunnableExport> {
+    return this.http.post<RunnableExport>('api/tests/export/runnable', { site, tests, suites });
+  }
+
+  /** Where the browser downloads a ready-to-run suite written before, by its file's name: a link, streamed to the disk. */
+  exportedFileUrl(fileName: string): string {
+    return 'api/tests/export/file?name=' + encodeURIComponent(fileName);
+  }
+
+  /** What importing that JTests file (its text) into the site would do, with these choices: nothing is imported. */
+  previewImport(site: string, file: string, choices: ImportChoices): Observable<ImportReport> {
+    return this.http.post<ImportReport>('api/tests/import/preview', { site, file, ...choices });
+  }
+
+  /** Imports a JTests file (its text) into the site, with these choices: what was done. */
+  importTests(site: string, file: string, choices: ImportChoices): Observable<ImportReport> {
+    return this.http.post<ImportReport>('api/tests/import', { site, file, ...choices });
   }
 
   // the runs
@@ -469,4 +637,22 @@ export class ApiService {
   analyse(question: string, view: 'screenshot' | 'dom'): Observable<{ question: string; answer: string }> {
     return this.http.post<{ question: string; answer: string }>('api/chat/page/analyse', { question, view });
   }
+}
+
+/** A refusal of a download comes as a Blob: read as the JSON it holds, {"error"}, it says why. */
+function refusalAsJson(error: unknown): Observable<never> {
+  if (!(error instanceof HttpErrorResponse) || !(error.error instanceof Blob)) return throwError(() => error);
+  return from(readText(error.error)).pipe(
+    switchMap((text) => {
+      let body: unknown = text;
+      try {
+        body = JSON.parse(text);
+      } catch {
+        // not JSON: the status says what happened
+      }
+      return throwError(
+        () => new HttpErrorResponse({ error: body, headers: error.headers, status: error.status, statusText: error.statusText, url: error.url ?? undefined }),
+      );
+    }),
+  );
 }

@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -55,8 +56,13 @@ import org.junit.jupiter.api.io.TempDir;
 class WorkbenchTest {
 
     private static TestPlan orderTea(String className, FixtureApplication application, String expected) {
+        return orderTea(className, application.url("/home"), expected);
+    }
+
+    /** A test made with the site at {@code siteUrl}. */
+    private static TestPlan orderTea(String className, URI siteUrl, String expected) {
         // step 1 opens the site, 2 is the login, then 3 to 5; the save's expected result is the test's check
-        return new TestPlan(className, "Order tea", application.url("/home"), null, List.of(
+        return new TestPlan(className, "Order tea", siteUrl, null, List.of(
                 new BrowserStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#username"), BrowserStep.USERNAME, "Type your username."),
                 new BrowserStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#password"), BrowserStep.PASSWORD, "Type your password."),
                 new BrowserStep(StepAction.CLICK, Target.of(Target.Kind.CSS, "form button"), null, "Send the login form.")), false, null, List.of(
@@ -141,6 +147,29 @@ class WorkbenchTest {
             }
             assertFalse(Files.exists(folder.resolve("sites/the-fixture-shop/build")) && Files.list(folder.resolve("sites/the-fixture-shop/build")).findAny().isPresent(),
                     "the runs' builds are removed");
+        }
+    }
+
+    @Test
+    void runsATestWhereTheSiteIsNowWhereverItWasMade(@TempDir Path folder) throws Exception {
+        try (FixtureApplication application = new FixtureApplication()) {
+            Workbench workbench = new Workbench(new Workspace(folder), new JUnitTestExecutor(), () -> {
+                try {
+                    return PlaywrightInstallation.find().environment();
+                } catch (Exception missing) {
+                    throw new IllegalStateException(missing);
+                }
+            });
+            // made while the site was where nothing answers now, then the site's address changed in Sites
+            URI before = URI.create("http://127.0.0.1:9/home");
+            Site site = workbench.sites().save("", "Shop", before.toString());
+            workbench.library().save(site.id(), orderTea("OrderTea", before, "Order saved: Tea"));
+            workbench.sites().save(site.id(), "Shop", application.url("/home").toString());
+            workbench.sites().setLogin(site.id(), FixtureApplication.USERNAME, FixtureApplication.PASSWORD);
+            RunRecord run = awaitEnd(workbench, site.id(), workbench.runs().start(site.id(), List.of("OrderTea"), null, false));
+            assertEquals(RunStatus.PASSED, run.status(), String.valueOf(run));
+            assertTrue(workbench.library().source(site.id(), "OrderTea").contains("siteUrl(\"" + application.url("/home") + "\")"),
+                    "its file written again where the site is");
         }
     }
 
