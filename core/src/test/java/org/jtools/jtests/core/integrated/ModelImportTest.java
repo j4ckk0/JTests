@@ -25,11 +25,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -123,6 +126,35 @@ class ModelImportTest {
         assertEquals(ModelImport.Status.DONE, state.status(), state.message());
         assertFalse(Files.exists(data.resolve("libllama.so"), java.nio.file.LinkOption.NOFOLLOW_LINKS), "the old pack's llama.cpp went");
         assertTrue(Files.exists(data.resolve("models/Mine.gguf")), "the models stay");
+    }
+
+    @Test
+    void putsThePreviousPackBackWhenItsInstallFailsHalfWay() throws Exception {
+        assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"), "a folder made read-only");
+        importing(TestPacks.pack(temp.resolve("stage"), temp.resolve("tiny.tar.gz")));
+        // the model removed, its folder read-only: the second pack's llama.cpp moves in, then its model cannot
+        Files.delete(data.resolve("models/Tiny-Q8_0.gguf"));
+        Files.delete(data.resolve("models/Tiny-Q8_0-LICENSE"));
+        Path stage = TestPacks.stage(temp.resolve("stage-2"), TestPacks.here(), true);
+        Files.writeString(stage.resolve(IntegratedModels.serverName()), "#!/bin/sh\necho the second llama-server\n");
+        Path second = TestPacks.tarGz(TestPacks.entries(stage, TestPacks.manifest(stage, TestPacks.here()).json()), temp.resolve("second.tar.gz"));
+        List<String> before = dataFiles();
+        String server = Files.readString(data.resolve(IntegratedModels.serverName()));
+        String manifest = Files.readString(data.resolve(ModelPack.MANIFEST));
+        Path modelsFolder = data.resolve("models");
+        Files.setPosixFilePermissions(modelsFolder, PosixFilePermissions.fromString("r-xr-xr-x"));
+        try {
+            assumeTrue(!Files.isWritable(modelsFolder), "a folder this user cannot write: not root");
+            ModelImport.State state = importing(second);
+            assertEquals(ModelImport.Status.FAILED, state.status(), state.message());
+            assertTrue(state.message().contains("models/Tiny-Q8_0"), "the model's move failed, after llama.cpp's: " + state.message());
+        } finally {
+            Files.setPosixFilePermissions(modelsFolder, PosixFilePermissions.fromString("rwxr-xr-x"));
+        }
+        assertEquals(before, dataFiles(), "the first pack's files as they were, the second's taken out, nothing aside left");
+        assertEquals(server, Files.readString(data.resolve(IntegratedModels.serverName())), "the first pack's server put back");
+        assertEquals(manifest, Files.readString(data.resolve(ModelPack.MANIFEST)), "and its manifest");
+        assertEquals("libllama.so.0.4.0", Files.readSymbolicLink(data.resolve("libllama.so.0")).toString(), "and its links");
     }
 
     @Test

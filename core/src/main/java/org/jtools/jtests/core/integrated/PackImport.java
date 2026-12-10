@@ -29,10 +29,15 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import org.jtools.jtests.core.workbench.RunnableParts.Platform;
 
@@ -47,6 +52,9 @@ final class PackImport {
 
     /** The folder a pack is unpacked into before its checks: nothing in it is looked for as a model. */
     static final String STAGING = ".importing";
+    /** The folder the files a pack replaces are moved to while it is installed, to be put back if the install fails. */
+    static final String REPLACED = ".replaced";
+    private static final Logger LOG = Logger.getLogger(PackImport.class.getName());
     /** The folder a pack holds everything in. */
     static final String ROOT = "llm/";
     /** The largest manifest read: far more than any pack's. */
@@ -169,28 +177,72 @@ final class PackImport {
      * Moves the pack into the data folder, the integrated model's server stopped first: the llama.cpp of the pack
      * imported before goes — the files its manifest names, nothing else —, this pack's takes its place, its models join
      * those there (one of the same name replaced), and its manifest is kept, for the next pack to know what to replace.
+     * All or nothing: what it replaces is moved aside first, and put back if a move fails — a file held open, a
+     * folder that cannot be written —, this pack's files then taken out again.
      */
     private void install() throws IOException {
         job.progress("Installing", 0, 0);
         Path folder = models.folder();
+        Path aside = folder.resolve(REPLACED);
         models.change(() -> {
-            for (ModelPack before : models.installedPack().stream().toList()) {
-                for (String path : before.llamaCppPaths()) Files.deleteIfExists(folder.resolve(path));
+            ModelImport.deleteTree(aside);   // what an install cut short by the program's end left
+            Set<String> replaced = new LinkedHashSet<>();
+            models.installedPack().ifPresent(before -> replaced.addAll(before.llamaCppPaths()));
+            replaced.add(ModelPack.MANIFEST);
+            replaced.addAll(manifest.files().keySet());
+            replaced.addAll(manifest.links().keySet());
+            List<String> movedAside = new ArrayList<>(), placed = new ArrayList<>();
+            try {
+                for (String path : replaced) {
+                    Path target = folder.resolve(path);
+                    if (!Files.exists(target, LinkOption.NOFOLLOW_LINKS)) continue;
+                    Path kept = aside.resolve(path);
+                    Files.createDirectories(kept.getParent());
+                    Files.move(target, kept);
+                    movedAside.add(path);
+                }
+                for (String path : manifest.files().keySet()) {
+                    Path target = folder.resolve(path);
+                    Files.createDirectories(target.getParent());
+                    placed.add(path);
+                    Files.move(staging.resolve(path), target);
+                }
+                for (Map.Entry<String, String> link : manifest.links().entrySet()) {
+                    placed.add(link.getKey());
+                    Files.createSymbolicLink(folder.resolve(link.getKey()), Path.of(link.getValue()));
+                }
+                // the server runs once imported, whatever mode the archive gave it
+                ModelImport.makeExecutable(folder.resolve(manifest.llamaCpp().server()));
+                placed.add(ModelPack.MANIFEST);
+                Files.writeString(folder.resolve(ModelPack.MANIFEST), manifestText, StandardCharsets.UTF_8);
+            } catch (IOException | RuntimeException failed) {
+                putBack(folder, aside, placed, movedAside);
+                throw failed;
             }
-            Files.deleteIfExists(folder.resolve(ModelPack.MANIFEST));
-            for (String path : manifest.files().keySet()) {
-                Path target = folder.resolve(path);
-                Files.createDirectories(target.getParent());
-                Files.move(staging.resolve(path), target, StandardCopyOption.REPLACE_EXISTING);
-            }
-            for (Map.Entry<String, String> link : manifest.links().entrySet()) {
-                Path target = folder.resolve(link.getKey());
-                if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) Files.delete(target);
-                Files.createSymbolicLink(target, Path.of(link.getValue()));
-            }
-            // the server runs once imported, whatever mode the archive gave it
-            ModelImport.makeExecutable(folder.resolve(manifest.llamaCpp().server()));
-            Files.writeString(folder.resolve(ModelPack.MANIFEST), manifestText, StandardCharsets.UTF_8);
+            ModelImport.deleteTree(aside);
         });
+    }
+
+    /** An install undone: this pack's files taken out, those it replaced put back where they were. */
+    private static void putBack(Path folder, Path aside, List<String> placed, List<String> movedAside) {
+        for (String path : placed.reversed()) {
+            try {
+                Files.deleteIfExists(folder.resolve(path));
+            } catch (IOException stuck) {
+                LOG.log(Level.WARNING, "a model pack's file could not be taken out of " + folder + ": " + path, stuck);
+            }
+        }
+        for (String path : movedAside) {
+            try {
+                Files.move(aside.resolve(path), folder.resolve(path), StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException stuck) {
+                LOG.log(Level.WARNING, "a file the model pack replaced could not be put back in " + folder + ": " + path, stuck);
+            }
+        }
+        try {
+            ModelImport.deleteTree(aside);
+        } catch (IOException stuck) {
+            LOG.log(Level.WARNING, "the folder " + aside + " could not be removed", stuck);
+        }
     }
 }

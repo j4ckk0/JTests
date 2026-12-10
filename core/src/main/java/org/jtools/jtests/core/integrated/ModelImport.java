@@ -46,8 +46,9 @@ import org.jtools.jtests.core.JTestsException;
  * ({@code .gguf}) is checked to be one and copied into {@code models/}, to run on the llama.cpp a pack brought. One
  * import at a time, on a thread of its own: the page polls its {@link State}, and may cancel it. Whatever ends it —
  * done, refused, failed, cancelled —, nothing half written is left where the integrated model is looked for: a pack is
- * unpacked into a folder of its own and moved into place once checked whole, a GGUF copied into a {@code .part} file
- * renamed once complete.
+ * unpacked into a folder of its own and moved into place once checked whole, what it replaces put back if that fails;
+ * a GGUF copied into a {@code .part} file renamed once complete. Only a program killed while a pack's files move can
+ * leave them half moved.
  */
 public final class ModelImport {
 
