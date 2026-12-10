@@ -1,4 +1,4 @@
-import { Component, DestroyRef, effect, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ApiService, Run } from '../api.service';
 import { CodeView } from '../shared/code-view';
@@ -14,17 +14,20 @@ import { SiteSelectionService } from '../site-selection.service';
   selector: 'app-run-detail',
   imports: [RouterLink, LocalTime, CodeView],
   template: `
-    <p><a routerLink="/runs">← Runs</a></p>
-    @if (run(); as run) {
-      <h1>{{ run.title }} <span class="badge {{ run.status }}">{{ run.status }}</span></h1>
+    @if (!id()) {
+      <p class="panel muted">Choose a run in the list: each step's result, the screenshots, its bug report.</p>
+    } @else if (run(); as run) {
       <section class="panel stack">
-        <div class="row">
-          <span>{{ run.passed }} passed · {{ run.failed }} failed{{ run.skipped ? ' · ' + run.skipped + ' skipped' : '' }}</span>
+        <div class="detail-head">
+          <h2>{{ run.title }}</h2>
+          <span class="badge {{ run.status }}">{{ run.status }}</span>
           <span class="muted">started {{ run.startedAt | localTime }}@if (run.endedAt) {, ended {{ run.endedAt | localTime: 'time' }}}</span>
-          <span class="grow"></span>
+        </div>
+        <div class="detail-actions">
+          <span>{{ run.passed }} passed · {{ run.failed }} failed{{ run.skipped ? ' · ' + run.skipped + ' not run' : '' }}</span>
           @if (run.status === 'running') {
             <span class="busy" role="status">{{ run.running ? 'Running ' + run.running + '…' : 'Starting…' }}</span>
-            <button type="button" class="danger" (click)="cancel(run.id)">Stop</button>
+            <button type="button" class="danger stop" (click)="cancel(run.id)">Stop</button>
           }
         </div>
         @if (run.error) {
@@ -100,6 +103,9 @@ import { SiteSelectionService } from '../site-selection.service';
     summary {
       cursor: pointer;
     }
+    .stop {
+      margin-left: auto;
+    }
     figure {
       margin: 0;
     }
@@ -117,7 +123,8 @@ import { SiteSelectionService } from '../site-selection.service';
   `,
 })
 export class RunDetail {
-  readonly id = input.required<string>();
+  /** The run's id, as the route gives it; none, nothing chosen. */
+  readonly id = input<string>();
   private readonly selection = inject(SiteSelectionService);
   private readonly api = inject(ApiService);
   protected readonly call = new ViewCall();
@@ -127,10 +134,15 @@ export class RunDetail {
   constructor() {
     effect(() => {
       const site = this.selection.selectedId();
-      if (site) this.load(site, this.id());
+      const id = this.id();
+      untracked(() => {
+        this.run.set(undefined);
+        this.report.set(undefined);
+        if (site && id) this.load(site, id);
+      });
     });
     const timer = setInterval(() => {
-      if (this.run()?.status === 'running') this.load(this.selection.selectedId(), this.id());
+      if (this.run()?.status === 'running') this.load(this.selection.selectedId(), this.id()!);
     }, 1000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
@@ -140,7 +152,7 @@ export class RunDetail {
   }
 
   protected screenshot(name: string): string {
-    return this.api.screenshotUrl(this.selection.selectedId(), this.id(), name);
+    return this.api.screenshotUrl(this.selection.selectedId(), this.id()!, name);
   }
 
   protected cancel(id: string): void {

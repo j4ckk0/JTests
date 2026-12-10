@@ -37,8 +37,16 @@ export const routes: Routes = [
       { path: ':name', component: SuiteDetail },
     ],
   },
-  { path: 'runs', component: Runs, title: 'Runs · JTests' },
-  { path: 'runs/:id', component: RunDetail, title: 'Run · JTests' },
+  // the list, and beside it the run chosen
+  {
+    path: 'runs',
+    component: Runs,
+    title: 'Runs · JTests',
+    children: [
+      { path: '', component: RunDetail },
+      { path: ':id', component: RunDetail },
+    ],
+  },
   // the list, and beside it the site chosen (or "new"), or its map's page
   {
     path: 'sites',
