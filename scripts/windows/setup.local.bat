@@ -52,6 +52,9 @@ call :keep llm-linux.tar.gz "%LLM_LINUX%" || exit /b 1
 call :keep llm-windows.zip "%LLM_WINDOWS%" || exit /b 1
 rem the licences: files all named LICENSE, downloaded each under its own name
 "%CURL%" -fsSL -o "%DIST%\llm-LICENSE" "%LLM_LICENSE%" || exit /b 1
+"%CURL%" -fsSL -o "%DIST%\llm-LICENSE-cpp-httplib" "%LLM_LICENSE_HTTPLIB%" || exit /b 1
+"%CURL%" -fsSL -o "%DIST%\llm-LICENSE-jsonhpp" "%LLM_LICENSE_JSON%" || exit /b 1
+"%CURL%" -fsSL -o "%DIST%\llm-LICENSE-BoringSSL" "%LLM_LICENSE_BORINGSSL%" || exit /b 1
 "%CURL%" -fsSL -o "%DIST%\model-LICENSE" "%MODEL_LICENSE%" || exit /b 1
 call :keep model.gguf "%MODEL%" || exit /b 1
 set "HASH="

@@ -89,6 +89,12 @@ into its data folder (~/.jtests/llm/); doc/COMPONENTS.md says what each part is 
 llama.cpp b10896, for the pack's platform — https://github.com/ggml-org/llama.cpp/releases/tag/b10896 — MIT License:
 LICENSE. Of its release build, llama-server and the libraries it loads, carried unmodified; JTests runs llama-server
 on the user's computer.
+Compiled into those libraries by llama.cpp's build — the licences its own llama command embeds, carried beside them:
+cpp-httplib (https://github.com/yhirose/cpp-httplib, as llama.cpp b10896 vendors it) — MIT License:
+LICENSE-cpp-httplib; JSON for Modern C++ (https://github.com/nlohmann/json, as llama.cpp b10896 vendors it) — MIT
+License: LICENSE-jsonhpp; and in the Windows pack only, BoringSSL 0.20260903.0
+(https://boringssl.googlesource.com/boringssl) — Apache License 2.0: LICENSE-BoringSSL. On Linux, llama.cpp uses the
+system's OpenSSL 3, which the pack does not carry.
 LLVM's OpenMP runtime (libomp.dll), inside llama.cpp's Windows build — the licence its LICENSE-LLVM-OpenMP gives
 (Apache License 2.0 with LLVM Exceptions): LICENSE-LLVM-OpenMP. The Windows pack only.
 Qwen3-1.7B, 8-bit GGUF (models/Qwen3-1.7B-Q8_0.gguf, SHA-256

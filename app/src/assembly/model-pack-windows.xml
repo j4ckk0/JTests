@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- releases/jtests-<version>-model-qwen3-1.7b-windows.zip: the Windows model pack, llm/ alone, which JTests imports into
      its data folder (core's ModelImport) or a person unpacks beside a JTests' jar: llama.cpp's server for Windows with
-     the DLLs it loads (MIT) and LLVM's OpenMP runtime (its LICENSE-LLVM-OpenMP), Qwen3-1.7B's weights in models/
+     the DLLs it loads (MIT; what they compile in, cpp-httplib, nlohmann/json and BoringSSL, in LICENSE-cpp-httplib,
+     LICENSE-jsonhpp and LICENSE-BoringSSL) and LLVM's OpenMP runtime (its LICENSE-LLVM-OpenMP), Qwen3-1.7B's weights in models/
      (Apache-2.0), each with its licence, and the manifest jtests-model-pack.json, which gives every file's SHA-256 (the
      profile dist-model gathered and wrote them). -->
 <assembly xmlns="http://maven.apache.org/ASSEMBLY/2.2.0"

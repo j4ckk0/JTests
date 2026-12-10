@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- releases/jtests-<version>-model-qwen3-1.7b-linux.tar.gz: the Linux model pack, llm/ alone, which JTests imports into
      its data folder (core's ModelImport) or a person unpacks beside a JTests' jar: llama.cpp's server for Linux with the
-     libraries it loads (MIT), Qwen3-1.7B's weights in models/ (Apache-2.0), each with its licence, and the manifest
+     libraries it loads (MIT; what they compile in, cpp-httplib and nlohmann/json, in LICENSE-cpp-httplib and
+     LICENSE-jsonhpp), Qwen3-1.7B's weights in models/ (Apache-2.0), each with its licence, and the manifest
      jtests-model-pack.json, which gives every file's SHA-256 (the profile dist-model gathered and wrote them). The
      libraries' symbolic links stay links. -->
 <assembly xmlns="http://maven.apache.org/ASSEMBLY/2.2.0"

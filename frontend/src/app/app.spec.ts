@@ -22,7 +22,7 @@ describe('App', () => {
     expect(page.querySelector('footer')?.textContent).toContain('1.2.3');
   });
 
-  it('opens the pages of the models to download and of JTests’ releases from Help', async () => {
+  it('opens the pages of the models to download, of JTests’ releases and of its licences from Help', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     TestBed.inject(HttpTestingController).expectOne('api/about').flush({ name: 'JTests', version: '1.2.3' });
@@ -38,6 +38,14 @@ describe('App', () => {
     fixture.detectChanges();
     button('JTests releases').click();
     expect(opened).toHaveBeenCalledWith('https://github.com/j4ckk0/JTests/releases', '_blank', 'noopener');
+    button('Help').click();
+    fixture.detectChanges();
+    button('Licences and third-party software').click();
+    expect(opened).toHaveBeenCalledWith('https://github.com/j4ckk0/JTests/blob/main/NOTICE', '_blank', 'noopener');
+    button('Help').click();
+    fixture.detectChanges();
+    button('What JTests carries').click();
+    expect(opened).toHaveBeenCalledWith('https://github.com/j4ckk0/JTests/blob/main/doc/COMPONENTS.md', '_blank', 'noopener');
     opened.mockRestore();
   });
 

@@ -63,6 +63,27 @@ class ModelPacksTest {
         assertTrue(Files.readString(Path.of("app/pom.xml")).contains("<descriptor>src/assembly/model-pack-linux.xml</descriptor>"));
     }
 
+    /**
+     * Each pack carries the licence of what llama.cpp's server compiles in, as llama.cpp's own llama command embeds
+     * them: cpp-httplib and nlohmann/json, and on Windows BoringSSL. externals.conf names where setup downloads each.
+     */
+    @Test
+    void eachPackCarriesTheLicencesOfWhatLlamaCppCompilesIn() throws Exception {
+        String pom = Files.readString(Path.of("app/pom.xml")), externals = Files.readString(Path.of("externals.conf"));
+        for (String licence : List.of("LICENSE", "LICENSE-cpp-httplib", "LICENSE-jsonhpp", "LICENSE-BoringSSL")) {
+            List<String> platforms = licence.equals("LICENSE-BoringSSL") ? List.of("windows") : List.of("linux", "windows");
+            for (String platform : platforms) {
+                String copy = "<copy file=\"${jtests.dist.archives}/llm-" + licence + "\" tofile=\"${jtests.pack.work}/" + platform + "/" + licence + "\"/>";
+                assertTrue(pom.contains(copy), "the " + platform + " pack carries " + licence);
+            }
+            assertTrue(pom.contains("<available file=\"${jtests.dist.archives}/llm-" + licence + "\"/>"), "the build refuses to go without " + licence);
+        }
+        for (String variable : List.of("LLM_LICENSE", "LLM_LICENSE_HTTPLIB", "LLM_LICENSE_JSON", "LLM_LICENSE_BORINGSSL")) {
+            assertTrue(Pattern.compile("(?m)^" + variable + "=https://\\S+$").matcher(externals).find(), "externals.conf: " + variable);
+            assertTrue(Files.readString(Path.of("scripts/linux/setup.local.sh")).contains("$" + variable + "\""), "setup downloads " + variable);
+        }
+    }
+
     @Test
     void thePacksModelIsTheOneExternalsConfNames() throws Exception {
         String pom = Files.readString(Path.of("app/pom.xml"));

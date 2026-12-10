@@ -340,13 +340,16 @@ doc/       ARCHITECTURE.md (the modules, the API, where a feature goes), COMPONE
 
 [NOTICE](NOTICE) lists every third-party component JTests carries, with its source and licence. Each distribution
 holds their licence texts in `licences/`, `jre/legal/` and `node/LICENSE`; a model pack, its own beside what it holds.
+In JTests, *Help ▸ Licences and third-party software…* opens NOTICE, and *Help ▸ What JTests carries…*
+[doc/COMPONENTS.md](doc/COMPONENTS.md), which says what each component is for, file by file.
 
 - **In `jtests.jar`**: JToolsFramework, Playwright for Java, Anthropic's Java SDK and their dependencies, under the
   Apache License 2.0 or MIT; the page's Angular (MIT), RxJS (Apache License 2.0) and tslib (0BSD); JUnit 5, to compile and run the saved tests, under the Eclipse Public License 2.0 (carried unmodified, its
   source at https://github.com/junit-team/junit5).
 - **Beside it**: a Java runtime (Eclipse Temurin, GPL v2 with the "Classpath" exception) and Node.js (MIT).
-- **In a model pack**, downloaded apart: llama.cpp (MIT; on Windows with LLVM's OpenMP runtime, Apache License 2.0
-  with LLVM Exceptions) and Qwen3-1.7B (Apache License 2.0). A GGUF model you import of your own comes under its own
+- **In a model pack**, downloaded apart: llama.cpp (MIT), with what its build compiles in — cpp-httplib and
+  nlohmann/json (MIT), on Windows BoringSSL (Apache License 2.0) — and on Windows LLVM's OpenMP runtime (Apache License
+  2.0 with LLVM Exceptions); Qwen3-1.7B (Apache License 2.0). A GGUF model you import of your own comes under its own
   terms, which JTests does not check.
 - **In a ready-to-run suite** you export: the same `jtests.jar`, Java runtime and Node.js, with the same `NOTICE`,
   `licences/`, `jre/legal/` and `node/LICENSE` ([doc/COMPONENTS.md](doc/COMPONENTS.md)); no browser, no model.

@@ -19,6 +19,10 @@ export class App {
   /** Where to get a language model, and JTests' own downloads: pages on GitHub, for a distribution carries no doc/. */
   protected readonly modelsPage = 'https://github.com/j4ckk0/JTests/blob/main/doc/MODELS.md';
   protected readonly releasesPage = 'https://github.com/j4ckk0/JTests/releases';
+  /** Each third-party component JTests, a model pack or a ready-to-run suite carries: its source, its licence. */
+  protected readonly noticePage = 'https://github.com/j4ckk0/JTests/blob/main/NOTICE';
+  /** What a distribution, a model pack and a ready-to-run suite carry, file by file, each with its licence's text. */
+  protected readonly componentsPage = 'https://github.com/j4ckk0/JTests/blob/main/doc/COMPONENTS.md';
 
   /** A page of the web opened in a new tab of this browser. */
   protected openPage(url: string): void {

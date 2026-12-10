@@ -35,6 +35,9 @@ section as the notes.
   question under way; when it cannot start, JTests says why as the server does — a missing library (on Linux it
   needs OpenSSL 3 and libgomp), not memory alone.
 - Fixed: a model pack whose install fails half way puts the previous pack back as it was.
+- The model packs carry, as files, the licences of what llama.cpp's server compiles in — cpp-httplib and
+  nlohmann/json, and on Windows BoringSSL: the texts llama.cpp's own llama command embeds and shows, which the packs
+  leave out. *Help* opens JTests' NOTICE and doc/COMPONENTS.md, what each component is and its licence.
 
 ## 1.2.0
 

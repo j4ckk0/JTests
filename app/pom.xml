@@ -225,6 +225,9 @@
                         <available file="${jtests.dist.archives}/model.gguf"/>
                         <available file="${jtests.dist.archives}/model-LICENSE"/>
                         <available file="${jtests.dist.archives}/llm-LICENSE"/>
+                        <available file="${jtests.dist.archives}/llm-LICENSE-cpp-httplib"/>
+                        <available file="${jtests.dist.archives}/llm-LICENSE-jsonhpp"/>
+                        <available file="${jtests.dist.archives}/llm-LICENSE-BoringSSL"/>
                         <available file="${jtests.dist.archives}/llm-linux.tar.gz"/>
                         <available file="${jtests.dist.archives}/llm-windows.zip"/>
                       </and></not></condition>
@@ -246,6 +249,14 @@
                     <!-- llama.cpp's licence at the tag, and the model's beside the model: Qwen3-1.7B-Q8_0-LICENSE -->
                     <copy file="${jtests.dist.archives}/llm-LICENSE" tofile="${jtests.pack.work}/linux/LICENSE"/>
                     <copy file="${jtests.dist.archives}/llm-LICENSE" tofile="${jtests.pack.work}/windows/LICENSE"/>
+                    <!-- what llama.cpp's server compiles in, each with its licence, as llama.cpp's own llama command
+                         embeds them: cpp-httplib and nlohmann/json; on Windows BoringSSL too, which Linux takes from
+                         the system (libssl.so.3) -->
+                    <copy file="${jtests.dist.archives}/llm-LICENSE-cpp-httplib" tofile="${jtests.pack.work}/linux/LICENSE-cpp-httplib"/>
+                    <copy file="${jtests.dist.archives}/llm-LICENSE-jsonhpp" tofile="${jtests.pack.work}/linux/LICENSE-jsonhpp"/>
+                    <copy file="${jtests.dist.archives}/llm-LICENSE-cpp-httplib" tofile="${jtests.pack.work}/windows/LICENSE-cpp-httplib"/>
+                    <copy file="${jtests.dist.archives}/llm-LICENSE-jsonhpp" tofile="${jtests.pack.work}/windows/LICENSE-jsonhpp"/>
+                    <copy file="${jtests.dist.archives}/llm-LICENSE-BoringSSL" tofile="${jtests.pack.work}/windows/LICENSE-BoringSSL"/>
                     <basename property="jtests.pack.modelStem" file="${jtests.pack.modelFile}" suffix=".gguf"/>
                     <copy file="${jtests.dist.archives}/model-LICENSE" tofile="${jtests.pack.work}/linux/models/${jtests.pack.modelStem}-LICENSE"/>
                     <copy file="${jtests.dist.archives}/model-LICENSE" tofile="${jtests.pack.work}/windows/models/${jtests.pack.modelStem}-LICENSE"/>

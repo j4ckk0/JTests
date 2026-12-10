@@ -48,7 +48,8 @@ if $with_model; then
   keep llm-linux.tar.gz "$LLM_LINUX" || exit 1
   keep llm-windows.zip "$LLM_WINDOWS" || exit 1
   # the licences: files all named LICENSE, which fetch would take for one another
-  for licence in "llm-LICENSE $LLM_LICENSE" "model-LICENSE $MODEL_LICENSE"; do
+  for licence in "llm-LICENSE $LLM_LICENSE" "llm-LICENSE-cpp-httplib $LLM_LICENSE_HTTPLIB" "llm-LICENSE-jsonhpp $LLM_LICENSE_JSON" \
+                 "llm-LICENSE-BoringSSL $LLM_LICENSE_BORINGSSL" "model-LICENSE $MODEL_LICENSE"; do
     set -- $licence
     curl -fsSL -o "$dist_dir/$1" "$2" || { echo "download failed: $2" >&2; exit 1; }
   done

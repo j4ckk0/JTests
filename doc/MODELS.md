@@ -27,8 +27,8 @@ They are on JTests' releases page, beside the archives: https://github.com/j4ckk
 
 | Pack | For | Size | What it holds |
 |---|---|---|---|
-| `jtests-<version>-model-qwen3-1.7b-linux.tar.gz` | Linux x64 | about 1.8 GB | llama.cpp's server (its build b10896) and the libraries it loads; Qwen3-1.7B, `models/Qwen3-1.7B-Q8_0.gguf`; their licences; `jtests-model-pack.json` |
-| `jtests-<version>-model-qwen3-1.7b-windows.zip` | Windows x64 | about 1.8 GB | the same for Windows, with the OpenMP runtime of LLVM that llama.cpp's build loads, and its licence |
+| `jtests-<version>-model-qwen3-1.7b-linux.tar.gz` | Linux x64 | about 1.8 GB | llama.cpp's server (its build b10896) and the libraries it loads; Qwen3-1.7B, `models/Qwen3-1.7B-Q8_0.gguf`; their licences, with those of what llama.cpp compiles in (cpp-httplib, nlohmann/json); `jtests-model-pack.json` |
+| `jtests-<version>-model-qwen3-1.7b-windows.zip` | Windows x64 | about 1.8 GB | the same for Windows, with the OpenMP runtime of LLVM that llama.cpp's build loads, and BoringSSL compiled in, each with its licence |
 
 On Linux, llama.cpp's server also needs these libraries of the system: OpenSSL 3 (`libssl.so.3`, `libcrypto.so.3`)
 and libgomp (`libgomp.so.1`). When one is missing, JTests says which as the model starts.

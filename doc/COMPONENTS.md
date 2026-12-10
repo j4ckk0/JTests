@@ -63,6 +63,8 @@ A pack is the folder `llm/`, each file of it named, with its SHA-256, in its man
 | `jtests-model-pack.json` | the manifest: what the pack is, its platform, the model, llama.cpp's build, the sources, every file's SHA-256 and the libraries' links | — |
 | `llama-server` (`llama-server.exe`), `libllama-server-impl.so`, `libllama-common.so*`, `libllama.so*`, `libmtmd.so*`, `libggml.so*`, `libggml-base.so*`, `libggml-cpu-*.so` (Windows: `llama-server-impl.dll`, `llama-common.dll`, `llama.dll`, `mtmd.dll`, `ggml.dll`, `ggml-base.dll`, `ggml-cpu-*.dll`) | llama.cpp's server, b10896, and the libraries it loads — ggml's CPU back ends among them, of which it picks the one this processor runs best | MIT (`LICENSE`) |
 | `libomp.dll` (Windows only) | LLVM's OpenMP runtime, which llama.cpp's Windows build loads | Apache License 2.0 with LLVM Exceptions (`LICENSE-LLVM-OpenMP`) |
+| (compiled into llama.cpp's libraries) | cpp-httplib and nlohmann/json, the server's HTTP and JSON, as llama.cpp b10896 vendors them | MIT (`LICENSE-cpp-httplib`, `LICENSE-jsonhpp`) |
+| (compiled into the Windows libraries only) | BoringSSL 0.20260903.0, its TLS; on Linux llama.cpp uses the system's OpenSSL 3 instead | Apache License 2.0 (`LICENSE-BoringSSL`) |
 | `models/Qwen3-1.7B-Q8_0.gguf` | Qwen3-1.7B, 8-bit weights | Apache License 2.0 (`models/Qwen3-1.7B-Q8_0-LICENSE`) |
 
 ### llama.cpp's server — `llama-server`
