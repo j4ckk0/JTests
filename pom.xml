@@ -50,13 +50,13 @@
   </modules>
 
   <properties>
-    <revision>1.2.0</revision>
+    <revision>1.2.1</revision>
     <!-- the program (jtools-parent says what each is for) -->
     <jtools.app.id>jtests</jtools.app.id>
     <jtools.app.name>JTests</jtools.app.name>
     <jtools.app.mainClass>org.jtools.jtests.app.Launcher</jtools.app.mainClass>
     <jtools.app.port>8096</jtools.app.port>
-    <jtools.app.windowsVersion>1.2.0.0</jtools.app.windowsVersion>
+    <jtools.app.windowsVersion>1.2.1.0</jtools.app.windowsVersion>
     <!-- the modules no class names, which jdeps cannot see: jtools-parent's two, the zip file system Playwright
          unpacks its driver from the jar with, sun.misc.Unsafe that gson, Kotlin and Okio reach by reflection, and
          the compiler the saved tests are compiled with (javax.tools) -->

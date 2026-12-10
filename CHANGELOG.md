@@ -23,10 +23,18 @@ section as the notes.
   page, holds llama.cpp's server for the platform and Qwen3-1.7B, with their licences and a manifest of every file's
   SHA-256. *Language model ▸ Import a model…* takes a pack, or a GGUF model of your own, by its path on this computer
   (typed, or found with *Browse…*): a pack is checked — this platform's, every file against its SHA-256 — and unpacked
-  into `~/.jtests/llm/`, a GGUF checked to be one and copied into `~/.jtests/llm/models/`, to run on the llama.cpp a pack brought; the import
-  shows how far it is, and *Cancel* stops it, nothing kept. The models imported are listed there, to use or remove; a
-  model in `llm/` beside JTests' jar (a 1.2.0 with-model distribution's, copied there) is listed too.
-- Fixed: a test that logs in by hand, run without a window, no longer counts as passed.
+  into `~/.jtests/llm/`, a GGUF checked to be one and copied into `~/.jtests/llm/models/`, to run on the llama.cpp a
+  pack brought; the import shows how far it is, and *Cancel* stops it, nothing kept. The models imported are listed
+  there, to use or remove; a model in `llm/` beside JTests' jar (a 1.2.0 with-model distribution's, copied there) is
+  listed too.
+- Fixed: a test that logs in by hand, run without a window, no longer counts as passed; and a run where a test did
+  not run — skipped, or aborted — is not passed, as a ready-to-run suite says it too.
+- Fixed: a site's address holding a login (`user:password@`) is refused, and one saved before has the login taken out
+  of it: it went into the tests' files, the runs and the log. Give the login for the session instead.
+- Fixed: the integrated model's server, once stopped for an import or a removal, no longer starts again for a
+  question under way; when it cannot start, JTests says why as the server does — a missing library (on Linux it
+  needs OpenSSL 3 and libgomp), not memory alone.
+- Fixed: a model pack whose install fails half way puts the previous pack back as it was.
 
 ## 1.2.0
 
