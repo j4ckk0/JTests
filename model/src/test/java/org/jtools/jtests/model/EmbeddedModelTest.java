@@ -29,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -75,6 +76,66 @@ class EmbeddedModelTest {
             assertSame(a, catalogue.integrated(server, integrated.resolve("A-Q4.gguf")), "one server for the model, started once");
             assertNotSame(a, catalogue.integrated(server, integrated.resolve("B-Q8.gguf")), "another model, another server");
         }
+    }
+
+    /** A question with no picture: what a fake server is never asked, for it never answers. */
+    private static final ModelRequest QUESTION = new ModelRequest("system", "question", null);
+
+    private static boolean onLinux() { return System.getProperty("os.name").toLowerCase().contains("linux"); }
+
+    /** A model whose server is that shell script, in a folder of its own. */
+    private static EmbeddedModel scripted(Path temp, String name, String script) throws IOException {
+        Path folder = Files.createDirectories(temp.resolve(name));
+        Path server = Files.writeString(folder.resolve("llama-server"), "#!/bin/sh\n" + script);
+        assertTrue(server.toFile().setExecutable(true));
+        return new EmbeddedModel(server, folder.resolve("Model.gguf"), "Model.gguf");
+    }
+
+    @Test
+    void saysWhyItsServerStoppedAsItStarted(@TempDir Path temp) throws Exception {
+        assumeTrue(onLinux(), "a shell script as the server");
+        EmbeddedModel missing = scripted(temp, "missing", "echo './llama-server: error while loading shared libraries: libssl.so.3: "
+                + "cannot open shared object file: No such file or directory' >&2\nexit 127\n");
+        String why = assertThrows(ModelException.class, () -> missing.answer(QUESTION)).getMessage();
+        assertTrue(why.contains("libssl.so.3: cannot open shared object file") && why.contains("OpenSSL 3") && !why.contains("memory"), why);
+
+        EmbeddedModel tooBig = scripted(temp, "big", "echo 'llama_model_load: error loading model: failed to allocate buffer'\nexit 1\n");
+        why = assertThrows(ModelException.class, () -> tooBig.answer(QUESTION)).getMessage();
+        assertTrue(why.contains("exit 1") && why.contains("failed to allocate buffer") && why.contains("Is there memory enough for Model.gguf"), why);
+
+        EmbeddedModel other = scripted(temp, "other", "echo 'main: unknown argument: --no-webui'\nexit 1\n");
+        why = assertThrows(ModelException.class, () -> other.answer(QUESTION)).getMessage();
+        assertTrue(why.endsWith("its server saying: main: unknown argument: --no-webui."), why);
+
+        EmbeddedModel silent = scripted(temp, "silent", "exit 3\n");
+        why = assertThrows(ModelException.class, () -> silent.answer(QUESTION)).getMessage();
+        assertTrue(why.contains("exit 3") && why.contains("is there memory enough"), why);
+    }
+
+    @Test
+    void neverStartsItsServerAgainOnceClosed(@TempDir Path temp) throws Exception {
+        assumeTrue(onLinux(), "a shell script as the server");
+        Path starts = temp.resolve("starts");
+        EmbeddedModel model = scripted(temp, "counted", "echo started >> '" + starts + "'\nexit 1\n");
+        assertThrows(ModelException.class, () -> model.answer(QUESTION));
+        assertThrows(ModelException.class, () -> model.answer(QUESTION));
+        assertEquals(2, Files.readAllLines(starts).size(), "a start that failed is tried again at the next question");
+
+        model.close();
+        assertEquals(EmbeddedModel.CLOSED, assertThrows(ModelException.class, () -> model.answer(QUESTION)).getMessage());
+        assertEquals(2, Files.readAllLines(starts).size(), "a question still holding a closed model starts no server");
+
+        // as the catalogue closes the model it replaces, or stops before a model's files change
+        try (ModelCatalogue catalogue = new ModelCatalogue()) {
+            IntegratedModels integrated = new IntegratedModels(Files.createDirectories(temp.resolve("data/models")).getParent(), List.of());
+            Files.copy(temp.resolve("counted/llama-server"), temp.resolve("data/llama-server"));
+            assertTrue(temp.resolve("data/llama-server").toFile().setExecutable(true));
+            Files.writeString(temp.resolve("data/models/A.gguf"), "GGUF a");
+            LanguageModel held = catalogue.integrated(integrated.server().orElseThrow(), integrated.resolve("A.gguf"));
+            catalogue.stopIntegrated();
+            assertEquals(EmbeddedModel.CLOSED, assertThrows(ModelException.class, () -> held.answer(QUESTION)).getMessage());
+        }
+        assertEquals(2, Files.readAllLines(starts).size());
     }
 
     @Test

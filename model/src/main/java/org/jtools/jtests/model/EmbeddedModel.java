@@ -20,16 +20,22 @@ package org.jtools.jtests.model;
  * #L%
  */
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.net.ServerSocket;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Logger;
@@ -44,7 +50,8 @@ import org.jtools.jtests.core.port.ModelRequest;
  * {@code llm/}; core's {@code IntegratedModels} finds them. The server is started at the first question — on a free
  * port of this computer only, its reasoning ("thinking") off, so that it answers at once — and stopped with the
  * program, or when another model is chosen; the questions go to it as to any OpenAI-compatible server. Nothing leaves
- * the computer.
+ * the computer. Once closed — replaced, or its files about to change — it never starts its server again: a question
+ * still holding it is refused.
  */
 public final class EmbeddedModel implements LanguageModel, AutoCloseable {
 
@@ -57,6 +64,10 @@ public final class EmbeddedModel implements LanguageModel, AutoCloseable {
     /** How long a stop waits for the server's process to be gone. */
     static final Duration STOP_TIMEOUT = Duration.ofSeconds(5);
     private static final Pattern THINKING = Pattern.compile("(?s)<think>.*?</think>");
+    /** What a question to a closed model is told. */
+    static final String CLOSED = "The integrated model was stopped: a model was imported, removed or chosen meanwhile. Ask again.";
+    /** What the system's loader says when a library the server needs is missing. */
+    private static final String MISSING_LIBRARY = "error while loading shared libraries";
     private static final Logger LOG = Logger.getLogger(EmbeddedModel.class.getName());
 
     private final Path server;
@@ -66,6 +77,8 @@ public final class EmbeddedModel implements LanguageModel, AutoCloseable {
     private volatile Process process;
     /** Stops the server whatever ends this JVM, while it runs: it must not outlive it. */
     private volatile Thread shutdownHook;
+    /** Closed for good: its server never starts again. Volatile, read after {@code process} is set, as close sets it before reading that. */
+    private volatile boolean closed;
     private OpenAiCompatibleModel client;
 
     /** That model, run by llama.cpp's server at that path; {@code name}: the model's, as the user chose it. */
@@ -94,11 +107,18 @@ public final class EmbeddedModel implements LanguageModel, AutoCloseable {
     public int maxPageChars() { return MAX_PAGE_CHARS; }
 
     /**
-     * Stops the server, and what it started — at once: an answer under way then fails. It waits a few seconds for the
-     * process to be gone, so that its files can be replaced or removed next: Windows refuses that while it runs.
+     * Stops the server for good, and what it started — at once: an answer under way then fails, and a question asked
+     * later is refused rather than starting a server nothing would stop. It waits a few seconds for the process to be
+     * gone, so that its files can be replaced or removed next: Windows refuses that while it runs.
      */
     @Override
     public void close() {
+        closed = true;
+        stopServer();
+    }
+
+    /** Stops the server, if it runs: the model may start it again, as after a start that failed. */
+    private void stopServer() {
         Process running = process;
         process = null;
         if (running != null) {
@@ -122,30 +142,39 @@ public final class EmbeddedModel implements LanguageModel, AutoCloseable {
         }
     }
 
-    /** The client of the server, the server started first if it is not running. */
+    /** The client of the server, the server started first if it is not running; refused once the model is closed. */
     private OpenAiCompatibleModel started() throws ModelException {
+        if (closed) throw new ModelException(CLOSED);
         Process running = process;
         if (running != null && running.isAlive() && client != null) return client;
-        close();
+        stopServer();
         client = null;
         int port = freePort();
+        Process starting;
         try {
-            process = new ProcessBuilder(command(port)).directory(server.getParent().toFile()).redirectErrorStream(true)
-                    .redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+            starting = new ProcessBuilder(command(port)).directory(server.getParent().toFile()).redirectErrorStream(true).start();
         } catch (IOException failed) {
             throw new ModelException("The integrated model could not be started: " + failed.getMessage(), failed);
         }
-        Thread hook = Thread.ofPlatform().unstarted(this::close);
+        ServerOutput output = new ServerOutput(starting.getInputStream());
+        process = starting;
+        // closed as it started: the close saw no process to stop, so it is stopped here
+        if (closed) {
+            stopServer();
+            throw new ModelException(CLOSED);
+        }
+        Thread hook = Thread.ofPlatform().unstarted(this::stopServer);
         shutdownHook = hook;
         Runtime.getRuntime().addShutdownHook(hook);
         String url = "http://127.0.0.1:" + port;
         LOG.info(() -> "the integrated model " + name + " starting on " + url);
         try {
-            awaitReady(url);
+            awaitReady(url, output);
         } catch (ModelException failed) {
-            close();   // no server left behind, half started
+            stopServer();   // no server left behind, half started
             throw failed;
         }
+        output.forget();
         client = new OpenAiCompatibleModel("The integrated model", url, name, "", false);
         return client;
     }
@@ -157,15 +186,13 @@ public final class EmbeddedModel implements LanguageModel, AutoCloseable {
     }
 
     /** Waits for the server to have loaded the weights: its /health answers 200 then. */
-    private void awaitReady(String url) throws ModelException {
+    private void awaitReady(String url, ServerOutput output) throws ModelException {
         HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
         long deadline = System.nanoTime() + LOAD_TIMEOUT.toNanos();
         while (System.nanoTime() < deadline) {
             Process running = process;
-            if (running == null) throw new ModelException("The integrated model was stopped as it started.");
-            if (!running.isAlive()) {
-                throw new ModelException("The integrated model stopped as it started (exit " + running.exitValue() + "): is there memory enough for " + name + ", about the size of its file?");
-            }
+            if (running == null) throw new ModelException(closed ? CLOSED : "The integrated model was stopped as it started.");
+            if (!running.isAlive()) throw new ModelException(whyStopped(name, running.exitValue(), output.lastLines()));
             try {
                 HttpResponse<Void> health = http.send(HttpRequest.newBuilder(new URI(url + "/health")).timeout(Duration.ofSeconds(2)).build(),
                         HttpResponse.BodyHandlers.discarding());
@@ -184,6 +211,76 @@ public final class EmbeddedModel implements LanguageModel, AutoCloseable {
             }
         }
         throw new ModelException("The integrated model did not load within " + LOAD_TIMEOUT.toMinutes() + " minutes.");
+    }
+
+    /**
+     * Why the server stopped as it started, in words for the user: a library missing, as the system's loader says it;
+     * else its last words, and memory asked about when they speak of it, or when it said nothing.
+     */
+    static String whyStopped(String name, int exit, List<String> said) {
+        String memory = "there memory enough for " + name + ", about the size of its file?";
+        for (String line : said) {
+            if (line.contains(MISSING_LIBRARY)) {
+                return "The integrated model could not start: a library llama.cpp's server needs is missing on this computer ("
+                        + line.strip() + "). On Linux it needs OpenSSL 3 (libssl.so.3, libcrypto.so.3) and libgomp (libgomp.so.1): "
+                        + "install them with the system's packages.";
+            }
+        }
+        List<String> words = said.stream().map(String::strip).filter(line -> !line.isEmpty()).toList();
+        if (words.isEmpty()) return "The integrated model stopped as it started (exit " + exit + "): is " + memory;
+        String last = String.join(" / ", words.subList(Math.max(0, words.size() - 2), words.size()));
+        boolean aboutMemory = last.toLowerCase(java.util.Locale.ROOT).matches("(?s).*(alloc|memory).*");
+        return "The integrated model stopped as it started (exit " + exit + "), its server saying: " + last
+                + (aboutMemory ? ". Is " + memory : ".");
+    }
+
+    /**
+     * The server's output, read as it comes, for its pipe never to fill: its last lines kept while it starts — why it
+     * stops, when it does —, nothing once it answers, for the questions and answers are never kept.
+     */
+    private static final class ServerOutput {
+        private static final int LINES = 20, LINE_CHARS = 300;
+        private final Deque<String> lines = new ArrayDeque<>();
+        private final Thread reader;
+        private volatile boolean keeping = true;
+
+        ServerOutput(InputStream output) {
+            reader = Thread.ofPlatform().name("llama-server output").daemon(true).start(() -> drain(output));
+        }
+
+        private void drain(InputStream output) {
+            try (BufferedReader in = new BufferedReader(new InputStreamReader(output, StandardCharsets.UTF_8))) {
+                for (String line = in.readLine(); line != null; line = in.readLine()) {
+                    if (keeping) keep(line);
+                }
+            } catch (IOException ended) {
+                // the server stopped: its pipe closed
+            }
+        }
+
+        private synchronized void keep(String line) {
+            if (!keeping) return;
+            lines.addLast(line.length() > LINE_CHARS ? line.substring(0, LINE_CHARS) + "…" : line);
+            if (lines.size() > LINES) lines.removeFirst();
+        }
+
+        /** The server answers: nothing it says is kept from now on. */
+        synchronized void forget() {
+            keeping = false;
+            lines.clear();
+        }
+
+        /** Its last lines, once it has stopped: what is still in the pipe read first, a moment at most. */
+        List<String> lastLines() {
+            try {
+                reader.join(500);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+            synchronized (this) {
+                return List.copyOf(lines);
+            }
+        }
     }
 
     private static int freePort() throws ModelException {
