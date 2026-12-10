@@ -126,7 +126,7 @@ public final class RunReport {
         return switch (run.status()) {
             case PASSED -> "PASSED";
             case FAILED -> "NOT PASSED";
-            case SKIPPED -> "NOT RUN (every step was skipped)";
+            case SKIPPED -> run.passed() == 0 ? "NOT RUN (every step was skipped)" : "NOT PASSED (a test did not run)";
             case ERROR -> "NOT PASSED (it could not run)";
             case CANCELLED -> "STOPPED";
             case RUNNING -> "RUNNING";

@@ -167,9 +167,12 @@ public final class RunScheduler {
             RunRecord ran = run.record();
             // each end below is kept only if the run is still under way: a stop, told first, stays
             if (!passed || ran.failed() > 0) run.end(RunStatus.FAILED, null);
-            else if (ran.results().isEmpty()) run.end(RunStatus.ERROR, "No test ran: is it a JUnit test class, with a @Test method?");
-            else if (ran.passed() == 0) run.end(RunStatus.SKIPPED, "Every test was skipped.");
-            else run.end(RunStatus.PASSED, null);
+            else switch (ran.statusWithoutFailure()) {
+                case ERROR -> run.end(RunStatus.ERROR, "No test ran: is it a JUnit test class, with a @Test method?");
+                case SKIPPED -> run.end(RunStatus.SKIPPED, ran.passed() == 0 ? "Every test was skipped."
+                        : ran.skipped() + " of " + ran.testClasses().size() + " tests did not run: a run passes only when each of its tests did.");
+                default -> run.end(RunStatus.PASSED, null);
+            }
         } catch (TestExecutionException | RuntimeException failed) {
             run.end(RunStatus.ERROR, failed.getMessage());
         } catch (InterruptedException interrupted) {

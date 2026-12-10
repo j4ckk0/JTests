@@ -145,17 +145,15 @@ public final class ConsoleRunner {
                 + run.failed() + " failed, " + run.skipped() + " not run — " + steps + (steps == 1 ? " step" : " steps") + " in "
                 + seconds(Duration.between(Instant.parse(startedAt), Instant.parse(run.endedAt()))));
         out.println("Report: " + report);
-        boolean passed = status == RunStatus.PASSED && run.skipped() == 0;
+        boolean passed = status == RunStatus.PASSED;
         out.println(passed ? "PASSED" : "NOT PASSED");
         return passed ? 0 : 1;
     }
 
-    /** How a run ended, as JTests' own runs say it: a test failed; none ran; none passed; else passed. */
+    /** How a run ended: a test failed, or the run broke; else as JTests' own runs say it ({@link RunRecord#statusWithoutFailure}). */
     private static RunStatus status(RunRecord run) {
         if (!run.error().isEmpty() || run.failed() > 0) return run.results().isEmpty() ? RunStatus.ERROR : RunStatus.FAILED;
-        if (run.results().isEmpty()) return RunStatus.ERROR;
-        if (run.passed() == 0) return RunStatus.SKIPPED;
-        return RunStatus.PASSED;
+        return run.statusWithoutFailure();
     }
 
     /** The last run's report and the screenshots its tests left, gone: a run's report speaks of its own. */

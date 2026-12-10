@@ -116,6 +116,33 @@ class ConsoleRunnerTest {
     private record Run(int status, String output) {}
 
     @Test
+    void exitsOneWhenATestDidNotRunThoughNoneFailed(@TempDir Path folder) throws Exception {
+        Path classes = compile(folder, Map.of("OrderTea", test("OrderTea", "Order tea", false), "ByHand", """
+                import org.junit.jupiter.api.*;
+
+                @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+                class ByHand {
+                    @Test @Order(1) @DisplayName("1. Open the shop")
+                    void step01() {}
+
+                    @Test @Order(2) @DisplayName("2. Log in by hand")
+                    void step02() {
+                        Assumptions.assumeTrue(false, "This test logs in by hand: run it with a window.");
+                    }
+                }
+                """));
+        Path properties = folder.resolve("run.properties"), reports = folder.resolve("reports");
+        Files.writeString(properties, "title=Tea and a login\nsite.name=The Shop\nsite.url=https://shop.example/\nclasses=OrderTea,ByHand\ntests=OrderTea,ByHand\n");
+
+        Run run = run(classes, properties, Map.of(TestEnvironment.REPORT_DIR, reports.toString()));
+        String out = run.output();
+        assertEquals(1, run.status(), "a run passes only when each of its tests did:\n" + out);
+        assertTrue(out.contains("2 tests: 1 passed, 0 failed, 1 not run"), out);
+        assertTrue(out.strip().endsWith("NOT PASSED"), out);
+        assertTrue(Files.readString(reports.resolve("report.md")).contains("**Result: NOT PASSED (a test did not run)**"));
+    }
+
+    @Test
     void tellsEachStepAndExitsOneWhenATestFailed(@TempDir Path folder) throws Exception {
         Path classes = compile(folder, Map.of("OrderTea", test("OrderTea", "Order tea", false), "OrderCoffee", test("OrderCoffee", "Order coffee", true),
                 "Smoke", """

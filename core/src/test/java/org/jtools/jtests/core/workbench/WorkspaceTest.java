@@ -91,6 +91,16 @@ class WorkspaceTest {
         assertEquals(Optional.of(TestOutcome.ABORTED), byHand.outcomeOf("ByHand"), "a test passes only when every step ran and passed");
         assertEquals(0, byHand.passed());
         assertEquals(1, byHand.skipped(), "counted as not run");
+        assertEquals(RunStatus.SKIPPED, byHand.statusWithoutFailure());
+        RunRecord withTea = new RunRecord("20261209-100000-ef56", "shop", "Tea and ByHand", "chrome", List.of("OrderTea", "ByHand"),
+                RunStatus.RUNNING, "", "", "", "", java.util.stream.Stream.concat(
+                        java.util.stream.Stream.of(new TestResult("OrderTea", "step01", "1. Open", TestOutcome.PASSED, 10, "", "")),
+                        byHand.results().stream()).toList(), List.of());
+        assertEquals(RunStatus.SKIPPED, withTea.statusWithoutFailure(), "a test passed, another did not run: not passed");
+        assertEquals(RunStatus.PASSED, new RunRecord("r", "shop", "Tea", "chrome", List.of("OrderTea"), RunStatus.RUNNING, "", "", "", "",
+                withTea.results().subList(0, 1), List.of()).statusWithoutFailure());
+        assertEquals(RunStatus.ERROR, new RunRecord("r", "shop", "None", "chrome", List.of("None"), RunStatus.RUNNING, "", "", "", "",
+                List.of(), List.of()).statusWithoutFailure(), "none ran");
         assertEquals("", run.browser(), "a run of 1.0.0 did not say its browser");
         assertEquals(List.of("a line"), run.output());
     }

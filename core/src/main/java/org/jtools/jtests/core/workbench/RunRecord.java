@@ -67,6 +67,16 @@ public record RunRecord(String id, String siteId, String title, String browser, 
         return Optional.of(TestOutcome.PASSED);
     }
 
+    /**
+     * How a run that ended went, no test failed and nothing broken: passed only when every test it ran passed — one
+     * skipped or aborted (a login by hand, run without a window) leaves it skipped, not passed —; an error when none ran.
+     * The one rule of JTests' runs and of a ready-to-run suite's.
+     */
+    public RunStatus statusWithoutFailure() {
+        if (results.isEmpty()) return RunStatus.ERROR;
+        return skipped() > 0 ? RunStatus.SKIPPED : RunStatus.PASSED;
+    }
+
     private int count(TestOutcome wanted) {
         return (int) testClasses().stream().filter(testClass -> outcomeOf(testClass).orElse(null) == wanted).count();
     }
