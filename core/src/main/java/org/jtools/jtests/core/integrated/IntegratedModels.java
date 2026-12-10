@@ -149,7 +149,7 @@ public final class IntegratedModels implements AutoCloseable {
     /** The model of that name; for an empty name, the first one — a with-model distribution's, when it carries one. */
     public IntegratedModel resolve(String name) {
         List<IntegratedModel> all = models();
-        if (all.isEmpty()) throw new JTestsException("There is no integrated model: import a model pack first (Language model ▸ Import a model…).");
+        if (all.isEmpty()) throw new JTestsException("There is no integrated model: import a model pack first (File ▸ Import a model…).");
         if (name == null || name.isEmpty()) return all.getFirst();
         return all.stream().filter(model -> model.name().equals(name)).findFirst().orElseThrow(() -> new JTestsException(
                 "The integrated model " + name + " is not there any more: choose another in Language model."));

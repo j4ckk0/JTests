@@ -47,7 +47,7 @@ import { ModelImportService, shownSize } from './model-import.service';
                       <button type="button" class="secondary" (click)="use(model.name)" [disabled]="!list.runnable || !!call.busy()">Use it</button>
                     }
                     @if (!model.carried) {
-                      <app-delete-button [what]="model.name" consequence="Its file and its licence go." [disabled]="!!call.busy() || models.importing()"
+                      <app-delete-button [what]="'the model ' + model.name" consequence="Its file and its licence go." [disabled]="!!call.busy() || models.importing()"
                                          (confirmed)="remove(model.name)" />
                     }
                   </td>
@@ -87,7 +87,7 @@ export class IntegratedModelsPanel {
   private readonly modelState = inject(ModelStateService);
   protected readonly models = inject(ModelImportService);
   protected readonly dialogs = inject(DialogsService);
-  /** The model chosen now, once a model was used or removed here: the view shows it as the provider chosen. */
+  /** The model in use after Use it or Delete here: the view shows it as the provider chosen. */
   readonly changed = output<ModelState>();
   protected readonly call = new ViewCall();
   protected readonly size = shownSize;
@@ -104,7 +104,7 @@ export class IntegratedModelsPanel {
     });
   }
 
-  /** Removes a model; the model chosen may change with it — the first one left, or none —, which the view then shows. */
+  /** Deletes a model's file and its licence; the server may choose another model with it, which the view then shows. */
   protected remove(name: string): void {
     this.call.send('Removing…', this.api.removeIntegratedModel(name), (list) => {
       this.models.show(list);

@@ -23,7 +23,10 @@ apart from JTests, then imported in it.
 
 ### The model packs
 
-They are on JTests' releases page, beside the archives: https://github.com/j4ckk0/JTests/releases
+They are **not published yet**. llama.cpp's server carries a web page of its own, built from JavaScript libraries
+(svelte, mermaid, KaTeX, DOMPurify, highlight.js, pdf.js and others), and its CPU libraries carry Mozilla's llamafile
+code: a pack is published once it carries every notice their licences ask for. They will be on JTests' releases page,
+beside the archives: https://github.com/j4ckk0/JTests/releases. Meanwhile, Ollama runs the same model (below).
 
 | Pack | For | Size | What it holds |
 |---|---|---|---|

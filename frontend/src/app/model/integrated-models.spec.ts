@@ -56,7 +56,7 @@ describe('IntegratedModelsPanel', () => {
 
     button(page, 'Delete')?.click();
     fixture.detectChanges();
-    expect(page.querySelector('.confirm')?.textContent).toContain('Delete Mine-Q4.gguf? Its file and its licence go.');
+    expect(page.querySelector('.confirm')?.textContent).toContain('Delete the model Mine-Q4.gguf? Its file and its licence go.');
     ([...page.querySelectorAll('.confirm button')].find((b) => b.textContent?.trim() === 'Delete') as HTMLButtonElement).click();
     const remove = http.expectOne('api/model/integrated/remove');
     expect(remove.request.body).toEqual({ name: 'Mine-Q4.gguf' });

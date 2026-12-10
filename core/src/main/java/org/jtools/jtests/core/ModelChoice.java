@@ -95,7 +95,7 @@ public final class ModelChoice {
     public synchronized void useModel(ModelSettings chosen) {
         if (chosen.provider() == ModelSettings.Provider.EMBEDDED) {
             if (integrated.server().isEmpty()) {
-                throw new JTestsException("This JTests has no integrated model yet: import a model pack (Language model ▸ Import a model…), or choose another.");
+                throw new JTestsException("This JTests has no integrated model yet: import a model pack (File ▸ Import a model…), or choose another.");
             }
             integrated.resolve(chosen.model());
         }

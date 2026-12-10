@@ -2,7 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { ApiService, SavedTest } from '../api.service';
 import { ViewCall } from '../shared/view-call';
 
-/** The site's tests, as Tests' list and the test shown beside it both read them. */
+/** The site's tests as Tests lists them, and the test shown beside the list: what File ▸ Export tests… starts with. */
 @Injectable()
 export class TestsState {
   private readonly api = inject(ApiService);

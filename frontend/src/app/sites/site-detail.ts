@@ -8,9 +8,8 @@ import { ViewCall, valueOf } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
 
 /**
- * The site chosen in Sites' list (/sites/shop), or a new one (/sites/new): its name and address, then its actions —
- * Use this site first, Delete last, asked again in the page —, its login for this session, and its map. A route nothing
- * was chosen for shows how to begin.
+ * The site chosen in Sites' list (/sites/shop): use, open or delete it, change its name and address, give or forget
+ * its login for this session, analyse its map. Or a new site (/sites/new). With no site chosen, it says how to begin.
  */
 @Component({
   selector: 'app-site-detail',

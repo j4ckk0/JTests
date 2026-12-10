@@ -1,7 +1,7 @@
 import { Component, input } from '@angular/core';
 import { ViewCall } from './view-call';
 
-/** What a view's call is doing, or why it was refused: always under the actions, in the same words' place. */
+/** What a view's call is doing, or why it was refused: one place for both, under the actions. */
 @Component({
   selector: 'app-call-status',
   template: `

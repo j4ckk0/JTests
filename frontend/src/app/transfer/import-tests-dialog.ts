@@ -8,7 +8,7 @@ import { SiteSelectionService } from '../site-selection.service';
 import { ChosenFile, ImportPanel } from './import-panel';
 
 /**
- * File ▸ Import tests…, and Tests' Import…: a JTests file chosen on this computer, then what importing it into the
+ * File ▸ Import tests…, and Tests' Import tests…: a JTests file chosen on this computer, then what importing it into the
  * site would do, the user's choices, and the import ({@link ImportPanel}). The dialog stays open while the server
  * answers; once the import is done, the views that list tests and suites read them again.
  */

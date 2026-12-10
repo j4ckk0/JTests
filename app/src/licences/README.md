@@ -15,5 +15,6 @@ which carries the same:
 
 Beside them: `jre/legal/` (the Java runtime's) and `node/LICENSE` (Node.js and what it embeds). A distribution carries
 no language model: a model pack, downloaded apart and imported into JTests' data folder (`~/.jtests/llm`), carries its
-own licences beside what it holds — `LICENSE` (llama.cpp), `LICENSE-LLVM-OpenMP` (Windows: `libomp.dll`) and
+own licences beside what it holds — `LICENSE` (llama.cpp), `LICENSE-cpp-httplib` and `LICENSE-jsonhpp` (what
+llama.cpp compiles in), on Windows `LICENSE-BoringSSL` (the same) and `LICENSE-LLVM-OpenMP` (`libomp.dll`), and
 `models/Qwen3-1.7B-Q8_0-LICENSE` (Qwen3-1.7B). doc/COMPONENTS.md in the source says what each is for.

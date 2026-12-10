@@ -50,7 +50,7 @@ for %%a in (%*) do if /i "%%~a"=="--model" set "WITH_MODEL=1"
 if "%WITH_MODEL%"=="0" exit /b 0
 call :keep llm-linux.tar.gz "%LLM_LINUX%" || exit /b 1
 call :keep llm-windows.zip "%LLM_WINDOWS%" || exit /b 1
-rem the licences: files all named LICENSE, downloaded each under its own name
+rem the licences, each under its own name: several are named LICENSE where they come from
 "%CURL%" -fsSL -o "%DIST%\llm-LICENSE" "%LLM_LICENSE%" || exit /b 1
 "%CURL%" -fsSL -o "%DIST%\llm-LICENSE-cpp-httplib" "%LLM_LICENSE_HTTPLIB%" || exit /b 1
 "%CURL%" -fsSL -o "%DIST%\llm-LICENSE-jsonhpp" "%LLM_LICENSE_JSON%" || exit /b 1

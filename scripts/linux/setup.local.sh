@@ -47,7 +47,7 @@ done
 if $with_model; then
   keep llm-linux.tar.gz "$LLM_LINUX" || exit 1
   keep llm-windows.zip "$LLM_WINDOWS" || exit 1
-  # the licences: files all named LICENSE, which fetch would take for one another
+  # the licences, each under its own name: several are named LICENSE where they come from, which fetch would mix up
   for licence in "llm-LICENSE $LLM_LICENSE" "llm-LICENSE-cpp-httplib $LLM_LICENSE_HTTPLIB" "llm-LICENSE-jsonhpp $LLM_LICENSE_JSON" \
                  "llm-LICENSE-BoringSSL $LLM_LICENSE_BORINGSSL" "model-LICENSE $MODEL_LICENSE"; do
     set -- $licence

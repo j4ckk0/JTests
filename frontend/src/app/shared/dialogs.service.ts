@@ -19,11 +19,11 @@ const NOTHING: Chosen = { tests: [], suites: [] };
 @Injectable({ providedIn: 'root' })
 export class DialogsService {
   readonly open = signal<OpenDialog | undefined>(undefined);
-  /** Counts the imports of tests done: the views that list tests and suites read them again when it moves. */
+  /** Counts the imports of tests done: Build, Tests and Suites read their lists again when it moves. */
   readonly imported = signal(0);
   private readonly viewChoice = signal<Chosen>(NOTHING);
 
-  /** A view's choice, followed while the view is shown: call it in the view's constructor. */
+  /** A view's choice, followed while the view lives — one view at a time: its end clears it. Call it in its constructor. */
   followChoice(chosen: () => Chosen): void {
     const following = effect(() => this.viewChoice.set(chosen()));
     inject(DestroyRef).onDestroy(() => {

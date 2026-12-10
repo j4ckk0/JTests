@@ -20,8 +20,9 @@ interface PlanRow {
 }
 
 /**
- * A test: its plan — its steps reordered, explained otherwise, deleted, an expected result dropped, its file written
- * again from it —, its Java source, what runs; run it, delete it.
+ * The test chosen in Tests' list (/tests/OrderTea): run it, open it in Build, export or delete it; the suites that run
+ * it; its plan to edit — steps reordered, explained otherwise, deleted, an expected result dropped —, which writes its
+ * file again; its Java source, what runs.
  */
 @Component({
   selector: 'app-test-detail',
@@ -154,11 +155,6 @@ interface PlanRow {
     .number {
       font-weight: 600;
       min-width: 1.4rem;
-    }
-    .stack-tight {
-      display: flex;
-      flex-direction: column;
-      gap: 0.3rem;
     }
     input.caption {
       width: 100%;

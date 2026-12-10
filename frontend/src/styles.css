@@ -314,7 +314,7 @@ button.link + button.link {
   justify-content: flex-end;
 }
 
-/* A choice among a few, each with a line saying what it is for: the export's formats. */
+/* Choices, each with a line saying what it is: the export's suites, tests and formats. */
 fieldset.choices {
   border: 1px solid var(--border);
   border-radius: 6px;

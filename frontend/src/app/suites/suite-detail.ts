@@ -12,9 +12,9 @@ import { SiteSelectionService } from '../site-selection.service';
 import { SuitesState } from './suites';
 
 /**
- * The suite chosen in Suites' list (/suites/Smoke), or a new one (/suites/new, the tests Tests chose already picked):
- * its name and title, then its actions — Run first, Delete last, asked again in the page —, the tests it runs in their
- * order, picked among the site's, and its Java class. A name nothing was chosen for shows how to begin.
+ * The suite chosen in Suites' list (/suites/Smoke): run, export or delete it, change its title and its tests' order,
+ * see its Java class. Or a new suite (/suites/new, the tests Tests chose already picked), created only under a name the
+ * server accepts. With no suite chosen, it says how to begin.
  */
 @Component({
   selector: 'app-suite-detail',

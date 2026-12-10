@@ -81,6 +81,7 @@ class ModelPacksTest {
         for (String variable : List.of("LLM_LICENSE", "LLM_LICENSE_HTTPLIB", "LLM_LICENSE_JSON", "LLM_LICENSE_BORINGSSL")) {
             assertTrue(Pattern.compile("(?m)^" + variable + "=https://\\S+$").matcher(externals).find(), "externals.conf: " + variable);
             assertTrue(Files.readString(Path.of("scripts/linux/setup.local.sh")).contains("$" + variable + "\""), "setup downloads " + variable);
+            assertTrue(Files.readString(Path.of("scripts/windows/setup.local.bat")).contains("%" + variable + "%"), "its Windows twin too: " + variable);
         }
     }
 

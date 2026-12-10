@@ -3,30 +3,38 @@
 What each version brought, newest first: `scripts/linux/release.sh` publishes a version with its "## <version>"
 section as the notes.
 
-## 1.2.1
+## 1.3.0
 
+- **One way to list, choose, create and delete**: Tests, Suites, Sites and Runs each show their list at the left —
+  *+ New …* at its top, a filter once it is long — and beside it the item chosen, at its own address (`/suites/Smoke`):
+  its name and state, then its actions, the main one first and *Delete* last. *Delete* asks again in the page, as
+  everywhere in JTests. In Tests, tests checked are run, exported, made a suite of or deleted together; a test opens
+  in Build. A new suite's name is checked by the server as it is typed, and a creation never replaces a suite.
+- **A File menu**: *Import tests…*, *Export tests…* and *Import a model…*, each a dialog over the view you are on; the
+  views' own buttons open the same dialogs. The export starts with what the view has chosen.
 - **The tests go where the site is**: a saved test opens the site at `JTESTS_SITE_URL` (else the address it was made
   with), and goes to each of its pages at its path there, so that a suite built on one environment runs on another. In
   JTests, Build, Demo and the runs follow the site's address as *Sites* gives it, and a test JTests wrote, nobody
   having edited it since, is written again for it before its next run.
 - **Export and import**: a site's tests and suites exported as a JTests file (readable JSON: plans, and the Java of
-  the tests written or edited by hand; never a login), or as a Maven or a Gradle project to open in IntelliJ IDEA or Eclipse
-  and run with `mvn test` or `gradle test`, or as a **ready-to-run suite** for this computer's platform (Linux x64 `.tar.gz`,
-  Windows x64 `.zip`): the tests compiled, with a Java runtime, Node.js, JTests' runner and their licences — unpack
-  it and run `run-tests.sh` or `run-tests.bat` where nothing is installed but Chrome or Edge; it prints each step's
-  result, writes `reports/report.md` beside the failed steps' screenshots, and exits 0 when every test passed, 1
-  otherwise, for a CI job. JTests writes it into `~/.jtests/exports/` and the browser downloads it. A JTests file
-  imported into a site after a preview, its plans written for the site's address, Java written by hand only if you
-  say you trust where the file comes from.
-- **Model packs replace the with-model archives, and JTests imports a model**: the archives carry no model any more
-  (about 150 MB); a model pack, `jtests-<version>-model-qwen3-1.7b-linux.tar.gz` or `-windows.zip` on the releases
-  page, holds llama.cpp's server for the platform and Qwen3-1.7B, with their licences and a manifest of every file's
-  SHA-256. *Language model ▸ Import a model…* takes a pack, or a GGUF model of your own, by its path on this computer
-  (typed, or found with *Browse…*): a pack is checked — this platform's, every file against its SHA-256 — and unpacked
-  into `~/.jtests/llm/`, a GGUF checked to be one and copied into `~/.jtests/llm/models/`, to run on the llama.cpp a
-  pack brought; the import shows how far it is, and *Cancel* stops it, nothing kept. The models imported are listed
-  there, to use or remove; a model in `llm/` beside JTests' jar (a 1.2.0 with-model distribution's, copied there) is
-  listed too.
+  the tests written or edited by hand; never a login), or as a Maven or a Gradle project to open in IntelliJ IDEA or
+  Eclipse and run with `mvn test` or `gradle test`, or as a **ready-to-run suite** for this computer's platform (Linux
+  x64 `.tar.gz`, Windows x64 `.zip`): the tests compiled, with a Java runtime, Node.js, JTests' runner and their
+  licences — unpack it and run `run-tests.sh` or `run-tests.bat` where nothing is installed but Chrome or Edge; it
+  prints each step's result, writes `reports/report.md` beside the failed steps' screenshots, and exits 0 when every
+  test passed, 1 otherwise, for a CI job. JTests writes it into `~/.jtests/exports/` and the browser downloads it. A
+  JTests file imported into a site after a preview, its plans written for the site's address, Java written by hand
+  only if you say you trust where the file comes from.
+- **The archives carry no model, and JTests imports one**: *File ▸ Import a model…* takes a model pack, or a GGUF
+  model of your own, by its path on this computer (typed, or found with *Browse…*): a pack is checked — this
+  platform's, every file against its SHA-256 — and unpacked into `~/.jtests/llm/`, a GGUF checked to be one and copied
+  into `~/.jtests/llm/models/`, to run on the llama.cpp a pack brought; the import shows how far it is, and *Cancel*
+  stops it, nothing kept. The models imported are listed in *Language model*, to use or delete; a model in `llm/`
+  beside JTests' jar (a 1.2.0 with-model distribution's, copied there) is listed too. **The model packs themselves are
+  not published with 1.3.0**: llama.cpp's server carries a web page built from JavaScript libraries, and its CPU
+  libraries Mozilla's llamafile code, whose notices a pack must carry first (doc/MODELS.md). Meanwhile, Ollama runs
+  the same model. The 1.2.0 with-model archives, which lacked the same notices, are withdrawn from the releases page.
+- *Help* opens JTests' NOTICE and doc/COMPONENTS.md, on GitHub: each component, what it is for, and its licence.
 - Fixed: a test that logs in by hand, run without a window, no longer counts as passed; and a run where a test did
   not run — skipped, or aborted — is not passed, as a ready-to-run suite says it too.
 - Fixed: a site's address holding a login (`user:password@`) is refused, and one saved before has the login taken out
@@ -35,9 +43,6 @@ section as the notes.
   question under way; when it cannot start, JTests says why as the server does — a missing library (on Linux it
   needs OpenSSL 3 and libgomp), not memory alone.
 - Fixed: a model pack whose install fails half way puts the previous pack back as it was.
-- The model packs carry, as files, the licences of what llama.cpp's server compiles in — cpp-httplib and
-  nlohmann/json, and on Windows BoringSSL: the texts llama.cpp's own llama command embeds and shows, which the packs
-  leave out. *Help* opens JTests' NOTICE and doc/COMPONENTS.md, what each component is and its licence.
 
 ## 1.2.0
 

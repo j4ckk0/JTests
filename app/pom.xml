@@ -197,7 +197,7 @@
     <!--
       mvn package -Pdist,dist-model (scripts/linux/package.sh with its with-model option: jtools.conf's PACKAGE_OPTION):
       besides the distributions, which carry no model, a model pack per platform — an archive of llm/ alone, what JTests
-      imports into its data folder (Language model ▸ Import a model…): llama.cpp's server for the platform with the
+      imports into its data folder (File ▸ Import a model…): llama.cpp's server for the platform with the
       libraries it loads, Qwen3-1.7B's weights, their licences, and a manifest (jtests-model-pack.json: the platform,
       the model, llama.cpp's build, each file's SHA-256), from external/dist/ (scripts/linux/setup.sh with its model
       option):

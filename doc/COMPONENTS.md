@@ -54,7 +54,9 @@ Qwen3-1.7B. It is a small model: it guides simple flows, answers in seconds to a
 screenshots — a larger model (Ollama, a server, Claude) guides better. The distributions carry none, so that they stay
 light: the packs are downloaded apart, `jtests-<version>-model-qwen3-1.7b-linux.tar.gz` and `-windows.zip`, and
 imported in JTests (*File ▸ Import a model…*), which unpacks them into its data folder, `~/.jtests/llm/`
-([MODELS.md](MODELS.md)).
+([MODELS.md](MODELS.md)). They are not published yet: llama.cpp's server also carries a web page built from
+JavaScript libraries (svelte, mermaid, KaTeX, DOMPurify, highlight.js, pdf.js…), and ggml's CPU libraries Mozilla's
+llamafile code, whose notices a pack must carry first; the table below says what a pack carries so far.
 
 A pack is the folder `llm/`, each file of it named, with its SHA-256, in its manifest:
 
@@ -103,7 +105,8 @@ in it: no extension, no profile of yours (Playwright starts it with a profile of
 
 ## What a ready-to-run suite carries
 
-A **ready-to-run suite** (*Export*, as *Ready-to-run suite (this computer's platform)*) is a site's tests and suites, compiled, with what runs them
+A **ready-to-run suite** (*File ▸ Export tests…*, or *Export…* in Tests, a test or a suite, as *Ready-to-run suite
+(this computer's platform)*) is a site's tests and suites, compiled, with what runs them
 on a computer where nothing is installed but Chrome or Edge: `run-tests.sh` (or `run-tests.bat`) starts JTests'
 `ConsoleRunner` on the runtime it carries, which runs the tests on the JUnit Platform and drives the browser through
 Playwright. It redistributes the same components as a distribution, taken from the JTests that exports it — so it

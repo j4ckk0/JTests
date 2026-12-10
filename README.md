@@ -44,7 +44,7 @@ unpack and run, with nothing to install: it carries its own Java runtime and the
 | Archive | Size | What it is |
 |---|---|---|
 | `jtests-<version>-<platform>` (`.tar.gz`, `.zip`) | about 150 MB | JTests. Its language model is one you choose in it: Ollama or an OpenAI-compatible server on your computer or network, or Claude — or an integrated one, imported from a model pack |
-| `jtests-<version>-model-qwen3-1.7b-<platform>` | about 1.8 GB | a **model pack**, downloaded apart if you want it: Qwen3-1.7B and llama.cpp, which runs it on your computer, with nothing leaving it. Import it in JTests: *File ▸ Import a model…* |
+| `jtests-<version>-model-qwen3-1.7b-<platform>` | about 1.8 GB | a **model pack**, downloaded apart if you want it: Qwen3-1.7B and llama.cpp, which runs it on your computer, with nothing leaving it. Import it in JTests: *File ▸ Import a model…*. **Not published yet**: the web page llama.cpp's server carries is built from libraries whose notices a pack must carry first ([doc/MODELS.md](doc/MODELS.md)) |
 
 The integrated model is small and runs on the processor. It needs about 2 GB of free memory, and up to a few minutes
 to load the first time. It reads at most 20,000 characters of a page, does not read screenshots, and guides simple
@@ -76,24 +76,25 @@ The archives are not signed: Windows may warn about `JTests.exe` (*More info ▸
 
 1. **Sites ▸ + New site**: a name and its address.
 2. In the bar above every view, click **No login** and give the site's login *for this session*.
-3. **Language model**: choose Ollama, a server, or Claude; or *Import a model…*, a model pack downloaded beside
-   JTests, then *Use it*. A JTests started with no model chosen, and an integrated model there, uses it.
+3. **Language model**: choose Ollama, a server, or Claude; or, once model packs are published, *File ▸ Import a
+   model…* and *Use it*. A JTests started with no model chosen, and an integrated model there, uses it.
 4. **Build**: once per site, **Analyse the site**, for the model to know its pages. Then choose a test, or create
    one (a name such as *AddTheBackpack*), and say in the chat what it should do, a step per line.
 5. Beside the list of actions, **Demo** plays the test in a window (**Pause**, then **Next**, for one step at a time);
    **Test** runs it, then shows each step's result and its **bug report**.
-6. **Tests**: choose tests and **Run** them, with *watch the browser* to see them; a test's page edits its plan. **Runs**
+6. **Tests**: check tests and **Run** them, with *watch* to see them; the test chosen edits its plan. **Runs**
    follows each run live: each step as it ends, a failure's message, trace and screenshot, and the report.
 7. **Suites**: pick tests, put them in order, and save the suite; run it like a test.
 
 No application of your own to try it on? [doc/PRACTICE-SITES.md](doc/PRACTICE-SITES.md) lists sites made for
 practising test automation, and the small shop the project's tests drive, which a clone serves on your computer.
 
-![The suites: tests picked and ordered](doc/images/suites.png)
+![The suites: the list, and beside it the suite chosen, its tests picked and ordered](doc/images/suites.png)
 
 **Tests**, **Suites**, **Runs** and **Sites** show the same way: the list at the left — *+ New …* at its top, a filter
 once it is long — and beside it what is chosen in it, at its own address (`/suites/Smoke`): its name and state, then
-its actions, the main one first and *Delete* last, which asks again in the page before it deletes.
+its actions, the main one first and *Delete* last, which asks again in the page before it deletes. Runs has neither *+
+New* nor *Delete*: a run starts from *Run*, and *Stop* ends one under way.
 
 | View | What you do there |
 |---|---|
@@ -104,7 +105,7 @@ its actions, the main one first and *Delete* last, which asks again in the page 
 | **Sites** | The sites, the one in use marked; *+ New site*. The site chosen beside the list: *Use this site*, *Open the site*, *Delete*; its name and address; its login for the session (give, change or forget it); its map — analyse it, and *See it*: the pages and your notes for the model. |
 | **Language model** | An integrated model — *Import a model…* (a model pack, or a GGUF file of your own, by its path on this computer), then *Use it* or *Delete* —; Ollama (its address and a model); a server (its address, model and key); or Claude (`claude-opus-5-5`, your API key). |
 
-![A failed run: each step's result, the failing step, and the page when it failed](doc/images/run.png)
+![A run beside the list of runs: each step's result; for a step that failed, why, and the page when it failed](doc/images/run.png)
 
 ## Choosing a language model
 
@@ -218,7 +219,7 @@ writes it into `~/.jtests/exports/`, beside the workspace, says where, and the b
 build, the licences it carries are those the build collects (`app/target/dist/licences`); JTests refuses to make one
 when a part or its licence is missing.
 
-**File ▸ Import tests…** (or **Import…** in **Tests**) brings a JTests file into the site chosen in the bar. A preview first: each test, new or
+**File ▸ Import tests…** (or **Import tests…** in **Tests**) brings a JTests file into the site chosen in the bar. A preview first: each test, new or
 already on the site; each suite; the tests that are Java written by hand. Then your choices: replace what the site has
 under the same names, or keep it; and Java written by hand is imported only if you tick that you trust where the file
 comes from — it runs on this computer when its test runs. A test's plan is checked as a model's answer is, moved onto
@@ -346,7 +347,7 @@ doc/       ARCHITECTURE.md (the modules, the API, where a feature goes), COMPONE
 
 [NOTICE](NOTICE) lists every third-party component JTests carries, with its source and licence. Each distribution
 holds their licence texts in `licences/`, `jre/legal/` and `node/LICENSE`; a model pack, its own beside what it holds.
-In JTests, *Help ▸ Licences and third-party software…* opens NOTICE, and *Help ▸ What JTests carries…*
+In JTests, *Help ▸ Licences and third-party software…* opens NOTICE on GitHub, and *Help ▸ What JTests carries…*
 [doc/COMPONENTS.md](doc/COMPONENTS.md), which says what each component is for, file by file.
 
 - **In `jtests.jar`**: JToolsFramework, Playwright for Java, Anthropic's Java SDK and their dependencies, under the
