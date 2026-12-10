@@ -44,7 +44,7 @@ unpack and run, with nothing to install: it carries its own Java runtime and the
 | Archive | Size | What it is |
 |---|---|---|
 | `jtests-<version>-<platform>` (`.tar.gz`, `.zip`) | about 150 MB | JTests. Its language model is one you choose in it: Ollama or an OpenAI-compatible server on your computer or network, or Claude — or an integrated one, imported from a model pack |
-| `jtests-<version>-model-qwen3-1.7b-<platform>` | about 1.8 GB | a **model pack**, downloaded apart if you want it: Qwen3-1.7B and llama.cpp, which runs it on your computer, with nothing leaving it. Import it in JTests: *Language model ▸ Import a model…* |
+| `jtests-<version>-model-qwen3-1.7b-<platform>` | about 1.8 GB | a **model pack**, downloaded apart if you want it: Qwen3-1.7B and llama.cpp, which runs it on your computer, with nothing leaving it. Import it in JTests: *File ▸ Import a model…* |
 
 The integrated model is small and runs on the processor. It needs about 2 GB of free memory, and up to a few minutes
 to load the first time. It reads at most 20,000 characters of a page, does not read screenshots, and guides simple
@@ -94,8 +94,8 @@ practising test automation, and the small shop the project's tests drive, which 
 | View | What you do there |
 |---|---|
 | **Build** | 1. The site: its login for the session, *Open the site* in a new tab, its map (*Analyse the site*). 2. The test: chosen, or created. 3. The chat: what the test should do, a step per line, or a change of its steps; JTests says what it does, and *Stop* stops it. 4. The actions: select one to edit, move, change or delete it; *Demo* and *Test*. |
-| **Tests** | The site's tests, their checks, their last result. Choose some to *Run*, *Make a suite of them*, *Export* or *Delete*; *Import…* a JTests file. A test's page edits its plan (reorder, explain, delete a step, drop an expected result) and shows its Java source, with Copy and Download. |
-| **Suites** | A suite: a name (a Java class), a title, tests picked and ordered. *Save*, *Run*, *Export* (its tests with it), *Delete*; its JUnit class is shown. |
+| **Tests** | The site's tests, their checks, their last result. Choose some to *Run*, *Make a suite of them*, *Export…* or *Delete*; *Import…* a JTests file (as *File ▸ Import tests…*). A test's page edits its plan (reorder, explain, delete a step, drop an expected result) and shows its Java source, with Copy and Download. |
+| **Suites** | A suite: a name (a Java class), a title, tests picked and ordered. *Save*, *Run*, *Export…* (its tests with it), *Delete*; its JUnit class is shown. |
 | **Runs** | Each run, live: each step's result as it ends, a failure's message, trace and screenshot, the output, the bug report (Markdown); *Stop* while under way. |
 | **Sites** | Add a site, change or remove it, give or forget its login for the session, analyse it: its map, and your notes for the model (*See it*). |
 | **Language model** | An integrated model — *Import a model…* (a model pack, or a GGUF file of your own, by its path on this computer), then *Use it* or *Remove* —; Ollama (its address and a model); a server (its address, model and key); or Claude (`claude-opus-5-5`, your API key). |
@@ -114,7 +114,7 @@ models to download…*.
 | **An OpenAI-compatible server** (vLLM, llama.cpp, LM Studio…) | its address, a model, a key if it asks one | that server: your network, or the internet if its address is there |
 | **Claude** | an API key (typed, or `ANTHROPIC_API_KEY`) | Anthropic |
 
-**Importing a model**: *Language model ▸ Import a model…* takes a file of this computer by its path, typed or found
+**Importing a model**: *File ▸ Import a model…* (or *Import a model…* in *Language model*) takes a file of this computer by its path, typed or found
 with *Browse…* — JTests reads it from the disk, never through the page:
 
 - a **model pack** (`.tar.gz` on Linux, `.zip` on Windows): checked before anything is kept — made for this platform,
@@ -187,7 +187,9 @@ JTests, set `JTESTS_SITE_URL`.
 
 ### Export and import
 
-In **Tests**, choose tests and **Export** them; in **Suites**, **Export** the suite shown, its tests with it:
+**File ▸ Export tests…** opens the export: the site's suites and tests, those chosen in the view you are on ticked
+— the tests checked in **Tests**, the test or suite shown —, and the format. **Export…** in **Tests**, a test's page and
+**Suites** opens it too. A suite's tests go with it:
 
 | Format | What it holds | For |
 |---|---|---|
@@ -212,7 +214,7 @@ writes it into `~/.jtests/exports/`, beside the workspace, says where, and the b
 build, the licences it carries are those the build collects (`app/target/dist/licences`); JTests refuses to make one
 when a part or its licence is missing.
 
-**Import…**, in **Tests**, brings a JTests file into the site chosen in the bar. A preview first: each test, new or
+**File ▸ Import tests…** (or **Import…** in **Tests**) brings a JTests file into the site chosen in the bar. A preview first: each test, new or
 already on the site; each suite; the tests that are Java written by hand. Then your choices: replace what the site has
 under the same names, or keep it; and Java written by hand is imported only if you tick that you trust where the file
 comes from — it runs on this computer when its test runs. A test's plan is checked as a model's answer is, moved onto

@@ -49,6 +49,29 @@ describe('App', () => {
     opened.mockRestore();
   });
 
+  it('opens File’s imports and export in a dialog over the view, which Escape closes', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    TestBed.inject(HttpTestingController).expectOne('api/about').flush({ name: 'JTests', version: '1.2.3' });
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    const button = (text: string) => [...page.querySelectorAll('button')].find((b) => b.textContent?.trim().startsWith(text)) as HTMLButtonElement;
+    for (const [entry, dialog] of [
+      ['Import tests…', 'Import tests'],
+      ['Export tests…', 'Export tests'],
+      ['Import a model…', 'Import a model'],
+    ]) {
+      button('File').click();
+      fixture.detectChanges();
+      button(entry).click();
+      fixture.detectChanges();
+      expect(page.querySelector('app-dialog [role=dialog]')?.getAttribute('aria-label')).toBe(dialog);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+      expect(page.querySelector('app-dialog'), dialog + ' closed').toBeNull();
+    }
+  });
+
   it('says so when the server cannot be reached', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();

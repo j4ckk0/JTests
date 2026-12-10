@@ -7,6 +7,9 @@
   <header>
     <jtools-menu-bar [name]="about()?.name ?? 'JTests'" (stopped)="stopped.set(true)">
       <p about>JTests builds Playwright tests from what you tell it, with a language model and a browser it drives, then shows and runs them.</p>
+      <button fileItems type="button" (click)="dialogs.importTests()">Import tests…</button>
+      <button fileItems type="button" (click)="dialogs.exportTests()">Export tests…</button>
+      <button fileItems type="button" (click)="dialogs.importModel()">Import a model…</button>
       <button helpItems type="button" (click)="openPage(modelsPage)">Language models to download…</button>
       <button helpItems type="button" (click)="openPage(releasesPage)">JTests releases…</button>
       <button helpItems type="button" (click)="openPage(noticePage)">Licences and third-party software…</button>
@@ -41,4 +44,16 @@
       <span>{{ about.name }} {{ about.version }}</span>
     }
   </footer>
+
+  @switch (dialogs.open()?.kind) {
+    @case ('export') {
+      <app-export-dialog />
+    }
+    @case ('import-tests') {
+      <app-import-tests-dialog />
+    }
+    @case ('import-model') {
+      <app-model-import-dialog />
+    }
+  }
 }

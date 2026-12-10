@@ -54,7 +54,7 @@ public record ModelPack(String jtests, String platform, Model model, LlamaCpp ll
     /** The manifest's format this JTests reads, and writes. */
     static final int VERSION = 1;
     static final String ABOUT = "A JTests model pack: llama.cpp's server for one platform and a GGUF language model, each with its "
-            + "licence. Import it in JTests (Language model > Import a model...): JTests checks every file against its SHA-256 below.";
+            + "licence. Import it in JTests (File > Import a model...): JTests checks every file against its SHA-256 below.";
     /** The folder of a pack's models, as of JTests' data folder. */
     static final String MODELS = "models/";
 

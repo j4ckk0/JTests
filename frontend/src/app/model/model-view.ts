@@ -95,7 +95,7 @@ import { IntegratedModelsPanel } from './integrated-models';
         <p class="error" role="alert">{{ error }}</p>
       }
     </section>
-    <app-integrated-models (chosen)="adopt($event)" />
+    <app-integrated-models (changed)="adopt($event)" />
   `,
   styles: `
     .available {

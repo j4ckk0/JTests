@@ -53,7 +53,7 @@ with nothing else installed and nothing leaving the computer: llama.cpp, which r
 Qwen3-1.7B. It is a small model: it guides simple flows, answers in seconds to a minute, and does not read
 screenshots — a larger model (Ollama, a server, Claude) guides better. The distributions carry none, so that they stay
 light: the packs are downloaded apart, `jtests-<version>-model-qwen3-1.7b-linux.tar.gz` and `-windows.zip`, and
-imported in JTests (*Language model ▸ Import a model…*), which unpacks them into its data folder, `~/.jtests/llm/`
+imported in JTests (*File ▸ Import a model…*), which unpacks them into its data folder, `~/.jtests/llm/`
 ([MODELS.md](MODELS.md)).
 
 A pack is the folder `llm/`, each file of it named, with its SHA-256, in its manifest:

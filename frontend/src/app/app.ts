@@ -1,11 +1,18 @@
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { MenuBar, ProgramAbout, ProgramApiService, apiErrorMessage } from '@jtools/web';
+import { ModelImportDialog } from './model/model-import-dialog';
+import { DialogsService } from './shared/dialogs.service';
 import { WorkBar } from './shared/work-bar';
+import { ExportDialog } from './transfer/export-dialog';
+import { ImportTestsDialog } from './transfer/import-tests-dialog';
 
-/** The frame of every view: the menu bar, the work bar (site, login, model), the views' links, the view, the footer. */
+/**
+ * The frame of every view: the menu bar — File's imports and export among its entries —, the work bar (site, login,
+ * model), the views' links, the view, the footer, and the dialog open over them.
+ */
 @Component({
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, MenuBar, WorkBar],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, MenuBar, WorkBar, ExportDialog, ImportTestsDialog, ModelImportDialog],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',
@@ -16,6 +23,7 @@ export class App {
   protected readonly error = signal<string | undefined>(undefined);
   /** Set once File ▸ Quit has stopped the server: the page then says so and nothing else. */
   protected readonly stopped = signal(false);
+  protected readonly dialogs = inject(DialogsService);
   /** Where to get a language model, and JTests' own downloads: pages on GitHub, for a distribution carries no doc/. */
   protected readonly modelsPage = 'https://github.com/j4ckk0/JTests/blob/main/doc/MODELS.md';
   protected readonly releasesPage = 'https://github.com/j4ckk0/JTests/releases';

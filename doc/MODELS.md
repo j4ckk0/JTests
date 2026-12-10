@@ -39,7 +39,7 @@ which licence.
 
 ### Importing a model
 
-In JTests, *Language model ▸ Import a model…*: type the file's path, or find it with *Browse…*, which lists the folders
+In JTests, *File ▸ Import a model…* (or *Import a model…* in *Language model*): type the file's path, or find it with *Browse…*, which lists the folders
 of this computer and the files JTests can import, from your *Downloads* folder on. Then *Import*. JTests reads the file
 where it is: a model weighs gigabytes, and never goes through the page.
 

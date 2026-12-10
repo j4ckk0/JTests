@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, input, signal } from '@angular/cor
 import { Router, RouterLink } from '@angular/router';
 import { ApiService, SavedTest, Step, TestPlan } from '../api.service';
 import { CodeView } from '../shared/code-view';
+import { DialogsService } from '../shared/dialogs.service';
 import { ViewCall, valueOf } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
 
@@ -35,6 +36,7 @@ interface PlanRow {
       <div class="row">
         <button type="button" (click)="startRun()" [disabled]="!!call.busy()">Run</button>
         <label class="inline"><input type="checkbox" [checked]="watch()" (change)="watch.set($any($event.target).checked)" /> watch the browser</label>
+        <button type="button" class="secondary" (click)="dialogs.exportTests({ tests: [name()], suites: [] })">Export…</button>
         <button type="button" class="danger" (click)="remove()" [disabled]="!!call.busy()">Delete</button>
       </div>
       @if (call.busy(); as doing) {
@@ -145,6 +147,7 @@ export class TestDetail {
   private readonly selection = inject(SiteSelectionService);
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
+  protected readonly dialogs = inject(DialogsService);
   protected readonly call = new ViewCall();
   protected readonly value = valueOf;
   protected readonly source = signal('');
@@ -163,6 +166,7 @@ export class TestDetail {
   });
 
   constructor() {
+    this.dialogs.followChoice(() => ({ tests: [this.name()], suites: [] }));
     effect(() => {
       const site = this.selection.selectedId();
       const name = this.name();

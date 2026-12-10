@@ -1,14 +1,5 @@
-import {
-  Component,
-  computed,
-  effect,
-  inject,
-  input,
-  output,
-  signal,
-  untracked,
-} from '@angular/core';
-import { ApiService, ImportAction, ImportReport } from '../api.service';
+import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { ApiService, ImportAction, ImportChoices, ImportReport } from '../api.service';
 import { LocalTime } from '../shared/local-time';
 import { ViewCall } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
@@ -22,21 +13,18 @@ export interface ChosenFile {
 /**
  * A JTests file imported into the site worked on: first what the server says the import would do — each test new
  * or already on the site, Java written by hand, each suite —, again whenever a choice changes; then the import, and
- * what it did. Java written by hand is imported only once the user says they trust where the file comes from.
+ * what it did. Java written by hand is imported only once the user says they trust where the file comes from. The
+ * choices wait while the server answers, so that the preview shown is always the one the import does.
  */
 @Component({
   selector: 'app-import-panel',
   imports: [LocalTime],
   template: `
-    <section class="panel stack" aria-label="Import a JTests file">
-      <div class="row">
-        <h2>
-          {{ done() ? 'Imported' : 'Import' }} {{ file().name }}
-          <span class="muted">into {{ selection.site()?.name }}</span>
-        </h2>
-        <span class="grow"></span>
-        <button type="button" class="link" (click)="closed.emit()">Close</button>
-      </div>
+    <section class="stack" aria-label="Import a JTests file">
+      <h3>
+        {{ done() ? 'Imported' : 'Import' }} {{ file().name }}
+        <span class="muted">into {{ selection.site()?.name }}</span>
+      </h3>
       @if (report(); as report) {
         <p class="muted">
           Exported from {{ report.fromSite || 'a site' }}
@@ -111,6 +99,7 @@ export interface ChosenFile {
             <input
               type="checkbox"
               [checked]="replace()"
+              [disabled]="busy()"
               (change)="choose($any($event.target).checked, trust())"
             />
             replace what this site has under the same names (else it is kept as it is)
@@ -120,6 +109,7 @@ export interface ChosenFile {
               <input
                 type="checkbox"
                 [checked]="trust()"
+                [disabled]="busy()"
                 (change)="choose(replace(), $any($event.target).checked)"
               />
               It contains code written by hand: it runs on this computer when the test runs — import
@@ -127,14 +117,7 @@ export interface ChosenFile {
             </label>
           }
           <div class="row">
-            <button
-              type="button"
-              (click)="importFile()"
-              [disabled]="!!call.busy() || !anythingToImport()"
-            >
-              Import
-            </button>
-            <button type="button" class="secondary" (click)="closed.emit()">Cancel</button>
+            <button type="button" (click)="importFile()" [disabled]="busy() || !anythingToImport()">Import</button>
           </div>
         }
       }
@@ -161,10 +144,11 @@ export class ImportPanel {
   readonly file = input.required<ChosenFile>();
   /** The import is done: the site's tests are to be read again. */
   readonly imported = output<void>();
-  readonly closed = output<void>();
   protected readonly selection = inject(SiteSelectionService);
   private readonly api = inject(ApiService);
   protected readonly call = new ViewCall();
+  /** Waiting for the server: a preview, or the import itself, which closing the dialog would lose. */
+  readonly busy = computed(() => !!this.call.busy());
   protected readonly report = signal<ImportReport | undefined>(undefined);
   protected readonly replace = signal(false);
   protected readonly trust = signal(false);
@@ -221,7 +205,7 @@ export class ImportPanel {
     }[action];
   }
 
-  private choices(): { replace: boolean; trustHandWritten: boolean } {
+  private choices(): ImportChoices {
     return { replace: this.replace(), trustHandWritten: this.trust() };
   }
 }

@@ -1,8 +1,8 @@
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService, SavedTest, TestSuite } from '../api.service';
 import { CodeView } from '../shared/code-view';
-import { ExportControl } from '../shared/export-control';
+import { DialogsService } from '../shared/dialogs.service';
 import { ViewCall, valueOf } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
 
@@ -12,7 +12,7 @@ import { SiteSelectionService } from '../site-selection.service';
  */
 @Component({
   selector: 'app-suites',
-  imports: [RouterLink, CodeView, ExportControl],
+  imports: [RouterLink, CodeView],
   template: `
     <h1>Suites @if (selection.site(); as site) { <span class="muted">of {{ site.name }}</span> }</h1>
     @if (!selection.site()) {
@@ -71,7 +71,7 @@ import { SiteSelectionService } from '../site-selection.service';
             @if (editing()) {
               <button type="button" (click)="startRun()" [disabled]="!!call.busy()">Run</button>
               <label class="inline"><input type="checkbox" [checked]="watch()" (change)="watch.set($any($event.target).checked)" /> watch the browser</label>
-              <app-export-control [suites]="shownSuite()" />
+              <button type="button" class="secondary" (click)="dialogs.exportTests({ tests: [], suites: shownSuite() })">Export…</button>
               <button type="button" class="danger" (click)="remove()" [disabled]="!!call.busy()">Delete</button>
             }
           </div>
@@ -139,6 +139,7 @@ export class Suites {
   protected readonly selection = inject(SiteSelectionService);
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
+  protected readonly dialogs = inject(DialogsService);
   protected readonly call = new ViewCall();
   protected readonly value = valueOf;
   protected readonly suites = signal<TestSuite[]>([]);
@@ -163,6 +164,16 @@ export class Suites {
       const preset = this.testsParam();
       if (preset) this.picked.set(preset.split(',').filter(Boolean));
     });
+    // tests and suites imported from a JTests file: read again
+    effect(() => {
+      if (!this.dialogs.imported()) return;
+      untracked(() => {
+        const site = this.selection.selectedId();
+        this.load(site);
+        this.api.tests(site).subscribe((tests) => this.tests.set(tests));
+      });
+    });
+    this.dialogs.followChoice(() => ({ tests: [], suites: this.shownSuite() }));
   }
 
   protected edit(suite: TestSuite | undefined): void {

@@ -1,0 +1,79 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { IntegratedModels, ModelImportState } from '../api.service';
+import { DialogsService } from '../shared/dialogs.service';
+import { MODEL } from '../testing';
+import { ModelImportDialog } from './model-import-dialog';
+
+const IDLE: ModelImportState = { status: 'idle', file: '', kind: '', step: '', done: 0, total: 0, message: '', model: '' };
+const EMPTY: IntegratedModels = { folder: '/home/me/.jtests/llm', server: false, llamaCpp: '', runnable: false, chosen: '', models: [], importing: IDLE };
+
+describe('ModelImportDialog', () => {
+  beforeEach(() =>
+    TestBed.configureTestingModule({ imports: [ModelImportDialog], providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] }),
+  );
+
+  /** The dialog open, the models listed and the downloads folder read. */
+  async function opened(folder: object) {
+    TestBed.inject(DialogsService).importModel();
+    const fixture = TestBed.createComponent(ModelImportDialog);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('api/model/integrated').flush(EMPTY);
+    http.match('api/model').forEach((request) => request.flush(MODEL));
+    const downloads = http.expectOne((request) => request.url === 'api/model/integrated/files');
+    expect(downloads.request.params.get('folder'), 'the downloads folder first').toBe('');
+    downloads.flush(folder);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    const button = (text: string) => [...page.querySelectorAll('button')].find((b) => b.textContent?.trim() === text) as HTMLButtonElement | undefined;
+    return { fixture, http, page, button };
+  }
+
+  it('imports a file chosen in the folders the server lists, and follows the import, which Cancel stops', async () => {
+    const { fixture, http, page, button } = await opened({
+      folder: '/home/me/Downloads', parent: '/home/me', roots: ['/'], folders: [{ name: 'models', path: '/home/me/Downloads/models' }],
+      files: [{ name: 'jtests-1.2.1-model-qwen3-1.7b-linux.tar.gz', path: '/home/me/Downloads/jtests-1.2.1-model-qwen3-1.7b-linux.tar.gz', size: 1_800_000_000, kind: 'pack' }],
+    });
+    expect(page.textContent).toContain('use only one whose licence allows your use');
+    button('models/')?.click();
+    expect(http.expectOne((request) => request.url === 'api/model/integrated/files').request.params.get('folder')).toBe('/home/me/Downloads/models');
+
+    button('jtests-1.2.1-model-qwen3-1.7b-linux.tar.gz')?.click();
+    fixture.detectChanges();
+    expect((page.querySelector('input[name="model-file"]') as HTMLInputElement).value).toBe('/home/me/Downloads/jtests-1.2.1-model-qwen3-1.7b-linux.tar.gz');
+    button('Import')?.click();
+    const started = http.expectOne('api/model/integrated/import');
+    expect(started.request.body).toEqual({ path: '/home/me/Downloads/jtests-1.2.1-model-qwen3-1.7b-linux.tar.gz' });
+    started.flush({ ...IDLE, status: 'running', kind: 'pack', step: 'Unpacking the pack', done: 0, total: 1_800_000_000 });
+    fixture.detectChanges();
+    expect(page.textContent).toContain('Unpacking the pack — 0 kB of 1.8 GB');
+    expect(page.textContent).toContain('It goes on if you close this');
+    expect(button('Close')?.disabled, 'closing leaves the import running: never held open').toBe(false);
+
+    button('Cancel')?.click();
+    http.expectOne('api/model/integrated/import/cancel').flush({ ...IDLE, status: 'running', total: 1_800_000_000 });
+    http.expectOne('api/model/integrated').flush({ ...EMPTY, importing: { ...IDLE, status: 'cancelled', message: 'Import cancelled: nothing of it was kept.' } });
+    http.expectOne('api/model').flush(MODEL);
+    fixture.detectChanges();
+    expect(page.textContent).toContain('Import cancelled: nothing of it was kept.');
+  });
+
+  it('types a path and says why an import is refused', async () => {
+    const { fixture, http, page, button } = await opened({ folder: '/home/me', parent: '/home', roots: ['/'], folders: [], files: [] });
+    expect(page.textContent).toContain('No model pack nor GGUF model in this folder.');
+    const input = page.querySelector('input[name="model-file"]') as HTMLInputElement;
+    input.value = '/home/me/Mine.gguf';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    button('Import')?.click();
+    http
+      .expectOne('api/model/integrated/import')
+      .flush({ error: 'A GGUF model runs on llama.cpp, which a model pack brings: import a model pack first, then this model.' }, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+    expect(page.textContent).toContain('import a model pack first');
+  });
+});
