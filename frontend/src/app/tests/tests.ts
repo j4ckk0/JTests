@@ -128,7 +128,7 @@ export class Tests {
   }
 
   protected makeSuite(): void {
-    void this.router.navigate(['/suites'], { queryParams: { tests: this.chosen().join(',') } });
+    void this.router.navigate(['/suites', 'new'], { queryParams: { tests: this.chosen().join(',') } });
   }
 
   protected deleteChosen(): void {

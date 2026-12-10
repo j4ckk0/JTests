@@ -325,9 +325,121 @@ fieldset.choices {
   gap: 0.35rem;
 }
 
+/* each choice: its name, and under it what it is for */
+fieldset.choices label {
+  align-items: flex-start;
+}
+
+fieldset.choices label > span {
+  display: flex;
+  flex-direction: column;
+}
+
+fieldset.choices label > span > .muted {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 fieldset.choices legend {
   color: var(--muted);
   font-size: 0.85rem;
   font-weight: 600;
   padding: 0 0.25rem;
+}
+
+/* A list beside the details of the item chosen (Suites, Tests, Sites, Runs): each row the item's name, a line saying
+   what it is, its status; the one shown marked. */
+ul.items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 0.5rem;
+  align-items: center;
+  padding: 0.45rem 0.6rem;
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.item:hover {
+  background: var(--hover);
+}
+
+.item.chosen {
+  background: var(--hover);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.item-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item-what {
+  grid-column: 1;
+  color: var(--muted);
+  font-size: 0.85rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item > .badge {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+ul.items .empty {
+  color: var(--muted);
+  padding: 0.45rem 0.6rem;
+}
+
+/* The details of the item chosen: its name and status, then its actions — the main one first, Delete last. */
+.detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
+
+.detail-head h2 {
+  margin: 0;
+}
+
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.detail-actions > app-delete-button {
+  margin-left: auto;
+}
+
+.stack-tight {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+/* Delete, asked again in the page: what goes, then Delete or Keep it. */
+.confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
 }

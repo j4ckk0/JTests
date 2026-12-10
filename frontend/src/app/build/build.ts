@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { Observable, Subject, debounceTime, switchMap } from 'rxjs';
 import { ApiService, BuildState, Run, SavedTest } from '../api.service';
 import { ModelStateService } from '../model-state.service';
+import { DeleteButton } from '../shared/delete-button';
 import { SiteMapStatus } from '../shared/site-map-status';
 import { ViewCall, valueOf } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
@@ -16,7 +17,7 @@ import { BuildDraftService } from './build-draft.service';
  */
 @Component({
   selector: 'app-build',
-  imports: [RouterLink, SiteMapStatus],
+  imports: [RouterLink, SiteMapStatus, DeleteButton],
   templateUrl: './build.html',
   styleUrl: './build.css',
 })
@@ -253,10 +254,10 @@ export class Build {
     setTimeout(() => this.composer()?.nativeElement.focus());
   }
 
-  /** Deletes the test chosen, once the user agrees: its steps and its Java file. */
+  /** Deletes the test chosen, once the user agreed in the page: its steps and its Java file. */
   protected deleteTest(): void {
     const name = this.chosen();
-    if (!name || !confirm(`Delete the test ${name}? Its steps and its Java file go too.`)) return;
+    if (!name) return;
     const site = this.selection.selectedId();
     this.call.send('Deleting the test…', this.api.deleteTest(site, name), () => {
       this.chosen.set('');

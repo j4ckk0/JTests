@@ -34,8 +34,7 @@
               <option [value]="test.name" [selected]="test.name === chosen()">{{ test.name }}{{ test.writtenByHand ? ' (written by hand)' : '' }}</option>
             }
           </select>
-          <button type="button" class="danger" (click)="deleteTest()" [disabled]="!!call.busy() || busy() || !chosenTest()"
-            title="Delete this test: its steps and its Java file">Delete</button>
+          <app-delete-button [what]="'the test ' + chosen()" consequence="Its steps and its Java file go too." [disabled]="!!call.busy() || busy() || !chosenTest()" (confirmed)="deleteTest()" />
         </div>
         <form class="new-test" (submit)="$event.preventDefault(); create()">
           <span class="muted">or a new one:</span>

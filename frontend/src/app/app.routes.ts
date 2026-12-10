@@ -5,6 +5,7 @@ import { RunDetail } from './runs/run-detail';
 import { Runs } from './runs/runs';
 import { SiteMap } from './sites/site-map';
 import { Sites } from './sites/sites';
+import { SuiteDetail } from './suites/suite-detail';
 import { Suites } from './suites/suites';
 import { TestDetail } from './tests/test-detail';
 import { Tests } from './tests/tests';
@@ -17,7 +18,16 @@ export const routes: Routes = [
   { path: 'chat', redirectTo: 'build' },
   { path: 'tests', component: Tests, title: 'Tests · JTests' },
   { path: 'tests/:name', component: TestDetail, title: 'Test · JTests' },
-  { path: 'suites', component: Suites, title: 'Suites · JTests' },
+  // the list, and beside it the suite chosen (or "new"): the list outlives the choice
+  {
+    path: 'suites',
+    component: Suites,
+    title: 'Suites · JTests',
+    children: [
+      { path: '', component: SuiteDetail },
+      { path: ':name', component: SuiteDetail },
+    ],
+  },
   { path: 'runs', component: Runs, title: 'Runs · JTests' },
   { path: 'runs/:id', component: RunDetail, title: 'Run · JTests' },
   { path: 'sites', component: Sites, title: 'Sites · JTests' },
