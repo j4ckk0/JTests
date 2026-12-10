@@ -70,7 +70,7 @@ import { ModelImportService, shownSize } from './model-import.service';
       <div class="row">
         <button type="button" (click)="dialogs.importModel()" [disabled]="models.importing()">Import a model…</button>
       </div>
-      @if (call.error(); as error) {
+      @if (call.error() ?? models.error(); as error) {
         <p class="error" role="alert">{{ error }}</p>
       }
     </section>

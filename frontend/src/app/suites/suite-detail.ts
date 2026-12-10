@@ -132,6 +132,8 @@ export class SuiteDetail {
   protected readonly value = valueOf;
   protected readonly creating = computed(() => this.name() === 'new');
   protected readonly suite = computed(() => this.state.suites().find((suite) => suite.name === this.name()));
+  /** The suite shown's name, once the list has it: what changes only when another suite is shown. */
+  private readonly shownName = computed(() => this.suite()?.name);
   protected readonly newName = signal('');
   protected readonly refusal = signal<string | null>(null);
   protected readonly checking = signal(false);
@@ -147,19 +149,29 @@ export class SuiteDetail {
   });
 
   constructor() {
-    // the suite shown, as saved: its title, its tests, its Java class
+    // another suite shown, once the list has it: its title and tests as saved — a list read again keeps what is typed
     effect(() => {
-      const suite = this.suite();
-      untracked(() => {
-        if (suite) this.reset(suite);
-      });
+      if (!this.shownName()) return;
+      untracked(() => this.reset(this.suite()!));
     });
+    // another route: nothing of the item before — its Java class, the message of its last call, a new suite's form
     effect(() => {
       const name = this.name();
       untracked(() => {
         this.source.set('');
-        if (name && name !== 'new') this.api.source(this.selection.selectedId(), name).subscribe((answer) => this.source.set(answer.source));
-        if (name === 'new') this.picked.set((this.tests() ?? '').split(',').filter(Boolean));
+        this.call.error.set(undefined);
+        if (name && name !== 'new') {
+          this.api.source(this.selection.selectedId(), name).subscribe((answer) => {
+            if (this.name() === name) this.source.set(answer.source);
+          });
+        }
+        if (name === 'new') {
+          this.newName.set('');
+          this.refusal.set(null);
+          this.checking.set(false);
+          this.title.set('');
+          this.picked.set((this.tests() ?? '').split(',').filter(Boolean));
+        }
       });
     });
     this.dialogs.followChoice(() => ({ tests: [], suites: this.suite() ? [this.suite()!.name] : [] }));
@@ -189,7 +201,7 @@ export class SuiteDetail {
   protected create(): void {
     const site = this.selection.selectedId();
     const name = this.newName().trim();
-    this.call.send('Creating…', this.api.saveSuite(site, name, this.title(), this.picked()), (suite) => {
+    this.call.send('Creating…', this.api.saveSuite(site, name, this.title(), this.picked(), true), (suite) => {
       this.state.load(site);
       void this.router.navigate(['/suites', suite.name]);
     });
@@ -197,7 +209,8 @@ export class SuiteDetail {
 
   protected save(): void {
     const site = this.selection.selectedId();
-    this.call.send('Saving…', this.api.saveSuite(site, this.name()!, this.title(), this.picked()), () => {
+    this.call.send('Saving…', this.api.saveSuite(site, this.name()!, this.title(), this.picked()), (saved) => {
+      this.reset(saved);
       this.state.load(site);
       this.api.source(site, this.name()!).subscribe((answer) => this.source.set(answer.source));
     });

@@ -142,9 +142,9 @@ public final class TestLibrary {
     }
 
     /**
-     * Why that name cannot be a new test of the site — not a Java class name, or a test's or suite's already —; null
-     * when it can. The one rule for a new test's name: the Build dialog asks it as the name is typed, and a new test
-     * is saved only under a name it accepts.
+     * Why that name cannot be a new test or suite of the site — not a Java class name, or a test's or suite's
+     * already —; null when it can. The one rule for a new name: the page asks it as the name is typed, and a new test
+     * or suite is saved only under a name it accepts.
      */
     public String nameRefusal(String siteId, String name) {
         String className = name == null ? "" : name.strip();
@@ -316,6 +316,18 @@ public final class TestLibrary {
     public List<TestSuite> suites(String siteId) {
         sites.require(siteId);
         return workspace.suiteNames(siteId).stream().map(name -> workspace.suite(siteId, name)).toList();
+    }
+
+    /**
+     * Creates a suite of the site's tests, in that order, and writes its Java class: refused, as a new test is, for a
+     * name the site has already — a test's or a suite's —, which a creation must never replace.
+     */
+    public TestSuite createSuite(String siteId, String name, String title, List<String> tests) {
+        synchronized (lock) {
+            String refusal = nameRefusal(siteId, name);
+            if (refusal != null) throw new JTestsException(refusal);
+            return saveSuite(siteId, name, title, tests);
+        }
     }
 
     /** Saves a suite of the site's tests, in that order, and writes its Java class; a suite of that name is replaced. */

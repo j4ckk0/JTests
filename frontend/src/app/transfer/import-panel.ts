@@ -117,7 +117,7 @@ export interface ChosenFile {
             </label>
           }
           <div class="row">
-            <button type="button" (click)="importFile()" [disabled]="busy() || !anythingToImport()">Import</button>
+            <button type="button" (click)="importFile()" [disabled]="busy() || !importable()">Import</button>
           </div>
         }
       }
@@ -153,12 +153,19 @@ export class ImportPanel {
   protected readonly replace = signal(false);
   protected readonly trust = signal(false);
   protected readonly done = signal(false);
-  /** Whether the server's answer leaves something for the import to do. */
-  protected readonly anythingToImport = computed(() =>
-    [...(this.report()?.tests ?? []), ...(this.report()?.suites ?? [])].some(
-      (item) => item.action !== 'skip',
-    ),
-  );
+  /** The choices the preview shown was made for: the import waits until they are the ones ticked. */
+  private readonly previewed = signal<ImportChoices | undefined>(undefined);
+  /** Whether the preview shown is the one for the choices ticked, and leaves something for the import to do. */
+  protected readonly importable = computed(() => {
+    const previewed = this.previewed();
+    const ticked = this.choices();
+    return (
+      !!previewed &&
+      previewed.replace === ticked.replace &&
+      previewed.trustHandWritten === ticked.trustHandWritten &&
+      [...(this.report()?.tests ?? []), ...(this.report()?.suites ?? [])].some((item) => item.action !== 'skip')
+    );
+  });
 
   constructor() {
     // a file chosen: its preview, with no name replaced and no code written by hand trusted
@@ -166,6 +173,7 @@ export class ImportPanel {
       this.file();
       untracked(() => {
         this.report.set(undefined);
+        this.previewed.set(undefined);
         this.done.set(false);
         this.choose(false, false);
       });
@@ -176,11 +184,11 @@ export class ImportPanel {
   protected choose(replace: boolean, trust: boolean): void {
     this.replace.set(replace);
     this.trust.set(trust);
-    this.call.send(
-      'Reading the file…',
-      this.api.previewImport(this.selection.selectedId(), this.file().text, this.choices()),
-      (report) => this.report.set(report),
-    );
+    const asked = this.choices();
+    this.call.send('Reading the file…', this.api.previewImport(this.selection.selectedId(), this.file().text, asked), (report) => {
+      this.report.set(report);
+      this.previewed.set(asked);
+    });
   }
 
   protected importFile(): void {

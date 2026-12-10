@@ -443,3 +443,8 @@ ul.items .empty {
   gap: 0.4rem;
   font-weight: 600;
 }
+
+/* the details' first panel level with the list's */
+app-list-detail [detail] > * > .panel:first-child {
+  margin-top: 0;
+}

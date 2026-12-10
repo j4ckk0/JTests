@@ -78,7 +78,7 @@ import { ModelImportService, shownSize } from './model-import.service';
           carries its own licences, which JTests keeps beside the model.
         </p>
       }
-      @if (call.error(); as error) {
+      @if (call.error() ?? models.error(); as error) {
         <p class="error" role="alert">{{ error }}</p>
       }
       <div class="row end">

@@ -114,14 +114,18 @@ export class Tests {
       untracked(() => {
         this.chosen.set([]);
         if (site) this.state.load(site);
-        // another site chosen — not the first one answered as the page opens: the test shown was the other site's
+        // the site changed after the first one: the test shown belongs to the other site
         if (before && site !== before) void this.router.navigate(['/tests']);
         before = site;
       });
     });
-    // tests imported from a JTests file: read again
+    // tests imported from a JTests file while the view is shown: read again
+    let imports = this.dialogs.imported();
     effect(() => {
-      if (this.dialogs.imported()) untracked(() => this.state.load(this.selection.selectedId()));
+      const now = this.dialogs.imported();
+      if (now === imports) return;
+      imports = now;
+      untracked(() => this.state.load(this.selection.selectedId()));
     });
     // what File ▸ Export tests… starts with: the tests checked, else the test shown
     this.dialogs.followChoice(() => ({

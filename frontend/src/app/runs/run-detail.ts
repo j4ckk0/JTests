@@ -135,9 +135,11 @@ export class RunDetail {
     effect(() => {
       const site = this.selection.selectedId();
       const id = this.id();
+      // another run: nothing of the one before — its message, its report
       untracked(() => {
         this.run.set(undefined);
         this.report.set(undefined);
+        this.call.error.set(undefined);
         if (site && id) this.load(site, id);
       });
     });
@@ -160,6 +162,16 @@ export class RunDetail {
   }
 
   private load(site: string, id: string): void {
-    this.api.run(site, id).subscribe({ next: (run) => this.run.set(run), error: (error) => this.call.fail(error) });
+    this.api.run(site, id).subscribe({
+      // an answer for the run shown only: a poll of the run before may still come
+      next: (run) => {
+        if (this.id() !== id) return;
+        this.run.set(run);
+        this.call.error.set(undefined);
+      },
+      error: (error) => {
+        if (this.id() === id) this.call.fail(error);
+      },
+    });
   }
 }

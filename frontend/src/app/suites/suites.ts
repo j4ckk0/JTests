@@ -83,14 +83,18 @@ export class Suites {
       const site = this.selection.selectedId();
       untracked(() => {
         if (site) this.state.load(site);
-        // another site chosen — not the first one answered as the page opens: the suite shown was the other site's
+        // the site changed after the first one: the suite shown belongs to the other site
         if (before && site !== before) void this.router.navigate(['/suites']);
         before = site;
       });
     });
-    // tests and suites imported from a JTests file: read again
+    // tests and suites imported from a JTests file while the view is shown: read again
+    let imports = this.dialogs.imported();
     effect(() => {
-      if (this.dialogs.imported()) untracked(() => this.state.load(this.selection.selectedId()));
+      const now = this.dialogs.imported();
+      if (now === imports) return;
+      imports = now;
+      untracked(() => this.state.load(this.selection.selectedId()));
     });
   }
 

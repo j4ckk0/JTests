@@ -182,9 +182,12 @@ final class WorkbenchApi {
                     return importReport(application.importTests(text(body, "site"), text(body, "file"), importChoices(body)));
                 })
                 .get(SUITES, ex -> library.suites(ex.query("site", "")).stream().map(WorkbenchApi::suite).toList())
+                // {"create": true}: a new suite, refused under a name the site has; else the suite of that name, replaced
                 .post(SUITE_SAVE, ex -> {
                     Map<String, Object> body = ex.jsonObject();
-                    return suite(library.saveSuite(text(body, "site"), text(body, "name"), text(body, "title"), texts(body, "tests")));
+                    return suite(flag(body, "create")
+                            ? library.createSuite(text(body, "site"), text(body, "name"), text(body, "title"), texts(body, "tests"))
+                            : library.saveSuite(text(body, "site"), text(body, "name"), text(body, "title"), texts(body, "tests")));
                 })
                 .post(SUITE_DELETE, ex -> {
                     Map<String, Object> body = ex.jsonObject();

@@ -1,8 +1,8 @@
-import { Component, effect, input, output, signal, untracked } from '@angular/core';
+import { Component, ElementRef, Injector, afterNextRender, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 
 /**
- * Delete, asked again in the page, never in a browser's dialog: what goes and what goes with it, then Delete or Keep
- * it. Every deletion is asked so.
+ * Delete, asked again in the page — a browser's confirm() can be blocked —: what goes and what goes with it, then
+ * Delete or Keep it, the keyboard's focus on Keep it. Every deletion of a site, test, suite or model is asked so.
  */
 @Component({
   selector: 'app-delete-button',
@@ -10,11 +10,16 @@ import { Component, effect, input, output, signal, untracked } from '@angular/co
     @if (asking()) {
       <span class="confirm" role="alert">
         Delete {{ what() }}? {{ consequence() }}
-        <button type="button" class="danger" (click)="confirm()">Delete</button>
-        <button type="button" class="secondary" (click)="asking.set(false)">Keep it</button>
+        <button type="button" class="danger" (click)="confirm()" [disabled]="disabled()">Delete</button>
+        <button #keepRef type="button" class="secondary" (click)="keepIt()">Keep it</button>
       </span>
     } @else {
-      <button type="button" class="danger" (click)="asking.set(true)" [disabled]="disabled()" [title]="'Delete ' + what()">{{ label() }}</button>
+      <button #askRef type="button" class="danger" (click)="ask()" [disabled]="disabled()" [title]="'Delete ' + what()">{{ label() }}</button>
+    }
+  `,
+  styles: `
+    .confirm {
+      white-space: normal;
     }
   `,
 })
@@ -27,6 +32,9 @@ export class DeleteButton {
   readonly disabled = input(false);
   readonly confirmed = output<void>();
   protected readonly asking = signal(false);
+  private readonly keepButton = viewChild<ElementRef<HTMLButtonElement>>('keepRef');
+  private readonly askButton = viewChild<ElementRef<HTMLButtonElement>>('askRef');
+  private readonly injector = inject(Injector);
 
   constructor() {
     // another item shown: the question was about the one before
@@ -34,6 +42,16 @@ export class DeleteButton {
       this.what();
       untracked(() => this.asking.set(false));
     });
+  }
+
+  protected ask(): void {
+    this.asking.set(true);
+    afterNextRender(() => this.keepButton()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  protected keepIt(): void {
+    this.asking.set(false);
+    afterNextRender(() => this.askButton()?.nativeElement.focus(), { injector: this.injector });
   }
 
   protected confirm(): void {

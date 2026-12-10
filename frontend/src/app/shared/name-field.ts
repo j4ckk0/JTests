@@ -1,13 +1,15 @@
 import { Component, DestroyRef, inject, input, model } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subject, debounceTime, of, switchMap } from 'rxjs';
+import { apiErrorMessage } from '@jtools/web';
+import { Subject, catchError, map, of, switchMap, timer } from 'rxjs';
 import { ApiService } from '../api.service';
 import { SiteSelectionService } from '../site-selection.service';
 import { valueOf } from './view-call';
 
 /**
- * The name of a test or suite being created, as Build asks it: its rule said under it, then, as it is typed, why the
- * server refuses it — a Java class name, not one the site has already. The view creates only once it is taken.
+ * A new test's or suite's name, checked by the server as it is typed: its rule under it, or why the server refuses it
+ * — a Java class name, not one the site has already. The view creates only once it is accepted (refusal null, checking
+ * false); the server refuses again what the page let through.
  */
 @Component({
   selector: 'app-name-field',
@@ -59,14 +61,22 @@ export class NameField {
   protected readonly valueOf = valueOf;
 
   constructor() {
+    // each name typed cancels the check of the one before, even one already asked: an answer is always the last name's
     this.typed
       .pipe(
-        debounceTime(250),
-        switchMap((name) => (name.trim() ? this.api.nameRefusal(this.selection.selectedId(), name) : of({ refusal: null }))),
+        switchMap((name) =>
+          !name.trim()
+            ? of(null)
+            : timer(250).pipe(
+                switchMap(() => this.api.nameRefusal(this.selection.selectedId(), name)),
+                map((answer) => answer.refusal),
+                catchError((error) => of('The name could not be checked: ' + apiErrorMessage(error))),
+              ),
+        ),
         takeUntilDestroyed(inject(DestroyRef)),
       )
-      .subscribe((answer) => {
-        this.refusal.set(answer.refusal);
+      .subscribe((refusal) => {
+        this.refusal.set(refusal);
         this.checking.set(false);
       });
   }

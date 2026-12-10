@@ -458,8 +458,9 @@ export class ApiService {
     return this.http.get<TestSuite[]>('api/suites', { params: { site } });
   }
 
-  saveSuite(site: string, name: string, title: string, tests: string[]): Observable<TestSuite> {
-    return this.http.post<TestSuite>('api/suites/save', { site, name, title, tests });
+  /** Saves a suite, replacing the one of that name; {@code create}: a new one, which the server refuses under a name the site has. */
+  saveSuite(site: string, name: string, title: string, tests: string[], create = false): Observable<TestSuite> {
+    return this.http.post<TestSuite>('api/suites/save', create ? { site, name, title, tests, create } : { site, name, title, tests });
   }
 
   deleteSuite(site: string, name: string): Observable<unknown> {
@@ -565,7 +566,7 @@ export class ApiService {
     return this.http.post<BuildState>('api/chat/create', { site, name });
   }
 
-  /** Why that name cannot be a new test of the site; null when it can. */
+  /** Why that name cannot be a new test or suite of the site; null when it can. */
   nameRefusal(site: string, name: string): Observable<{ refusal: string | null }> {
     return this.http.get<{ refusal: string | null }>('api/chat/name', { params: { site, name } });
   }

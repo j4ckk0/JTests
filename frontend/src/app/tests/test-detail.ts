@@ -212,19 +212,25 @@ export class TestDetail {
       const site = this.selection.selectedId();
       const name = this.name();
       if (!site || !name) return;
+      // another test: nothing of the one before — its message, its answers still on their way
       untracked(() => {
         this.test.set(undefined);
         this.loaded.set(false);
         this.source.set('');
         this.plan.set(undefined);
-        this.api.source(site, name).subscribe({ next: (answer) => this.source.set(answer.source), error: () => this.source.set('') });
+        this.call.error.set(undefined);
+        const still = () => this.name() === name;
+        this.api.source(site, name).subscribe({ next: (answer) => still() && this.source.set(answer.source), error: () => this.source.set('') });
         this.api.tests(site).subscribe((tests) => {
+          if (!still()) return;
           const test = tests.find((one) => one.name === name);
           this.test.set(test);
           this.loaded.set(true);
           if (test?.demoable) this.loadPlan();
         });
-        this.api.suites(site).subscribe((suites) => this.inSuites.set(suites.filter((suite) => suite.tests.includes(name)).map((suite) => suite.name)));
+        this.api.suites(site).subscribe((suites) => {
+          if (still()) this.inSuites.set(suites.filter((suite) => suite.tests.includes(name)).map((suite) => suite.name));
+        });
       });
     });
   }

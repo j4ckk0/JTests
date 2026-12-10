@@ -4,6 +4,7 @@ import { Observable, Subject, debounceTime, switchMap } from 'rxjs';
 import { ApiService, BuildState, Run, SavedTest } from '../api.service';
 import { ModelStateService } from '../model-state.service';
 import { DeleteButton } from '../shared/delete-button';
+import { DialogsService } from '../shared/dialogs.service';
 import { SiteMapStatus } from '../shared/site-map-status';
 import { ViewCall, valueOf } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
@@ -28,6 +29,7 @@ export class Build {
   protected readonly call = new ViewCall();
   protected readonly value = valueOf;
   private readonly draft = inject(BuildDraftService);
+  private readonly dialogs = inject(DialogsService);
   protected readonly chosen = this.draft.chosen;
   protected readonly newName = this.draft.newName;
   protected readonly message = this.draft.message;
@@ -87,9 +89,11 @@ export class Build {
 
   constructor() {
     this.call.send('Loading…', this.api.buildState(), (state) => this.show(state));
-    // the site's tests, listed for the site chosen in the work bar, once Build's state is known
+    // the site's tests, listed for the site chosen in the work bar, once Build's state is known — and again once
+    // File ▸ Import tests… brought some
     effect(() => {
       const site = this.selection.selectedId();
+      this.dialogs.imported();
       if (site && this.loaded()) untracked(() => this.loadTests(site));
     });
     // a login just given sets JTests to work again on the message that waited for it: the state is read again

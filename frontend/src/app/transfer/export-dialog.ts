@@ -100,7 +100,7 @@ export class ExportDialog {
   /** The ready-to-run suite written: where it is, to say it and download it again. */
   protected readonly written = signal<RunnableExport | undefined>(undefined);
   protected readonly anything = computed(() => this.chosenTests().length + this.chosenSuites().length > 0);
-  /** What the button exports: "2 tests and 1 suite". */
+  /** What the button exports: "1 suite and 2 tests". */
   protected readonly what = computed(() =>
     [count(this.chosenSuites().length, 'suite'), count(this.chosenTests().length, 'test')].filter((part) => part).join(' and '),
   );
@@ -111,13 +111,19 @@ export class ExportDialog {
     const site = this.selection.selectedId();
     if (!site) return;
     // what the view had chosen, of what the site has
-    this.api.tests(site).subscribe((tests) => {
-      this.tests.set(tests);
-      this.chosenTests.set(asked.tests.filter((name) => tests.some((test) => test.name === name)));
+    this.api.tests(site).subscribe({
+      next: (tests) => {
+        this.tests.set(tests);
+        this.chosenTests.set(asked.tests.filter((name) => tests.some((test) => test.name === name)));
+      },
+      error: (error) => this.call.fail(error),
     });
-    this.api.suites(site).subscribe((suites) => {
-      this.suites.set(suites);
-      this.chosenSuites.set(asked.suites.filter((name) => suites.some((suite) => suite.name === name)));
+    this.api.suites(site).subscribe({
+      next: (suites) => {
+        this.suites.set(suites);
+        this.chosenSuites.set(asked.suites.filter((name) => suites.some((suite) => suite.name === name)));
+      },
+      error: (error) => this.call.fail(error),
     });
   }
 

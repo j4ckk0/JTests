@@ -1,4 +1,5 @@
 import { Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
+import { apiErrorMessage } from '@jtools/web';
 import { ApiService, ImportStatus, IntegratedModels, ModelImportState } from '../api.service';
 import { ModelStateService } from '../model-state.service';
 
@@ -14,15 +15,17 @@ export class ModelImportService implements OnDestroy {
   private readonly modelState = inject(ModelStateService);
   readonly list = signal<IntegratedModels | undefined>(undefined);
   readonly importing = computed(() => this.list()?.importing.status === 'running');
+  /** Why the last read of the list failed; cleared by the next one that does not. */
+  readonly error = signal<string | undefined>(undefined);
   private lastStatus: ImportStatus | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
-  /** Reads the list again. */
   refresh(): void {
     clearTimeout(this.timer);
     this.api.integratedModels().subscribe({
       next: (list) => this.show(list),
-      error: () => {
+      error: (error) => {
+        this.error.set(apiErrorMessage(error));
         if (this.importing()) this.readAgain(2000);
       },
     });
@@ -33,6 +36,7 @@ export class ModelImportService implements OnDestroy {
     const before = this.lastStatus;
     this.lastStatus = list.importing.status;
     this.list.set(list);
+    this.error.set(undefined);
     if (list.importing.status === 'running') {
       this.readAgain(1000);
     } else if (before === 'running') {

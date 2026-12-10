@@ -78,6 +78,37 @@ describe('Sites', () => {
     expect(page.textContent).toContain('given for this session');
   });
 
+  it('keeps an address being typed when the site’s login is given, and drops the last site’s message', async () => {
+    const { harness, http, page, button } = await opened('/sites/blog');
+    const url = page.querySelectorAll<HTMLInputElement>('form.stack-tight input')[1];
+    url.value = 'https://blog.example/fr/';
+    url.dispatchEvent(new Event('input'));
+    harness.detectChanges();
+    button('Give it')?.click();
+    harness.detectChanges();
+    const [login, password] = [...page.querySelectorAll('form.row input')] as HTMLInputElement[];
+    login.value = 'alice';
+    login.dispatchEvent(new Event('input'));
+    password.value = 'secret';
+    password.dispatchEvent(new Event('input'));
+    harness.detectChanges();
+    button('Use it')?.click();
+    http.expectOne('api/sites/login').flush({ ...BLOG, loginSet: true });
+    harness.detectChanges();
+    expect(page.querySelectorAll<HTMLInputElement>('form.stack-tight input')[1].value, 'the address typed is kept').toBe('https://blog.example/fr/');
+
+    button('Delete')?.click();
+    harness.detectChanges();
+    ([...page.querySelectorAll('.confirm button')].find((b) => b.textContent?.trim() === 'Delete') as HTMLButtonElement).click();
+    http.expectOne('api/sites/delete').flush({ error: 'This site has tests and suites: delete them first.' }, { status: 409, statusText: 'Conflict' });
+    harness.detectChanges();
+    expect(page.textContent).toContain('delete them first');
+    await harness.navigateByUrl('/sites/shop');
+    http.match((request) => request.url === 'api/sites/map').forEach((request) => request.flush({ site: 'shop', pages: 0, analysedAt: '', notes: '', markdown: '', file: '', running: false }));
+    harness.detectChanges();
+    expect(page.textContent, 'the message was about the other site').not.toContain('delete them first');
+  });
+
   it('asks again in the page before deleting a site, and says why the server refuses', async () => {
     const { harness, http, page, button } = await opened('/sites/shop');
     button('Delete')?.click();

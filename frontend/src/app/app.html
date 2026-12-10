@@ -4,7 +4,7 @@
     <p>The server has been shut down; you can close this window.</p>
   </main>
 } @else {
-  <header>
+  <header [attr.inert]="dialogs.open() ? '' : null">
     <jtools-menu-bar [name]="about()?.name ?? 'JTests'" (stopped)="stopped.set(true)">
       <p about>JTests builds Playwright tests from what you tell it, with a language model and a browser it drives, then shows and runs them.</p>
       <button fileItems type="button" (click)="dialogs.importTests()">Import tests…</button>
@@ -18,7 +18,7 @@
     <app-work-bar />
   </header>
 
-  <div class="body">
+  <div class="body" [attr.inert]="dialogs.open() ? '' : null">
     <nav aria-label="Views">
       <a routerLink="/build" routerLinkActive="active">Build</a>
       <hr />
@@ -39,7 +39,7 @@
     </main>
   </div>
 
-  <footer>
+  <footer [attr.inert]="dialogs.open() ? '' : null">
     @if (about(); as about) {
       <span>{{ about.name }} {{ about.version }}</span>
     }

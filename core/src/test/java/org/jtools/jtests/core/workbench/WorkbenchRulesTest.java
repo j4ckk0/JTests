@@ -265,6 +265,22 @@ class WorkbenchRulesTest {
     }
 
     @Test
+    void createsASuiteOnlyUnderANameTheSiteHasNot(@TempDir Path folder) {
+        Workbench workbench = new Workbench(new Workspace(folder.resolve("workspace")), new FakeExecutor(), Map::of);
+        Site site = workbench.sites().save("", "Shop", "https://app.example/");
+        workbench.library().save(site.id(), test("OrderTea"));
+        workbench.library().save(site.id(), test("OrderCoffee"));
+        workbench.library().createSuite(site.id(), "Smoke", "The smoke tests", List.of("OrderTea"));
+        JTestsException suite = assertThrows(JTestsException.class,
+                () -> workbench.library().createSuite(site.id(), "Smoke", "", List.of("OrderCoffee")));
+        assertTrue(suite.getMessage().contains("already has a test or suite named Smoke"), suite.getMessage());
+        assertThrows(JTestsException.class, () -> workbench.library().createSuite(site.id(), "OrderTea", "", List.of("OrderCoffee")), "a test's name");
+        assertEquals(List.of("OrderTea"), workbench.library().suites(site.id()).getFirst().tests(), "the suite kept as it was");
+        workbench.library().saveSuite(site.id(), "Smoke", "", List.of("OrderCoffee"));
+        assertEquals(List.of("OrderCoffee"), workbench.library().suites(site.id()).getFirst().tests(), "saved, it is replaced");
+    }
+
+    @Test
     void deletesOnlyTheTestsItHas(@TempDir Path folder) {
         Workbench workbench = new Workbench(new Workspace(folder), new FakeExecutor(), Map::of);
         Site site = workbench.sites().save("", "Shop", "https://app.example/");

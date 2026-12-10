@@ -109,11 +109,48 @@ describe('Suites', () => {
     harness.detectChanges();
     button('Create suite')?.click();
     const saved = http.expectOne('api/suites/save');
-    expect(saved.request.body).toEqual({ site: 'shop', name: 'Checkout', title: '', tests: ['OrderTea'] });
+    expect(saved.request.body, 'a creation, which the server refuses under a name the site has').toEqual({
+      site: 'shop', name: 'Checkout', title: '', tests: ['OrderTea'], create: true,
+    });
     saved.flush({ name: 'Checkout', title: '', tests: ['OrderTea'] });
     http.expectOne((request) => request.url === 'api/suites').flush([SMOKE, { name: 'Checkout', title: '', tests: ['OrderTea'] }]);
     http.expectOne((request) => request.url === 'api/tests').flush(TESTS);
     await harness.fixture.whenStable();
     expect(TestBed.inject(Router).url).toBe('/suites/Checkout');
+    http.match((request) => request.url === 'api/tests/source').forEach((request) => request.flush({ name: 'Checkout', source: '' }));
+
+    // + New suite again: an empty form, nothing of the suite just made
+    await harness.navigateByUrl('/suites/new');
+    harness.detectChanges();
+    expect((page.querySelector('app-name-field input') as HTMLInputElement).value).toBe('');
+    expect(page.querySelector('.pick ol')?.textContent).toContain('Add tests from the list');
+    expect(button('Create suite')?.disabled).toBe(true);
+  });
+
+  it('keeps a suite’s title being typed when the list is read again, and says when a name cannot be checked', async () => {
+    const { harness, http, page, button } = await opened('/suites/Smoke');
+    http.expectOne((request) => request.url === 'api/tests/source').flush({ name: 'Smoke', source: '' });
+    harness.detectChanges();
+    const title = page.querySelector('label.field input') as HTMLInputElement;
+    title.value = 'The quick smoke tests';
+    title.dispatchEvent(new Event('input'));
+    harness.detectChanges();
+    TestBed.inject(DialogsService).testsImported();
+    harness.detectChanges();
+    http.expectOne((request) => request.url === 'api/suites').flush([{ ...SMOKE }]);
+    http.expectOne((request) => request.url === 'api/tests').flush(TESTS);
+    harness.detectChanges();
+    expect((page.querySelector('label.field input') as HTMLInputElement).value, 'what is typed is kept').toBe('The quick smoke tests');
+    expect(page.textContent).toContain('Not saved yet.');
+
+    await harness.navigateByUrl('/suites/new');
+    harness.detectChanges();
+    const name = page.querySelector('app-name-field input') as HTMLInputElement;
+    name.value = 'Checkout';
+    name.dispatchEvent(new Event('input'));
+    (await vi.waitFor(() => http.expectOne((request) => request.url === 'api/chat/name'))).flush('down', { status: 502, statusText: 'Bad Gateway' });
+    harness.detectChanges();
+    expect(page.querySelector('.field-error')?.textContent).toContain('The name could not be checked');
+    expect(button('Create suite')?.disabled).toBe(true);
   });
 });

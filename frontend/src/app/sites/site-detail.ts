@@ -76,7 +76,7 @@ import { SiteSelectionService } from '../site-selection.service';
               <input type="password" autocomplete="off" data-1p-ignore data-lpignore="true" placeholder="password" aria-label="Password"
                      [value]="password()" (input)="password.set(value($event))" />
               <button type="submit" [disabled]="!!call.busy() || !username() || !password()">Use it</button>
-              <button type="button" class="link" (click)="givingLogin.set(false)">Cancel</button>
+              <button type="button" class="link" (click)="closeLogin()">Cancel</button>
             </form>
           } @else {
             <div class="row">
@@ -122,6 +122,8 @@ export class SiteDetail {
   protected readonly creating = computed(() => this.id() === 'new');
   protected readonly site = computed(() => this.selection.sites().find((site) => site.id === this.id()));
   protected readonly inUse = computed(() => this.site()?.id === this.selection.selectedId());
+  /** The site shown's id, once the list has it: what changes only when another site is shown. */
+  private readonly shownId = computed(() => this.site()?.id);
   protected readonly name = signal('');
   protected readonly url = signal('');
   protected readonly givingLogin = signal(false);
@@ -134,17 +136,23 @@ export class SiteDetail {
   });
 
   constructor() {
-    // the site shown, as saved
+    // another site shown, once the list has it: its fields as saved — its login given or its map analysed keep what is typed
     effect(() => {
-      const site = this.site();
+      if (!this.shownId()) return;
+      untracked(() => this.reset(this.site()!));
+    });
+    // another route: nothing of the site before — the message of its last call, a login being typed, a new site's form
+    effect(() => {
+      this.id();
       untracked(() => {
-        if (site) this.reset(site);
-        else if (this.creating()) {
+        this.call.error.set(undefined);
+        this.givingLogin.set(false);
+        this.username.set('');
+        this.password.set('');
+        if (this.creating()) {
           this.name.set('');
           this.url.set('');
         }
-        this.givingLogin.set(false);
-        this.password.set('');
       });
     });
   }
@@ -164,15 +172,23 @@ export class SiteDetail {
   }
 
   protected save(site: Site): void {
-    this.call.send('Saving…', this.api.saveSite(site.id, this.name().trim(), this.url().trim()), (saved) => this.selection.updated(saved));
+    this.call.send('Saving…', this.api.saveSite(site.id, this.name().trim(), this.url().trim()), (saved) => {
+      this.selection.updated(saved);
+      this.reset(saved);
+    });
   }
 
   protected setLogin(site: Site): void {
     this.call.send('…', this.api.setLogin(site.id, this.username(), this.password()), (saved) => {
       this.selection.updated(saved);
-      this.password.set('');
-      this.givingLogin.set(false);
+      this.closeLogin();
     });
+  }
+
+  protected closeLogin(): void {
+    this.givingLogin.set(false);
+    this.username.set('');
+    this.password.set('');
   }
 
   protected forget(site: Site): void {

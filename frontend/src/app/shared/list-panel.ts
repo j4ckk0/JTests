@@ -2,8 +2,8 @@ import { Component, input, model, output } from '@angular/core';
 import { valueOf } from './view-call';
 
 /**
- * A view's list: its title, + New … to create one at the top, a filter when the list is long, then its rows (the
- * view's, with the classes items and item). Every list is shown so.
+ * A view's list: its title, + New … to create one at the top, a filter when the view asks for one — and while it
+ * filters —, then its rows (the view's, with the classes items and item). Every list is shown so.
  */
 @Component({
   selector: 'app-list-panel',
@@ -16,7 +16,7 @@ import { valueOf } from './view-call';
           <button type="button" (click)="create.emit()">{{ newLabel() }}</button>
         }
       </div>
-      @if (filterable()) {
+      @if (filterable() || filter()) {
         <input type="search" [value]="filter()" (input)="filter.set(value($event))" [placeholder]="'Filter the ' + what()"
                [attr.aria-label]="'Filter the ' + what()" />
       }

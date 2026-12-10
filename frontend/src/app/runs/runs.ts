@@ -67,7 +67,7 @@ export class Runs {
       const site = this.selection.selectedId();
       untracked(() => {
         if (site) this.load(site);
-        // another site chosen — not the first one answered as the page opens: the run shown was the other site's
+        // the site changed after the first one: the run shown belongs to the other site
         if (before && site !== before) void this.router.navigate(['/runs']);
         before = site;
       });
@@ -79,8 +79,7 @@ export class Runs {
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
 
-  /** Reads the list again: a run just started from another view is the newest. */
-  load(site: string): void {
+  private load(site: string): void {
     this.api.runs(site).subscribe({ next: (runs) => this.runs.set(runs), error: (error) => this.call.fail(error) });
   }
 }
