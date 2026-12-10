@@ -1,6 +1,7 @@
 import { Component, inject, output } from '@angular/core';
 import { ApiService, ModelState } from '../api.service';
 import { ModelStateService } from '../model-state.service';
+import { DeleteButton } from '../shared/delete-button';
 import { DialogsService } from '../shared/dialogs.service';
 import { ViewCall } from '../shared/view-call';
 import { ModelImportService, shownSize } from './model-import.service';
@@ -12,6 +13,7 @@ import { ModelImportService, shownSize } from './model-import.service';
  */
 @Component({
   selector: 'app-integrated-models',
+  imports: [DeleteButton],
   template: `
     <section class="panel stack" aria-label="The integrated model">
       <h2>The integrated model</h2>
@@ -45,7 +47,8 @@ import { ModelImportService, shownSize } from './model-import.service';
                       <button type="button" class="secondary" (click)="use(model.name)" [disabled]="!list.runnable || !!call.busy()">Use it</button>
                     }
                     @if (!model.carried) {
-                      <button type="button" class="link" (click)="remove(model.name)" [disabled]="!!call.busy() || models.importing()">Remove</button>
+                      <app-delete-button [what]="model.name" consequence="Its file and its licence go." [disabled]="!!call.busy() || models.importing()"
+                                         (confirmed)="remove(model.name)" />
                     }
                   </td>
                 </tr>

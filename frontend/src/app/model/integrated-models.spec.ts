@@ -54,7 +54,10 @@ describe('IntegratedModelsPanel', () => {
     http.expectOne('api/model/integrated').flush({ ...LIST, chosen: 'Mine-Q4.gguf' });
     fixture.detectChanges();
 
-    button(page, 'Remove')?.click();
+    button(page, 'Delete')?.click();
+    fixture.detectChanges();
+    expect(page.querySelector('.confirm')?.textContent).toContain('Delete Mine-Q4.gguf? Its file and its licence go.');
+    ([...page.querySelectorAll('.confirm button')].find((b) => b.textContent?.trim() === 'Delete') as HTMLButtonElement).click();
     const remove = http.expectOne('api/model/integrated/remove');
     expect(remove.request.body).toEqual({ name: 'Mine-Q4.gguf' });
     remove.flush({ ...LIST, models: [LIST.models[1]], chosen: 'Qwen3-1.7B-Q8_0.gguf' });

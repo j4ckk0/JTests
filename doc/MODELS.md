@@ -54,7 +54,7 @@ where it is: a model weighs gigabytes, and never goes through the page.
 
 The import shows how far it is — copying 2 GB takes a while —, and *Cancel* stops it: nothing of it is kept. A pack or
 a file JTests refuses says why. The models imported are listed under *The integrated model*: *Use it* chooses one,
-*Remove* removes it with its licence. A model in `llm/` beside JTests' jar — a 1.2.0 with-model distribution's `llm/`
+*Delete* deletes it with its licence. A model in `llm/` beside JTests' jar — a 1.2.0 with-model distribution's `llm/`
 copied there, or a pack unpacked there by hand — is listed too, and cannot be removed.
 
 ### GGUF models

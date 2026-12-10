@@ -91,14 +91,18 @@ practising test automation, and the small shop the project's tests drive, which 
 
 ![The suites: tests picked and ordered](doc/images/suites.png)
 
+**Tests**, **Suites**, **Runs** and **Sites** show the same way: the list at the left — *+ New …* at its top, a filter
+once it is long — and beside it what is chosen in it, at its own address (`/suites/Smoke`): its name and state, then
+its actions, the main one first and *Delete* last, which asks again in the page before it deletes.
+
 | View | What you do there |
 |---|---|
 | **Build** | 1. The site: its login for the session, *Open the site* in a new tab, its map (*Analyse the site*). 2. The test: chosen, or created. 3. The chat: what the test should do, a step per line, or a change of its steps; JTests says what it does, and *Stop* stops it. 4. The actions: select one to edit, move, change or delete it; *Demo* and *Test*. |
-| **Tests** | The site's tests, their checks, their last result. Choose some to *Run*, *Make a suite of them*, *Export…* or *Delete*; *Import…* a JTests file (as *File ▸ Import tests…*). A test's page edits its plan (reorder, explain, delete a step, drop an expected result) and shows its Java source, with Copy and Download. |
+| **Tests** | The site's tests, each with its last result; *+ New test* (built in Build). Check some to *Run* them, *Make a suite of them*, *Export…* or *Delete* them; *Import tests…* (as *File ▸ Import tests…*). The test chosen beside the list: *Run*, *Open in Build*, *Export…*, *Delete*; the suites that run it; its plan to edit (reorder, explain, delete a step, drop an expected result); its Java source, with Copy and Download. |
 | **Suites** | The suites; *+ New suite* (a name, which the server checks as it is typed — a Java class —, a title, tests picked and ordered). The suite chosen beside the list: *Run*, *Export…* (its tests with it), *Delete*; its title and tests, *Save*; its JUnit class. |
-| **Runs** | Each run, live: each step's result as it ends, a failure's message, trace and screenshot, the output, the bug report (Markdown); *Stop* while under way. |
+| **Runs** | The runs, newest first, each with its result. The run chosen beside the list, live: each step's result as it ends, a failure's message, trace and screenshot, the output, the bug report (Markdown); *Stop* while under way. |
 | **Sites** | The sites, the one in use marked; *+ New site*. The site chosen beside the list: *Use this site*, *Open the site*, *Delete*; its name and address; its login for the session (give, change or forget it); its map — analyse it, and *See it*: the pages and your notes for the model. |
-| **Language model** | An integrated model — *Import a model…* (a model pack, or a GGUF file of your own, by its path on this computer), then *Use it* or *Remove* —; Ollama (its address and a model); a server (its address, model and key); or Claude (`claude-opus-5-5`, your API key). |
+| **Language model** | An integrated model — *Import a model…* (a model pack, or a GGUF file of your own, by its path on this computer), then *Use it* or *Delete* —; Ollama (its address and a model); a server (its address, model and key); or Claude (`claude-opus-5-5`, your API key). |
 
 ![A failed run: each step's result, the failing step, and the page when it failed](doc/images/run.png)
 
@@ -124,7 +128,7 @@ with *Browse…* — JTests reads it from the disk, never through the page:
   licence allows your use: JTests does not check it.
 
 The import shows how far it is, and *Cancel* stops it, nothing kept. The models imported are listed under *The
-integrated model*, to *Use it* or *Remove*. [doc/MODELS.md](doc/MODELS.md) says more.
+integrated model*, to *Use it* or *Delete*. [doc/MODELS.md](doc/MODELS.md) says more.
 
 ## Your data
 
