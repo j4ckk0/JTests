@@ -46,7 +46,6 @@ import java.util.stream.Collectors;
 
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.Versions;
-import org.jtools.jtests.core.WebAddress;
 import org.jtools.jtests.core.port.TestExecutor;
 import org.jtools.jtests.core.port.TestExecutor.TestExecutionException;
 import org.jtools.jtests.core.script.PlaywrightTestWriter;
@@ -155,8 +154,7 @@ public final class TestTransfer {
     /**
      * Exports these tests and suites of the site — a suite's tests with it —, in that format. A project holds the
      * tests' Java as JTests writes them now: the tests it wrote and nobody edited are first brought up to date, as
-     * before a run, so that they read the site's address from {@code JTESTS_SITE_URL}. Refused for a site whose
-     * address holds a login, which no export carries.
+     * before a run, so that they read the site's address from {@code JTESTS_SITE_URL}.
      */
     public Export export(String siteId, List<String> testNames, List<String> suiteNames, Format format) {
         synchronized (lock) {
@@ -231,16 +229,12 @@ public final class TestTransfer {
     private record Chosen(Site site, List<SavedTest> tests, List<TestSuite> suites, Set<String> names) {}
 
     /**
-     * The site and what is chosen of it, each test once: refused for a site whose address holds a login, and for a
-     * test or suite it does not have. {@code upToDate}: the tests JTests wrote and nobody edited written again first,
-     * as before a run — what an export of Java takes.
+     * The site and what is chosen of it, each test once: refused for a test or suite it does not have.
+     * {@code upToDate}: the tests JTests wrote and nobody edited written again first, as before a run — what an export
+     * of Java takes.
      */
     private Chosen choose(String siteId, List<String> testNames, List<String> suiteNames, boolean upToDate) {
         Site site = sites.require(siteId);
-        if (WebAddress.parse(site.url()).getRawUserInfo() != null) {
-            throw new JTestsException("The site's address holds a login (user:password@): take it out in Sites, and give the login for the "
-                    + "session instead — no export carries a login.");
-        }
         List<TestSuite> suites = new ArrayList<>();
         for (String name : new LinkedHashSet<>(suiteNames)) {
             if (!library.isSuite(siteId, name)) throw new JTestsException("This site has no suite " + name + ".");

@@ -46,6 +46,19 @@ public final class WebAddress {
         }
     }
 
+    /** Whether an address holds a login, {@code user:password@} before its host. */
+    public static boolean holdsLogin(URI address) {
+        return address.getRawUserInfo() != null;
+    }
+
+    /** The address without the login it holds; the same address when it holds none. */
+    public static URI withoutLogin(URI address) {
+        if (!holdsLogin(address)) return address;
+        String authority = address.getRawAuthority();
+        String rest = address.toString().substring(address.getScheme().length() + 3 + authority.length());
+        return URI.create(address.getScheme() + "://" + authority.substring(authority.lastIndexOf('@') + 1) + rest);
+    }
+
     /** A URL's origin: its scheme and authority. */
     public static URI originOf(URI url) {
         return URI.create(url.getScheme() + "://" + url.getRawAuthority());

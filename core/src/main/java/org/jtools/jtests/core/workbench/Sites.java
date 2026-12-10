@@ -20,11 +20,14 @@ package org.jtools.jtests.core.workbench;
  * #L%
  */
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Logger;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
@@ -33,9 +36,12 @@ import org.jtools.jtests.core.WebAddress;
 
 /**
  * The sites to test, kept in the {@link Workspace}, and their logins: in memory only, one per site, gone when the
- * program stops. JTests itself is never saved as one.
+ * program stops. JTests itself is never saved as one, nor an address holding a login ({@code user:password@}), which
+ * the tests' files, the runs and the API would carry.
  */
 public final class Sites {
+
+    private static final Logger LOG = Logger.getLogger(Sites.class.getName());
 
     private final Workspace workspace;
     private final OwnAddress ownAddress;
@@ -49,7 +55,32 @@ public final class Sites {
         this.lock = lock;
     }
 
-    public List<Site> all() { return workspace.sites(); }
+    /**
+     * The sites, none with a login in its address: one the file holds — written before JTests refused them, or by
+     * hand — is taken out of it, the file written again, and the user gives the login for the session instead.
+     */
+    public List<Site> all() {
+        List<Site> sites = workspace.sites();
+        if (sites.stream().noneMatch(Sites::holdsLogin)) return sites;
+        synchronized (lock) {
+            List<Site> read = workspace.sites();
+            List<Site> kept = read.stream().map(site -> holdsLogin(site) ? new Site(site.id(), site.name(),
+                    WebAddress.withoutLogin(URI.create(site.url())).toString()) : site).toList();
+            workspace.saveSites(kept);
+            // the sites' ids, never their addresses: those held the login
+            LOG.warning(() -> "the login in the address of " + read.stream().filter(Sites::holdsLogin).map(Site::id).toList()
+                    + " was taken out of it: give it for the session instead");
+            return kept;
+        }
+    }
+
+    private static boolean holdsLogin(Site site) {
+        try {
+            return WebAddress.holdsLogin(new URI(site.url()));
+        } catch (URISyntaxException notAnAddress) {
+            return false;
+        }
+    }
 
     /** The site of that id, or a refusal the user can act on. */
     public Site require(String id) {
@@ -59,13 +90,18 @@ public final class Sites {
 
     /**
      * Adds a site, or renames and readdresses one: {@code id} empty for a new one, its id then made of its name. Its
-     * address is refused when it is JTests' own page, which its tests would act on.
+     * address is refused when it is JTests' own page, which its tests would act on, or when it holds a login.
      */
     public Site save(String id, String name, String url) {
         synchronized (lock) {
             ownAddress.refuseItself(url);
             if (name == null || name.isBlank()) throw new JTestsException("Give the site a name.");
-            String address = WebAddress.parse(url).toString();
+            URI parsed = WebAddress.parse(url);
+            if (WebAddress.holdsLogin(parsed)) {
+                throw new JTestsException("Take the login out of the address (user:password@): give it for the session instead, in the bar "
+                        + "above the views — JTests keeps a login in memory only, never in a file.");
+            }
+            String address = parsed.toString();
             List<Site> sites = new ArrayList<>(all());
             Site saved;
             if (id == null || id.isEmpty()) {

@@ -317,9 +317,6 @@ class RunnableSuiteTest {
         Workbench workbench = new Workbench(new Workspace(folder.resolve("workspace")), new ClassFileExecutor(), Map::of, () -> parts);
         assertTrue(assertThrows(JTestsException.class, () -> workbench.transfer().exportRunnable(site.id(), List.of(), List.of()))
                 .getMessage().contains("Choose"));
-        Site withLogin = workbench.sites().save("", "With login", "https://bob:secret@shop.example/");
-        assertTrue(assertThrows(JTestsException.class, () -> workbench.transfer().exportRunnable(withLogin.id(), List.of("Any"), List.of()))
-                .getMessage().contains("login"));
         for (String name : List.of("../workspace/sites.json", "the-shop-Smoke-linux.tar.gz/../../x", "sites.json", "the-shop-Smoke-macos.tar.gz", "")) {
             assertThrows(JTestsException.class, () -> workbench.transfer().exportedFile(name), name);
         }

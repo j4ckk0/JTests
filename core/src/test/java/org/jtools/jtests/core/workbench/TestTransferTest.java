@@ -133,9 +133,6 @@ class TestTransferTest {
         assertTrue(nothing.getMessage().contains("Choose"), nothing.getMessage());
         assertThrows(JTestsException.class, () -> workbench.transfer().export(staging.id(), List.of("Smoke"), List.of(), Format.JTESTS),
                 "a suite is not a test");
-        Site withLogin = workbench.sites().save("", "With login", "https://bob:secret@shop.example/");
-        JTestsException login = assertThrows(JTestsException.class, () -> workbench.transfer().export(withLogin.id(), List.of("Any"), List.of(), Format.JTESTS));
-        assertTrue(login.getMessage().contains("login"), login.getMessage());
     }
 
     @Test

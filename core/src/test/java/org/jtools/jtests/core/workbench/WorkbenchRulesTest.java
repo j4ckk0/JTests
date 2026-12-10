@@ -94,6 +94,24 @@ class WorkbenchRulesTest {
     }
 
     @Test
+    void keepsNoLoginInASitesAddress(@TempDir Path folder) throws Exception {
+        Workspace workspace = new Workspace(folder.resolve("workspace"));
+        Workbench workbench = new Workbench(workspace, new FakeExecutor(), Map::of);
+        JTestsException refused = assertThrows(JTestsException.class, () -> workbench.sites().save("", "Shop", "https://bob:secret@shop.example/"));
+        assertTrue(refused.getMessage().contains("login") && !refused.getMessage().contains("secret"), refused.getMessage());
+        assertEquals(List.of(), workbench.sites().all(), "nothing saved");
+
+        // a site file written before JTests refused them: the login goes, from the file too
+        workspace.saveSites(List.of(new Site("shop", "Shop", "https://bob:s%40cret@shop.example:8443/app/?lang=en#top"),
+                new Site("plain", "Plain", "https://plain.example/")));
+        assertEquals(List.of("https://shop.example:8443/app/?lang=en#top", "https://plain.example/"),
+                workbench.sites().all().stream().map(Site::url).toList());
+        String file = Files.readString(folder.resolve("workspace/sites.json"));
+        assertFalse(file.contains("bob") || file.contains("cret"), file);
+        assertEquals("https://shop.example:8443/app/?lang=en#top", workbench.sites().require("shop").url());
+    }
+
+    @Test
     void showsAPlanOnlyWhileItStillSaysWhatTheTestDoes(@TempDir Path folder) throws Exception {
         Workbench workbench = new Workbench(new Workspace(folder), new FakeExecutor(), Map::of);
         Site site = workbench.sites().save("", "Shop", "https://app.example/");
