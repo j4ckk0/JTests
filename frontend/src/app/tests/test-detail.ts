@@ -1,10 +1,15 @@
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService, SavedTest, Step, TestPlan } from '../api.service';
+import { BuildDraftService } from '../build/build-draft.service';
+import { CallStatus } from '../shared/call-status';
 import { CodeView } from '../shared/code-view';
+import { DeleteButton } from '../shared/delete-button';
 import { DialogsService } from '../shared/dialogs.service';
+import { LocalTime } from '../shared/local-time';
 import { ViewCall, valueOf } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
+import { TestsState } from './tests-state';
 
 /** A step of the plan as the user edits it: which saved step it is, its explanation, whether it keeps its expected result. */
 interface PlanRow {
@@ -20,30 +25,48 @@ interface PlanRow {
  */
 @Component({
   selector: 'app-test-detail',
-  imports: [RouterLink, CodeView],
+  imports: [RouterLink, CodeView, CallStatus, DeleteButton, LocalTime],
   template: `
-    <p><a routerLink="/tests">← Tests</a></p>
-    <h1>{{ name() }}</h1>
+    @if (!name()) {
+      <p class="panel muted">Choose a test in the list. A new test is built in <a routerLink="/build">Build</a>: + New test goes there.</p>
+    } @else if (!test() && loaded()) {
+      <p class="panel">This site has no test {{ name() }}. <a routerLink="/tests">Back to the tests</a></p>
+    } @else {
     <section class="panel stack">
+      <div class="detail-head">
+        <h2>{{ name() }}</h2>
+        @if (test(); as test) {
+          @if (test.lastStatus) {
+            <span class="badge {{ test.lastStatus }}">{{ test.lastStatus }}</span>
+            <span class="muted">{{ test.lastRunAt | localTime }}</span>
+          } @else {
+            <span class="badge">never run</span>
+          }
+        }
+      </div>
       @if (test(); as test) {
-        <p>
+        <p class="request">
           {{ test.writtenByHand ? 'Written by hand.' : test.request }}
           @if (test.checks === 0) {
             <span class="badge failed">no check: it can only fail on an element it does not find</span>
           }
         </p>
       }
-      <div class="row">
+      <div class="detail-actions">
         <button type="button" (click)="startRun()" [disabled]="!!call.busy()">Run</button>
         <label class="inline"><input type="checkbox" [checked]="watch()" (change)="watch.set($any($event.target).checked)" /> watch the browser</label>
-        <button type="button" class="secondary" (click)="dialogs.exportTests({ tests: [name()], suites: [] })">Export…</button>
-        <button type="button" class="danger" (click)="remove()" [disabled]="!!call.busy()">Delete</button>
+        <button type="button" class="secondary" (click)="openInBuild()" [disabled]="!!call.busy()">Open in Build</button>
+        <button type="button" class="secondary" (click)="dialogs.exportTests({ tests: [name()!], suites: [] })">Export…</button>
+        <app-delete-button [what]="'the test ' + name()" consequence="Its Java file goes too." [disabled]="!!call.busy()" (confirmed)="remove()" />
       </div>
-      @if (call.busy(); as doing) {
-        <p class="busy" role="status">{{ doing }}</p>
-      }
-      @if (call.error(); as error) {
-        <p class="error" role="alert">{{ error }}</p>
+      <app-call-status [call]="call" />
+      @if (inSuites().length) {
+        <p class="muted">
+          In the suites
+          @for (suite of inSuites(); track suite; let last = $last) {
+            <a [routerLink]="['/suites', suite]">{{ suite }}</a>{{ last ? '.' : ',' }}
+          }
+        </p>
       }
     </section>
 
@@ -89,16 +112,25 @@ interface PlanRow {
     }
 
     @if (source(); as source) {
-      <section class="panel stack">
+      <details class="panel">
+        <summary>Its Java class</summary>
         <app-code-view [source]="source" [fileName]="name() + '.java'" />
         <p class="muted">The file JTests runs, in the workspace: change it there if you wish, it is compiled at each run; its plan then no longer describes it.</p>
-      </section>
+      </details>
+    }
     }
   `,
   styles: `
     .plan,
-    .plan + section {
+    details.panel {
       margin-top: 1rem;
+    }
+    .request {
+      margin: 0;
+    }
+    summary {
+      cursor: pointer;
+      color: var(--muted);
     }
     .plan h2 {
       margin: 0;
@@ -143,15 +175,22 @@ interface PlanRow {
   `,
 })
 export class TestDetail {
-  readonly name = input.required<string>();
+  /** The test's name, as the route gives it; none, nothing chosen. */
+  readonly name = input<string>();
   private readonly selection = inject(SiteSelectionService);
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
   protected readonly dialogs = inject(DialogsService);
+  private readonly draft = inject(BuildDraftService);
+  private readonly state = inject(TestsState);
   protected readonly call = new ViewCall();
   protected readonly value = valueOf;
   protected readonly source = signal('');
   protected readonly test = signal<SavedTest | undefined>(undefined);
+  /** The site's tests have been read: a test not among them is not the site's. */
+  protected readonly loaded = signal(false);
+  /** The suites that run it, by name. */
+  protected readonly inSuites = signal<string[]>([]);
   protected readonly watch = signal(false);
   protected readonly plan = signal<TestPlan | undefined>(undefined);
   protected readonly rows = signal<PlanRow[]>([]);
@@ -166,22 +205,41 @@ export class TestDetail {
   });
 
   constructor() {
-    this.dialogs.followChoice(() => ({ tests: [this.name()], suites: [] }));
+    // the test shown, which File ▸ Export tests… starts with when no test is checked in the list
+    effect(() => this.state.shown.set(this.name()));
+    inject(DestroyRef).onDestroy(() => this.state.shown.set(undefined));
     effect(() => {
       const site = this.selection.selectedId();
       const name = this.name();
-      if (!site) return;
-      this.call.send('Loading…', this.api.source(site, name), (answer) => this.source.set(answer.source));
-      this.api.tests(site).subscribe((tests) => {
-        const test = tests.find((one) => one.name === name);
-        this.test.set(test);
-        if (test?.demoable) this.loadPlan();
+      if (!site || !name) return;
+      untracked(() => {
+        this.test.set(undefined);
+        this.loaded.set(false);
+        this.source.set('');
+        this.plan.set(undefined);
+        this.api.source(site, name).subscribe({ next: (answer) => this.source.set(answer.source), error: () => this.source.set('') });
+        this.api.tests(site).subscribe((tests) => {
+          const test = tests.find((one) => one.name === name);
+          this.test.set(test);
+          this.loaded.set(true);
+          if (test?.demoable) this.loadPlan();
+        });
+        this.api.suites(site).subscribe((suites) => this.inSuites.set(suites.filter((suite) => suite.tests.includes(name)).map((suite) => suite.name)));
       });
     });
   }
 
+  /** Build, working on this test: its list of actions, the chat to add some. */
+  protected openInBuild(): void {
+    const name = this.name()!;
+    this.call.send('Opening it in Build…', this.api.chooseTest(this.selection.selectedId(), this.test()?.demoable ? name : ''), () => {
+      this.draft.chosen.set(name);
+      void this.router.navigate(['/build']);
+    });
+  }
+
   protected loadPlan(): void {
-    this.api.testPlan(this.selection.selectedId(), this.name()).subscribe({
+    this.api.testPlan(this.selection.selectedId(), this.name()!).subscribe({
       next: (plan) => {
         this.plan.set(plan);
         this.rows.set(plan.steps.map((step, i) => ({ from: i, step, caption: step.caption, keepExpected: true })));
@@ -213,21 +271,24 @@ export class TestDetail {
   protected savePlan(): void {
     const site = this.selection.selectedId();
     const edits = this.rows().map((row) => ({ from: row.from, caption: row.caption, expected: row.keepExpected && !!row.step.expected }));
-    this.call.send('Saving the plan and compiling the test…', this.api.savePlan(site, this.name(), edits), (saved) => {
+    this.call.send('Saving the plan and compiling the test…', this.api.savePlan(site, this.name()!, edits), (saved) => {
       this.test.set(saved);
       this.loadPlan();
-      this.api.source(site, this.name()).subscribe((answer) => this.source.set(answer.source));
+      this.api.source(site, this.name()!).subscribe((answer) => this.source.set(answer.source));
+      this.state.load(site);
     });
   }
 
   protected startRun(): void {
-    this.call.send('Starting the run…', this.api.startRun(this.selection.selectedId(), [this.name()], '', this.watch()), (run) =>
+    this.call.send('Starting the run…', this.api.startRun(this.selection.selectedId(), [this.name()!], '', this.watch()), (run) =>
       void this.router.navigate(['/runs', run.id]),
     );
   }
 
   protected remove(): void {
-    if (!confirm(`Delete ${this.name()}? Its Java file goes too.`)) return;
-    this.call.send('Deleting…', this.api.deleteTest(this.selection.selectedId(), this.name()), () => void this.router.navigate(['/tests']));
+    this.call.send('Deleting…', this.api.deleteTest(this.selection.selectedId(), this.name()!), () => {
+      this.state.load(this.selection.selectedId());
+      void this.router.navigate(['/tests']);
+    });
   }
 }

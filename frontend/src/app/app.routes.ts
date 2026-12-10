@@ -17,8 +17,16 @@ export const routes: Routes = [
   { path: 'build', component: Build, title: 'Build · JTests' },
   // the address of earlier versions, bookmarked
   { path: 'chat', redirectTo: 'build' },
-  { path: 'tests', component: Tests, title: 'Tests · JTests' },
-  { path: 'tests/:name', component: TestDetail, title: 'Test · JTests' },
+  // the list, and beside it the test chosen: the list, its filter and the tests checked outlive the choice
+  {
+    path: 'tests',
+    component: Tests,
+    title: 'Tests · JTests',
+    children: [
+      { path: '', component: TestDetail },
+      { path: ':name', component: TestDetail },
+    ],
+  },
   // the list, and beside it the suite chosen (or "new"): the list outlives the choice
   {
     path: 'suites',

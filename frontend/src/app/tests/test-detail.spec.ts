@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { SavedTest, TestPlan } from '../api.service';
 import { answerSharedState } from '../testing';
 import { TestDetail } from './test-detail';
+import { TestsState } from './tests-state';
 
 const TEST: SavedTest = {
   name: 'Orders', request: 'Open the orders', created: '2026-12-07T10:00:00Z', checks: 1, writtenByHand: false,
@@ -25,7 +26,7 @@ const PLAN: TestPlan = {
 
 describe('TestDetail', () => {
   beforeEach(() =>
-    TestBed.configureTestingModule({ imports: [TestDetail], providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] }),
+    TestBed.configureTestingModule({ imports: [TestDetail], providers: [TestsState, provideRouter([]), provideHttpClient(), provideHttpClientTesting()] }),
   );
 
   it('edits the plan: a step moved, explained otherwise, its expected result dropped, then saved', async () => {
@@ -37,12 +38,14 @@ describe('TestDetail', () => {
     fixture.detectChanges();
     http.expectOne((request) => request.url === 'api/tests/source').flush({ name: 'Orders', source: 'class Orders {}' });
     http.expectOne((request) => request.url === 'api/tests').flush([TEST]);
+    http.expectOne((request) => request.url === 'api/suites').flush([{ name: 'Smoke', title: 'The smoke tests', tests: ['Orders'] }]);
     http.expectOne((request) => request.url === 'api/tests/plan').flush(PLAN);
     await fixture.whenStable();
     fixture.detectChanges();
     const page = fixture.nativeElement as HTMLElement;
     expect(page.querySelectorAll('.plan-steps li')[0].textContent).toContain('Open the site');
     expect(page.querySelectorAll('.plan-steps li')[1].textContent).toContain('Log in');
+    expect(page.textContent, 'the suites that run it').toContain('In the suites Smoke.');
 
     const captions = () => [...page.querySelectorAll<HTMLInputElement>('input.caption')];
     captions()[1].value = 'Save the order';

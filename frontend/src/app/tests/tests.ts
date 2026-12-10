@@ -1,111 +1,137 @@
-import { Component, effect, inject, signal, untracked } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
-import { ApiService, SavedTest } from '../api.service';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ApiService } from '../api.service';
+import { CallStatus } from '../shared/call-status';
+import { DeleteButton } from '../shared/delete-button';
 import { DialogsService } from '../shared/dialogs.service';
-import { LocalTime } from '../shared/local-time';
-import { ViewCall, valueOf } from '../shared/view-call';
+import { ListDetail } from '../shared/list-detail';
+import { ListPanel } from '../shared/list-panel';
+import { ViewCall } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
+import { TestsState } from './tests-state';
 
 /**
- * The site's tests: each one's request, its checks, its last result. Some chosen: run them — the browser hidden, or
- * shown to watch —, make a suite of them, export them, delete them. Export… and Import… open File's dialogs.
+ * The site's tests: the list — each test's request and last result —, + New test (built in Build), and beside it
+ * the test chosen (its own route, /tests/OrderTea). Some checked in the list: run them, make a suite of them, export
+ * them, delete them. The list outlives the choice: its filter and the tests checked stay.
  */
 @Component({
   selector: 'app-tests',
-  imports: [RouterLink, LocalTime],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, CallStatus, DeleteButton, ListDetail, ListPanel],
+  providers: [TestsState],
   template: `
     <h1>Tests @if (selection.site(); as site) { <span class="muted">of {{ site.name }}</span> }</h1>
     @if (!selection.site()) {
       <p class="panel">Add the site to test first, in <a routerLink="/sites">Sites</a>.</p>
     } @else {
-      <section class="panel stack">
-        <div class="row">
-          <button type="button" (click)="runChosen()" [disabled]="!chosen().length || !!call.busy()">Run {{ chosen().length || '' }}</button>
-          <label class="inline"><input type="checkbox" [checked]="watch()" (change)="watch.set($any($event.target).checked)" /> watch the browser</label>
-          <button type="button" class="secondary" (click)="makeSuite()" [disabled]="!chosen().length">Make a suite of them</button>
-          <button type="button" class="secondary" (click)="dialogs.exportTests({ tests: chosen(), suites: [] })" [disabled]="!chosen().length">Export {{ chosen().length || '' }}…</button>
-          <button type="button" class="danger" (click)="deleteChosen()" [disabled]="!chosen().length || !!call.busy()">Delete</button>
-          <button type="button" class="secondary" (click)="dialogs.importTests()">Import…</button>
-          <span class="grow"></span>
-          <input placeholder="Filter" [value]="filter()" (input)="filter.set(value($event))" aria-label="Filter the tests" />
-        </div>
-        @if (call.busy(); as doing) {
-          <p class="busy" role="status">{{ doing }}</p>
-        }
-        @if (call.error(); as error) {
-          <p class="error" role="alert">{{ error }}</p>
-        }
-        <table class="list">
-          <thead>
-            <tr>
-              <th><input type="checkbox" aria-label="Choose them all" [checked]="allChosen()" (change)="chooseAll($any($event.target).checked)" /></th>
-              <th>Test</th>
-              <th>What it does</th>
-              <th>Checks</th>
-              <th>Last run</th>
-            </tr>
-          </thead>
-          <tbody>
+      <app-list-detail>
+        <app-list-panel list title="Tests" newLabel="+ New test" [filterable]="state.tests().length > 8" [(filter)]="filter"
+                        (create)="newTest()">
+          @if (shown().length > 1) {
+            <label class="inline all">
+              <input type="checkbox" [checked]="allChosen()" (change)="chooseAll(checked($event))" aria-label="Choose them all" /> all
+            </label>
+          }
+          <ul class="items">
             @for (test of shown(); track test.name) {
-              <tr>
-                <td><input type="checkbox" [attr.aria-label]="'Choose ' + test.name" [checked]="chosen().includes(test.name)" (change)="choose(test.name, $any($event.target).checked)" /></td>
-                <td><a [routerLink]="['/tests', test.name]">{{ test.name }}</a></td>
-                <td>{{ test.writtenByHand ? 'written by hand' : test.request }}</td>
-                <td>
-                  @if (test.checks === 0) {
-                    <span class="badge failed" title="It can only fail on an element it does not find">none</span>
-                  } @else if (test.checks > 0) {
-                    {{ test.checks }}
-                  }
-                </td>
-                <td>
-                  @if (test.lastStatus) {
-                    <span class="badge {{ test.lastStatus }}">{{ test.lastStatus }}</span>
-                    <span class="muted">{{ test.lastRunAt | localTime }}</span>
-                  } @else {
-                    <span class="muted">never</span>
-                  }
-                </td>
-              </tr>
+              <li class="checkable">
+                <input type="checkbox" [attr.aria-label]="'Choose ' + test.name" [checked]="chosen().includes(test.name)"
+                       (change)="choose(test.name, checked($event))" />
+                <a class="item" [routerLink]="['/tests', test.name]" routerLinkActive="chosen">
+                  <span class="item-name">{{ test.name }}</span>
+                  <span class="item-what">{{ test.writtenByHand ? 'written by hand' : test.request }}</span>
+                  <span class="badge {{ test.lastStatus }}">{{ test.lastStatus || 'never run' }}</span>
+                </a>
+              </li>
             } @empty {
-              <tr><td colspan="5" class="muted">No test yet: build one in <a routerLink="/build">Build</a>.</td></tr>
+              <li class="empty">{{ state.tests().length ? 'No test matches the filter.' : 'No test yet: + New test builds one in Build.' }}</li>
             }
-          </tbody>
-        </table>
-      </section>
+          </ul>
+          @if (chosen().length; as count) {
+            <div class="bulk stack-tight" aria-label="The tests chosen">
+              <strong>{{ count }} chosen</strong>
+              <div class="row">
+                <button type="button" (click)="runChosen()" [disabled]="!!call.busy()">Run {{ count }}</button>
+                <label class="inline"><input type="checkbox" [checked]="watch()" (change)="watch.set(checked($event))" /> watch</label>
+              </div>
+              <div class="row">
+                <button type="button" class="secondary" (click)="makeSuite()">Make a suite of them</button>
+                <button type="button" class="secondary" (click)="dialogs.exportTests({ tests: chosen(), suites: [] })">Export…</button>
+                <app-delete-button [what]="count === 1 ? 'the test ' + chosen()[0] : count + ' tests'"
+                                   [consequence]="count === 1 ? 'Its Java file goes too.' : 'Their Java files go too.'"
+                                   [disabled]="!!call.busy()" (confirmed)="deleteChosen()" />
+              </div>
+            </div>
+          }
+          <app-call-status [call]="call" />
+          @if (state.call.error(); as error) {
+            <p class="error" role="alert">{{ error }}</p>
+          }
+          <div class="row"><button type="button" class="link" (click)="dialogs.importTests()">Import tests…</button></div>
+        </app-list-panel>
+        <div detail><router-outlet /></div>
+      </app-list-detail>
     }
   `,
   styles: `
+    li.checkable {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    li.checkable > .item {
+      flex: 1;
+      min-width: 0;
+    }
+    .all {
+      color: var(--muted);
+    }
+    .bulk {
+      border-top: 1px solid var(--border);
+      padding-top: 0.6rem;
+    }
   `,
 })
 export class Tests {
   protected readonly selection = inject(SiteSelectionService);
+  protected readonly state = inject(TestsState);
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
   protected readonly dialogs = inject(DialogsService);
   protected readonly call = new ViewCall();
-  protected readonly value = valueOf;
-  protected readonly tests = signal<SavedTest[]>([]);
   protected readonly chosen = signal<string[]>([]);
   protected readonly filter = signal('');
   protected readonly watch = signal(false);
+  protected readonly shown = computed(() => {
+    const words = this.filter().toLowerCase();
+    return this.state.tests().filter((test) => !words || (test.name + ' ' + test.request).toLowerCase().includes(words));
+  });
 
   constructor() {
+    let before = '';
     effect(() => {
       const site = this.selection.selectedId();
-      this.chosen.set([]);
-      if (site) this.load(site);
+      untracked(() => {
+        this.chosen.set([]);
+        if (site) this.state.load(site);
+        // another site chosen — not the first one answered as the page opens: the test shown was the other site's
+        if (before && site !== before) void this.router.navigate(['/tests']);
+        before = site;
+      });
     });
     // tests imported from a JTests file: read again
     effect(() => {
-      if (this.dialogs.imported()) untracked(() => this.load(this.selection.selectedId()));
+      if (this.dialogs.imported()) untracked(() => this.state.load(this.selection.selectedId()));
     });
-    this.dialogs.followChoice(() => ({ tests: this.chosen(), suites: [] }));
+    // what File ▸ Export tests… starts with: the tests checked, else the test shown
+    this.dialogs.followChoice(() => ({
+      tests: this.chosen().length ? this.chosen() : this.state.shown() ? [this.state.shown()!] : [],
+      suites: [],
+    }));
   }
 
-  protected shown(): SavedTest[] {
-    const words = this.filter().toLowerCase();
-    return this.tests().filter((test) => !words || (test.name + ' ' + test.request).toLowerCase().includes(words));
+  protected checked(event: Event): boolean {
+    return (event.target as HTMLInputElement).checked;
   }
 
   protected allChosen(): boolean {
@@ -118,6 +144,11 @@ export class Tests {
 
   protected chooseAll(chosen: boolean): void {
     this.chosen.set(chosen ? this.shown().map((test) => test.name) : []);
+  }
+
+  /** A test is built in Build, where each step is tried as it is added. */
+  protected newTest(): void {
+    void this.router.navigate(['/build']);
   }
 
   protected runChosen(): void {
@@ -133,20 +164,16 @@ export class Tests {
 
   protected deleteChosen(): void {
     const names = this.chosen();
-    if (!confirm(`Delete ${names.length === 1 ? names[0] : names.length + ' tests'}? Their Java files go too.`)) return;
     const site = this.selection.selectedId();
     const next = (i: number): void => {
       if (i === names.length) {
         this.chosen.set([]);
-        this.load(site);
+        this.state.load(site);
+        if (this.state.shown() && names.includes(this.state.shown()!)) void this.router.navigate(['/tests']);
         return;
       }
       this.call.send('Deleting…', this.api.deleteTest(site, names[i]), () => next(i + 1));
     };
     next(0);
-  }
-
-  protected load(site: string): void {
-    this.call.send('Loading…', this.api.tests(site), (tests) => this.tests.set(tests));
   }
 }
