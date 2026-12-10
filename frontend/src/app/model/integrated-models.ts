@@ -174,7 +174,7 @@ export class IntegratedModelsPanel {
 
   constructor() {
     this.load();
-    // an import under way is followed every second; once it ends, the model chosen may have become possible
+    // an import under way is polled every second; once it ends, load(true) refreshes the model state, which it may change
     effect((onCleanup) => {
       const list = this.list();
       if (list?.importing.status !== 'running') return;

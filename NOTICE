@@ -5,8 +5,9 @@ This product is licensed under the Apache License, Version 2.0. The full text is
 
 This product depends on the third-party resources below, each under its own terms, at the version named and from
 the source named. The licences were read from each artifact's pom.xml and the licence files inside it. Every
-distribution carries their texts in licences/ (licences/README.md says which is where); doc/COMPONENTS.md in the
-source says what each component of a distribution is for.
+distribution, and every ready-to-run suite exported from JTests, carries their texts in licences/
+(licences/README.md says which is where); doc/COMPONENTS.md in the source says what each component of a
+distribution is for.
 
 -------------------------------------------------------------------------------------------------------------------
 Bundled in the program's jar (jtests.jar)
@@ -95,7 +96,8 @@ Qwen3-1.7B, 8-bit GGUF (models/Qwen3-1.7B-Q8_0.gguf, SHA-256
 Apache License 2.0: models/Qwen3-1.7B-Q8_0-LICENSE. Carried unmodified.
 
 A GGUF model the user imports of their own is theirs, under its own terms, which JTests does not check.
-JTests 1.2.0's "with model" distributions carried the same llama.cpp and Qwen3-1.7B in llm/ beside the program.
+llama.cpp and Qwen3-1.7B in llm/ beside the program, as JTests 1.2.0's "with model" distributions carry them, are
+under the same terms.
 
 -------------------------------------------------------------------------------------------------------------------
 Downloaded into external/ on the developer's computer (scripts/linux/setup.sh), not redistributed
@@ -121,6 +123,6 @@ Trademarks
 -------------------------------------------------------------------------------------------------------------------
 
 Playwright, Claude, Anthropic, Google Chrome, Chrome for Testing, Chromium, Microsoft Edge, Ollama, OpenAI, Qwen,
-Node.js, Java, Temurin, Adoptium, Angular, JUnit, llama.cpp, Hugging Face, IntelliJ IDEA, Eclipse, Maven, Gradle,
-Linux and Windows are trademarks of their respective owners. JTests is not affiliated with, nor endorsed by, any of them; it names them only to say what
-it works with.
+Node.js, Java, Temurin, Adoptium, Angular, JUnit, llama.cpp, LLVM, Hugging Face, IntelliJ IDEA, Eclipse, Maven,
+Gradle, Linux, Windows and macOS are trademarks of their respective owners. JTests is not affiliated with, nor
+endorsed by, any of them; it names them only to say what it works with.

@@ -151,7 +151,7 @@ export interface ModelImportState {
   model: string;
 }
 
-/** The integrated models: where they are imported, llama.cpp there, the models, the one chosen, the import. */
+/** What api/model/integrated answers: the models llama.cpp runs here, the one chosen, and the import under way or the last one. */
 export interface IntegratedModels {
   folder: string;
   /** Whether llama.cpp's server is there: a pack brought it, or a with-model distribution carries it. */

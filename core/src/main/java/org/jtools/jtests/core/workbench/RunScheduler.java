@@ -85,7 +85,6 @@ public final class RunScheduler {
                 if (!workspace.hasClass(siteId, name)) throw new JTestsException("This site has no test or suite " + name + ".");
                 testsRun.addAll(library.isSuite(siteId, name) ? workspace.suite(siteId, name).tests() : List.of(name));
             }
-            // the files JTests wrote brought up to date first: at the site's address now, written as JTests writes them
             library.bringUpToDate(siteId, testsRun);
             Credentials login = sites.login(siteId);
             boolean logsIn = testsRun.stream().anyMatch(name -> TestEnvironment.readsLogin(workspace.source(siteId, name)));

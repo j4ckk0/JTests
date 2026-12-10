@@ -24,10 +24,10 @@ import java.nio.file.Path;
 
 /**
  * A language model this JTests can run itself, with llama.cpp: a GGUF file imported into JTests' data folder — from a
- * model pack, or the user's own — or the one a with-model distribution of JTests 1.2 carries beside its jar.
+ * model pack, or the user's own — or one in {@code llm/} beside the program's jar, as a with-model distribution carries it.
  *
  * @param name    its file's name, which the user's choice keeps: {@code Qwen3-1.7B-Q8_0.gguf}
  * @param licence its licence's text beside it, when a pack or a distribution brought it; null for the user's own file
- * @param carried whether a with-model distribution carries it: JTests does not remove it
+ * @param carried whether it is beside the program's jar: JTests does not remove it
  */
 public record IntegratedModel(String name, Path file, long size, Path licence, boolean carried) {}

@@ -10,7 +10,7 @@ export function saveDownload(response: HttpResponse<Blob>): void {
   link.href = url;
   link.download = name;
   link.click();
-  // the browser has taken the file once the click is handled
+  // revoked a moment later: the browser starts the download after the click is handled
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 

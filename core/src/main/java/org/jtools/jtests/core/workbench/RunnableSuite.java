@@ -58,7 +58,6 @@ final class RunnableSuite {
 
     static final String JAR = "jtests.jar", PROPERTIES = "tests/run.properties", CLASSES = "tests/classes", SOURCES = "tests/java";
     static final String SHELL_LAUNCHER = "run-tests.sh", BATCH_LAUNCHER = "run-tests.bat";
-    /** What a run does not use of a JDK, and would only weigh: its sources, and the modules to link others with. */
     /** What JTests' NOTICE adds when the runtime carried is a whole JDK, as a source build runs on, not one linked by jlink. */
     static final String WHOLE_JDK = """
 
@@ -76,6 +75,7 @@ final class RunnableSuite {
         return Files.isDirectory(parts.javaHome().resolve("include")) ? notice.stripTrailing() + "\n" + WHOLE_JDK : notice;
     }
 
+    /** What a run does not use of a JDK, and would only weigh: its sources, and the modules to link others with. */
     private static final Set<String> RUNTIME_LEFT_OUT = Set.of("lib/src.zip", "jmods");
 
     /** The tests run (the suites, then the tests no suite holds) and every test class among them, a suite's included. */

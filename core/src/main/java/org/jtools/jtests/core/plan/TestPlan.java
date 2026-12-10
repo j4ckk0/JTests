@@ -41,7 +41,7 @@ import org.jtools.jtests.core.step.StepParser;
 public record TestPlan(String className, String request, URI url, URI origin, List<BrowserStep> loginSteps,
                          boolean loginByHand, BrowserStep start, List<PlanStep> steps) {
 
-    /** {@code origin}: the site's as it answered, once redirected — every navigate stays on it; null, the address's own. */
+    /** {@code origin}: the one the site answered on, once redirected, else its address's own: the navigates are checked against it. */
     public TestPlan {
         if (origin == null && url != null) origin = WebAddress.originOf(url);
         loginSteps = List.copyOf(loginSteps);

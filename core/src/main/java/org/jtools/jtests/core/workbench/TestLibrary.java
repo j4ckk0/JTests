@@ -209,7 +209,7 @@ public final class TestLibrary {
 
     /**
      * Puts Java written by hand, read from a JTests file, in the site as a test written by hand: a new test, or in
-     * place of the site's test of that name, whose record goes — JTests no longer wrote it. Refused as
+     * place of the site's test of that name, its record deleted: JTests did not write it. Refused as
      * {@link #putPlan} is.
      */
     SavedTest putJava(String siteId, String name, String source) {

@@ -41,8 +41,8 @@ import org.jtools.jtests.core.workbench.RunnableParts.Platform;
  * computer. They are found in two places. JTests' data folder, {@code llm/} beside the workspace
  * ({@code ~/.jtests/llm}), is where the user imports them ({@link ModelImport}): a model pack unpacks there its
  * llama.cpp and its model, with their licences; a GGUF file of the user's own goes into its {@code models/}, and runs
- * on the llama.cpp a pack brought. A with-model distribution of JTests 1.2 carries one in {@code llm/} beside its jar
- * (or where the system property {@value #FOLDER_PROPERTY} says), which keeps working.
+ * on the llama.cpp a pack brought. The folder {@code llm/} beside the jar (or the one {@value #FOLDER_PROPERTY} names)
+ * is read too: a with-model distribution's {@code model.gguf}, or a pack unpacked there by hand.
  *
  * <pre>
  * ~/.jtests/llm/
@@ -122,8 +122,8 @@ public final class IntegratedModels implements AutoCloseable {
     }
 
     /**
-     * The models this JTests can run, by name: those a with-model distribution carries first — the one a choice of
-     * "the integrated model" with no name runs, as it did in 1.2 —, then those imported, by their names. A name is
+     * The models this JTests can run, by name: those beside the program's jar first — the one a choice of
+     * "the integrated model" with no name runs —, then those imported, by their names. A name is
      * listed once: an imported model hides a distribution's of the same name.
      */
     public List<IntegratedModel> models() {

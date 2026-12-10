@@ -8,7 +8,7 @@ import { ViewCall, valueOf } from './view-call';
  * Export, for tests or a suite of the site worked on: the format chosen — a JTests file, to import into another
  * JTests; a Maven or a Gradle project, to run them elsewhere; a ready-to-run suite, to run them with nothing but a
  * browser installed — and the file the server writes, saved by the browser. A ready-to-run suite takes a while to
- * write: the button says so meanwhile, then where the server wrote it, and the browser downloads it from there.
+ * write: the button says so meanwhile; a line then says where it was written, and the browser downloads it from there.
  */
 @Component({
   selector: 'app-export-control',

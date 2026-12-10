@@ -61,7 +61,7 @@ A pack is the folder `llm/`, each file of it named, with its SHA-256, in its man
 | Path in `llm/` | What | Licence (its text) |
 |---|---|---|
 | `jtests-model-pack.json` | the manifest: what the pack is, its platform, the model, llama.cpp's build, the sources, every file's SHA-256 and the libraries' links | — |
-| `llama-server` (`llama-server.exe`), `libllama-server-impl.so`, `libllama*.so*`, `libmtmd.so*`, `libggml*.so*` (Windows: the `.dll` of the same names) | llama.cpp's server, b10896, and the libraries it loads — ggml's CPU back ends among them, of which it picks the one this processor runs best | MIT (`LICENSE`) |
+| `llama-server` (`llama-server.exe`), `libllama-server-impl.so`, `libllama-common.so*`, `libllama.so*`, `libmtmd.so*`, `libggml.so*`, `libggml-base.so*`, `libggml-cpu-*.so` (Windows: `llama-server-impl.dll`, `llama-common.dll`, `llama.dll`, `mtmd.dll`, `ggml.dll`, `ggml-base.dll`, `ggml-cpu-*.dll`) | llama.cpp's server, b10896, and the libraries it loads — ggml's CPU back ends among them, of which it picks the one this processor runs best | MIT (`LICENSE`) |
 | `libomp.dll` (Windows only) | LLVM's OpenMP runtime, which llama.cpp's Windows build loads | Apache License 2.0 with LLVM Exceptions (`LICENSE-LLVM-OpenMP`) |
 | `models/Qwen3-1.7B-Q8_0.gguf` | Qwen3-1.7B, 8-bit weights | Apache License 2.0 (`models/Qwen3-1.7B-Q8_0-LICENSE`) |
 
@@ -88,8 +88,8 @@ The model's weights: Qwen3-1.7B, published by the Qwen team, 8-bit, in llama.cpp
 - **Source**: https://huggingface.co/Qwen/Qwen3-1.7B-GGUF.
 
 A GGUF model the user imports of their own goes into `models/` too, with no licence beside it: JTests does not vet it,
-and says to use only a model whose licence allows the use. A 1.2.0 with-model distribution carried the same llama.cpp
-and model in `llm/` beside its jar (`llm/model.gguf`, `llm/model-LICENSE`): JTests still runs it there.
+and says to use only a model whose licence allows the use. A 1.2.0 with-model distribution carries the same llama.cpp
+and model in `llm/` beside its jar (`llm/model.gguf`, `llm/model-LICENSE`), and runs it there.
 
 ## What a distribution does not carry: a browser
 
@@ -101,7 +101,7 @@ in it: no extension, no profile of yours (Playwright starts it with a profile of
 
 ## What a ready-to-run suite carries
 
-A **ready-to-run suite** (*Export ▸ Ready-to-run suite*) is a site's tests and suites, compiled, with what runs them
+A **ready-to-run suite** (*Export*, as *Ready-to-run suite (this computer's platform)*) is a site's tests and suites, compiled, with what runs them
 on a computer where nothing is installed but Chrome or Edge: `run-tests.sh` (or `run-tests.bat`) starts JTests'
 `ConsoleRunner` on the runtime it carries, which runs the tests on the JUnit Platform and drives the browser through
 Playwright. It redistributes the same components as a distribution, taken from the JTests that exports it — so it
@@ -110,8 +110,8 @@ exists for that JTests' platform only, Linux x64 (`.tar.gz`, its executables 075
 | Path | What | From a distribution | From a source build |
 |---|---|---|---|
 | `jtests.jar` | JTests (its runner, `ConsoleRunner`), Playwright for Java, JUnit, the libraries `NOTICE` lists | `jtests.jar` | `app/target/jtests.jar` |
-| `jre/` | the Java runtime, with its `legal/` (followed where the JDK links its licence files) | `jre/` | the JDK it runs on, `external/jdk`, without `lib/src.zip` — larger |
-| `node/node`, `node/LICENSE` | Node.js, for Playwright's driver, and its licence | `node/` | `external/node/bin/node`, `external/node/LICENSE` |
+| `jre/` | the Java runtime, with its `legal/` (followed where the JDK links its licence files) | `jre/` | the JDK it runs on, `external/jdk`, without `lib/src.zip` and `jmods/` — larger |
+| `node/node` (`node/node.exe` on Windows), `node/LICENSE` | Node.js, for Playwright's driver, and its licence | `node/` | `external/node/bin/node`, `external/node/LICENSE` |
 | `licences/` | the licence texts of the libraries in `jtests.jar`, `Apache-2.0.txt`, `README.md` | `licences/` | `app/target/dist/licences` (the build collects them), `app/src/licences`, `LICENSE` |
 | `LICENSE`, `NOTICE` | JTests' licence and notice | beside the jar | the project's |
 | `tests/` | the user's tests and suites: `classes/`, `java/`, `run.properties` | — | — |
@@ -119,7 +119,8 @@ exists for that JTests' platform only, Linux x64 (`.tar.gz`, its executables 075
 
 Each component keeps the licence it has in a distribution, its text beside it, unmodified; `NOTICE` needs no new
 entry, for nothing else is carried. **No browser**: as a distribution, it drives the Chrome or Edge installed (or the
-one `JTESTS_BROWSER_CHANNEL` names; with `PLAYWRIGHT_BROWSERS_PATH` set, a Chromium of the user's own). JTests refuses
+one `JTESTS_BROWSER_CHANNEL` names; on Linux, with `JTESTS_BROWSER_CHANNEL` set empty and `PLAYWRIGHT_BROWSERS_PATH`
+given, a Chromium of the user's own). JTests refuses
 to write one when a component or its licence text is missing (`RunnableSuite.check`, `ProgramFiles`) rather than
 ship it without, and from a JTests run from its classes, which has no jar to carry.
 
@@ -131,3 +132,6 @@ each platform, the model (checked against its SHA-256) and the two licences — 
 two model packs (`app/pom.xml`, profiles `dist` and `dist-model`; `app/src/assembly/`: `base-*`, `linux.xml`,
 `windows.xml`, `model-pack-*.xml`). A pack's manifest is written by `ModelPackBuild`, the class whose reader the import
 uses, from the files the profile gathered; it refuses weights whose SHA-256 is not `MODEL_SHA256`.
+
+The product names here are trademarks of their respective owners; JTests is not affiliated with any of them
+([NOTICE](../NOTICE)).

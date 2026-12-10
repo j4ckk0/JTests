@@ -48,9 +48,9 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * The integrated model as JTests runs it from its data folder, where a model pack is imported: llama.cpp's server
  * there, the GGUF model chosen in its models/. Its command line names them; one model at a time. Then the real one,
- * llama.cpp's Linux build and Qwen3-1.7B from the project's external/dist/ (scripts/linux/setup.sh --model), laid out
- * as an import leaves them — skipped where they are not: it answers a step the parser accepts, with no thinking left
- * in it, and its server stops with the model.
+ * llama.cpp's Linux build and Qwen3-1.7B from the project's external/dist/ (scripts/linux/setup.sh --model), the
+ * whole llama.cpp archive unpacked into a data folder — skipped where they are not: it answers a step the parser
+ * accepts, with no thinking left in it, and its server stops with the model.
  */
 class EmbeddedModelTest {
 

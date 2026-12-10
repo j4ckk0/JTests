@@ -34,7 +34,8 @@ public final class TestEnvironment {
 
     /**
      * The site's address: the test opens it, and goes to each of its pages at its path on that address's origin —
-     * the same site in another environment. Unset, the address the test was made with.
+     * the same site in another environment. Only the origin changes: a site served under another path there
+     * ({@code /shop/}) is not followed. Unset, the address the test was made with.
      */
     public static final String SITE_URL = "JTESTS_SITE_URL";
     public static final String USERNAME = "JTESTS_USERNAME";

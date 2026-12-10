@@ -70,8 +70,8 @@ import { IntegratedModelsPanel } from './integrated-models';
       }
       @if (provider() === 'embedded') {
         <p class="muted">
-          Run on this computer by llama.cpp: nothing leaves it. Choose which below. A small model, on the processor,
-          guides simple flows, answers in seconds to a minute, and does not read screenshots.
+          Run on this computer by llama.cpp: nothing leaves it. Choose which below. A small model such as Qwen3-1.7B,
+          on the processor, guides simple flows, answers in seconds to a minute, and does not read screenshots.
         </p>
       }
       @if (provider() === 'claude') {
@@ -148,7 +148,7 @@ export class ModelView {
     this.provider.set(provider);
     this.saved.set(false);
     const defaults = this.modelState.current();
-    // the integrated model chosen before, else the first one there
+    // the integrated model chosen before, else none named: the server takes the first one
     if (provider === 'embedded') this.model.set(defaults?.provider === 'embedded' ? defaults.model : '');
     if (provider === 'ollama' && !this.url() && defaults) this.url.set(defaults.ollamaUrl);
     if (provider === 'claude' && !this.model() && defaults) this.model.set(defaults.claudeModel);
