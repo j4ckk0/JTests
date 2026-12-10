@@ -152,7 +152,8 @@ public final class Sites {
         if (base.isEmpty()) base = "site";
         if (base.length() > 32) base = base.substring(0, 32);
         String id = base;
-        for (int i = 2; idTaken(sites, id); i++) id = base + "-" + i;
+        // "new" is the page's address for a site being added (/sites/new): no site has it
+        for (int i = 2; idTaken(sites, id) || id.equals("new"); i++) id = base + "-" + i;
         return id;
     }
 

@@ -31,7 +31,7 @@ a Tea and check the order is saved". Ctrl+C stops it. It keeps nothing: an order
 
 ## A first test
 
-1. **Add the site:** in *Sites*, add SauceDemo with the address above, then give its login.
+1. **Add the site:** in *Sites*, *+ New site*: SauceDemo with the address above; then give its login.
 2. **Map it:** in *Build*, *Analyse the site*, for the model to know its pages.
 3. **Say the steps:** create a test, then say in the chat what it should do, a step per line: "Add the backpack to the
    cart", then "Check the cart shows 1 item". JTests adds each step, out of sight, and saves the test.

@@ -74,7 +74,7 @@ The archives are not signed: Windows may warn about `JTests.exe` (*More info ▸
 
 ## First steps
 
-1. **Sites ▸ Add a site**: a name and its address.
+1. **Sites ▸ + New site**: a name and its address.
 2. In the bar above every view, click **No login** and give the site's login *for this session*.
 3. **Language model**: choose Ollama, a server, or Claude; or *Import a model…*, a model pack downloaded beside
    JTests, then *Use it*. A JTests started with no model chosen, and an integrated model there, uses it.
@@ -95,9 +95,9 @@ practising test automation, and the small shop the project's tests drive, which 
 |---|---|
 | **Build** | 1. The site: its login for the session, *Open the site* in a new tab, its map (*Analyse the site*). 2. The test: chosen, or created. 3. The chat: what the test should do, a step per line, or a change of its steps; JTests says what it does, and *Stop* stops it. 4. The actions: select one to edit, move, change or delete it; *Demo* and *Test*. |
 | **Tests** | The site's tests, their checks, their last result. Choose some to *Run*, *Make a suite of them*, *Export…* or *Delete*; *Import…* a JTests file (as *File ▸ Import tests…*). A test's page edits its plan (reorder, explain, delete a step, drop an expected result) and shows its Java source, with Copy and Download. |
-| **Suites** | A suite: a name (a Java class), a title, tests picked and ordered. *Save*, *Run*, *Export…* (its tests with it), *Delete*; its JUnit class is shown. |
+| **Suites** | The suites; *+ New suite* (a name, which the server checks as it is typed — a Java class —, a title, tests picked and ordered). The suite chosen beside the list: *Run*, *Export…* (its tests with it), *Delete*; its title and tests, *Save*; its JUnit class. |
 | **Runs** | Each run, live: each step's result as it ends, a failure's message, trace and screenshot, the output, the bug report (Markdown); *Stop* while under way. |
-| **Sites** | Add a site, change or remove it, give or forget its login for the session, analyse it: its map, and your notes for the model (*See it*). |
+| **Sites** | The sites, the one in use marked; *+ New site*. The site chosen beside the list: *Use this site*, *Open the site*, *Delete*; its name and address; its login for the session (give, change or forget it); its map — analyse it, and *See it*: the pages and your notes for the model. |
 | **Language model** | An integrated model — *Import a model…* (a model pack, or a GGUF file of your own, by its path on this computer), then *Use it* or *Remove* —; Ollama (its address and a model); a server (its address, model and key); or Claude (`claude-opus-5-5`, your API key). |
 
 ![A failed run: each step's result, the failing step, and the page when it failed](doc/images/run.png)

@@ -109,6 +109,7 @@ class WorkbenchRulesTest {
         String file = Files.readString(folder.resolve("workspace/sites.json"));
         assertFalse(file.contains("bob") || file.contains("cret"), file);
         assertEquals("https://shop.example:8443/app/?lang=en#top", workbench.sites().require("shop").url());
+        assertEquals("new-2", workbench.sites().save("", "New", "https://new.example/").id(), "new: the page's address for a site being added");
     }
 
     @Test

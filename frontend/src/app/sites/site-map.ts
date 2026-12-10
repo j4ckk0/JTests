@@ -11,8 +11,10 @@ import { SiteSelectionService } from '../site-selection.service';
   selector: 'app-site-map',
   imports: [RouterLink, CodeView, SiteMapStatus],
   template: `
-    <h1>Site map of {{ name() }}</h1>
-    <p><a routerLink="/sites">← Sites</a></p>
+    <div class="detail-head">
+      <h2>Site map of {{ name() }}</h2>
+      <a [routerLink]="['/sites', id()]">← {{ name() }}</a>
+    </div>
     <div class="stack">
       <section class="panel">
         <app-site-map-status [site]="id()" (changed)="show($event)" />

@@ -3,6 +3,7 @@ import { Build } from './build/build';
 import { ModelView } from './model/model-view';
 import { RunDetail } from './runs/run-detail';
 import { Runs } from './runs/runs';
+import { SiteDetail } from './sites/site-detail';
 import { SiteMap } from './sites/site-map';
 import { Sites } from './sites/sites';
 import { SuiteDetail } from './suites/suite-detail';
@@ -30,8 +31,17 @@ export const routes: Routes = [
   },
   { path: 'runs', component: Runs, title: 'Runs · JTests' },
   { path: 'runs/:id', component: RunDetail, title: 'Run · JTests' },
-  { path: 'sites', component: Sites, title: 'Sites · JTests' },
-  { path: 'sites/:id/map', component: SiteMap, title: 'Site map · JTests' },
+  // the list, and beside it the site chosen (or "new"), or its map's page
+  {
+    path: 'sites',
+    component: Sites,
+    title: 'Sites · JTests',
+    children: [
+      { path: '', component: SiteDetail },
+      { path: ':id', component: SiteDetail },
+      { path: ':id/map', component: SiteMap, title: 'Site map · JTests' },
+    ],
+  },
   { path: 'model', component: ModelView, title: 'Language model · JTests' },
   { path: '**', redirectTo: 'build' },
 ];
