@@ -89,6 +89,29 @@ class ChatCommandTest {
     }
 
     @Test
+    void readsAStepsCheckSetOrDropped() {
+        assertEquals(new ChatCommand.Expect(4, "the cart shows 1"), ChatCommand.read("step 4 should check: the cart shows 1"));
+        assertEquals(new ChatCommand.Expect(4, "the cart shows 1"), ChatCommand.read("Step 4 should check that the cart shows 1, please"));
+        assertEquals(new ChatCommand.Expect(5, "'Order saved'"), ChatCommand.read("step 5 should show 'Order saved'"));
+        assertEquals(new ChatCommand.Expect(4, "the cart shows 1"), ChatCommand.read("check at step 4: the cart shows 1"));
+        assertEquals(new ChatCommand.Expect(4, "The cart shows 1"), ChatCommand.read("set the check of step 4: The cart shows 1"));
+        assertEquals(new ChatCommand.Expect(4, "the cart shows 1"), ChatCommand.read("add a check to step 4: the cart shows 1"));
+        assertEquals(new ChatCommand.Expect(4, "le panier affiche 1"), ChatCommand.read("l'étape 4 doit vérifier que le panier affiche 1"));
+        assertEquals(new ChatCommand.Expect(4, "le panier affiche 1"), ChatCommand.read("vérifie à l'étape 4 : le panier affiche 1"));
+        assertEquals(new ChatCommand.Expect(4, "le panier affiche 1"), ChatCommand.read("change la vérification de l'étape 4 : le panier affiche 1"));
+
+        assertEquals(new ChatCommand.DropCheck(4), ChatCommand.read("drop the check of step 4"));
+        assertEquals(new ChatCommand.DropCheck(4), ChatCommand.read("remove the expected result of step 4, please"));
+        assertEquals(new ChatCommand.DropCheck(List.of(4, 5, 6)), ChatCommand.read("delete the checks of steps 4 to 6"));
+        assertEquals(new ChatCommand.DropCheck(4), ChatCommand.read("supprime la vérification de l'étape 4"));
+        assertEquals(new ChatCommand.DropCheck(List.of(4, 5)), ChatCommand.read("enlève les vérifications des étapes 4 et 5"));
+
+        assertEquals(new ChatCommand.Insert(4, false, "check the cart shows 1"), ChatCommand.read("after step 4, check the cart shows 1"),
+                "a check of its own, after the step: inserted");
+        assertEquals(new ChatCommand.Build("check the cart shows 1"), ChatCommand.read("check the cart shows 1"), "a check added at the end");
+    }
+
+    @Test
     void readsUndoAndRedo() {
         for (String undo : List.of("undo", "Undo that.", "please undo the last change", "annule", "annule ça", "défais la dernière modification")) {
             assertEquals(new ChatCommand.Undo(), ChatCommand.read(undo), undo);
@@ -124,6 +147,7 @@ class ChatCommandTest {
         for (ChatCommand command : List.of(new ChatCommand.Remove(3), new ChatCommand.Remove(List.of(5, 6, 7, 8)),
                 new ChatCommand.Remove(List.of(5, 6)), new ChatCommand.Remove(List.of(2, 4, 7)), new ChatCommand.Move(4, 3, true), new ChatCommand.Move(3, 4, false),
                 new ChatCommand.Rename(3, "Open the list of orders"), new ChatCommand.LoginByHand(), new ChatCommand.Undo(), new ChatCommand.Redo(),
+                new ChatCommand.Expect(4, "the cart shows 1"), new ChatCommand.DropCheck(4), new ChatCommand.DropCheck(List.of(4, 5, 6)),
                 new ChatCommand.RemoveLast(1), new ChatCommand.RemoveLast(3), new ChatCommand.RemoveAfter(5),
                 new ChatCommand.Move(List.of(5, 6, 7), 2, false), new ChatCommand.MoveToEdge(List.of(6), true),
                 new ChatCommand.MoveToEdge(List.of(2, 4), false), new ChatCommand.Swap(3, 4), new ChatCommand.Insert(3, false, "click the cart"),

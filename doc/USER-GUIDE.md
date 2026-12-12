@@ -18,6 +18,7 @@ It works in three modes, from one page, **Build**:
   | move steps | *move step 4 before step 2*, *move steps 5 to 7 after step 2*, *move step 6 to the start* (or *to the end*), *swap steps 3 and 4* |
   | insert steps | *after step 3: open the cart*, *before step 5: check the cart shows 1*, *at the start: accept the cookies* — the model finds them there, and the steps after them are played again |
   | change a step | *change step 3: click the cart instead*, *rename step 3: Open the cart* |
+  | a step's check | *step 4 should check: the cart shows 1* (or *check at step 4: …*) — the step is done again out of sight, and the model finds the check; when none holds, the step keeps its own —, *drop the check of step 4*, *drop the checks of steps 4 to 6*; a check of its own goes after a step: *after step 4: check the cart shows 1* |
   | the login | *log in by hand* |
   | take back | *undo*, *redo* |
 

@@ -186,6 +186,67 @@ final class TestBuilder {
         }
     }
 
+    /**
+     * Step {@code index}'s expected result found again for what the user says it should check: the browser taken to
+     * the step before it, the step's action done again, out of sight, and the model asked for the check — tried on the
+     * page, and asked again when it does not hold, as for a new step. None holds: the step keeps the one it had. A check
+     * never changes the page: the steps after it are put back without being played again.
+     */
+    void expectAt(int index, String request, Credentials siteLogin) {
+        int number = session.state().firstStepNumber() + index;
+        List<PlanStep> taken;
+        try {
+            say(Kind.INFO, "Doing step " + number + " again out of sight…");
+            taken = stoppable(() -> session.cutForCheck(index, "Check after the step just done: " + request, siteLogin));
+        } catch (JTestsException refused) {
+            problemOrStopped(refused);
+            if (refused instanceof LoginMissingException missing) throw missing;
+            return;
+        }
+        PlanStep was = taken.getFirst();
+        boolean held = false;
+        try {
+            say(Kind.INFO, "Finding the check…");
+            held = findExpected(number);
+        } catch (JTestsException refused) {
+            problemOrStopped(refused);
+        }
+        if (!held) session.restoreStep(index, was);
+        session.putBack(taken.subList(1, taken.size()));
+        if (!held) {
+            say(job.stopAsked() ? Kind.INFO : Kind.PROBLEM, "No check of that held on the page: step " + number
+                    + (was.expected() == null ? " is kept without one." : " keeps its own: " + was.expected().caption()));
+            return;
+        }
+        keep.accept(session.testToSave());
+    }
+
+    /** The expected result of the step just done, asked until one holds: whether one did. */
+    private boolean findExpected(int number) {
+        while (!job.stopAsked()) {
+            switch (stoppable(session::proposeNext)) {
+                case StepOutcome.Check _ -> {
+                    switch (stoppable(session::performCheck)) {
+                        case StepOutcome.Checked(BrowserStep check, int checked) -> {
+                            say(Kind.DONE, "Step " + checked + " now checks: " + check.caption());
+                            return true;
+                        }
+                        case StepOutcome.NotHeld(String message) -> say(Kind.INFO, message);
+                        case StepOutcome.NoExpected _ -> {
+                            return false;
+                        }
+                    }
+                }
+                case StepOutcome.NoExpected _ -> {
+                    return false;
+                }
+                case StepOutcome.Action _, StepOutcome.Finished _ -> throw new IllegalStateException("an expected result is asked for step " + number);
+            }
+        }
+        stopped();
+        return false;
+    }
+
     /** The number of the test's last step: its last action's, else its login's, else opening the site's. */
     private static int lastNumber(BuildState state) {
         if (!state.steps().isEmpty()) return state.firstStepNumber() + state.steps().size() - 1;

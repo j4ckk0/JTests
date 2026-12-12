@@ -31,7 +31,8 @@ import java.util.stream.Collectors;
 /**
  * What a message of the chat asks, read by JTests itself when it is a simple change of the steps — "remove step 3",
  * "remove steps 5 to 8", "remove the last 2 steps", "move steps 5 to 7 after step 2", "swap steps 3 and 4" — or one in
- * words — "change step 2: click the cart instead", "after step 3: open the cart" —; anything else is what the test
+ * words — "change step 2: click the cart instead", "after step 3: open the cart", "step 4 should check: the cart
+ * shows 1" —; anything else is what the test
  * should do next, for the model. Step numbers are the ones the list shows:
  * opening the site step 1, the login 2. English and French, a "please" around them taken off. A message that starts as
  * a change of the steps and names one, but that JTests cannot read, is {@link Unclear}: never sent to the model, which
@@ -128,6 +129,30 @@ public sealed interface ChatCommand {
         }
     }
 
+    /**
+     * Step {@code number}'s expected result found again for what the user says it should check: the model finds the
+     * check on the page as the step leaves it, and it replaces the one the step had, once it holds.
+     */
+    record Expect(int number, String request) implements ChatCommand {
+        @Override
+        public String said() { return "step " + number + " should check: " + request; }
+    }
+
+    /** The expected results of those steps dropped: they are kept without one. In ascending order, each once. */
+    record DropCheck(List<Integer> numbers) implements ChatCommand {
+
+        public DropCheck {
+            if (numbers == null || numbers.isEmpty()) throw new IllegalArgumentException("no step named");
+            numbers = List.copyOf(new TreeSet<>(numbers));
+        }
+
+        /** One step's check dropped: what the page's button asks. */
+        public DropCheck(int number) { this(List.of(number)); }
+
+        @Override
+        public String said() { return "drop the check" + (numbers.size() == 1 ? "" : "s") + " of " + described(numbers); }
+    }
+
     /** The test's login done by hand from now on: the test pauses there for a person to log in. */
     record LoginByHand() implements ChatCommand {
         @Override
@@ -169,6 +194,7 @@ public sealed interface ChatCommand {
                 + "“remove steps 5, 6 and 8”, “remove the last 2 steps”, “remove the steps after step 5”, “move step 4 before step 2”, "
                 + "“move steps 5 to 7 after step 2”, “move step 6 to the start”, “swap steps 3 and 4”, “after step 3: open the cart”, "
                 + "“at the start: accept the cookies”, “change step 3: click the cart instead”, “rename step 3: Open the cart”, "
+                + "“step 4 should check: the cart shows 1”, “drop the check of step 4”, "
                 + "“log in by hand”, “undo”, “redo” — one change per message. "
                 + "To ask for an action on the page, say it without a step number.";
 
@@ -219,6 +245,17 @@ public sealed interface ChatCommand {
     Pattern INSERT = Pattern.compile(INSERT_VERB + "(before|after|avant|apr[eè]s)\\s+" + STEP + "\\s*[:,;—–-]?\\s*(.+)", Pattern.DOTALL);
     Pattern INSERT_AT_START = Pattern.compile("(?:" + INSERT_VERB + "(?:at\\s+the\\s+(?:start|beginning)|au\\s+d[ée]but)"
             + "|start\\s+with|begin\\s+with|commencer?\\s+par|commencez\\s+par)\\s*[:,;—–-]?\\s*(.+)", Pattern.DOTALL);
+    /** What a step's expected result is called: "the check of step 4", "la vérification de l'étape 4". */
+    String CHECK_NOUN = "(?:the\\s+|a\\s+|la\\s+|les\\s+|une\\s+)?(?:checks?|expected\\s+results?|expectations?|v[ée]rifications?"
+            + "|r[ée]sultats?\\s+attendus?)\\s+(?:of|for|on|from|at|to|de|des|du|[àa]|pour|sur)\\s+";
+    Pattern DROP_CHECK = Pattern.compile(REMOVE_VERB + CHECK_NOUN + STEPS + "\\s*[.!]?");
+    /** "step 4 should check: …", "step 4 should show …", "l'étape 4 doit vérifier que …". */
+    Pattern EXPECT_SHOULD = Pattern.compile(STEP + "\\s+(?:should|must|doit|devrait)\\s+(?:check|verify|expect|show|display|v[ée]rifier"
+            + "|attendre|montrer|afficher)(?:\\s+(?:that|que|qu'))?\\s*[:,;—–-]?\\s*(.+)", Pattern.DOTALL);
+    /** "check at step 4: …", "set the check of step 4: …", "vérifie à l'étape 4 : …". */
+    Pattern EXPECT_AT = Pattern.compile("(?:(?:check|verify|expect|v[ée]rifier?|v[ée]rifiez)\\s+(?:at|on|in|for|after|[àa]|pour|sur)\\s+"
+            + "|(?:(?:add|set|change|replace|ajouter?|ajoutez|mets|mettre|changer?|changez|remplacer?|remplacez)\\s+)?" + CHECK_NOUN + ")"
+            + STEP + "\\s*[:,;—–-]\\s*(.+)", Pattern.DOTALL);
     Pattern LOGIN_BY_HAND = Pattern.compile("(?:log\\s*in|login|sign\\s*in|connexion|se\\s+connecter)\\s+(?:by\\s+hand|manually|[àa]\\s+la\\s+main|manuellement|manuelle)\\s*(?:instead)?\\s*[.!]?");
     Pattern RENAME = Pattern.compile("(?:rename|describe|renommer?|renommez|d[ée]crire|d[ée]cris)\\s+" + STEP + "\\s*(?:as\\s+|comme\\s+)?[:,;-]?\\s*(.+)",
             Pattern.DOTALL);
@@ -261,6 +298,15 @@ public sealed interface ChatCommand {
         if (LOGIN_BY_HAND.matcher(lower).matches()) return new LoginByHand();
         if (UNDO.matcher(lower).matches()) return new Undo();
         if (REDO.matcher(lower).matches()) return new Redo();
+        Matcher drop = DROP_CHECK.matcher(lower);
+        if (drop.matches()) {
+            List<Integer> numbers = numbers(drop.group(1));
+            return numbers.isEmpty() ? new Unclear(said) : new DropCheck(numbers);
+        }
+        for (Pattern expect : List.of(EXPECT_SHOULD, EXPECT_AT)) {
+            Matcher check = expect.matcher(lower);
+            if (check.matches()) return new Expect(Integer.parseInt(check.group(1)), asked.substring(check.start(2)).strip());
+        }
         Matcher last = REMOVE_LAST.matcher(lower);
         if (last.matches()) {
             String count = last.group(2) != null ? last.group(2) : last.group(3) != null ? last.group(3) : last.group(5);

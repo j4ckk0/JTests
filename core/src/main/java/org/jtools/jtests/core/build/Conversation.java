@@ -128,6 +128,14 @@ public final class Conversation {
             case ChatCommand.Remove remove -> removeSteps(state, message, remove.numbers());
             case ChatCommand.RemoveLast last -> removeSteps(state, message, lastSteps(state, last.count()));
             case ChatCommand.RemoveAfter after -> removeSteps(state, message, stepsAfter(state, after.number()));
+            case ChatCommand.Expect expect -> {
+                int index = indexOf(state, expect.number());
+                if (state.steps().get(index).action().action().isCheck()) {
+                    throw new JTestsException("Step " + expect.number() + " is a check itself: change it, or insert a check after it.");
+                }
+                yield runBuilder(message, builder -> builder.expectAt(index, expect.request(), siteLogin()), before);
+            }
+            case ChatCommand.DropCheck drop -> dropChecks(state, message, drop.numbers());
             case ChatCommand.Unclear unclear -> {
                 // never the model's: it answers with an action on the page, not a change of the steps
                 session.addToChat(Kind.USER, message);
@@ -181,7 +189,8 @@ public final class Conversation {
 
     /** Whether the builder does that order, on its thread: what the model finds — steps added, changed or inserted. */
     private static boolean byTheBuilder(ChatCommand command) {
-        return command instanceof ChatCommand.Build || command instanceof ChatCommand.Change || command instanceof ChatCommand.Insert;
+        return command instanceof ChatCommand.Build || command instanceof ChatCommand.Change || command instanceof ChatCommand.Insert
+                || command instanceof ChatCommand.Expect;
     }
 
     /** Those steps removed, in one edit: every one checked first — the login, or a step there is not, refuses them all. */
@@ -195,6 +204,27 @@ public final class Conversation {
         boolean stepsAfter = indexes.getLast() < all.size() - 1;
         return editInChat(message, edits, capitalized(ChatCommand.described(numbers)) + " removed: " + captions
                 + (!stepsAfter ? "." : indexes.size() == 1 ? ". The steps after it are numbered one less." : ". The steps after them are numbered again."));
+    }
+
+    /** The expected results of those steps dropped, in one edit: those that have none are said, and refuse it when none has. */
+    private BuildState dropChecks(BuildState state, String message, List<Integer> numbers) {
+        List<Integer> indexes = numbers.stream().map(number -> indexOf(state, number)).toList();
+        List<Integer> without = numbers.stream().filter(number -> state.steps().get(indexOf(state, number)).expected() == null).toList();
+        if (without.size() == numbers.size()) {
+            throw new JTestsException(capitalized(ChatCommand.described(numbers)) + (numbers.size() == 1 ? " has" : " have")
+                    + " no expected result to drop.");
+        }
+        List<PlanEdit> edits = new ArrayList<>(edits(state));
+        for (int index : indexes) {
+            PlanEdit was = edits.get(index);
+            edits.set(index, new PlanEdit(was.from(), was.caption(), false));
+        }
+        List<Integer> dropped = numbers.stream().filter(number -> !without.contains(number)).toList();
+        String droppedChecks = dropped.stream().map(number -> state.steps().get(indexOf(state, number)).expected().caption()
+                .replaceAll("[.\\s]+$", "")).collect(Collectors.joining("; "));
+        return editInChat(message, edits, capitalized(ChatCommand.described(dropped)) + (dropped.size() == 1 ? " no longer checks its result: "
+                : " no longer check their results: ") + droppedChecks + "."
+                + (without.isEmpty() ? "" : " " + capitalized(ChatCommand.described(without)) + " had none."));
     }
 
     /** The numbers of the test's last {@code count} steps: refused when it has fewer. */

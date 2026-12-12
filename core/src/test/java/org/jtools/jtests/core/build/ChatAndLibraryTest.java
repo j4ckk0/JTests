@@ -255,6 +255,60 @@ class ChatAndLibraryTest {
         assertEquals(4, awaitEnd(jtests).steps().size(), "after the last step: added as any step");
     }
 
+    @Test
+    void findsAStepsCheckAgainForWhatTheUserSaysOrDropsIt(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        LanguageModel checks = new LanguageModel() {
+            @Override
+            public String answer(ModelRequest request) throws ModelException {
+                String question = request.question();
+                if (!question.contains("The step just done")) return CLICK_ORDERS.answer(request);
+                if (question.contains("Check after the step just done: it never shows")) {
+                    return "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"value\":\"absent\",\"caption\":\"Absent\"}";
+                }
+                String caption = question.contains("Check after the step just done: the orders are listed") ? "The orders are listed" : "The orders are shown";
+                return "{\"action\":\"expect_visible\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"" + caption + "\"}";
+            }
+
+            @Override
+            public String describe() { return "fake"; }
+        };
+        JTests jtests = new JTests(visible -> new BuildSessionTest.FakeBrowser(), settings -> checks, ModelSettingsStore.inMemory(), workbench);
+        jtests.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+        jtests.createTest(site.id(), "OpenOrders");
+        jtests.chat("Open the orders");
+        awaitEnd(jtests);
+        jtests.chat("Open them again");
+        assertEquals(List.of("The orders are shown", "The orders are shown"), checks(awaitEnd(jtests)));
+
+        jtests.chat("step 3 should check: the orders are listed");
+        BuildState checked = awaitEnd(jtests);
+        assertEquals(List.of("The orders are shown", "The orders are listed"), checks(checked));
+        assertTrue(lines(checked).contains("INFO Doing step 3 again out of sight…"), String.valueOf(lines(checked)));
+        assertTrue(lines(checked).contains("DONE Step 3 now checks: The orders are listed"), String.valueOf(lines(checked)));
+        assertEquals("The orders are listed", workbench.library().plan(site.id(), "OpenOrders").steps().getLast().expected().caption(), "saved");
+
+        jtests.chat("check at step 2: it never shows");
+        BuildState none = awaitEnd(jtests);
+        assertEquals(List.of("The orders are shown", "The orders are listed"), checks(none), "none held: the step keeps its own");
+        assertEquals("PROBLEM No check of that held on the page: step 2 keeps its own: The orders are shown", lines(none).getLast());
+
+        assertEquals("DONE Step 2 no longer checks its result: The orders are shown.", lines(jtests.chat("drop the check of step 2")).getLast());
+        assertEquals(java.util.Arrays.asList(null, "The orders are listed"), checks(jtests.state()));
+        assertEquals("DONE Step 3 no longer checks its result: The orders are listed. Step 2 had none.",
+                lines(jtests.chat("supprime les vérifications des étapes 2 et 3")).getLast());
+        JTestsException nothing = assertThrows(JTestsException.class, () -> jtests.chat("drop the check of step 2"));
+        assertEquals("Step 2 has no expected result to drop.", nothing.getMessage());
+        jtests.chat("undo");
+        assertEquals(java.util.Arrays.asList(null, "The orders are listed"), checks(jtests.state()), "a drop undone as one order");
+    }
+
+    /** Each step's expected result, by its explanation: null for a step without one. */
+    private static List<String> checks(BuildState state) {
+        return state.steps().stream().map(step -> step.expected() == null ? null : step.expected().caption()).toList();
+    }
+
     /** A test with steps of these captions, from step 2: no login. */
     private static JTests withSteps(Path folder, String... captions) throws Exception {
         JTests jtests = withTwoSteps(folder);

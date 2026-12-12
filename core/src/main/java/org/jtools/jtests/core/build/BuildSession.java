@@ -344,6 +344,36 @@ public final class BuildSession {
         }
     }
 
+    /**
+     * The step at {@code index}, and those after it, taken out, the browser taken where the step before it left the
+     * page, and the step's action done again, out of sight: the model is then asked for its expected result, from what
+     * it changes on the page, as when it was first added. The steps taken out, the step as it was first, to put back.
+     */
+    List<PlanStep> cutForCheck(int index, String request, Credentials siteLogin) {
+        synchronized (lock) {
+            List<PlanStep> taken = cutForChange(index, request, siteLogin);
+            draft.propose(taken.getFirst().action());
+            try {
+                performAction();
+            } catch (RuntimeException failed) {
+                draft.dropProposal();
+                draft.append(taken);
+                publish();
+                throw failed;
+            }
+            return taken;
+        }
+    }
+
+    /** The step at {@code index} as it was: none of the expected results the model proposed held. */
+    void restoreStep(int index, PlanStep step) {
+        synchronized (lock) {
+            if (draft.isExpecting()) draft.skipExpected();
+            draft.replace(index, step);
+            publish();
+        }
+    }
+
     /** The steps taken out put back after the one that replaced the first of them. */
     BuildState putBack(List<PlanStep> after) {
         synchronized (lock) {

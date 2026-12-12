@@ -134,6 +134,11 @@ final class TestDraft {
         return taken;
     }
 
+    /** The step at {@code index} as it was: a step whose expected result was asked again, and none held. */
+    void replace(int index, PlanStep step) {
+        steps.set(index, step);
+    }
+
     /** Steps put back at the end. */
     void append(List<PlanStep> more) {
         steps.addAll(more);
