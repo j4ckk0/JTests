@@ -71,16 +71,19 @@ public final class PageNamesPrompt {
 
     /** The question for those pages of the map. */
     public static ModelRequest question(SiteMap map, List<SiteMap.Page> pages) {
-        StringBuilder question = new StringBuilder("The site: ").append(map.origin()).append("\nIts pages:\n<<<PAGE DATA\n");
+        StringBuilder question = new StringBuilder("The site: ").append(map.origin()).append("\n<<<PAGE DATA\n");
+        SiteMap.Shared shared = map.shared();
+        if (!shared.controls().isEmpty()) question.append("On most pages: ").append(String.join(", ", shared.controls())).append('\n');
+        question.append("Its pages:\n");
         for (SiteMap.Page page : pages) {
             question.append("- ").append(page.key());
             if (!page.title().isEmpty()) question.append(" — title \"").append(page.title()).append('"');
             if (!page.headings().isEmpty()) question.append(" — headings: ").append(String.join(" / ", page.headings()));
-            if (!page.controls().isEmpty()) {
-                question.append(" — buttons and fields: ").append(String.join(", ", page.controls().subList(0, Math.min(8, page.controls().size()))));
-            }
+            List<String> own = page.controls().stream().filter(control -> !shared.controls().contains(control)).limit(8).toList();
+            if (!own.isEmpty()) question.append(" — buttons and fields: ").append(String.join(", ", own));
+            for (SiteMap.Form form : page.forms()) question.append(" — ").append(form.describe(6));
             if (!page.links().isEmpty()) {
-                question.append(" — links: ").append(String.join(", ", page.links().stream().map(link -> "\"" + link.name() + "\" → " + link.to()).toList()));
+                question.append(" — links: ").append(String.join(", ", page.links().stream().map(link -> link.describe() + " → " + link.to()).toList()));
             }
             question.append('\n');
         }

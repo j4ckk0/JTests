@@ -321,7 +321,7 @@ class ChatAndLibraryTest {
         assertTrue(asked.getFirst().contains("What JTests knows of the site's pages, its map:"), asked.getFirst());
         assertTrue(asked.getFirst().contains("- /orders — Orders — Your orders (from this page: the link \"Orders\")"), asked.getFirst());
         assertTrue(asked.getFirst().contains("The orders are under Orders."), "the person's notes too");
-        assertTrue(asked.get(1).contains("https://app.example/all-orders is not a page of this site that JTests knows. Its pages: /home, /orders,"),
+        assertTrue(asked.get(1).contains("https://app.example/all-orders is not one of the pages JTests found on this site. Its pages: /home, /orders,"),
                 asked.get(1));
         assertTrue(asked.get(2).contains("https://app.example/orders/item?... is no address"), "the map's mark for any query is no address: " + asked.get(2));
     }

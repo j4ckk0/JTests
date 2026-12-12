@@ -1,7 +1,8 @@
 # JTests — orientation for Claude
 
-The documentation is `README.md` (build, run, externals, packaging) and `doc/ARCHITECTURE.md` (modules, API, where a
-feature goes). This project is built on JToolsFramework 1.7.1 (https://github.com/j4ckk0/JToolsFramework): its
+The documentation is `README.md` (what JTests is for, a quick start), `doc/USER-GUIDE.md` (each mode and view, the
+workspace, export and import), `doc/BUILDING.md` (build, externals, packaging) and `doc/ARCHITECTURE.md` (modules, API,
+where a feature goes). This project is built on JToolsFramework 1.7.1 (https://github.com/j4ckk0/JToolsFramework): its
 `doc/CONCEPTS.md` holds the conventions every project on it keeps.
 
 ## What it is
@@ -14,7 +15,7 @@ business; an Angular page is its view only. It serves `http://127.0.0.1:8096/`, 
 
 | Module | Key files |
 |---|---|
-| `core/` the business, pure Java | `JTests.java` (the one entry point: Build goes through it), `ModelChoice` (the model chosen), `OwnAddress` (JTests never acts on its own page); `build/` (Build: `BuildSession`, `Conversation` (its chat's messages in order), `TestBuilder` (steered by `StepOutcome`), `StepAsker`, `ChatCommand`, `SiteConnection`, `TestDraft` (the test being edited), `DemoControl` (`Demo`, `DemoPlayer`)), `workbench/` (`Sites`, `TestLibrary`, `RunScheduler`, `TestTransfer` (export and import: `TransferFile`, `ExportedProject`, `PlaywrightProject`, `RunnableSuite`), the workspace's files and records), `plan/` (`TestPlan`, `PlanStep`, `PlanEdit`: a test's plan and its edits), `integrated/` (a model pack or a .gguf imported, the models listed), `sitemap/` (a site's map: `SiteMapper` follows its links out of sight, `SiteMaps` runs it, `site.md` keeps it with the user's notes), `step/`, `prompt/`, `script/` (the JUnit test and suite writers, `PlaywrightSpecWriter`: a plan as a Playwright Test spec in TypeScript, `TestEnvironment`), `port/` (doc/ARCHITECTURE.md) |
+| `core/` the business, pure Java | `JTests.java` (the one entry point: Build goes through it), `ModelChoice` (the model chosen), `OwnAddress` (JTests never acts on its own page); `build/` (Build: `BuildSession`, `Conversation` (its chat's messages in order), `TestBuilder` (steered by `StepOutcome`), `StepAsker`, `ChatCommand`, `SiteConnection`, `TestDraft` (the test being edited), `DemoControl` (`Demo`, `DemoPlayer`)), `workbench/` (`Sites`, `TestLibrary`, `RunScheduler`, `TestTransfer` (export and import: `TransferFile`, `ExportedProject`, `PlaywrightProject`, `RunnableSuite`), the workspace's files and records), `plan/` (`TestPlan`, `PlanStep`, `PlanEdit`: a test's plan and its edits), `integrated/` (a model pack or a .gguf imported, the models listed), `sitemap/` (a site's map: `SiteMapper` follows its links out of sight and opens its menus and tabs, `SiteMaps` runs it and learns what Build's steps show (`build/MapLearner`), `site.md` keeps it with the user's notes), `step/`, `prompt/`, `script/` (the JUnit test and suite writers, `PlaywrightSpecWriter`: a plan as a Playwright Test spec in TypeScript, `TestEnvironment`), `port/` (doc/ARCHITECTURE.md) |
 | `browser/` Playwright | `PlaywrightBrowser.java` (one owner thread), `LoginFormFiller`, `StepHighlighter`, `DemoPointer`, `ElementLister`, `PageOutliner`, `DomReader`, `PlaywrightInstallation` (Node.js, browsers, which browser), `InstalledBrowsers` |
 | `model/` | `EmbeddedModel` (llama.cpp + a GGUF model: a model pack imported into `~/.jtests/llm/`, or a 1.2.0 with-model distribution's `llm/`), `OpenAiCompatibleModel` (Ollama, servers), `ClaudeModel` (Anthropic Java SDK), `ModelCatalogue` |
 | `runner/` JUnit | `JUnitTestExecutor` (javac, a JVM per run), `JUnitChildRunner` (that JVM's main), `ConsoleRunner` (a ready-to-run suite's main) |

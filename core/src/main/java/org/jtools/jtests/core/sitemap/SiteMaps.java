@@ -30,6 +30,8 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
@@ -45,13 +47,18 @@ import org.jtools.jtests.core.workbench.Workspace;
  * The sites' maps: each read from its {@code site.md}, and its analysis — one at a time for a site — on a thread of
  * its own, with a browser of its own, out of sight: never Build's, which it leaves where it is. The pages found,
  * the language model chosen is asked what each is for and what people call it ({@link PageNamesPrompt}); a model
- * that is slow, absent or stopped leaves the map as found. A new analysis keeps the notes the user wrote.
+ * that is slow, absent or stopped leaves the map as found. What a test's steps show in Build is added
+ * ({@link #learn}): the pages behind a button or a form, which links do not lead to. A new analysis keeps the notes
+ * the user wrote and what tests found; each change of a map's file is made under its site's lock, read and written
+ * at once.
  */
 public final class SiteMaps {
 
     private static final Logger LOG = Logger.getLogger(SiteMaps.class.getName());
     /** The note of an analysis stopped while the model named its pages, or before it could. */
     private static final String STOPPED_NAMING = "Stopped before the model said what the pages are for.";
+    /** How a test's step used an element, as {@link Stepped#by} says it: {@code button "Checkout"}. */
+    private static final Pattern BY = Pattern.compile("([a-z]+) \"(.*)\"");
 
     /**
      * A site's analysis: under way, with the pages found so far and the one it reads, or {@code naming} them with the
@@ -81,6 +88,15 @@ public final class SiteMaps {
     /** Each site's last analysis, which Stop asks to stop: its wait for the model's answer is cut short. */
     private final Map<String, StoppableWork> jobs = new ConcurrentHashMap<>();
     private final Set<Browser> open = ConcurrentHashMap.newKeySet();
+    /** Each site's lock, held while its map's file is read, changed and written. */
+    private final Map<String, Object> locks = new ConcurrentHashMap<>();
+
+    /**
+     * What a step a test did in Build showed of the site: it went from one address to another, by the button or field
+     * {@code by} — {@code button "Checkout"}; empty when it only went to an address —, and the outline of the page it
+     * reached, when the map did not know it (null otherwise).
+     */
+    public record Stepped(String from, String to, String by, Browser.PageOutline outline) {}
 
     public SiteMaps(Workspace workspace, Browser.Launcher browsers, Supplier<LanguageModel> models, Clock clock) {
         this.workspace = workspace;
@@ -135,9 +151,71 @@ public final class SiteMaps {
 
     /** The user's notes on the site, kept in its map — a map of no page yet, when it has none. */
     public void saveNotes(Site site, String notes) {
-        SiteMap map = read(site.id());
-        SiteMap kept = map.origin().equals(originOf(site)) ? map : new SiteMap(originOf(site), "", "", java.util.List.of(), "");
-        workspace.writeSiteMap(site.id(), SiteMapMarkdown.write(kept.withNotes(notes)));
+        synchronized (lock(site.id())) {
+            SiteMap map = read(site.id());
+            SiteMap kept = map.origin().equals(originOf(site)) ? map : new SiteMap(originOf(site), "", "", List.of(), "");
+            workspace.writeSiteMap(site.id(), SiteMapMarkdown.write(kept.withNotes(notes)));
+        }
+    }
+
+    /** Whether the site's map knows the page at that address: one it does not know is outlined, then {@link #learn learned}. */
+    public boolean knows(Site site, String address) {
+        SiteMap map = forPrompt(site);
+        return !map.origin().isEmpty() && map.knows(PageKey.of(URI.create(map.origin()), address));
+    }
+
+    /**
+     * What a step a test did in Build showed of the site, added to its map: the page it reached, when the map did not
+     * know it, and the button or field that led there from the page before. Not a page of another site, nor one whose
+     * address shows the login; not a way out, nor what deletes or undoes something. Texts scrubbed of {@code login}.
+     */
+    public void learn(Site site, Credentials login, Stepped step) {
+        synchronized (lock(site.id())) {
+            String origin = originOf(site);
+            SiteMap map = read(site.id());
+            if (!map.origin().equals(origin)) map = new SiteMap(origin, "", "", List.of(), map.notes());
+            URI root = URI.create(origin);
+            String from = map.keyKnown(key(root, step.from(), login));
+            String to = key(root, step.to(), login);
+            if (to == null) return;
+            SiteMap learned = map;
+            OutlineReading reading = new OutlineReading(login);
+            if (map.keyKnown(to) == null && step.outline() != null) {
+                learned = learned.withPage(reading.page(to, step.outline(), List.of(), linksOf(step.outline(), to, map, root, reading), true));
+            }
+            to = learned.keyKnown(to);
+            Matcher by = BY.matcher(step.by() == null ? "" : step.by());
+            if (from != null && to != null && !from.equals(to) && by.matches()) {
+                String name = reading.text(by.group(2));
+                if (!name.isEmpty() && !SiteMapper.risky(name, "")) learned = learned.withLink(from, new SiteMap.Link(name, to, by.group(1)));
+            }
+            if (!learned.equals(map)) {
+                workspace.writeSiteMap(site.id(), SiteMapMarkdown.write(learned));
+                LOG.info(() -> "site map of " + site.id() + ": what a test showed added");
+            }
+        }
+    }
+
+    /** The links of a page a test reached that lead to pages the map knows, each once. */
+    private static List<SiteMap.Link> linksOf(Browser.PageOutline outline, String key, SiteMap map, URI root, OutlineReading reading) {
+        List<SiteMap.Link> links = new ArrayList<>();
+        for (Browser.OutlineLink link : outline.links()) {
+            String name = reading.text(link.name());
+            String to = map.keyKnown(PageKey.of(root, link.address()));
+            if (name.isEmpty() || to == null || to.equals(key) || SiteMapper.risky(name, link.href())) continue;
+            SiteMap.Link kept = new SiteMap.Link(name, to);
+            if (!links.contains(kept) && links.size() < SiteMapper.MAX_LINKS) links.add(kept);
+        }
+        return links;
+    }
+
+    /** The key of an address of the site; none for one that shows the login. */
+    private static String key(URI origin, String address, Credentials login) {
+        return address == null || !login.scrub(address).equals(address) ? null : PageKey.of(origin, address);
+    }
+
+    private Object lock(String siteId) {
+        return locks.computeIfAbsent(siteId, id -> new Object());
     }
 
     /** The program's end: every analysis stopped, its browser closed. */
@@ -162,13 +240,21 @@ public final class SiteMaps {
             open.remove(browser);
             browser.close();
             browser = null;
-            SiteMap found = outcome.map().withNotes(read(site.id()).notes());
-            // the pages kept at once: the map serves while the model names them
-            workspace.writeSiteMap(site.id(), SiteMapMarkdown.write(found));
+            SiteMap found;
+            // the pages kept at once, with the notes and what tests found: the map serves while the model names them
+            synchronized (lock(site.id())) {
+                found = outcome.map().keeping(read(site.id()));
+                workspace.writeSiteMap(site.id(), SiteMapMarkdown.write(found));
+            }
             LOG.info(() -> "site mapped: " + site.id() + ", " + found.pages().size() + " pages");
             analyses.put(site.id(), Analysis.underWay(found.pages().size(), "", true));
             Named named = name(found, login, job);
-            if (named.map() != found) workspace.writeSiteMap(site.id(), SiteMapMarkdown.write(named.map()));
+            if (named.map() != found) {
+                // the notes written and the pages tests found while the model named them, kept
+                synchronized (lock(site.id())) {
+                    workspace.writeSiteMap(site.id(), SiteMapMarkdown.write(named.map().keeping(read(site.id()))));
+                }
+            }
             String note = String.join(" ", List.of(outcome.note(), named.note()).stream().filter(said -> !said.isEmpty()).toList());
             analyses.put(site.id(), Analysis.ended(found.pages().size(), note, outcome.needsLogin()));
         } catch (Browser.BrowserException | RuntimeException failed) {

@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.jtools.jtests.core.build.BuildMaps;
 import org.jtools.jtests.core.build.BuildSession;
 import org.jtools.jtests.core.build.BuildState;
 import org.jtools.jtests.core.build.ChatCommand;
@@ -78,7 +79,20 @@ public final class JTests {
         this.build = new BuildSession(browsers, modelChoice::model);
         this.conversation = new Conversation(build, this::keepTest, this::editSaved, siteId -> workbench.sites().login(siteId), ownAddress::refuseItself);
         this.siteMaps = new SiteMaps(workbench.workspace(), browsers, modelChoice::model, Clock.systemDefaultZone());
-        build.useSiteMaps(this::mapForTheModel);
+        build.useSiteMaps(new BuildMaps() {
+            @Override
+            public SiteMap forPrompt(String siteId) { return mapForTheModel(siteId); }
+
+            @Override
+            public boolean knows(String siteId, String address) {
+                return site(siteId).map(site -> siteMaps.knows(site, address)).orElse(true);
+            }
+
+            @Override
+            public void learn(String siteId, Credentials login, SiteMaps.Stepped step) {
+                site(siteId).ifPresent(site -> siteMaps.learn(site, login, step));
+            }
+        });
     }
 
     /** The site's map, for the model's questions; none for a site removed meanwhile. */
@@ -88,6 +102,11 @@ public final class JTests {
         } catch (JTestsException gone) {
             return SiteMap.NONE;
         }
+    }
+
+    /** The site of that id; none for a site removed meanwhile. */
+    private Optional<Site> site(String siteId) {
+        return workbench.sites().all().stream().filter(site -> site.id().equals(siteId)).findFirst();
     }
 
     /** The sites' maps: read, analysed, their notes kept. */

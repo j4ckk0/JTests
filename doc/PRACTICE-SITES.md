@@ -17,7 +17,8 @@ memory only, for the session.
 ## On your own computer: the fixture shop
 
 The project's own tests drive a small shop: a login (drawn by a script after the page has loaded, as a single-page
-application does), a home page with a search box, an orders page with a form, a profile page. In a clone of the
+application does), a home page with a search box, an orders page with a form, a profile page, and a help page with a
+menu, two routes (`#/faq`) and a button to a contact form that no link leads to. In a clone of the
 project, once `scripts/linux/setup.sh` has run, it starts on its own:
 
 ```bash

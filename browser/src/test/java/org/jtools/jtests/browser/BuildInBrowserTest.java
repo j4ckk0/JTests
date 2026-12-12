@@ -42,6 +42,7 @@ import javax.tools.ToolProvider;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.build.BuildMaps;
 import org.jtools.jtests.core.build.BuildSession;
 import org.jtools.jtests.core.build.BuildState;
 import org.jtools.jtests.core.build.Connection;
@@ -52,10 +53,14 @@ import org.jtools.jtests.core.port.ModelRequest;
 import org.jtools.jtests.core.prompt.PagePrompt;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.script.JavaNames;
+import org.jtools.jtests.core.sitemap.SiteMap;
+import org.jtools.jtests.core.sitemap.SiteMaps;
 import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
+import org.jtools.jtests.core.workbench.Site;
+import org.jtools.jtests.core.workbench.Workspace;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -139,6 +144,47 @@ class BuildInBrowserTest {
         assertFalse(done.testSource().contains(FixtureApplication.USERNAME));
         assertTrue(done.testSource().contains("page.locator(\"#username\").first().fill(System.getenv(\"JTESTS_USERNAME\"));"), done.testSource());
         assertCompiles(done.testSource(), JavaNames.fromWords("Order some tea"), folder);
+    }
+
+    @Test
+    void addsThePageBehindAButtonToTheSiteMap(@TempDir Path folder) throws Exception {
+        Workspace workspace = new Workspace(folder);
+        SiteMaps maps = new SiteMaps(workspace, PlaywrightBrowser.launcher(PlaywrightInstallation.find(), true), () -> model, java.time.Clock.systemUTC());
+        Site site = new Site("fixture", "Fixture", application.url("/home").toString());
+        jtests.useSiteMaps(new BuildMaps() {
+            @Override
+            public SiteMap forPrompt(String siteId) { return maps.forPrompt(site); }
+
+            @Override
+            public boolean knows(String siteId, String address) { return maps.knows(site, address); }
+
+            @Override
+            public void learn(String siteId, Credentials login, SiteMaps.Stepped step) { maps.learn(site, login, step); }
+        });
+        Credentials login = new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD);
+        jtests.newTest("fixture", application.url("/home").toString(), JavaNames.fromWords("Write to us"), "Write to us", login);
+        model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"role\",\"role\":\"link\",\"name\":\"Help\"},\"caption\":\"Open the help\"}");
+        jtests.proposeNext();
+        jtests.performProposal();
+        jtests.skipExpected();   // straight on to the next action
+        model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"role\",\"role\":\"button\",\"name\":\"Contact us\"},\"caption\":\"Contact us\"}");
+        jtests.proposeNext();
+        jtests.performProposal();
+        jtests.skipExpected();   // straight on to the next action
+
+        SiteMap map = maps.read("fixture");
+        SiteMap.Page contact = map.page("/contact").orElseThrow(() -> new AssertionError(workspace.siteMap("fixture")));
+        assertTrue(contact.foundByATest());
+        assertEquals(List.of(new SiteMap.Form("Write to us", List.of("textbox \"Email\" (email, required)", "textbox \"Message\""), "button \"Send\"")),
+                contact.forms());
+        assertTrue(map.page("/help").orElseThrow().links().contains(new SiteMap.Link("Contact us", "/contact", "button")), workspace.siteMap("fixture"));
+        assertFalse(workspace.siteMap("fixture").contains(FixtureApplication.USERNAME));
+
+        // the steps played again — the map's file gone meanwhile —: what they show is learned again
+        Files.delete(workspace.siteMapFile("fixture"));
+        jtests.askMore("Send a message", login);
+        assertTrue(maps.read("fixture").knows("/contact"), workspace.siteMap("fixture"));
+        assertFalse(application.requests.contains("POST /contact"), "nothing sent");
     }
 
     @Test

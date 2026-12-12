@@ -35,7 +35,11 @@ import org.jtools.jtests.core.sitemap.SiteMapMarkdown;
 import org.jtools.jtests.core.sitemap.SiteMapper;
 import org.junit.jupiter.api.Test;
 
-/** The site map of the fixture shop, in Chromium: its pages found by their links, a script's link clicked, nothing changed on the site. */
+/**
+ * The site map of the fixture shop, in Chromium: its pages found by their links, a script's link clicked, a menu
+ * opened for the link it draws, the routes of a page, its forms; the page behind a button left out; nothing changed on
+ * the site.
+ */
 class SiteMapInBrowserTest {
 
     @Test
@@ -52,13 +56,18 @@ class SiteMapInBrowserTest {
                     });
             SiteMap map = outcome.map();
 
-            assertEquals(List.of("/home", "/orders", "/help", "/profile", "/settings"), map.keys(), outcome.note());
+            assertEquals(List.of("/home", "/orders", "/help", "/profile", "/settings", "/help#/faq", "/help#/hours", "/reports"), map.keys(), outcome.note());
             assertTrue(map.page("/home").orElseThrow().links().contains(new SiteMap.Link("Settings", "/settings")), "the script's link, clicked");
+            assertTrue(map.page("/help").orElseThrow().links().contains(new SiteMap.Link("Reports", "/reports")), "the menu's link, once it is opened");
+            assertEquals(List.of("Help", "Questions"), map.page("/help#/faq").orElseThrow().headings(), "a route of the page, as it shows it");
             assertEquals(List.of("Orders"), map.page("/orders").orElseThrow().headings());
-            assertEquals(List.of("button \"Save\""), map.page("/settings").orElseThrow().controls());
+            assertEquals(List.of(new SiteMap.Form("", List.of("textbox \"Product\""), "button \"Save\"")), map.page("/orders").orElseThrow().forms(),
+                    "the form a script draws");
+            assertEquals(List.of("button \"Save\""), map.page("/settings").orElseThrow().controls(), "a form without a field is a button");
 
             List<String> asked = shop.requests;
             assertFalse(asked.contains("GET /logout"), "never the way out: " + asked);
+            assertFalse(asked.contains("GET /contact"), "never a button that is no menu: " + asked);
             assertEquals(List.of("POST /login"), asked.stream().filter(request -> request.startsWith("POST")).toList(), "no form sent but the login: " + asked);
             String written = SiteMapMarkdown.write(map);
             assertFalse(written.contains(FixtureApplication.USERNAME) || written.contains(FixtureApplication.PASSWORD), written);

@@ -35,7 +35,9 @@ import com.sun.net.httpserver.HttpServer;
  * A small web application to guide through in the tests: a login form, a home page that greets the user by name and
  * has a search box, an orders page with a form — so that a guide logs in, crosses pages, fills and saves —, and links
  * a site map must follow (one by a script) or leave alone (the log-out, one that posts). The login form and the orders
- * form are drawn by a script after the page has loaded, as a single-page application draws them.
+ * form are drawn by a script after the page has loaded, as a single-page application draws them. Its help page has a
+ * menu whose link a script draws when it is opened, two routes of the page ({@code #/faq}), and a button to a contact
+ * page that no link leads to, with a form.
  * This computer only: on port 0 in the tests; on its own, to try JTests on ({@link #main}, scripts/linux/fixture.local.sh).
  */
 public final class FixtureApplication implements AutoCloseable {
@@ -108,6 +110,34 @@ public final class FixtureApplication implements AutoCloseable {
             page(exchange, "Logged out", "<h1>Logged out</h1>");
         } else if (path.equals("/profile")) {
             page(exchange, "Profile", "<h1>Profile</h1><p>" + USERNAME + "</p>");
+        } else if (path.equals("/help")) {
+            page(exchange, "Help", """
+                    <h1>Help</h1>
+                    <button type="button" id="menu-button" aria-expanded="false" onclick="openMenu()">Menu</button><div id="menu"></div>
+                    <nav><a href="#/faq">FAQ</a> <a href="#/hours">Opening hours</a></nav><div id="route"></div>
+                    <button type="button" onclick="location.href = '/contact'">Contact us</button>
+                    <script>
+                      function openMenu() {
+                        document.getElementById('menu').innerHTML = '<a href="#" onclick="location.href = \\'/reports\\'; return false;">Reports</a>';
+                        document.getElementById('menu-button').setAttribute('aria-expanded', 'true');
+                      }
+                      function route() {
+                        const titles = { '#/faq': 'Questions', '#/hours': 'Opening hours' };
+                        document.getElementById('route').innerHTML = titles[location.hash] ? '<h2>' + titles[location.hash] + '</h2>' : '';
+                      }
+                      window.addEventListener('hashchange', route);
+                      route();
+                    </script>""");
+        } else if (path.equals("/reports")) {
+            page(exchange, "Reports", "<h1>Reports</h1>");
+        } else if (path.equals("/contact")) {
+            page(exchange, "Contact", """
+                    <h1>Contact</h1>
+                    <form method="post" action="/contact" aria-label="Write to us">
+                      <label for="email">Email</label> <input id="email" name="email" type="email" required>
+                      <label for="message">Message</label> <textarea id="message" name="message"></textarea>
+                      <button type="submit">Send</button>
+                    </form>""");
         } else {
             page(exchange, "Home", "<h1>Welcome, " + USERNAME + "</h1><input type=\"text\" name=\"q\" placeholder=\"Search\">"
                     + "<nav><a href=\"/orders\">Orders</a> <a href=\"/help\">Help</a> <a href=\"/profile\">Profile of " + USERNAME + "</a>"

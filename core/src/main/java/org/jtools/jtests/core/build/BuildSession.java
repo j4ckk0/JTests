@@ -24,7 +24,6 @@ import java.net.URI;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
-import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
 
@@ -39,7 +38,6 @@ import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.LanguageModel.ModelException;
 import org.jtools.jtests.core.prompt.PagePrompt;
 import org.jtools.jtests.core.script.PlaywrightTestWriter;
-import org.jtools.jtests.core.sitemap.SiteMap;
 import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.NextStep;
 import org.jtools.jtests.core.step.StepAction;
@@ -87,12 +85,13 @@ public final class BuildSession {
      */
     private volatile Conversation conversation;
 
-    /** The map of a site, by its id, for the model: {@link SiteMap#NONE} until the program gives its maps. */
-    private volatile Function<String, SiteMap> siteMaps = siteId -> SiteMap.NONE;
+    /** The sites' maps — none until the program gives them —: read for the model, and what the steps show added. */
+    private final MapLearner learner;
 
     /** {@code models} gives the model the user chose, or refuses when there is none. */
     public BuildSession(Browser.Launcher browsers, Supplier<LanguageModel> models) {
         this.site = new SiteConnection(browsers);
+        this.learner = new MapLearner(site);
         this.models = models;
         this.demo = new DemoControl(lock, site, said -> message = said, this::publish);
         publish();
@@ -100,8 +99,11 @@ public final class BuildSession {
 
     public BuildState state() { return state; }
 
-    /** Where the model's questions take a site's map from: its part for each step, and the pages a "navigate" may go to. */
-    public void useSiteMaps(Function<String, SiteMap> maps) { siteMaps = maps; }
+    /**
+     * Where the model's questions take a site's map from — its part for each step, and the pages a "navigate" may go
+     * to —, and where what the steps show of the site is added.
+     */
+    public void useSiteMaps(BuildMaps maps) { learner.use(maps); }
 
     /** The conversation that works on the user's messages about this session's test: one, set as it is made. */
     void attach(Conversation conversation) { this.conversation = conversation; }
@@ -425,7 +427,7 @@ public final class BuildSession {
             site.clearHighlightQuietly();
             StepOutcome.Offer offer;
             try {
-                offer = switch (StepAsker.ask(site, draft, model, siteMaps.apply(draft.siteId()))) {
+                offer = switch (StepAsker.ask(site, draft, model, learner.maps().forPrompt(draft.siteId()))) {
                     case NextStep.Finished(String summary) -> new StepOutcome.Finished(draft.finish(summary));
                     case NextStep.Proposed(BrowserStep step) -> {
                         int number = proposalNumber();
@@ -467,13 +469,16 @@ public final class BuildSession {
             if (draft.proposal() == null) throw new JTestsException("No step on offer: say what the test should do next.");
             if (draft.isExpecting()) throw new IllegalStateException("A check is on offer, not an action.");
             message = "";
+            Browser.PageSnapshot before;
             try {
                 browser.clearHighlight();
-                draft.pageBefore(site.scrub(browser.snapshot().ariaTree()));
+                before = browser.snapshot();
+                draft.pageBefore(site.scrub(before.ariaTree()));
                 browser.perform(draft.proposal());
             } catch (BrowserException failure) {
                 throw site.failure(failure);
             }
+            learner.after(draft.siteId(), browser, before.url(), draft.proposal());
             draft.accept();
             publish();
             return new StepOutcome.Added(draft.last(), stepNumber(draft.steps().size() - 1));
@@ -696,7 +701,11 @@ public final class BuildSession {
             PlanStep step = plan.steps().get(i);
             int number = plan.stepNumber(i);
             try {
-                for (BrowserStep statement : step.statements()) browser.perform(statement);
+                for (BrowserStep statement : step.statements()) {
+                    String from = learner.address(browser);
+                    browser.perform(statement);
+                    learner.after(draft.siteId(), browser, from, statement);
+                }
             } catch (BrowserException failure) {
                 throw new JTestsException("Step " + number + " no longer works on the site: " + site.scrub(failure.getMessage())
                         + " Change it or delete it, then say again what the test should do.");

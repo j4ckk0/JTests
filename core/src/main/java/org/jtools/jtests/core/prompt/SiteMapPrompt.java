@@ -23,17 +23,19 @@ package org.jtools.jtests.core.prompt;
 
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.jtools.jtests.core.sitemap.PageKey;
 import org.jtools.jtests.core.sitemap.SiteMap;
 
 /**
- * The part of a site's map a step's question carries: what the site is for; the page the browser is on, with where
- * its links lead; the pages whose words — their names as a model gave them included — match the step best, with this
- * page's link to each; every page the map knows, with what it is for when the map is small; and the user's notes.
- * Short, for a small model reads it beside the page itself.
+ * The part of a site's map a step's question carries: what the site is for; what most of its pages show, said once;
+ * the page the browser is on, with where its links lead; the pages whose words — their names as a model gave them
+ * included — match the step best, with the way there from this page; every page the map knows, with what it is for
+ * when the map is small; and the user's notes. Short, for a small model reads it beside the page itself.
  */
 public final class SiteMapPrompt {
 
@@ -43,6 +45,11 @@ public final class SiteMapPrompt {
     static final int MATCHES = 3;
     /** Up to how many pages every page is told with what it is for; a larger map tells their addresses. */
     static final int LISTED_WITH_PURPOSE = 15;
+    /** How many links long a way from this page to a matching one is told at most. */
+    static final int MAX_WAY = 4;
+    /** How many of a page's own buttons and fields, and of a form's fields, a page's line tells. */
+    static final int CONTROLS_TOLD = 4;
+    static final int FIELDS_TOLD = 5;
 
     private SiteMapPrompt() {}
 
@@ -52,20 +59,22 @@ public final class SiteMapPrompt {
         StringBuilder text = new StringBuilder();
         if (!map.summary().isEmpty()) text.append("The site: ").append(map.summary()).append('\n');
         if (!map.isEmpty()) {
-            String here = PageKey.of(URI.create(map.origin()), currentUrl);
-            Optional<SiteMap.Page> current = map.page(here);
+            SiteMap.Shared shared = map.shared();
+            if (!shared.isEmpty()) text.append("On most pages: ").append(told(shared)).append('\n');
+            String here = map.keyKnown(PageKey.of(URI.create(map.origin()), currentUrl));
+            Optional<SiteMap.Page> current = here == null ? Optional.empty() : map.page(here);
             current.ifPresent(page -> {
-                text.append("This page: ").append(described(page)).append('\n');
+                text.append("This page: ").append(described(page, shared)).append('\n');
                 if (!page.links().isEmpty()) {
-                    text.append("Its links: ").append(String.join("; ", page.links().stream().map(link -> "\"" + link.name() + "\" → " + shown(link.to())).toList()))
+                    text.append("Its links: ").append(String.join("; ", page.links().stream().map(link -> link.describe() + " → " + shown(link.to())).toList()))
                             .append('\n');
                 }
             });
-            java.util.Map<String, String> keyOf = new java.util.HashMap<>();
+            Map<String, String> keyOf = new HashMap<>();
             List<String> others = new ArrayList<>();
             for (SiteMap.Page page : map.pages()) {
                 if (page.key().equals(here)) continue;
-                String line = described(page);
+                String line = described(page, shared);
                 others.add(line);
                 keyOf.put(line.strip(), page.key());
             }
@@ -73,10 +82,11 @@ public final class SiteMapPrompt {
             if (!best.isEmpty()) {
                 text.append("Pages that match the step:\n");
                 for (String line : best.subList(0, Math.min(MATCHES, best.size()))) {
-                    text.append("- ").append(line).append(reachedFrom(current, keyOf.getOrDefault(line, ""))).append('\n');
+                    text.append("- ").append(line).append(wayThere(map, here, keyOf.getOrDefault(line, ""))).append('\n');
                 }
             }
-            String every = map.complete() ? "Every page of the site" : "Some pages of the site (the map is partial)";
+            String every = map.complete() ? "The pages of the site (each one its links lead to; one behind a button or a form once a test reached it)"
+                    : "Some pages of the site (the map is partial)";
             boolean described = map.pages().stream().anyMatch(page -> !page.purpose().isEmpty());
             if (described && map.pages().size() <= LISTED_WITH_PURPOSE) {
                 text.append(every).append(":\n");
@@ -104,29 +114,42 @@ public final class SiteMapPrompt {
 
     /**
      * {@code /cart.html — See what is in the cart. — also: basket, shopping cart — Swag Labs — Your Cart — button
-     * "Checkout"…}: what tells the page apart, and the words a step may call it by.
+     * "Checkout"…}: what tells the page apart, and the words a step may call it by. What most pages show is left out:
+     * it is said once.
      */
-    private static String described(SiteMap.Page page) {
+    static String described(SiteMap.Page page, SiteMap.Shared shared) {
         StringBuilder line = new StringBuilder(shown(page.key()));
         if (!page.purpose().isEmpty()) line.append(" — ").append(page.purpose());
         if (!page.names().isEmpty()) line.append(" — also: ").append(String.join(", ", page.names()));
         if (!page.title().isEmpty()) line.append(" — ").append(page.title());
         if (!page.headings().isEmpty()) line.append(" — ").append(String.join(" / ", page.headings()));
-        if (!page.controls().isEmpty()) line.append(" — ").append(String.join(", ", page.controls().subList(0, Math.min(4, page.controls().size()))));
+        List<String> own = page.controls().stream().filter(control -> !shared.controls().contains(control)).limit(CONTROLS_TOLD).toList();
+        if (!own.isEmpty()) line.append(" — ").append(String.join(", ", own));
+        for (SiteMap.Form form : page.forms()) line.append(" — ").append(form.describe(FIELDS_TOLD));
         return line.toString();
     }
 
-    /**
-     * A page's address as the model is told it. One that takes a query — {@code /inventory-item.html?…}, whatever its
-     * id — is told without the map's mark, as reached by its link: a model given "?…" makes a query up.
-     */
-    public static String shown(String key) {
-        return key.endsWith("?…") ? key.substring(0, key.length() - 2) + " (reached by its link only)" : key;
+    private static String told(SiteMap.Shared shared) {
+        List<String> all = new ArrayList<>(shared.controls());
+        shared.links().forEach(link -> all.add("the link " + link.describe() + " → " + shown(link.to())));
+        return String.join(", ", all);
     }
 
-    /** How this page leads to that one, when one of its links does. */
-    private static String reachedFrom(Optional<SiteMap.Page> current, String key) {
-        return current.flatMap(page -> page.links().stream().filter(link -> link.to().equals(key)).findFirst())
-                .map(link -> " (from this page: the link \"" + link.name() + "\")").orElse("");
+    /**
+     * A page's address as the model is told it. One with a part that changes — {@code /inventory-item.html?…},
+     * {@code /orders/…}, whatever their id — is told as reached by its link only, without the map's "?…": a model
+     * given it makes a query up.
+     */
+    public static String shown(String key) {
+        if (!key.contains("…")) return key;
+        return (key.endsWith("?…") ? key.substring(0, key.length() - 2) : key) + " (reached by its link only)";
+    }
+
+    /** The way from this page to that one, by the links and buttons the map knows, when it has one: {@code (from this page: the link "Cart", then button "Checkout")}. */
+    private static String wayThere(SiteMap map, String here, String key) {
+        List<SiteMap.Link> way = map.route(here, key, MAX_WAY);
+        if (way.isEmpty()) return "";
+        return " (from this page: " + String.join(", then ", way.stream().map(link -> link.foundByATest() ? link.describe() : "the link " + link.describe())
+                .toList()) + ")";
     }
 }

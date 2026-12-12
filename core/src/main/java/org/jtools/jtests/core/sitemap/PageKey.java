@@ -27,9 +27,11 @@ import java.util.regex.Pattern;
 import org.jtools.jtests.core.WebAddress;
 
 /**
- * A page's key in a site map: its path — no fragment, no trailing slash —, "?…" after it when the address has a
- * query: {@code /inventory-item.html?id=4} is the page {@code /inventory-item.html?…}, whatever its id. One rule for
- * the pages the map finds and for the addresses checked against it, so that both find the same page.
+ * A page's key in a site map: its path — no trailing slash —, then the route a single-page application keeps after
+ * {@code #/} or {@code #!/}, then "?…" when the address has a query. A part that is an id — a UUID, a number of five
+ * digits or more, a long code of letters and digits — is written "…": {@code /orders/8f14e45f-ceea-…} is the page
+ * {@code /orders/…}, as {@code /inventory-item.html?id=4} is the page {@code /inventory-item.html?…}, whatever its id.
+ * One rule for the pages the map finds and for the addresses checked against it, so that both find the same page.
  */
 public final class PageKey {
 
@@ -37,7 +39,11 @@ public final class PageKey {
     private static final Pattern FILE = Pattern.compile(
             "(?i).*\\.(pdf|zip|gz|png|jpe?g|gif|svg|webp|ico|css|js|json|xml|csv|txt|docx?|xlsx?|pptx?|mp[34]|avi|mov|woff2?|ttf)$");
     /** A key as the map's file writes it. */
-    static final Pattern WRITTEN = Pattern.compile("/[^\\s?#\"]*(\\?…)?");
+    static final Pattern WRITTEN = Pattern.compile("/[^\\s?#\"]*(#!?/[^\\s?#\"]*)?(\\?…)?");
+    /** A part of an address that is an id, not a page's name. */
+    private static final Pattern ID = Pattern.compile("(?i)[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9]{5,}|(?=(?:[a-z_-]*[0-9]){4})[a-z0-9_-]{12,}");
+    /** A short number, as a page's last part: an order, a step of a form — told apart, but of one family. */
+    private static final Pattern NUMBER = Pattern.compile("[0-9]{1,4}");
 
     private PageKey() {}
 
@@ -55,9 +61,44 @@ public final class PageKey {
         }
         if (!"http".equals(url.getScheme()) && !"https".equals(url.getScheme())) return null;
         if (!WebAddress.sameSite(url, origin)) return null;
-        String path = url.getRawPath() == null || url.getRawPath().isEmpty() ? "/" : url.getRawPath();
+        if (url.getRawPath() != null && FILE.matcher(url.getRawPath()).matches()) return null;
+        boolean query = url.getRawQuery() != null && !url.getRawQuery().isEmpty();
+        String route = "";
+        String fragment = url.getRawFragment();
+        if (fragment != null && (fragment.startsWith("/") || fragment.startsWith("!/"))) {
+            int ask = fragment.indexOf('?');
+            if (ask >= 0) {
+                query |= ask < fragment.length() - 1;
+                fragment = fragment.substring(0, ask);
+            }
+            boolean bang = fragment.startsWith("!");
+            String routePath = path(fragment.substring(bang ? 1 : 0));
+            // the application's first route is its page itself
+            if (!routePath.equals("/")) route = (bang ? "#!" : "#") + routePath;
+        }
+        String key = path(url.getRawPath()) + route;
+        if (!WRITTEN.matcher(key).matches()) return null;
+        return query ? key + "?…" : key;
+    }
+
+    /**
+     * The family of a page whose last part is a short number — {@code /orders/12} and {@code /orders/7} are of one —;
+     * null for any other.
+     */
+    static String family(String key) {
+        boolean query = key.endsWith("?…");
+        String bare = query ? key.substring(0, key.length() - 2) : key;
+        int slash = bare.lastIndexOf('/');
+        if (slash < 0 || !NUMBER.matcher(bare.substring(slash + 1)).matches()) return null;
+        return bare.substring(0, slash + 1) + "#" + (query ? "?…" : "");
+    }
+
+    /** A path without its trailing slash, its ids written "…". */
+    private static String path(String raw) {
+        String path = raw == null || raw.isEmpty() ? "/" : raw;
         if (path.length() > 1 && path.endsWith("/")) path = path.substring(0, path.length() - 1);
-        if (FILE.matcher(path).matches() || !WRITTEN.matcher(path).matches()) return null;
-        return url.getRawQuery() == null || url.getRawQuery().isEmpty() ? path : path + "?…";
+        String[] parts = path.split("/", -1);
+        for (int i = 0; i < parts.length; i++) if (ID.matcher(parts[i]).matches()) parts[i] = "…";
+        return String.join("/", parts);
     }
 }

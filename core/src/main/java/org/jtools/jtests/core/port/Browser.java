@@ -115,16 +115,34 @@ public interface Browser extends AutoCloseable {
 
     /**
      * What the site map keeps of a page: its address, the HTTP status it was served with (0 when the page changed
-     * without one, as a script's page does), its title and headings, its visible buttons and fields, and its links.
-     * Never what a field holds.
+     * without one, as a script's page does), its title and headings, its visible buttons and fields, its forms, its
+     * links, and the buttons in view that open a menu, a tab or a list. Never what a field holds.
      */
-    record PageOutline(String url, int status, String title, List<String> headings, List<String> controls, List<OutlineLink> links) {}
+    record PageOutline(String url, int status, String title, List<String> headings, List<String> controls, List<OutlineForm> forms,
+                       List<OutlineLink> links, List<OutlineOpener> openers) {
+        /** A page without forms, nor buttons that open something. */
+        public PageOutline(String url, int status, String title, List<String> headings, List<String> controls, List<OutlineLink> links) {
+            this(url, status, title, headings, controls, List.of(), links, List.of());
+        }
+    }
 
     /**
      * A link of the page, by its place among the page's links: its name, its {@code href} as written — empty when it
      * has none —, that address made absolute, and whether it is in view (only a link in view can be followed by a click).
      */
     record OutlineLink(int index, String name, String href, String address, boolean visible) {}
+
+    /** A form in view: its name (empty when it has none), its fields, and the button that sends it ({@code button "Save"}; empty when none). */
+    record OutlineForm(String name, List<OutlineField> fields, String submit) {}
+
+    /** A field of a form: {@code textbox "Email"}, its type when it says more than text ({@code email}, {@code password}…), whether it is required. */
+    record OutlineField(String control, String type, boolean required) {}
+
+    /**
+     * A button in view, outside any form, that opens something rather than doing it — a menu, a tab, a list: by its
+     * place among such buttons, and its name.
+     */
+    record OutlineOpener(int index, String name) {}
 
     /** Opens that address — no step of a test, no login — and reads its outline: the site map's way from page to page. */
     default PageOutline visit(URI url) throws BrowserException {
@@ -144,6 +162,19 @@ public interface Browser extends AutoCloseable {
      */
     default String follow(OutlineLink link) throws BrowserException {
         throw new BrowserException("This browser cannot map a site.");
+    }
+
+    /**
+     * Clicks that button — found again as {@link #follow} finds a link — and answers the page's outline then: the links
+     * and buttons the menu, tab or list it opens shows. Nothing is clicked when it is gone.
+     */
+    default PageOutline open(OutlineOpener opener) throws BrowserException {
+        throw new BrowserException("This browser cannot map a site.");
+    }
+
+    /** The address the page is at now, at once: without waiting for it to settle, as {@link #snapshot} does. */
+    default String address() throws BrowserException {
+        return snapshot().url();
     }
 
     @Override

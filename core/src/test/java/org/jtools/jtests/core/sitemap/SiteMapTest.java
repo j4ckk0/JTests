@@ -55,17 +55,21 @@ class SiteMapTest {
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-09T10:00:00Z"), ZoneOffset.UTC);
 
     /**
-     * A shop behind a login: its home links to the orders by an address, to the settings by a script (href "#"), and
-     * offers a way out, a reset, an action, another site, a file, a page that is not there and two links that show the
-     * user's name. It records what it visits and clicks.
+     * A shop behind a login form: its home links to the orders by an address, to the settings by a script (href "#"),
+     * and offers a way out, a reset, an action, another site, a file, a page that is not there and two links that show
+     * the user's name; its menu, once opened, shows a link to the reports a script follows. The orders link to five
+     * orders, the settings to a route of the page ({@code #/advanced}); the profile's "Lunch menu" leads to another
+     * page. It records what it visits, opens and clicks.
      */
     static final class FakeShop implements Browser {
         final List<String> visited = new ArrayList<>();
         final List<String> clicked = new ArrayList<>();
+        final List<String> opened = new ArrayList<>();
         String path = "/";
-        /** The address's query, as a browser keeps it. */
-        String query = "";
+        /** The address's query and route, as a browser keeps them. */
+        String query = "", fragment = "";
         boolean loggedIn;
+        private static final List<OutlineOpener> OPENERS = List.of(new OutlineOpener(0, "Menu"), new OutlineOpener(1, "Delete account"));
 
         private static final Map<String, List<OutlineLink>> LINKS = Map.of(
                 "/home", List.of(
@@ -82,7 +86,16 @@ class SiteMapTest {
                 "/orders", List.of(
                         new OutlineLink(0, "Home", "/home", "https://shop.example/home", true),
                         new OutlineLink(1, "Tea", "/orders/item?id=1", "https://shop.example/orders/item?id=1", true),
-                        new OutlineLink(2, "Coffee", "/orders/item?id=2", "https://shop.example/orders/item?id=2", true)));
+                        new OutlineLink(2, "Coffee", "/orders/item?id=2", "https://shop.example/orders/item?id=2", true),
+                        new OutlineLink(3, "Order 1", "/orders/1", "https://shop.example/orders/1", true),
+                        new OutlineLink(4, "Order 2", "/orders/2", "https://shop.example/orders/2", true),
+                        new OutlineLink(5, "Order 3", "/orders/3", "https://shop.example/orders/3", true),
+                        new OutlineLink(6, "Order 4", "/orders/4", "https://shop.example/orders/4", true),
+                        new OutlineLink(7, "Order 5", "/orders/5", "https://shop.example/orders/5", true)),
+                "/settings", List.of(
+                        new OutlineLink(0, "Advanced", "#/advanced", "https://shop.example/settings#/advanced", true)),
+                "/lunch", List.of(
+                        new OutlineLink(0, "Today", "/today", "https://shop.example/today", true)));
 
         @Override
         public Login open(URI url, Credentials credentials) { path = url.getPath(); return new Login(true, List.of(), ""); }
@@ -91,7 +104,10 @@ class SiteMapTest {
         public void openForLoginByHand(URI url, Credentials credentials) {}
 
         @Override
-        public PageSnapshot snapshot() { return new PageSnapshot("https://shop.example" + path, "", ""); }
+        public PageSnapshot snapshot() { return new PageSnapshot(address(), "", ""); }
+
+        @Override
+        public String address() { return "https://shop.example" + path + query + (fragment.isEmpty() ? "" : "#" + fragment); }
 
         @Override
         public boolean asksForLogin() { return !loggedIn; }
@@ -129,6 +145,7 @@ class SiteMapTest {
             visited.add(url.getPath());
             path = url.getPath();
             query = url.getRawQuery() == null ? "" : "?" + url.getRawQuery();
+            fragment = url.getRawFragment() == null ? "" : url.getRawFragment();
             // the orders answered 404 and shown all the same, as a site made of one script's page does
             return outline(path.equals("/gone") || path.equals("/orders") ? 404 : 200);
         }
@@ -140,12 +157,31 @@ class SiteMapTest {
         public String follow(OutlineLink link) {
             clicked.add(link.name());
             if (link.name().equals("Settings")) path = "/settings";
+            if (link.name().equals("Reports")) path = "/reports";
             return "https://shop.example" + path;
+        }
+
+        /** The menu opened: a link to the reports, which a script follows, and a button to export them. */
+        @Override
+        public PageOutline open(OutlineOpener opener) {
+            opened.add(opener.name());
+            if (opener.name().equals("Lunch menu")) {
+                path = "/lunch";
+                return outline(0);
+            }
+            PageOutline page = outline(0);
+            List<OutlineLink> links = new ArrayList<>(page.links());
+            links.add(new OutlineLink(links.size(), "Reports", "#", "https://shop.example" + path + "#", true));
+            List<String> controls = new ArrayList<>(page.controls());
+            controls.add("button \"Export\"");
+            return new PageOutline(page.url(), 0, page.title(), page.headings(), controls, page.forms(), links, page.openers());
         }
 
         private PageOutline outline(int status) {
             if (!loggedIn) return new PageOutline("https://shop.example/", status, "Sign in", List.of("Sign in"),
-                    List.of("textbox \"Username\"", "textbox \"Password\"", "button \"Sign in\""), List.of());
+                    List.of("textbox \"Username\"", "textbox \"Password\"", "button \"Sign in\""),
+                    List.of(new OutlineForm("", List.of(new OutlineField("textbox \"Username\"", "", true), new OutlineField("textbox \"Password\"", "password", true)),
+                            "button \"Sign in\"")), List.of(), List.of());
             if (path.equals("/gone")) return new PageOutline("https://shop.example/gone", status, "Not found", List.of("Page not found"), List.of(),
                     List.of(new OutlineLink(0, "Home", "/home", "https://shop.example/home", true)));
             String heading = switch (path) {
@@ -154,8 +190,10 @@ class SiteMapTest {
                 case "/settings" -> "Settings";
                 default -> path;
             };
-            return new PageOutline("https://shop.example" + path + query, status, "Shop", List.of(heading),
-                    List.of("button \"Add to cart\"", "button \"Add to cart\"", "textbox \"Search\""), LINKS.getOrDefault(path, List.of()));
+            return new PageOutline(address(), status, "Shop", List.of(heading + (fragment.isEmpty() ? "" : " " + fragment)),
+                    List.of("button \"Add to cart\"", "button \"Add to cart\"", "textbox \"Search\""), List.of(), LINKS.getOrDefault(path, List.of()),
+                    path.equals("/home") || path.equals("/orders") ? OPENERS
+                            : path.equals("/profile") ? List.of(new OutlineOpener(0, "Lunch menu")) : List.of());
         }
     }
 
@@ -177,18 +215,29 @@ class SiteMapTest {
         SiteMapper.Outcome outcome = SiteMapper.map(shop, URI.create("https://shop.example/"), LOGIN, CLOCK, quiet());
         SiteMap map = outcome.map();
 
-        assertEquals(List.of("/", "/home", "/orders", "/settings", "/profile", "/orders/item?…"), map.keys());
+        assertEquals(List.of("/", "/home", "/orders", "/settings", "/profile", "/reports", "/orders/item?…", "/orders/1", "/orders/2", "/orders/3",
+                "/settings#/advanced", "/lunch", "/today"), map.keys(),
+                "the menu's link, the route of a page, three orders of five, the page a button named Menu led to");
+        assertEquals(List.of(), map.page("/profile").orElseThrow().links(), "that page's links are not the profile's");
         assertEquals("", outcome.note());
         assertEquals("2026-12-09 10:00", map.analysedAt());
         SiteMap.Page home = map.page("/home").orElseThrow();
         assertEquals(List.of(new SiteMap.Link("Orders", "/orders"), new SiteMap.Link("Settings", "/settings"),
-                new SiteMap.Link("Profile of {{username}}", "/profile")), home.links(), "a script's link clicked; the login scrubbed");
-        assertEquals(List.of("button \"Add to cart\" ×2", "textbox \"Search\""), home.controls());
-        assertEquals(List.of(new SiteMap.Link("Home", "/home"), new SiteMap.Link("Tea", "/orders/item?…"), new SiteMap.Link("Coffee", "/orders/item?…")),
-                map.page("/orders").orElseThrow().links());
+                new SiteMap.Link("Profile of {{username}}", "/profile"), new SiteMap.Link("Reports", "/reports")), home.links(),
+                "a script's link clicked, the menu's too; the login scrubbed");
+        assertEquals(List.of("button \"Add to cart\" ×2", "textbox \"Search\"", "button \"Export\""), home.controls(), "what the menu shows");
+        assertEquals(List.of(new SiteMap.Link("Home", "/home"), new SiteMap.Link("Tea", "/orders/item?…"), new SiteMap.Link("Coffee", "/orders/item?…"),
+                new SiteMap.Link("Order 1", "/orders/1"), new SiteMap.Link("Order 2", "/orders/2"), new SiteMap.Link("Order 3", "/orders/3")),
+                map.page("/orders").orElseThrow().links(), "the orders not visited are not linked to");
+        SiteMap.Page signIn = map.page("/").orElseThrow();
+        assertEquals(List.of(new SiteMap.Form("", List.of("textbox \"Username\" (required)", "textbox \"Password\" (password, required)"), "button \"Sign in\"")),
+                signIn.forms());
+        assertEquals(List.of(), signIn.controls(), "a form's fields and button are told with it");
 
         assertFalse(shop.visited.contains("/logout"), "never the way out");
-        assertEquals(List.of("Settings"), shop.clicked, "never the reset, nor an action: only the links to a page a script opens");
+        assertEquals(List.of("Settings", "Reports"), shop.clicked, "never the reset, nor an action: only the links to a page a script opens");
+        assertEquals(List.of("Menu", "Menu", "Lunch menu"), shop.opened,
+                "the menu opened on one page, and again to follow its link; never Delete account");
         assertFalse(shop.visited.contains("/users/alice.tester"), "a page whose address shows the login is left out");
         assertTrue(map.complete());
         String written = SiteMapMarkdown.write(map);
@@ -276,7 +325,7 @@ class SiteMapTest {
         maps.analyse(site, LOGIN);
         for (int i = 0; i < 200 && maps.analysis("shop").running(); i++) Thread.sleep(10);
         SiteMap map = maps.read("shop");
-        assertEquals(6, map.pages().size());
+        assertEquals(13, map.pages().size());
         assertEquals("Never press Reset.", map.notes());
         assertEquals(map, maps.forPrompt(site));
         assertEquals(SiteMap.NONE, maps.forPrompt(new Site("shop", "Shop", "https://moved.example/")), "a map of another address is not used");
@@ -372,7 +421,7 @@ class SiteMapTest {
         for (int i = 0; i < 100 && maps.analysis("shop").running(); i++) Thread.sleep(10);
         assertFalse(maps.analysis("shop").running(), "stopped without waiting for the answer");
         assertEquals("Stopped before the model said what the pages are for.", maps.analysis("shop").note());
-        assertEquals(6, maps.read("shop").pages().size(), "the pages found are kept");
+        assertEquals(13, maps.read("shop").pages().size(), "the pages found are kept");
     }
 
     @Test
@@ -380,6 +429,103 @@ class SiteMapTest {
         List<SiteMap.Page> asked = List.of(new SiteMap.Page("/cart", "Shop", List.of(), List.of(), List.of()));
         assertNull(PageNamesPrompt.read("I cannot help with that.", asked, ORIGIN, LOGIN));
         assertNull(PageNamesPrompt.read("{not json}", asked, ORIGIN, LOGIN));
+    }
+
+    @Test
+    void keysARouteOfThePageAndWritesAnIdAsDots() {
+        assertEquals("/#/cart", PageKey.of(ORIGIN, "https://shop.example/#/cart"));
+        assertEquals("/app#!/cart", PageKey.of(ORIGIN, "/app#!/cart/"));
+        assertEquals("/", PageKey.of(ORIGIN, "/#/"), "the application's first route is its page");
+        assertEquals("/app#/item?…", PageKey.of(ORIGIN, "/app#/item?id=3"));
+        assertEquals("/orders/…", PageKey.of(ORIGIN, "/orders/8f14e45f-ceea-467a-9575-62f2d7fd8a6c"));
+        assertEquals("/orders/…", PageKey.of(ORIGIN, "/orders/123456"));
+        assertEquals("/u/…/settings", PageKey.of(ORIGIN, "/u/64f1a2b3c4d5e6f7a8b9c0d1/settings"));
+        assertEquals("/orders/12", PageKey.of(ORIGIN, "/orders/12"), "a short number: a page of a family");
+        assertEquals("/checkout/2", PageKey.of(ORIGIN, "/checkout/2"), "the steps of a form stay apart");
+        assertEquals("/2026/12/winter-sale", PageKey.of(ORIGIN, "/2026/12/winter-sale"));
+        assertEquals("/v2/docs", PageKey.of(ORIGIN, "/v2/docs"));
+        assertEquals("/products/sauce-labs-backpack", PageKey.of(ORIGIN, "/products/sauce-labs-backpack"));
+
+        SiteMap map = new SiteMap("https://shop.example", "2026-12-09 10:00", "", List.of(
+                new SiteMap.Page("/orders/12", "Shop", List.of(), List.of(), List.of())), "");
+        assertEquals("/orders/12", map.keyKnown("/orders/7"), "one of its family");
+        assertFalse(map.knows("/orders"));
+        assertFalse(map.knows("/orders/12/items"));
+        assertEquals("/orders/… (reached by its link only)", org.jtools.jtests.core.prompt.SiteMapPrompt.shown("/orders/…"));
+    }
+
+    @Test
+    void readsItsFormsAndWhatTestsFoundBack() {
+        SiteMap map = new SiteMap("https://shop.example", "2026-12-09 10:00", "", List.of(
+                new SiteMap.Page("/cart", "Shop", List.of("Your cart"), List.of(), List.of(), List.of(new SiteMap.Link("Home", "/home"),
+                        new SiteMap.Link("Checkout", "/checkout", "button")), "", List.of(), false),
+                new SiteMap.Page("/checkout", "Shop", List.of("Your information"), List.of("button \"Cancel\""),
+                        List.of(new SiteMap.Form("Your information", List.of("textbox \"First Name\" (required)", "textbox \"Zip, or postal code\""),
+                                "button \"Continue\"")), List.of(), "", List.of(), true),
+                new SiteMap.Page("/home", "Shop", List.of(), List.of(), List.of())), "");
+        String written = SiteMapMarkdown.write(map);
+        assertTrue(written.contains("- Links: \"Home\" → /home; button \"Checkout\" → /checkout\n"), written);
+        assertTrue(written.contains("- Form \"Your information\": textbox \"First Name\" (required), textbox \"Zip, or postal code\" — sent by button \"Continue\"\n"),
+                written);
+        assertTrue(written.contains("### /checkout\n- Found by a test, not by a link.\n"), written);
+        assertEquals(map, SiteMapMarkdown.read(written));
+    }
+
+    @Test
+    void addsThePagesATestReachesAndKeepsThemWhenTheSiteIsAnalysedAgain(@TempDir Path folder) throws Exception {
+        Workspace workspace = new Workspace(folder);
+        SiteMaps maps = new SiteMaps(workspace, visible -> new FakeShop(), () -> { throw new org.jtools.jtests.core.JTestsException("none"); }, CLOCK);
+        Site site = new Site("shop", "Shop", "https://shop.example/");
+        maps.analyse(site, LOGIN);
+        for (int i = 0; i < 200 && maps.analysis("shop").running(); i++) Thread.sleep(10);
+        assertTrue(maps.knows(site, "https://shop.example/orders/9"), "one of a family the analysis visited");
+        assertFalse(maps.knows(site, "https://shop.example/checkout"));
+
+        Browser.PageOutline checkout = new Browser.PageOutline("https://shop.example/checkout", 0, "Shop", List.of("Checkout of alice.tester"),
+                List.of("button \"Pay\""), List.of(new Browser.OutlineLink(0, "Back to the orders", "/orders", "https://shop.example/orders", true),
+                        new Browser.OutlineLink(1, "Somewhere unknown", "/unknown", "https://shop.example/unknown", true)));
+        maps.learn(site, LOGIN, new SiteMaps.Stepped("https://shop.example/orders", "https://shop.example/checkout", "button \"Checkout\"", checkout));
+        maps.learn(site, LOGIN, new SiteMaps.Stepped("https://shop.example/checkout", "https://shop.example/", "button \"Log out\"", null));
+        maps.learn(site, LOGIN, new SiteMaps.Stepped("https://shop.example/orders", "https://shop.example/users/alice.tester", "link \"Me\"",
+                new Browser.PageOutline("https://shop.example/users/alice.tester", 0, "Me", List.of(), List.of(), List.of())));
+        maps.learn(site, LOGIN, new SiteMaps.Stepped("https://shop.example/orders", "https://other.example/", "link \"Elsewhere\"",
+                new Browser.PageOutline("https://other.example/", 0, "Other", List.of(), List.of(), List.of())));
+
+        SiteMap map = maps.read("shop");
+        SiteMap.Page learnt = map.page("/checkout").orElseThrow();
+        assertTrue(learnt.foundByATest());
+        assertEquals(List.of("Checkout of {{username}}"), learnt.headings(), "scrubbed of the login");
+        assertEquals(List.of(new SiteMap.Link("Back to the orders", "/orders")), learnt.links(), "its links to the pages the map knows");
+        assertTrue(map.page("/orders").orElseThrow().links().contains(new SiteMap.Link("Checkout", "/checkout", "button")));
+        assertFalse(map.page("/checkout").orElseThrow().links().stream().anyMatch(link -> link.name().equals("Log out")), "never a way out");
+        assertFalse(map.knows("/users/alice.tester") || workspace.siteMap("shop").contains("alice.tester"), "never a page showing the login");
+        assertEquals(14, map.pages().size(), "nothing of another site");
+        assertTrue(map.complete(), "a page a test found leaves the map as complete as it was");
+
+        maps.analyse(site, LOGIN);
+        for (int i = 0; i < 200 && maps.analysis("shop").running(); i++) Thread.sleep(10);
+        SiteMap again = maps.read("shop");
+        assertTrue(again.page("/checkout").orElseThrow().foundByATest(), "the analysis follows links only: what tests found is kept");
+        assertTrue(again.page("/orders").orElseThrow().links().contains(new SiteMap.Link("Checkout", "/checkout", "button")));
+        assertEquals(List.of(new SiteMap.Link("Orders", "/orders"), new SiteMap.Link("Checkout", "/checkout", "button")),
+                again.route("/home", "/checkout", 4), "the way there: a link, then the button a test pressed");
+    }
+
+    @Test
+    void tellsWhatMostPagesShowOnceAndTheWayToThePageAStepNames() {
+        List<SiteMap.Page> pages = List.of(
+                new SiteMap.Page("/home", "Shop", List.of("Welcome"), List.of("button \"Open Menu\"", "button \"Sort\""), List.of(new SiteMap.Link("Cart", "/cart"))),
+                new SiteMap.Page("/cart", "Shop", List.of("Your cart"), List.of("button \"Open Menu\""), List.of(), List.of(new SiteMap.Link("Checkout", "/checkout", "button")),
+                        "", List.of(), false),
+                new SiteMap.Page("/checkout", "Shop", List.of("Your information"), List.of("button \"Open Menu\""),
+                        List.of(new SiteMap.Form("", List.of("textbox \"First Name\""), "button \"Continue\"")), List.of(), "", List.of(), true));
+        SiteMap map = new SiteMap("https://shop.example", "2026-12-09 10:00", "", pages, "");
+        String section = org.jtools.jtests.core.prompt.SiteMapPrompt.section(map, "fill in your information", "https://shop.example/home");
+        assertTrue(section.contains("On most pages: button \"Open Menu\"\n"), section);
+        assertTrue(section.contains("This page: /home — Shop — Welcome — button \"Sort\"\n"), "said once, not with each page: " + section);
+        assertTrue(section.contains("- /checkout — Shop — Your information — form: textbox \"First Name\" → button \"Continue\" "
+                + "(from this page: the link \"Cart\", then button \"Checkout\")"), section);
+        assertTrue(section.contains("The pages of the site (each one its links lead to; one behind a button or a form once a test reached it)"), section);
     }
 
     private static SiteMapper.Progress quiet() {

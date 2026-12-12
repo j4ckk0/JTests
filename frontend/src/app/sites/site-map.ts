@@ -29,10 +29,11 @@ import { SiteSelectionService } from '../site-selection.service';
         }
         <p class="muted small">
           JTests opens the site out of sight, logged in with the login given in the bar above, and follows its links,
-          3 deep and 30 pages at most. It never presses a button nor sends a form, never follows a link like Log out,
-          Reset or Delete, nor clicks one named like an action (Add, Buy, Save…). Then the language model chosen is
-          asked, in a short question per 15 pages, what each page found is for and what people call it. Analyse only a site you
-          may test.
+          3 deep and 30 pages at most, opening its menus and tabs for the links they hold. It presses no other button
+          and sends no form, never follows a link like Log out, Reset or Delete, nor clicks one named like an action
+          (Add, Buy, Save…). Then the language model chosen is asked, in a short question per 15 pages, what each page
+          found is for and what people call it. A page your tests reach in Build behind a button or a form is added,
+          with the button that leads there, and kept by the next analysis. Analyse only a site you may test.
         </p>
       </section>
 

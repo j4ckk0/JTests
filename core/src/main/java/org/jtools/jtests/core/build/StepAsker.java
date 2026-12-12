@@ -105,15 +105,15 @@ final class StepAsker {
             throw new InvalidStepException("An expected result is a check: expect_visible or expect_text, not " + step.action().jsonName() + ".");
         }
         if (step.action() == StepAction.NAVIGATE && !map.isEmpty() && (step.value().contains("…") || step.value().contains("?..."))) {
-            throw new InvalidStepException(step.value() + " is no address: \"?…\" is how the map writes a page's address whatever its "
-                    + "query. Click the link that leads to that page instead.");
+            throw new InvalidStepException(step.value() + " is no address: \"…\" is how the map writes the part of a page's address that "
+                    + "changes, an id or a query. Click the link that leads to that page instead.");
         }
         // only a map that reached every page says an address is none: one stopped short, or made without the login, knows some
         if (step.action() == StepAction.NAVIGATE && map.complete()) {
             String key = PageKey.of(java.net.URI.create(map.origin()), step.value());
             if (key == null || !map.knows(key)) {
                 List<String> known = map.keys().stream().map(SiteMapPrompt::shown).toList();
-                throw new InvalidStepException(step.value() + " is not a page of this site that JTests knows. Its pages: "
+                throw new InvalidStepException(step.value() + " is not one of the pages JTests found on this site. Its pages: "
                         + String.join(", ", known.subList(0, Math.min(15, known.size()))) + (known.size() > 15 ? "…" : "")
                         + ". Click the link or the button that leads where the step goes instead.");
             }

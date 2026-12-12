@@ -280,7 +280,8 @@ public final class PlaywrightBrowser implements Browser {
     @Override
     public PageOutline visit(URI url) throws BrowserException {
         return onOwner(() -> {
-            com.microsoft.playwright.Response response = page.navigate(url.toString());
+            // the address it is at: loaded again — a route of the page (#/cart) would not be, its menus left open
+            com.microsoft.playwright.Response response = url.toString().equals(page.url()) ? page.reload() : page.navigate(url.toString());
             settledAriaTree();
             return PageOutliner.read(page, response == null ? 0 : response.status());
         });
@@ -314,6 +315,29 @@ public final class PlaywrightBrowser implements Browser {
             for (Page other : page.context().pages()) if (other != page) other.close();
             return page.url();
         });
+    }
+
+    @Override
+    public PageOutline open(OutlineOpener opener) throws BrowserException {
+        return onOwner(() -> {
+            // the button the map vetted, found again: never another that took its place
+            java.util.List<OutlineOpener> now = PageOutliner.read(page, 0).openers();
+            OutlineOpener same = now.stream().filter(other -> other.index() == opener.index() && other.name().equals(opener.name())).findFirst()
+                    .or(() -> now.stream().filter(other -> other.name().equals(opener.name())).findFirst()).orElse(null);
+            if (same != null) {
+                page.locator(PageOutliner.OPENERS).nth(same.index()).click(new Locator.ClickOptions().setTimeout(FOLLOW_MS));
+                // what it opens is drawn a moment after the click
+                page.waitForTimeout(STABLE_MS);
+                for (Page other : page.context().pages()) if (other != page) other.close();
+            }
+            settledAriaTree();
+            return PageOutliner.read(page, 0);
+        });
+    }
+
+    @Override
+    public String address() throws BrowserException {
+        return onOwner(() -> page.url());
     }
 
     private static boolean sameLink(OutlineLink one, OutlineLink other) {

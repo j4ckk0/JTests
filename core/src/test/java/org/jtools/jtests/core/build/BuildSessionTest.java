@@ -167,6 +167,49 @@ class BuildSessionTest {
 
     private static final String HOME = "https://app.example/home";
 
+    @Test
+    void addsWhatAStepShowsOfTheSiteToItsMap() {
+        List<org.jtools.jtests.core.sitemap.SiteMaps.Stepped> learnt = new java.util.concurrent.CopyOnWriteArrayList<>();
+        FakeBrowser browser = new FakeBrowser() {
+            volatile String at = HOME;
+
+            @Override
+            public String address() { return at; }
+
+            @Override
+            public void perform(BrowserStep step) throws BrowserException {
+                super.perform(step);
+                if (step.action() == StepAction.CLICK) at = "https://app.example/orders";
+            }
+
+            @Override
+            public PageOutline outline() { return new PageOutline(at, 0, "Orders", List.of("Your orders"), List.of(), List.of()); }
+        };
+        BuildSession session = new BuildSession(visible -> browser, () -> scripted(CLICK_ORDERS, EXPECT_ORDERS));
+        session.useSiteMaps(new BuildMaps() {
+            @Override
+            public org.jtools.jtests.core.sitemap.SiteMap forPrompt(String siteId) { return org.jtools.jtests.core.sitemap.SiteMap.NONE; }
+
+            @Override
+            public boolean knows(String siteId, String address) { return address.equals(HOME); }
+
+            @Override
+            public void learn(String siteId, Credentials login, org.jtools.jtests.core.sitemap.SiteMaps.Stepped step) { learnt.add(step); }
+        });
+        session.newTest("shop", HOME, "OpenTheOrders", "Open the orders", Credentials.none());
+        session.proposeNext();
+        session.performProposal();
+        session.proposeNext();
+        session.performProposal();
+
+        assertEquals(1, learnt.size(), "the check stays on its page: nothing to learn");
+        org.jtools.jtests.core.sitemap.SiteMaps.Stepped step = learnt.getFirst();
+        assertEquals(HOME, step.from());
+        assertEquals("https://app.example/orders", step.to());
+        assertEquals("text \"Orders\"", step.by(), "the element the step used: how the map says the way");
+        assertEquals(List.of("Your orders"), step.outline().headings(), "a page the map does not know, read there");
+    }
+
     /** The plan worked on, then its demo started. */
     private static BuildState demo(BuildSession session, TestPlan plan, Credentials login) {
         session.loadTest("shop", plan);

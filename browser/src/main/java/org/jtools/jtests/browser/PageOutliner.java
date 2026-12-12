@@ -27,21 +27,28 @@ import java.util.Map;
 
 import com.microsoft.playwright.Page;
 
+import org.jtools.jtests.core.port.Browser.OutlineField;
+import org.jtools.jtests.core.port.Browser.OutlineForm;
 import org.jtools.jtests.core.port.Browser.OutlineLink;
+import org.jtools.jtests.core.port.Browser.OutlineOpener;
 import org.jtools.jtests.core.port.Browser.PageOutline;
 
 /**
  * What the site map reads of a page: its title, its headings — a page's name, even when it is a styled
- * {@code <span class="title">} —, its buttons and fields in view, and its links, each by its place among them, with
- * its {@code href} as written and as an address. Never what a field holds: a field may hold the password.
+ * {@code <span class="title">} —, its buttons and fields in view, its forms, its links, each by its place among them,
+ * with its {@code href} as written and as an address, and the buttons in view, outside any form, that open a menu, a
+ * tab or a list — said so by their ARIA state, or named Menu, More… Never what a field holds: a field may hold the
+ * password.
  */
 final class PageOutliner {
 
     /** The page's links, in the order their places count in. */
     static final String LINKS = "a, [role=link]";
+    /** The elements among which a button that opens something is found, in the order their places count in. */
+    static final String OPENERS = "button, [role=button], [role=tab], summary, [aria-haspopup], [aria-expanded]";
 
     private static final String SCRIPT = """
-            (links) => {
+            ({links, openers}) => {
               const visible = (e) => {
                 const box = e.getBoundingClientRect();
                 const style = getComputedStyle(e);
@@ -66,29 +73,76 @@ final class PageOutliner {
                   default: return 'element';
                 }
               };
+              const control = (e) => roleOf(e) + ' "' + nameOf(e).replace(/"/g, "'") + '"';
               const headings = [...document.querySelectorAll('h1, h2, h3, [role=heading], [data-test=title], .title')]
                 .filter(visible).map((e) => tidy(e.innerText)).filter((text) => text);
               const controls = [...document.querySelectorAll('button, input:not([type=hidden]), select, textarea, '
                   + '[role=button], [role=checkbox], [role=radio], [role=tab], [role=combobox], [role=switch]')]
-                .filter(visible).slice(0, 100).map((e) => roleOf(e) + ' "' + nameOf(e).replace(/"/g, "'") + '"');
+                .filter(visible).slice(0, 100).map(control);
+              const typed = ['email', 'password', 'number', 'date', 'time', 'datetime-local', 'month', 'week', 'tel', 'url', 'search', 'file'];
+              const forms = [...document.querySelectorAll('form, [role=form], [role=search]')].filter(visible).slice(0, 5).map((form) => {
+                const fields = [...form.querySelectorAll('input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]), '
+                    + 'select, textarea, [role=textbox], [role=combobox], [role=checkbox], [role=radio], [role=switch]')]
+                  .filter(visible).slice(0, 12).map((e) => ({
+                    control: control(e),
+                    type: e.tagName === 'INPUT' && typed.includes(e.type) ? e.type : '',
+                    required: !!(e.required || e.getAttribute('aria-required') === 'true')
+                  }));
+                const sends = [...form.querySelectorAll('button[type=submit], input[type=submit], button:not([type])')].filter(visible)[0];
+                const labelledBy = form.getAttribute('aria-labelledby');
+                const legend = form.querySelector('legend');
+                const name = form.getAttribute('aria-label') || (labelledBy && document.getElementById(labelledBy) ? document.getElementById(labelledBy).innerText : '')
+                  || (legend ? legend.innerText : '');
+                return { name: tidy(name), fields, submit: sends ? control(sends) : '' };
+              }).filter((form) => form.fields.length);
+              const opens = (e) => {
+                const expanded = e.getAttribute('aria-expanded');
+                const popup = e.getAttribute('aria-haspopup');
+                if (expanded === 'true') return false;
+                if (expanded === 'false' || (popup && popup !== 'false')) return true;
+                if (e.getAttribute('role') === 'tab') return e.getAttribute('aria-selected') !== 'true';
+                if (e.tagName === 'SUMMARY') return !(e.parentElement && e.parentElement.open);
+                return /(^|[^a-z])(menu|more|navigation)([^a-z]|$)|[☰≡]/i.test(nameOf(e));
+              };
               const found = [...document.querySelectorAll(links)].slice(0, 300).map((e, index) => ({
                 index, name: nameOf(e), href: e.getAttribute('href') || '', address: e.href || '', visible: visible(e)
               }));
-              return { url: location.href, title: document.title, headings, controls, links: found };
+              const opening = [...document.querySelectorAll(openers)].slice(0, 300).map((e, index) => ({ e, index }))
+                .filter(({ e }) => visible(e) && !e.closest('form') && !e.disabled && opens(e)
+                  // a link only when it goes nowhere: a toggle, never a way to a page
+                  && (e.tagName !== 'A' || /^(?!#!?\\/)(#|javascript:|$)/i.test(e.getAttribute('href') || '')))
+                .slice(0, 10).map(({ e, index }) => ({ index, name: nameOf(e) }));
+              return { url: location.href, title: document.title, headings, controls, forms, links: found, openers: opening };
             }""";
 
     private PageOutliner() {}
 
     /** The page's outline, served with that HTTP status (0 for none). */
     static PageOutline read(Page page, int status) {
-        Map<?, ?> read = (Map<?, ?>) page.evaluate(SCRIPT, LINKS);
+        Map<?, ?> read = (Map<?, ?>) page.evaluate(SCRIPT, Map.of("links", LINKS, "openers", OPENERS));
         List<OutlineLink> links = new ArrayList<>();
         for (Object item : (List<?>) read.get("links")) {
             Map<?, ?> link = (Map<?, ?>) item;
             links.add(new OutlineLink(((Number) link.get("index")).intValue(), text(link.get("name")), text(link.get("href")),
                     text(link.get("address")), Boolean.TRUE.equals(link.get("visible"))));
         }
-        return new PageOutline(text(read.get("url")), status, text(read.get("title")), texts(read.get("headings")), texts(read.get("controls")), links);
+        List<OutlineForm> forms = new ArrayList<>();
+        for (Object item : (List<?>) read.get("forms")) {
+            Map<?, ?> form = (Map<?, ?>) item;
+            List<OutlineField> fields = new ArrayList<>();
+            for (Object one : (List<?>) form.get("fields")) {
+                Map<?, ?> field = (Map<?, ?>) one;
+                fields.add(new OutlineField(text(field.get("control")), text(field.get("type")), Boolean.TRUE.equals(field.get("required"))));
+            }
+            forms.add(new OutlineForm(text(form.get("name")), fields, text(form.get("submit"))));
+        }
+        List<OutlineOpener> openers = new ArrayList<>();
+        for (Object item : (List<?>) read.get("openers")) {
+            Map<?, ?> opener = (Map<?, ?>) item;
+            openers.add(new OutlineOpener(((Number) opener.get("index")).intValue(), text(opener.get("name"))));
+        }
+        return new PageOutline(text(read.get("url")), status, text(read.get("title")), texts(read.get("headings")), texts(read.get("controls")), forms,
+                links, openers);
     }
 
     private static String text(Object value) { return value == null ? "" : value.toString(); }
