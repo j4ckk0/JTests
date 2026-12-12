@@ -22,6 +22,7 @@ package org.jtools.jtests.core.build;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.BiFunction;
@@ -47,8 +48,9 @@ import org.jtools.jtests.core.plan.TestPlan;
  * add, or a step changed in words, are the builder's ({@link TestBuilder}), on a thread of its own, one message at a
  * time: the page reads the state meanwhile, a message sent then is enqueued and taken once the builder has finished, and Stop
  * cuts its wait short and drops the enqueued ones. A message the builder could not do for want of the site's login
- * ({@link LoginMissingException}) is kept, and said again once the login is given. Every change of the session's
- * state is the session's, under its lock; whether the conversation is at work is read without it.
+ * ({@link LoginMissingException}) is kept, and said again once the login is given. Each order that changed the test
+ * can be undone, and done again ({@link ChangeHistory}): "undo", "redo". Every change of the session's state is the
+ * session's, under its lock; whether the conversation is at work is read without it.
  */
 public final class Conversation {
 
@@ -72,6 +74,8 @@ public final class Conversation {
     private final Queue<Enqueued> queued = new ConcurrentLinkedQueue<>();
     /** The message that stopped for want of the site's login: said again once it is given; null when none waits. */
     private volatile String waitingForLogin;
+    /** The orders that changed the test worked on, to undo and redo. */
+    private final ChangeHistory history = new ChangeHistory();
 
     /**
      * The conversation about the session's test. {@code keep} saves the test as it stands; {@code edit} saves it, then
@@ -113,9 +117,13 @@ public final class Conversation {
         if (state.testName().isEmpty()) throw new JTestsException("Choose a test, or create one, first.");
         refuseItself.accept(state.url());
         if (working) return enqueue(command, message.strip());
-        return switch (command) {
-            case ChatCommand.Build build -> build(build.request(), siteLogin());
-            case ChatCommand.Change change -> changeStep(message, indexOf(state, change.number()), change.instruction(), siteLogin());
+        // the test before the order, to undo it: the builder's orders are kept once it has finished, the others at once
+        TestPlan before = session.planNow();
+        BuildState done = switch (command) {
+            case ChatCommand.Undo undo -> undo(message);
+            case ChatCommand.Redo redo -> redo(message);
+            case ChatCommand.Build build -> build(build.request(), siteLogin(), before);
+            case ChatCommand.Change change -> changeStep(message, indexOf(state, change.number()), change.instruction(), siteLogin(), before);
             case ChatCommand.Remove remove -> {
                 // every step checked before any goes: the login, or a step there is not, refuses the whole removal
                 List<Integer> indexes = remove.numbers().stream().map(number -> indexOf(state, number)).toList();
@@ -153,6 +161,44 @@ public final class Conversation {
                         + move.target() + ": the steps are numbered again.");
             }
         };
+        if (!(command instanceof ChatCommand.Undo || command instanceof ChatCommand.Redo || command instanceof ChatCommand.Build
+                || command instanceof ChatCommand.Change)) {
+            history.record(before, session.planNow(), message);
+        }
+        return done;
+    }
+
+    /** The last order that changed the test undone: the test saved, and shown, as it was before it. */
+    private BuildState undo(String message) {
+        session.addToChat(Kind.USER, message);
+        Optional<ChangeHistory.Change> last = history.toUndo(session.planNow());
+        if (last.isEmpty()) return session.addToChat(Kind.INFO, "Nothing to undo: the chat changed nothing of this test since it was opened. The order that began a new test is not undone: remove its steps instead.");
+        String refused = restore(last.get().before());
+        if (refused != null) return session.addToChat(Kind.PROBLEM, refused);
+        history.undid(last.get());
+        return session.addToChat(Kind.DONE, "Undone: " + last.get().said() + ". Say “redo” to do it again.");
+    }
+
+    /** The last order undone done again: the test saved, and shown, as that order had left it. */
+    private BuildState redo(String message) {
+        session.addToChat(Kind.USER, message);
+        Optional<ChangeHistory.Change> last = history.toRedo(session.planNow());
+        if (last.isEmpty()) return session.addToChat(Kind.INFO, "Nothing to redo: “redo” does again what “undo” undid, until the test changes otherwise.");
+        String refused = restore(last.get().after());
+        if (refused != null) return session.addToChat(Kind.PROBLEM, refused);
+        history.redid(last.get());
+        return session.addToChat(Kind.DONE, "Redone: " + last.get().said() + ".");
+    }
+
+    /** The test saved and shown as that plan says: null when done, else why it was refused, the test kept as it was. */
+    private String restore(TestPlan plan) {
+        try {
+            keep.accept(new TestToSave(session.testSiteId(), plan));
+        } catch (JTestsException refused) {
+            return refused.getMessage();
+        }
+        session.showRestoredPlan(plan);
+        return null;
     }
 
     /**
@@ -195,25 +241,32 @@ public final class Conversation {
     /** Whether the conversation is at work — the builder on a message, or the enqueued ones being taken: the state says so. */
     boolean isBusy() { return working || draining; }
 
-    /** The message that waited for the site's login forgotten: the session works on another test, its chat begun again. */
-    void forgetTheWaiting() { waitingForLogin = null; }
+    /**
+     * The message that waited for the site's login forgotten, and the orders to undo: the session works on another
+     * test, its chat begun again.
+     */
+    void forgetTheWaiting() {
+        waitingForLogin = null;
+        history.forget();
+    }
 
     /** What the user asked added to the test, on the builder's thread: see {@link TestBuilder#build}. */
-    private BuildState build(String request, Credentials siteLogin) {
-        return runBuilder(request, builder -> builder.build(request, siteLogin));
+    private BuildState build(String request, Credentials siteLogin, TestPlan before) {
+        return runBuilder(request, builder -> builder.build(request, siteLogin), before);
     }
 
     /** The test's step of that index changed as the user said, on the builder's thread: see {@link TestBuilder#changeStep}. */
-    private BuildState changeStep(String said, int index, String instruction, Credentials siteLogin) {
-        return runBuilder(said, builder -> builder.changeStep(index, instruction, siteLogin));
+    private BuildState changeStep(String said, int index, String instruction, Credentials siteLogin, TestPlan before) {
+        return runBuilder(said, builder -> builder.changeStep(index, instruction, siteLogin), before);
     }
 
     /**
      * The user's words in the conversation, then the builder's task on a thread of its own, with a new job for Stop;
-     * once it has finished, the messages enqueued meanwhile are taken. A message refused for want of the site's login
-     * is kept, to say again once it is given.
+     * once it has finished, the order is kept to undo — the test {@code before} it, and as it left it, stopped or not
+     * —, then the messages enqueued meanwhile are taken. A message refused for want of the site's login is kept, to
+     * say again once it is given.
      */
-    private BuildState runBuilder(String said, Consumer<TestBuilder> task) {
+    private BuildState runBuilder(String said, Consumer<TestBuilder> task, TestPlan before) {
         StoppableWork now = new StoppableWork(STOPPED);
         session.handToTheBuilder(said, () -> {
             working = true;
@@ -230,6 +283,7 @@ public final class Conversation {
                 LOG.log(Level.WARNING, "the builder stopped", unexpected);
                 session.addToChat(Kind.PROBLEM, "Something went wrong: " + unexpected.getMessage());
             } finally {
+                history.record(before, session.planNow(), said);
                 draining = true;
                 working = false;
                 try {

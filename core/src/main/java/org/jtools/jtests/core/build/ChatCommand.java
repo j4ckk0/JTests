@@ -91,6 +91,18 @@ public sealed interface ChatCommand {
         public String said() { return "change step " + number + ": " + instruction; }
     }
 
+    /** The last order that changed the test undone: its steps, login and words as they were before it. */
+    record Undo() implements ChatCommand {
+        @Override
+        public String said() { return "undo"; }
+    }
+
+    /** The last order undone done again. */
+    record Redo() implements ChatCommand {
+        @Override
+        public String said() { return "redo"; }
+    }
+
     /**
      * A change of the steps JTests cannot read — "delete the last 4 steps", "move steps 5 to 8 after step 2" —: the
      * chat says what it reads instead. Sent to the model, it could only fail, or add a step nobody asked for.
@@ -100,7 +112,7 @@ public sealed interface ChatCommand {
         /** What JTests reads, for the user to say it so. */
         public static final String HELP = "I can't read that change of the steps. I understand: “remove step 5”, “remove steps 5 to 8”, "
                 + "“remove steps 5, 6 and 8”, “move step 4 before step 2”, “change step 3: click the cart instead”, "
-                + "“rename step 3: Open the cart”, “log in by hand” — one change per message. "
+                + "“rename step 3: Open the cart”, “log in by hand”, “undo”, “redo” — one change per message. "
                 + "To ask for an action on the page, say it without a step number.";
 
         @Override
@@ -126,8 +138,11 @@ public sealed interface ChatCommand {
     /** Words that only ask nicely, around a change of the steps: "please", "s'il te plaît". */
     Pattern POLITE_START = Pattern.compile("^(?:please|pls|kindly|could you|can you|would you|peux-tu|pouvez-vous|merci de)\\b\\s*,?\\s*");
     Pattern POLITE_END = Pattern.compile("\\s*[,;]?\\s*(?:\\b(?:please|pls|thanks|thank you|s'il te pla[iî]t|s'il vous pla[iî]t|stp|svp|merci))?\\s*[.!]*\\s*$");
+    Pattern UNDO = Pattern.compile("(?:undo|annuler?|annulez|d[ée]faire|d[ée]fais)(?:\\s+(?:that|it|this|the\\s+last\\s+(?:change|order|edit)"
+            + "|[çc]a|cela|la\\s+derni[eè]re\\s+(?:modification|action)))?\\s*[.!]?");
+    Pattern REDO = Pattern.compile("(?:redo|refaire|refais|r[ée]tablir|r[ée]tablis)(?:\\s+(?:that|it|this|[çc]a|cela))?\\s*[.!]?");
     /** How a change of the steps starts: what the model is never asked. */
-    Pattern EDIT_VERB = Pattern.compile("^(?:remove|delete|drop|move|put|rename|describe|change|replace|modify|swap|reorder"
+    Pattern EDIT_VERB = Pattern.compile("^(?:remove|delete|drop|move|put|rename|describe|change|replace|modify|swap|reorder|undo|redo"
             + "|supprim\\w*|enl[eè]v\\w*|d[ée]plac\\w*|mets|mettre|renomm\\w*|modifi\\w*|rempla\\w*|[ée]chang\\w*)\\b");
     /** A step named by its number, or the last ones: "step 5", "4 steps", "the last step", "les dernières étapes". */
     Pattern STEP_NAMED = Pattern.compile("(?:steps?|[ée]tapes?)\\s*\\d|\\d+\\s*(?:steps|[ée]tapes)|(?:last|derni[eè]re?s?)\\s+(?:\\d+\\s+)?(?:steps?|[ée]tapes?)");
@@ -173,6 +188,8 @@ public sealed interface ChatCommand {
         String asked = polite(said);
         String lower = asked.toLowerCase(Locale.ROOT);
         if (LOGIN_BY_HAND.matcher(lower).matches()) return new LoginByHand();
+        if (UNDO.matcher(lower).matches()) return new Undo();
+        if (REDO.matcher(lower).matches()) return new Redo();
         Matcher remove = REMOVE.matcher(lower);
         if (remove.matches()) {
             List<Integer> numbers = numbers(remove.group(1));

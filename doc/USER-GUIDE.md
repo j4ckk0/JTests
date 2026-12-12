@@ -12,7 +12,9 @@ It works in three modes, from one page, **Build**:
   site (step 1) and logs in (step 2), and before adding a step it plays the test's steps again from the start. Change
   the steps in the chat (*remove step 3*, *remove steps 5 to 8*, *remove steps 5, 6 and 8*, *move step 4 before step
   3*, *change step 3: click the cart*, *rename step 3: …*, *log in by hand*; in French too, a *please* welcome) or with
-  a step's buttons. A change of the steps JTests cannot read — *delete the last 4 steps* — is answered with the forms
+  a step's buttons. *Undo* takes back the last order that changed the test — however many steps it added —, again and
+  again, and *redo* does it again; once the test changes on its own page, or another test is opened, there is nothing
+  left to undo. A change of the steps JTests cannot read — *delete the last 4 steps* — is answered with the forms
   it reads, never sent to the model. *Stop* stops at once. Each step is saved as it is added.
 - **Demo**: plays the test in a browser window from its start, at once, 4 s before each step: the login typed, a
   pointer going to each element, each step highlighted with its explanation, then done and its expected result

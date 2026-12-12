@@ -612,6 +612,26 @@ public final class BuildSession {
         }
     }
 
+    /**
+     * The test as it stands, steps or none, to undo an order back to it; null with no test, or a new one nothing was
+     * asked of yet: there is nothing to go back to before its first order.
+     */
+    TestPlan planNow() {
+        synchronized (lock) {
+            return !draft.hasTest() || draft.isFresh() ? null : draft.plan();
+        }
+    }
+
+    /** A plan put back as it was — an order undone, or done again —: its steps played again before the next one is added. */
+    BuildState showRestoredPlan(TestPlan plan) {
+        synchronized (lock) {
+            draft.load(draft.siteId(), plan);
+            ready = false;
+            message = "";
+            return publish();
+        }
+    }
+
     /** The test as it stands, to save, with its site: refused before it has a step. */
     public TestToSave testToSave() {
         synchronized (lock) {

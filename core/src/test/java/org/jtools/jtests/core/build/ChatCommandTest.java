@@ -58,6 +58,17 @@ class ChatCommandTest {
     }
 
     @Test
+    void readsUndoAndRedo() {
+        for (String undo : List.of("undo", "Undo that.", "please undo the last change", "annule", "annule ça", "défais la dernière modification")) {
+            assertEquals(new ChatCommand.Undo(), ChatCommand.read(undo), undo);
+        }
+        for (String redo : List.of("redo", "Redo it!", "refais", "rétablis ça s'il te plaît")) {
+            assertEquals(new ChatCommand.Redo(), ChatCommand.read(redo), redo);
+        }
+        assertEquals(new ChatCommand.Unclear("undo step 3"), ChatCommand.read("undo step 3"), "an undo names no step");
+    }
+
+    @Test
     void neverSendsTheModelAChangeOfTheStepsItCannotRead() {
         for (String unclear : List.of("delete the last 4 steps", "move steps 5 to 8 after step 2", "remove step 5 and add a check",
                 "remove steps 1 to 100000", "supprime les 3 dernières étapes", "swap steps 3 and 4")) {
@@ -81,7 +92,7 @@ class ChatCommandTest {
         assertEquals("remove steps 2, 4 and 7", new ChatCommand.Remove(List.of(2, 4, 7, 4)).said());
         for (ChatCommand command : List.of(new ChatCommand.Remove(3), new ChatCommand.Remove(List.of(5, 6, 7, 8)),
                 new ChatCommand.Remove(List.of(5, 6)), new ChatCommand.Remove(List.of(2, 4, 7)), new ChatCommand.Move(4, 3, true), new ChatCommand.Move(3, 4, false),
-                new ChatCommand.Rename(3, "Open the list of orders"), new ChatCommand.LoginByHand(),
+                new ChatCommand.Rename(3, "Open the list of orders"), new ChatCommand.LoginByHand(), new ChatCommand.Undo(), new ChatCommand.Redo(),
                 new ChatCommand.Change(2, "Click the cart icon instead"), new ChatCommand.Build("Add the backpack"))) {
             assertEquals(command, ChatCommand.read(command.said()), "read back as it was: " + command.said());
         }

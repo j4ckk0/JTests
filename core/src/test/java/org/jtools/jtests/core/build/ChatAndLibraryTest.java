@@ -207,6 +207,52 @@ class ChatAndLibraryTest {
         assertEquals("Steps 3 and 4 removed: Open them again; Open them a third time.", removed.chat().getLast().text());
     }
 
+    @Test
+    void undoesAndRedoesTheOrdersOfTheChatOneByOne(@TempDir Path folder) throws Exception {
+        // the order that began the test, "Open the orders", has nothing before it; "Open them again" added step 3
+        JTests jtests = withTwoSteps(folder);
+        jtests.chat("rename step 3: Second");
+        assertEquals(List.of("Second"), captions(jtests.chat("remove step 2")));
+
+        BuildState undone = jtests.chat("undo");
+        assertEquals(List.of("USER undo", "DONE Undone: remove step 2. Say “redo” to do it again."), lastTwo(undone));
+        assertEquals(List.of("Open the orders", "Second"), captions(undone));
+        assertEquals(captions(undone), saved(jtests), "saved as it is shown");
+        assertEquals("DONE Undone: rename step 3: Second. Say “redo” to do it again.", lines(jtests.chat("undo")).getLast());
+        assertEquals(List.of("Open the orders", "Open the orders"), captions(jtests.state()));
+        assertEquals("DONE Undone: Open them again. Say “redo” to do it again.", lines(jtests.chat("annule")).getLast(),
+                "the builder's order undone whole");
+        assertEquals(List.of("Open the orders"), captions(jtests.state()));
+        assertTrue(lines(jtests.chat("undo")).getLast().startsWith("INFO Nothing to undo"), "not the order that began the test");
+
+        assertEquals("DONE Redone: Open them again.", lines(jtests.chat("redo")).getLast());
+        jtests.chat("redo");
+        assertEquals("DONE Redone: remove step 2.", lines(jtests.chat("Redo, please")).getLast());
+        assertEquals(List.of("Second"), captions(jtests.state()));
+        assertEquals(List.of("Second"), saved(jtests));
+        assertTrue(lines(jtests.chat("redo")).getLast().startsWith("INFO Nothing to redo"));
+
+        // a new order after an undo: what was undone can no longer be redone
+        jtests.chat("undo");
+        jtests.chat("rename step 2: First");
+        assertTrue(lines(jtests.chat("redo")).getLast().startsWith("INFO Nothing to redo"));
+        assertEquals(List.of("First", "Second"), captions(jtests.state()));
+
+        // the test changed on its own page since: the chat's history no longer holds, and nothing is put back over it
+        jtests.editTest("shop", "OpenOrders", List.of(new PlanEdit(1, "Second only", true)));
+        assertTrue(lines(jtests.chat("undo")).getLast().startsWith("INFO Nothing to undo"));
+        assertEquals(List.of("Second only"), saved(jtests));
+    }
+
+    private static List<String> lastTwo(BuildState state) {
+        List<String> all = lines(state);
+        return all.subList(all.size() - 2, all.size());
+    }
+
+    private static List<String> saved(JTests jtests) {
+        return jtests.workbench().library().plan("shop", "OpenOrders").steps().stream().map(step -> step.action().caption()).toList();
+    }
+
     private static JTests withTwoSteps(Path folder) throws Exception {
         java.nio.file.Files.createDirectories(folder);
         Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
