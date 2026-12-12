@@ -48,6 +48,18 @@ class StepParserTest {
     }
 
     @Test
+    void readsTheFirstJsonObjectOfAnAnswerAndLeavesWhatFollows() throws Exception {
+        String step = "{\"action\":\"click\",\"target\":{\"by\":\"role\",\"role\":\"button\",\"name\":\"Save {now}\"},\"caption\":\"Save \\\"it\\\" }\"}";
+        for (String answer : List.of(step + "}", step + "\n{\"action\":\"done\"}", step + " I hope it helps {smile}")) {
+            BrowserStep read = ((NextStep.Proposed) parse(answer)).step();
+            assertEquals(Target.role("button", "Save {now}"), read.target(), answer);
+            assertEquals("Save \"it\" }", read.caption(), answer);
+        }
+        assertEquals(-1, StepParser.endOfObject("{\"a\":{\"b\":1}", 0), "never closed");
+        assertThrows(InvalidStepException.class, () -> parse("{\"action\":\"click\", }"), "a malformed object is still refused");
+    }
+
+    @Test
     void readsTheEndOfTheGuide() throws Exception {
         assertEquals(new NextStep.Finished("All done"), parse("{\"action\":\"done\",\"summary\":\"All done\"}"));
     }

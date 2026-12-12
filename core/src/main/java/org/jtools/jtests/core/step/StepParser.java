@@ -113,16 +113,47 @@ public final class StepParser {
         return null;
     }
 
+    /**
+     * The first JSON object of an answer, whole: what a small model writes after it — a second object, a brace too
+     * many, words — left aside, as the words before it are. The object then goes through every check: nothing is
+     * trusted more for being found this way.
+     */
     private static Map<?, ?> jsonObjectIn(String answer) throws InvalidStepException {
         if (answer == null) throw new InvalidStepException("The answer is empty.");
-        int start = answer.indexOf('{'), end = answer.lastIndexOf('}');
-        if (start < 0 || end < start) throw new InvalidStepException("The answer holds no JSON object.");
+        int start = answer.indexOf('{');
+        if (start < 0) throw new InvalidStepException("The answer holds no JSON object.");
+        int end = endOfObject(answer, start);
+        if (end < 0) end = answer.lastIndexOf('}');
+        if (end < start) throw new InvalidStepException("The answer holds no JSON object.");
         try {
             if (Json.parse(answer.substring(start, end + 1)) instanceof Map<?, ?> map) return map;
         } catch (RuntimeException malformed) {
             throw new InvalidStepException("The JSON object is malformed: " + malformed.getMessage());
         }
         throw new InvalidStepException("The answer holds no JSON object.");
+    }
+
+    /**
+     * Where the object opened at {@code start} closes: its matching brace, the braces in its strings not counted; -1
+     * when it never closes.
+     */
+    static int endOfObject(String text, int start) {
+        int depth = 0;
+        boolean inString = false;
+        for (int i = start; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (inString) {
+                if (c == '\\') i++;
+                else if (c == '"') inString = false;
+            } else if (c == '"') {
+                inString = true;
+            } else if (c == '{') {
+                depth++;
+            } else if (c == '}' && --depth == 0) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     private static Target target(Object json) throws InvalidStepException {

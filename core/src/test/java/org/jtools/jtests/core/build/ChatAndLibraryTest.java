@@ -184,6 +184,29 @@ class ChatAndLibraryTest {
     }
 
     /** A JTests on a workspace of its own, working on a test of two steps, 2 and 3, the chat's. */
+    @Test
+    void removesSeveralStepsAtOnceAndNeverAsksTheModelAChangeItCannotRead(@TempDir Path folder) throws Exception {
+        JTests jtests = withTwoSteps(folder);
+        jtests.chat("Open them a third time");
+        assertEquals(3, awaitEnd(jtests).steps().size());
+        jtests.chat("rename step 3: Open them again");
+        jtests.chat("rename step 4: Open them a third time");
+
+        int before = jtests.state().chat().size();
+        BuildState unclear = jtests.chat("delete the last 2 steps");
+        assertFalse(unclear.working(), "the model is not asked");
+        assertEquals(List.of("USER delete the last 2 steps", "PROBLEM " + ChatCommand.Unclear.HELP), lines(unclear).subList(before, unclear.chat().size()));
+        assertEquals(3, unclear.steps().size());
+
+        JTestsException missing = assertThrows(JTestsException.class, () -> jtests.chat("remove steps 3 to 9"));
+        assertTrue(missing.getMessage().startsWith("There is no step 5"), missing.getMessage());
+        assertEquals(3, jtests.state().steps().size(), "nothing removed when one of them is not there");
+
+        BuildState removed = jtests.chat("remove steps 3 to 4, please");
+        assertEquals(List.of("Open the orders"), captions(removed));
+        assertEquals("Steps 3 and 4 removed: Open them again; Open them a third time.", removed.chat().getLast().text());
+    }
+
     private static JTests withTwoSteps(Path folder) throws Exception {
         java.nio.file.Files.createDirectories(folder);
         Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);

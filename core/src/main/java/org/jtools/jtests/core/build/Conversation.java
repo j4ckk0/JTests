@@ -29,6 +29,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import org.jtools.jtests.core.Credentials;
@@ -116,12 +117,22 @@ public final class Conversation {
             case ChatCommand.Build build -> build(build.request(), siteLogin());
             case ChatCommand.Change change -> changeStep(message, indexOf(state, change.number()), change.instruction(), siteLogin());
             case ChatCommand.Remove remove -> {
-                int index = indexOf(state, remove.number());
-                List<PlanEdit> edits = new ArrayList<>(edits(state));
-                edits.remove(index);
-                String caption = state.steps().get(index).action().caption().replaceAll("[.\\s]+$", "");
-                yield editInChat(message, edits, "Step " + remove.number() + " removed: " + caption
-                        + (index < edits.size() ? ". The steps after it are numbered one less." : "."));
+                // every step checked before any goes: the login, or a step there is not, refuses the whole removal
+                List<Integer> indexes = remove.numbers().stream().map(number -> indexOf(state, number)).toList();
+                List<PlanEdit> all = edits(state);
+                List<PlanEdit> edits = new ArrayList<>(all);
+                indexes.forEach(index -> edits.remove(all.get(index)));
+                String captions = indexes.stream().map(index -> state.steps().get(index).action().caption().replaceAll("[.\\s]+$", ""))
+                        .collect(Collectors.joining("; "));
+                boolean stepsAfter = indexes.getLast() < all.size() - 1;
+                String described = ChatCommand.described(remove.numbers());
+                yield editInChat(message, edits, Character.toUpperCase(described.charAt(0)) + described.substring(1) + " removed: " + captions
+                        + (!stepsAfter ? "." : indexes.size() == 1 ? ". The steps after it are numbered one less." : ". The steps after them are numbered again."));
+            }
+            case ChatCommand.Unclear unclear -> {
+                // never the model's: it answers with an action on the page, not a change of the steps
+                session.addToChat(Kind.USER, message);
+                yield session.addToChat(Kind.PROBLEM, ChatCommand.Unclear.HELP);
             }
             case ChatCommand.LoginByHand byHand -> loginByHand(message);
             case ChatCommand.Rename rename -> {

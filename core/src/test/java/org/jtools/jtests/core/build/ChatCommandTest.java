@@ -43,6 +43,32 @@ class ChatCommandTest {
     }
 
     @Test
+    void readsSeveralStepsRemovedAtOnceAndThePleaseAroundACommand() {
+        ChatCommand fiveToEight = new ChatCommand.Remove(List.of(5, 6, 7, 8));
+        assertEquals(fiveToEight, ChatCommand.read("remove steps 5 to 8, please"));
+        assertEquals(fiveToEight, ChatCommand.read("Please delete steps 5-8."));
+        assertEquals(fiveToEight, ChatCommand.read("remove steps 8 through 5"));
+        assertEquals(fiveToEight, ChatCommand.read("supprime les étapes 5 à 8 s'il te plaît"));
+        assertEquals(new ChatCommand.Remove(List.of(5, 6, 8)), ChatCommand.read("remove steps 5, 6 and 8"));
+        assertEquals(new ChatCommand.Remove(List.of(5, 6, 8)), ChatCommand.read("enlève les étapes 5, 6 et 8 svp"));
+        assertEquals(new ChatCommand.Remove(3), ChatCommand.read("remove step 3 please"));
+        assertEquals(new ChatCommand.Remove(List.of(3)), new ChatCommand.Remove(3), "one step is a list of one");
+        assertEquals(new ChatCommand.Rename(3, "Open the cart"), ChatCommand.read("rename step 3: Open the cart, please"));
+        assertEquals(new ChatCommand.Move(4, 2, true), ChatCommand.read("could you move step 4 before step 2, thanks"));
+    }
+
+    @Test
+    void neverSendsTheModelAChangeOfTheStepsItCannotRead() {
+        for (String unclear : List.of("delete the last 4 steps", "move steps 5 to 8 after step 2", "remove step 5 and add a check",
+                "remove steps 1 to 100000", "supprime les 3 dernières étapes", "swap steps 3 and 4")) {
+            assertEquals(new ChatCommand.Unclear(unclear), ChatCommand.read(unclear), unclear);
+        }
+        // a request that only starts like one, naming no step, is the model's
+        assertEquals(new ChatCommand.Build("change the quantity to 2"), ChatCommand.read("change the quantity to 2"));
+        assertEquals(new ChatCommand.Build("please add the backpack to the cart"), ChatCommand.read("please add the backpack to the cart"));
+    }
+
+    @Test
     void saysEachCommandAsTheUserWouldTypeIt() {
         // the words the chat shows for the page's step buttons: those the page sent before they sent the command itself
         assertEquals("remove step 3", new ChatCommand.Remove(3).said());
@@ -50,7 +76,11 @@ class ChatCommandTest {
         assertEquals("move step 3 after step 4", new ChatCommand.Move(3, 4, false).said());
         assertEquals("rename step 3: Open the list of orders", new ChatCommand.Rename(3, "Open the list of orders").said());
         assertEquals("log in by hand", new ChatCommand.LoginByHand().said());
-        for (ChatCommand command : List.of(new ChatCommand.Remove(3), new ChatCommand.Move(4, 3, true), new ChatCommand.Move(3, 4, false),
+        assertEquals("remove steps 5 to 8", new ChatCommand.Remove(List.of(8, 5, 6, 7)).said());
+        assertEquals("remove steps 5 and 6", new ChatCommand.Remove(List.of(5, 6)).said());
+        assertEquals("remove steps 2, 4 and 7", new ChatCommand.Remove(List.of(2, 4, 7, 4)).said());
+        for (ChatCommand command : List.of(new ChatCommand.Remove(3), new ChatCommand.Remove(List.of(5, 6, 7, 8)),
+                new ChatCommand.Remove(List.of(5, 6)), new ChatCommand.Remove(List.of(2, 4, 7)), new ChatCommand.Move(4, 3, true), new ChatCommand.Move(3, 4, false),
                 new ChatCommand.Rename(3, "Open the list of orders"), new ChatCommand.LoginByHand(),
                 new ChatCommand.Change(2, "Click the cart icon instead"), new ChatCommand.Build("Add the backpack"))) {
             assertEquals(command, ChatCommand.read(command.said()), "read back as it was: " + command.said());

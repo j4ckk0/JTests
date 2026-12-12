@@ -16,8 +16,8 @@ Java code (JUnit 5 and Playwright) that is yours, runs anywhere, and plays back 
    access to its server.
 2. **It builds a test with you, in a chat.** Say what to do, a step per line: *“log in”*, *“add the backpack to the
    cart”*, *“check the cart shows 1 item”*. For each line, the model finds the element on the live page; JTests does
-   the step in a browser out of sight and checks its expected result there. Change steps in the chat (*remove step
-   3*, *move step 4 before step 2*) or with their buttons.
+   the step in a browser out of sight and checks its expected result there. Change steps in the chat (*remove steps
+   5 to 8*, *move step 4 before step 2*) or with their buttons.
 3. **It shows it, and runs it.** **Demo** plays the test in a browser window, each step pointed at and explained: a
    living user guide. **Test** runs it as a CI job would, one result per step, with a screenshot and a bug report
    (Markdown) when a step fails. Tests are grouped into suites.
