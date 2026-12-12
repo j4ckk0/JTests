@@ -66,6 +66,43 @@ describe('ExportDialog', () => {
     URL.revokeObjectURL = revoke;
   });
 
+  it('exports a Playwright Test project in TypeScript, as the server names it', async () => {
+    const created = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:export');
+    const revoke = URL.revokeObjectURL;
+    URL.revokeObjectURL = () => undefined;
+    const names: string[] = [];
+    const saved = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      names.push(this.download);
+    });
+    const { fixture, http, button, box } = await opened([], ['Smoke']);
+    box('Playwright Test project (TypeScript)').click();
+    fixture.detectChanges();
+    button('Export').click();
+    const download = http.expectOne((request) => request.url === 'api/tests/export');
+    expect(download.request.params.get('suites')).toBe('Smoke');
+    expect(download.request.params.get('format')).toBe('playwright');
+    download.flush(new Blob(['PK']), { headers: new HttpHeaders({ 'Content-Disposition': 'attachment; filename="shop-tests-playwright.zip"' }) });
+    expect(names).toEqual(['shop-tests-playwright.zip']);
+    saved.mockRestore();
+    created.mockRestore();
+    URL.revokeObjectURL = revoke;
+  });
+
+  it('says why the server refuses a Playwright Test project: a test without a plan', async () => {
+    const { fixture, http, page, button, box } = await opened([], ['Smoke']);
+    box('Playwright Test project (TypeScript)').click();
+    fixture.detectChanges();
+    button('Export').click();
+    const why = 'ByHand has no plan that says what it does: leave it out, or export a Maven or Gradle project.';
+    const refused = http.expectOne((request) => request.url === 'api/tests/export');
+    expect(refused.request.params.get('format')).toBe('playwright');
+    refused.flush(new Blob([JSON.stringify({ error: why })]), { status: 400, statusText: 'Bad Request' });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(page.querySelector('[role=alert]')?.textContent).toContain(why);
+    });
+  });
+
   it('writes a ready-to-run suite, held open meanwhile, then says where while the browser downloads it from there', async () => {
     const downloaded: string[] = [];
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {

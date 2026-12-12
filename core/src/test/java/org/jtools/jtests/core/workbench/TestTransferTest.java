@@ -44,6 +44,7 @@ import org.jtools.jtests.core.Versions;
 import org.jtools.jtests.core.WebAddress;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
+import org.jtools.jtests.core.script.PlaywrightSpecWriter;
 import org.jtools.jtests.core.script.PlaywrightTestWriter;
 import org.jtools.jtests.core.script.SuiteWriter;
 import org.jtools.jtests.core.script.TestEnvironment;
@@ -281,6 +282,47 @@ class TestTransferTest {
         String named = unzip(workbench.transfer().export(staging.id(), List.of("OrderTea"), List.of(), Format.MAVEN).bytes()).get("staging-tests/pom.xml");
         assertTrue(named.contains("<name>The tests of Tea &amp; Co --- &lt;staging&gt;</name>"), named);
         assertFalse(named.contains("<staging>"), named);
+    }
+
+    @Test
+    void exportsAPlaywrightTestProjectOfTheTestsJTestsWroteFromTheirPlan() throws IOException {
+        // the site moved to its test environment since the test was saved: the spec goes there
+        workbench.sites().save(staging.id(), "Staging", TESTING);
+        JTestsException byHand = assertThrows(JTestsException.class,
+                () -> workbench.transfer().export(staging.id(), List.of(), List.of("Smoke"), Format.PLAYWRIGHT));
+        assertTrue(byHand.getMessage().startsWith("ByHand has no plan") && byHand.getMessage().contains("Maven or Gradle"), byHand.getMessage());
+
+        workbench.library().saveSuite(staging.id(), "Orders", "The orders", List.of("OrderTea"));
+        TestTransfer.Export export = workbench.transfer().export(staging.id(), List.of("OrderTea"), List.of("Orders"), Format.PLAYWRIGHT);
+        assertEquals("staging-tests-playwright.zip", export.fileName());
+        assertEquals("application/zip", export.contentType());
+        Map<String, String> files = unzip(export.bytes());
+        assertNoLogin(files);
+        assertEquals(List.of("staging-tests/package.json", "staging-tests/playwright.config.ts", "staging-tests/.gitignore", "staging-tests/README.md",
+                "staging-tests/tests/OrderTea.spec.ts"), List.copyOf(files.keySet()), "each test once, a suite's with it");
+        assertEquals(PlaywrightSpecWriter.write(orderTea(STAGING).rebasedOn(URI.create(TESTING))), files.get("staging-tests/tests/OrderTea.spec.ts"),
+                "on the site's address now");
+        Map<?, ?> npm = (Map<?, ?>) Json.parse(files.get("staging-tests/package.json"));
+        assertEquals(Map.of("@playwright/test", PlaywrightProject.playwrightTest(), "@types/node", PlaywrightProject.NODE_TYPES), npm.get("devDependencies"));
+        assertEquals("~" + Versions.PLAYWRIGHT.substring(0, Versions.PLAYWRIGHT.lastIndexOf('.')) + ".0", PlaywrightProject.playwrightTest(),
+                "the minor version of the Playwright JTests drives");
+        assertEquals("playwright test --project=Orders", ((Map<?, ?>) npm.get("scripts")).get("test:Orders"));
+        String config = files.get("staging-tests/playwright.config.ts");
+        assertTrue(config.contains("{ name: 'Orders', testMatch: ['**/OrderTea.spec.ts'] },"), config);
+        assertFalse(config.contains(PlaywrightProject.OTHER_TESTS), "every test is in a suite: " + config);
+        for (String variable : List.of(TestEnvironment.HEADLESS, TestEnvironment.SLOW_MO, TestEnvironment.CHANNEL)) {
+            assertTrue(config.contains("process.env." + variable), variable);
+        }
+        String readme = files.get("staging-tests/README.md");
+        for (String part : List.of(TestEnvironment.SITE_URL, TestEnvironment.USERNAME, TestEnvironment.PASSWORD, "npx playwright test --project=Orders",
+                "Apache License 2.0", "MIT License", "alphabetical order")) {
+            assertTrue(readme.contains(part), part);
+        }
+
+        // a test no suite holds goes in a project of its own
+        String alone = unzip(workbench.transfer().export(staging.id(), List.of("OrderTea"), List.of(), Format.PLAYWRIGHT).bytes())
+                .get("staging-tests/playwright.config.ts");
+        assertTrue(alone.contains("{ name: '" + PlaywrightProject.OTHER_TESTS + "', testMatch: ['**/OrderTea.spec.ts'] },"), alone);
     }
 
     private static void assertNoLogin(Map<String, String> files) {

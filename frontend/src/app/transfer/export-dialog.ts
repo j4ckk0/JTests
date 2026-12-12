@@ -13,6 +13,11 @@ const FORMATS: { format: ExportFormat; name: string; what: string }[] = [
   { format: 'maven', name: 'Maven project', what: 'to open in IntelliJ IDEA or Eclipse, or run with mvn test' },
   { format: 'gradle', name: 'Gradle project', what: 'the same, run with gradle test' },
   {
+    format: 'playwright',
+    name: 'Playwright Test project (TypeScript)',
+    what: 'run with npx playwright test: the tests JTests wrote from their plan, not Java written or edited by hand',
+  },
+  {
     format: 'runnable',
     name: "Ready-to-run suite (this computer's platform)",
     what: 'compiled, with a Java runtime and Node.js: runs where nothing is installed but Chrome or Edge',

@@ -155,7 +155,7 @@ final class WorkbenchApi {
                 .get(TEST_EXPORT, ex -> {
                     TestTransfer.Export export = workbench.transfer().export(ex.query("site", ""), names(ex.query("tests", "")),
                             names(ex.query("suites", "")), TestTransfer.Format.fromJsonName(ex.query("format", ""))
-                                    .orElseThrow(() -> new IllegalArgumentException("format: jtests, maven or gradle (a ready-to-run suite: POST "
+                                    .orElseThrow(() -> new IllegalArgumentException("format: jtests, maven, gradle or playwright (a ready-to-run suite: POST "
                                             + TEST_EXPORT_RUNNABLE + ")")));
                     return Answer.bytes(export.contentType(), export.bytes())
                             .withHeader("Content-Disposition", "attachment; filename=\"" + export.fileName() + "\"");

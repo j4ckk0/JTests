@@ -201,11 +201,21 @@ JTests, set `JTESTS_SITE_URL`.
 | **JTests file** (`<site>-tests.jtests.json`) | readable JSON: the site's name and address (never its login); each test JTests wrote and nobody edited as its plan, any other (written or edited by hand, or saved without its plan) as its Java; the suites | another JTests: another computer, another site, another environment |
 | **Maven project** (`<site>-tests-maven.zip`) | `pom.xml`, the tests' and suites' Java in `src/test/java`, a README | IntelliJ IDEA, Eclipse, `mvn test`, a build server |
 | **Gradle project** (`<site>-tests-gradle.zip`) | `settings.gradle.kts`, `build.gradle.kts`, the same sources and README; no Gradle wrapper (IntelliJ IDEA and Eclipse bring their own Gradle) | the same, with Gradle |
+| **Playwright Test project (TypeScript)** (`<site>-tests-playwright.zip`) | `package.json`, `playwright.config.ts` (a project per suite, one for the tests no suite holds), each test as `tests/<Name>.spec.ts` written from its plan, a README | `npx playwright test`, in Node.js 20 or later |
 | **Ready-to-run suite (this computer's platform)** (`<site>-<suite, test or tests>-linux.tar.gz`, `-windows.zip`) | the tests and suites compiled, with what runs them: a Java runtime, Node.js, JTests' runner (with Playwright for Java and JUnit), their licences, `run-tests.sh` or `run-tests.bat`, a README | a computer, or a CI job, with nothing installed but Chrome or Edge |
 
 A project names JUnit and Playwright for Java at the versions JTests compiles the tests with, and holds neither a
 library (Maven or Gradle downloads them, and Playwright its browsers) nor a login: its README lists the environment
 the tests read. Its tests JTests wrote are written first for the site's address as *Sites* gives it, as before a run.
+
+**A Playwright Test project** holds the tests in TypeScript, for Playwright Test (`@playwright/test`, at the minor
+version of the Playwright JTests drives): each test JTests wrote from its plan is written again as a spec, step for step — one
+test per step, run in order, a step that does not pass skipping those after it and leaving a screenshot in the report.
+It reads the same environment as the Java tests, but for `JTESTS_REPORT_DIR`: its screenshots go to Playwright's
+report (`npx playwright show-report`). A test with no plan that says what it does — Java written or edited by
+hand — cannot be written in TypeScript: JTests refuses the export and names it; leave it out, or export a Maven or
+Gradle project. `npm install`, then `npx playwright test` runs each test once, `npx playwright test --project=<suite>` a
+suite; a suite's tests run in their files' alphabetical order, not the suite's.
 
 **A ready-to-run suite** needs no Java, Maven nor IDE: unpack it and run `./run-tests.sh` (Linux) or `run-tests.bat`
 (Windows). It prints each step's result as it ends (`✓ 3. Open the orders`, `✗ 5. Save the order — why`), the
@@ -360,11 +370,14 @@ In JTests, *Help ▸ Licences and third-party software…* opens NOTICE on GitHu
   terms, which JTests does not check.
 - **In a ready-to-run suite** you export: the same `jtests.jar`, Java runtime and Node.js, with the same `NOTICE`,
   `licences/`, `jre/legal/` and `node/LICENSE` ([doc/COMPONENTS.md](doc/COMPONENTS.md)); no browser, no model.
+- **Named by a project you export, not carried**: a Maven or Gradle project names JUnit 5 and Playwright for Java;
+  a Playwright Test project names Playwright Test (`@playwright/test`, Apache License 2.0) and the types of
+  Node.js (`@types/node`, MIT). Maven, Gradle or npm downloads them; the project's README lists them.
 
 This is not legal advice: for a commercial distribution, have a lawyer read the terms.
 
-Playwright, Claude, Google Chrome, Microsoft Edge, Ollama, Qwen, Node.js, IntelliJ IDEA, Eclipse, Maven, Gradle and
-the other product names here are trademarks of their respective owners. JTests is not affiliated with, nor endorsed by, any of them.
+Playwright, Claude, Google Chrome, Microsoft Edge, Ollama, Qwen, Node.js, npm, TypeScript, IntelliJ IDEA, Eclipse,
+Maven, Gradle and the other product names here are trademarks of their respective owners. JTests is not affiliated with, nor endorsed by, any of them.
 
 ## Licence
 

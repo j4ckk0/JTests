@@ -46,6 +46,7 @@ import java.util.stream.Collectors;
 
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.Versions;
+import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.TestExecutor;
 import org.jtools.jtests.core.port.TestExecutor.TestExecutionException;
 import org.jtools.jtests.core.script.PlaywrightTestWriter;
@@ -54,8 +55,8 @@ import org.jtools.jtests.core.workbench.TransferFile.TransferredTest;
 
 /**
  * A site's tests and suites taken out of JTests, and brought in. Out: as a JTests file ({@link TransferFile}), for
- * another JTests, another site, another environment; as a Maven or Gradle project ({@link ExportedProject}), to run
- * them elsewhere; or as a ready-to-run suite ({@link RunnableSuite}), compiled and with what runs them, written to the
+ * another JTests, another site, another environment; as a Maven or Gradle project ({@link ExportedProject}), or a
+ * Playwright Test project in TypeScript ({@link PlaywrightProject}), to run them elsewhere; or as a ready-to-run suite ({@link RunnableSuite}), compiled and with what runs them, written to the
  * exports folder. In: a JTests file imported into a site, once a preview has said what the import would do.
  *
  * <p>The import's rules, one decision for the preview and the import alike ({@link #decide}). A plan is data: read
@@ -68,9 +69,12 @@ public final class TestTransfer {
 
     private static final Logger LOG = Logger.getLogger(TestTransfer.class.getName());
 
-    /** What an export is: a JTests file, or a project of the tests for Maven or Gradle. */
+    /**
+     * What an export is: a JTests file, a project of the tests for Maven or Gradle, or a Playwright Test project in
+     * TypeScript — of the tests JTests wrote from their plan only.
+     */
     public enum Format {
-        JTESTS, MAVEN, GRADLE;
+        JTESTS, MAVEN, GRADLE, PLAYWRIGHT;
 
         public String jsonName() { return name().toLowerCase(Locale.ROOT); }
 
@@ -158,7 +162,8 @@ public final class TestTransfer {
      */
     public Export export(String siteId, List<String> testNames, List<String> suiteNames, Format format) {
         synchronized (lock) {
-            Chosen chosen = choose(siteId, testNames, suiteNames, format != Format.JTESTS);
+            // a project of Java takes the tests' files brought up to date; the others, their plans on the site's address now
+            Chosen chosen = choose(siteId, testNames, suiteNames, format == Format.MAVEN || format == Format.GRADLE);
             Site site = chosen.site();
             String now = Instant.now().truncatedTo(ChronoUnit.SECONDS).toString();
             String base = site.id() + "-tests";
@@ -166,6 +171,11 @@ public final class TestTransfer {
             if (format == Format.JTESTS) {
                 return new Export(base + ".jtests.json", "application/json; charset=utf-8",
                         file(site, chosen.tests(), chosen.suites(), now).write().getBytes(StandardCharsets.UTF_8));
+            }
+            if (format == Format.PLAYWRIGHT) {
+                PlaywrightProject.Contents contents = new PlaywrightProject.Contents(site, chosen.suites(), plans(site, chosen.tests()));
+                return new Export(base + "-" + format.jsonName() + ".zip", "application/zip",
+                        ExportedProject.zip(ExportedProject.artifact(site), PlaywrightProject.files(contents, now.substring(0, 10))));
             }
             ExportedProject.Contents contents = contents(site, chosen.tests(), chosen.suites());
             return new Export(base + "-" + format.jsonName() + ".zip", "application/zip",
@@ -267,6 +277,21 @@ public final class TestTransfer {
         if (test.writtenByHand()) return "written by hand";
         if (test.editedByHand()) return "edited by hand since JTests wrote it";
         return "saved by JTests without its plan";
+    }
+
+    /**
+     * The plans of these tests, on the site's address now, for a project in another language than Java: refused,
+     * naming them, when some have none that says what they do — written or edited by hand, or saved without it.
+     */
+    private List<TestPlan> plans(Site site, List<SavedTest> tests) {
+        List<String> withoutPlan = tests.stream().filter(test -> !test.demoable()).map(SavedTest::name).toList();
+        if (!withoutPlan.isEmpty()) {
+            throw new JTestsException(String.join(", ", withoutPlan) + (withoutPlan.size() == 1 ? " has" : " have")
+                    + " no plan that says what " + (withoutPlan.size() == 1 ? "it does" : "they do")
+                    + " (Java written or edited by hand, or saved without its plan): JTests writes in TypeScript only the tests it wrote from their plan. "
+                    + "Leave " + (withoutPlan.size() == 1 ? "it" : "them") + " out, or export a Maven or Gradle project.");
+        }
+        return tests.stream().map(test -> library.plan(site.id(), test.name())).toList();
     }
 
     /** A project's contents: each class's Java as the workspace holds it, and whether JTests wrote each as it writes them now. */

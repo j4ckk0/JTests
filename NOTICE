@@ -117,6 +117,15 @@ The devkit's build tools — the full JDK, Maven, and the Node.js and npm that b
 developer's computer; the distributions carry only the Java runtime and the Node.js listed above.
 
 -------------------------------------------------------------------------------------------------------------------
+Named by an exported project, not carried
+-------------------------------------------------------------------------------------------------------------------
+
+A Maven or Gradle project names JUnit 5 (Eclipse Public License 2.0) and Playwright for Java (Apache License 2.0),
+which Maven or Gradle downloads. A Playwright Test project names Playwright Test (@playwright/test, Apache License
+2.0 — https://github.com/microsoft/playwright) and the types of Node.js (@types/node, with undici-types, MIT —
+https://github.com/DefinitelyTyped/DefinitelyTyped), which npm downloads. Each project's README lists them.
+
+-------------------------------------------------------------------------------------------------------------------
 Services and programs the user may choose to use (not bundled)
 -------------------------------------------------------------------------------------------------------------------
 
@@ -129,6 +138,6 @@ Trademarks
 -------------------------------------------------------------------------------------------------------------------
 
 Playwright, Claude, Anthropic, Google Chrome, Chrome for Testing, Chromium, Microsoft Edge, Ollama, OpenAI, Qwen,
-Node.js, Java, Temurin, Adoptium, Angular, JUnit, llama.cpp, LLVM, Hugging Face, IntelliJ IDEA, Eclipse, Maven,
-Gradle, Linux, Windows and macOS are trademarks of their respective owners. JTests is not affiliated with, nor
+Node.js, npm, TypeScript, Java, Temurin, Adoptium, Angular, JUnit, llama.cpp, LLVM, Hugging Face, IntelliJ IDEA,
+Eclipse, Maven, Gradle, Linux, Windows and macOS are trademarks of their respective owners. JTests is not affiliated with, nor
 endorsed by, any of them; it names them only to say what it works with.

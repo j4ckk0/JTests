@@ -234,10 +234,11 @@ export interface TestSuite {
 }
 
 /**
- * What an export is: a JTests file (to import into another JTests), a project of the tests for Maven or Gradle (a zip),
- * or a ready-to-run suite for this computer's platform (written to the exports folder, then downloaded).
+ * What an export is: a JTests file (to import into another JTests), a project of the tests for Maven or Gradle, or a
+ * Playwright Test project in TypeScript (each a zip), or a ready-to-run suite for this computer's platform (written to
+ * the exports folder, then downloaded).
  */
-export type ExportFormat = 'jtests' | 'maven' | 'gradle' | 'runnable';
+export type ExportFormat = 'jtests' | 'maven' | 'gradle' | 'playwright' | 'runnable';
 
 /** A ready-to-run suite, written: where (`file`, on the server's computer), its name, its size in bytes, its platform. */
 export interface RunnableExport {

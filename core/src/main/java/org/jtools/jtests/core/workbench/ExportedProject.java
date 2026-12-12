@@ -102,7 +102,10 @@ final class ExportedProject {
     }
 
     /** The project's name, and its folder's: the site's id, which is a folder name already. */
-    static String artifact(Contents contents) { return contents.site().id() + "-tests"; }
+    static String artifact(Contents contents) { return artifact(contents.site()); }
+
+    /** The name of a project of the site's tests, and of its folder: the site's id, which is a folder name already. */
+    static String artifact(Site site) { return site.id() + "-tests"; }
 
     private static String pom(Contents contents) {
         String includes = contents.classesRun().stream().map(name -> "            <include>**/" + name + ".java</include>\n").collect(Collectors.joining());
