@@ -58,6 +58,37 @@ class ChatCommandTest {
     }
 
     @Test
+    void readsTheLastStepsSeveralMovedASwapAndAnInsert() {
+        assertEquals(new ChatCommand.RemoveLast(1), ChatCommand.read("remove the last step"));
+        assertEquals(new ChatCommand.RemoveLast(3), ChatCommand.read("Delete the last 3 steps, please"));
+        assertEquals(new ChatCommand.RemoveLast(3), ChatCommand.read("remove the 3 last steps"));
+        assertEquals(new ChatCommand.RemoveLast(1), ChatCommand.read("supprime la dernière étape"));
+        assertEquals(new ChatCommand.RemoveLast(2), ChatCommand.read("supprime les 2 dernières étapes"));
+        assertEquals(new ChatCommand.RemoveAfter(5), ChatCommand.read("remove everything after step 5"));
+        assertEquals(new ChatCommand.RemoveAfter(5), ChatCommand.read("delete all the steps after step 5"));
+        assertEquals(new ChatCommand.RemoveAfter(5), ChatCommand.read("supprime tout après l'étape 5"));
+
+        assertEquals(new ChatCommand.Move(List.of(5, 6, 7), 2, false), ChatCommand.read("move steps 5 to 7 after step 2"));
+        assertEquals(new ChatCommand.Move(List.of(5, 6), 2, true), ChatCommand.read("déplace les étapes 5 et 6 avant l'étape 2"));
+        assertEquals(new ChatCommand.MoveToEdge(List.of(6), true), ChatCommand.read("move step 6 to the start"));
+        assertEquals(new ChatCommand.MoveToEdge(List.of(5, 6, 7), false), ChatCommand.read("move steps 5-7 to the end"));
+        assertEquals(new ChatCommand.MoveToEdge(List.of(6), true), ChatCommand.read("déplace l'étape 6 au début"));
+        assertEquals(new ChatCommand.MoveToEdge(List.of(6), false), ChatCommand.read("mets l'étape 6 à la fin"));
+
+        assertEquals(new ChatCommand.Swap(3, 4), ChatCommand.read("swap steps 3 and 4"));
+        assertEquals(new ChatCommand.Swap(3, 4), ChatCommand.read("swap step 3 with step 4"));
+        assertEquals(new ChatCommand.Swap(3, 4), ChatCommand.read("échange les étapes 3 et 4"));
+
+        assertEquals(new ChatCommand.Insert(3, false, "Click the cart"), ChatCommand.read("after step 3, Click the cart"));
+        assertEquals(new ChatCommand.Insert(3, false, "click the cart"), ChatCommand.read("insert after step 3: click the cart"));
+        assertEquals(new ChatCommand.Insert(5, true, "check the cart shows 1"), ChatCommand.read("add before step 5: check the cart shows 1, please"));
+        assertEquals(new ChatCommand.Insert(3, false, "clique sur le panier"), ChatCommand.read("après l'étape 3 : clique sur le panier"));
+        assertEquals(new ChatCommand.Insert(ChatCommand.Insert.START, true, "accept the cookies"), ChatCommand.read("start with accept the cookies"));
+        assertEquals(new ChatCommand.Insert(ChatCommand.Insert.START, true, "accept the cookies"), ChatCommand.read("at the start: accept the cookies"));
+        assertEquals(new ChatCommand.Insert(ChatCommand.Insert.START, true, "accepte les cookies"), ChatCommand.read("commence par accepte les cookies"));
+    }
+
+    @Test
     void readsUndoAndRedo() {
         for (String undo : List.of("undo", "Undo that.", "please undo the last change", "annule", "annule ça", "défais la dernière modification")) {
             assertEquals(new ChatCommand.Undo(), ChatCommand.read(undo), undo);
@@ -70,8 +101,8 @@ class ChatCommandTest {
 
     @Test
     void neverSendsTheModelAChangeOfTheStepsItCannotRead() {
-        for (String unclear : List.of("delete the last 4 steps", "move steps 5 to 8 after step 2", "remove step 5 and add a check",
-                "remove steps 1 to 100000", "supprime les 3 dernières étapes", "swap steps 3 and 4")) {
+        for (String unclear : List.of("delete the first 2 steps", "move steps 5 to 8 after step 2 then remove step 3", "remove step 5 and add a check",
+                "remove steps 1 to 100000", "supprime les 2 premières étapes", "swap step 3 with the last one")) {
             assertEquals(new ChatCommand.Unclear(unclear), ChatCommand.read(unclear), unclear);
         }
         // a request that only starts like one, naming no step, is the model's
@@ -93,6 +124,10 @@ class ChatCommandTest {
         for (ChatCommand command : List.of(new ChatCommand.Remove(3), new ChatCommand.Remove(List.of(5, 6, 7, 8)),
                 new ChatCommand.Remove(List.of(5, 6)), new ChatCommand.Remove(List.of(2, 4, 7)), new ChatCommand.Move(4, 3, true), new ChatCommand.Move(3, 4, false),
                 new ChatCommand.Rename(3, "Open the list of orders"), new ChatCommand.LoginByHand(), new ChatCommand.Undo(), new ChatCommand.Redo(),
+                new ChatCommand.RemoveLast(1), new ChatCommand.RemoveLast(3), new ChatCommand.RemoveAfter(5),
+                new ChatCommand.Move(List.of(5, 6, 7), 2, false), new ChatCommand.MoveToEdge(List.of(6), true),
+                new ChatCommand.MoveToEdge(List.of(2, 4), false), new ChatCommand.Swap(3, 4), new ChatCommand.Insert(3, false, "click the cart"),
+                new ChatCommand.Insert(5, true, "check the cart"), new ChatCommand.Insert(ChatCommand.Insert.START, true, "accept the cookies"),
                 new ChatCommand.Change(2, "Click the cart icon instead"), new ChatCommand.Build("Add the backpack"))) {
             assertEquals(command, ChatCommand.read(command.said()), "read back as it was: " + command.said());
         }

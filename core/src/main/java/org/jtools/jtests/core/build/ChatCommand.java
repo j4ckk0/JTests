@@ -30,8 +30,9 @@ import java.util.stream.Collectors;
 
 /**
  * What a message of the chat asks, read by JTests itself when it is a simple change of the steps — "remove step 3",
- * "remove steps 5 to 8", "move step 4 before step 2" — or one in words of one step — "change step 2: click the cart
- * instead" —; anything else is what the test should do next, for the model. Step numbers are the ones the list shows:
+ * "remove steps 5 to 8", "remove the last 2 steps", "move steps 5 to 7 after step 2", "swap steps 3 and 4" — or one in
+ * words — "change step 2: click the cart instead", "after step 3: open the cart" —; anything else is what the test
+ * should do next, for the model. Step numbers are the ones the list shows:
  * opening the site step 1, the login 2. English and French, a "please" around them taken off. A message that starts as
  * a change of the steps and names one, but that JTests cannot read, is {@link Unclear}: never sent to the model, which
  * answers only with an action on the page. The page's step buttons send these records as they are, never a sentence
@@ -67,10 +68,64 @@ public sealed interface ChatCommand {
         public String said() { return "remove " + described(numbers); }
     }
 
-    /** Step {@code number} put just before step {@code target}, or just after it. */
-    record Move(int number, int target, boolean before) implements ChatCommand {
+    /** The last {@code count} steps removed. */
+    record RemoveLast(int count) implements ChatCommand {
         @Override
-        public String said() { return "move step " + number + (before ? " before step " : " after step ") + target; }
+        public String said() { return count == 1 ? "remove the last step" : "remove the last " + count + " steps"; }
+    }
+
+    /** Every step after step {@code number} removed. */
+    record RemoveAfter(int number) implements ChatCommand {
+        @Override
+        public String said() { return "remove the steps after step " + number; }
+    }
+
+    /** Steps put just before step {@code target}, or just after it, in their order: in ascending order, each once. */
+    record Move(List<Integer> numbers, int target, boolean before) implements ChatCommand {
+
+        public Move {
+            if (numbers == null || numbers.isEmpty()) throw new IllegalArgumentException("no step to move");
+            numbers = List.copyOf(new TreeSet<>(numbers));
+        }
+
+        /** One step moved: what the page's arrows ask. */
+        public Move(int number, int target, boolean before) { this(List.of(number), target, before); }
+
+        @Override
+        public String said() { return "move " + described(numbers) + (before ? " before step " : " after step ") + target; }
+    }
+
+    /** Steps put at the start of the test's steps — after its login —, or at their end, in their order. */
+    record MoveToEdge(List<Integer> numbers, boolean start) implements ChatCommand {
+
+        public MoveToEdge {
+            if (numbers == null || numbers.isEmpty()) throw new IllegalArgumentException("no step to move");
+            numbers = List.copyOf(new TreeSet<>(numbers));
+        }
+
+        @Override
+        public String said() { return "move " + described(numbers) + (start ? " to the start" : " to the end"); }
+    }
+
+    /** Two steps, each put where the other was. */
+    record Swap(int first, int second) implements ChatCommand {
+        @Override
+        public String said() { return "swap steps " + first + " and " + second; }
+    }
+
+    /**
+     * Steps for what the user says, inserted just before step {@code number}, or just after it — {@link #START}: before
+     * every step, after the login —; the model finds them there, and the steps after them are played again.
+     */
+    record Insert(int number, boolean before, String request) implements ChatCommand {
+
+        /** Where the test's own steps start: after opening the site and the login. */
+        public static final int START = 0;
+
+        @Override
+        public String said() {
+            return number == START ? "at the start: " + request : (before ? "before step " : "after step ") + number + ": " + request;
+        }
     }
 
     /** The test's login done by hand from now on: the test pauses there for a person to log in. */
@@ -104,15 +159,17 @@ public sealed interface ChatCommand {
     }
 
     /**
-     * A change of the steps JTests cannot read — "delete the last 4 steps", "move steps 5 to 8 after step 2" —: the
+     * A change of the steps JTests cannot read — "delete the first 2 steps" —: the
      * chat says what it reads instead. Sent to the model, it could only fail, or add a step nobody asked for.
      */
     record Unclear(String message) implements ChatCommand {
 
         /** What JTests reads, for the user to say it so. */
         public static final String HELP = "I can't read that change of the steps. I understand: “remove step 5”, “remove steps 5 to 8”, "
-                + "“remove steps 5, 6 and 8”, “move step 4 before step 2”, “change step 3: click the cart instead”, "
-                + "“rename step 3: Open the cart”, “log in by hand”, “undo”, “redo” — one change per message. "
+                + "“remove steps 5, 6 and 8”, “remove the last 2 steps”, “remove the steps after step 5”, “move step 4 before step 2”, "
+                + "“move steps 5 to 7 after step 2”, “move step 6 to the start”, “swap steps 3 and 4”, “after step 3: open the cart”, "
+                + "“at the start: accept the cookies”, “change step 3: click the cart instead”, “rename step 3: Open the cart”, "
+                + "“log in by hand”, “undo”, “redo” — one change per message. "
                 + "To ask for an action on the page, say it without a step number.";
 
         @Override
@@ -142,12 +199,26 @@ public sealed interface ChatCommand {
             + "|[çc]a|cela|la\\s+derni[eè]re\\s+(?:modification|action)))?\\s*[.!]?");
     Pattern REDO = Pattern.compile("(?:redo|refaire|refais|r[ée]tablir|r[ée]tablis)(?:\\s+(?:that|it|this|[çc]a|cela))?\\s*[.!]?");
     /** How a change of the steps starts: what the model is never asked. */
-    Pattern EDIT_VERB = Pattern.compile("^(?:remove|delete|drop|move|put|rename|describe|change|replace|modify|swap|reorder|undo|redo"
+    Pattern EDIT_VERB = Pattern.compile("^(?:remove|delete|drop|move|put|rename|describe|change|replace|modify|swap|reorder|undo|redo|insert|ins[eè]r\\w*"
             + "|supprim\\w*|enl[eè]v\\w*|d[ée]plac\\w*|mets|mettre|renomm\\w*|modifi\\w*|rempla\\w*|[ée]chang\\w*)\\b");
-    /** A step named by its number, or the last ones: "step 5", "4 steps", "the last step", "les dernières étapes". */
-    Pattern STEP_NAMED = Pattern.compile("(?:steps?|[ée]tapes?)\\s*\\d|\\d+\\s*(?:steps|[ée]tapes)|(?:last|derni[eè]re?s?)\\s+(?:\\d+\\s+)?(?:steps?|[ée]tapes?)");
-    Pattern MOVE = Pattern.compile("(?:move|put|d[ée]placer?|d[ée]placez|mettre|mets)\\s+" + STEP
-            + "\\s+(before|after|avant|apr[eè]s)\\s+" + STEP + "\\s*[.!]?");
+    /** A step named by its number, or the first or last ones: "step 5", "4 steps", "the first 2 steps", "les 2 premières étapes". */
+    Pattern STEP_NAMED = Pattern.compile("(?:steps?|[ée]tapes?)\\s*\\d|\\d+\\s*(?:\\p{L}+\\s+)?(?:steps|[ée]tapes)|(?:first|premi[eè]re?s?)\\s+(?:\\d+\\s+)?(?:steps?|[ée]tapes?)|(?:last|derni[eè]re?s?)\\s+(?:\\d+\\s+)?(?:steps?|[ée]tapes?)");
+    String MOVE_VERB = "(?:move|put|d[ée]placer?|d[ée]placez|mettre|mets)\\s+";
+    Pattern MOVE = Pattern.compile(MOVE_VERB + STEPS + "\\s+(before|after|avant|apr[eè]s)\\s+" + STEP + "\\s*[.!]?");
+    Pattern MOVE_TO_EDGE = Pattern.compile(MOVE_VERB + STEPS + "\\s+(?:to\\s+the\\s+(start|beginning|top|end|bottom)"
+            + "|(au\\s+d[ée]but|en\\s+premier|[àa]\\s+la\\s+fin|en\\s+dernier))\\s*[.!]?");
+    Pattern SWAP = Pattern.compile("(?:swap|exchange|switch|invert|[ée]changer?|[ée]changez|inverser?|inversez|intervertir|intervertis)\\s+"
+            + "(?:the\\s+|les\\s+)?(?:steps?|l'[ée]tape|[ée]tapes?)\\s*(\\d+)\\s*(?:and|with|&|et|avec)\\s*"
+            + "(?:(?:the\\s+)?(?:step|l'[ée]tape|[ée]tape)\\s*)?(\\d+)\\s*[.!]?");
+    String REMOVE_VERB = "(?:remove|delete|drop|supprimer?|supprimez|enlever|enl[eè]ve)\\s+";
+    Pattern REMOVE_LAST = Pattern.compile(REMOVE_VERB + "(?:the\\s+)?(?:(last\\s+step)|last\\s+(\\d+)\\s+steps|(\\d+)\\s+last\\s+steps"
+            + "|(la\\s+derni[eè]re\\s+[ée]tape)|les\\s+(\\d+)\\s+derni[eè]res\\s+[ée]tapes)\\s*[.!]?");
+    Pattern REMOVE_AFTER = Pattern.compile(REMOVE_VERB + "(?:everything|all(?:\\s+the)?(?:\\s+steps)?|the\\s+steps|tout|toutes\\s+les\\s+[ée]tapes"
+            + "|les\\s+[ée]tapes)\\s+(?:after|apr[eè]s)\\s+" + STEP + "\\s*[.!]?");
+    String INSERT_VERB = "(?:(?:insert|add|put|ins[eè]rer?|ins[eè]rez|ajouter?|ajoutez|mets)\\s+)?";
+    Pattern INSERT = Pattern.compile(INSERT_VERB + "(before|after|avant|apr[eè]s)\\s+" + STEP + "\\s*[:,;—–-]?\\s*(.+)", Pattern.DOTALL);
+    Pattern INSERT_AT_START = Pattern.compile("(?:" + INSERT_VERB + "(?:at\\s+the\\s+(?:start|beginning)|au\\s+d[ée]but)"
+            + "|start\\s+with|begin\\s+with|commencer?\\s+par|commencez\\s+par)\\s*[:,;—–-]?\\s*(.+)", Pattern.DOTALL);
     Pattern LOGIN_BY_HAND = Pattern.compile("(?:log\\s*in|login|sign\\s*in|connexion|se\\s+connecter)\\s+(?:by\\s+hand|manually|[àa]\\s+la\\s+main|manuellement|manuelle)\\s*(?:instead)?\\s*[.!]?");
     Pattern RENAME = Pattern.compile("(?:rename|describe|renommer?|renommez|d[ée]crire|d[ée]cris)\\s+" + STEP + "\\s*(?:as\\s+|comme\\s+)?[:,;-]?\\s*(.+)",
             Pattern.DOTALL);
@@ -190,15 +261,39 @@ public sealed interface ChatCommand {
         if (LOGIN_BY_HAND.matcher(lower).matches()) return new LoginByHand();
         if (UNDO.matcher(lower).matches()) return new Undo();
         if (REDO.matcher(lower).matches()) return new Redo();
+        Matcher last = REMOVE_LAST.matcher(lower);
+        if (last.matches()) {
+            String count = last.group(2) != null ? last.group(2) : last.group(3) != null ? last.group(3) : last.group(5);
+            return new RemoveLast(count == null ? 1 : Integer.parseInt(count));
+        }
+        Matcher after = REMOVE_AFTER.matcher(lower);
+        if (after.matches()) return new RemoveAfter(Integer.parseInt(after.group(1)));
         Matcher remove = REMOVE.matcher(lower);
         if (remove.matches()) {
             List<Integer> numbers = numbers(remove.group(1));
             return numbers.isEmpty() ? new Unclear(said) : new Remove(numbers);
         }
+        Matcher edge = MOVE_TO_EDGE.matcher(lower);
+        if (edge.matches()) {
+            List<Integer> numbers = numbers(edge.group(1));
+            String where = edge.group(2) != null ? edge.group(2) : edge.group(3);
+            boolean start = where.matches("start|beginning|top|au\\s+d[ée]but|en\\s+premier");
+            return numbers.isEmpty() ? new Unclear(said) : new MoveToEdge(numbers, start);
+        }
         Matcher move = MOVE.matcher(lower);
         if (move.matches()) {
+            List<Integer> numbers = numbers(move.group(1));
             boolean before = move.group(2).equals("before") || move.group(2).equals("avant");
-            return new Move(Integer.parseInt(move.group(1)), Integer.parseInt(move.group(3)), before);
+            return numbers.isEmpty() ? new Unclear(said) : new Move(numbers, Integer.parseInt(move.group(3)), before);
+        }
+        Matcher swap = SWAP.matcher(lower);
+        if (swap.matches()) return new Swap(Integer.parseInt(swap.group(1)), Integer.parseInt(swap.group(2)));
+        Matcher atStart = INSERT_AT_START.matcher(lower);
+        if (atStart.matches()) return new Insert(Insert.START, true, asked.substring(atStart.start(1)).strip());
+        Matcher insert = INSERT.matcher(lower);
+        if (insert.matches()) {
+            boolean before = insert.group(1).equals("before") || insert.group(1).equals("avant");
+            return new Insert(Integer.parseInt(insert.group(2)), before, asked.substring(insert.start(3)).strip());
         }
         Matcher rename = RENAME.matcher(lower);
         if (rename.matches()) return new Rename(Integer.parseInt(rename.group(1)), asked.substring(rename.start(2)).strip());

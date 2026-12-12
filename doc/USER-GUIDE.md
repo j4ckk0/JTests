@@ -10,11 +10,20 @@ It works in three modes, from one page, **Build**:
   the cart”*. Each line, or numbered item, of a message adds **one step**: an action the model finds on the page, and
   its **expected result**, which JTests checks there. JTests works out of sight and says what it does: it opens the
   site (step 1) and logs in (step 2), and before adding a step it plays the test's steps again from the start. Change
-  the steps in the chat (*remove step 3*, *remove steps 5 to 8*, *remove steps 5, 6 and 8*, *move step 4 before step
-  3*, *change step 3: click the cart*, *rename step 3: …*, *log in by hand*; in French too, a *please* welcome) or with
-  a step's buttons. *Undo* takes back the last order that changed the test — however many steps it added —, again and
+  the steps in the chat, in English or French, a *please* welcome, or with a step's buttons:
+
+  | To | Say |
+  |---|---|
+  | remove steps | *remove step 3*, *remove steps 5 to 8*, *remove steps 5, 6 and 8*, *remove the last 2 steps*, *remove everything after step 5* |
+  | move steps | *move step 4 before step 2*, *move steps 5 to 7 after step 2*, *move step 6 to the start* (or *to the end*), *swap steps 3 and 4* |
+  | insert steps | *after step 3: open the cart*, *before step 5: check the cart shows 1*, *at the start: accept the cookies* — the model finds them there, and the steps after them are played again |
+  | change a step | *change step 3: click the cart instead*, *rename step 3: Open the cart* |
+  | the login | *log in by hand* |
+  | take back | *undo*, *redo* |
+
+  *Undo* takes back the last order that changed the test — however many steps it added —, again and
   again, and *redo* does it again; once the test changes on its own page, or another test is opened, there is nothing
-  left to undo. A change of the steps JTests cannot read — *delete the last 4 steps* — is answered with the forms
+  left to undo. A change of the steps JTests cannot read — *delete the first 2 steps* — is answered with the forms
   it reads, never sent to the model. *Stop* stops at once. Each step is saved as it is added.
 - **Demo**: plays the test in a browser window from its start, at once, 4 s before each step: the login typed, a
   pointer going to each element, each step highlighted with its explanation, then done and its expected result

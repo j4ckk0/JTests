@@ -124,19 +124,10 @@ public final class Conversation {
             case ChatCommand.Redo redo -> redo(message);
             case ChatCommand.Build build -> build(build.request(), siteLogin(), before);
             case ChatCommand.Change change -> changeStep(message, indexOf(state, change.number()), change.instruction(), siteLogin(), before);
-            case ChatCommand.Remove remove -> {
-                // every step checked before any goes: the login, or a step there is not, refuses the whole removal
-                List<Integer> indexes = remove.numbers().stream().map(number -> indexOf(state, number)).toList();
-                List<PlanEdit> all = edits(state);
-                List<PlanEdit> edits = new ArrayList<>(all);
-                indexes.forEach(index -> edits.remove(all.get(index)));
-                String captions = indexes.stream().map(index -> state.steps().get(index).action().caption().replaceAll("[.\\s]+$", ""))
-                        .collect(Collectors.joining("; "));
-                boolean stepsAfter = indexes.getLast() < all.size() - 1;
-                String described = ChatCommand.described(remove.numbers());
-                yield editInChat(message, edits, Character.toUpperCase(described.charAt(0)) + described.substring(1) + " removed: " + captions
-                        + (!stepsAfter ? "." : indexes.size() == 1 ? ". The steps after it are numbered one less." : ". The steps after them are numbered again."));
-            }
+            case ChatCommand.Insert insert -> insert(state, message, insert, before);
+            case ChatCommand.Remove remove -> removeSteps(state, message, remove.numbers());
+            case ChatCommand.RemoveLast last -> removeSteps(state, message, lastSteps(state, last.count()));
+            case ChatCommand.RemoveAfter after -> removeSteps(state, message, stepsAfter(state, after.number()));
             case ChatCommand.Unclear unclear -> {
                 // never the model's: it answers with an action on the page, not a change of the steps
                 session.addToChat(Kind.USER, message);
@@ -151,21 +142,105 @@ public final class Conversation {
                 yield editInChat(message, edits, "Step " + rename.number() + " now reads: " + rename.caption());
             }
             case ChatCommand.Move move -> {
-                int from = indexOf(state, move.number());
-                int to = indexOf(state, move.target());
                 List<PlanEdit> all = edits(state);
+                List<PlanEdit> moved = move.numbers().stream().map(number -> all.get(indexOf(state, number))).toList();
+                PlanEdit target = all.get(indexOf(state, move.target()));
+                if (moved.contains(target)) {
+                    if (moved.size() > 1) throw new JTestsException("Step " + move.target() + " is one of the steps moved: move them before or after another step.");
+                    yield editInChat(message, all, "Step " + move.target() + " stays where it is.");
+                }
                 List<PlanEdit> edits = new ArrayList<>(all);
-                PlanEdit moved = edits.remove(from);
-                edits.add(edits.indexOf(all.get(to)) + (move.before() ? 0 : 1), moved);
-                yield editInChat(message, edits, "Step " + move.number() + " moved " + (move.before() ? "before" : "after") + " step "
-                        + move.target() + ": the steps are numbered again.");
+                edits.removeAll(moved);
+                edits.addAll(edits.indexOf(target) + (move.before() ? 0 : 1), moved);
+                yield editInChat(message, edits, capitalized(ChatCommand.described(move.numbers())) + " moved " + (move.before() ? "before" : "after")
+                        + " step " + move.target() + ": the steps are numbered again.");
+            }
+            case ChatCommand.MoveToEdge move -> {
+                List<PlanEdit> all = edits(state);
+                List<PlanEdit> moved = move.numbers().stream().map(number -> all.get(indexOf(state, number))).toList();
+                List<PlanEdit> edits = new ArrayList<>(all);
+                edits.removeAll(moved);
+                edits.addAll(move.start() ? 0 : edits.size(), moved);
+                yield editInChat(message, edits, capitalized(ChatCommand.described(move.numbers())) + " moved to the " + (move.start() ? "start" : "end")
+                        + ": the steps are numbered again.");
+            }
+            case ChatCommand.Swap swap -> {
+                int first = indexOf(state, swap.first()), second = indexOf(state, swap.second());
+                if (first == second) throw new JTestsException("Step " + swap.first() + " is swapped with itself: name two steps.");
+                List<PlanEdit> edits = new ArrayList<>(edits(state));
+                java.util.Collections.swap(edits, first, second);
+                yield editInChat(message, edits, "Steps " + swap.first() + " and " + swap.second() + " swapped: each is where the other was.");
             }
         };
-        if (!(command instanceof ChatCommand.Undo || command instanceof ChatCommand.Redo || command instanceof ChatCommand.Build
-                || command instanceof ChatCommand.Change)) {
+        // the builder's orders are kept once it has finished; the others now
+        if (!(command instanceof ChatCommand.Undo || command instanceof ChatCommand.Redo || byTheBuilder(command))) {
             history.record(before, session.planNow(), message);
         }
         return done;
+    }
+
+    /** Whether the builder does that order, on its thread: what the model finds — steps added, changed or inserted. */
+    private static boolean byTheBuilder(ChatCommand command) {
+        return command instanceof ChatCommand.Build || command instanceof ChatCommand.Change || command instanceof ChatCommand.Insert;
+    }
+
+    /** Those steps removed, in one edit: every one checked first — the login, or a step there is not, refuses them all. */
+    private BuildState removeSteps(BuildState state, String message, List<Integer> numbers) {
+        List<Integer> indexes = numbers.stream().map(number -> indexOf(state, number)).toList();
+        List<PlanEdit> all = edits(state);
+        List<PlanEdit> edits = new ArrayList<>(all);
+        indexes.forEach(index -> edits.remove(all.get(index)));
+        String captions = indexes.stream().map(index -> state.steps().get(index).action().caption().replaceAll("[.\\s]+$", ""))
+                .collect(Collectors.joining("; "));
+        boolean stepsAfter = indexes.getLast() < all.size() - 1;
+        return editInChat(message, edits, capitalized(ChatCommand.described(numbers)) + " removed: " + captions
+                + (!stepsAfter ? "." : indexes.size() == 1 ? ". The steps after it are numbered one less." : ". The steps after them are numbered again."));
+    }
+
+    /** The numbers of the test's last {@code count} steps: refused when it has fewer. */
+    private static List<Integer> lastSteps(BuildState state, int count) {
+        int size = state.steps().size();
+        if (size == 0) throw new JTestsException("The test has no step yet.");
+        if (count < 1 || count > size) {
+            throw new JTestsException("The test has " + size + " step" + (size == 1 ? "" : "s") + " of its own, not " + count
+                    + ": they are " + range(state) + ".");
+        }
+        int last = state.firstStepNumber() + size - 1;
+        return IntStream.rangeClosed(last - count + 1, last).boxed().toList();
+    }
+
+    /** The numbers of the steps after step {@code number}: after opening the site or the login, every step. */
+    private static List<Integer> stepsAfter(BuildState state, int number) {
+        int first = state.firstStepNumber(), last = first + state.steps().size() - 1;
+        if (state.steps().isEmpty()) throw new JTestsException("The test has no step yet.");
+        if (number >= first) indexOf(state, number);
+        if (number >= last) throw new JTestsException("There is no step after step " + number + ": it is the last.");
+        return IntStream.rangeClosed(Math.max(number + 1, first), last).boxed().toList();
+    }
+
+    /**
+     * Steps for what the user says, inserted where they said: the builder takes the browser there, the model finds
+     * them, and the steps after them are played again. At the end, or in a test with no step yet, it is what the test
+     * should do next.
+     */
+    private BuildState insert(BuildState state, String message, ChatCommand.Insert insert, TestPlan before) {
+        if (state.steps().isEmpty()) return runBuilder(message, builder -> builder.build(insert.request(), siteLogin()), before);
+        int index;
+        if (insert.number() == ChatCommand.Insert.START || (!insert.before() && insert.number() < state.firstStepNumber())) index = 0;
+        else index = indexOf(state, insert.number()) + (insert.before() ? 0 : 1);
+        if (index == state.steps().size()) return runBuilder(message, builder -> builder.build(insert.request(), siteLogin()), before);
+        return runBuilder(message, builder -> builder.insertSteps(index, insert.request(), siteLogin()), before);
+    }
+
+    /** "Steps 5 to 8", from "steps 5 to 8". */
+    private static String capitalized(String text) {
+        return Character.toUpperCase(text.charAt(0)) + text.substring(1);
+    }
+
+    /** "2 to 5", the test's own steps. */
+    private static String range(BuildState state) {
+        int first = state.firstStepNumber();
+        return state.steps().size() == 1 ? "step " + first : "steps " + first + " to " + (first + state.steps().size() - 1);
     }
 
     /** The last order that changed the test undone: the test saved, and shown, as it was before it. */

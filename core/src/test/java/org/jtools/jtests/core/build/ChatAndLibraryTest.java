@@ -144,7 +144,7 @@ class ChatAndLibraryTest {
         assertEquals(1, done.steps().size(), "one step for the one thing asked: the model's further actions are not added");
         assertEquals(1, workbench.library().plan(site.id(), "OpenOrders").steps().size(), "the step saved as it was added");
 
-        assertTrue(jtests.chat("move step 2 after step 2").chat().getLast().text().startsWith("Step 2 moved"));
+        assertEquals("Step 2 stays where it is.", jtests.chat("move step 2 after step 2").chat().getLast().text());
         BuildState removed = jtests.chat("remove step 2");
         assertEquals(List.of(), removed.steps(), "the last step may go too: the test still opens the site");
         assertTrue(removed.chat().getLast().text().startsWith("Step 2 removed"), removed.chat().getLast().text());
@@ -174,7 +174,8 @@ class ChatAndLibraryTest {
         JTests busy = withTwoSteps(folder.resolve("busy"));
         assertTrue(busy.chat("Open them once more").working());
         BuildState enqueued = busy.chat(new ChatCommand.Rename(2, "Open the orders first"));
-        assertEquals("QUEUED Enqueued: rename step 2: Open the orders first", lines(enqueued).getLast());
+        // the builder may have said its next line already, as the state is read back: the line is there, not always last
+        assertTrue(lines(enqueued).contains("QUEUED Enqueued: rename step 2: Open the orders first"), String.valueOf(lines(enqueued)));
         BuildState done = awaitEnd(busy);
         for (int i = 0; i < 100 && done.chat().stream().noneMatch(line -> line.text().startsWith("Step 2 now reads: Open the orders first")); i++) {
             Thread.sleep(20);
@@ -193,9 +194,9 @@ class ChatAndLibraryTest {
         jtests.chat("rename step 4: Open them a third time");
 
         int before = jtests.state().chat().size();
-        BuildState unclear = jtests.chat("delete the last 2 steps");
+        BuildState unclear = jtests.chat("delete the first 2 steps");
         assertFalse(unclear.working(), "the model is not asked");
-        assertEquals(List.of("USER delete the last 2 steps", "PROBLEM " + ChatCommand.Unclear.HELP), lines(unclear).subList(before, unclear.chat().size()));
+        assertEquals(List.of("USER delete the first 2 steps", "PROBLEM " + ChatCommand.Unclear.HELP), lines(unclear).subList(before, unclear.chat().size()));
         assertEquals(3, unclear.steps().size());
 
         JTestsException missing = assertThrows(JTestsException.class, () -> jtests.chat("remove steps 3 to 9"));
@@ -205,6 +206,66 @@ class ChatAndLibraryTest {
         BuildState removed = jtests.chat("remove steps 3 to 4, please");
         assertEquals(List.of("Open the orders"), captions(removed));
         assertEquals("Steps 3 and 4 removed: Open them again; Open them a third time.", removed.chat().getLast().text());
+    }
+
+    @Test
+    void removesTheLastStepsMovesSeveralAndSwapsTwo(@TempDir Path folder) throws Exception {
+        JTests jtests = withSteps(folder, "A", "B", "C", "D", "E");   // steps 2 to 6
+
+        assertEquals("Steps 4 to 6 moved before step 2: the steps are numbered again.", lines(jtests.chat("move steps 4 to 6 before step 2")).getLast()
+                .substring("DONE ".length()));
+        assertEquals(List.of("C", "D", "E", "A", "B"), captions(jtests.state()));
+        jtests.chat("move steps 2 and 3 to the end");
+        assertEquals(List.of("E", "A", "B", "C", "D"), captions(jtests.state()));
+        jtests.chat("déplace l'étape 2 en dernier");
+        assertEquals(List.of("A", "B", "C", "D", "E"), captions(jtests.state()));
+        assertEquals("DONE Steps 3 and 5 swapped: each is where the other was.", lines(jtests.chat("swap steps 3 and 5")).getLast());
+        assertEquals(List.of("A", "D", "C", "B", "E"), captions(jtests.state()));
+        JTestsException among = assertThrows(JTestsException.class, () -> jtests.chat("move steps 2 to 4 after step 3"));
+        assertTrue(among.getMessage().startsWith("Step 3 is one of the steps moved"), among.getMessage());
+
+        assertEquals("DONE Steps 5 and 6 removed: B; E.", lines(jtests.chat("remove the last 2 steps")).getLast());
+        assertEquals(List.of("A", "D", "C"), captions(jtests.state()));
+        JTestsException tooMany = assertThrows(JTestsException.class, () -> jtests.chat("remove the last 4 steps"));
+        assertEquals("The test has 3 steps of its own, not 4: they are steps 2 to 4.", tooMany.getMessage());
+        assertEquals("DONE Steps 3 and 4 removed: D; C.", lines(jtests.chat("remove everything after step 2, please")).getLast());
+        assertEquals(List.of("A"), captions(jtests.state()));
+        assertThrows(JTestsException.class, () -> jtests.chat("remove the steps after step 2"), "nothing after the last step");
+        jtests.chat("undo");
+        assertEquals(List.of("A", "D", "C"), captions(jtests.state()), "each order undone as one");
+    }
+
+    @Test
+    void insertsTheStepsAskedWhereTheUserSaysAndChecksTheStepsAfterThem(@TempDir Path folder) throws Exception {
+        JTests jtests = withSteps(folder, "A", "B");   // steps 2 and 3
+        jtests.chat("after step 2: open them in between");
+        BuildState inserted = awaitEnd(jtests);
+        assertEquals(List.of("A", "Open the orders", "B"), captions(inserted), "inserted between A and B, B put back after it");
+        List<String> said = lines(inserted);
+        assertTrue(said.contains("INFO Going to step 2 out of sight, to insert before step 3…"), String.valueOf(said));
+        assertTrue(said.contains("DONE The steps after it still work."), String.valueOf(said));
+        assertEquals(captions(inserted), saved(jtests));
+
+        jtests.chat("at the start: open them first");
+        assertEquals(List.of("Open the orders", "A", "Open the orders", "B"), captions(awaitEnd(jtests)));
+        jtests.chat("undo");
+        assertEquals(List.of("A", "Open the orders", "B"), captions(jtests.state()), "an insert undone as one order");
+
+        jtests.chat("after step 4: open them at the end");
+        assertEquals(4, awaitEnd(jtests).steps().size(), "after the last step: added as any step");
+    }
+
+    /** A test with steps of these captions, from step 2: no login. */
+    private static JTests withSteps(Path folder, String... captions) throws Exception {
+        JTests jtests = withTwoSteps(folder);
+        for (int i = 2; i < captions.length; i++) {
+            jtests.chat("Open them once more");
+            awaitEnd(jtests);
+        }
+        for (int i = 0; i < captions.length; i++) jtests.chat("rename step " + (i + 2) + ": " + captions[i]);
+        for (int i = captions.length; i < 2; i++) jtests.chat("remove step " + (captions.length + 2));
+        assertEquals(List.of(captions), captions(jtests.state()));
+        return jtests;
     }
 
     @Test

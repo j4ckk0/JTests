@@ -141,6 +141,51 @@ final class TestBuilder {
         }
     }
 
+    /**
+     * Steps for what the user asked, inserted before the step at {@code index}: the browser taken to the step before it,
+     * the model asked for one step for each thing asked, then the steps after them put back, and played again to see
+     * they still work. Nothing inserted, they are put back as they were. A missing login, as the browser is taken
+     * there, is said, then thrown on, as in {@link #build}.
+     */
+    void insertSteps(int index, String request, Credentials siteLogin) {
+        int number = session.state().firstStepNumber() + index;
+        List<PlanStep> after;
+        try {
+            say(Kind.INFO, "Going to step " + (number - 1) + " out of sight, to insert before step " + number + "…");
+            after = stoppable(() -> session.cutForChange(index, request, siteLogin));
+        } catch (JTestsException refused) {
+            problemOrStopped(refused);
+            if (refused instanceof LoginMissingException missing) throw missing;
+            return;
+        }
+        int added = 0;
+        List<String> asked = ChatCommand.stepsAsked(request);
+        try {
+            for (String step : asked) {
+                if (job.stopAsked()) break;
+                session.askFor(step);
+                say(Kind.INFO, asked.size() == 1 ? "Finding the step…" : "Finding the step for “" + step + "”…");
+                if (addStep()) added++;
+                else if (!job.stopAsked()) say(Kind.INFO, "Nothing inserted for “" + step + "”" + (fulfilled == null || fulfilled.isBlank() ? "." : ": " + fulfilled));
+            }
+        } catch (JTestsException refused) {
+            problemOrStopped(refused);
+        }
+        session.putBack(after);
+        if (added == 0) {
+            say(job.stopAsked() ? Kind.INFO : Kind.PROBLEM, "Nothing inserted: the steps are as they were.");
+            return;
+        }
+        keep.accept(session.testToSave());
+        try {
+            say(Kind.INFO, "Playing the steps after " + (added == 1 ? "it" : "them") + ", to check they still work…");
+            stoppable(() -> session.playToTheEnd(siteLogin));
+            say(Kind.DONE, "The steps after " + (added == 1 ? "it" : "them") + " still work.");
+        } catch (JTestsException broken) {
+            problemOrStopped(broken);
+        }
+    }
+
     /** The number of the test's last step: its last action's, else its login's, else opening the site's. */
     private static int lastNumber(BuildState state) {
         if (!state.steps().isEmpty()) return state.firstStepNumber() + state.steps().size() - 1;
