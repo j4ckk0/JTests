@@ -331,7 +331,7 @@ public sealed interface ChatCommand {
     Pattern EDIT_PHRASE = Pattern.compile("(?U)^(?:the\\s+(?!(?:next|following|new)\\s)(?:[\\p{L}\\d'-]+\\s+){0,4}?steps?\\s+(?:should|must|has\\s+to|needs?\\s+to)(?!\\p{L})(?!\\s+(?:be|appear)(?!\\p{L}))"
             + "|the\\s+(?:[\\p{L}\\d'-]+\\s+){0,6}?steps?\\s+(?:should|must|need\\s+to|needs\\s+to)\\s+be\\s+"
             + "(?:swapped|moved|removed|deleted|renamed|duplicated|repeated|changed|dropped)(?!\\p{L})"
-            + "|(?:swap|exchange|[ée]chang\\w*|invers\\w*)\\s[^\\n]*?(?<!\\p{L})(?:steps?|[ée]tapes?)(?!\\p{L})"
+            + "|(?:swap|exchange|[ée]chang\\w*|invers\\w*)\\s(?:(?!(?<!\\p{L})(?:then|and\\s+go|puis)(?!\\p{L}))[^\\n])*?(?<!\\p{L})(?:steps?|[ée]tapes?)(?!\\p{L})"
             + "|l'[ée]tape\\s+(?!suivante)(?:[\\p{L}\\d'-]+\\s+){0,4}?doit(?!\\p{L})"
             + "|(?:no\\s+need\\s+to\\s+check|stop\\s+checking|ne\\s+v[ée]rifie\\s+plus|ne\\s+plus\\s+v[ée]rifier|arr[eê]te\\s+de\\s+v[ée]rifier)(?!\\p{L})"
             + "|(?:add|ajoute|ajouter)\\s+(?:(?:a|an|another|one|two|\\d+|une|un|deux)\\s+)?(?:new\\s+|nouvelles?\\s+)?(?:steps?|[ée]tapes?)\\s+"

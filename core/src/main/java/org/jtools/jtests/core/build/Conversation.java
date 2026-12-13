@@ -139,7 +139,7 @@ public final class Conversation {
         if (state.testName().isEmpty()) throw new JTestsException("Choose a test, or create one, first.");
         refuseItself.accept(state.url());
         if (working) return enqueue(command, message.strip());
-        taking = new Enqueued(command, message, null);
+        taking = new Enqueued(command, message, null, chosen);
         // a change said back waits for its answer: any other message drops it — a question about the steps does not
         Proposal waiting = proposed;
         boolean question = command instanceof ChatCommand.ShowSteps || command instanceof ChatCommand.Explain;
@@ -389,24 +389,36 @@ public final class Conversation {
      */
     record Choice(String sentence, TestPlan plan) {
 
-        /** Words that place or replace: "instead of", "at the end", "after opening …". */
-        private static final java.util.regex.Pattern PLACES = java.util.regex.Pattern.compile("(?U)(?<!\\p{L})(?:instead\\s+of|rather\\s+than"
-                + "|au\\s+lieu\\s+de|[àa]\\s+la\\s+place\\s+de|(?:to|at)\\s+the\\s+(?:end|start|beginning|top|bottom)|[àa]\\s+la\\s+fin|au\\s+d[ée]but"
-                + "|en\\s+premier|en\\s+dernier)(?!\\p{L})|^(?:after|before)\\s+\\p{L}+ing(?!\\p{L})|^(?:apr[eè]s|avant)\\s+(?:avoir|d'avoir)(?!\\p{L})");
+        /** A verb that moves something — not "move to the top of the page" —, then where to: the start, the end. */
+        private static final java.util.regex.Pattern TO_AN_EDGE = java.util.regex.Pattern.compile("(?U)^(?:move|put|mets|mettre|d[ée]plac\\w*)\\s+"
+                + "(?!(?:to|on|onto|into|in|at|through|down|up|back|vers|dans|sur|en)(?!\\p{L}))[^\\n]*?(?<!\\p{L})(?:(?:to|at)\\s+the\\s+(?:end|start|beginning|top|bottom)"
+                + "|[àa]\\s+la\\s+fin|au\\s+d[ée]but|en\\s+premier|en\\s+dernier)(?!\\p{L})");
+        /** What a sentence would replace: the words after "instead of", to the end of the clause. */
+        private static final java.util.regex.Pattern INSTEAD = java.util.regex.Pattern.compile("(?U)(?<!\\p{L})(?:instead\\s+of|rather\\s+than|au\\s+lieu\\s+de"
+                + "|[àa]\\s+la\\s+place\\s+de)\\s+([^,.;:\\n]+)");
+        /** What a sentence would be done after: "after opening my loans, …", to the comma — never the login, step 2. */
+        private static final java.util.regex.Pattern AFTER_DOING = java.util.regex.Pattern.compile("(?U)^(?:after|before|apr[eè]s|avant)\\s+"
+                + "(?!(?:logging|signing)\\s+(?:in|on)(?!\\p{L})|s'[eê]tre\\s+connect|(?:d')?avoir\\s+connect)(\\p{L}+ing(?!\\p{L})[^,.;:\\n]*"
+                + "|(?:avoir|d'avoir)\\s+[^,.;:\\n]+)");
         private static final java.util.regex.Pattern CHANGE = java.util.regex.Pattern.compile("(?U)(?:change|a\\s+change|change\\s+(?:it|them|the\\s+steps)"
                 + "|edit|modify|changer|modifier|modifie|une\\s+modification)\\s*[.!]*");
         private static final java.util.regex.Pattern ADD = java.util.regex.Pattern.compile("(?U)(?:add|add\\s+(?:it|them|steps|new\\s+steps)|new\\s+steps?"
                 + "|ajouter|ajoute|ajoute-les|de\\s+nouvelles\\s+[ée]tapes|nouvelles?\\s+[ée]tapes?)\\s*[.!]*");
 
         /**
-         * Whether a sentence read as steps to add may be a change of the steps: words that place or replace, and the
-         * words of a step the test has, or an edit verb first — never on a test with no step of its own yet.
+         * Whether a sentence read as steps to add may be a change of the steps it has: something moved to an edge
+         * of the test, a step's own words after "instead of", or a step done after — "after opening my loans, …" —
+         * whose words are those of a step of the test. Never on a test with no step of its own yet, nor for several
+         * steps asked at once.
          */
         static boolean mayBeAChange(String sentence, List<org.jtools.jtests.core.plan.PlanStep> steps) {
-            if (steps.isEmpty()) return false;
+            if (steps.isEmpty() || ChatCommand.stepsAsked(sentence).size() > 1) return false;
             String lower = sentence.strip().toLowerCase(java.util.Locale.ROOT).replace('’', '\'');
-            if (!PLACES.matcher(lower).find()) return false;
-            return ChatCommand.EDIT_VERB.matcher(lower).find() || StepWords.namesAStep(sentence, steps);
+            if (TO_AN_EDGE.matcher(lower).find()) return true;
+            java.util.regex.Matcher instead = INSTEAD.matcher(lower);
+            if (instead.find() && StepWords.namesAStep(instead.group(1), steps, 1)) return true;
+            java.util.regex.Matcher after = AFTER_DOING.matcher(lower);
+            return after.find() && StepWords.namesAStep(after.group(1), steps, 2);
         }
 
         /** True for a change, false for steps to add, null for any other answer. */
@@ -612,7 +624,7 @@ public final class Conversation {
         if (waiting == null) return;
         session.addToChat(Kind.INFO, "The login is given: JTests goes on with your message.");
         try {
-            take(waiting.command(), waiting.message());
+            take(waiting.command(), waiting.message(), waiting.chosen());
         } catch (JTestsException refused) {
             session.addToChat(Kind.of(refused), refused.getMessage());
         }
@@ -686,7 +698,12 @@ public final class Conversation {
     }
 
     /** A message enqueued: what it asks, and the words the chat shows for it. */
-    private record Enqueued(ChatCommand command, String message, Proposal answering) {}
+    private record Enqueued(ChatCommand command, String message, Proposal answering, boolean chosen) {
+
+        Enqueued(ChatCommand command, String message, Proposal answering) {
+            this(command, message, answering, false);
+        }
+    }
 
     /**
      * A message sent while the builder works: said in the conversation as enqueued, and taken once it has finished.
@@ -708,7 +725,8 @@ public final class Conversation {
                     session.addToChat(Kind.INFO, "That “" + next.message() + "” came before the change I read: nothing done. Read it, then answer.");
                     continue;
                 }
-                take(next.command(), next.message());
+                // typed while the builder worked, ahead of what it would answer: taken as it was sent, never asked about
+                take(next.command(), next.message(), true);
             } catch (JTestsException refused) {
                 session.addToChat(Kind.of(refused), refused.getMessage());
             }

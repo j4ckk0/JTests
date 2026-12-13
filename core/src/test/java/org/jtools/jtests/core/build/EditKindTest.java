@@ -59,5 +59,8 @@ class EditKindTest {
         assertEquals("", EditKind.doubt("add a check after every step", new ChatCommand.Several(List.of(new ChatCommand.Expect(2, "x"), new ChatCommand.Expect(3, "x")))));
         assertEquals("", EditKind.doubt("the borrow step should press Reserve instead", new ChatCommand.Change(5, "press Reserve")), "no verb first");
         assertEquals("", EditKind.doubt("change the checkout step: check the total", new ChatCommand.Change(6, "check the total")), "change: any kind of change");
+        assertEquals("", EditKind.doubt("delete the verification step", new ChatCommand.Remove(List.of(5))), "a step that is a check, removed");
+        assertEquals("", EditKind.doubt("remove the check step", new ChatCommand.Remove(List.of(5))));
+        assertEquals("", EditKind.doubt("check the total after the cart step", new ChatCommand.Insert(4, false, "check the total")), "a step that checks");
     }
 }

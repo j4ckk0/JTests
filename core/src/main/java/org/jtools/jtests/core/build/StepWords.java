@@ -101,10 +101,18 @@ final class StepWords {
                 + ": if you meant " + (others.size() == 1 ? "it" : "them") + ", say “no”, then name the steps by their numbers.";
     }
 
-    /** Whether the sentence has the words of a step of the test: what it names may be that step. */
-    static boolean namesAStep(String sentence, List<PlanStep> steps) {
-        List<String> asked = words(sentence);
-        return !asked.isEmpty() && steps.stream().anyMatch(step -> shares(asked, words(text(step))));
+    /**
+     * Whether these words name a step of the test: one step has {@code atLeast} of them — or all of them, when there
+     * are fewer —, "opening my loans" and "Open my loans".
+     */
+    static boolean namesAStep(String text, List<PlanStep> steps, int atLeast) {
+        List<String> asked = words(text).stream().distinct().toList();
+        if (asked.isEmpty()) return false;
+        int needed = Math.min(atLeast, asked.size());
+        return steps.stream().anyMatch(step -> {
+            List<String> stepWords = words(text(step));
+            return asked.stream().filter(one -> shares(List.of(one), stepWords)).count() >= needed;
+        });
     }
 
     /** "3, 4 and 5". */

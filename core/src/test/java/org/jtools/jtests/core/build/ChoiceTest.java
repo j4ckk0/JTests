@@ -59,6 +59,11 @@ class ChoiceTest {
         assertFalse(Conversation.Choice.mayBeAChange("open the profile", library()), "nothing placed or replaced");
         assertFalse(Conversation.Choice.mayBeAChange("borrow Foundation instead of the comic", library()), "no step's words");
         assertFalse(Conversation.Choice.mayBeAChange("look for Foundation instead of Dune", List.of()), "no step yet");
+        assertFalse(Conversation.Choice.mayBeAChange("after logging in, open my loans", library()), "a step after the login, not after a step");
+        assertFalse(Conversation.Choice.mayBeAChange("after opening the menu, click Settings", library()), "one word of a step only");
+        assertFalse(Conversation.Choice.mayBeAChange("scroll to the bottom of the page", library()));
+        assertFalse(Conversation.Choice.mayBeAChange("move to the top of the page", library()), "the page moved, not a step");
+        assertFalse(Conversation.Choice.mayBeAChange("1. open my loans\n2. search for Foundation instead of Dune", library()), "several steps asked");
     }
 
     @Test

@@ -41,7 +41,9 @@ final class EditKind {
     /** The sentence written without accents, in lower case, with straight apostrophes: what the verbs are matched on. */
     private static final List<Verb> VERBS = List.of(
             verb("no\\s+need\\s+to\\s+check|stop\\s+checking|don't\\s+check|do\\s+not\\s+check|ne\\s+verifie\\s+plus|ne\\s+plus\\s+verifier"
-                    + "|arrete\\s+de\\s+verifier|(?:remove|delete|drop|supprime|enleve|retire)\\s+(?:the\\s+|la\\s+|les\\s+)?(?:checks?|verifications?)",
+                    + "|arrete\\s+de\\s+verifier|(?:remove|delete|drop|supprime|enleve|retire)\\s+(?:the\\s+|la\\s+|les\\s+)?(?:checks?|verifications?)"
+                    // not "delete the verification step": a step that is a check, which is removed
+                    + "(?!\\s+(?:steps?|etapes?)(?!\\p{L}))",
                     ChatCommand.DropCheck.class),
             verb("remove|delete|drop|get\\s+rid\\s+of|supprim\\w*|enlev\\w*|retir\\w*", ChatCommand.Remove.class, ChatCommand.DropCheck.class),
             verb("move|put|deplac\\w*|mets|mettre", ChatCommand.Move.class, ChatCommand.MoveToEdge.class),
@@ -51,7 +53,8 @@ final class EditKind {
             verb("insert|inser\\w*|(?:add|ajoute|ajouter)\\s+(?:(?:a|an|another|one|two|\\d+|une|un|deux)\\s+)?(?:new\\s+|nouvelles?\\s+)?(?:steps?|etapes?)",
                     ChatCommand.Insert.class),
             verb("(?:add|ajoute|ajouter)\\s+(?:(?:a|an|une|un)\\s+)?(?:checks?|verifications?)|check|verifie\\w*",
-                    ChatCommand.Expect.class, ChatCommand.Several.class));
+                    // "check the total after the cart step": a check of that step, or a step of its own that checks
+                    ChatCommand.Expect.class, ChatCommand.Several.class, ChatCommand.Insert.class));
 
     @SafeVarargs
     private static Verb verb(String start, Class<? extends ChatCommand>... kinds) {

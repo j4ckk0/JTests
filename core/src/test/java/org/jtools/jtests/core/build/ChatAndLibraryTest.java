@@ -1013,6 +1013,82 @@ class ChatAndLibraryTest {
     }
 
     @Test
+    void asksOnceWhatASentenceIsEvenWhenItThenWaitsForTheLogin(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        BuildSessionTest.FakeBrowser browser = new BuildSessionTest.FakeBrowser();
+        browser.loginForm = true;
+        JTests first = new JTests(visible -> browser, settings -> CLICK_ORDERS, ModelSettingsStore.inMemory(), workbench);
+        first.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+        first.createTest(site.id(), "OpenOrders");
+        first.giveLogin(site.id(), "someone", "secret");
+        first.chat("Open the orders");
+        assertEquals(1, awaitEnd(first).steps().size());
+        first.close();
+
+        // another session, as after a restart: the test's login not given yet
+        BuildSessionTest.FakeBrowser again = new BuildSessionTest.FakeBrowser();
+        again.loginForm = true;
+        JTests jtests = new JTests(visible -> again, settings -> CLICK_ORDERS, ModelSettingsStore.inMemory(),
+                new Workbench(new Workspace(folder), COMPILER, Map::of));
+        jtests.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        jtests.chooseTest(site.id(), "OpenOrders");
+        jtests.chat("click Invoices instead of Orders");
+        assertEquals("INFO Is that a change of the test's steps, or steps to add after them? Say “change” or “add”.", lines(jtests.state()).getLast());
+        jtests.chat("add");
+        assertEquals(ChatEntry.Kind.LOGIN_NEEDED, awaitEnd(jtests).chat().getLast().kind(), String.valueOf(lines(jtests.state())));
+        jtests.giveLogin(site.id(), "someone", "secret");
+        BuildState done = awaitEnd(jtests);
+        assertEquals(2, done.steps().size(), "added once the login is given, without asking again: " + lines(done));
+        assertEquals(1, lines(done).stream().filter(line -> line.contains("Is that a change")).count(), String.valueOf(lines(done)));
+        jtests.close();
+    }
+
+    @Test
+    void neverAsksWhatAnEnqueuedSentenceIsItIsTakenAsSent(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicBoolean slow = new java.util.concurrent.atomic.AtomicBoolean();
+        LanguageModel model = new LanguageModel() {
+            @Override
+            public String answer(ModelRequest request) throws ModelException {
+                if (slow.get()) {
+                    try {
+                        release.await(5, java.util.concurrent.TimeUnit.SECONDS);
+                    } catch (InterruptedException stopped) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
+                return CLICK_ORDERS.answer(request);
+            }
+
+            @Override
+            public String describe() { return "fake"; }
+        };
+        JTests jtests = new JTests(visible -> new BuildSessionTest.FakeBrowser(), settings -> model, ModelSettingsStore.inMemory(), workbench);
+        jtests.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+        jtests.createTest(site.id(), "OpenOrders");
+        jtests.chat("Open the orders");
+        awaitEnd(jtests);
+        slow.set(true);
+        jtests.chat("Open them again");
+        jtests.chat("click Invoices instead of Orders");
+        BuildState queued = jtests.chat("click Bills instead of Orders");
+        assertTrue(lines(queued).contains("QUEUED Enqueued: click Bills instead of Orders"), String.valueOf(lines(queued)));
+        slow.set(false);
+        release.countDown();
+        BuildState done = awaitEnd(jtests);
+        for (int i = 0; i < 100 && done.steps().size() < 4; i++) {
+            Thread.sleep(20);
+            done = awaitEnd(jtests);
+        }
+        assertEquals(4, done.steps().size(), "both enqueued sentences taken as steps to add: " + lines(done));
+        assertTrue(lines(done).stream().noneMatch(line -> line.contains("Is that a change")), String.valueOf(lines(done)));
+        jtests.close();
+    }
+
+    @Test
     void goesOnWithTheMessageThatWaitedForTheLogin(@TempDir Path folder) throws Exception {
         Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
         BuildSessionTest.FakeBrowser browser = new BuildSessionTest.FakeBrowser();
