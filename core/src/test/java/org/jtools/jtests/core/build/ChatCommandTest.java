@@ -155,13 +155,20 @@ class ChatCommandTest {
     void readsAChangeOfTheStepsWithoutNumbersAsOneForTheModelToReadAndYesAndNo() {
         for (String said : List.of("remove the steps about the cart", "delete the step that opens the cart", "supprime les étapes du panier",
                 "drop the duplicate steps", "remove the second step", "supprime l'étape du paiement", "déplace l’étape du paiement au début", "drop the check of the last step", "rename the last step: Done",
-                "move the payment step first", "swap the first step with the last one", "add a check after every step", "check each step")) {
+                "move the payment step first", "swap the first step with the last one", "add a check after every step", "check each step",
+                // worded otherwise: sentences a trial on a test the prompt was never tuned on sent to Build
+                "get rid of the step that saves the date", "exchange the borrow step and the save step", "call the search step: Look for the book",
+                "the borrow step should press Reserve instead", "no need to check the loan anymore", "stop checking the book page",
+                "add a step before logging out: open the profile", "do the borrow step twice", "check what the borrow and the save steps did",
+                "ne vérifie plus la page du livre", "l'étape du paiement doit cliquer sur Payer")) {
             assertEquals(new ChatCommand.Unclear(said), ChatCommand.read(said), said);
         }
         for (String said : List.of("remove the backpack from the cart", "delete the item in the cart", "move to the checkout page",
                 "change the quantity to 2", "check that the cart shows 1", "supprime le sac du panier", "move to the next step",
                 "put Tea in the Product field and go to the next step", "put the backpack in the cart\nthen go to the checkout step",
-                "mets Tea dans le champ puis passe à l'étape suivante", "move on to the payment step", "go to the next step")) {
+                "mets Tea dans le champ puis passe à l'étape suivante", "move on to the payment step", "go to the next step",
+                "the next step should open the cart", "add a step that opens the cart", "don't check the newsletter box",
+                "call the support line", "exchange the backpack for the bag", "l'étape suivante doit ouvrir le panier", "do the checkout")) {
             assertEquals(new ChatCommand.Build(said), ChatCommand.read(said), "an action on the page: " + said);
         }
         for (String said : List.of("yes", "Yes!", "ok", "do it", "oui", "d'accord", "vas-y", "oui, merci")) {

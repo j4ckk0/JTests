@@ -309,7 +309,7 @@ public sealed interface ChatCommand {
             + "|[çc]a|cela|la\\s+derni[eè]re\\s+(?:modification|action)))?\\s*[.!]?");
     Pattern REDO = Pattern.compile("(?:redo|refaire|refais|r[ée]tablir|r[ée]tablis)(?:\\s+(?:that|it|this|[çc]a|cela))?\\s*[.!]?");
     /** How a change of the steps starts: what the model is never asked. */
-    Pattern EDIT_VERB = Pattern.compile("(?U)^(?:remove|delete|drop|move|put|rename|describe|change|replace|modify|swap|reorder|undo|redo|insert|ins[eè]r\\w*"
+    Pattern EDIT_VERB = Pattern.compile("(?U)^(?:remove|delete|drop|get\\s+rid\\s+of|move|put|rename|call|describe|change|replace|modify|swap|exchange|reorder|undo|redo|insert|ins[eè]r\\w*"
             + "|duplicate|repeat|copy|dupliqu\\w*|r[ée]p[eè]t\\w*|copi\\w*|supprim\\w*|enl[eè]v\\w*|d[ée]plac\\w*|mets|mettre|renomm\\w*|modifi\\w*|rempla\\w*|[ée]chang\\w*)\\b");
     Pattern YES = Pattern.compile("(?U)(?:yes|y|yep|yeah|ok|okay|sure|do\\s+it|go|go\\s+ahead|right|correct|oui|ouais|d'accord|vas-y|allez-y"
             + "|fais-le|faites-le|c'est\\s+[çc]a|exactement)\\s*[.!]*");
@@ -321,6 +321,18 @@ public sealed interface ChatCommand {
      */
     Pattern STEP_OBJECT = Pattern.compile("(?U)^\\S+\\s+(?:(?!(?:to|on|onto|into|in|at|through|then|and|dans|vers|puis|et|sur|en|jusqu)\\b)"
             + "(?:[\\p{L}\\d'’-]+)\\s+){0,4}?(?:l')?(?:steps?|[ée]tapes?)(?!\\p{L})");
+    /**
+     * A change of the steps said without an edit verb first, on the first line: "the borrow step should press Reserve
+     * instead", "no need to check the loan anymore", "add a step before logging out: …", "do the borrow step twice",
+     * "check what the borrow and the save steps did" — never "the next step should open the cart", a step to add.
+     */
+    Pattern EDIT_PHRASE = Pattern.compile("(?U)^(?:the\\s+(?!(?:next|following|new)\\s)(?:[\\p{L}\\d'-]+\\s+){0,4}?steps?\\s+(?:should|must|has\\s+to|needs?\\s+to)(?!\\p{L})"
+            + "|l'[ée]tape\\s+(?!suivante)(?:[\\p{L}\\d'-]+\\s+){0,4}?doit(?!\\p{L})"
+            + "|(?:no\\s+need\\s+to\\s+check|stop\\s+checking|ne\\s+v[ée]rifie\\s+plus|ne\\s+plus\\s+v[ée]rifier|arr[eê]te\\s+de\\s+v[ée]rifier)(?!\\p{L})"
+            + "|(?:add|ajoute|ajouter)\\s+(?:(?:a|an|another|one|two|\\d+|une|un|deux)\\s+)?(?:new\\s+|nouvelles?\\s+)?(?:steps?|[ée]tapes?)\\s+"
+            + "(?:before|after|between|avant|apr[eè]s|entre)(?!\\p{L})"
+            + "|do\\s+(?:[\\p{L}\\d'-]+\\s+){0,4}?steps?\\s+(?:twice|again|two\\s+times)(?!\\p{L})"
+            + "|check\\s+(?:what|after)\\s+(?:[\\p{L}\\d'-]+\\s+){0,5}?steps?(?!\\p{L}))");
     /** Every step at once, or a value replaced everywhere: no single edit, never steps to add. */
     Pattern EVERY_STEP = Pattern.compile("(?U)(?<!\\p{L})(?:every|each|all(?:\\s+of)?(?:\\s+the)?|chaque|toutes\\s+les)\\s+(?:steps?|[ée]tapes?)(?!\\p{L})"
             + "|(?:instead\\s+of|au\\s+lieu\\s+de|[àa]\\s+la\\s+place\\s+de)[^\\n]*(?<!\\p{L})(?:everywhere|partout)(?!\\p{L})");
@@ -497,7 +509,7 @@ public sealed interface ChatCommand {
                 || CHECK_WORD.matcher(firstLine).find())) {
             return new Unclear(said);
         }
-        if (EVERY_STEP.matcher(firstLine).find()) return new Unclear(said);
+        if (EVERY_STEP.matcher(firstLine).find() || EDIT_PHRASE.matcher(firstLine).find()) return new Unclear(said);
         return new Build(said);
     }
 

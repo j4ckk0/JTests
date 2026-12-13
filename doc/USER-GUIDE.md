@@ -29,7 +29,8 @@ It works in three modes, from one page, **Build**:
   *Undo* takes back the last order that changed the test — however many steps it added —, again and
   again, and *redo* does it again; once the test changes on its own page, or another test is opened, there is nothing
   left to undo. A change of the steps JTests cannot read by itself — *remove the steps about the cart*, *swap the
-  first step with the last one* — is read by the model as one change, never as steps to add, and said back: *I read:
+  first step with the last one*, *the borrow step should press Reserve instead*, *no need to check the loan anymore*,
+  *add a step before logging out: open the profile* — is read by the model as one change, never as steps to add, and said back: *I read:
   “remove steps 3 and 4” (step 3: Open the cart; step 4: Check the cart). Do it?* It is done on *yes* (*oui*, *ok*),
   as if you had typed it — the chat shows the order it stands for —, and dropped on *no*, *undo*, any other message,
   or when the test changed since. The model may read several checks or changes in it, one per step — *add a check
