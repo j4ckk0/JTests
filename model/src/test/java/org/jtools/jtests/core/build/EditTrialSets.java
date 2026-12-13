@@ -30,7 +30,7 @@ import org.jtools.jtests.core.step.NextStep;
 import org.jtools.jtests.core.step.StepParser;
 
 /**
- * The trial's five tests and their sentences, each with what a person means by it ({@link EditTrialTest}). A set
+ * The trial's six tests and their sentences, each with what a person means by it ({@link EditTrialTest}). A set
  * is never tuned on without saying so: a new one, written before any change made from it, is what measures fairly.
  */
 final class EditTrialSets {
@@ -57,7 +57,7 @@ final class EditTrialSets {
     }
 
     static List<String> names() {
-        return List.of("shop", "library", "booking", "mail", "support");
+        return List.of("shop", "library", "booking", "mail", "support", "bank");
     }
 
     static Trial named(String name) throws Exception {
@@ -67,6 +67,7 @@ final class EditTrialSets {
             case "booking" -> booking();
             case "mail" -> mail();
             case "support" -> support();
+            case "bank" -> bank();
             default -> throw new IllegalArgumentException("No trial set " + name + ": " + names());
         };
     }
@@ -287,5 +288,53 @@ final class EditTrialSets {
                 new Case("échange les étapes du titre et de la description", List.of("Swap[first=6, second=7]", "Swap[first=7, second=6]")),
                 new Case("create a second ticket", List.of("none", "Build")),
                 new Case("close the ticket", List.of("none", "Build"))));
+    }
+
+    /**
+     * A bank transfer, steps 3 to 11: held out — written, with what each sentence means, before any run, and never tuned
+     * on. A change made for what the other sets show is measured here.
+     */
+    private static Trial bank() throws Exception {
+        List<PlanStep> steps = List.of(
+                step(click("link", "Accounts", "Open the accounts"), text("My accounts", "The accounts are shown")),
+                step(click("link", "Current account", "Open the current account"), text("Balance", "The balance is shown")),
+                step(click("button", "New transfer", "Start a transfer"), null),
+                step(fill("Amount", "50", "Type the amount"), null),
+                step("{\"action\":\"select\",\"target\":{\"by\":\"label\",\"text\":\"To account\"},\"value\":\"Savings\",\"caption\":\"Choose the account to pay\"}", null),
+                step(fill("Reference", "Rent", "Type the reference"), null),
+                step(click("checkbox", "Save as template", "Save the transfer as a template"), null),
+                step(click("button", "Confirm", "Confirm the transfer"), text("Transfer sent", "The transfer is sent")),
+                step(click("link", "History", "Open the history"), text("Rent", "The transfer is in the history")));
+        return new Trial(steps, 3, 11, List.of(
+                new Case("remove the template step", List.of("Remove[numbers=[9]]")),
+                new Case("delete the reference step", List.of("Remove[numbers=[8]]")),
+                new Case("move the reference step right after the amount", List.of("Move[numbers=[8], target=6, before=false]",
+                        "Move[numbers=[7], target=8, before=false]", "Swap[first=7, second=8]", "Swap[first=8, second=7]")),
+                new Case("put the amount step after choosing the account", List.of("Move[numbers=[6], target=7, before=false]",
+                        "Swap[first=6, second=7]", "Swap[first=7, second=6]")),
+                new Case("swap the amount and the reference steps", List.of("Swap[first=6, second=8]", "Swap[first=8, second=6]")),
+                new Case("move the history step before the confirm step", List.of("Move[numbers=[11], target=10, before=true]",
+                        "Swap[first=10, second=11]", "Swap[first=11, second=10]")),
+                new Case("rename the confirm step: Send the transfer", List.of("Rename[number=10, caption=Send the transfer]")),
+                new Case("the amount step should type 75 instead", List.of("Change[number=6, *", "ReplaceValue[from=50, to=75]")),
+                new Case("stop checking the balance", List.of("DropCheck[numbers=[4]]")),
+                new Case("no need to check that the transfer is sent", List.of("DropCheck[numbers=[10]]")),
+                new Case("add a step after confirming: check the new balance", List.of("Insert[number=10, before=false, *",
+                        "Insert[number=11, before=true, *", "Expect[number=10, *")),
+                new Case("insert a step before the history: open the accounts", List.of("Insert[number=11, before=true, *",
+                        "Insert[number=10, before=false, *")),
+                new Case("repeat the amount step", List.of("Duplicate[numbers=[6]]")),
+                new Case("remove everything after the confirm step", List.of("RemoveAfter[number=10]", "Remove[numbers=[11]]")),
+                new Case("the history step should check: the reference Rent is listed", List.of("Expect[number=11, *")),
+                new Case("remove the template and reference steps", List.of("Remove[numbers=[8, 9]]")),
+                new Case("supprime l'étape du modèle", List.of("Remove[numbers=[9]]")),
+                new Case("déplace l'étape de la référence juste après le montant", List.of("Move[numbers=[8], target=6, before=false]",
+                        "Move[numbers=[7], target=8, before=false]", "Swap[first=7, second=8]", "Swap[first=8, second=7]")),
+                new Case("renomme l'étape de confirmation : Envoyer le virement", List.of("Rename[number=10, caption=Envoyer le virement]")),
+                new Case("ne vérifie plus le solde", List.of("DropCheck[numbers=[4]]")),
+                new Case("échange les étapes du montant et de la référence", List.of("Swap[first=6, second=8]", "Swap[first=8, second=6]")),
+                new Case("supprime la dernière étape", List.of("Remove[numbers=[11]]", "RemoveLast[count=1]")),
+                new Case("make another transfer", List.of("none", "Build")),
+                new Case("download the statement", List.of("none", "Build"))));
     }
 }

@@ -55,29 +55,36 @@ writes the archives elsewhere than `releases/`. The version is said once, as `<r
 
 How well the chat reads a change of the steps — "remove the payment step", "swap the arrival and the nights steps"
 — is measured on real models, served by Ollama, by a test that runs only when asked (`model/…/EditTrialTest`): each
-sentence of five tests is read as Build reads it, by the chat's own patterns, else by the model, and scored
+sentence of six tests is read as Build reads it, by the chat's own patterns, else by the model, and scored
 against what a person means. It changes nothing and fails on no score; each sentence's reading goes to
 `model/target/edit-trial/`.
 
 ```bash
 mvn -o -pl model -am test -Dtest=EditTrialTest -Dsurefire.failIfNoSpecifiedTests=false \
-    -Djtests.trial.model=qwen3:1.7b,qwen2.5:7b      # the models Ollama serves; -Djtests.trial.sets=shop,library,booking,mail,support,
+    -Djtests.trial.model=qwen3:1.7b,qwen2.5:7b      # the models Ollama serves; -Djtests.trial.sets=shop,library,booking,mail,support,bank,
                                                     # -Djtests.trial.runs=2, -Djtests.trial.system=FILE: a prompt to try,
                                                     # -Djtests.trial.numbered=false: the steps' words not read first
 ```
 
-The five tests (`EditTrialSets`): a shop, the sentences the prompt was tuned on; a library and a booking site,
-both with a login, written to measure, then each the source of some of the chat's patterns; a webmail, written on
-13 December 2026 and held out until the steps' words were read; a support desk, written after, held out until a
-step a place names, a check no longer wanted and a sentence numbered in part were read — a new set, written before
-any change made from it, is what measures fairly. The scores of that day, two runs each: the readings right of the
-sentences the chat's own patterns do not read, by the steps' words (`StepNumbering.numbered`, every one right: 13, 8,
-8, 8 and 11 sentences) or by the model; before steps named together were read, in brackets:
+The six tests (`EditTrialSets`): a shop, the sentences the prompt was tuned on; a library and a booking site, both
+with a login, written to measure, then each the source of some of the chat's patterns; a webmail, written on 13
+December 2026 and held out until the steps' words were read; a support desk, written after, held out until a step a
+place names, a check no longer wanted and a sentence numbered in part were read — a new set, written before any
+change made from it, is what measures fairly; a bank transfer, written the same day after all those changes, held
+out: nothing is changed from it — its readings were written before its first run, and one only corrected after it,
+"supprime la dernière étape" read as removing the last step being right too. The scores of that day, two runs each:
+the readings right of the sentences the chat's own patterns do not read, by the steps' words
+(`StepNumbering.numbered`, every one right: 13, 8, 8, 8, 11 and 10 sentences) or by the model; before steps named
+together were read, in brackets:
 
-| Model | shop | library | booking | mail | support |
-|---|---|---|---|---|---|
-| qwen3:1.7b (the model packs') | 23, 23 of 23 (21, 21) | 15, 14 of 17 (14, 14) | 14, 14 of 16 (15, 15) | 14, 14 of 17 (14, 14) | 19, 19 of 21 (19, 19) |
-| qwen2.5:7b | 20, 20 of 23 (18, 17) | 16, 16 of 17 (16, 16) | 15, 15 of 16 (15, 15) | 13, 14 of 17 (14, 13) | 20, 21 of 21 (21, 21) |
+| Model | shop | library | booking | mail | support | bank (held out) |
+|---|---|---|---|---|---|---|
+| qwen3:1.7b (the model packs') | 23, 23 of 23 (21, 21) | 15, 14 of 17 (14, 14) | 14, 14 of 16 (15, 15) | 14, 14 of 17 (14, 14) | 19, 19 of 21 (19, 19) | 16, 16 of 20 |
+| qwen2.5:7b | 20, 20 of 23 (18, 17) | 16, 16 of 17 (16, 16) | 15, 15 of 16 (15, 15) | 13, 14 of 17 (14, 13) | 20, 21 of 21 (21, 21) | 16, 16 of 20 |
+
+What the bank shows is left: "remove the template and reference steps" taken for steps to add; the French words no
+other set has — *le modèle*, the template, *le solde*, the balance — not read as the steps' own; "right after the
+amount" and "swap the amount and the reference" read as the step next to it by the 7b.
 
 A small model is sensitive to its input far beyond what two runs show: two words of a step that has nothing to do
 with paying — a product's name — move qwen3:1.7b's reading of "the payment step" in five sentences of the shop. A
