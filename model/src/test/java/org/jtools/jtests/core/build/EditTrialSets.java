@@ -30,7 +30,7 @@ import org.jtools.jtests.core.step.NextStep;
 import org.jtools.jtests.core.step.StepParser;
 
 /**
- * The trial's four tests and their sentences, each with what a person means by it ({@link EditTrialTest}). A set
+ * The trial's five tests and their sentences, each with what a person means by it ({@link EditTrialTest}). A set
  * is never tuned on without saying so: a new one, written before any change made from it, is what measures fairly.
  */
 final class EditTrialSets {
@@ -57,7 +57,7 @@ final class EditTrialSets {
     }
 
     static List<String> names() {
-        return List.of("shop", "library", "booking", "mail");
+        return List.of("shop", "library", "booking", "mail", "support");
     }
 
     static Trial named(String name) throws Exception {
@@ -66,6 +66,7 @@ final class EditTrialSets {
             case "library" -> library();
             case "booking" -> booking();
             case "mail" -> mail();
+            case "support" -> support();
             default -> throw new IllegalArgumentException("No trial set " + name + ": " + names());
         };
     }
@@ -203,7 +204,7 @@ final class EditTrialSets {
 
     /**
      * A webmail, its login step 2, its own steps 3 to 10: sentences written on 13 December 2026 before the change
-     * that reads a step named by its words in the chat, to measure it — held out until then.
+     * that reads a step named by its words in the chat, to measure it — held out until then, used since.
      */
     private static Trial mail() throws Exception {
         List<PlanStep> steps = List.of(
@@ -240,5 +241,51 @@ final class EditTrialSets {
                 new Case("échange l'étape du sujet et celle du message", List.of("Swap[first=6, second=7]", "Swap[first=7, second=6]")),
                 new Case("send a second message", List.of("none", "Build")),
                 new Case("reply to the first message", List.of("none", "Build"))));
+    }
+
+    /**
+     * A support desk, its login step 2, its own steps 3 to 11: sentences written on 13 December 2026, after the steps'
+     * words were read and before the changes that followed — held out to measure them.
+     */
+    private static Trial support() throws Exception {
+        List<PlanStep> steps = List.of(
+                step(click("link", "Tickets", "Open the tickets"), text("Open tickets", "The tickets page is shown")),
+                step(click("button", "New ticket", "Create a ticket"), null),
+                step("{\"action\":\"select\",\"target\":{\"by\":\"label\",\"text\":\"Category\"},\"value\":\"Billing\",\"caption\":\"Choose the category\"}", null),
+                step(fill("Title", "Wrong invoice", "Type the title"), null),
+                step(fill("Description", "I was charged twice", "Describe the problem"), null),
+                step(click("checkbox", "Urgent", "Mark the ticket as urgent"), null),
+                step(click("button", "Submit", "Submit the ticket"), text("Ticket created", "The ticket is created")),
+                step(click("link", "My tickets", "Open my tickets"), text("Wrong invoice", "The ticket is listed")),
+                step(click("button", "Log out", "Log out"), null));
+        return new Trial(steps, 3, 11, List.of(
+                new Case("remove the urgent step", List.of("Remove[numbers=[8]]")),
+                new Case("get rid of the category step", List.of("Remove[numbers=[5]]")),
+                new Case("move the urgent step after the description", List.of("Move[numbers=[8], target=7, before=false]",
+                        "Swap[first=7, second=8]", "Swap[first=8, second=7]")),
+                new Case("put the title step before choosing the category", List.of("Move[numbers=[6], target=5, before=true]",
+                        "Swap[first=5, second=6]", "Swap[first=6, second=5]")),
+                new Case("swap the title and the description steps", List.of("Swap[first=6, second=7]", "Swap[first=7, second=6]")),
+                new Case("move the step that opens my tickets before the submit step", List.of("Move[numbers=[10], target=9, before=true]",
+                        "Swap[first=9, second=10]", "Swap[first=10, second=9]")),
+                new Case("rename the submit step: Send the ticket", List.of("Rename[number=9, caption=Send the ticket]")),
+                new Case("the category step should choose Technical instead", List.of("Change[number=5, *", "ReplaceValue[from=Billing, to=Technical]")),
+                new Case("stop checking the tickets page", List.of("DropCheck[numbers=[3]]")),
+                new Case("no need to check that the ticket is listed", List.of("DropCheck[numbers=[10]]")),
+                new Case("add a step after submitting: check the ticket number", List.of("Insert[number=9, before=false, *",
+                        "Insert[number=10, before=true, *", "Expect[number=9, *")),
+                new Case("insert a step before the logout: open my profile", List.of("Insert[number=11, before=true, *", "Insert[number=10, before=false, *")),
+                new Case("repeat the description step", List.of("Duplicate[numbers=[7]]")),
+                new Case("remove everything after the submit step", List.of("RemoveAfter[number=9]", "Remove[numbers=[10, 11]]")),
+                new Case("the submit step should check: the ticket number is shown", List.of("Expect[number=9, *")),
+                new Case("supprime l'étape de la catégorie", List.of("Remove[numbers=[5]]")),
+                new Case("déplace l'étape urgente après la description", List.of("Move[numbers=[8], target=7, before=false]",
+                        "Swap[first=7, second=8]", "Swap[first=8, second=7]")),
+                new Case("renomme l'étape du titre : Saisir le titre", List.of("Rename[number=6, caption=Saisir le titre]")),
+                new Case("ne vérifie plus la liste de mes tickets", List.of("DropCheck[numbers=[10]]")),
+                new Case("ne vérifie pas la page des tickets", List.of("DropCheck[numbers=[3]]")),
+                new Case("échange les étapes du titre et de la description", List.of("Swap[first=6, second=7]", "Swap[first=7, second=6]")),
+                new Case("create a second ticket", List.of("none", "Build")),
+                new Case("close the ticket", List.of("none", "Build"))));
     }
 }
