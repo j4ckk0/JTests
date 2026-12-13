@@ -158,4 +158,14 @@ class StepWordsTest {
         assertEquals("drop the check of step 7", StepWords.numbered("Don’t check the payment.", shop(), 2));
         assertEquals("", StepWords.numbered("ne vérifie plus le panier", shop(), 2), "three steps have the cart");
     }
+
+    @Test
+    void tellsASentenceNumberedInPart() throws Exception {
+        assertEquals(new StepWords.Numbering("move step 4 before the backpack step", true),
+                StepWords.numbering("move the step that opens the cart before the backpack step", shop(), 2), "two steps have the backpack");
+        assertEquals(new StepWords.Numbering("move step 4 before step 6", false),
+                StepWords.numbering("move the step that opens the cart before the checkout step", shop(), 2));
+        assertEquals(new StepWords.Numbering("move the first step after step 7", false),
+                StepWords.numbering("move the first step after the payment step", shop(), 2), "a step named by its place is no name left");
+    }
 }

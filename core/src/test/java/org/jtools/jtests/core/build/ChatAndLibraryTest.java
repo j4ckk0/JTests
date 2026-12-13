@@ -393,6 +393,10 @@ class ChatAndLibraryTest {
         // none read: the orders JTests reads
         jtests.chat("remove the steps that are slow");
         assertEquals("PROBLEM " + ChatCommand.Unclear.HELP, lines(awaitEnd(jtests)).getLast());
+        // numbered in part — two steps have the cart —: the model asked the sentence as it was said
+        jtests.chat("move the payment step before the cart step");
+        awaitEnd(jtests);
+        assertTrue(asked.getLast().contains("move the payment step before the cart step"), asked.getLast());
         assertEquals(4, jtests.state().steps().size());
     }
 

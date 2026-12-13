@@ -217,16 +217,24 @@ final class StepWords {
      * it was said.
      */
     static String numbered(String sentence, List<PlanStep> steps, int first) {
+        return numbering(sentence, steps, first).text();
+    }
+
+    /** A sentence {@link #numbered}, and whether some step it names by words was left so: two steps have them. */
+    record Numbering(String text, boolean partial) {}
+
+    static Numbering numbering(String sentence, List<PlanStep> steps, int first) {
         // a check no longer wanted, named by its step's words or its own: the chat's form for dropping it
         Matcher noCheck = NO_CHECK.matcher(sentence.strip().toLowerCase(Locale.ROOT).replace('’', '\''));
         if (noCheck.matches()) {
             int named = namedBest(noCheck.group(1), steps);
-            return named < 0 ? "" : "drop the check of step " + (first + named);
+            return new Numbering(named < 0 ? "" : "drop the check of step " + (first + named), false);
         }
         int colon = sentence.indexOf(':');
         String head = colon < 0 ? sentence : sentence.substring(0, colon), tail = colon < 0 ? "" : sentence.substring(colon);
         String lower = head.toLowerCase(Locale.ROOT);
-        if (lower.length() != head.length()) return "";
+        if (lower.length() != head.length()) return new Numbering("", false);
+        boolean partial = false;
         // the spans named, each with its replacement, found by every pattern, then put in the sentence's order
         List<int[]> spans = new ArrayList<>();
         List<String> names = new ArrayList<>();
@@ -238,7 +246,10 @@ final class StepWords {
                 String words = found.group(1);
                 if (BY_PLACE.matcher(words).find()) continue;
                 int named = namedBest(words, steps);
-                if (named < 0) continue;
+                if (named < 0) {
+                    partial |= !words(words).isEmpty();
+                    continue;
+                }
                 spans.add(new int[] {start, end});
                 names.add((pattern == L_ETAPE ? "l'étape " : "step ") + (first + named));
             }
@@ -250,17 +261,20 @@ final class StepWords {
             if (spans.stream().anyMatch(span -> start < span[1] && span[0] < end)) continue;
             if (BY_PLACE.matcher(place.group(2)).find()) continue;
             int named = namedBest(place.group(2), steps);
-            if (named < 0) continue;
+            if (named < 0) {
+                partial |= !words(place.group(2)).isEmpty();
+                continue;
+            }
             spans.add(new int[] {start, end});
             names.add((place.group(1).startsWith("a") && !place.group(1).equals("after") ? "l'étape " : "step ") + (first + named));
         }
-        if (spans.isEmpty()) return "";
+        if (spans.isEmpty()) return new Numbering("", false);
         StringBuilder out = new StringBuilder(head);
         List<Integer> order = new ArrayList<>();
         for (int i = 0; i < spans.size(); i++) order.add(i);
         order.sort((a, b) -> spans.get(b)[0] - spans.get(a)[0]);
         for (int i : order) out.replace(spans.get(i)[0], spans.get(i)[1], names.get(i));
-        return out.append(tail).toString();
+        return new Numbering(out.append(tail).toString(), partial);
     }
 
     /**

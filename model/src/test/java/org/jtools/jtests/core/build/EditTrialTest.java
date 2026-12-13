@@ -89,6 +89,7 @@ class EditTrialTest {
         Map<String, Integer> rightBySentence = new LinkedHashMap<>();
         List<Integer> totals = new ArrayList<>();
         int readByItself = 0, readRightByItself = 0, askedFirst = 0, byWords = 0, byWordsRight = 0;
+        int partialAsked = 0, partialNumberedRight = 0, partialSaidRight = 0;
         // as Build does, unless -Djtests.trial.numbered=false: to measure the model on the sentence as it was said
         boolean numbering = !"false".equals(System.getProperty("jtests.trial.numbered"));
         for (int run = 1; run <= runs; run++) {
@@ -112,7 +113,9 @@ class EditTrialTest {
                     }
                     continue;
                 }
-                String numbered = numbering ? StepWords.numbered(each.sentence(), trial.planSteps(), trial.first()) : "";
+                StepWords.Numbering numberedSo = numbering ? StepWords.numbering(each.sentence(), trial.planSteps(), trial.first())
+                        : new StepWords.Numbering("", false);
+                String numbered = numberedSo.text();
                 java.util.Optional<ChatCommand> own = StepWords.readNumbered(numbered);
                 if (own.isPresent()) {
                     if (run == 1) {
@@ -123,10 +126,20 @@ class EditTrialTest {
                     }
                     continue;
                 }
-                if (run == 1 && !numbered.isEmpty()) lines.add("NUMBERED " + each.sentence() + " => " + numbered);
-                String got = asked(model, trial, numbered.isEmpty() ? each.sentence() : numbered, system, lines);
+                if (run == 1 && !numbered.isEmpty()) lines.add((numberedSo.partial() ? "NUMBERED IN PART " : "NUMBERED ") + each.sentence() + " => " + numbered);
+                boolean partial = numberedSo.partial() && !numbered.isEmpty();
+                if (partial) {
+                    // numbered in part: Build asks the sentence as said; the model asked it so numbered too, to weigh them
+                    String so = asked(model, trial, numbered, system, lines);
+                    boolean soRight = so != null && each.accepts(so);
+                    if (soRight) partialNumberedRight++;
+                    partialAsked++;
+                    lines.add("run " + run + " NUMBERED IN PART " + (soRight ? "RIGHT " : "WRONG ") + each.sentence() + " => " + (so == null ? "REFUSED" : so));
+                }
+                String got = asked(model, trial, numbered.isEmpty() || partial ? each.sentence() : numbered, system, lines);
                 boolean ok = got != null && each.accepts(got);
                 if (ok) right++;
+                if (ok && partial) partialSaidRight++;
                 rightBySentence.merge(each.sentence(), ok ? 1 : 0, Integer::sum);
                 lines.add("run " + run + (ok ? " RIGHT " : " WRONG ") + each.sentence() + " => " + (got == null ? "REFUSED" : got));
             }
@@ -138,7 +151,9 @@ class EditTrialTest {
         return "the chat " + readRightByItself + " right of " + readByItself + " by itself, " + byWordsRight + " right of " + byWords
                 + " by the steps' words, " + askedFirst + " asked about first; the model "
                 + totals + " right of " + asked
-                + " per run" + (never.isEmpty() ? "" : "; never right: " + never);
+                + " per run" + (partialAsked == 0 ? "" : "; numbered in part, " + partialAsked + " asked: " + partialNumberedRight
+                        + " right so, " + partialSaidRight + " as said")
+                + (never.isEmpty() ? "" : "; never right: " + never);
     }
 
     /**
