@@ -50,7 +50,7 @@ class StepWordsTest {
                 step(click("link", "Inventory", "Open the inventory"), null),
                 step(click("button", "Add to cart", "Add the backpack to the cart"), null),
                 step(click("link", "Cart", "Open the cart"), null),
-                step("{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"Sauce Labs Backpack\"},\"value\":\"Sauce Labs Backpack\",\"caption\":\"Check the backpack is in the cart\"}", null),
+                step("{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"Blue Backpack\"},\"value\":\"Blue Backpack\",\"caption\":\"Check the backpack is in the cart\"}", null),
                 step(click("button", "Checkout", "Go to the checkout"), null),
                 step(click("button", "Finish", "Pay"),
                         "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"Thank you\"},\"value\":\"Thank you for your order\",\"caption\":\"Thank you for your order\"}"));
@@ -74,6 +74,9 @@ class StepWordsTest {
         assertEquals("", StepWords.doubt("move the step that opens the cart before the backpack step", shop(), 2, List.of(4)));
         assertEquals("", StepWords.doubt("swap the first step with the last one", shop(), 2, List.of(2, 7)), "steps named by their place");
         assertEquals("", StepWords.doubt("add a check after every step", shop(), 2, List.of(2, 3, 4)));
+        assertEquals("", StepWords.doubt("move the first step after the payment step", shop(), 2, List.of(2)), "a step named by its place");
+        assertEquals("", StepWords.doubt("the last step should click Checkout instead", shop(), 2, List.of(7)));
+        assertEquals("", StepWords.doubt("déplace la deuxième étape après le paiement", shop(), 2, List.of(3)));
         assertEquals("", StepWords.doubt("supprime l'étape du paiement", shop(), 2, List.of(6)), "French on steps explained in English: no evidence");
         assertEquals("", StepWords.doubt("remove the payment step, step 6", shop(), 2, List.of(6)), "a number the user gave");
         assertEquals("", StepWords.doubt("rename the payment step: Open the cart", shop(), 2, List.of(7)), "a new name is no step's name");

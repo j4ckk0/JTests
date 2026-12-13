@@ -595,6 +595,69 @@ class ChatAndLibraryTest {
         jtests.close();
     }
 
+    /** A test of three steps that click, from step 2, a check of steps 2 and 4 said back: the model's check holds. */
+    private record ThreeSteps(JTests jtests, BuildSessionTest.FakeBrowser browser, Workbench workbench, Site site) {}
+
+    /** {@code onTheFirstCheck}: what happens as the model is asked for the first check. */
+    private static ThreeSteps threeSteps(Path folder, java.util.function.BiConsumer<JTests, BuildSessionTest.FakeBrowser> onTheFirstCheck) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        java.util.Queue<String> edits = new java.util.concurrent.ConcurrentLinkedQueue<>();
+        java.util.concurrent.atomic.AtomicReference<JTests> made = new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicBoolean checking = new java.util.concurrent.atomic.AtomicBoolean();
+        BuildSessionTest.FakeBrowser browser = new BuildSessionTest.FakeBrowser();
+        LanguageModel model = new LanguageModel() {
+            @Override
+            public String answer(ModelRequest request) throws ModelException {
+                if (request.system().contains("ONE edit")) return edits.poll();
+                if (request.question().contains("Check after the step just done")) {
+                    if (!checking.getAndSet(true)) onTheFirstCheck.accept(made.get(), browser);
+                    return "{\"action\":\"expect_visible\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"Checked\"}";
+                }
+                return CLICK_ORDERS.answer(request);
+            }
+
+            @Override
+            public String describe() { return "fake"; }
+        };
+        JTests jtests = new JTests(visible -> browser, settings -> model, ModelSettingsStore.inMemory(), workbench);
+        made.set(jtests);
+        jtests.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+        jtests.createTest(site.id(), "OpenOrders");
+        for (String asked : List.of("Open the orders", "Open them again", "Open them once more")) {
+            jtests.chat(asked);
+            awaitEnd(jtests);
+        }
+        edits.add("{\"edit\":\"several\",\"edits\":[{\"edit\":\"check\",\"step\":2,\"request\":\"what the step did\"},"
+                + "{\"edit\":\"check\",\"step\":4,\"request\":\"what the step did\"}]}");
+        jtests.chat("add a check after every step");
+        awaitEnd(jtests);
+        return new ThreeSteps(jtests, browser, workbench, site);
+    }
+
+    @Test
+    void keepsEveryStepWhenAStepBetweenTwoChecksNoLongerWorks(@TempDir Path folder) throws Exception {
+        ThreeSteps test = threeSteps(folder, (jtests, browser) -> browser.failClicks = true);
+        test.jtests().chat("yes");
+        BuildState done = awaitEnd(test.jtests());
+        assertTrue(lines(done).stream().anyMatch(line -> line.startsWith("PROBLEM Step 3 no longer works on the site")), String.valueOf(lines(done)));
+        assertEquals(java.util.Arrays.asList("Checked", null, null), checks(done), "the check found kept, every step put back");
+        assertEquals(3, test.workbench().library().plan(test.site().id(), "OpenOrders").steps().size(), "saved with every step");
+        test.jtests().close();
+    }
+
+    @Test
+    void keepsEveryStepWhenStopIsAskedBetweenTwoChecks(@TempDir Path folder) throws Exception {
+        ThreeSteps test = threeSteps(folder, (jtests, browser) -> jtests.stopWork());
+        test.jtests().chat("yes");
+        BuildState done = awaitEnd(test.jtests());
+        assertEquals(3, done.steps().size(), String.valueOf(lines(done)));
+        assertEquals(null, done.steps().get(2).expected(), "step 4 not checked after the stop");
+        assertEquals(3, test.workbench().library().plan(test.site().id(), "OpenOrders").steps().size(), "saved with every step");
+        assertTrue(lines(done).stream().noneMatch(line -> line.contains("Doing step 4")), String.valueOf(lines(done)));
+        test.jtests().close();
+    }
+
     /** A test with steps of these captions, from step 2: no login. */
     private static JTests withSteps(Path folder, String... captions) throws Exception {
         JTests jtests = withTwoSteps(folder);

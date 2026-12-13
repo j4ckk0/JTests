@@ -168,7 +168,8 @@ class ChatCommandTest {
                 "put Tea in the Product field and go to the next step", "put the backpack in the cart\nthen go to the checkout step",
                 "mets Tea dans le champ puis passe à l'étape suivante", "move on to the payment step", "go to the next step",
                 "the next step should open the cart", "add a step that opens the cart", "don't check the newsletter box",
-                "call the support line", "exchange the backpack for the bag", "l'étape suivante doit ouvrir le panier", "do the checkout")) {
+                "call the support line", "exchange the backpack for the bag", "l'étape suivante doit ouvrir le panier", "do the checkout",
+                "the shipping step should be shown", "check what the payment step shows")) {
             assertEquals(new ChatCommand.Build(said), ChatCommand.read(said), "an action on the page: " + said);
         }
         for (String said : List.of("yes", "Yes!", "ok", "do it", "oui", "d'accord", "vas-y", "oui, merci")) {

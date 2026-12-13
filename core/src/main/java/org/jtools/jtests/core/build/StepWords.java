@@ -36,8 +36,8 @@ import org.jtools.jtests.core.step.BrowserStep;
  * A check, with no model, of the steps a model read in a sentence that names them by their words: "remove the payment
  * step". A small model often takes the neighbouring step; when a step it named has none of the sentence's words while
  * other steps have some, the chat says so before the user's yes. It says nothing when no step has the sentence's
- * words — a sentence in French on steps explained in English, one that names steps by their place —, and nothing
- * for a sentence that gives step numbers.
+ * words — a sentence in French on steps explained in English —, and nothing for a sentence that gives step numbers
+ * or names a step by its place: "the first step", "the last 2 steps", "la deuxième étape".
  */
 final class StepWords {
 
@@ -58,6 +58,10 @@ final class StepWords {
             "dernier", "debut", "fin", "chaque", "toutes", "tous", "fois", "encore");
 
     private static final Pattern WORD = Pattern.compile("\\p{L}+");
+    /** A step named by its place, which the model reads from the list, not from the step's words. */
+    private static final Pattern BY_PLACE = Pattern.compile("(?U)(?<!\\p{L})(?:first|second|third|fourth|fifth|last|next|previous"
+            + "|premi[eè]re?s?|deuxi[eè]mes?|seconde?s?|troisi[eè]mes?|quatri[eè]mes?|cinqui[eè]mes?|derni[eè]re?s?|suivante?s?|pr[ée]c[ée]dente?s?)"
+            + "\\s+(?:\\d+\\s+|\\p{L}+\\s+)?(?:steps?|[ée]tapes?|one)(?!\\p{L})");
 
     private StepWords() {
     }
@@ -73,7 +77,7 @@ final class StepWords {
      * @param named    the numbers of the steps the model read in it
      */
     static String doubt(String sentence, List<PlanStep> steps, int first, List<Integer> named) {
-        if (named.isEmpty() || sentence.matches("(?s).*\\d.*")) return "";
+        if (named.isEmpty() || sentence.matches("(?s).*\\d.*") || BY_PLACE.matcher(sentence.toLowerCase(Locale.ROOT)).find()) return "";
         int colon = sentence.indexOf(':');
         List<String> asked = words(colon < 0 ? sentence : sentence.substring(0, colon));
         if (asked.isEmpty()) return "";

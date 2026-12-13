@@ -324,15 +324,17 @@ public sealed interface ChatCommand {
     /**
      * A change of the steps said without an edit verb first, on the first line: "the borrow step should press Reserve
      * instead", "no need to check the loan anymore", "add a step before logging out: …", "do the borrow step twice",
-     * "check what the borrow and the save steps did" — never "the next step should open the cart", a step to add.
+     * "check what the borrow and the save steps did" — never "the next step should open the cart", a step to add, nor
+     * the page's own steps: "the shipping step should be shown", "check what the payment step shows".
      */
-    Pattern EDIT_PHRASE = Pattern.compile("(?U)^(?:the\\s+(?!(?:next|following|new)\\s)(?:[\\p{L}\\d'-]+\\s+){0,4}?steps?\\s+(?:should|must|has\\s+to|needs?\\s+to)(?!\\p{L})"
+    Pattern EDIT_PHRASE = Pattern.compile("(?U)^(?:the\\s+(?!(?:next|following|new)\\s)(?:[\\p{L}\\d'-]+\\s+){0,4}?steps?\\s+(?:should|must|has\\s+to|needs?\\s+to)(?!\\p{L})(?!\\s+(?:be|appear)(?!\\p{L}))"
             + "|l'[ée]tape\\s+(?!suivante)(?:[\\p{L}\\d'-]+\\s+){0,4}?doit(?!\\p{L})"
             + "|(?:no\\s+need\\s+to\\s+check|stop\\s+checking|ne\\s+v[ée]rifie\\s+plus|ne\\s+plus\\s+v[ée]rifier|arr[eê]te\\s+de\\s+v[ée]rifier)(?!\\p{L})"
             + "|(?:add|ajoute|ajouter)\\s+(?:(?:a|an|another|one|two|\\d+|une|un|deux)\\s+)?(?:new\\s+|nouvelles?\\s+)?(?:steps?|[ée]tapes?)\\s+"
             + "(?:before|after|between|avant|apr[eè]s|entre)(?!\\p{L})"
             + "|do\\s+(?:[\\p{L}\\d'-]+\\s+){0,4}?steps?\\s+(?:twice|again|two\\s+times)(?!\\p{L})"
-            + "|check\\s+(?:what|after)\\s+(?:[\\p{L}\\d'-]+\\s+){0,5}?steps?(?!\\p{L}))");
+            + "|check\\s+what\\s+(?:[\\p{L}\\d'-]+\\s+){0,5}?steps?\\s+(?:did|does|do)(?!\\p{L})"
+            + "|check\\s+after\\s+(?:[\\p{L}\\d'-]+\\s+){0,4}?steps?(?!\\p{L}))");
     /** Every step at once, or a value replaced everywhere: no single edit, never steps to add. */
     Pattern EVERY_STEP = Pattern.compile("(?U)(?<!\\p{L})(?:every|each|all(?:\\s+of)?(?:\\s+the)?|chaque|toutes\\s+les)\\s+(?:steps?|[ée]tapes?)(?!\\p{L})"
             + "|(?:instead\\s+of|au\\s+lieu\\s+de|[àa]\\s+la\\s+place\\s+de)[^\\n]*(?<!\\p{L})(?:everywhere|partout)(?!\\p{L})");

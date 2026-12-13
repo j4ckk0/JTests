@@ -54,6 +54,8 @@ class BuildSessionTest {
     /** A browser that answers at once, one link on its page, and counts what it is asked. */
     static class FakeBrowser implements Browser {
         final AtomicInteger clears = new AtomicInteger(), highlights = new AtomicInteger();
+        /** Whether every click fails, as on a page that changed. */
+        volatile boolean failClicks;
         /** How many times the site was opened anew: each play of the test from its start. */
         final AtomicInteger opens = new AtomicInteger();
         final List<BrowserStep> performed = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -104,6 +106,7 @@ class BuildSessionTest {
         @Override
         public void perform(BrowserStep step) throws BrowserException {
             if ("absent".equals(step.value())) throw new BrowserException("The check does not hold: no such text.");
+            if (failClicks && step.action() == StepAction.CLICK) throw new BrowserException("No such link.");
             performed.add(step);
         }
 
