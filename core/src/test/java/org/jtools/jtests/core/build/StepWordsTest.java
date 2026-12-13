@@ -134,7 +134,6 @@ class StepWordsTest {
     void numbersNoStepThatWordsNameWithOthersOrByItsPlace() throws Exception {
         assertEquals("", StepWords.numbered("move the backpack step first", shop(), 2), "two steps have the backpack");
         assertEquals("", StepWords.numbered("remove the last step", shop(), 2));
-        assertEquals("", StepWords.numbered("remove the steps about the cart", shop(), 2), "several steps");
         assertEquals("", StepWords.numbered("remove the delivery step", shop(), 2), "no step has the words");
         assertEquals("", StepWords.numbered("remove step 7", shop(), 2));
         assertEquals(java.util.Optional.empty(), StepWords.readNumbered(""));
@@ -167,5 +166,24 @@ class StepWordsTest {
                 StepWords.numbering("move the step that opens the cart before the checkout step", shop(), 2));
         assertEquals(new StepWords.Numbering("move the first step after step 7", false),
                 StepWords.numbering("move the first step after the payment step", shop(), 2), "a step named by its place is no name left");
+    }
+
+    @Test
+    void numbersEveryStepThatHasTheWordsOfStepsNamedTogether() throws Exception {
+        assertEquals("remove steps 3 to 5", StepWords.numbered("remove the steps about the cart", shop(), 2));
+        assertEquals("supprime les étapes 3, 4 et 5", StepWords.numbered("supprime les étapes du panier", shop(), 2));
+        assertEquals(java.util.Optional.of(new ChatCommand.Remove(List.of(3, 4, 5))), StepWords.readNumbered("supprime les étapes 3, 4 et 5"));
+        assertEquals("remove steps 6 and 7", StepWords.numbered("remove the steps about the checkout and the payment", shop(), 2));
+        assertEquals("move steps 3 to 5 after step 6", StepWords.numbered("move the steps about the cart after the checkout step", shop(), 2));
+        assertEquals("duplicate steps 3 to 5", StepWords.numbered("duplicate the cart steps", shop(), 2));
+    }
+
+    @Test
+    void numbersNoStepsNamedTogetherWhenANameFindsNone() throws Exception {
+        assertEquals(new StepWords.Numbering("", false), StepWords.numbering("remove the steps about the delivery and the payment", shop(), 2),
+                "the delivery finds no step: no reading of the sentence");
+        assertEquals("", StepWords.numbered("remove the last two steps", shop(), 2));
+        assertEquals("", StepWords.numbered("remove the two steps", shop(), 2));
+        assertEquals("", StepWords.numbered("remove the steps after step 5", shop(), 2));
     }
 }

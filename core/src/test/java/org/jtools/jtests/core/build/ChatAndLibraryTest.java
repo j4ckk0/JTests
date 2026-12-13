@@ -337,7 +337,7 @@ class ChatAndLibraryTest {
         // a step that is not there refused, and asked again with the reason
         edits.add("{\"edit\":\"remove\",\"steps\":[9]}");
         edits.add("Here it is: {\"edit\":\"remove\",\"steps\":[3,4]}");
-        jtests.chat("remove the steps about the cart");
+        jtests.chat("remove the steps where the cart is shown");
         BuildState read = awaitEnd(jtests);
         assertEquals("INFO I read: “remove steps 3 and 4” (step 3: Open the cart; step 4: Check the cart). Do it? Say “yes”, or “no”.",
                 lines(read).getLast());
@@ -353,12 +353,12 @@ class ChatAndLibraryTest {
         edits.add("{\"edit\":\"remove\",\"steps\":[9]}");
         edits.add("{\"edit\": \"remove\", \"steps\": [9]}");
         edits.add("{\"edit\":\"remove\",\"steps\":[5]}");
-        jtests.chat("remove the steps about the payment");
+        jtests.chat("remove the steps where we pay");
         assertEquals("PROBLEM " + ChatCommand.Unclear.HELP, lines(awaitEnd(jtests)).getLast());
         assertEquals(before + 2, asked.size(), "asked twice, not three times");
         edits.clear();
         edits.add("{\"edit\":\"remove\",\"steps\":[3,4]}");
-        jtests.chat("remove the steps about the cart");
+        jtests.chat("remove the steps where the cart is shown");
         awaitEnd(jtests);
 
         BuildState done = jtests.chat("yes");
@@ -547,7 +547,7 @@ class ChatAndLibraryTest {
 
         // a step the model read that has none of the user's words, while another has them: said before the yes
         edits.add("{\"edit\":\"remove\",\"steps\":[3]}");
-        jtests.chat("remove the steps that type Alice");
+        jtests.chat("remove the step where Alice is typed");
         assertEquals("INFO I read: “remove step 3” (step 3: Open the orders). Step 3 has none of your words, step 2 (Type Alice) has: "
                 + "if you meant it, say “no”, then name the steps by their numbers. Do it? Say “yes”, or “no”.", lines(awaitEnd(jtests)).getLast());
         jtests.chat("no");
@@ -578,7 +578,7 @@ class ChatAndLibraryTest {
 
         // another kind of edit than the sentence's verb asks: said before the yes
         edits.add("{\"edit\":\"check\",\"step\":2,\"request\":\"what it typed\"}");
-        jtests.chat("copy the steps that type the name");
+        jtests.chat("copy the step where the name is typed");
         assertEquals("INFO I read: “step 2 should check: what it typed” (step 2: Type Alice — its check “It greets Alice” replaced). "
                 + "I read a check, while your sentence says “copy”: if that is not what you meant, say “no”, then say it with the step numbers. "
                 + "Do it? Say “yes”, or “no”.", lines(awaitEnd(jtests)).getLast());

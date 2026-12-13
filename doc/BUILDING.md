@@ -71,13 +71,13 @@ both with a login, written to measure, then each the source of some of the chat'
 13 December 2026 and held out until the steps' words were read; a support desk, written after, held out until a
 step a place names, a check no longer wanted and a sentence numbered in part were read — a new set, written before
 any change made from it, is what measures fairly. The scores of that day, two runs each: the readings right of the
-sentences the chat's own patterns do not read, by the steps' words (`StepWords.numbered`, every one right: 8, 7, 8,
-7 and 11 sentences) or by the model; before those three changes, in brackets — the support set's, its first score:
+sentences the chat's own patterns do not read, by the steps' words (`StepWords.numbered`, every one right: 13, 8,
+8, 8 and 11 sentences) or by the model; before steps named together were read, in brackets:
 
 | Model | shop | library | booking | mail | support |
 |---|---|---|---|---|---|
-| qwen3:1.7b (the model packs') | 21, 21 of 23 (21, 21) | 14, 14 of 17 (12, 14) | 15, 15 of 16 (14, 14) | 14, 14 of 17 (14, 14) | 19, 19 of 21 (14, 14 of 20) |
-| qwen2.5:7b | 18, 17 of 23 (15, 16) | 16, 16 of 17 (15, 16) | 15, 15 of 16 (15, 15) | 14, 13 of 17 (12, 14) | 21, 21 of 21 (18, 19 of 20) |
+| qwen3:1.7b (the model packs') | 23, 23 of 23 (21, 21) | 15, 14 of 17 (14, 14) | 14, 14 of 16 (15, 15) | 14, 14 of 17 (14, 14) | 19, 19 of 21 (19, 19) |
+| qwen2.5:7b | 20, 20 of 23 (18, 17) | 16, 16 of 17 (16, 16) | 15, 15 of 16 (15, 15) | 13, 14 of 17 (14, 13) | 20, 21 of 21 (21, 21) |
 
 A small model is sensitive to its input far beyond what two runs show: two words of a step that has nothing to do
 with paying — a product's name — move qwen3:1.7b's reading of "the payment step" in five sentences of the shop. A

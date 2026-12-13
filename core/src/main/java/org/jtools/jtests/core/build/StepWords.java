@@ -52,6 +52,7 @@ final class StepWords {
             "remove", "delete", "drop", "get", "rid", "move", "put", "swap", "exchange", "rename", "call", "change", "insert", "add",
             "duplicate", "repeat", "copy", "check", "checks", "checking", "stop", "need", "anymore", "every", "all", "each",
             "first", "last", "second", "third", "next", "previous", "start", "end", "beginning", "twice", "right", "again",
+            "two", "three", "four", "five", "deux", "trois", "quatre", "cinq",
             "etape", "etapes", "les", "des", "une", "qui", "que", "avec", "apres", "avant", "puis", "pour", "dans", "sur",
             "supprime", "supprimer", "enleve", "enlever", "retire", "retirer", "deplace", "deplacer", "mets", "mettre",
             "echange", "inverse", "renomme", "renommer", "appelle", "modifie", "modifier", "insere", "ajoute", "ajouter",
@@ -197,6 +198,15 @@ final class StepWords {
     /** "l'étape du paiement", "l'étape de l'objet", "l'étape d'envoi", "l'étape qui emprunte" — never "les étapes". */
     private static final Pattern L_ETAPE = Pattern.compile("(?U)(?<!\\p{L})l['’]\\s?[ée]tape\\s+(?:du|de\\s+la|de\\s+l['’]|des|de|d['’]|qui)\\s*(.+?)" + NAME_END);
 
+    /** Where the words of several steps end: as a step's name does, but a name joined by "and" goes on. */
+    private static final String NAMES_END = "(?=\\s+(?:before|after|to|with|then|instead|first|last|avant|apr[eè]s|au|à|en|puis|par)(?![\\p{L}])|\\s*[,.;:!?]|\\s*$)";
+    /** "the steps about the cart", "the steps that type and save the return date", "the steps of the checkout and the payment". */
+    private static final Pattern THE_STEPS_ABOUT = Pattern.compile("(?U)(?<!\\p{L})the\\s+steps\\s+(?:about|of|for|with|that|which|on)\\s+(.+?)" + NAMES_END);
+    /** "the cart steps", "the checkout and payment steps". */
+    private static final Pattern THE_X_STEPS = Pattern.compile("(?U)(?<!\\p{L})the\\s+((?:" + NAME_WORD + "\\s+|and\\s+){1,4})steps(?![\\p{L}])");
+    /** "les étapes du panier", "les étapes qui tapent et enregistrent la date". */
+    private static final Pattern LES_ETAPES = Pattern.compile("(?U)(?<!\\p{L})les\\s+[ée]tapes\\s+(?:du|de\\s+la|de\\s+l['’]|des|de|d['’]|qui|sur)\\s*(.+?)" + NAMES_END);
+
     /** The step a place names, not as "the … step": what follows "before" or "after", to the clause's end. */
     private static final Pattern PLACE_TARGET = Pattern.compile("(?U)(?<!\\p{L})(before|after|avant|apr[eè]s)\\s+"
             + "(?!(?:the\\s+)?(?:steps?|every|each|all)(?![\\p{L}])|l['’]\\s?[ée]tapes?|les\\s+[ée]tapes|chaque|toutes?(?![\\p{L}])|\\d)(.+?)" + NAME_END);
@@ -211,7 +221,8 @@ final class StepWords {
     /**
      * The sentence with each step it names by its words — "the payment step", "the step that opens the cart",
      * "l'étape du paiement", or after "before" or "after": "after the borrowing" — named by its number instead, when
-     * those words name one step alone: "remove step 7", "supprime l'étape 7", "after step 5". A check no longer
+     * those words name one step alone: "remove step 7", "supprime l'étape 7", "after step 5". Steps named together —
+     * "the steps about the cart", "les étapes du panier" — are every step that has the words: "remove steps 3 to 5". A check no longer
      * wanted, named by the words of its step or its own, is the chat's form: "drop the check of step 9". What follows
      * a colon, a new name or request, is kept as it is. Empty when it names no step so: the sentence is then read as
      * it was said.
@@ -254,6 +265,24 @@ final class StepWords {
                 names.add((pattern == L_ETAPE ? "l'étape " : "step ") + (first + named));
             }
         }
+        // several steps named by their words: every step that has them, each name joined by "and" finding one
+        for (Pattern pattern : List.of(THE_STEPS_ABOUT, THE_X_STEPS, LES_ETAPES)) {
+            Matcher found = pattern.matcher(lower);
+            while (found.find()) {
+                int start = found.start(), end = pattern == THE_X_STEPS ? found.end() : found.end(1);
+                if (spans.stream().anyMatch(span -> start < span[1] && span[0] < end)) continue;
+                String words = found.group(1);
+                if (BY_PLACE.matcher(words).find() || words(words).isEmpty()) continue;
+                List<Integer> named = namedAll(words, steps);
+                if (named.isEmpty()) {
+                    partial = true;
+                    continue;
+                }
+                List<Integer> numbers = named.stream().map(index -> first + index).toList();
+                spans.add(new int[] {start, end});
+                names.add(pattern == LES_ETAPES ? enFrancais(numbers) : ChatCommand.described(numbers));
+            }
+        }
         // the step a place names without the word "step": "after the borrowing", "avant la date d'arrivée"
         Matcher place = PLACE_TARGET.matcher(lower);
         while (place.find()) {
@@ -289,6 +318,33 @@ final class StepWords {
                 || read instanceof ChatCommand.Insert || read instanceof ChatCommand.Expect || read instanceof ChatCommand.DropCheck
                 || read instanceof ChatCommand.Duplicate || read instanceof ChatCommand.Rename || read instanceof ChatCommand.Change;
         return edit ? Optional.of(read) : Optional.empty();
+    }
+
+    /**
+     * The indexes of every step that has a word of each name these words join by "and": "the checkout and the payment"
+     * finds the checkout's steps and the payment's; empty when a name finds none, which is no reading of them.
+     */
+    private static List<Integer> namedAll(String text, List<PlanStep> steps) {
+        java.util.TreeSet<Integer> all = new java.util.TreeSet<>();
+        for (String name : text.split("(?U)\\s+(?:and|et)\\s+")) {
+            List<List<String>> asked = wordsEach(name);
+            if (asked.isEmpty()) continue;
+            List<Integer> found = new ArrayList<>();
+            for (int i = 0; i < steps.size(); i++) {
+                List<String> stepWords = words(text(steps.get(i)));
+                if (asked.stream().anyMatch(one -> shares(one, stepWords))) found.add(i);
+            }
+            if (found.isEmpty()) return List.of();
+            all.addAll(found);
+        }
+        return List.copyOf(all);
+    }
+
+    /** "les étapes 3, 4 et 5", "l'étape 4", as the chat reads them. */
+    private static String enFrancais(List<Integer> numbers) {
+        if (numbers.size() == 1) return "l'étape " + numbers.getFirst();
+        List<String> each = numbers.stream().map(String::valueOf).toList();
+        return "les étapes " + String.join(", ", each.subList(0, each.size() - 1)) + " et " + each.getLast();
     }
 
     /** The index of the one step that has the most of these words; -1 when none has any, or two have as many. */

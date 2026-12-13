@@ -36,20 +36,22 @@ It works in three modes, from one page, **Build**:
   or when the test changed since. A step your words name alone — *the payment step*, *the step that opens the cart*,
   *l'étape du paiement*, or after *before* or *after*: *after the borrowing* — is named by its number first: *remove
   the payment step* is then read by JTests itself as *remove step 7*, said back all the same, and the model, when it
-  is asked, is told the numbers. So is a check you no longer want — *no need to check the order anymore*, *ne
-  vérifie plus la page du livre* —, read as *drop the check of step 7*; *don't check the sent folder*, which may mean
-  a box left unticked, is asked about first. A small model sometimes takes the step next to the one you meant: when a
-  step it read has none of your words while another step has some, the chat says so — *Step 6 has none of your
-  words, step 7 (Pay) has* —; say *no*, then name the step by its number. It says so too when the model read another kind of change
-  than your sentence's verb asks — *I read a check, while your sentence says “copy”* —, or put a step on the other side
-  of the one your sentence names: *Your sentence says after step 7 (Type the guest's name), and I read before it*. The
-  words tests use most are matched in French and in English alike: *supprime l'étape du paiement* finds the step
-  *Pay*. A sentence that may be a change of the steps or steps to add — *look for Foundation instead of Dune*, *mets
-  la recherche à la fin* — is asked about first: say *change* or *add*. The model may read several checks or changes
-  in it, one per step — *add a check after every step* —: said back together — checks that all ask the same once:
-  *steps 2 to 7 should each check: what the step did* —, done one after another, undone as one; checks alone are all
-  found in one play of the test, as a check never changes the page. When it reads no change it can do
-  — edits of different kinds at once, something none of them does — the chat says the forms JTests reads. *Stop* stops at once. Each step is saved as it is added.
+  is asked, is told the numbers. Steps named together — *the steps about the cart*, *les étapes du panier* — are every
+  step that has the words: *remove steps 3 to 5*. A check you no longer want — *no need to check the order anymore*,
+  *ne vérifie plus la page du livre* — is read as *drop the check of step 7*; *don't check the sent folder*, which may
+  mean a box left unticked, is asked about first. A small model sometimes takes the step next to the one you meant:
+  when a step it read has none of your words while another step has some, the chat says so — *Step 6 has none of
+  your words, step 7 (Pay) has* —; say *no*, then name the step by its number. It says so too when the model read
+  another kind of change than your sentence's verb asks — *I read a check, while your sentence says “copy”* —, or
+  put a step on the other side of the one your sentence names: *Your sentence says after step 7 (Type the guest's
+  name), and I read before it*. The words tests use most are matched in French and in English alike: *supprime
+  l'étape du paiement* finds the step *Pay*. A sentence that may be a change of the steps or steps to add — *look for
+  Foundation instead of Dune*, *mets la recherche à la fin* — is asked about first: say *change* or *add*. The model
+  may read several checks or changes in it, one per step — *add a check after every step* —: said back together —
+  checks that all ask the same once: *steps 2 to 7 should each check: what the step did* —, done one after another,
+  undone as one; checks alone are all found in one play of the test, as a check never changes the page. When it
+  reads no change it can do — edits of different kinds at once, something none of them does — the chat says the
+  forms JTests reads. *Stop* stops at once. Each step is saved as it is added.
 - **Demo**: plays the test in a browser window from its start, at once, 4 s before each step: the login typed, a
   pointer going to each element, each step highlighted with its explanation, then done and its expected result
   checked. **Pause**, then **Next**, goes one step at a time; **Play all** goes on. It is a way to show a person how to
