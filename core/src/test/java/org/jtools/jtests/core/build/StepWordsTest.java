@@ -118,4 +118,26 @@ class StepWordsTest {
         assertEquals("", StepWords.placeDoubt("remove the payment step", shop(), 2, new ChatCommand.Remove(List.of(7))));
     }
 
+    @Test
+    void namesByItsNumberAStepItsWordsNameAlone() throws Exception {
+        assertEquals("remove step 7", StepWords.numbered("remove the payment step", shop(), 2));
+        assertEquals(java.util.Optional.of(new ChatCommand.Remove(List.of(7))), StepWords.readNumbered("remove step 7"), "a form the chat reads");
+        assertEquals("move step 4 before step 6", StepWords.numbered("move the step that opens the cart before the checkout step", shop(), 2));
+        assertEquals(java.util.Optional.of(new ChatCommand.Move(List.of(4), 6, true)), StepWords.readNumbered("move step 4 before step 6"));
+        assertEquals("rename step 7: Open the cart", StepWords.numbered("rename the payment step: Open the cart", shop(), 2), "a new name kept");
+        assertEquals("supprime l'étape 7", StepWords.numbered("supprime l'étape du paiement", shop(), 2));
+        assertEquals("Supprime l’étape 7", StepWords.numbered("Supprime l’étape du paiement", shop(), 2).replace("l'étape", "l’étape"));
+        assertEquals("step 6 should click Continue instead", StepWords.numbered("the checkout step should click Continue instead", shop(), 2));
+    }
+
+    @Test
+    void numbersNoStepThatWordsNameWithOthersOrByItsPlace() throws Exception {
+        assertEquals("", StepWords.numbered("move the backpack step first", shop(), 2), "two steps have the backpack");
+        assertEquals("", StepWords.numbered("remove the last step", shop(), 2));
+        assertEquals("", StepWords.numbered("remove the steps about the cart", shop(), 2), "several steps");
+        assertEquals("", StepWords.numbered("remove the delivery step", shop(), 2), "no step has the words");
+        assertEquals("", StepWords.numbered("remove step 7", shop(), 2));
+        assertEquals(java.util.Optional.empty(), StepWords.readNumbered(""));
+        assertEquals(java.util.Optional.empty(), StepWords.readNumbered("show the steps"), "not a change of the steps");
+    }
 }

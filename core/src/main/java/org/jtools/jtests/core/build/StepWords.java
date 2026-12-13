@@ -24,6 +24,7 @@ import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -183,6 +184,67 @@ final class StepWords {
         if (readBefore == saidBefore) return "";
         return "Your sentence says " + (saidBefore ? "before" : "after") + " step " + number + " (" + captions(steps, first, List.of(number))
                 + "), and I read " + (readBefore ? "before" : "after") + " it: if that is not what you meant, say “no”, then say it with the step numbers.";
+    }
+
+    /** A word that may stand in a step's name: never one that joins or places it. */
+    private static final String NAME_WORD = "(?!(?:before|after|and|or|of|to|the|with|then|instead|first|last)(?![\\p{L}'’-]))[\\p{L}'’-]+";
+    /** Where the words of "the step that…" or "l'étape du…" end: a word that places, joins or goes on, or a mark. */
+    private static final String NAME_END = "(?=\\s+(?:before|after|and|to|with|then|instead|first|last|avant|apr[eè]s|et|au|à|en|puis|par)(?![\\p{L}])|\\s*[,.;:!?]|\\s*$)";
+    /** "the payment step", "the sent folder step": one to three words before "step" — never "steps", several. */
+    private static final Pattern THE_X_STEP = Pattern.compile("(?U)(?<!\\p{L})the\\s+((?:" + NAME_WORD + "\\s+){1,3})step(?![\\p{L}])");
+    /** "the step that opens the cart", "the step which saves the date". */
+    private static final Pattern THE_STEP_THAT = Pattern.compile("(?U)(?<!\\p{L})the\\s+step\\s+(?:that|which)\\s+(.+?)" + NAME_END);
+    /** "l'étape du paiement", "l'étape de l'objet", "l'étape d'envoi", "l'étape qui emprunte" — never "les étapes". */
+    private static final Pattern L_ETAPE = Pattern.compile("(?U)(?<!\\p{L})l['’]\\s?[ée]tape\\s+(?:du|de\\s+la|de\\s+l['’]|des|de|d['’]|qui)\\s*(.+?)" + NAME_END);
+
+    /**
+     * The sentence with each step it names by its words — "the payment step", "the step that opens the cart",
+     * "l'étape du paiement" — named by its number instead, when those words name one step alone: "remove step 7",
+     * "supprime l'étape 7". What follows a colon, a new name or request, is kept as it is. Empty when it names no
+     * step so: the sentence is then read as it was said.
+     */
+    static String numbered(String sentence, List<PlanStep> steps, int first) {
+        int colon = sentence.indexOf(':');
+        String head = colon < 0 ? sentence : sentence.substring(0, colon), tail = colon < 0 ? "" : sentence.substring(colon);
+        String lower = head.toLowerCase(Locale.ROOT);
+        if (lower.length() != head.length()) return "";
+        // the spans named, each with its replacement, found by every pattern, then put in the sentence's order
+        List<int[]> spans = new ArrayList<>();
+        List<String> names = new ArrayList<>();
+        for (Pattern pattern : List.of(THE_STEP_THAT, THE_X_STEP, L_ETAPE)) {
+            Matcher found = pattern.matcher(lower);
+            while (found.find()) {
+                int start = found.start(), end = pattern == THE_X_STEP ? found.end() : found.end(1);
+                if (spans.stream().anyMatch(span -> start < span[1] && span[0] < end)) continue;
+                String words = found.group(1);
+                if (BY_PLACE.matcher(words).find()) continue;
+                int named = namedBest(words, steps);
+                if (named < 0) continue;
+                spans.add(new int[] {start, end});
+                names.add((pattern == L_ETAPE ? "l'étape " : "step ") + (first + named));
+            }
+        }
+        if (spans.isEmpty()) return "";
+        StringBuilder out = new StringBuilder(head);
+        List<Integer> order = new ArrayList<>();
+        for (int i = 0; i < spans.size(); i++) order.add(i);
+        order.sort((a, b) -> spans.get(b)[0] - spans.get(a)[0]);
+        for (int i : order) out.replace(spans.get(i)[0], spans.get(i)[1], names.get(i));
+        return out.append(tail).toString();
+    }
+
+    /**
+     * The change of the steps the chat reads by itself in a sentence {@link #numbered} rewrote: "remove step 7" from
+     * "remove the payment step". Empty when it is not one of the chat's own forms, which the model then reads.
+     */
+    static Optional<ChatCommand> readNumbered(String numbered) {
+        if (numbered.isEmpty()) return Optional.empty();
+        ChatCommand read = ChatCommand.read(numbered);
+        boolean edit = read instanceof ChatCommand.Remove || read instanceof ChatCommand.RemoveLast || read instanceof ChatCommand.RemoveAfter
+                || read instanceof ChatCommand.Move || read instanceof ChatCommand.MoveToEdge || read instanceof ChatCommand.Swap
+                || read instanceof ChatCommand.Insert || read instanceof ChatCommand.Expect || read instanceof ChatCommand.DropCheck
+                || read instanceof ChatCommand.Duplicate || read instanceof ChatCommand.Rename || read instanceof ChatCommand.Change;
+        return edit ? Optional.of(read) : Optional.empty();
     }
 
     /** The index of the one step that has the most of these words; -1 when none has any, or two have as many. */

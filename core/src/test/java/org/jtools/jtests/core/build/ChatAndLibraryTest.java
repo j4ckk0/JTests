@@ -384,9 +384,9 @@ class ChatAndLibraryTest {
         assertEquals("INFO Nothing waits for a yes: say what the test should do, or a change of its steps.", lines(jtests.chat("ok")).getLast());
 
         // "undo" while a change waits drops it, and undoes nothing
-        edits.add("{\"edit\":\"remove\",\"steps\":[5]}");
         jtests.chat("remove the payment step");
-        awaitEnd(jtests);
+        assertEquals("INFO I read: “remove step 5” (step 5: Pay). Do it? Say “yes”, or “no”.", lines(awaitEnd(jtests)).getLast(),
+                "the step its words name alone, read with no model");
         assertEquals("INFO Nothing changed: the change I read is dropped.", lines(jtests.chat("undo")).getLast());
         assertEquals("Orders", jtests.state().steps().getFirst().action().caption(), "the rename before it is not undone");
 
@@ -543,11 +543,17 @@ class ChatAndLibraryTest {
 
         // a step the model read that has none of the user's words, while another has them: said before the yes
         edits.add("{\"edit\":\"remove\",\"steps\":[3]}");
-        jtests.chat("remove the name step");
+        jtests.chat("remove the steps that type Alice");
         assertEquals("INFO I read: “remove step 3” (step 3: Open the orders). Step 3 has none of your words, step 2 (Type Alice) has: "
                 + "if you meant it, say “no”, then name the steps by their numbers. Do it? Say “yes”, or “no”.", lines(awaitEnd(jtests)).getLast());
         jtests.chat("no");
         assertEquals(2, jtests.state().steps().size());
+        // a step its words name alone: named by its number, read by the chat itself, said back all the same
+        int asked = edits.size();
+        jtests.chat("remove the step that types the name");
+        assertEquals("INFO I read: “remove step 2” (step 2: Type Alice). Do it? Say “yes”, or “no”.", lines(awaitEnd(jtests)).getLast());
+        assertEquals(asked, edits.size(), "no model asked");
+        jtests.chat("no");
         // a sentence that may be a change of the steps or steps to add: the chat asks which
         jtests.chat("type Bob instead of Alice");
         assertEquals("INFO Is that a change of the test's steps, or steps to add after them? Say “change” or “add”.", lines(jtests.state()).getLast());
@@ -568,7 +574,7 @@ class ChatAndLibraryTest {
 
         // another kind of edit than the sentence's verb asks: said before the yes
         edits.add("{\"edit\":\"check\",\"step\":2,\"request\":\"what it typed\"}");
-        jtests.chat("copy the name step");
+        jtests.chat("copy the steps that type the name");
         assertEquals("INFO I read: “step 2 should check: what it typed” (step 2: Type Alice — its check “It greets Alice” replaced). "
                 + "I read a check, while your sentence says “copy”: if that is not what you meant, say “no”, then say it with the step numbers. "
                 + "Do it? Say “yes”, or “no”.", lines(awaitEnd(jtests)).getLast());

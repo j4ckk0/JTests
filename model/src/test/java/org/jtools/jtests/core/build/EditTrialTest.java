@@ -53,7 +53,8 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
  * {@code jtests.trial.model}: one model or several, comma-separated; {@code jtests.trial.sets}: shop, library,
  * booking, mail (all by default); {@code jtests.trial.runs}: runs of each, 2 by default — a model's answers vary from one run
  * to the next —; {@code jtests.trial.system}: a file whose text replaces the prompt's system text, to try a variant
- * before changing it; {@code jtests.trial.url}: Ollama's address. Each set's lines go to {@code
+ * before changing it; {@code jtests.trial.numbered}: false to ask the model the sentence as it was said, without the
+ * steps it names by their words numbered first; {@code jtests.trial.url}: Ollama's address. Each set's lines go to {@code
  * model/target/edit-trial/}, the scores to the console. It lives in this module, in the chat's package: it needs the
  * Ollama client, and the chat's checks it reads with are its own.
  */
@@ -87,7 +88,9 @@ class EditTrialTest {
     private static String trial(LanguageModel model, EditTrialSets.Trial trial, int runs, String system, List<String> lines) throws Exception {
         Map<String, Integer> rightBySentence = new LinkedHashMap<>();
         List<Integer> totals = new ArrayList<>();
-        int readByItself = 0, readRightByItself = 0, askedFirst = 0;
+        int readByItself = 0, readRightByItself = 0, askedFirst = 0, byWords = 0, byWordsRight = 0;
+        // as Build does, unless -Djtests.trial.numbered=false: to measure the model on the sentence as it was said
+        boolean numbering = !"false".equals(System.getProperty("jtests.trial.numbered"));
         for (int run = 1; run <= runs; run++) {
             int right = 0;
             for (EditTrialSets.Case each : trial.cases()) {
@@ -109,7 +112,19 @@ class EditTrialTest {
                     }
                     continue;
                 }
-                String got = asked(model, trial, each.sentence(), system, lines);
+                String numbered = numbering ? StepWords.numbered(each.sentence(), trial.planSteps(), trial.first()) : "";
+                java.util.Optional<ChatCommand> own = StepWords.readNumbered(numbered);
+                if (own.isPresent()) {
+                    if (run == 1) {
+                        byWords++;
+                        boolean ok = each.accepts(own.get().toString());
+                        if (ok) byWordsRight++;
+                        lines.add((ok ? "BY ITS WORDS, RIGHT " : "BY ITS WORDS, WRONG ") + each.sentence() + " => " + numbered + " => " + own.get());
+                    }
+                    continue;
+                }
+                if (run == 1 && !numbered.isEmpty()) lines.add("NUMBERED " + each.sentence() + " => " + numbered);
+                String got = asked(model, trial, numbered.isEmpty() ? each.sentence() : numbered, system, lines);
                 boolean ok = got != null && each.accepts(got);
                 if (ok) right++;
                 rightBySentence.merge(each.sentence(), ok ? 1 : 0, Integer::sum);
@@ -117,10 +132,11 @@ class EditTrialTest {
             }
             totals.add(right);
         }
-        int asked = trial.cases().size() - readByItself - askedFirst;
+        int asked = trial.cases().size() - readByItself - askedFirst - byWords;
         List<String> never = rightBySentence.entrySet().stream().filter(e -> e.getValue() == 0).map(Map.Entry::getKey).toList();
         lines.add("never right: " + never);
-        return "the chat " + readRightByItself + " right of " + readByItself + " by itself, " + askedFirst + " asked about first; the model "
+        return "the chat " + readRightByItself + " right of " + readByItself + " by itself, " + byWordsRight + " right of " + byWords
+                + " by the steps' words, " + askedFirst + " asked about first; the model "
                 + totals + " right of " + asked
                 + " per run" + (never.isEmpty() ? "" : "; never right: " + never);
     }

@@ -33,8 +33,11 @@ It works in three modes, from one page, **Build**:
   *add a step before logging out: open the profile* — is read by the model as one change, never as steps to add, and said back: *I read:
   “remove steps 3 and 4” (step 3: Open the cart; step 4: Check the cart). Do it?* It is done on *yes* (*oui*, *ok*),
   as if you had typed it — the chat shows the order it stands for —, and dropped on *no*, *undo*, any other message,
-  or when the test changed since. A small model sometimes takes the step next to the one you meant: when a step it
-  read has none of your words while another step has some, the chat says so — *Step 6 has none of your words, step 7
+  or when the test changed since. A step your words name alone — *the payment step*, *the step that opens the cart*,
+  *l'étape du paiement* — is named by its number first: *remove the payment step* is then read by JTests itself as
+  *remove step 7*, said back all the same, and the model, when it is asked, is told the numbers. A small model
+  sometimes takes the step next to the one you meant: when a step it read has none of your words while another step
+  has some, the chat says so — *Step 6 has none of your words, step 7
   (Pay) has* —; say *no*, then name the step by its number. It says so too when the model read another kind of change
   than your sentence's verb asks — *I read a check, while your sentence says “copy”* —, or put a step on the other side
   of the one your sentence names: *Your sentence says after step 7 (Type the guest's name), and I read before it*. The
