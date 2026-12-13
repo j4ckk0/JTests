@@ -114,6 +114,8 @@ class StepNumberingTest {
         assertEquals("remove steps 6 and 7", StepNumbering.numbered("remove the steps about the checkout and the payment", shop(), 2));
         assertEquals("move steps 3 to 5 after step 6", StepNumbering.numbered("move the steps about the cart after the checkout step", shop(), 2));
         assertEquals("duplicate steps 3 to 5", StepNumbering.numbered("duplicate the cart steps", shop(), 2));
+        assertEquals("remove steps 6 and 7", StepNumbering.numbered("remove the checkout and payment steps", shop(), 2),
+                "names joined by and, as the bank set's \"remove the template and reference steps\"");
     }
 
     @Test

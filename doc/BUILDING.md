@@ -82,7 +82,9 @@ together were read, in brackets:
 | qwen3:1.7b (MODELS.md's choice without a graphics card) | 23, 23 of 23 (21, 21) | 15, 14 of 17 (14, 14) | 14, 14 of 16 (15, 15) | 14, 14 of 17 (14, 14) | 19, 19 of 21 (19, 19) | 16, 16 of 20 |
 | qwen2.5:7b | 20, 20 of 23 (18, 17) | 16, 16 of 17 (16, 16) | 15, 15 of 16 (15, 15) | 13, 14 of 17 (14, 13) | 20, 21 of 21 (21, 21) | 16, 16 of 20 |
 
-What the bank shows is left: "remove the template and reference steps" taken for steps to add; the French words no
+What the bank showed was left, but for one, mended since — so the bank is no longer fully held out: a score of it
+from now on includes one sentence mended for it. "Remove the template and reference steps", taken for steps to add,
+is now a change of the steps, which the steps' words number (*remove steps 8 and 9*). Still left: the French words no
 other set has — *le modèle*, the template, *le solde*, the balance — not read as the steps' own; "right after the
 amount" and "swap the amount and the reference" read as the step next to it by the 7b.
 

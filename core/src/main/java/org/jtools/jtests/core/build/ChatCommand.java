@@ -334,6 +334,13 @@ public sealed interface ChatCommand {
     Pattern STEP_OBJECT = Pattern.compile("(?U)^\\S+\\s+(?:(?!(?:to|on|onto|into|in|at|through|then|and|dans|vers|puis|et|sur|en|jusqu)\\b)"
             + "(?:[\\p{L}\\d'’-]+)\\s+){0,4}?(?:l')?(?:steps?|[ée]tapes?)(?!\\p{L})");
     /**
+     * Steps named together as the object of the edit verb, their names joined by "and": "remove the template and
+     * reference steps", "drop the cart and the payment steps" — which STEP_OBJECT, stopping at "and" lest it reach a
+     * second action's steps, does not see; never "put Tea in the field and go to the next step".
+     */
+    Pattern STEP_PAIR = Pattern.compile("(?U)^\\S+\\s+(?:(?!(?:to|on|onto|into|in|at|through|then|and|or)\\b)[\\p{L}\\d'’-]+\\s+){1,4}?"
+            + "and\\s+(?:(?!(?:to|on|onto|into|in|at|through|then|and|or)\\b)[\\p{L}\\d'’-]+\\s+){0,3}?steps(?!\\p{L})");
+    /**
      * A change of the steps said without an edit verb first, on the first line: "the borrow step should press Reserve
      * instead", "no need to check the loan anymore", "add a step before logging out: …", "do the borrow step twice",
      * "check what the borrow and the save steps did" — never "the next step should open the cart", a step to add, nor
@@ -525,7 +532,7 @@ public sealed interface ChatCommand {
         // an edit verb, then the steps or a check named — or every step at once: a change of the steps, never steps to add
         String firstLine = lower.lines().findFirst().orElse("");
         if (EDIT_VERB.matcher(lower).find() && (STEP_NAMED.matcher(lower).find() || STEP_OBJECT.matcher(firstLine).find()
-                || CHECK_WORD.matcher(firstLine).find())) {
+                || STEP_PAIR.matcher(firstLine).find() || CHECK_WORD.matcher(firstLine).find())) {
             return new Unclear(said);
         }
         if (EVERY_STEP.matcher(firstLine).find() || EDIT_PHRASE.matcher(firstLine).find()) return new Unclear(said);

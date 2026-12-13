@@ -164,12 +164,14 @@ class ChatCommandTest {
                 "ne vérifie plus la page du livre", "l'étape du paiement doit cliquer sur Payer",
                 // a third test, of a booking site, sent these to Build
                 "swap the arrival and the nights steps", "take out the step that picks the room", "remove the check after the room step",
-                "the nights step and the room step should be swapped", "échange l'étape du nom et celle de la date")) {
+                "the nights step and the room step should be swapped", "échange l'étape du nom et celle de la date",
+                // a fourth test's, a bank transfer, held out: names joined by "and"
+                "remove the template and reference steps", "drop the cart and the payment steps")) {
             assertEquals(new ChatCommand.Unclear(said), ChatCommand.read(said), said);
         }
         for (String said : List.of("remove the backpack from the cart", "delete the item in the cart", "move to the checkout page",
                 "change the quantity to 2", "check that the cart shows 1", "supprime le sac du panier", "move to the next step",
-                "put Tea in the Product field and go to the next step", "put the backpack in the cart\nthen go to the checkout step",
+                "put Tea in the Product field and go to the next step", "put Tea and Milk in the cart and go to the payment steps", "put the backpack in the cart\nthen go to the checkout step",
                 "mets Tea dans le champ puis passe à l'étape suivante", "move on to the payment step", "go to the next step",
                 "the next step should open the cart", "add a step that opens the cart", "don't check the newsletter box",
                 "call the support line", "exchange the backpack for the bag", "l'étape suivante doit ouvrir le panier", "do the checkout",
