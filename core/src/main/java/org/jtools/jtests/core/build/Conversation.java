@@ -150,6 +150,18 @@ public final class Conversation {
                 yield runBuilder(message, builder -> builder.expectAt(index, expect.request(), siteLogin()), before);
             }
             case ChatCommand.DropCheck drop -> dropChecks(state, message, drop.numbers());
+            case ChatCommand.Duplicate duplicate -> {
+                List<Integer> indexes = duplicate.numbers().stream().map(number -> indexOf(state, number)).toList();
+                yield runBuilder(message, builder -> builder.duplicate(indexes, siteLogin()), before);
+            }
+            case ChatCommand.ShowSteps show -> {
+                session.addToChat(Kind.USER, message);
+                yield session.addToChat(Kind.INFO, session.scrub(stepsShown(state)));
+            }
+            case ChatCommand.Explain explain -> {
+                session.addToChat(Kind.USER, message);
+                yield session.addToChat(Kind.INFO, session.scrub(explained(state, explain.number())));
+            }
             // never asked of the model as steps to add: it reads one edit, said back, done on a yes
             case ChatCommand.Unclear unclear -> runBuilder(message, builder -> builder.translate(message, this::propose), before);
             case ChatCommand.Yes yes -> throw new IllegalStateException("taken above");
@@ -203,7 +215,8 @@ public final class Conversation {
     /** Whether the builder does that order, on its thread: what the model finds — steps added, changed or inserted. */
     private static boolean byTheBuilder(ChatCommand command) {
         return command instanceof ChatCommand.Build || command instanceof ChatCommand.Change || command instanceof ChatCommand.Insert
-                || command instanceof ChatCommand.Expect || command instanceof ChatCommand.Unclear;
+                || command instanceof ChatCommand.Expect || command instanceof ChatCommand.Unclear
+                || command instanceof ChatCommand.Duplicate;
     }
 
     /** Those steps removed, in one edit: every one checked first — the login, or a step there is not, refuses them all. */
@@ -286,6 +299,38 @@ public final class Conversation {
         return state.steps().size() == 1 ? "step " + first : "steps " + first + " to " + (first + state.steps().size() - 1);
     }
 
+    /** The test's steps, one a line, as the list numbers them: opening the site, the login, then each with its check. */
+    private static String stepsShown(BuildState state) {
+        StringBuilder lines = new StringBuilder("The test's steps:");
+        for (int number = TestPlan.OPEN_STEP; number < state.firstStepNumber() + state.steps().size(); number++) {
+            lines.append('\n').append(number).append(". ").append(oneStep(state, number));
+        }
+        if (state.steps().isEmpty()) lines.append("\nNo step of its own yet: say what the test should do.");
+        return lines.toString();
+    }
+
+    /** What step {@code number} does, and what it checks: refused for a step there is not. */
+    private static String explained(BuildState state, int number) {
+        if (number > TestPlan.OPEN_STEP && number < state.firstStepNumber() || number == TestPlan.OPEN_STEP) {
+            return "Step " + number + " " + Character.toLowerCase(oneStep(state, number).charAt(0)) + oneStep(state, number).substring(1);
+        }
+        indexOf(state, number);
+        return "Step " + number + ": " + oneStep(state, number);
+    }
+
+    /** One step as the chat says it: its explanation, what it does on the page, its check. */
+    private static String oneStep(BuildState state, int number) {
+        if (number == TestPlan.OPEN_STEP) return "Opens the site: " + state.url();
+        if (number < state.firstStepNumber()) {
+            return state.login() != null && state.login().byHand() ? "Logs in by hand: the test pauses there for a person to log in."
+                    : "Logs in with the site's login form.";
+        }
+        org.jtools.jtests.core.plan.PlanStep step = state.steps().get(number - state.firstStepNumber());
+        return step.action().caption().replaceAll("[.\\s]+$", "") + " (" + step.action().describe() + ")"
+                + (step.expected() == null ? "" : "; it checks: " + step.expected().caption().replaceAll("[.\\s]+$", "")
+                + " (" + step.expected().describe() + ")") + ".";
+    }
+
     /** A change read with the model, waiting for the user's yes, and the test it was read on. */
     private record Proposal(ChatCommand command, TestPlan plan) {}
 
@@ -322,6 +367,7 @@ public final class Conversation {
         List<Integer> numbers = switch (command) {
             case ChatCommand.Remove remove -> remove.numbers();
             case ChatCommand.DropCheck drop -> drop.numbers();
+            case ChatCommand.Duplicate duplicate -> duplicate.numbers();
             case ChatCommand.Move move -> move.numbers();
             case ChatCommand.MoveToEdge move -> move.numbers();
             case ChatCommand.Swap swap -> List.of(swap.first(), swap.second());

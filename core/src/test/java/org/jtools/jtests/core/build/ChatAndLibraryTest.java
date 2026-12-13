@@ -436,6 +436,33 @@ class ChatAndLibraryTest {
         return state.steps().stream().map(step -> step.expected() == null ? null : step.expected().caption()).toList();
     }
 
+    @Test
+    void duplicatesStepsThenPlaysTheTestAndSaysTheStepsWithoutChangingThem(@TempDir Path folder) throws Exception {
+        JTests jtests = withSteps(folder, "A", "B", "C");   // steps 2 to 4
+        jtests.chat("duplicate steps 2 and 3");
+        BuildState done = awaitEnd(jtests);
+        assertEquals(List.of("A", "B", "A", "B", "C"), captions(done));
+        List<String> said = lines(done);
+        assertTrue(said.contains("DONE Steps 2 and 3 done again: they are steps 4 and 5, the steps after them numbered again."), String.valueOf(said));
+        assertEquals("DONE The test's steps still work.", said.getLast());
+        assertEquals(captions(done), saved(jtests));
+        jtests.chat("undo");
+        assertEquals(List.of("A", "B", "C"), captions(jtests.state()), "undone as one order");
+        jtests.chat("repeat step 4");
+        assertEquals(List.of("A", "B", "C", "C"), captions(awaitEnd(jtests)));
+
+        int before = jtests.state().chat().size();
+        BuildState shown = jtests.chat("show the steps");
+        assertFalse(shown.working());
+        assertEquals(List.of("USER show the steps", "INFO The test's steps:\n1. Opens the site: https://app.example/home\n"
+                + "2. A (click text \"Orders\").\n3. B (click text \"Orders\").\n4. C (click text \"Orders\").\n"
+                + "5. C (click text \"Orders\")."), lines(shown).subList(before, shown.chat().size()));
+        assertEquals("INFO Step 3: B (click text \"Orders\").", lines(jtests.chat("what does step 3 do?")).getLast());
+        assertEquals("INFO Step 1 opens the site: https://app.example/home", lines(jtests.chat("que fait l'étape 1 ?")).getLast());
+        assertThrows(JTestsException.class, () -> jtests.chat("what does step 9 do?"));
+        assertEquals(4, jtests.state().steps().size(), "nothing changed");
+    }
+
     /** A test with steps of these captions, from step 2: no login. */
     private static JTests withSteps(Path folder, String... captions) throws Exception {
         JTests jtests = withTwoSteps(folder);

@@ -368,6 +368,15 @@ public final class BuildSession {
         }
     }
 
+    /** Copies of steps put at {@code index}: the browser no longer where the test's last step leaves it. */
+    void insertCopies(int index, List<PlanStep> copies) {
+        synchronized (lock) {
+            draft.insert(index, copies);
+            ready = false;
+            publish();
+        }
+    }
+
     /** The step at {@code index} as it was: none of the expected results the model proposed held. */
     void restoreStep(int index, PlanStep step) {
         synchronized (lock) {

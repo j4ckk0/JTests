@@ -155,6 +155,30 @@ public sealed interface ChatCommand {
         public String said() { return "drop the check" + (numbers.size() == 1 ? "" : "s") + " of " + described(numbers); }
     }
 
+    /** Steps done again right after the last of them, in their order, each with its check: in ascending order, each once. */
+    record Duplicate(List<Integer> numbers) implements ChatCommand {
+
+        public Duplicate {
+            if (numbers == null || numbers.isEmpty()) throw new IllegalArgumentException("no step to duplicate");
+            numbers = List.copyOf(new TreeSet<>(numbers));
+        }
+
+        @Override
+        public String said() { return "duplicate " + described(numbers); }
+    }
+
+    /** The test's steps said in the chat, as the list shows them: nothing changes. */
+    record ShowSteps() implements ChatCommand {
+        @Override
+        public String said() { return "show the steps"; }
+    }
+
+    /** What step {@code number} does, and what it checks, said in the chat: nothing changes. */
+    record Explain(int number) implements ChatCommand {
+        @Override
+        public String said() { return "what does step " + number + " do?"; }
+    }
+
     /** The test's login done by hand from now on: the test pauses there for a person to log in. */
     record LoginByHand() implements ChatCommand {
         @Override
@@ -211,6 +235,7 @@ public sealed interface ChatCommand {
                 + "“move steps 5 to 7 after step 2”, “move step 6 to the start”, “swap steps 3 and 4”, “after step 3: open the cart”, "
                 + "“at the start: accept the cookies”, “change step 3: click the cart instead”, “rename step 3: Open the cart”, "
                 + "“step 4 should check: the cart shows 1”, “drop the check of step 4”, "
+                + "“duplicate steps 3 to 5”, “show the steps”, “what does step 4 do?”, "
                 + "“log in by hand”, “undo”, “redo” — one change per message. "
                 + "To ask for an action on the page, say it without naming the test's steps.";
 
@@ -246,7 +271,7 @@ public sealed interface ChatCommand {
     Pattern REDO = Pattern.compile("(?:redo|refaire|refais|r[ée]tablir|r[ée]tablis)(?:\\s+(?:that|it|this|[çc]a|cela))?\\s*[.!]?");
     /** How a change of the steps starts: what the model is never asked. */
     Pattern EDIT_VERB = Pattern.compile("(?U)^(?:remove|delete|drop|move|put|rename|describe|change|replace|modify|swap|reorder|undo|redo|insert|ins[eè]r\\w*"
-            + "|supprim\\w*|enl[eè]v\\w*|d[ée]plac\\w*|mets|mettre|renomm\\w*|modifi\\w*|rempla\\w*|[ée]chang\\w*)\\b");
+            + "|duplicate|repeat|copy|dupliqu\\w*|r[ée]p[eè]t\\w*|copi\\w*|supprim\\w*|enl[eè]v\\w*|d[ée]plac\\w*|mets|mettre|renomm\\w*|modifi\\w*|rempla\\w*|[ée]chang\\w*)\\b");
     Pattern YES = Pattern.compile("(?U)(?:yes|y|yep|yeah|ok|okay|sure|do\\s+it|go|go\\s+ahead|right|correct|oui|ouais|d'accord|vas-y|allez-y"
             + "|fais-le|faites-le|c'est\\s+[çc]a|exactement)\\s*[.!]*");
     Pattern NO = Pattern.compile("(?U)(?:no|n|nope|cancel|don't|do\\s+not|non|laisse\\s+tomber|ne\\s+le\\s+fais\\s+pas|pas\\s+[çc]a)\\s*[.!]*");
@@ -281,6 +306,13 @@ public sealed interface ChatCommand {
     Pattern INSERT = Pattern.compile(INSERT_VERB + "(before|after|avant|apr[eè]s)\\s+" + STEP + "\\s*[:,;—–-]?\\s*(.+)", Pattern.DOTALL);
     Pattern INSERT_AT_START = Pattern.compile("(?:" + INSERT_VERB + "(?:at\\s+the\\s+(?:start|beginning)|au\\s+d[ée]but)"
             + "|start\\s+with|begin\\s+with|commencer?\\s+par|commencez\\s+par)\\s*[:,;—–-]?\\s*(.+)", Pattern.DOTALL);
+    Pattern DUPLICATE = Pattern.compile("(?:duplicate|repeat|copy|dupliquer?|dupliquez|r[ée]p[eè]te|r[ée]p[ée]ter|r[ée]p[ée]tez|copier?|copiez)\\s+"
+            + STEPS + "(?:\\s+(?:again|once\\s+more|encore(?:\\s+une\\s+fois)?))?\\s*[.!]?");
+    Pattern SHOW_STEPS = Pattern.compile("(?:(?:show|list|display|give|montre|affiche|liste|donne)(?:\\s*-?\\s*(?:me|moi))?\\s+(?:all\\s+)?"
+            + "(?:the\\s+|les\\s+|toutes\\s+les\\s+)?(?:steps|[ée]tapes)(?:\\s+(?:of\\s+the\\s+test|du\\s+test))?"
+            + "|what\\s+are\\s+the\\s+steps|quelles\\s+sont\\s+les\\s+[ée]tapes)\\s*[.!]?");
+    Pattern EXPLAIN = Pattern.compile("(?:what\\s+does|what\\s+is|explain|describe|que\\s+fait|qu'est-ce\\s+que\\s+fait|explique|d[ée]cris"
+            + "|c'est\\s+quoi)\\s+" + STEP + "(?:\\s+do)?\\s*[.!]?");
     /** What a step's expected result is called: "the check of step 4", "la vérification de l'étape 4". */
     String CHECK_NOUN = "(?:the\\s+|a\\s+|la\\s+|les\\s+|une\\s+)?(?:checks?|expected\\s+results?|expectations?|v[ée]rifications?"
             + "|r[ée]sultats?\\s+attendus?)\\s+(?:of|for|on|from|at|to|de|des|du|[àa]|pour|sur)\\s+";
@@ -351,6 +383,14 @@ public sealed interface ChatCommand {
         if (LOGIN_BY_HAND.matcher(lower).matches()) return new LoginByHand();
         if (UNDO.matcher(lower).matches()) return new Undo();
         if (REDO.matcher(lower).matches()) return new Redo();
+        if (SHOW_STEPS.matcher(lower).matches()) return new ShowSteps();
+        Matcher explain = EXPLAIN.matcher(lower);
+        if (explain.matches()) return new Explain(Integer.parseInt(explain.group(1)));
+        Matcher duplicate = DUPLICATE.matcher(lower);
+        if (duplicate.matches()) {
+            List<Integer> numbers = numbers(duplicate.group(1));
+            return numbers.isEmpty() ? new Unclear(said) : new Duplicate(numbers);
+        }
         Matcher drop = DROP_CHECK.matcher(lower);
         if (drop.matches()) {
             List<Integer> numbers = numbers(drop.group(1));

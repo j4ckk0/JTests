@@ -38,7 +38,7 @@ import org.jtools.jtests.core.step.StepParser;
 final class EditAnswer {
 
     /** The edits a model may answer with, as it is told them. */
-    static final Set<String> EDITS = Set.of("remove", "move", "swap", "rename", "change", "insert", "check", "drop_check", "none");
+    static final Set<String> EDITS = Set.of("remove", "move", "swap", "rename", "change", "insert", "check", "drop_check", "duplicate", "none");
     private static final int MAX_REQUEST = 500;
 
     private EditAnswer() {}
@@ -54,6 +54,7 @@ final class EditAnswer {
             case "none" -> null;
             case "remove" -> new ChatCommand.Remove(steps(json, first, last));
             case "drop_check" -> new ChatCommand.DropCheck(steps(json, first, last));
+            case "duplicate" -> new ChatCommand.Duplicate(steps(json, first, last));
             case "swap" -> {
                 List<Integer> two = steps(json, first, last);
                 if (two.size() != 2) throw new InvalidStepException("A swap names two different steps.");

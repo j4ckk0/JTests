@@ -47,6 +47,7 @@ public final class EditPrompt {
               {"edit": "insert", "before": 5, "request": "<what the new step should do>"}   (or "after": 3, or "at": "start")
               {"edit": "check", "step": 4, "request": "<what the step's check should verify>"}
               {"edit": "drop_check", "steps": [4]}                keeps those steps, drops only the check after each
+              {"edit": "duplicate", "steps": [3, 4]}              does those steps again, right after the last of them
               {"edit": "none", "reason": "<why no single edit above does what the person says>"}
             Example. The test's own steps:
               Step 3: Search for tea. Does: fill label "Search" with "tea".
@@ -63,6 +64,7 @@ public final class EditPrompt {
               "insert before the last step: check the price" -> {"edit": "insert", "before": 5, "request": "check the price"}
               "rename the result step: Open green tea" -> {"edit": "rename", "step": 4, "caption": "Open green tea"}
               "change the search step: search for coffee instead" -> {"edit": "change", "step": 3, "request": "search for coffee instead"}
+              "repeat the basket step" -> {"edit": "duplicate", "steps": [5]}
               "add a check after every step" -> {"edit": "none", "reason": "One edit per step."}
             Rules:
             - Use only the numbers of the steps listed: "the first step" is the first one listed, "the last step" the

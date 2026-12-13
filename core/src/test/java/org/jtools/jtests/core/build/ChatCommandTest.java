@@ -148,7 +148,7 @@ class ChatCommandTest {
         assertEquals(new ChatCommand.RemoveLast(2), ChatCommand.read("supprime les deux dernières étapes, s’il te plaît"));
         assertEquals(new ChatCommand.Build("tu peux ajouter le sac au panier ?"), ChatCommand.read("tu peux ajouter le sac au panier ?"),
                 "a request goes to the model as the user said it");
-        assertEquals(new ChatCommand.Build("What does step 4 do?"), ChatCommand.read("What does step 4 do?"), "a question is no order");
+        assertEquals(new ChatCommand.Build("What does the cart page show?"), ChatCommand.read("What does the cart page show?"), "a question about the page is no order");
     }
 
     @Test
@@ -171,6 +171,26 @@ class ChatCommandTest {
         for (String said : List.of("no", "No.", "cancel", "non", "laisse tomber")) {
             assertEquals(new ChatCommand.No(), ChatCommand.read(said), said);
         }
+    }
+
+    @Test
+    void readsADuplicateAndTheQuestionsThatChangeNothing() {
+        assertEquals(new ChatCommand.Duplicate(List.of(4)), ChatCommand.read("duplicate step 4"));
+        assertEquals(new ChatCommand.Duplicate(List.of(3, 4, 5)), ChatCommand.read("repeat steps 3 to 5, please"));
+        assertEquals(new ChatCommand.Duplicate(List.of(4)), ChatCommand.read("copy step four once more"));
+        assertEquals(new ChatCommand.Duplicate(List.of(4)), ChatCommand.read("duplique l'étape 4"));
+        assertEquals(new ChatCommand.Duplicate(List.of(3, 4, 5)), ChatCommand.read("répète les étapes 3 à 5 encore une fois"));
+        assertEquals(new ChatCommand.Unclear("duplicate the cart step"), ChatCommand.read("duplicate the cart step"), "for the model to read");
+
+        for (String said : List.of("show the steps", "Show me the steps", "list all the steps", "what are the steps?", "montre-moi les étapes",
+                "affiche les étapes du test", "quelles sont les étapes ?")) {
+            assertEquals(new ChatCommand.ShowSteps(), ChatCommand.read(said), said);
+        }
+        assertEquals(new ChatCommand.Explain(4), ChatCommand.read("what does step 4 do?"));
+        assertEquals(new ChatCommand.Explain(4), ChatCommand.read("explain step four"));
+        assertEquals(new ChatCommand.Explain(4), ChatCommand.read("que fait l’étape 4 ?"));
+        assertEquals(new ChatCommand.Explain(4), ChatCommand.read("describe step 4"));
+        assertEquals(new ChatCommand.Rename(4, "Open the cart"), ChatCommand.read("describe step 4: Open the cart"), "with words: a rename");
     }
 
     @Test
@@ -209,6 +229,7 @@ class ChatCommandTest {
         for (ChatCommand command : List.of(new ChatCommand.Remove(3), new ChatCommand.Remove(List.of(5, 6, 7, 8)),
                 new ChatCommand.Remove(List.of(5, 6)), new ChatCommand.Remove(List.of(2, 4, 7)), new ChatCommand.Move(4, 3, true), new ChatCommand.Move(3, 4, false),
                 new ChatCommand.Rename(3, "Open the list of orders"), new ChatCommand.LoginByHand(), new ChatCommand.Undo(), new ChatCommand.Redo(), new ChatCommand.Yes(), new ChatCommand.No(),
+                new ChatCommand.Duplicate(List.of(4)), new ChatCommand.Duplicate(List.of(3, 4, 5)), new ChatCommand.ShowSteps(), new ChatCommand.Explain(4),
                 new ChatCommand.Expect(4, "the cart shows 1"), new ChatCommand.DropCheck(4), new ChatCommand.DropCheck(List.of(4, 5, 6)),
                 new ChatCommand.RemoveLast(1), new ChatCommand.RemoveLast(3), new ChatCommand.RemoveAfter(5),
                 new ChatCommand.Move(List.of(5, 6, 7), 2, false), new ChatCommand.MoveToEdge(List.of(6), true),

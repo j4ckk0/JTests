@@ -224,6 +224,32 @@ final class TestBuilder {
         keep.accept(session.testToSave());
     }
 
+    /**
+     * The steps at those indexes done again right after the last of them, in their order, each with its check — no
+     * model asked: the same actions —, then the whole test played to see its steps still work: a step done twice may
+     * leave the page otherwise for those after it.
+     */
+    void duplicate(List<Integer> indexes, Credentials siteLogin) {
+        BuildState state = session.state();
+        int first = state.firstStepNumber(), at = indexes.getLast() + 1;
+        List<PlanStep> copies = indexes.stream().map(index -> state.steps().get(index)).toList();
+        session.insertCopies(at, copies);
+        keep.accept(session.testToSave());
+        List<Integer> numbers = indexes.stream().map(index -> first + index).toList();
+        int from = first + at, to = from + copies.size() - 1;
+        List<Integer> copied = java.util.stream.IntStream.rangeClosed(from, to).boxed().toList();
+        say(Kind.DONE, (copies.size() == 1 ? "Step " + numbers.getFirst() + " done again: it is step " + from
+                : "S" + ChatCommand.described(numbers).substring(1) + " done again: they are " + ChatCommand.described(copied))
+                + (to < first + session.state().steps().size() - 1 ? ", the steps after them numbered again." : "."));
+        try {
+            say(Kind.INFO, "Playing the test, to check its steps still work…");
+            stoppable(() -> session.playToTheEnd(siteLogin));
+            say(Kind.DONE, "The test's steps still work.");
+        } catch (JTestsException broken) {
+            problemOrStopped(broken);
+        }
+    }
+
     /** The expected result of the step just done, asked until one holds: whether one did. */
     private boolean findExpected(int number) {
         while (!job.stopAsked()) {

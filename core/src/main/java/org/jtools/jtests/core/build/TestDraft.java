@@ -139,6 +139,11 @@ final class TestDraft {
         steps.set(index, step);
     }
 
+    /** Steps put at {@code index}, those there from it on after them: copies of steps, done again. */
+    void insert(int index, List<PlanStep> more) {
+        steps.addAll(index, more);
+    }
+
     /** Steps put back at the end. */
     void append(List<PlanStep> more) {
         steps.addAll(more);
