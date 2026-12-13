@@ -336,10 +336,12 @@ public sealed interface ChatCommand {
     /**
      * Steps named together as the object of the edit verb, their names joined by "and": "remove the template and
      * reference steps", "drop the cart and the payment steps" — which STEP_OBJECT, stopping at "and" lest it reach a
-     * second action's steps, does not see; never "put Tea in the field and go to the next step".
+     * second action's steps, does not see. After "and" come names only, a "the" first: never "put Tea in the field and
+     * go to the next step", "change the quantity and follow the steps", a second action's verb and its object.
      */
     Pattern STEP_PAIR = Pattern.compile("(?U)^\\S+\\s+(?:(?!(?:to|on|onto|into|in|at|through|then|and|or)\\b)[\\p{L}\\d'’-]+\\s+){1,4}?"
-            + "and\\s+(?:(?!(?:to|on|onto|into|in|at|through|then|and|or)\\b)[\\p{L}\\d'’-]+\\s+){0,3}?steps(?!\\p{L})");
+            + "and\\s+(?:the\\s+)?(?:(?!(?:to|on|onto|into|in|at|through|then|and|or|the|a|an|next|following|remaining|other|these|those)\\b)"
+            + "[\\p{L}\\d'’-]+\\s+){1,3}?steps(?!\\p{L})");
     /**
      * A change of the steps said without an edit verb first, on the first line: "the borrow step should press Reserve
      * instead", "no need to check the loan anymore", "add a step before logging out: …", "do the borrow step twice",

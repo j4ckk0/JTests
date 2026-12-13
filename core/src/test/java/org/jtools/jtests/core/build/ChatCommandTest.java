@@ -171,7 +171,8 @@ class ChatCommandTest {
         }
         for (String said : List.of("remove the backpack from the cart", "delete the item in the cart", "move to the checkout page",
                 "change the quantity to 2", "check that the cart shows 1", "supprime le sac du panier", "move to the next step",
-                "put Tea in the Product field and go to the next step", "put Tea and Milk in the cart and go to the payment steps", "put the backpack in the cart\nthen go to the checkout step",
+                "put Tea in the Product field and go to the next step", "put Tea and Milk in the cart and go to the payment steps",
+                "change the quantity and follow the steps", "rename the file and complete the next steps", "put the backpack in the cart\nthen go to the checkout step",
                 "mets Tea dans le champ puis passe à l'étape suivante", "move on to the payment step", "go to the next step",
                 "the next step should open the cart", "add a step that opens the cart", "don't check the newsletter box",
                 "call the support line", "exchange the backpack for the bag", "l'étape suivante doit ouvrir le panier", "do the checkout",

@@ -84,7 +84,9 @@ together were read, in brackets:
 
 What the bank showed was left, but for one, mended since — so the bank is no longer fully held out: a score of it
 from now on includes one sentence mended for it. "Remove the template and reference steps", taken for steps to add,
-is now a change of the steps, which the steps' words number (*remove steps 8 and 9*). Still left: the French words no
+is now a change of the steps, which the steps' words number (*remove steps 8 and 9*); measured again the same day,
+two runs each, the bank's readings right are 16, 17 of 21 for the 1.7b and 17, 17 of 21 for the 7b, 11 of them by the
+steps' words, and the chat reads its 3 by itself right. Still left: the French words no
 other set has — *le modèle*, the template, *le solde*, the balance — not read as the steps' own; "right after the
 amount" and "swap the amount and the reference" read as the step next to it by the 7b.
 
@@ -125,10 +127,13 @@ of the sentence's words — a CSS selector read by the name the page's elements 
 undo.* Refusing them would have refused right ones too: in the runs above, 9 of the 54 right clicks and fills had none
 of the words — `input[name=q]` for "search for tea", the e-mail field, "rapports" for Reports. Measured the same day,
 two runs each, the scores as before (1.7b 7, 6 of 10 and 6, 6 of 14; 7b 8, 8 and 11, 12), every click or fill on a
-wrong element was doubted, 14 of 14 for the 1.7b and the 7b's one; its other wrong steps, not doubted, were
-navigations — /menu, /contact-us — and the right field typed the wrong value. 7 right steps were doubted; three causes
-were then mended — a selector's quotes, *e-mail* for Email, *rapports* for Reports —, which leaves none of the 7 doubted
-when the lines are read again; two of them are held-out cases, so that last figure is no longer held out.
+wrong element was doubted, 14 of 14 for the 1.7b and the 7b's one; the wrong steps not doubted were navigations —
+/menu, /contact-us — and the right field typed the wrong value, "du thé" (doubted once, through the quotes below). 7
+right steps were doubted; three causes were then mended — a selector's quotes, *e-mail* for Email, *rapports* for
+Reports —, two of them held-out cases, so what follows is no longer held out: the three pairs run again, two runs
+each, 20 of their 24 steps were right and none of them doubted; the 1.7b's click on the Menu for "ouvre les rapports",
+wrong, still was. The quotes were not met again — every selector that time had the list's own —: a unit test covers
+them.
 
 ## Project layout
 
