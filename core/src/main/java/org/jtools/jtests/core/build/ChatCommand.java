@@ -34,7 +34,8 @@ import java.util.stream.Collectors;
  * words — "change step 2: click the cart instead", "after step 3: open the cart", "step 4 should check: the cart
  * shows 1" —; anything else is what the test
  * should do next, for the model. Step numbers are the ones the list shows:
- * opening the site step 1, the login 2. English and French, a "please" around them taken off. A message that starts as
+ * opening the site step 1, the login 2, in figures or in words up to twenty. English and French, a "please" around
+ * them taken off. A message that starts as
  * a change of the steps and names one, but that JTests cannot read, is {@link Unclear}: never sent to the model, which
  * answers only with an action on the page. The page's step buttons send these records as they are, never a sentence
  * to read back: each gives the sentence the user would have typed for it ({@link #said}), which the conversation shows.
@@ -262,6 +263,21 @@ public sealed interface ChatCommand {
     Pattern CHANGE = Pattern.compile("(?:change|replace|modify|modifier?|modifiez|remplacer?|remplacez)\\s+" + STEP + "\\s*[:,;-]?\\s*(.+)",
             Pattern.DOTALL);
 
+    /** Numbers said in words, up to twenty, in English and French: what a step reference may say instead of figures. */
+    List<String> NUMBER_WORDS = List.of("", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
+            "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty");
+    List<String> MOTS_NOMBRES = List.of("", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze",
+            "treize", "quatorze", "quinze", "seize", "dix-sept", "dix-huit", "dix-neuf", "vingt");
+    /** A number in words: the longest first, "dix-sept" before "dix", "seventeen" before "seven". */
+    String NUMBER_WORD = "(?:" + java.util.stream.Stream.concat(NUMBER_WORDS.stream(), MOTS_NOMBRES.stream()).filter(word -> !word.isEmpty())
+            .distinct().sorted(java.util.Comparator.comparingInt(String::length).reversed()).collect(Collectors.joining("|")) + "|une)(?![\\p{L}-])";
+    /** The numbers of a step reference: "step two", "steps five to seven", "les étapes deux et trois" — \\b would see no word start in "étapes". */
+    Pattern STEP_NUMBER_WORDS = Pattern.compile("(?<![\\p{L}\\d])(?:steps?|[ée]tapes?)\\s+((?:\\d+|" + NUMBER_WORD + ")(?:\\s*(?:,|and|et|&|to|through|thru|-|–|à)\\s*"
+            + "(?:\\d+|" + NUMBER_WORD + "))*)");
+    /** How many of the first or last steps: "the last two steps", "the two last steps", "les deux dernières étapes". */
+    Pattern COUNT_WORDS = Pattern.compile("(?<![\\p{L}\\d])(?:(?:last|first|derni[eè]res|premi[eè]res)\\s+(" + NUMBER_WORD + ")|(" + NUMBER_WORD
+            + ")\\s+(?:last|first|derni[eè]res|premi[eè]res))\\s+(?:steps|[ée]tapes)(?![\\p{L}\\d])");
+
     /** A numbered item's mark at the start of a line: "1. ", "2) ". */
     Pattern NUMBERED = Pattern.compile("\\d{1,2}[.)]\\s+");
     /** A numbered item's mark anywhere in a numbered line: "1. log in 2. add the backpack". */
@@ -293,7 +309,7 @@ public sealed interface ChatCommand {
     /** What the message asks. */
     static ChatCommand read(String message) {
         String said = message.strip();
-        String asked = polite(said);
+        String asked = inFigures(polite(said));
         String lower = asked.toLowerCase(Locale.ROOT);
         if (LOGIN_BY_HAND.matcher(lower).matches()) return new LoginByHand();
         if (UNDO.matcher(lower).matches()) return new Undo();
@@ -347,6 +363,41 @@ public sealed interface ChatCommand {
         if (change.matches()) return new Change(Integer.parseInt(change.group(1)), asked.substring(change.start(2)).strip());
         if (EDIT_VERB.matcher(lower).find() && STEP_NAMED.matcher(lower).find()) return new Unclear(said);
         return new Build(said);
+    }
+
+    /**
+     * The message with the numbers of its step references in figures — "remove the last two steps" is "remove the last
+     * 2 steps", "move steps five to seven after step two" is "move steps 5 to 7 after step 2" —, the rest as it was:
+     * "rename step three: Open two carts" keeps "two carts".
+     */
+    static String inFigures(String asked) {
+        String lower = asked.toLowerCase(Locale.ROOT);
+        // a letter whose lower case is longer would shift every offset: such a message is read as it is
+        if (lower.length() != asked.length()) return asked;
+        StringBuilder figures = new StringBuilder(asked);
+        List<int[]> words = new ArrayList<>();
+        Pattern word = Pattern.compile(NUMBER_WORD);
+        for (Pattern reference : List.of(STEP_NUMBER_WORDS, COUNT_WORDS)) {
+            Matcher found = reference.matcher(lower);
+            while (found.find()) {
+                for (int group = 1; group <= found.groupCount(); group++) {
+                    if (found.group(group) == null) continue;
+                    Matcher each = word.matcher(lower).region(found.start(group), found.end(group));
+                    while (each.find()) words.add(new int[] {each.start(), each.end()});
+                }
+            }
+        }
+        // replaced from the end, so that the offsets before each stay true
+        words.sort((a, b) -> Integer.compare(b[0], a[0]));
+        int last = Integer.MAX_VALUE;
+        for (int[] span : words) {
+            if (span[1] > last) continue;
+            String said = lower.substring(span[0], span[1]);
+            int number = said.equals("une") ? 1 : NUMBER_WORDS.contains(said) ? NUMBER_WORDS.indexOf(said) : MOTS_NOMBRES.indexOf(said);
+            figures.replace(span[0], span[1], String.valueOf(number));
+            last = span[0];
+        }
+        return figures.toString();
     }
 
     /** The message without the words that only ask nicely around it: "please remove step 5, thanks" is "remove step 5". */

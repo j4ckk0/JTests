@@ -10,7 +10,8 @@ It works in three modes, from one page, **Build**:
   the cart”*. Each line, or numbered item, of a message adds **one step**: an action the model finds on the page, and
   its **expected result**, which JTests checks there. JTests works out of sight and says what it does: it opens the
   site (step 1) and logs in (step 2), and before adding a step it plays the test's steps again from the start. Change
-  the steps in the chat, in English or French, a *please* welcome, or with a step's buttons:
+  the steps in the chat, in English or French, a *please* welcome, the step numbers in figures or in words up to twenty
+  (*remove the last two steps*), or with a step's buttons:
 
   | To | Say |
   |---|---|

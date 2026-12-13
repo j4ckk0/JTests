@@ -112,6 +112,28 @@ class ChatCommandTest {
     }
 
     @Test
+    void readsTheStepNumbersInWordsAndOnlyThem() {
+        assertEquals(new ChatCommand.RemoveLast(2), ChatCommand.read("remove the last two steps"));
+        assertEquals(new ChatCommand.RemoveLast(3), ChatCommand.read("Delete the three last steps, please"));
+        assertEquals(new ChatCommand.RemoveLast(2), ChatCommand.read("supprime les deux dernières étapes"));
+        assertEquals(new ChatCommand.Move(List.of(5, 6, 7), 2, false), ChatCommand.read("move steps five to seven after step two"));
+        assertEquals(new ChatCommand.Swap(3, 4), ChatCommand.read("swap steps Three and Four"));
+        assertEquals(new ChatCommand.Remove(17), ChatCommand.read("remove step seventeen"));
+        assertEquals(new ChatCommand.Remove(7), ChatCommand.read("remove step seven"));
+        assertEquals(new ChatCommand.Remove(List.of(17, 18)), ChatCommand.read("supprime les étapes dix-sept et dix-huit"));
+        assertEquals(new ChatCommand.MoveToEdge(List.of(6), false), ChatCommand.read("déplace l'étape six à la fin"));
+        assertEquals(new ChatCommand.RemoveAfter(5), ChatCommand.read("remove everything after step five"));
+        assertEquals(new ChatCommand.DropCheck(4), ChatCommand.read("drop the check of step four"));
+
+        assertEquals(new ChatCommand.Rename(3, "Open two carts"), ChatCommand.read("rename step three: Open two carts"), "the words kept");
+        assertEquals(new ChatCommand.Insert(3, false, "add two items"), ChatCommand.read("after step three: add two items"));
+        assertEquals(new ChatCommand.Build("add two backpacks to the cart"), ChatCommand.read("add two backpacks to the cart"), "no step named");
+        assertEquals(new ChatCommand.Build("Click step one of the wizard"), ChatCommand.read("Click step one of the wizard"),
+                "a request is sent as the user said it");
+        assertEquals("remove steps 5, 6", ChatCommand.inFigures("remove steps 5, six"), "figures and words mixed");
+    }
+
+    @Test
     void readsUndoAndRedo() {
         for (String undo : List.of("undo", "Undo that.", "please undo the last change", "annule", "annule ça", "défais la dernière modification")) {
             assertEquals(new ChatCommand.Undo(), ChatCommand.read(undo), undo);
