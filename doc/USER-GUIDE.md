@@ -37,9 +37,10 @@ It works in three modes, from one page, **Build**:
   read has none of your words while another step has some, the chat says so — *Step 6 has none of your words, step 7
   (Pay) has* —; say *no*, then name the step by its number. It says so too when the model read another kind of change
   than your sentence's verb asks — *I read a check, while your sentence says “copy”* —, or put a step on the other side
-  of the one your sentence names: *Your sentence says after step 7 (Type the guest's name), and I read before it*. A
-  sentence that may be a change of the steps or steps to add — *look for Foundation instead of Dune*, *mets la
-  recherche à la fin* — is asked about first: say *change* or *add*. The model may read several checks or changes
+  of the one your sentence names: *Your sentence says after step 7 (Type the guest's name), and I read before it*. The
+  words tests use most are matched in French and in English alike: *supprime l'étape du paiement* finds the step
+  *Pay*. A sentence that may be a change of the steps or steps to add — *look for Foundation instead of Dune*, *mets
+  la recherche à la fin* — is asked about first: say *change* or *add*. The model may read several checks or changes
   in it, one per step — *add a check after every step* —: said back together, done one after another, undone as one;
   checks alone are all found in one play of the test, as a check never changes the page. When it reads no change it can do
   — edits of different kinds at once, something none of them does — the chat says the forms JTests reads. *Stop* stops at once. Each step is saved as it is added.

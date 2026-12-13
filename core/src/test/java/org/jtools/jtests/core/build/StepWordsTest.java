@@ -69,6 +69,17 @@ class StepWordsTest {
     }
 
     @Test
+    void readsTheWordsTestsUseMostInFrenchAsInEnglish() throws Exception {
+        assertEquals("Step 6 has none of your words, step 7 (Pay) has: if you meant it, say “no”, then name the steps by their numbers.",
+                StepWords.doubt("supprime l'étape du paiement", shop(), 2, List.of(6)));
+        assertEquals("", StepWords.doubt("supprime l'étape du paiement", shop(), 2, List.of(7)));
+        assertEquals("", StepWords.doubt("supprime les étapes du panier", shop(), 2, List.of(3, 4, 5)), "panier: the cart");
+        assertEquals("Your sentence says after step 7 (Pay), and I read before it: if that is not what you meant, say “no”, then say it with the step numbers.",
+                StepWords.placeDoubt("déplace l'étape de l'inventaire après le paiement", shop(), 2, new ChatCommand.Move(List.of(2), 7, true)));
+        assertEquals(List.of("nombre", "nuits", "night", "nights", "nuit"), StepWords.words("nombre de nuits"), "nom is not nombre");
+    }
+
+    @Test
     void saysNothingWhenTheStepsHaveTheWordsOrWhenNoStepHasThem() throws Exception {
         assertEquals("", StepWords.doubt("remove the payment step", shop(), 2, List.of(7)));
         assertEquals("", StepWords.doubt("move the step that opens the cart before the backpack step", shop(), 2, List.of(4)));
@@ -77,7 +88,7 @@ class StepWordsTest {
         assertEquals("", StepWords.doubt("move the first step after the payment step", shop(), 2, List.of(2)), "a step named by its place");
         assertEquals("", StepWords.doubt("the last step should click Checkout instead", shop(), 2, List.of(7)));
         assertEquals("", StepWords.doubt("déplace la deuxième étape après le paiement", shop(), 2, List.of(3)));
-        assertEquals("", StepWords.doubt("supprime l'étape du paiement", shop(), 2, List.of(6)), "French on steps explained in English: no evidence");
+        assertEquals("", StepWords.doubt("supprime l'étape de la livraison", shop(), 2, List.of(6)), "no step has the words");
         assertEquals("", StepWords.doubt("remove the payment step, step 6", shop(), 2, List.of(6)), "a number the user gave");
         assertEquals("", StepWords.doubt("rename the payment step: Open the cart", shop(), 2, List.of(7)), "a new name is no step's name");
         assertEquals("", StepWords.doubt("remove the payment step", shop(), 2, List.of()));

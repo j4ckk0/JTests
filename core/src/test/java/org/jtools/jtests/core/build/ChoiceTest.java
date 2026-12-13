@@ -52,6 +52,7 @@ class ChoiceTest {
         assertTrue(Conversation.Choice.mayBeAChange("look for Foundation instead of Dune", library()));
         assertTrue(Conversation.Choice.mayBeAChange("after opening my loans, check that Dune is listed", library()));
         assertTrue(Conversation.Choice.mayBeAChange("mets la recherche à la fin", library()), "an edit verb, in French on English steps");
+        assertTrue(Conversation.Choice.mayBeAChange("après avoir ouvert mes prêts, vérifie que Dune est listé", library()), "French words for the step's");
     }
 
     @Test

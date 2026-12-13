@@ -35,9 +35,9 @@ import org.jtools.jtests.core.step.BrowserStep;
 /**
  * A check, with no model, of the steps a model read in a sentence that names them by their words: "remove the payment
  * step". A small model often takes the neighbouring step; when a step it named has none of the sentence's words while
- * other steps have some, the chat says so before the user's yes. It says nothing when no step has the sentence's
- * words — a sentence in French on steps explained in English —, and nothing for a sentence that gives step numbers
- * or names a step by its place: "the first step", "the last 2 steps", "la deuxième étape".
+ * other steps have some, the chat says so before the user's yes. The words tests use most count in English and in
+ * French alike (SAME_WORDS). It says nothing when no step has the sentence's words, and nothing for a sentence that
+ * gives step numbers or names a step by its place: "the first step", "the last 2 steps", "la deuxième étape".
  */
 final class StepWords {
 
@@ -58,6 +58,44 @@ final class StepWords {
             "dernier", "debut", "fin", "chaque", "toutes", "tous", "fois", "encore");
 
     private static final Pattern WORD = Pattern.compile("\\p{L}+");
+    /**
+     * The words tests use most, in English and in French, written without accents: a word of one stands for the
+     * others, so that "supprime l'étape du paiement" finds the step "Pay". A stem of five letters or more stands for
+     * the words it begins, a shorter one for itself only: "nom" is not "nombre".
+     */
+    private static final List<List<String>> SAME_WORDS = List.of(
+            List.of("pay", "paid", "paying", "payment", "paiement", "payer", "paye", "regle", "reglement"),
+            List.of("cart", "basket", "panier"),
+            List.of("search", "recherch", "cherche", "chercher"),
+            List.of("name", "nom"),
+            List.of("receipt", "recu", "facture", "invoice"),
+            List.of("room", "rooms", "chambre"),
+            List.of("night", "nights", "nuit", "nuits"),
+            List.of("arrival", "arrive", "arrivee"),
+            List.of("login", "log", "connexion", "connecter", "connecte"),
+            List.of("logout", "deconnexion", "deconnecter", "deconnecte"),
+            List.of("order", "orders", "commande", "commander"),
+            List.of("book", "books", "livre", "livres"),
+            List.of("borrow", "emprunt"),
+            List.of("loan", "loans", "pret", "prets"),
+            List.of("save", "saved", "enregistr", "sauvegard"),
+            List.of("confirm", "confirmation"),
+            List.of("download", "telecharg"),
+            List.of("open", "opens", "opening", "opened", "ouvre", "ouvrir", "ouvert", "ouverte", "ouverture"),
+            List.of("product", "produit"),
+            List.of("item", "items", "article", "articles"),
+            List.of("price", "prix", "tarif"),
+            List.of("home", "accueil"),
+            List.of("account", "compte"),
+            List.of("profile", "profil"),
+            List.of("password", "motdepasse"),
+            List.of("user", "username", "utilisateur"),
+            List.of("inventory", "inventaire", "stock"),
+            List.of("checkout", "caisse"),
+            List.of("bag", "backpack", "sac"),
+            List.of("total", "montant"),
+            List.of("delivery", "shipping", "livraison"),
+            List.of("address", "adresse"));
     /** A step named by its place, which the model reads from the list, not from the step's words. */
     private static final Pattern BY_PLACE = Pattern.compile("(?U)(?<!\\p{L})(?:first|second|third|fourth|fifth|last|next|previous"
             + "|premi[eè]re?s?|deuxi[eè]mes?|seconde?s?|troisi[eè]mes?|quatri[eè]mes?|cinqui[eè]mes?|derni[eè]re?s?|suivante?s?|pr[ée]c[ée]dente?s?)"
@@ -106,12 +144,12 @@ final class StepWords {
      * are fewer —, "opening my loans" and "Open my loans".
      */
     static boolean namesAStep(String text, List<PlanStep> steps, int atLeast) {
-        List<String> asked = words(text).stream().distinct().toList();
+        List<List<String>> asked = wordsEach(text);
         if (asked.isEmpty()) return false;
         int needed = Math.min(atLeast, asked.size());
         return steps.stream().anyMatch(step -> {
             List<String> stepWords = words(text(step));
-            return asked.stream().filter(one -> shares(List.of(one), stepWords)).count() >= needed;
+            return asked.stream().filter(one -> shares(one, stepWords)).count() >= needed;
         });
     }
 
@@ -149,12 +187,12 @@ final class StepWords {
 
     /** The index of the one step that has the most of these words; -1 when none has any, or two have as many. */
     private static int namedBest(String text, List<PlanStep> steps) {
-        List<String> asked = words(text).stream().distinct().toList();
+        List<List<String>> asked = wordsEach(text);
         int best = -1, most = 0;
         boolean alone = false;
         for (int i = 0; i < steps.size(); i++) {
             List<String> stepWords = words(text(steps.get(i)));
-            int shared = (int) asked.stream().filter(one -> shares(List.of(one), stepWords)).count();
+            int shared = (int) asked.stream().filter(one -> shares(one, stepWords)).count();
             if (shared > most) {
                 best = i;
                 most = shared;
@@ -189,15 +227,28 @@ final class StepWords {
         return text.toString();
     }
 
-    /** The words of a text that may name a step: lower case, without accents, three letters or more. */
+    /** The words of a text that may name a step: lower case, without accents, three letters or more, then those that stand for each. */
     static List<String> words(String text) {
+        return wordsEach(text).stream().flatMap(List::stream).toList();
+    }
+
+    /** Each word of a text that may name a step, with the words that stand for it: what is counted is the user's own. */
+    private static List<List<String>> wordsEach(String text) {
         String plain = Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT);
-        List<String> words = new ArrayList<>();
+        List<List<String>> each = new ArrayList<>();
         Matcher word = WORD.matcher(plain);
         while (word.find()) {
-            if (word.group().length() >= 3 && !NOT_NAMES.contains(word.group())) words.add(word.group());
+            String one = word.group();
+            if (one.length() < 3 || NOT_NAMES.contains(one)) continue;
+            List<String> same = new ArrayList<>(List.of(one));
+            for (List<String> group : SAME_WORDS) {
+                if (group.stream().anyMatch(stem -> stem.length() >= 5 ? one.startsWith(stem) : one.equals(stem))) {
+                    group.stream().filter(other -> !other.equals(one)).forEach(same::add);
+                }
+            }
+            each.add(same);
         }
-        return words;
+        return each;
     }
 
     /** Whether a word of one is a word of the other, or begins it: "pay" and "payment", "borrow" and "borrowing". */
