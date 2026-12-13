@@ -95,12 +95,20 @@ mvn -o -pl runner -am test -Dtest=BuildTrialTest -Dsurefire.failIfNoSpecifiedTes
 ```
 
 Its 24 cases come in pairs, the same sentence in English and in French: 10 to tune on, 14 held out, measured only.
-The scores of 13 December 2026, two runs each, the right actions of each half:
+The scores of 13 December 2026, two runs each, the right actions of each half; before the model was told the test's
+first page, in brackets:
 
 | Model | tuning | held out |
 |---|---|---|
-| qwen3:1.7b | 5, 4 of 10 | 7, 7 of 14 |
-| qwen2.5:7b | 6, 6 of 10 | 12, 11 of 14 |
+| qwen3:1.7b | 6, 7 of 10 (5, 4) | 7, 6 of 14 (7, 7) |
+| qwen2.5:7b | 8, 8 of 10 (6, 6) | 12, 12 of 14 (12, 11) |
+
+"Go back to the home page" from a page without the site's menu, which the 1.7b and the 7b sent to /orders, now goes
+home, four times in four for each; held out, the 7b goes home from the help page too, the 1.7b still does not. What
+the 1.7b gets wrong is a click on an element the sentence does not name — the product field to log out —, the 7b's
+misses an answer that it cannot. Neither logs out from the orders page, which has no link to it. "Save the order",
+held out, shows how far a small model moves with any change of its input: four runs each, the 1.7b was right 1 time
+in English and 4 in French before, 4 in English and 0 in French after.
 
 ## Project layout
 

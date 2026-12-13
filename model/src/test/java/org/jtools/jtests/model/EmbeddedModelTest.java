@@ -154,7 +154,7 @@ class EmbeddedModelTest {
             LanguageModel model = catalogue.integrated(integrated.server().orElseThrow(), integrated.resolve(""));
             PageSnapshot page = new PageSnapshot("http://127.0.0.1:8080/home", "Home",
                     "- heading \"Welcome\" [level=1]\n- navigation:\n  - link \"Orders\"\n  - link \"Help\"");
-            String answer = model.answer(StepPrompt.next("Open the orders", false, List.of(), "", "", page, "", model.maxPageChars()));
+            String answer = model.answer(StepPrompt.next("Open the orders", false, "", List.of(), "", "", page, "", model.maxPageChars()));
             assertFalse(answer.contains("<think>"), answer);
             NextStep next = StepParser.parse(answer, URI.create("http://127.0.0.1:8080"));
             assertInstanceOf(NextStep.Proposed.class, next, answer);

@@ -73,8 +73,9 @@ a checkout's — is added with the button that leads there, and the next analysi
 in by hand adds nothing: JTests cannot take a login it does not know out of what the pages show.
 
 At each step the model gets the part of the map that matters — what most pages show, said once; the pages that match
-the step and the way there from the page it is on —, with your **notes** on the site. Against a map that reached
-every page its links lead to, an address it does not know is refused.
+the step and the way there from the page it is on —, with your **notes** on the site, and the test's first page,
+where it starts after the login: "go back to the home page" goes there from a page without the site's menu. Against
+a map that reached every page its links lead to, an address it does not know is refused, but that first page.
 
 ![Build: the site and its map, the test, the chat that built it, and its actions](images/build.png)
 

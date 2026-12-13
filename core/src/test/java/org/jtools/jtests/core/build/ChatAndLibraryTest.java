@@ -923,6 +923,38 @@ class ChatAndLibraryTest {
     }
 
     @Test
+    void tellsTheTestsFirstPageAndTakesItThoughTheMapLacksIt(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
+        LanguageModel goesHome = new LanguageModel() {
+            @Override
+            public String answer(ModelRequest request) {
+                asked.add(request.question());
+                return request.question().contains("The step just done")
+                        ? "{\"action\":\"expect_visible\",\"target\":{\"by\":\"text\",\"text\":\"Welcome\"},\"caption\":\"Shown\"}"
+                        : "{\"action\":\"navigate\",\"value\":\"https://app.example/home\",\"caption\":\"Go back home\"}";
+            }
+
+            @Override
+            public String describe() { return "fake"; }
+        };
+        JTests jtests = new JTests(visible -> new BuildSessionTest.FakeBrowser(), settings -> goesHome, ModelSettingsStore.inMemory(), workbench);
+        jtests.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+        // a complete map that never reached the page the test starts on
+        workbench.workspace().writeSiteMap(site.id(), SiteMapMarkdown.write(new SiteMap(
+                "https://app.example", "2026-12-09 10:00", "", List.of(
+                        new SiteMap.Page("/orders", "Orders", List.of("Your orders"), List.of(), List.of())), "")));
+
+        jtests.createTest(site.id(), "GoHome");
+        jtests.chat("go back to the home page");
+        BuildState done = awaitEnd(jtests);
+
+        assertTrue(asked.getFirst().contains("The test's first page (where it starts, the site's home): https://app.example/home"), asked.getFirst());
+        assertEquals(List.of("Go back home"), captions(done), "the first page taken, though the map does not list it: " + asked);
+    }
+
+    @Test
     void refusesNoAddressAgainstAPartialMap(@TempDir Path folder) throws Exception {
         Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
         LanguageModel navigates = new LanguageModel() {

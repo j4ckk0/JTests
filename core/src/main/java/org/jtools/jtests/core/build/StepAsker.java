@@ -38,6 +38,7 @@ import org.jtools.jtests.core.step.Target;
 import org.jtools.jtests.core.step.InvalidStepException;
 import org.jtools.jtests.core.step.NextStep;
 import org.jtools.jtests.core.plan.PlanStep;
+import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.step.StepParser;
 
 /**
@@ -63,6 +64,7 @@ final class StepAsker {
         Browser browser = site.loggedInBrowser();
         boolean expecting = draft.isExpecting();
         String refusal = draft.feedback();
+        String firstPage = firstPage(draft.plan());
         for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
             Browser.PageSnapshot snapshot = browser.snapshot();
             Browser.PageSnapshot page = new Browser.PageSnapshot(site.scrub(snapshot.url()), site.scrub(snapshot.title()),
@@ -71,10 +73,12 @@ final class StepAsker {
             String changes = draft.pageBefore() == null ? "" : PageChanges.between(draft.pageBefore(), page.ariaTree());
             String answer = model.answer(expecting
                     ? StepPrompt.expectedOf(draft.goal(), done, draft.last().action(), changes, page, refusal, model.maxPageChars())
-                    : StepPrompt.next(draft.goal(), !site.testHasNoLogin(), done, changes, SiteMapPrompt.section(map, draft.goal(), page.url()),
+                    : StepPrompt.next(draft.goal(), !site.testHasNoLogin(), site.scrub(firstPage), done, changes,
+                            SiteMapPrompt.section(map, draft.goal(), page.url()),
                             page, refusal, model.maxPageChars()));
             try {
-                return checked(StepParser.parse(answer, site.origin()), expecting, browser, page.ariaTree(), done, draft.plan().firstStepNumber(), map);
+                return checked(StepParser.parse(answer, site.origin()), expecting, browser, page.ariaTree(), done, draft.plan().firstStepNumber(), map,
+                        firstPage);
             } catch (InvalidStepException invalid) {
                 refusal = withThePages(invalid.getMessage(), answer, map);
                 String reason = refusal;
@@ -82,6 +86,12 @@ final class StepAsker {
             }
         }
         return new NextStep.Refused(refusal);
+    }
+
+    /** The address the test starts at, after its login: its start step's, else the site's; empty when it has neither. */
+    static String firstPage(TestPlan plan) {
+        if (plan.start() != null && plan.start().value() != null) return plan.start().value();
+        return plan.url() == null ? "" : plan.url().toString();
     }
 
     /**
@@ -95,7 +105,7 @@ final class StepAsker {
     }
 
     private static NextStep checked(NextStep next, boolean expecting, Browser browser, String tree, List<BrowserStep> done, int firstNumber,
-                                    SiteMap map) throws InvalidStepException, BrowserException {
+                                    SiteMap map, String firstPage) throws InvalidStepException, BrowserException {
         // the parser reads a step or "done": the request fulfilled, which never answers for an expected result
         if (!(next instanceof NextStep.Proposed(BrowserStep step))) {
             if (expecting) throw new InvalidStepException("Propose the check of the step just done, not \"done\".");
@@ -108,10 +118,12 @@ final class StepAsker {
             throw new InvalidStepException(step.value() + " is no address: \"…\" is how the map writes the part of a page's address that "
                     + "changes, an id or a query. Click the link that leads to that page instead.");
         }
-        // only a map that reached every page says an address is none: one stopped short, or made without the login, knows some
+        // only a map that reached every page says an address is none: one stopped short, or made without the login, knows some;
+        // the test's first page is always one
         if (step.action() == StepAction.NAVIGATE && map.complete()) {
-            String key = PageKey.of(java.net.URI.create(map.origin()), step.value());
-            if (key == null || !map.knows(key)) {
+            java.net.URI root = java.net.URI.create(map.origin());
+            String key = PageKey.of(root, step.value());
+            if (key == null || !map.knows(key) && !key.equals(firstPage.isEmpty() ? null : PageKey.of(root, firstPage))) {
                 List<String> known = map.keys().stream().map(SiteMapPrompt::shown).toList();
                 throw new InvalidStepException(step.value() + " is not one of the pages JTests found on this site. Its pages: "
                         + String.join(", ", known.subList(0, Math.min(15, known.size()))) + (known.size() > 15 ? "…" : "")
