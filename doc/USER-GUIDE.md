@@ -89,18 +89,12 @@ The releases are on [the Releases page](https://github.com/j4ckk0/JTests/release
 unpack and run, with nothing to install: it carries its own Java runtime and the Node.js Playwright runs on
 ([COMPONENTS.md](COMPONENTS.md) says what each part is for, and under which licence).
 
-### Which version?
-
-| Archive | Size | What it is |
-|---|---|---|
-| `jtests-<version>-<platform>` (`.tar.gz`, `.zip`) | about 150 MB | JTests. Its language model is one you choose in it: Ollama or an OpenAI-compatible server on your computer or network, or Claude. No model is published with it ([MODELS.md](MODELS.md)) |
-
-The integrated model is small and runs on the processor. It needs about 2 GB of free memory, and up to a few minutes
-to load the first time. It reads at most 20,000 characters of a page, does not read screenshots, and guides simple
-flows. A larger model (Qwen3-4B or more in Ollama, or Claude: [MODELS.md](MODELS.md)) guides better. A 1.2.0
-`-with-model` distribution keeps working, and its `llm/`, copied beside a later JTests' jar, is listed there too.
-
-Platforms: **Linux** (x64), **Windows** (x64).
+One archive for each platform, `jtests-<version>-linux.tar.gz` or `jtests-<version>-windows.zip`, about 150 MB:
+**Linux** (x64), **Windows** (x64). It carries no language model: you choose one in JTests — Ollama on your computer,
+an OpenAI-compatible server, or Claude ([MODELS.md](MODELS.md) says which suits your computer, and how to get it in
+three steps). A small model on the processor, such as Qwen3-1.7B, guides simple flows; a larger one, or Claude,
+guides better. A 1.2.0 `-with-model` distribution keeps working, and its `llm/`, copied beside a later JTests' jar,
+is listed in *Language model* too.
 
 ### Requirements
 
