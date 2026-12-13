@@ -110,7 +110,7 @@ final class EditAnswer {
         int step = integer(number);
         if (step < first || step > last) {
             throw new InvalidStepException("There is no step " + step + " to edit: the test's steps are " + first + " to " + last
-                    + (first > 1 ? "; steps 1 to " + (first - 1) + " are fixed." : "; step 1 is fixed."));
+                    + (first > 2 ? "; steps 1 to " + (first - 1) + " are fixed." : "; step 1 is fixed."));
         }
         return step;
     }

@@ -341,8 +341,8 @@ class ChatAndLibraryTest {
         assertEquals("INFO I read: “remove steps 3 and 4” (step 3: Open the cart; step 4: Check the cart). Do it? Say “yes”, or “no”.",
                 lines(read).getLast());
         assertEquals(4, read.steps().size(), "nothing done before the yes");
-        assertTrue(asked.getFirst().contains("2. Open the orders — click"), asked.getFirst());
-        assertTrue(asked.getFirst().contains("1. Open the site (fixed)"), asked.getFirst());
+        assertTrue(asked.getFirst().contains("Step 2: Open the orders. Does: click"), asked.getFirst());
+        assertTrue(asked.getFirst().contains("The first step is step 2, the last step is step 5."), "opening the site not listed: " + asked.getFirst());
         assertTrue(asked.get(1).contains("There is no step 9 to edit: the test's steps are 2 to 5"), asked.get(1));
 
         BuildState done = jtests.chat("yes");

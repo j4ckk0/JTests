@@ -154,7 +154,7 @@ class ChatCommandTest {
     @Test
     void readsAChangeOfTheStepsWithoutNumbersAsOneForTheModelToReadAndYesAndNo() {
         for (String said : List.of("remove the steps about the cart", "delete the step that opens the cart", "supprime les étapes du panier",
-                "drop the duplicate steps", "remove the second step", "drop the check of the last step", "rename the last step: Done",
+                "drop the duplicate steps", "remove the second step", "supprime l'étape du paiement", "déplace l’étape du paiement au début", "drop the check of the last step", "rename the last step: Done",
                 "move the payment step first", "swap the first step with the last one", "add a check after every step", "check each step",
                 "use 'Bob' instead of 'Alice' everywhere", "mets « Bob » au lieu de « Alice » partout")) {
             assertEquals(new ChatCommand.Unclear(said), ChatCommand.read(said), said);

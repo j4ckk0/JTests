@@ -256,7 +256,7 @@ public sealed interface ChatCommand {
      * next step", a page's own steps reached through a preposition or a second action.
      */
     Pattern STEP_OBJECT = Pattern.compile("(?U)^\\S+\\s+(?:(?!(?:to|on|onto|into|in|at|through|then|and|dans|vers|puis|et|sur|en|jusqu)\\b)"
-            + "(?:[\\p{L}\\d'’-]+)\\s+){0,4}?(?:steps?|[ée]tapes?)(?!\\p{L})");
+            + "(?:[\\p{L}\\d'’-]+)\\s+){0,4}?(?:l')?(?:steps?|[ée]tapes?)(?!\\p{L})");
     /** Every step at once, or a value replaced everywhere: no single edit, never steps to add. */
     Pattern EVERY_STEP = Pattern.compile("(?U)(?<!\\p{L})(?:every|each|all(?:\\s+of)?(?:\\s+the)?|chaque|toutes\\s+les)\\s+(?:steps?|[ée]tapes?)(?!\\p{L})"
             + "|(?:instead\\s+of|au\\s+lieu\\s+de|[àa]\\s+la\\s+place\\s+de)[^\\n]*(?<!\\p{L})(?:everywhere|partout)(?!\\p{L})");

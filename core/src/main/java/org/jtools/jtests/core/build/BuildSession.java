@@ -387,7 +387,7 @@ public final class BuildSession {
         LanguageModel model = models.get();
         BuildState now = state;
         int first = now.firstStepNumber(), last = first + now.steps().size() - 1;
-        String steps = site.scrub(numberedSteps(now));
+        String steps = site.scrub(EditPrompt.steps(first, now.steps()));
         String feedback = "";
         for (int attempt = 1; attempt <= StepAsker.ATTEMPTS; attempt++) {
             String answer;
@@ -405,19 +405,6 @@ public final class BuildSession {
             }
         }
         throw new JTestsException("The model gave no edit JTests can check after " + StepAsker.ATTEMPTS + " tries. The last one: " + feedback);
-    }
-
-    /** The test's steps as the chat's list numbers them, one a line: opening the site and the login fixed. */
-    private static String numberedSteps(BuildState state) {
-        StringBuilder lines = new StringBuilder("1. Open the site (fixed)\n");
-        if (state.firstStepNumber() > TestPlan.LOGIN_STEP) lines.append(TestPlan.LOGIN_STEP).append(". Log in (fixed)\n");
-        for (int i = 0; i < state.steps().size(); i++) {
-            PlanStep step = state.steps().get(i);
-            lines.append(state.firstStepNumber() + i).append(". ").append(step.action().caption()).append(" — ").append(step.action().describe());
-            if (step.expected() != null) lines.append("; its check: ").append(step.expected().caption());
-            lines.append('\n');
-        }
-        return lines.toString();
     }
 
     /** The steps taken out put back after the one that replaced the first of them. */
