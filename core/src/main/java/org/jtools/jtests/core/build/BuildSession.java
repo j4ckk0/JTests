@@ -369,6 +369,52 @@ public final class BuildSession {
     }
 
     /**
+     * After a check found again, the next step to check reached without playing the test from its start: the {@code
+     * between} steps held out first played on from where the browser is — a check never changes the page — and put
+     * back, then the step after them done again, out of sight, for the model to find its check. The steps still held
+     * out, that step first, to put back. A step that no longer works puts back every step held, and says so.
+     */
+    List<PlanStep> advanceForCheck(List<PlanStep> held, int between, String request) {
+        synchronized (lock) {
+            if (draft.isExpecting()) draft.skipExpected();
+            draft.dropProposal();
+            int played = 0;
+            try {
+                Browser browser = site.loggedInBrowser();
+                for (; played < between; played++) {
+                    PlanStep step = held.get(played);
+                    for (BrowserStep statement : step.statements()) {
+                        String from = learner.address(browser);
+                        browser.perform(statement);
+                        learner.after(draft.siteId(), browser, from, statement);
+                    }
+                    draft.append(List.of(step));
+                }
+                List<PlanStep> taken = List.copyOf(held.subList(between, held.size()));
+                draft.ask(request);
+                draft.propose(taken.getFirst().action());
+                performAction();
+                return taken;
+            } catch (BrowserException failure) {
+                int number = stepNumber(draft.steps().size());
+                putTheHeldBack(held.subList(played, held.size()));
+                throw new JTestsException("Step " + number + " no longer works on the site: " + site.scrub(failure.getMessage())
+                        + " Change it or delete it, then say again what the test should do.");
+            } catch (RuntimeException failed) {
+                putTheHeldBack(held.subList(played, held.size()));
+                throw failed;
+            }
+        }
+    }
+
+    private void putTheHeldBack(List<PlanStep> held) {
+        draft.dropProposal();
+        draft.append(held);
+        ready = false;
+        publish();
+    }
+
+    /**
      * A value replaced in every step that types it, chooses it or checks it, and in the explanations: the indexes of
      * the steps changed, each read again with the checks a step from a file goes through. Refused when the new value is
      * the site's login, or a stand-in for it: a test never holds one.

@@ -54,6 +54,8 @@ class BuildSessionTest {
     /** A browser that answers at once, one link on its page, and counts what it is asked. */
     static class FakeBrowser implements Browser {
         final AtomicInteger clears = new AtomicInteger(), highlights = new AtomicInteger();
+        /** How many times the site was opened anew: each play of the test from its start. */
+        final AtomicInteger opens = new AtomicInteger();
         final List<BrowserStep> performed = new java.util.concurrent.CopyOnWriteArrayList<>();
         volatile boolean closed;
         /** Whether the page shows a login form, until a login is done. */
@@ -62,7 +64,10 @@ class BuildSessionTest {
         volatile Credentials keptForHand;
 
         @Override
-        public Login open(URI url, Credentials credentials) { return new Login(true, List.of(), "Logged in."); }
+        public Login open(URI url, Credentials credentials) {
+            opens.incrementAndGet();
+            return new Login(true, List.of(), "Logged in.");
+        }
 
         @Override
         public void openForLoginByHand(URI url, Credentials credentials) { keptForHand = credentials; }

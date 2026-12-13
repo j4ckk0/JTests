@@ -281,8 +281,16 @@ final class TestBuilder {
     /** One edit of several, on the step at {@code index}: a check found again, or the step changed. */
     record StepEdit(int index, ChatCommand edit) {}
 
-    /** Several checks or changes, one after another, each said as it starts: Stop ends them there, those done kept. */
+    /**
+     * Several checks or changes, one after another, each said as it starts: Stop ends them there, those done kept.
+     * Checks alone are found in one play of the test (checksInOnePass): a change, which may leave the page otherwise,
+     * has each edit play the test again.
+     */
     void several(List<StepEdit> edits, Credentials siteLogin) {
+        if (edits.stream().allMatch(edit -> edit.edit() instanceof ChatCommand.Expect)) {
+            checksInOnePass(edits, siteLogin);
+            return;
+        }
         for (int i = 0; i < edits.size(); i++) {
             if (job.stopAsked()) {
                 stopped();
@@ -296,6 +304,68 @@ final class TestBuilder {
                 default -> throw new IllegalArgumentException("only checks and changes: " + next.edit());
             }
         }
+    }
+
+    /**
+     * Checks of several steps found again in one play of the test, in the steps' order: the browser taken to the
+     * first, its action done again and its check found as {@link #expectAt} does, then the steps up to the next played
+     * on from there — a check never changes the page —, and so on. The test is saved once, with every step put back;
+     * Stop, or a step that no longer works, ends them there, the checks found kept.
+     */
+    private void checksInOnePass(List<StepEdit> edits, Credentials siteLogin) {
+        List<StepEdit> inOrder = edits.stream().sorted(java.util.Comparator.comparingInt(StepEdit::index)).toList();
+        int first = session.state().firstStepNumber();
+        List<PlanStep> held;
+        StepEdit start = inOrder.getFirst();
+        try {
+            say(Kind.INFO, "Edit 1 of " + inOrder.size() + ": " + start.edit().said() + "…");
+            say(Kind.INFO, "Doing step " + (first + start.index()) + " again out of sight…");
+            held = stoppable(() -> session.cutForCheck(start.index(), checkAsked(start), siteLogin));
+        } catch (JTestsException refused) {
+            problemOrStopped(refused);
+            if (refused instanceof LoginMissingException missing) throw missing;
+            return;
+        }
+        boolean anyHeld = false;
+        for (int i = 0; ; i++) {
+            StepEdit edit = inOrder.get(i);
+            int number = first + edit.index();
+            PlanStep was = held.getFirst();
+            boolean found = false;
+            try {
+                say(Kind.INFO, "Finding the check…");
+                found = findExpected(number);
+            } catch (JTestsException refused) {
+                problemOrStopped(refused);
+            }
+            if (found) anyHeld = true;
+            else {
+                session.restoreStep(edit.index(), was);
+                if (!job.stopAsked()) say(Kind.PROBLEM, "No check of that held on the page: step " + number
+                        + (was.expected() == null ? " is kept without one." : " keeps its own: " + was.expected().caption()));
+            }
+            List<PlanStep> rest = held.subList(1, held.size());
+            if (i == inOrder.size() - 1 || job.stopAsked()) {
+                session.putBack(rest);
+                if (job.stopAsked()) stopped();
+                break;
+            }
+            StepEdit next = inOrder.get(i + 1);
+            int between = next.index() - edit.index() - 1;
+            try {
+                say(Kind.INFO, "Edit " + (i + 2) + " of " + inOrder.size() + ": " + next.edit().said() + "…");
+                say(Kind.INFO, "Doing step " + (first + next.index()) + " again, on from step " + number + "…");
+                held = stoppable(() -> session.advanceForCheck(rest, between, checkAsked(next)));
+            } catch (JTestsException refused) {
+                problemOrStopped(refused);
+                break;
+            }
+        }
+        if (anyHeld) keep.accept(session.testToSave());
+    }
+
+    private static String checkAsked(StepEdit edit) {
+        return "Check after the step just done: " + ((ChatCommand.Expect) edit.edit()).request();
     }
 
     /** The expected result of the step just done, asked until one holds: whether one did. */

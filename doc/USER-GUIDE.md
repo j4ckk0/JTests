@@ -36,7 +36,8 @@ It works in three modes, from one page, **Build**:
   or when the test changed since. A small model sometimes takes the step next to the one you meant: when a step it
   read has none of your words while another step has some, the chat says so — *Step 6 has none of your words, step 7
   (Pay) has* —; say *no*, then name the step by its number. The model may read several checks or changes in it, one per step — *add a check
-  after every step* —: said back together, done one after another, undone as one. When it reads no change it can do
+  after every step* —: said back together, done one after another, undone as one; checks alone are all found in one
+  play of the test, as a check never changes the page. When it reads no change it can do
   — edits of different kinds at once, something none of them does — the chat says the forms JTests reads. *Stop* stops at once. Each step is saved as it is added.
 - **Demo**: plays the test in a browser window from its start, at once, 4 s before each step: the login typed, a
   pointer going to each element, each step highlighted with its explanation, then done and its expected result

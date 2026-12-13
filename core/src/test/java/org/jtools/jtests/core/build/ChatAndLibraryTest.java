@@ -32,6 +32,7 @@ import java.util.Map;
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.plan.PlanEdit;
+import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.LanguageModel.ModelException;
@@ -537,6 +538,51 @@ class ChatAndLibraryTest {
         assertTrue(lines(checked).contains("INFO Edit 2 of 2: step 3 should check: what the step did…"), String.valueOf(lines(checked)));
         jtests.chat("undo");
         assertEquals(java.util.Arrays.asList("It greets Alice", null), checks(jtests.state()), "the several checks undone as one order");
+    }
+
+    @Test
+    void findsSeveralChecksInOnePlayOfTheTestTheStepsBetweenPlayedOn(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        java.util.Queue<String> edits = new java.util.concurrent.ConcurrentLinkedQueue<>();
+        LanguageModel model = new LanguageModel() {
+            @Override
+            public String answer(ModelRequest request) throws ModelException {
+                if (request.system().contains("ONE edit")) return edits.poll();
+                return request.question().contains("Check after the step just done")
+                        ? "{\"action\":\"expect_visible\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"Checked\"}"
+                        : CLICK_ORDERS.answer(request);
+            }
+
+            @Override
+            public String describe() { return "fake"; }
+        };
+        BuildSessionTest.FakeBrowser browser = new BuildSessionTest.FakeBrowser();
+        JTests jtests = new JTests(visible -> browser, settings -> model, ModelSettingsStore.inMemory(), workbench);
+        jtests.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+        jtests.createTest(site.id(), "OpenOrders");
+        for (String asked : List.of("Open the orders", "Open them again", "Open them once more")) {
+            jtests.chat(asked);
+            awaitEnd(jtests);
+        }
+        assertEquals(3, jtests.state().steps().size());
+
+        // steps 2 and 4, given in the other order: step 3 is played on between them, never the test from its start again
+        edits.add("{\"edit\":\"several\",\"edits\":[{\"edit\":\"check\",\"step\":4,\"request\":\"what the step did\"},"
+                + "{\"edit\":\"check\",\"step\":2,\"request\":\"what the step did\"}]}");
+        jtests.chat("add a check after every step");
+        awaitEnd(jtests);
+        int opened = browser.opens.get();
+        jtests.chat("yes");
+        BuildState done = awaitEnd(jtests);
+        assertEquals(java.util.Arrays.asList("Checked", null, "Checked"), checks(done), String.valueOf(lines(done)));
+        assertEquals(opened + 1, browser.opens.get(), "the site opened once for both checks: " + lines(done));
+        assertTrue(lines(done).contains("INFO Doing step 4 again, on from step 2…"), String.valueOf(lines(done)));
+        assertEquals(List.of("Checked", "Checked"), workbench.library().plan(site.id(), "OpenOrders").steps().stream()
+                .map(PlanStep::expected).filter(java.util.Objects::nonNull).map(BrowserStep::caption).toList(), "saved with every step");
+        jtests.chat("undo");
+        assertEquals(java.util.Arrays.asList(null, null, null), checks(jtests.state()), "undone as one order");
+        jtests.close();
     }
 
     /** A test with steps of these captions, from step 2: no login. */
