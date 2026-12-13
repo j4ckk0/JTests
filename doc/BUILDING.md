@@ -55,25 +55,25 @@ writes the archives elsewhere than `releases/`. The version is said once, as `<r
 
 How well the chat reads a change of the steps — "remove the payment step", "swap the arrival and the nights steps"
 — is measured on real models, served by Ollama, by a test that runs only when asked (`model/…/EditTrialTest`): each
-sentence of three tests is read as Build reads it, by the chat's own patterns, else by the model, and scored
+sentence of four tests is read as Build reads it, by the chat's own patterns, else by the model, and scored
 against what a person means. It changes nothing and fails on no score; each sentence's reading goes to
 `model/target/edit-trial/`.
 
 ```bash
 mvn -o -pl model -am test -Dtest=EditTrialTest -Dsurefire.failIfNoSpecifiedTests=false \
-    -Djtests.trial.model=qwen3:1.7b,qwen2.5:7b      # the models Ollama serves; -Djtests.trial.sets=shop,library,booking,
+    -Djtests.trial.model=qwen3:1.7b,qwen2.5:7b      # the models Ollama serves; -Djtests.trial.sets=shop,library,booking,mail,
                                                     # -Djtests.trial.runs=2, -Djtests.trial.system=FILE: a prompt to try
 ```
 
-The three tests (`EditTrialSets`): a shop, the sentences the prompt was tuned on; a library and a booking site,
-both with a login, written to measure, then each the source of some of the chat's patterns — a new set, written
-before any change made from it, is what measures fairly. The scores of 13 December 2026, two runs each, the
-model's answers right of the sentences it is asked:
+The four tests (`EditTrialSets`): a shop, the sentences the prompt was tuned on; a library and a booking site,
+both with a login, written to measure, then each the source of some of the chat's patterns; a webmail, written on
+13 December 2026 and held out — a new set, written before any change made from it, is what measures fairly. The
+scores of that day, two runs each, the model's answers right of the sentences it is asked:
 
-| Model | shop | library | booking |
-|---|---|---|---|
-| qwen3:1.7b (the model packs') | 15, 14 of 23 | 12, 12 of 17 | 11, 11 of 16 |
-| qwen2.5:7b | 15, 15 of 23 | 16, 15 of 17 | 13, 13 of 16 |
+| Model | shop | library | booking | mail (held out) |
+|---|---|---|---|---|
+| qwen3:1.7b (the model packs') | 16, 16 of 23 | 13, 13 of 17 | 11, 12 of 16 | 11, 11 of 17 |
+| qwen2.5:7b | 14, 14 of 23 | 15, 15 of 17 | 15, 15 of 16 | 14, 13 of 17 |
 
 A small model is sensitive to its input far beyond what two runs show: two words of a step that has nothing to do
 with paying — a product's name — move qwen3:1.7b's reading of "the payment step" in five sentences of the shop. A

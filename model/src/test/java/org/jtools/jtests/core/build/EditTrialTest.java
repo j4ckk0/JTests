@@ -51,7 +51,7 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
  * mvn -o -pl model -am test -Dtest=EditTrialTest -Dsurefire.failIfNoSpecifiedTests=false -Djtests.trial.model=qwen3:1.7b
  * </pre>
  * {@code jtests.trial.model}: one model or several, comma-separated; {@code jtests.trial.sets}: shop, library,
- * booking (all by default); {@code jtests.trial.runs}: runs of each, 2 by default — a model's answers vary from one run
+ * booking, mail (all by default); {@code jtests.trial.runs}: runs of each, 2 by default — a model's answers vary from one run
  * to the next —; {@code jtests.trial.system}: a file whose text replaces the prompt's system text, to try a variant
  * before changing it; {@code jtests.trial.url}: Ollama's address. Each set's lines go to {@code
  * model/target/edit-trial/}, the scores to the console. It lives in this module, in the chat's package: it needs the

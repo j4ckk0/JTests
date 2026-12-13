@@ -30,7 +30,7 @@ import org.jtools.jtests.core.step.NextStep;
 import org.jtools.jtests.core.step.StepParser;
 
 /**
- * The trial's three tests and their sentences, each with what a person means by it ({@link EditTrialTest}). A set
+ * The trial's four tests and their sentences, each with what a person means by it ({@link EditTrialTest}). A set
  * is never tuned on without saying so: a new one, written before any change made from it, is what measures fairly.
  */
 final class EditTrialSets {
@@ -57,7 +57,7 @@ final class EditTrialSets {
     }
 
     static List<String> names() {
-        return List.of("shop", "library", "booking");
+        return List.of("shop", "library", "booking", "mail");
     }
 
     static Trial named(String name) throws Exception {
@@ -65,6 +65,7 @@ final class EditTrialSets {
             case "shop" -> shop();
             case "library" -> library();
             case "booking" -> booking();
+            case "mail" -> mail();
             default -> throw new IllegalArgumentException("No trial set " + name + ": " + names());
         };
     }
@@ -194,5 +195,50 @@ final class EditTrialSets {
                 new Case("remove the last two steps", List.of("Remove[numbers=[8, 9]]", "RemoveLast[count=2]")),
                 new Case("book two rooms", List.of("none", "Build")),
                 new Case("what is the cheapest room?", List.of("none", "Build"))));
+    }
+
+    private static String fill(String label, String value, String caption) {
+        return "{\"action\":\"fill\",\"target\":{\"by\":\"label\",\"text\":\"" + label + "\"},\"value\":\"" + value + "\",\"caption\":\"" + caption + "\"}";
+    }
+
+    /**
+     * A webmail, its login step 2, its own steps 3 to 10: sentences written on 13 December 2026 before the change
+     * that reads a step named by its words in the chat, to measure it — held out until then.
+     */
+    private static Trial mail() throws Exception {
+        List<PlanStep> steps = List.of(
+                step(click("link", "Inbox", "Open the inbox"), text("Inbox", "The inbox is shown")),
+                step(click("button", "Compose", "Write a new message"), null),
+                step(fill("To", "sam@example.com", "Type the recipient"), null),
+                step(fill("Subject", "Meeting", "Type the subject"), null),
+                step(fill("Message", "See you at ten", "Write the message"), null),
+                step(click("button", "Send", "Send the message"), text("Message sent", "The message is sent")),
+                step(click("link", "Sent", "Open the sent folder"), text("Meeting", "The message is in the sent folder")),
+                step(click("button", "Log out", "Log out"), null));
+        return new Trial(steps, 3, 10, List.of(
+                new Case("remove the subject step", List.of("Remove[numbers=[6]]")),
+                new Case("delete the steps that type the recipient and the subject", List.of("Remove[numbers=[5, 6]]")),
+                new Case("move the logout step before the sent folder step", List.of("Move[numbers=[10], target=9, before=true]",
+                        "Swap[first=9, second=10]", "Swap[first=10, second=9]")),
+                new Case("put the subject step after the message step", List.of("Move[numbers=[6], target=7, before=false]",
+                        "Swap[first=6, second=7]", "Swap[first=7, second=6]")),
+                new Case("swap the recipient step and the subject step", List.of("Swap[first=5, second=6]", "Swap[first=6, second=5]")),
+                new Case("move the compose step to the start", List.of("MoveToEdge[numbers=[4], start=true]", "Move[numbers=[4], target=3, before=true]")),
+                new Case("rename the send step: Send it", List.of("Rename[number=8, caption=Send it]")),
+                new Case("the subject step should type Lunch instead", List.of("Change[number=6, *", "ReplaceValue[from=Meeting, to=Lunch]")),
+                new Case("drop the check of the inbox step", List.of("DropCheck[numbers=[3]]")),
+                new Case("don't check the sent folder", List.of("DropCheck[numbers=[9]]")),
+                new Case("add a step after the send step: open the inbox", List.of("Insert[number=8, before=false, *", "Insert[number=9, before=true, *")),
+                new Case("the recipient step should check: the address is shown", List.of("Expect[number=5, *")),
+                new Case("duplicate the message step", List.of("Duplicate[numbers=[7]]")),
+                new Case("remove the last three steps", List.of("Remove[numbers=[8, 9, 10]]", "RemoveLast[count=3]")),
+                new Case("supprime l'étape de déconnexion", List.of("Remove[numbers=[10]]")),
+                new Case("déplace l'étape de l'objet avant le destinataire", List.of("Move[numbers=[6], target=5, before=true]",
+                        "Swap[first=5, second=6]", "Swap[first=6, second=5]")),
+                new Case("renomme l'étape d'envoi : Envoyer", List.of("Rename[number=8, caption=Envoyer]")),
+                new Case("ne vérifie plus le dossier des messages envoyés", List.of("DropCheck[numbers=[9]]")),
+                new Case("échange l'étape du sujet et celle du message", List.of("Swap[first=6, second=7]", "Swap[first=7, second=6]")),
+                new Case("send a second message", List.of("none", "Build")),
+                new Case("reply to the first message", List.of("none", "Build"))));
     }
 }
