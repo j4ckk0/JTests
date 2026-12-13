@@ -533,6 +533,24 @@ class ChatAndLibraryTest {
                 + "if you meant it, say “no”, then name the steps by their numbers. Do it? Say “yes”, or “no”.", lines(awaitEnd(jtests)).getLast());
         jtests.chat("no");
         assertEquals(2, jtests.state().steps().size());
+        // a sentence that may be a change of the steps or steps to add: the chat asks which
+        jtests.chat("type Bob instead of Alice");
+        assertEquals("INFO Is that a change of the test's steps, or steps to add after them? Say “change” or “add”.", lines(jtests.state()).getLast());
+        assertTrue(lines(jtests.chat("show the steps")).getLast().startsWith("INFO The test's steps:"), "a question keeps it");
+        edits.add("{\"edit\":\"change\",\"step\":2,\"request\":\"type Bob\"}");
+        jtests.chat("change");
+        assertTrue(lines(awaitEnd(jtests)).getLast().startsWith("INFO I read: “change step 2: type Bob” (step 2: Type Alice)."), String.valueOf(lines(jtests.state())));
+        jtests.chat("no");
+        jtests.chat("type Bob instead of Alice");
+        jtests.chat("ajoute");
+        assertEquals(3, awaitEnd(jtests).steps().size(), "taken as a step to add: " + lines(jtests.state()));
+        jtests.chat("undo");
+        jtests.chat("type Bob instead of Alice");
+        jtests.chat("redo");
+        assertTrue(lines(awaitEnd(jtests)).contains("INFO Your sentence “type Bob instead of Alice” is dropped: nothing done."), String.valueOf(lines(jtests.state())));
+        jtests.chat("undo");
+        assertEquals(2, jtests.state().steps().size());
+
         // another kind of edit than the sentence's verb asks: said before the yes
         edits.add("{\"edit\":\"check\",\"step\":2,\"request\":\"what it typed\"}");
         jtests.chat("copy the name step");

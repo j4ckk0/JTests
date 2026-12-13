@@ -101,6 +101,12 @@ final class StepWords {
                 + ": if you meant " + (others.size() == 1 ? "it" : "them") + ", say “no”, then name the steps by their numbers.";
     }
 
+    /** Whether the sentence has the words of a step of the test: what it names may be that step. */
+    static boolean namesAStep(String sentence, List<PlanStep> steps) {
+        List<String> asked = words(sentence);
+        return !asked.isEmpty() && steps.stream().anyMatch(step -> shares(asked, words(text(step))));
+    }
+
     /** "3, 4 and 5". */
     private static String joined(List<Integer> numbers) {
         String all = numbers.stream().map(String::valueOf).collect(Collectors.joining(", "));

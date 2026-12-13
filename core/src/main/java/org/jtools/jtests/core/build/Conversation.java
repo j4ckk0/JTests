@@ -83,6 +83,11 @@ public final class Conversation {
     private volatile Enqueued taking;
     /** A change JTests read with the model and said back, and the test as it was then: done on a yes; null when none waits. */
     private volatile Proposal proposed;
+    /**
+     * A sentence that may be a change of the test's steps or steps to add, and the test as it was then: the chat asked
+     * which; taken as the user answers, dropped by any other message. Null when none waits.
+     */
+    private volatile Choice choosing;
     /** The orders that changed the test worked on, to undo and redo. */
     private final ChangeHistory history = new ChangeHistory();
 
@@ -122,6 +127,14 @@ public final class Conversation {
 
     /** What the user asked, and the words the chat shows for it: what they typed, or what they would have typed. */
     private BuildState take(ChatCommand command, String message) {
+        return take(command, message, false);
+    }
+
+    /**
+     * {@code chosen}: the user said what the sentence is — a change of the steps, or steps to add —, which the chat is
+     * then not to ask again.
+     */
+    private BuildState take(ChatCommand command, String message, boolean chosen) {
         BuildState state = session.state();
         if (state.testName().isEmpty()) throw new JTestsException("Choose a test, or create one, first.");
         refuseItself.accept(state.url());
@@ -131,6 +144,13 @@ public final class Conversation {
         Proposal waiting = proposed;
         boolean question = command instanceof ChatCommand.ShowSteps || command instanceof ChatCommand.Explain;
         if (!question) proposed = null;
+        Choice choice = choosing;
+        if (!question) choosing = null;
+        if (choice != null && !question) {
+            Boolean change = Choice.answer(message);
+            if (change != null) return chosen(choice, change, message);
+            session.addToChat(Kind.INFO, "Your sentence “" + choice.sentence() + "” is dropped: nothing done.");
+        }
         if (command instanceof ChatCommand.Yes) return confirm(waiting, message);
         if (command instanceof ChatCommand.No || (waiting != null && command instanceof ChatCommand.Undo)) {
             session.addToChat(Kind.USER, message);
@@ -143,6 +163,11 @@ public final class Conversation {
         BuildState done = switch (command) {
             case ChatCommand.Undo undo -> undo(message);
             case ChatCommand.Redo redo -> redo(message);
+            case ChatCommand.Build build when !chosen && Choice.mayBeAChange(build.request(), state.steps()) -> {
+                choosing = new Choice(build.request(), before);
+                session.addToChat(Kind.USER, message);
+                yield session.addToChat(Kind.INFO, "Is that a change of the test's steps, or steps to add after them? Say “change” or “add”.");
+            }
             case ChatCommand.Build build -> build(build.request(), siteLogin(), before);
             case ChatCommand.Change change -> changeStep(message, indexOf(state, change.number()), change.instruction(), siteLogin(), before);
             case ChatCommand.Insert insert -> insert(state, message, insert, before);
@@ -348,6 +373,51 @@ public final class Conversation {
                 + " (" + step.expected().describe() + ")") + ".";
     }
 
+    /** The sentence the user said what it is of: taken as that, while the test is as it was when the chat asked. */
+    private BuildState chosen(Choice choice, boolean change, String message) {
+        if (!choice.plan().equals(session.planNow())) {
+            session.addToChat(Kind.USER, message);
+            return session.addToChat(Kind.PROBLEM, "The test changed since I asked: nothing done. Say it again.");
+        }
+        return take(change ? new ChatCommand.Unclear(choice.sentence()) : new ChatCommand.Build(choice.sentence()), choice.sentence(), true);
+    }
+
+    /**
+     * A sentence that may be a change of the test's steps or steps to add — "look for Foundation instead of Dune",
+     * "after opening my loans, check that Dune is listed", "mets la recherche à la fin" —, and the test as it was when
+     * the chat asked which.
+     */
+    record Choice(String sentence, TestPlan plan) {
+
+        /** Words that place or replace: "instead of", "at the end", "after opening …". */
+        private static final java.util.regex.Pattern PLACES = java.util.regex.Pattern.compile("(?U)(?<!\\p{L})(?:instead\\s+of|rather\\s+than"
+                + "|au\\s+lieu\\s+de|[àa]\\s+la\\s+place\\s+de|(?:to|at)\\s+the\\s+(?:end|start|beginning|top|bottom)|[àa]\\s+la\\s+fin|au\\s+d[ée]but"
+                + "|en\\s+premier|en\\s+dernier)(?!\\p{L})|^(?:after|before)\\s+\\p{L}+ing(?!\\p{L})|^(?:apr[eè]s|avant)\\s+(?:avoir|d'avoir)(?!\\p{L})");
+        private static final java.util.regex.Pattern CHANGE = java.util.regex.Pattern.compile("(?U)(?:change|a\\s+change|change\\s+(?:it|them|the\\s+steps)"
+                + "|edit|modify|changer|modifier|modifie|une\\s+modification)\\s*[.!]*");
+        private static final java.util.regex.Pattern ADD = java.util.regex.Pattern.compile("(?U)(?:add|add\\s+(?:it|them|steps|new\\s+steps)|new\\s+steps?"
+                + "|ajouter|ajoute|ajoute-les|de\\s+nouvelles\\s+[ée]tapes|nouvelles?\\s+[ée]tapes?)\\s*[.!]*");
+
+        /**
+         * Whether a sentence read as steps to add may be a change of the steps: words that place or replace, and the
+         * words of a step the test has, or an edit verb first — never on a test with no step of its own yet.
+         */
+        static boolean mayBeAChange(String sentence, List<org.jtools.jtests.core.plan.PlanStep> steps) {
+            if (steps.isEmpty()) return false;
+            String lower = sentence.strip().toLowerCase(java.util.Locale.ROOT).replace('’', '\'');
+            if (!PLACES.matcher(lower).find()) return false;
+            return ChatCommand.EDIT_VERB.matcher(lower).find() || StepWords.namesAStep(sentence, steps);
+        }
+
+        /** True for a change, false for steps to add, null for any other answer. */
+        static Boolean answer(String message) {
+            String lower = message.strip().toLowerCase(java.util.Locale.ROOT);
+            if (CHANGE.matcher(lower).matches()) return true;
+            if (ADD.matcher(lower).matches()) return false;
+            return null;
+        }
+    }
+
     /** A change read with the model, waiting for the user's yes, and the test it was read on. */
     private record Proposal(ChatCommand command, TestPlan plan) {}
 
@@ -523,6 +593,7 @@ public final class Conversation {
         if (working && !now.stopAsked()) session.addToChatAtOnce(Kind.INFO, "Stopping…");
         now.stop();
         proposed = null;
+        choosing = null;
         if (!queued.isEmpty()) {
             queued.clear();
             session.addToChatAtOnce(Kind.INFO, "Your enqueued messages are dropped.");
@@ -562,6 +633,7 @@ public final class Conversation {
     void forgetTheWaiting() {
         waitingForLogin = null;
         proposed = null;
+        choosing = null;
         history.forget();
     }
 
