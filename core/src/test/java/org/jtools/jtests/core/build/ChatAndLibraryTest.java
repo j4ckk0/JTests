@@ -923,6 +923,26 @@ class ChatAndLibraryTest {
     }
 
     @Test
+    void saysWhenTheElementOfAStepHasNoneOfTheWordsAsked(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        JTests jtests = new JTests(visible -> new BuildSessionTest.FakeBrowser(), settings -> CLICK_ORDERS, ModelSettingsStore.inMemory(), workbench);
+        jtests.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+        jtests.createTest(site.id(), "LogOut");
+
+        jtests.chat("log out");
+        BuildState done = awaitEnd(jtests);
+        assertEquals(1, done.steps().size(), "the step is kept");
+        assertTrue(done.chat().stream().anyMatch(line -> line.text().equals(
+                "Step 2 acts on text \"Orders\", which has none of your words: if it is not what you meant, say undo.")),
+                done.chat().stream().map(ChatEntry::text).toList().toString());
+
+        jtests.chat("open the orders");
+        BuildState again = awaitEnd(jtests);
+        assertEquals(1, again.chat().stream().filter(line -> line.text().contains("none of your words")).count(), "said of that step only");
+    }
+
+    @Test
     void tellsTheTestsFirstPageAndTakesItThoughTheMapLacksIt(@TempDir Path folder) throws Exception {
         Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
         List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<>();

@@ -117,6 +117,17 @@ misses an answer that it cannot. Neither logs out from the orders page, which ha
 held out, shows how far a small model moves with any change of its input: four runs each, the 1.7b was right 1 time
 in English and 4 in French before, 4 in English and 0 in French after.
 
+That click on an element the sentence does not name is caught, not refused: a click or a fill whose element has none
+of the sentence's words — a CSS selector read by the name the page's elements give it — is kept, and the chat says
+*Step 4 acts on css "#product" (textbox "Product"), which has none of your words: if it is not what you meant, say
+undo.* Refusing them would have refused right ones too: in the runs above, 9 of the 54 right clicks and fills had none
+of the words — `input[name=q]` for "search for tea", the e-mail field, "rapports" for Reports. Measured the same day,
+two runs each, the scores as before (1.7b 7, 6 of 10 and 6, 6 of 14; 7b 8, 8 and 11, 12), every click or fill on a
+wrong element was doubted, 14 of 14 for the 1.7b and the 7b's one; its other wrong steps, not doubted, were
+navigations — /menu, /contact-us — and the right field typed the wrong value. 7 right steps were doubted; three causes
+were then mended — a selector's quotes, *e-mail* for Email, *rapports* for Reports —, which leaves none of the 7 doubted
+when the lines are read again; two of them are held-out cases, so that last figure is no longer held out.
+
 ## Project layout
 
 ```

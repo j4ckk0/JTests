@@ -64,7 +64,8 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
  * a headless Chromium, driven through the chat as the page drives it — the steps before it said one message each and
  * answered by a script, so the site's map learns them as it would; then the case's sentence answered by the model, and
  * the action it added scored against what a person means. A measure, never a gate: it runs only when asked, and fails
- * on no score.
+ * on no score. A wrong action kept is counted apart from no action at all, and the chat's doubt of an action whose
+ * element has none of the sentence's words is counted on the wrong actions and on the right ones.
  * <pre>
  * mvn -o -pl runner -am test -Dtest=BuildTrialTest -Dsurefire.failIfNoSpecifiedTests=false -Djtests.trial.model=qwen3:1.7b
  * </pre>
@@ -109,6 +110,8 @@ class BuildTrialTest {
     private static final Before MENU = Before.click("open the menu", "button", "Menu", "Open the menu.");
 
     private static final String HOME = "navigate /(home)?";
+    /** The mark of an action the chat said has none of the sentence's words (StepAsker.unnamed). */
+    private static final String DOUBTED = " [doubted]";
     private static final String LOGOUT = "navigate /logout|click (link|text) \"log out\"";
 
     /** Each pair in English then in French; its name says where it starts and what it asks. */
@@ -175,11 +178,18 @@ class BuildTrialTest {
                 List<String> lines = new ArrayList<>();
                 Map<String, Integer> rightByCase = new LinkedHashMap<>();
                 for (int run = 1; run <= runs; run++) {
-                    int tuned = 0, tunedRight = 0, held = 0, heldRight = 0;
+                    int tuned = 0, tunedRight = 0, held = 0, heldRight = 0, wrongKept = 0, wrongDoubted = 0, rightDoubted = 0;
                     for (Case each : cases) {
-                        String got = tried(application, model, each, out, lines);
+                        String said = tried(application, model, each, out, lines);
+                        boolean doubted = said.endsWith(DOUBTED);
+                        String got = doubted ? said.substring(0, said.length() - DOUBTED.length()) : said;
                         boolean ok = each.right().matcher(got.toLowerCase(Locale.ROOT)).matches();
-                        lines.add("run " + run + (ok ? " RIGHT " : " WRONG ") + each.name() + ": " + each.sentence() + " => " + got);
+                        boolean kept = !got.equals("NONE") && !got.startsWith("BEFORE FAILED") && !got.equals("STILL WORKING");
+                        if (!ok && kept) wrongKept++;
+                        if (doubted && ok) rightDoubted++;
+                        if (doubted && !ok) wrongDoubted++;
+                        lines.add("run " + run + (ok ? " RIGHT " : " WRONG ") + each.name() + ": " + each.sentence() + " => " + got
+                                + (doubted ? " — doubted" : ""));
                         rightByCase.merge(each.name(), ok ? 1 : 0, Integer::sum);
                         if (each.heldOut()) {
                             held++;
@@ -189,7 +199,8 @@ class BuildTrialTest {
                             if (ok) tunedRight++;
                         }
                     }
-                    scores.add(name.strip() + " run " + run + ": tuning " + tunedRight + "/" + tuned + ", held out " + heldRight + "/" + held);
+                    scores.add(name.strip() + " run " + run + ": tuning " + tunedRight + "/" + tuned + ", held out " + heldRight + "/" + held
+                            + "; wrong steps kept " + wrongKept + ", " + wrongDoubted + " of them doubted; right steps doubted " + rightDoubted);
                 }
                 rightByCase.forEach((each, right) -> {
                     if (right == 0) lines.add("NEVER RIGHT " + each);
@@ -229,7 +240,8 @@ class BuildTrialTest {
             if (done.working()) return "STILL WORKING";
             if (done.steps().size() <= steps) return "NONE";
             PlanStep added = done.steps().get(steps);
-            return described(added.action(), site);
+            boolean doubted = chat.subList(chatBefore, chat.size()).stream().anyMatch(line -> line.text().contains("none of your words"));
+            return described(added.action(), site) + (doubted ? DOUBTED : "");
         } finally {
             jtests.close();
             try (Stream<Path> files = Files.walk(folder)) {

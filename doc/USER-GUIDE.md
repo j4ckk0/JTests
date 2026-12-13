@@ -9,7 +9,9 @@ It works in three modes, from one page, **Build**:
 - **Build**: choose the site and a test, or create one, then say in the chat what it should do: *“add the backpack to
   the cart”*. Each line, or numbered item, of a message adds **one step**: an action the model finds on the page, and
   its **expected result**, which JTests checks there. JTests works out of sight and says what it does: it opens the
-  site (step 1) and logs in (step 2), and before adding a step it plays the test's steps again from the start. Change
+  site (step 1) and logs in (step 2), and before adding a step it plays the test's steps again from the start. When
+  the model clicks or fills an element that has none of your words, the step is added and the chat says so — *Step 4
+  acts on button "Save", which has none of your words: if it is not what you meant, say undo.* Change
   the steps in the chat, in English or French, a *please* or a *s’il te plaît* welcome — *could you remove step 5?* too —, the step numbers in figures or in words up to twenty
   (*remove the last two steps*), or with a step's buttons:
 

@@ -37,8 +37,11 @@ public sealed interface StepOutcome {
     /** The check on offer tried on the page: it held, it did not and another is asked for, or the step goes without one. */
     sealed interface CheckResult extends StepOutcome {}
 
-    /** An action framed on the page, to become step {@code number} once done. */
-    record Action(BrowserStep step, int number) implements Offer {}
+    /**
+     * An action framed on the page, to become step {@code number} once done; {@code unnamed} its element when it has
+     * none of the words asked ({@code StepAsker.unnamed}), empty otherwise.
+     */
+    record Action(BrowserStep step, int number, String unnamed) implements Offer {}
 
     /** A check of what step {@code number} changed, framed on the page, to become its expected result if it holds. */
     record Check(BrowserStep step, int number) implements Offer {}

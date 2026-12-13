@@ -56,11 +56,21 @@ final class StepAsker {
     private StepAsker() {}
 
     /**
+     * The verbs of acting on an element, which name none — written without accents, as {@link StepWords} reads words.
+     * Not those that are buttons' names too: search, save, send, log out.
+     */
+    private static final java.util.Set<String> ACTING = java.util.Set.of("type", "enter", "fill", "click", "press", "tap", "write",
+            "saisis", "saisir", "tape", "taper", "ecris", "ecrire", "clique", "cliquer", "remplis", "remplir", "appuie", "appuyer");
+
+    /** The model's answer, checked, and the page's elements it was asked on: what a doubt of the step reads its names in. */
+    record Asked(NextStep next, String elements) {}
+
+    /**
      * The model's answer, checked: a step to offer, the request fulfilled, or nothing usable — with the last refusal.
      * With the site's map — {@link SiteMap#NONE} when it has none —, the model is told the part that matters, and a
      * "navigate" to a page a complete map does not know is refused.
      */
-    static NextStep ask(SiteConnection site, TestDraft draft, LanguageModel model, SiteMap map) throws ModelException, BrowserException {
+    static Asked ask(SiteConnection site, TestDraft draft, LanguageModel model, SiteMap map) throws ModelException, BrowserException {
         Browser browser = site.loggedInBrowser();
         boolean expecting = draft.isExpecting();
         String refusal = draft.feedback();
@@ -77,15 +87,52 @@ final class StepAsker {
                             SiteMapPrompt.section(map, draft.goal(), page.url()),
                             page, refusal, model.maxPageChars()));
             try {
-                return checked(StepParser.parse(answer, site.origin()), expecting, browser, page.ariaTree(), done, draft.plan().firstStepNumber(), map,
-                        firstPage);
+                return new Asked(checked(StepParser.parse(answer, site.origin()), expecting, browser, page.ariaTree(), done,
+                        draft.plan().firstStepNumber(), map, firstPage), page.elements());
             } catch (InvalidStepException invalid) {
                 refusal = withThePages(invalid.getMessage(), answer, map);
                 String reason = refusal;
                 LOG.info(() -> "answer refused: " + reason);
             }
         }
-        return new NextStep.Refused(refusal);
+        return new Asked(new NextStep.Refused(refusal), "");
+    }
+
+    /**
+     * The element a click or a fill acts on, as the chat says it, when it has none of the words asked — but a fill's
+     * value and the verbs of acting ({@link #ACTING}) —: "textbox "Product"" for "log out". A small model at times acts on whatever the page offers rather
+     * than say it cannot; the chat says so beside the step, which is kept: a word in another language than the site's
+     * would refuse a right step. A target found by its CSS selector is read by the name the page's elements give it.
+     * Empty when it has some of the words, or when the request has none to compare.
+     */
+    static String unnamed(BrowserStep step, String asked, String elements) {
+        if (step.action() != StepAction.CLICK && step.action() != StepAction.FILL || step.target() == null) return "";
+        List<String> value = step.value() == null ? List.of() : StepWords.words(step.value());
+        List<String> words = StepWords.words(asked).stream().filter(word -> !value.contains(word) && !ACTING.contains(word)).toList();
+        if (words.isEmpty()) return "";
+        Target target = step.target();
+        String name = target.text() == null ? "" : target.text();
+        String shown = target.describe();
+        if (target.kind() == Target.Kind.CSS) {
+            String named = nameOf(name, elements);
+            if (!named.isEmpty()) shown += " (" + named + ")";
+            name = name.replaceAll("[^\\p{L}]+", " ") + " " + named;
+        }
+        return StepWords.shares(words, StepWords.words(name)) ? "" : shown;
+    }
+
+    /**
+     * The role and name the page's elements give the element of a CSS selector — {@code textbox "Search"} —; empty when
+     * none. Quotes are compared alike: the model writes {@code input[name='q']} for the list's {@code input[name="q"]}.
+     */
+    private static String nameOf(String selector, String elements) {
+        String css = "css=" + selector.replace('\'', '"');
+        for (String line : elements.split("\n")) {
+            if (!line.replace('\'', '"').contains(css)) continue;
+            int at = line.indexOf(" css=");
+            return at > 0 ? line.substring(0, at).strip() : "";
+        }
+        return "";
     }
 
     /** The address the test starts at, after its login: its start step's, else the site's; empty when it has neither. */

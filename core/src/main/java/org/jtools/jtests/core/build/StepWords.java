@@ -97,7 +97,9 @@ final class StepWords {
             List.of("bag", "backpack", "sac"),
             List.of("total", "montant"),
             List.of("delivery", "shipping", "livraison"),
-            List.of("address", "adresse"));
+            List.of("address", "adresse"),
+            List.of("email", "mail", "courriel"),
+            List.of("report", "rapport"));
     /** A step named by its place, which the model reads from the list, not from the step's words. */
     static final Pattern BY_PLACE = Pattern.compile("(?U)(?<!\\p{L})(?:first|second|third|fourth|fifth|last|next|previous"
             + "|premi[eè]re?s?|deuxi[eè]mes?|seconde?s?|troisi[eè]mes?|quatri[eè]mes?|cinqui[eè]mes?|derni[eè]re?s?|suivante?s?|pr[ée]c[ée]dente?s?)"

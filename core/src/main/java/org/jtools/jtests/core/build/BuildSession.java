@@ -625,14 +625,16 @@ public final class BuildSession {
             site.clearHighlightQuietly();
             StepOutcome.Offer offer;
             try {
-                offer = switch (StepAsker.ask(site, draft, model, learner.maps().forPrompt(draft.siteId()))) {
+                StepAsker.Asked asked = StepAsker.ask(site, draft, model, learner.maps().forPrompt(draft.siteId()));
+                offer = switch (asked.next()) {
                     case NextStep.Finished(String summary) -> new StepOutcome.Finished(draft.finish(summary));
                     case NextStep.Proposed(BrowserStep step) -> {
                         int number = proposalNumber();
                         browser.highlight(step, number);
                         draft.propose(step);
                         LOG.info(() -> "step " + number + " proposed by " + model.describe() + ": " + step.action().jsonName());
-                        yield draft.isExpecting() ? new StepOutcome.Check(step, number) : new StepOutcome.Action(step, number);
+                        yield draft.isExpecting() ? new StepOutcome.Check(step, number)
+                                : new StepOutcome.Action(step, number, StepAsker.unnamed(step, draft.goal(), asked.elements()));
                     }
                     case NextStep.Refused(String lastRefusal) -> {
                         if (!draft.isExpecting()) {

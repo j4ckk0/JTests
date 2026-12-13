@@ -470,7 +470,7 @@ final class TestBuilder {
                 case StepOutcome.Check _ -> {
                     if (checkExpected() && added) return true;
                 }
-                case StepOutcome.Action _ -> {
+                case StepOutcome.Action action -> {
                     if (added) {
                         // one step per thing asked: a further action is not this one's to add
                         session.rejectProposal("");
@@ -480,6 +480,10 @@ final class TestBuilder {
                     added = true;
                     PlanStep step = done.step();
                     say(Kind.DONE, "Step " + done.number() + " added: " + step.action().caption() + " (" + step.action().describe() + ")");
+                    if (!action.unnamed().isEmpty()) {
+                        say(Kind.INFO, "Step " + done.number() + " acts on " + action.unnamed() + ", which has none of your words: "
+                                + "if it is not what you meant, say undo.");
+                    }
                     keep.accept(session.testToSave());
                 }
             }
