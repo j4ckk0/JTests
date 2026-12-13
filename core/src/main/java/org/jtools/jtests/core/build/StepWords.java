@@ -115,6 +115,57 @@ final class StepWords {
         });
     }
 
+    /** "before" or "after" a step, and the words that name it: "after the name step", "avant la date d'arrivée". */
+    private static final Pattern PLACE = Pattern.compile("(?U)(?<!\\p{L})(before|after|avant|apr[eè]s)\\s+([^,.;:\\n]+)");
+
+    /**
+     * Why the place a model read may be the other side of the step the user named: "Your sentence says after step 7
+     * (Type the guest's name), and I read before it", for a step inserted or moved. The step is the one the words after
+     * "before" or "after" name best, alone; empty when the sentence says neither, both, or names no step alone.
+     */
+    static String placeDoubt(String sentence, List<PlanStep> steps, int first, ChatCommand read) {
+        int colon = sentence.indexOf(':');
+        String lower = (colon < 0 ? sentence : sentence.substring(0, colon)).toLowerCase(Locale.ROOT);
+        Matcher place = PLACE.matcher(lower);
+        if (!place.find()) return "";
+        boolean saidBefore = place.group(1).equals("before") || place.group(1).equals("avant");
+        String words = place.group(2);
+        if (place.find()) return "";
+        int named = namedBest(words, steps);
+        if (named < 0) return "";
+        int number = first + named;
+        boolean readBefore;
+        switch (read) {
+            case ChatCommand.Insert insert when insert.number() == number -> readBefore = insert.before();
+            case ChatCommand.Insert insert when !saidBefore && insert.before() && insert.number() == number + 1 -> { return ""; }
+            case ChatCommand.Insert insert when saidBefore && !insert.before() && insert.number() == number - 1 -> { return ""; }
+            case ChatCommand.Move move when move.target() == number -> readBefore = move.before();
+            default -> { return ""; }
+        }
+        if (readBefore == saidBefore) return "";
+        return "Your sentence says " + (saidBefore ? "before" : "after") + " step " + number + " (" + captions(steps, first, List.of(number))
+                + "), and I read " + (readBefore ? "before" : "after") + " it: if that is not what you meant, say “no”, then say it with the step numbers.";
+    }
+
+    /** The index of the one step that has the most of these words; -1 when none has any, or two have as many. */
+    private static int namedBest(String text, List<PlanStep> steps) {
+        List<String> asked = words(text).stream().distinct().toList();
+        int best = -1, most = 0;
+        boolean alone = false;
+        for (int i = 0; i < steps.size(); i++) {
+            List<String> stepWords = words(text(steps.get(i)));
+            int shared = (int) asked.stream().filter(one -> shares(List.of(one), stepWords)).count();
+            if (shared > most) {
+                best = i;
+                most = shared;
+                alone = true;
+            } else if (shared == most && shared > 0) {
+                alone = false;
+            }
+        }
+        return alone ? best : -1;
+    }
+
     /** "3, 4 and 5". */
     private static String joined(List<Integer> numbers) {
         String all = numbers.stream().map(String::valueOf).collect(Collectors.joining(", "));

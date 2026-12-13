@@ -82,4 +82,29 @@ class StepWordsTest {
         assertEquals("", StepWords.doubt("rename the payment step: Open the cart", shop(), 2, List.of(7)), "a new name is no step's name");
         assertEquals("", StepWords.doubt("remove the payment step", shop(), 2, List.of()));
     }
+
+    @Test
+    void doubtsAPlaceReadOnTheOtherSideOfTheStepNamed() throws Exception {
+        assertEquals("Your sentence says after step 6 (Go to the checkout), and I read before it: if that is not what you meant, "
+                + "say “no”, then say it with the step numbers.",
+                StepWords.placeDoubt("insert a step after the checkout step: check the total", shop(), 2, new ChatCommand.Insert(6, true, "check the total")));
+        assertEquals("Your sentence says after step 7 (Pay), and I read before it: if that is not what you meant, say “no”, then say it with the step numbers.",
+                StepWords.placeDoubt("move the inventory step after the payment step", shop(), 2, new ChatCommand.Move(List.of(2), 7, true)));
+        assertEquals("Your sentence says before step 4 (Open the cart), and I read after it: if that is not what you meant, say “no”, then say it with the step numbers.",
+                StepWords.placeDoubt("add a step before opening the cart: check the total", shop(), 2, new ChatCommand.Insert(4, false, "check the total")));
+    }
+
+    @Test
+    void saysNothingOfAPlaceReadAsSaidOrOfAStepNamedByNoWordsAlone() throws Exception {
+        assertEquals("", StepWords.placeDoubt("insert a step after the checkout step: check the total", shop(), 2, new ChatCommand.Insert(6, false, "x")));
+        assertEquals("", StepWords.placeDoubt("insert a step after the checkout step: check the total", shop(), 2, new ChatCommand.Insert(7, true, "x")),
+                "before the next step is after it");
+        assertEquals("", StepWords.placeDoubt("move the inventory step before the payment step", shop(), 2, new ChatCommand.Move(List.of(2), 7, true)));
+        assertEquals("", StepWords.placeDoubt("move the cart step before the backpack step", shop(), 2, new ChatCommand.Move(List.of(4), 5, false)),
+                "two steps have the backpack: none named alone");
+        assertEquals("", StepWords.placeDoubt("after the checkout step, before the payment step, check the total", shop(), 2,
+                new ChatCommand.Insert(6, true, "x")), "both said");
+        assertEquals("", StepWords.placeDoubt("remove the payment step", shop(), 2, new ChatCommand.Remove(List.of(7))));
+    }
+
 }

@@ -436,8 +436,8 @@ public final class Conversation {
     /**
      * The edit the model read, said back with the steps it touches, for the user to say yes: refused at once when it
      * could not be done — the steps checked as the test is now —, and doubted when it is another kind of edit than the
-     * sentence's verb asks (EditKind), or when a step it names has none of the user's words while others have
-     * (StepWords). Called on the builder's thread.
+     * sentence's verb asks (EditKind), on the other side of the step the sentence places it before or after, or
+     * when a step it names has none of the user's words while others have (StepWords). Called on the builder's thread.
      */
     private void propose(ChatCommand read, String sentence) {
         BuildState state = session.state();
@@ -457,6 +457,7 @@ public final class Conversation {
         if (command instanceof ChatCommand.Insert insert && insert.number() != ChatCommand.Insert.START) named.add(insert.number());
         // another kind of edit than the verb asks first: the steps' words then say nothing more
         String doubt = EditKind.doubt(sentence, command);
+        if (doubt.isEmpty()) doubt = StepWords.placeDoubt(sentence, state.steps(), state.firstStepNumber(), command);
         if (doubt.isEmpty()) doubt = StepWords.doubt(sentence, state.steps(), state.firstStepNumber(), named);
         session.addToChat(Kind.INFO, "I read: “" + command.said() + "”" + touched(state, command) + "." + (doubt.isEmpty() ? "" : " " + doubt)
                 + " Do it? Say “yes”, or “no”.");
