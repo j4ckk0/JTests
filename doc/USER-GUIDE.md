@@ -123,8 +123,10 @@ The archives are not signed: Windows may warn about `JTests.exe` (*More info ▸
 
 1. **Sites ▸ + New site**: a name and its address.
 2. In the bar above every view, click **No login** and give the site's login *for this session*.
-3. **Language model**: choose Ollama, a server, or Claude; or an integrated model you have, *File ▸ Import a
-   model…*, and *Use it*. A JTests started with no model chosen, and an integrated model there, uses it.
+3. **Language model**: JTests comes without one. Install Ollama, type `ollama pull qwen3:1.7b` in a terminal, then
+   in *Language model* choose *Ollama, on this computer*, click `qwen3:1.7b` and **Use this model** — the three
+   steps of [MODELS.md](MODELS.md#ollama-a-model-on-your-computer-step-by-step). Or choose Claude, with an API key, or
+   a server. A JTests started with no model chosen, and an integrated model there, uses it.
 4. **Build**: once per site, **Analyse the site**, for the model to know its pages. Then choose a test, or create
    one (a name such as *AddTheBackpack*), and say in the chat what it should do, a step per line.
 5. Beside the list of actions, **Demo** plays the test in a window (**Pause**, then **Next**, for one step at a time);

@@ -32,7 +32,9 @@ anything is done.
 - **The way home from any page**: the model is told the page the test starts on, after the login, so *go back to the
   home page* goes there from a page without the site's menu — where both small models tried went to another page
   the map knew.
-- **No model packs**: JTests publishes no model, nor llama.cpp to run one; Ollama runs the same model.
+- **No model packs**: JTests publishes no model, nor llama.cpp to run one; Ollama runs the same model. The README's
+  *Quick start* and doc/MODELS.md say how to get it, in three steps: install Ollama, `ollama pull qwen3:1.7b`, choose
+  it in *Language model*.
 - doc/USER-GUIDE.md (each mode and view, the workspace, export and import) and doc/BUILDING.md (the build, and the
   trials that measure on real models the chat's reading of a change, `EditTrialTest`, and Build's step finding,
   `BuildTrialTest`).

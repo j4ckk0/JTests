@@ -54,8 +54,18 @@ Know that:
    [Releases page](https://github.com/j4ckk0/JTests/releases), and unpack it. It carries its own Java runtime; it
    needs **Google Chrome or Microsoft Edge** installed.
 2. Start `./jtests.sh` (Linux) or `JTests.exe` (Windows): your browser opens JTests at `http://127.0.0.1:8096/`.
-3. In *Language model*, choose one: Ollama on your computer (`ollama pull qwen3:1.7b`), an OpenAI-compatible server,
-   or Claude with an API key.
+3. **Give JTests a language model.** JTests comes without one. The simplest, free, and with nothing leaving your
+   computer: Ollama, running Qwen3-1.7B.
+   1. Install Ollama: https://ollama.com/download (Linux, Windows, macOS). Once installed, it runs in the
+      background.
+   2. In a terminal (on Windows, PowerShell), type `ollama pull qwen3:1.7b`. It downloads the model, 1.4 GB, once.
+   3. In JTests, open *Language model* and choose *Ollama, on this computer*. Its address is filled in, and the models
+      it has are listed beneath: click `qwen3:1.7b`, then **Use this model**.
+
+   Without a graphics card, the model takes from a few seconds to a minute or two for each step. Online, Claude guides
+   much better and faster: choose *Claude (Anthropic)* and give an API key of your Anthropic account
+   (https://console.anthropic.com/settings/keys); what JTests reads of the site then goes to Anthropic. Which model
+   suits your computer: [language models](doc/MODELS.md).
 4. *Sites ▸ + New site*, and give its login for the session. In **Build**: *Analyse the site*, create a test, and
    say what it should do.
 
