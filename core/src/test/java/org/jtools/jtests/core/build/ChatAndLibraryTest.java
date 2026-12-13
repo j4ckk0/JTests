@@ -451,6 +451,10 @@ class ChatAndLibraryTest {
         assertEquals(captions(done), saved(jtests));
         jtests.chat("undo");
         assertEquals(List.of("A", "B", "C"), captions(jtests.state()), "undone as one order");
+        assertTrue(lines(jtests.chat("redo")).getLast().startsWith("DONE Redone: "));
+        assertEquals(List.of("A", "B", "A", "B", "C"), captions(jtests.state()), "redone as one order");
+        assertEquals(captions(jtests.state()), saved(jtests));
+        jtests.chat("undo");
         jtests.chat("repeat step 4");
         assertEquals(List.of("A", "B", "C", "C"), captions(awaitEnd(jtests)));
 
@@ -517,6 +521,10 @@ class ChatAndLibraryTest {
         assertEquals("Bob", jtests.state().steps().getFirst().action().value(), "no stand-in for the login typed as a value");
         jtests.chat("undo");
         assertEquals("Alice", jtests.state().steps().getFirst().action().value(), "undone as one order");
+        assertTrue(lines(jtests.chat("redo")).getLast().startsWith("DONE Redone: "));
+        assertEquals("Hello Bob", jtests.state().steps().getFirst().expected().value(), "redone as one order, the check too");
+        assertEquals("Bob", workbench.library().plan(site.id(), "OpenOrders").steps().getFirst().action().value(), "redone, saved");
+        jtests.chat("undo");
 
         // a step the model read that has none of the user's words, while another has them: said before the yes
         edits.add("{\"edit\":\"remove\",\"steps\":[3]}");
@@ -538,6 +546,8 @@ class ChatAndLibraryTest {
         assertTrue(lines(checked).contains("INFO Edit 2 of 2: step 3 should check: what the step did…"), String.valueOf(lines(checked)));
         jtests.chat("undo");
         assertEquals(java.util.Arrays.asList("It greets Alice", null), checks(jtests.state()), "the several checks undone as one order");
+        assertTrue(lines(jtests.chat("redo")).getLast().startsWith("DONE Redone: "));
+        assertEquals(List.of("Checked", "Checked"), checks(jtests.state()), "redone as one order");
     }
 
     @Test
