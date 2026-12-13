@@ -345,6 +345,21 @@ class ChatAndLibraryTest {
         assertTrue(asked.getFirst().contains("Step 2: Open the orders. Does: click"), asked.getFirst());
         assertTrue(asked.getFirst().contains("The first step is step 2, the last step is step 5."), "opening the site not listed: " + asked.getFirst());
         assertTrue(asked.get(1).contains("There is no step 9 to edit: the test's steps are 2 to 5"), asked.get(1));
+        assertTrue(asked.get(1).contains("Your previous answer, {\"edit\":\"remove\",\"steps\":[9]}, was refused"), "its own answer shown: " + asked.get(1));
+        jtests.chat("no");
+
+        // the same answer refused again: no third try, the user told at once
+        int before = asked.size();
+        edits.add("{\"edit\":\"remove\",\"steps\":[9]}");
+        edits.add("{\"edit\": \"remove\", \"steps\": [9]}");
+        edits.add("{\"edit\":\"remove\",\"steps\":[5]}");
+        jtests.chat("remove the steps about the payment");
+        assertEquals("PROBLEM " + ChatCommand.Unclear.HELP, lines(awaitEnd(jtests)).getLast());
+        assertEquals(before + 2, asked.size(), "asked twice, not three times");
+        edits.clear();
+        edits.add("{\"edit\":\"remove\",\"steps\":[3,4]}");
+        jtests.chat("remove the steps about the cart");
+        awaitEnd(jtests);
 
         BuildState done = jtests.chat("yes");
         assertEquals(List.of("Open the orders", "Pay"), captions(done));

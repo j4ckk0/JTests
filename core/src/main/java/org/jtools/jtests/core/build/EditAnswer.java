@@ -47,7 +47,14 @@ final class EditAnswer {
 
     /** The edit the answer names, on the test's steps numbered {@code first} to {@code last}: none when it says so. */
     static Optional<ChatCommand> read(String answer, int first, int last) throws InvalidStepException {
-        return Optional.ofNullable(edit(StepParser.jsonObjectIn(answer), first, last, EDITS));
+        Map<?, ?> json;
+        try {
+            json = StepParser.jsonObjectIn(answer);
+        } catch (InvalidStepException malformed) {
+            // a small model may copy a pattern of the prompt as it is: it writes the edits out once told so
+            throw new InvalidStepException(malformed.getMessage() + " Write every edit out in full, each with its own numbers.");
+        }
+        return Optional.ofNullable(edit(json, first, last, EDITS));
     }
 
     /** One edit of those {@code allowed}; null for "none". */
@@ -139,7 +146,8 @@ final class EditAnswer {
         int step = integer(number);
         if (step < first || step > last) {
             throw new InvalidStepException("There is no step " + step + " to edit: the test's steps are " + first + " to " + last
-                    + (first > 2 ? "; steps 1 to " + (first - 1) + " are fixed." : "; step 1 is fixed."));
+                    + (first > 2 ? "; steps 1 to " + (first - 1) + " are fixed." : "; step 1 is fixed.")
+                    + " Find each step the sentence names in the list, by its words, and take the number written before them.");
         }
         return step;
     }

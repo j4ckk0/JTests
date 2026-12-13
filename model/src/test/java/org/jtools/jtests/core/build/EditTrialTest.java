@@ -131,6 +131,7 @@ class EditTrialTest {
      */
     private static String asked(LanguageModel model, EditTrialSets.Trial trial, String sentence, String system, List<String> lines) throws Exception {
         String feedback = "";
+        java.util.Set<String> refusedAnswers = new java.util.HashSet<>();
         for (int attempt = 1; attempt <= StepAsker.ATTEMPTS; attempt++) {
             ModelRequest request = EditPrompt.of(sentence, trial.steps(), feedback);
             if (system != null) request = new ModelRequest(system, request.question(), null);
@@ -138,8 +139,10 @@ class EditTrialTest {
             try {
                 return EditAnswer.read(answer, trial.first(), trial.last()).map(Object::toString).orElse("none");
             } catch (InvalidStepException refused) {
-                feedback = refused.getMessage();
+                feedback = EditPrompt.refused(answer, refused.getMessage());
                 lines.add("    refused: " + refused.getMessage() + " | the answer: " + answer.replace('\n', ' ').strip());
+                // as Build does: the same answer again ends the asking
+                if (!refusedAnswers.add(answer.replaceAll("\\s+", ""))) break;
             }
         }
         return null;

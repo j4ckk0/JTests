@@ -508,7 +508,8 @@ public final class BuildSession {
     /**
      * The change of the steps a sentence asks, read by the model ({@link EditPrompt}) and checked against the test
      * ({@link EditAnswer}): none when the model reads no single edit in it. An answer refused is asked again with the
-     * reason, {@value StepAsker#ATTEMPTS} times in all, then refused. Only the test's steps are told, as the person
+     * reason and the answer refused, {@value StepAsker#ATTEMPTS} times in all — fewer when the model says the same again
+     * —, then refused. Only the test's steps are told, as the person
      * sees them, scrubbed: the browser is not used, and nothing is changed — the edit is said back first.
      */
     Optional<ChatCommand> translate(String sentence) {
@@ -516,8 +517,11 @@ public final class BuildSession {
         BuildState now = state;
         int first = now.firstStepNumber(), last = first + now.steps().size() - 1;
         String steps = site.scrub(EditPrompt.steps(first, now.steps()));
-        String feedback = "";
+        String feedback = "", reason = "";
+        java.util.Set<String> refused = new java.util.HashSet<>();
+        int tries = 0;
         for (int attempt = 1; attempt <= StepAsker.ATTEMPTS; attempt++) {
+            tries = attempt;
             String answer;
             try {
                 answer = model.answer(EditPrompt.of(site.scrub(sentence), steps, feedback));
@@ -527,12 +531,15 @@ public final class BuildSession {
             try {
                 return EditAnswer.read(answer, first, last);
             } catch (InvalidStepException invalid) {
-                feedback = invalid.getMessage();
-                String reason = feedback;
-                LOG.info(() -> "edit refused: " + reason);
+                reason = invalid.getMessage();
+                feedback = EditPrompt.refused(answer, reason);
+                String why = reason;
+                LOG.info(() -> "edit refused: " + why);
+                // told why, a small model often says the same again: asking once more would only make the user wait
+                if (!refused.add(answer.replaceAll("\\s+", ""))) break;
             }
         }
-        throw new JTestsException("The model gave no edit JTests can check after " + StepAsker.ATTEMPTS + " tries. The last one: " + feedback);
+        throw new JTestsException("The model gave no edit JTests can check after " + tries + " tries. The last one: " + reason);
     }
 
     /** The steps taken out put back after the one that replaced the first of them. */

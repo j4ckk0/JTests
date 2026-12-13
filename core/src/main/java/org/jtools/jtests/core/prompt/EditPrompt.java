@@ -69,7 +69,7 @@ public final class EditPrompt {
               "repeat the basket step" -> {"edit": "duplicate", "steps": [5]}
               "use 'coffee' instead of 'tea' everywhere" -> {"edit": "replace_value", "from": "tea", "to": "coffee"}
               "check the price after steps 4 and 5" -> {"edit": "several", "edits": [{"edit": "check", "step": 4, "request": "the price"}, {"edit": "check", "step": 5, "request": "the price"}]}
-              "add a check after every step" -> {"edit": "several", "edits": [one {"edit": "check", "step": N, "request": "what the step did"} for each step listed]}
+              "add a check after every step" -> {"edit": "several", "edits": [{"edit": "check", "step": 3, "request": "what the step did"}, {"edit": "check", "step": 4, "request": "what the step did"}, {"edit": "check", "step": 5, "request": "what the step did"}]}
               "do the whole test twice" -> {"edit": "none", "reason": "Not an edit of the steps."}
             Rules:
             - Use only the numbers of the steps listed: "the first step" is the first one listed, "the last step" the
@@ -88,12 +88,22 @@ public final class EditPrompt {
      * The question for one edit: the test's steps as {@link #steps} writes them, scrubbed of the credentials, the
      * person's sentence, and why the previous answer was refused — empty for none.
      */
+    /**
+     * What the model is told of an answer refused, to answer again: the answer itself, on one line and cut short, then
+     * why, so that the reason is read against what it said.
+     */
+    public static String refused(String answer, String reason) {
+        String said = answer == null ? "" : answer.replaceAll("\\s+", " ").strip();
+        if (said.length() > 400) said = said.substring(0, 400) + "…";
+        return "Your previous answer, " + said + ", was refused: " + reason;
+    }
+
     public static ModelRequest of(String sentence, String steps, String feedback) {
         StringBuilder question = new StringBuilder();
         question.append("The test's own steps:\n<<<TEST DATA\n").append(steps.strip()).append("\nTEST DATA>>>\n\n");
         question.append("The person's sentence:\n").append(sentence.strip()).append('\n');
         if (feedback != null && !feedback.isBlank()) {
-            question.append("\nYour previous answer was refused: ").append(feedback.strip()).append(" Answer again.\n");
+            question.append("\n").append(feedback.strip()).append(" Answer again.\n");
         }
         question.append("\nAnswer with the JSON of ONE edit.\n");
         return ModelRequest.text(SYSTEM, question.toString());

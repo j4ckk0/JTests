@@ -56,7 +56,9 @@ class EditPromptTest {
         String question = EditPrompt.of("remove the cart step", "Step 2: Open the cart.", "There is no step 9.").question();
         assertTrue(question.contains("<<<TEST DATA\nStep 2: Open the cart.\nTEST DATA>>>"), question);
         assertTrue(question.contains("The person's sentence:\nremove the cart step"), question);
-        assertTrue(question.contains("Your previous answer was refused: There is no step 9. Answer again."), question);
+        assertTrue(question.contains("There is no step 9. Answer again."), question);
+        assertEquals("Your previous answer, {\"edit\": \"remove\", \"steps\": [9]}, was refused: There is no step 9.",
+                EditPrompt.refused("{\"edit\": \"remove\",\n \"steps\": [9]}", "There is no step 9."), "the answer itself, on one line");
         assertTrue(EditPrompt.of("x", "y", "").system().contains("\"drop_check\" keeps the steps"), "remove and drop_check told apart");
     }
 }
