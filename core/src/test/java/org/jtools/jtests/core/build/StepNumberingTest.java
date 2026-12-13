@@ -1,0 +1,127 @@
+package org.jtools.jtests.core.build;
+
+/*-
+ * #%L
+ * JTests core
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.net.URI;
+import java.util.List;
+
+import org.jtools.jtests.core.plan.PlanStep;
+import org.jtools.jtests.core.step.NextStep;
+import org.jtools.jtests.core.step.StepParser;
+import org.junit.jupiter.api.Test;
+
+/** A sentence's steps named by their words named by their numbers, as the trial on real models asked for. */
+class StepNumberingTest {
+
+    private static final URI ORIGIN = URI.create("https://shop.example");
+
+    private static PlanStep step(String action, String check) throws Exception {
+        return new PlanStep(((NextStep.Proposed) StepParser.parse(action, ORIGIN)).step(),
+                check == null ? null : ((NextStep.Proposed) StepParser.parse(check, ORIGIN)).step());
+    }
+
+    private static String click(String role, String name, String caption) {
+        return "{\"action\":\"click\",\"target\":{\"by\":\"role\",\"role\":\"" + role + "\",\"name\":\"" + name + "\"},\"caption\":\"" + caption + "\"}";
+    }
+
+    /** A shop's steps 2 to 7. */
+    private static List<PlanStep> shop() throws Exception {
+        return List.of(
+                step(click("link", "Inventory", "Open the inventory"), null),
+                step(click("button", "Add to cart", "Add the backpack to the cart"), null),
+                step(click("link", "Cart", "Open the cart"), null),
+                step("{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"Blue Backpack\"},\"value\":\"Blue Backpack\",\"caption\":\"Check the backpack is in the cart\"}", null),
+                step(click("button", "Checkout", "Go to the checkout"), null),
+                step(click("button", "Finish", "Pay"),
+                        "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"Thank you\"},\"value\":\"Thank you for your order\",\"caption\":\"Thank you for your order\"}"));
+    }
+
+    @Test
+    void namesByItsNumberAStepItsWordsNameAlone() throws Exception {
+        assertEquals("remove step 7", StepNumbering.numbered("remove the payment step", shop(), 2));
+        assertEquals(java.util.Optional.of(new ChatCommand.Remove(List.of(7))), StepNumbering.readNumbered("remove step 7"), "a form the chat reads");
+        assertEquals("move step 4 before step 6", StepNumbering.numbered("move the step that opens the cart before the checkout step", shop(), 2));
+        assertEquals(java.util.Optional.of(new ChatCommand.Move(List.of(4), 6, true)), StepNumbering.readNumbered("move step 4 before step 6"));
+        assertEquals("rename step 7: Open the cart", StepNumbering.numbered("rename the payment step: Open the cart", shop(), 2), "a new name kept");
+        assertEquals("supprime l'étape 7", StepNumbering.numbered("supprime l'étape du paiement", shop(), 2));
+        assertEquals("Supprime l’étape 7", StepNumbering.numbered("Supprime l’étape du paiement", shop(), 2).replace("l'étape", "l’étape"));
+        assertEquals("step 6 should click Continue instead", StepNumbering.numbered("the checkout step should click Continue instead", shop(), 2));
+    }
+
+    @Test
+    void numbersNoStepThatWordsNameWithOthersOrByItsPlace() throws Exception {
+        assertEquals("", StepNumbering.numbered("move the backpack step first", shop(), 2), "two steps have the backpack");
+        assertEquals("", StepNumbering.numbered("remove the last step", shop(), 2));
+        assertEquals("", StepNumbering.numbered("remove the delivery step", shop(), 2), "no step has the words");
+        assertEquals("", StepNumbering.numbered("remove step 7", shop(), 2));
+        assertEquals(java.util.Optional.empty(), StepNumbering.readNumbered(""));
+        assertEquals(java.util.Optional.empty(), StepNumbering.readNumbered("show the steps"), "not a change of the steps");
+    }
+
+    @Test
+    void numbersTheStepAPlaceNamesWithoutTheWordStep() throws Exception {
+        assertEquals("move step 2 after step 7", StepNumbering.numbered("move the inventory step after the payment", shop(), 2));
+        assertEquals("add a step before step 7: check the total", StepNumbering.numbered("add a step before paying: check the total", shop(), 2));
+        assertEquals("déplace l'étape 2 après l'étape 7", StepNumbering.numbered("déplace l'étape de l'inventaire après le paiement", shop(), 2));
+        assertEquals("", StepNumbering.numbered("add a check after every step", shop(), 2));
+        assertEquals("", StepNumbering.numbered("insert a step after step 3: open the cart", shop(), 2));
+    }
+
+    @Test
+    void readsACheckNoLongerWantedAsTheChatsFormForDroppingIt() throws Exception {
+        assertEquals("drop the check of step 7", StepNumbering.numbered("no need to check the order anymore", shop(), 2), "the check's own words");
+        assertEquals(java.util.Optional.of(new ChatCommand.DropCheck(List.of(7))), StepNumbering.readNumbered("drop the check of step 7"));
+        assertEquals("drop the check of step 7", StepNumbering.numbered("ne vérifie plus la commande", shop(), 2));
+        assertEquals("drop the check of step 7", StepNumbering.numbered("Don’t check the payment.", shop(), 2));
+        assertEquals("", StepNumbering.numbered("ne vérifie plus le panier", shop(), 2), "three steps have the cart");
+    }
+
+    @Test
+    void tellsASentenceNumberedInPart() throws Exception {
+        assertEquals(new StepNumbering.Numbering("move step 4 before the backpack step", true),
+                StepNumbering.numbering("move the step that opens the cart before the backpack step", shop(), 2), "two steps have the backpack");
+        assertEquals(new StepNumbering.Numbering("move step 4 before step 6", false),
+                StepNumbering.numbering("move the step that opens the cart before the checkout step", shop(), 2));
+        assertEquals(new StepNumbering.Numbering("move the first step after step 7", false),
+                StepNumbering.numbering("move the first step after the payment step", shop(), 2), "a step named by its place is no name left");
+    }
+
+    @Test
+    void numbersEveryStepThatHasTheWordsOfStepsNamedTogether() throws Exception {
+        assertEquals("remove steps 3 to 5", StepNumbering.numbered("remove the steps about the cart", shop(), 2));
+        assertEquals("supprime les étapes 3, 4 et 5", StepNumbering.numbered("supprime les étapes du panier", shop(), 2));
+        assertEquals(java.util.Optional.of(new ChatCommand.Remove(List.of(3, 4, 5))), StepNumbering.readNumbered("supprime les étapes 3, 4 et 5"));
+        assertEquals("remove steps 6 and 7", StepNumbering.numbered("remove the steps about the checkout and the payment", shop(), 2));
+        assertEquals("move steps 3 to 5 after step 6", StepNumbering.numbered("move the steps about the cart after the checkout step", shop(), 2));
+        assertEquals("duplicate steps 3 to 5", StepNumbering.numbered("duplicate the cart steps", shop(), 2));
+    }
+
+    @Test
+    void numbersNoStepsNamedTogetherWhenANameFindsNone() throws Exception {
+        assertEquals(new StepNumbering.Numbering("", false), StepNumbering.numbering("remove the steps about the delivery and the payment", shop(), 2),
+                "the delivery finds no step: no reading of the sentence");
+        assertEquals("", StepNumbering.numbered("remove the last two steps", shop(), 2));
+        assertEquals("", StepNumbering.numbered("remove the two steps", shop(), 2));
+        assertEquals("", StepNumbering.numbered("remove the steps after step 5", shop(), 2));
+    }
+}

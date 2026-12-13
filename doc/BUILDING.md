@@ -71,7 +71,7 @@ both with a login, written to measure, then each the source of some of the chat'
 13 December 2026 and held out until the steps' words were read; a support desk, written after, held out until a
 step a place names, a check no longer wanted and a sentence numbered in part were read — a new set, written before
 any change made from it, is what measures fairly. The scores of that day, two runs each: the readings right of the
-sentences the chat's own patterns do not read, by the steps' words (`StepWords.numbered`, every one right: 13, 8,
+sentences the chat's own patterns do not read, by the steps' words (`StepNumbering.numbered`, every one right: 13, 8,
 8, 8 and 11 sentences) or by the model; before steps named together were read, in brackets:
 
 | Model | shop | library | booking | mail | support |

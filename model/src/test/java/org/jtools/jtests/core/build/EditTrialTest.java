@@ -113,10 +113,10 @@ class EditTrialTest {
                     }
                     continue;
                 }
-                StepWords.Numbering numberedSo = numbering ? StepWords.numbering(each.sentence(), trial.planSteps(), trial.first())
-                        : new StepWords.Numbering("", false);
+                StepNumbering.Numbering numberedSo = numbering ? StepNumbering.numbering(each.sentence(), trial.planSteps(), trial.first())
+                        : new StepNumbering.Numbering("", false);
                 String numbered = numberedSo.text();
-                java.util.Optional<ChatCommand> own = StepWords.readNumbered(numbered);
+                java.util.Optional<ChatCommand> own = StepNumbering.readNumbered(numbered);
                 if (own.isPresent()) {
                     if (run == 1) {
                         byWords++;

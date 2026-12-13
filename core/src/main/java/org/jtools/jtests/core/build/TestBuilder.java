@@ -397,16 +397,16 @@ final class TestBuilder {
     /**
      * A change of the steps JTests could not read by itself, read by the model as one edit and handed to
      * {@code proposed}, which says it back for the user to say yes: nothing is changed here. A step the sentence names
-     * by words that name it alone is named by its number first (StepWords.numbered): the chat may then read the
+     * by words that name it alone is named by its number first (StepNumbering.numbered): the chat may then read the
      * sentence itself, with no model; else the model is told the numbers — a small model often takes the step next to
      * the one named —, unless some step named by words was left so, two steps having them: then the sentence as said. When the model reads none — or there is no model, or its answers cannot be checked —, the chat
      * says the orders JTests reads.
      */
     void translate(String sentence, Consumer<ChatCommand> proposed) {
         BuildState now = session.state();
-        StepWords.Numbering numbering = StepWords.numbering(sentence, now.steps(), now.firstStepNumber());
+        StepNumbering.Numbering numbering = StepNumbering.numbering(sentence, now.steps(), now.firstStepNumber());
         String numbered = numbering.text();
-        Optional<ChatCommand> own = StepWords.readNumbered(numbered);
+        Optional<ChatCommand> own = StepNumbering.readNumbered(numbered);
         if (own.isPresent()) {
             proposed.accept(own.get());
             return;
