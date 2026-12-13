@@ -517,6 +517,14 @@ class ChatAndLibraryTest {
         jtests.chat("undo");
         assertEquals("Alice", jtests.state().steps().getFirst().action().value(), "undone as one order");
 
+        // a step the model read that has none of the user's words, while another has them: said before the yes
+        edits.add("{\"edit\":\"remove\",\"steps\":[3]}");
+        jtests.chat("remove the name step");
+        assertEquals("INFO I read: “remove step 3” (step 3: Open the orders). Step 3 has none of your words, step 2 (Type Alice) has: "
+                + "if you meant it, say “no”, then name the steps by their numbers. Do it? Say “yes”, or “no”.", lines(awaitEnd(jtests)).getLast());
+        jtests.chat("no");
+        assertEquals(2, jtests.state().steps().size());
+
         // several checks read from one sentence, said back, done on a yes, undone as one
         edits.add("{\"edit\":\"several\",\"edits\":[{\"edit\":\"check\",\"step\":2,\"request\":\"what the step did\"},"
                 + "{\"edit\":\"check\",\"step\":3,\"request\":\"what the step did\"}]}");

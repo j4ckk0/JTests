@@ -180,7 +180,7 @@ public final class Conversation {
                 yield session.addToChat(Kind.INFO, session.scrub(explained(state, explain.number())));
             }
             // never asked of the model as steps to add: it reads one edit, said back, done on a yes
-            case ChatCommand.Unclear unclear -> runBuilder(message, builder -> builder.translate(message, this::propose), before);
+            case ChatCommand.Unclear unclear -> runBuilder(message, builder -> builder.translate(message, read -> propose(read, message)), before);
             case ChatCommand.Yes yes -> throw new IllegalStateException("taken above");
             case ChatCommand.No no -> throw new IllegalStateException("taken above");
             case ChatCommand.LoginByHand byHand -> loginByHand(message);
@@ -353,9 +353,10 @@ public final class Conversation {
 
     /**
      * The edit the model read, said back with the steps it touches, for the user to say yes: refused at once when it
-     * could not be done — the steps checked as the test is now. Called on the builder's thread.
+     * could not be done — the steps checked as the test is now —, and doubted when a step it names has none of the
+     * user's words while others have (StepWords). Called on the builder's thread.
      */
-    private void propose(ChatCommand read) {
+    private void propose(ChatCommand read, String sentence) {
         BuildState state = session.state();
         ChatCommand command = withoutWhatCannotBeDone(state, read);
         if (command == null) {
@@ -369,7 +370,11 @@ public final class Conversation {
             return;
         }
         proposed = new Proposal(command, session.planNow());
-        session.addToChat(Kind.INFO, "I read: “" + command.said() + "”" + touched(state, command) + ". Do it? Say “yes”, or “no”.");
+        List<Integer> named = command instanceof ChatCommand.ReplaceValue ? List.of() : new ArrayList<>(named(state, command));
+        if (command instanceof ChatCommand.Insert insert && insert.number() != ChatCommand.Insert.START) named.add(insert.number());
+        String doubt = StepWords.doubt(sentence, state.steps(), state.firstStepNumber(), named);
+        session.addToChat(Kind.INFO, "I read: “" + command.said() + "”" + touched(state, command) + "." + (doubt.isEmpty() ? "" : " " + doubt)
+                + " Do it? Say “yes”, or “no”.");
     }
 
     /**
@@ -420,7 +425,24 @@ public final class Conversation {
 
     /** " (Open the cart; Check the cart)": the explanations of the steps an edit touches, empty for one that adds a step. */
     private static String touched(BuildState state, ChatCommand command) {
-        List<Integer> numbers = switch (command) {
+        List<Integer> numbers = named(state, command);
+        if (numbers.isEmpty()) return "";
+        java.util.Set<Integer> checked = new java.util.HashSet<>();
+        if (command instanceof ChatCommand.Expect expect) checked.add(expect.number());
+        if (command instanceof ChatCommand.Several several) {
+            several.edits().stream().filter(ChatCommand.Expect.class::isInstance).forEach(edit -> checked.add(((ChatCommand.Expect) edit).number()));
+        }
+        return numbers.stream().map(number -> {
+            org.jtools.jtests.core.plan.PlanStep step = step(state, number);
+            String replaced = checked.contains(number) && step.expected() != null
+                    ? " — its check “" + step.expected().caption().replaceAll("[.\\s]+$", "") + "” replaced" : "";
+            return "step " + number + ": " + step.action().caption().replaceAll("[.\\s]+$", "") + replaced;
+        }).collect(Collectors.joining("; ", " (", ")"));
+    }
+
+    /** The numbers of the steps an edit touches: none for one that only adds a step. */
+    private static List<Integer> named(BuildState state, ChatCommand command) {
+        return switch (command) {
             case ChatCommand.Remove remove -> remove.numbers();
             case ChatCommand.DropCheck drop -> drop.numbers();
             case ChatCommand.Duplicate duplicate -> duplicate.numbers();
@@ -434,18 +456,6 @@ public final class Conversation {
             case ChatCommand.Several several -> several.edits().stream().map(Conversation::stepOf).toList();
             default -> List.of();
         };
-        if (numbers.isEmpty()) return "";
-        java.util.Set<Integer> checked = new java.util.HashSet<>();
-        if (command instanceof ChatCommand.Expect expect) checked.add(expect.number());
-        if (command instanceof ChatCommand.Several several) {
-            several.edits().stream().filter(ChatCommand.Expect.class::isInstance).forEach(edit -> checked.add(((ChatCommand.Expect) edit).number()));
-        }
-        return numbers.stream().map(number -> {
-            org.jtools.jtests.core.plan.PlanStep step = step(state, number);
-            String replaced = checked.contains(number) && step.expected() != null
-                    ? " — its check “" + step.expected().caption().replaceAll("[.\\s]+$", "") + "” replaced" : "";
-            return "step " + number + ": " + step.action().caption().replaceAll("[.\\s]+$", "") + replaced;
-        }).collect(Collectors.joining("; ", " (", ")"));
     }
 
     private static org.jtools.jtests.core.plan.PlanStep step(BuildState state, int number) {

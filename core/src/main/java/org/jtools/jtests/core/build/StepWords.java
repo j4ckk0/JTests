@@ -1,0 +1,138 @@
+package org.jtools.jtests.core.build;
+
+/*-
+ * #%L
+ * JTests core
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+
+import org.jtools.jtests.core.plan.PlanStep;
+import org.jtools.jtests.core.step.BrowserStep;
+
+/**
+ * A check, with no model, of the steps a model read in a sentence that names them by their words: "remove the payment
+ * step". A small model often takes the neighbouring step; when a step it named has none of the sentence's words while
+ * other steps have some, the chat says so before the user's yes. It says nothing when no step has the sentence's
+ * words — a sentence in French on steps explained in English, one that names steps by their place —, and nothing
+ * for a sentence that gives step numbers.
+ */
+final class StepWords {
+
+    /**
+     * The words that name no step: the edits' verbs, the words for steps and places, in English and in French, written
+     * without their accents.
+     */
+    private static final Set<String> NOT_NAMES = Set.of(
+            "the", "and", "step", "steps", "that", "which", "this", "those", "these", "with", "after", "before", "then", "from",
+            "into", "for", "its", "them", "one", "ones", "about", "instead", "should", "please", "also", "too", "where", "what",
+            "remove", "delete", "drop", "get", "rid", "move", "put", "swap", "exchange", "rename", "call", "change", "insert", "add",
+            "duplicate", "repeat", "copy", "check", "checks", "checking", "stop", "need", "anymore", "every", "all", "each",
+            "first", "last", "second", "third", "next", "previous", "start", "end", "beginning", "twice", "right", "again",
+            "etape", "etapes", "les", "des", "une", "qui", "que", "avec", "apres", "avant", "puis", "pour", "dans", "sur",
+            "supprime", "supprimer", "enleve", "enlever", "retire", "retirer", "deplace", "deplacer", "mets", "mettre",
+            "echange", "inverse", "renomme", "renommer", "appelle", "modifie", "modifier", "insere", "ajoute", "ajouter",
+            "duplique", "repete", "copie", "verifie", "verifier", "verification", "plus", "premiere", "premier", "derniere",
+            "dernier", "debut", "fin", "chaque", "toutes", "tous", "fois", "encore");
+
+    private static final Pattern WORD = Pattern.compile("\\p{L}+");
+
+    private StepWords() {
+    }
+
+    /**
+     * Why the steps named may not be those the user meant: "Step 6 has none of your words, step 7 (Pay) has", or
+     * "Step 6 (Go to the checkout) has none of your words"; empty when every step named has some of them, or when the
+     * sentence's words name no step at all.
+     *
+     * @param sentence what the user wrote; what follows a colon is new words — a new name, what to do —, not a step's
+     * @param steps    the test's own steps
+     * @param first    the number of the first of them
+     * @param named    the numbers of the steps the model read in it
+     */
+    static String doubt(String sentence, List<PlanStep> steps, int first, List<Integer> named) {
+        if (named.isEmpty() || sentence.matches("(?s).*\\d.*")) return "";
+        int colon = sentence.indexOf(':');
+        List<String> asked = words(colon < 0 ? sentence : sentence.substring(0, colon));
+        if (asked.isEmpty()) return "";
+        List<Integer> without = new ArrayList<>();
+        List<Integer> others = new ArrayList<>();
+        boolean anyHas = false;
+        for (int i = 0; i < steps.size(); i++) {
+            int number = first + i;
+            boolean has = shares(asked, words(text(steps.get(i))));
+            anyHas |= has;
+            if (named.contains(number) && !has) without.add(number);
+            if (!named.contains(number) && has) others.add(number);
+        }
+        if (!anyHas || without.isEmpty()) return "";
+        String doubtful = (without.size() == 1 ? "Step " : "Steps ") + joined(without);
+        if (others.isEmpty()) {
+            return doubtful + " (" + captions(steps, first, without) + ") " + (without.size() == 1 ? "has" : "have") + " none of your words.";
+        }
+        return doubtful + (without.size() == 1 ? " has" : " have") + " none of your words, " + (others.size() == 1 ? "step " : "steps ")
+                + joined(others) + " (" + captions(steps, first, others) + ") " + (others.size() == 1 ? "has" : "have")
+                + ": if you meant " + (others.size() == 1 ? "it" : "them") + ", say “no”, then name the steps by their numbers.";
+    }
+
+    /** "3, 4 and 5". */
+    private static String joined(List<Integer> numbers) {
+        String all = numbers.stream().map(String::valueOf).collect(Collectors.joining(", "));
+        int last = all.lastIndexOf(", ");
+        return last < 0 ? all : all.substring(0, last) + " and " + all.substring(last + 2);
+    }
+
+    private static String captions(List<PlanStep> steps, int first, List<Integer> numbers) {
+        return numbers.stream().map(number -> steps.get(number - first).action().caption().replaceAll("[.\\s]+$", ""))
+                .collect(Collectors.joining("; "));
+    }
+
+    /** What a step says of itself: its explanation, what it clicks or types, its check — never a stand-in for the login. */
+    private static String text(PlanStep step) {
+        StringBuilder text = new StringBuilder();
+        for (BrowserStep each : step.expected() == null ? List.of(step.action()) : List.of(step.action(), step.expected())) {
+            text.append(' ').append(each.caption());
+            if (each.target() != null) text.append(' ').append(each.target().text());
+            if (each.value() != null && !each.value().contains("{{")) text.append(' ').append(each.value());
+        }
+        return text.toString();
+    }
+
+    /** The words of a text that may name a step: lower case, without accents, three letters or more. */
+    static List<String> words(String text) {
+        String plain = Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT);
+        List<String> words = new ArrayList<>();
+        Matcher word = WORD.matcher(plain);
+        while (word.find()) {
+            if (word.group().length() >= 3 && !NOT_NAMES.contains(word.group())) words.add(word.group());
+        }
+        return words;
+    }
+
+    /** Whether a word of one is a word of the other, or begins it: "pay" and "payment", "borrow" and "borrowing". */
+    private static boolean shares(List<String> asked, List<String> stepWords) {
+        return asked.stream().anyMatch(one -> stepWords.stream().anyMatch(other -> one.startsWith(other) || other.startsWith(one)));
+    }
+}
