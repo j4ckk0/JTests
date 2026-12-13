@@ -200,14 +200,29 @@ final class StepWords {
     /** The step a place names, not as "the … step": what follows "before" or "after", to the clause's end. */
     private static final Pattern PLACE_TARGET = Pattern.compile("(?U)(?<!\\p{L})(before|after|avant|apr[eè]s)\\s+"
             + "(?!(?:the\\s+)?(?:steps?|every|each|all)(?![\\p{L}])|l['’]\\s?[ée]tapes?|les\\s+[ée]tapes|chaque|toutes?(?![\\p{L}])|\\d)(.+?)" + NAME_END);
+    /**
+     * A check no longer wanted, the whole sentence: "no need to check the loan anymore", "stop checking the book page",
+     * "don't check the sent folder", "ne vérifie plus la page du livre", and what names it.
+     */
+    private static final Pattern NO_CHECK = Pattern.compile("(?U)(?:please\\s+)?(?:no\\s+need\\s+to\\s+check|stop\\s+checking|no\\s+longer\\s+check"
+            + "|(?:don't|dont|do\\s+not)\\s+check|ne\\s+v[ée]rifie[sz]?\\s+(?:plus|pas)|ne\\s+(?:plus|pas)\\s+v[ée]rifier|arr[eê]te[sz]?\\s+de\\s+v[ée]rifier)"
+            + "\\s+(?:that\\s+|whether\\s+|que\\s+|qu'|si\\s+)?(.+?)(?:\\s+any\\s?more|\\s+anymore)?\\s*[.!]?");
 
     /**
      * The sentence with each step it names by its words — "the payment step", "the step that opens the cart",
      * "l'étape du paiement", or after "before" or "after": "after the borrowing" — named by its number instead, when
-     * those words name one step alone: "remove step 7", "supprime l'étape 7", "after step 5". What follows a colon, a
-     * new name or request, is kept as it is. Empty when it names no step so: the sentence is then read as it was said.
+     * those words name one step alone: "remove step 7", "supprime l'étape 7", "after step 5". A check no longer
+     * wanted, named by the words of its step or its own, is the chat's form: "drop the check of step 9". What follows
+     * a colon, a new name or request, is kept as it is. Empty when it names no step so: the sentence is then read as
+     * it was said.
      */
     static String numbered(String sentence, List<PlanStep> steps, int first) {
+        // a check no longer wanted, named by its step's words or its own: the chat's form for dropping it
+        Matcher noCheck = NO_CHECK.matcher(sentence.strip().toLowerCase(Locale.ROOT).replace('’', '\''));
+        if (noCheck.matches()) {
+            int named = namedBest(noCheck.group(1), steps);
+            return named < 0 ? "" : "drop the check of step " + (first + named);
+        }
         int colon = sentence.indexOf(':');
         String head = colon < 0 ? sentence : sentence.substring(0, colon), tail = colon < 0 ? "" : sentence.substring(colon);
         String lower = head.toLowerCase(Locale.ROOT);

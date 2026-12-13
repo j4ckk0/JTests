@@ -149,4 +149,13 @@ class StepWordsTest {
         assertEquals("", StepWords.numbered("add a check after every step", shop(), 2));
         assertEquals("", StepWords.numbered("insert a step after step 3: open the cart", shop(), 2));
     }
+
+    @Test
+    void readsACheckNoLongerWantedAsTheChatsFormForDroppingIt() throws Exception {
+        assertEquals("drop the check of step 7", StepWords.numbered("no need to check the order anymore", shop(), 2), "the check's own words");
+        assertEquals(java.util.Optional.of(new ChatCommand.DropCheck(List.of(7))), StepWords.readNumbered("drop the check of step 7"));
+        assertEquals("drop the check of step 7", StepWords.numbered("ne vérifie plus la commande", shop(), 2));
+        assertEquals("drop the check of step 7", StepWords.numbered("Don’t check the payment.", shop(), 2));
+        assertEquals("", StepWords.numbered("ne vérifie plus le panier", shop(), 2), "three steps have the cart");
+    }
 }

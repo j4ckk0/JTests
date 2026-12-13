@@ -36,9 +36,11 @@ It works in three modes, from one page, **Build**:
   or when the test changed since. A step your words name alone — *the payment step*, *the step that opens the cart*,
   *l'étape du paiement*, or after *before* or *after*: *after the borrowing* — is named by its number first: *remove
   the payment step* is then read by JTests itself as *remove step 7*, said back all the same, and the model, when it
-  is asked, is told the numbers. A small model sometimes takes the step next to the one you meant: when a step it
-  read has none of your words while another step has some, the chat says so — *Step 6 has none of your words, step
-  7 (Pay) has* —; say *no*, then name the step by its number. It says so too when the model read another kind of change
+  is asked, is told the numbers. So is a check you no longer want — *no need to check the order anymore*, *ne
+  vérifie plus la page du livre* —, read as *drop the check of step 7*; *don't check the sent folder*, which may mean
+  a box left unticked, is asked about first. A small model sometimes takes the step next to the one you meant: when a
+  step it read has none of your words while another step has some, the chat says so — *Step 6 has none of your
+  words, step 7 (Pay) has* —; say *no*, then name the step by its number. It says so too when the model read another kind of change
   than your sentence's verb asks — *I read a check, while your sentence says “copy”* —, or put a step on the other side
   of the one your sentence names: *Your sentence says after step 7 (Type the guest's name), and I read before it*. The
   words tests use most are matched in French and in English alike: *supprime l'étape du paiement* finds the step

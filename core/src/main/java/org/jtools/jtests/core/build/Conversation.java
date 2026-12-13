@@ -396,6 +396,9 @@ public final class Conversation {
         /** What a sentence would replace: the words after "instead of", to the end of the clause. */
         private static final java.util.regex.Pattern INSTEAD = java.util.regex.Pattern.compile("(?U)(?<!\\p{L})(?:instead\\s+of|rather\\s+than|au\\s+lieu\\s+de"
                 + "|[àa]\\s+la\\s+place\\s+de)\\s+([^,.;:\\n]+)");
+        /** "don't check the sent folder": a check dropped, or a box left unticked — what it names, to the clause's end. */
+        private static final java.util.regex.Pattern DONT_CHECK = java.util.regex.Pattern.compile("(?U)^(?:don't|dont|do\\s+not)\\s+check\\s+"
+                + "(?!that(?!\\p{L})|whether(?!\\p{L}))([^,.;:\\n]+)");
         /** What a sentence would be done after: "after opening my loans, …", to the comma — never the login, step 2. */
         private static final java.util.regex.Pattern AFTER_DOING = java.util.regex.Pattern.compile("(?U)^(?:after|before|apr[eè]s|avant)\\s+"
                 + "(?!(?:logging|signing)\\s+(?:in|on)(?!\\p{L})|s'[eê]tre\\s+connect|(?:d')?avoir\\s+connect)(\\p{L}+ing(?!\\p{L})[^,.;:\\n]*"
@@ -407,8 +410,9 @@ public final class Conversation {
 
         /**
          * Whether a sentence read as steps to add may be a change of the steps it has: something moved to an edge
-         * of the test, a step's own words after "instead of", or a step done after — "after opening my loans, …" —
-         * whose words are those of a step of the test. Never on a test with no step of its own yet, nor for several
+         * of the test, a step's own words after "instead of", a check not wanted — "don't check the sent folder", which
+         * may be a box left unticked too — or a step done after — "after opening my loans, …" — whose words are those
+         * of a step of the test. Never on a test with no step of its own yet, nor for several
          * steps asked at once.
          */
         static boolean mayBeAChange(String sentence, List<org.jtools.jtests.core.plan.PlanStep> steps) {
@@ -417,6 +421,8 @@ public final class Conversation {
             if (TO_AN_EDGE.matcher(lower).find()) return true;
             java.util.regex.Matcher instead = INSTEAD.matcher(lower);
             if (instead.find() && StepWords.namesAStep(instead.group(1), steps, 1)) return true;
+            java.util.regex.Matcher noCheck = DONT_CHECK.matcher(lower);
+            if (noCheck.find() && StepWords.namesAStep(noCheck.group(1), steps, 2)) return true;
             java.util.regex.Matcher after = AFTER_DOING.matcher(lower);
             return after.find() && StepWords.namesAStep(after.group(1), steps, 2);
         }

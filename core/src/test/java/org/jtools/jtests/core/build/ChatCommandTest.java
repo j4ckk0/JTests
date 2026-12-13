@@ -21,6 +21,7 @@ package org.jtools.jtests.core.build;
  */
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import java.util.List;
 
@@ -288,5 +289,13 @@ class ChatCommandTest {
                 new ChatCommand.Expect(2, "the total"), new ChatCommand.Expect(4, "the receipt"))).said());
         assertEquals("step 2 should check: the total; change step 3: click Next", new ChatCommand.Several(List.of(
                 new ChatCommand.Expect(2, "the total"), new ChatCommand.Change(3, "click Next"))).said());
+    }
+
+    @Test
+    void sendsACheckNoLongerWantedToBeReadAsAChange() {
+        assertInstanceOf(ChatCommand.Unclear.class, ChatCommand.read("don't check that the cart shows 1"));
+        assertInstanceOf(ChatCommand.Unclear.class, ChatCommand.read("no longer check the cart"));
+        assertInstanceOf(ChatCommand.Unclear.class, ChatCommand.read("ne vérifie pas la page du livre"));
+        assertInstanceOf(ChatCommand.Build.class, ChatCommand.read("don't check the newsletter box"), "a box left unticked, maybe");
     }
 }

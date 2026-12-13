@@ -53,6 +53,7 @@ class ChoiceTest {
         assertTrue(Conversation.Choice.mayBeAChange("after opening my loans, check that Dune is listed", library()));
         assertTrue(Conversation.Choice.mayBeAChange("mets la recherche à la fin", library()), "an edit verb, in French on English steps");
         assertTrue(Conversation.Choice.mayBeAChange("après avoir ouvert mes prêts, vérifie que Dune est listé", library()), "French words for the step's");
+        assertTrue(Conversation.Choice.mayBeAChange("don't check my loans", library()), "a check dropped, or a box left unticked");
     }
 
     @Test
@@ -63,6 +64,7 @@ class ChoiceTest {
         assertFalse(Conversation.Choice.mayBeAChange("after logging in, open my loans", library()), "a step after the login, not after a step");
         assertFalse(Conversation.Choice.mayBeAChange("after opening the menu, click Settings", library()), "one word of a step only");
         assertFalse(Conversation.Choice.mayBeAChange("scroll to the bottom of the page", library()));
+        assertFalse(Conversation.Choice.mayBeAChange("don't check the newsletter box", library()), "no step's words: a box left unticked");
         assertFalse(Conversation.Choice.mayBeAChange("move to the top of the page", library()), "the page moved, not a step");
         assertFalse(Conversation.Choice.mayBeAChange("1. open my loans\n2. search for Foundation instead of Dune", library()), "several steps asked");
     }
