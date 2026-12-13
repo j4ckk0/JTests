@@ -73,8 +73,7 @@ public final class EditPrompt {
               "do the whole test twice" -> {"edit": "none", "reason": "Not an edit of the steps."}
             Rules:
             - Use only the numbers of the steps listed: "the first step" is the first one listed, "the last step" the
-              last one listed. Find a step by its own words, and only the steps whose words say it: "the payment
-              step" is the step that pays, not the one before it.
+              last one listed. Find a step by its words: "the payment step" is the step that pays.
             - "remove" deletes whole steps; "drop_check" keeps the steps and drops only their checks.
             - "before" and "after" as the person says them.
             - "request" and "caption" in the person's own words, nothing added from the steps.
