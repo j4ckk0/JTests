@@ -533,6 +533,13 @@ class ChatAndLibraryTest {
                 + "if you meant it, say “no”, then name the steps by their numbers. Do it? Say “yes”, or “no”.", lines(awaitEnd(jtests)).getLast());
         jtests.chat("no");
         assertEquals(2, jtests.state().steps().size());
+        // another kind of edit than the sentence's verb asks: said before the yes
+        edits.add("{\"edit\":\"check\",\"step\":2,\"request\":\"what it typed\"}");
+        jtests.chat("copy the name step");
+        assertEquals("INFO I read: “step 2 should check: what it typed” (step 2: Type Alice — its check “It greets Alice” replaced). "
+                + "I read a check, while your sentence says “copy”: if that is not what you meant, say “no”, then say it with the step numbers. "
+                + "Do it? Say “yes”, or “no”.", lines(awaitEnd(jtests)).getLast());
+        jtests.chat("no");
 
         // several checks read from one sentence, said back, done on a yes, undone as one
         edits.add("{\"edit\":\"several\",\"edits\":[{\"edit\":\"check\",\"step\":2,\"request\":\"what the step did\"},"

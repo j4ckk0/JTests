@@ -35,7 +35,8 @@ It works in three modes, from one page, **Build**:
   as if you had typed it — the chat shows the order it stands for —, and dropped on *no*, *undo*, any other message,
   or when the test changed since. A small model sometimes takes the step next to the one you meant: when a step it
   read has none of your words while another step has some, the chat says so — *Step 6 has none of your words, step 7
-  (Pay) has* —; say *no*, then name the step by its number. The model may read several checks or changes in it, one per step — *add a check
+  (Pay) has* —; say *no*, then name the step by its number. It says so too when the model read another kind of change
+  than your sentence's verb asks: *I read a check, while your sentence says “copy”*. The model may read several checks or changes in it, one per step — *add a check
   after every step* —: said back together, done one after another, undone as one; checks alone are all found in one
   play of the test, as a check never changes the page. When it reads no change it can do
   — edits of different kinds at once, something none of them does — the chat says the forms JTests reads. *Stop* stops at once. Each step is saved as it is added.
