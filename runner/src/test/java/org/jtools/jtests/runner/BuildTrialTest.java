@@ -1,0 +1,270 @@
+package org.jtools.jtests.runner;
+
+/*-
+ * #%L
+ * JTests runner
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Deque;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+import org.jtools.jtests.browser.FixtureApplication;
+import org.jtools.jtests.browser.PlaywrightBrowser;
+import org.jtools.jtests.browser.PlaywrightInstallation;
+import org.jtools.jtests.core.JTests;
+import org.jtools.jtests.core.build.BuildState;
+import org.jtools.jtests.core.build.ChatEntry;
+import org.jtools.jtests.core.plan.PlanStep;
+import org.jtools.jtests.core.port.LanguageModel;
+import org.jtools.jtests.core.port.ModelRequest;
+import org.jtools.jtests.core.port.ModelSettings;
+import org.jtools.jtests.core.port.ModelSettingsStore;
+import org.jtools.jtests.core.step.BrowserStep;
+import org.jtools.jtests.core.workbench.Site;
+import org.jtools.jtests.core.workbench.Workbench;
+import org.jtools.jtests.core.workbench.Workspace;
+import org.jtools.jtests.model.OpenAiCompatibleModel;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+
+/**
+ * A trial of Build's step finding on a real model, served by Ollama: each case a test of its own on the fixture shop, in
+ * a headless Chromium, driven through the chat as the page drives it — the steps before it said one message each and
+ * answered by a script, so the site's map learns them as it would; then the case's sentence answered by the model, and
+ * the action it added scored against what a person means. A measure, never a gate: it runs only when asked, and fails
+ * on no score.
+ * <pre>
+ * mvn -o -pl runner -am test -Dtest=BuildTrialTest -Dsurefire.failIfNoSpecifiedTests=false -Djtests.trial.model=qwen3:1.7b
+ * </pre>
+ * {@code jtests.trial.model}: one model or several, comma-separated; {@code jtests.trial.runs}: runs of each, 2 by
+ * default; {@code jtests.trial.cases}: a word the cases' names must hold, to run some only; {@code jtests.trial.url}:
+ * Ollama's address. The cases come in pairs, the same in English and in French, each pair either a tuning one or a
+ * held-out one: a change made for what the first show is measured on the second, which it was never tuned on. Each
+ * model's lines go to {@code runner/target/build-trial/}, the scores to the console. It lives in this module: it needs
+ * the browser, the fixture and the Ollama client together.
+ */
+@EnabledIfSystemProperty(named = "jtests.trial.model", matches = ".+")
+class BuildTrialTest {
+
+    /** The steps the cases start from: a sentence, the step a script answers for it (the site's address as {@code {site}}). */
+    private record Before(String sentence, String answer) {
+        static Before navigate(String sentence, String path, String caption) {
+            return new Before(sentence, "{\"action\":\"navigate\",\"value\":\"{site}" + path + "\",\"caption\":\"" + caption + "\"}");
+        }
+
+        static Before click(String sentence, String role, String name, String caption) {
+            return new Before(sentence, "{\"action\":\"click\",\"target\":{\"by\":\"role\",\"role\":\"" + role + "\",\"name\":\"" + name
+                    + "\"},\"caption\":\"" + caption + "\"}");
+        }
+
+        static Before fill(String sentence, String label, String value, String caption) {
+            return new Before(sentence, "{\"action\":\"fill\",\"target\":{\"by\":\"label\",\"text\":\"" + label + "\"},\"value\":\""
+                    + value + "\",\"caption\":\"" + caption + "\"}");
+        }
+    }
+
+    /**
+     * A case: the steps before, the sentence, the actions that do what it means: a pattern of the action as {@link
+     * #described} writes it, in lower case: {@code navigate /home}, {@code click link "Log out"}, {@code fill label "Product" = Tea}.
+     */
+    private record Case(String name, boolean heldOut, List<Before> before, String sentence, Pattern right) {}
+
+    private static final Before ORDERS = Before.navigate("open the orders", "/orders", "Go to the orders.");
+    private static final Before PROFILE = Before.navigate("open the profile", "/profile", "Go to the profile.");
+    private static final Before HELP = Before.click("open the help", "link", "Help", "Open the help.");
+    private static final Before SETTINGS = Before.click("open the settings", "link", "Settings", "Open the settings.");
+    private static final Before CONTACT = Before.click("contact us", "button", "Contact us", "Open the contact form.");
+    private static final Before MENU = Before.click("open the menu", "button", "Menu", "Open the menu.");
+
+    private static final String HOME = "navigate /(home)?";
+    private static final String LOGOUT = "navigate /logout|click (link|text) \"log out\"";
+
+    /** Each pair in English then in French; its name says where it starts and what it asks. */
+    private static List<Case> cases() {
+        List<Case> cases = new ArrayList<>();
+        pair(cases, "home-from-profile", false, List.of(ORDERS, PROFILE), "go back to the home page", "reviens à la page d'accueil", HOME);
+        pair(cases, "logout-from-orders", false, List.of(ORDERS), "log out", "déconnecte-toi", LOGOUT);
+        pair(cases, "menu-on-help", false, List.of(HELP), "open the menu", "ouvre le menu", "click (button|text) \"menu\"|click css \"#menu-button\"");
+        pair(cases, "reports-in-menu", false, List.of(HELP, MENU), "open the reports", "ouvre les rapports",
+                "click (link|text) \"reports\"|navigate /reports");
+        pair(cases, "product-on-orders", false, List.of(ORDERS), "type Tea as the product", "saisis Tea comme produit",
+                "fill (label|textbox|text|placeholder) \"product\" = tea|fill css \"#product\" = tea");
+        pair(cases, "home-from-help", true, List.of(HELP), "go back home", "retourne à l'accueil", HOME);
+        pair(cases, "profile-from-settings", true, List.of(SETTINGS), "open my profile", "ouvre mon profil", "navigate /profile");
+        pair(cases, "logout-from-home", true, List.of(), "log out", "se déconnecter", LOGOUT);
+        pair(cases, "save-on-orders", true, List.of(ORDERS, Before.fill("type Tea as the product", "Product", "Tea", "Type the product.")),
+                "save the order", "enregistre la commande", "click (button|text) \"save\"|click css \"button\\[type=.?submit.?\\]\"");
+        pair(cases, "contact-on-help", true, List.of(HELP), "contact us", "contacte-nous", "click (button|text) \"contact us\"|navigate /contact");
+        pair(cases, "email-on-contact", true, List.of(HELP, CONTACT), "type bob@example.com as the email", "saisis bob@example.com comme e-mail",
+                "fill (label|textbox|text|placeholder) \"email\" = bob@example\\.com|fill css \"#email\" = bob@example\\.com");
+        pair(cases, "search-on-home", true, List.of(), "search for tea", "cherche du thé",
+                "fill (placeholder \"search\"|textbox \"search\"|css \"input\\[name=.?q.?\\]\"|label \"search\") = (tea|thé)");
+        return cases;
+    }
+
+    private static void pair(List<Case> cases, String name, boolean heldOut, List<Before> before, String english, String french, String right) {
+        Pattern pattern = Pattern.compile(right);
+        cases.add(new Case(name + "-en", heldOut, before, english, pattern));
+        cases.add(new Case(name + "-fr", heldOut, before, french, pattern));
+    }
+
+    /** Answers what the script says while the steps before are said, then the model: the delegate is switched between them. */
+    private static final class Switched implements LanguageModel {
+        final Deque<String> scripted = new ConcurrentLinkedDeque<>();
+        volatile LanguageModel model;
+
+        @Override
+        public String answer(ModelRequest request) throws ModelException {
+            LanguageModel now = model;
+            if (now != null) return now.answer(request);
+            // an expected result asked for a step before: "done" is refused, and the step kept without one
+            return scripted.isEmpty() ? "{\"action\":\"done\",\"summary\":\"nothing more\"}" : scripted.removeFirst();
+        }
+
+        @Override
+        public String describe() { return model == null ? "scripted" : model.describe(); }
+
+        @Override
+        public int maxPageChars() { return model == null ? LanguageModel.super.maxPageChars() : model.maxPageChars(); }
+    }
+
+    @Test
+    void findsEachCasesStepAsTheChatDoesAndScoresIt() throws Exception {
+        String url = System.getProperty("jtests.trial.url", "http://127.0.0.1:11434");
+        assumeTrue(answers(url), "Ollama does not answer at " + url);
+        int runs = Integer.parseInt(System.getProperty("jtests.trial.runs", "2"));
+        String only = System.getProperty("jtests.trial.cases", "");
+        List<Case> cases = cases().stream().filter(each -> each.name().contains(only)).toList();
+        Path out = Files.createDirectories(Path.of(System.getProperty("basedir", "."), "target", "build-trial"));
+        List<String> scores = new ArrayList<>();
+        try (FixtureApplication application = new FixtureApplication()) {
+            for (String name : System.getProperty("jtests.trial.model").split(",")) {
+                LanguageModel model = new OpenAiCompatibleModel("Ollama", url, name.strip(), "", true);
+                List<String> lines = new ArrayList<>();
+                Map<String, Integer> rightByCase = new LinkedHashMap<>();
+                for (int run = 1; run <= runs; run++) {
+                    int tuned = 0, tunedRight = 0, held = 0, heldRight = 0;
+                    for (Case each : cases) {
+                        String got = tried(application, model, each, out, lines);
+                        boolean ok = each.right().matcher(got.toLowerCase(Locale.ROOT)).matches();
+                        lines.add("run " + run + (ok ? " RIGHT " : " WRONG ") + each.name() + ": " + each.sentence() + " => " + got);
+                        rightByCase.merge(each.name(), ok ? 1 : 0, Integer::sum);
+                        if (each.heldOut()) {
+                            held++;
+                            if (ok) heldRight++;
+                        } else {
+                            tuned++;
+                            if (ok) tunedRight++;
+                        }
+                    }
+                    scores.add(name.strip() + " run " + run + ": tuning " + tunedRight + "/" + tuned + ", held out " + heldRight + "/" + held);
+                }
+                rightByCase.forEach((each, right) -> {
+                    if (right == 0) lines.add("NEVER RIGHT " + each);
+                });
+                Files.write(out.resolve(name.strip().replace(':', '-') + ".txt"), lines);
+            }
+        }
+        scores.forEach(System.out::println);
+    }
+
+    /** The action the case's sentence added, as {@link #described} writes it, or why none was. */
+    private static String tried(FixtureApplication application, LanguageModel model, Case each, Path out, List<String> lines) throws Exception {
+        Path folder = Files.createTempDirectory(out, "workspace-");
+        Switched switched = new Switched();
+        Workbench workbench = new Workbench(new Workspace(folder), new JUnitTestExecutor(), Map::of);
+        JTests jtests = new JTests(PlaywrightBrowser.launcher(PlaywrightInstallation.find(), true), settings -> switched,
+                ModelSettingsStore.inMemory(), workbench);
+        try {
+            jtests.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "trial", ""));
+            String site = application.url("").toString();
+            Site saved = workbench.sites().save("", "Fixture shop", application.url("/home").toString());
+            workbench.sites().setLogin(saved.id(), FixtureApplication.USERNAME, FixtureApplication.PASSWORD);
+            jtests.createTest(saved.id(), "Trial");
+            for (Before before : each.before()) {
+                switched.scripted.add(before.answer().replace("{site}", site));
+                jtests.chat(before.sentence());
+                awaitBuilt(jtests);
+            }
+            int steps = jtests.state().steps().size();
+            if (steps != each.before().size()) return "BEFORE FAILED: " + said(jtests.state());
+            switched.model = model;
+            int chatBefore = jtests.state().chat().size();
+            jtests.chat(each.sentence());
+            BuildState done = awaitBuilt(jtests);
+            List<ChatEntry> chat = done.chat();
+            for (ChatEntry line : chat.subList(chatBefore, chat.size())) lines.add("  " + each.name() + " said: " + line.text());
+            if (done.working()) return "STILL WORKING";
+            if (done.steps().size() <= steps) return "NONE";
+            PlanStep added = done.steps().get(steps);
+            return described(added.action(), site);
+        } finally {
+            jtests.close();
+            try (Stream<Path> files = Files.walk(folder)) {
+                files.sorted(Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
+            }
+        }
+    }
+
+    /** An action as the cases' patterns read it: {@code navigate /home}, {@code click link "Log out"}, {@code fill label "Product" = Tea}. */
+    static String described(BrowserStep step, String site) {
+        String value = step.value() == null ? "" : step.value();
+        return switch (step.action()) {
+            case NAVIGATE -> "navigate " + (value.startsWith(site) ? value.substring(site.length()) : value);
+            default -> step.action().jsonName() + (step.target() == null ? "" : " " + step.target().describe())
+                    + (value.isEmpty() ? "" : " = " + value);
+        };
+    }
+
+    /** The chat once the builder has done what the last message asked: up to ten minutes, a small model being slow. */
+    private static BuildState awaitBuilt(JTests jtests) throws InterruptedException {
+        for (int i = 0; i < 6000 && jtests.state().working(); i++) Thread.sleep(100);
+        return jtests.state();
+    }
+
+    private static String said(BuildState state) {
+        return state.chat().stream().map(ChatEntry::text).toList().toString();
+    }
+
+    private static boolean answers(String url) {
+        try {
+            HttpResponse<Void> response = HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create(url + "/api/tags"))
+                    .timeout(Duration.ofSeconds(5)).build(), HttpResponse.BodyHandlers.discarding());
+            return response.statusCode() == 200;
+        } catch (Exception unreachable) {
+            return false;
+        }
+    }
+}

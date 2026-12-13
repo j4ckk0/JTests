@@ -83,6 +83,25 @@ A small model is sensitive to its input far beyond what two runs show: two words
 with paying — a product's name — move qwen3:1.7b's reading of "the payment step" in five sentences of the shop. A
 difference of two or three between two prompts is no evidence; a change is worth making when it holds on each set.
 
+How well Build finds a step — "go back to the home page", "log out", "type Tea as the product" — is measured the same
+way (`runner/…/BuildTrialTest`): each case a test of its own on the fixture shop, in a headless Chromium, driven
+through the chat as the page drives it. The steps before the case are said one message each and answered by a
+script, so that the site's map learns them as it would; the case's sentence is answered by the model, and the action
+it adds scored against what a person means. Its lines go to `runner/target/build-trial/`.
+
+```bash
+mvn -o -pl runner -am test -Dtest=BuildTrialTest -Dsurefire.failIfNoSpecifiedTests=false \
+    -Djtests.trial.model=qwen3:1.7b,qwen2.5:7b      # -Djtests.trial.runs=2, -Djtests.trial.cases=WORD: those cases only
+```
+
+Its 24 cases come in pairs, the same sentence in English and in French: 10 to tune on, 14 held out, measured only.
+The scores of 13 December 2026, two runs each, the right actions of each half:
+
+| Model | tuning | held out |
+|---|---|---|
+| qwen3:1.7b | 5, 4 of 10 | 7, 7 of 14 |
+| qwen2.5:7b | 6, 6 of 10 | 12, 11 of 14 |
+
 ## Project layout
 
 ```

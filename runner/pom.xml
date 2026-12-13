@@ -46,5 +46,11 @@
       <artifactId>jtests-browser</artifactId>
       <scope>test</scope>
     </dependency>
+    <!-- the Ollama client, for BuildTrialTest: Build's step finding measured on a real model -->
+    <dependency>
+      <groupId>org.jtools</groupId>
+      <artifactId>jtests-model</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 </project>
