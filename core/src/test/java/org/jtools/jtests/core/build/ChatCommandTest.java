@@ -279,4 +279,14 @@ class ChatCommandTest {
         assertEquals(List.of("open the cart", "checkout"), ChatCommand.stepsAsked("- open the cart\n* checkout"));
         assertEquals(List.of("add 2 items to the cart"), ChatCommand.stepsAsked("add 2 items to the cart"), "a number in a sentence is no item");
     }
+
+    @Test
+    void saysChecksThatAllAskTheSameOnce() {
+        assertEquals("steps 2 to 4 should each check: what the step did", new ChatCommand.Several(List.of(new ChatCommand.Expect(3, "what the step did"),
+                new ChatCommand.Expect(2, "what the step did"), new ChatCommand.Expect(4, "what the step did"))).said());
+        assertEquals("step 2 should check: the total; step 4 should check: the receipt", new ChatCommand.Several(List.of(
+                new ChatCommand.Expect(2, "the total"), new ChatCommand.Expect(4, "the receipt"))).said());
+        assertEquals("step 2 should check: the total; change step 3: click Next", new ChatCommand.Several(List.of(
+                new ChatCommand.Expect(2, "the total"), new ChatCommand.Change(3, "click Next"))).said());
+    }
 }

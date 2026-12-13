@@ -202,8 +202,20 @@ public sealed interface ChatCommand {
             edits = List.copyOf(edits);
         }
 
+        /**
+         * Each edit's words — "step 2 should check: the total; step 4 should check: the receipt" —, or once for checks
+         * that all ask the same, as "add a check after every step" reads: "steps 2 to 7 should each check: what the
+         * step did".
+         */
         @Override
-        public String said() { return edits.stream().map(ChatCommand::said).collect(Collectors.joining("; ")); }
+        public String said() {
+            List<String> asked = edits.stream().map(edit -> edit instanceof Expect expect ? expect.request() : null).distinct().toList();
+            if (asked.size() == 1 && asked.getFirst() != null) {
+                List<Integer> numbers = edits.stream().map(edit -> ((Expect) edit).number()).sorted().toList();
+                return described(numbers) + " should each check: " + asked.getFirst();
+            }
+            return edits.stream().map(ChatCommand::said).collect(Collectors.joining("; "));
+        }
     }
 
     /** The test's steps said in the chat, as the list shows them: nothing changes. */

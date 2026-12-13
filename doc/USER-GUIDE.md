@@ -44,8 +44,9 @@ It works in three modes, from one page, **Build**:
   words tests use most are matched in French and in English alike: *supprime l'étape du paiement* finds the step
   *Pay*. A sentence that may be a change of the steps or steps to add — *look for Foundation instead of Dune*, *mets
   la recherche à la fin* — is asked about first: say *change* or *add*. The model may read several checks or changes
-  in it, one per step — *add a check after every step* —: said back together, done one after another, undone as one;
-  checks alone are all found in one play of the test, as a check never changes the page. When it reads no change it can do
+  in it, one per step — *add a check after every step* —: said back together — checks that all ask the same once:
+  *steps 2 to 7 should each check: what the step did* —, done one after another, undone as one; checks alone are all
+  found in one play of the test, as a check never changes the page. When it reads no change it can do
   — edits of different kinds at once, something none of them does — the chat says the forms JTests reads. *Stop* stops at once. Each step is saved as it is added.
 - **Demo**: plays the test in a browser window from its start, at once, 4 s before each step: the login typed, a
   pointer going to each element, each step highlighted with its explanation, then done and its expected result

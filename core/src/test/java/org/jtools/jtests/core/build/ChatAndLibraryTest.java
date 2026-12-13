@@ -584,7 +584,7 @@ class ChatAndLibraryTest {
         edits.add("{\"edit\":\"several\",\"edits\":[{\"edit\":\"check\",\"step\":2,\"request\":\"what the step did\"},"
                 + "{\"edit\":\"check\",\"step\":3,\"request\":\"what the step did\"}]}");
         jtests.chat("add a check after every step");
-        assertEquals("INFO I read: “step 2 should check: what the step did; step 3 should check: what the step did” (step 2: Type Alice "
+        assertEquals("INFO I read: “steps 2 and 3 should each check: what the step did” (step 2: Type Alice "
                 + "— its check “It greets Alice” replaced; step 3: Open the orders). Do it? Say “yes”, or “no”.", lines(awaitEnd(jtests)).getLast());
         jtests.chat("yes");
         BuildState checked = awaitEnd(jtests);
@@ -1022,7 +1022,7 @@ class ChatAndLibraryTest {
         edits.add("{\"edit\":\"several\",\"edits\":[{\"edit\":\"check\",\"step\":3,\"request\":\"what the step did\"},"
                 + "{\"edit\":\"check\",\"step\":4,\"request\":\"what the step did\"}]}");
         jtests.chat("add a check after every step");
-        assertTrue(lines(awaitEnd(jtests)).getLast().startsWith("INFO I read: “step 3 should check"), String.valueOf(lines(jtests.state())));
+        assertTrue(lines(awaitEnd(jtests)).getLast().startsWith("INFO I read: “steps 3 and 4 should each check"), String.valueOf(lines(jtests.state())));
         jtests.chat("yes");
         BuildState waiting = awaitEnd(jtests);
         assertEquals(ChatEntry.Kind.LOGIN_NEEDED, waiting.chat().getLast().kind(), String.valueOf(lines(waiting)));
