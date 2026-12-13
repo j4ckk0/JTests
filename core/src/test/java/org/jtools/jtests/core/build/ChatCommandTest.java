@@ -160,7 +160,10 @@ class ChatCommandTest {
                 "get rid of the step that saves the date", "exchange the borrow step and the save step", "call the search step: Look for the book",
                 "the borrow step should press Reserve instead", "no need to check the loan anymore", "stop checking the book page",
                 "add a step before logging out: open the profile", "do the borrow step twice", "check what the borrow and the save steps did",
-                "ne vérifie plus la page du livre", "l'étape du paiement doit cliquer sur Payer")) {
+                "ne vérifie plus la page du livre", "l'étape du paiement doit cliquer sur Payer",
+                // a third test, of a booking site, sent these to Build
+                "swap the arrival and the nights steps", "take out the step that picks the room", "remove the check after the room step",
+                "the nights step and the room step should be swapped", "échange l'étape du nom et celle de la date")) {
             assertEquals(new ChatCommand.Unclear(said), ChatCommand.read(said), said);
         }
         for (String said : List.of("remove the backpack from the cart", "delete the item in the cart", "move to the checkout page",
