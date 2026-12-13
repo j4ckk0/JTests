@@ -24,6 +24,7 @@ import java.net.URI;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
 
@@ -36,9 +37,11 @@ import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.port.Browser.BrowserException;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.LanguageModel.ModelException;
+import org.jtools.jtests.core.prompt.EditPrompt;
 import org.jtools.jtests.core.prompt.PagePrompt;
 import org.jtools.jtests.core.script.PlaywrightTestWriter;
 import org.jtools.jtests.core.step.BrowserStep;
+import org.jtools.jtests.core.step.InvalidStepException;
 import org.jtools.jtests.core.step.NextStep;
 import org.jtools.jtests.core.step.StepAction;
 
@@ -372,6 +375,49 @@ public final class BuildSession {
             draft.replace(index, step);
             publish();
         }
+    }
+
+    /**
+     * The change of the steps a sentence asks, read by the model ({@link EditPrompt}) and checked against the test
+     * ({@link EditAnswer}): none when the model reads no single edit in it. An answer refused is asked again with the
+     * reason, {@value StepAsker#ATTEMPTS} times in all, then refused. Only the test's steps are told, as the person
+     * sees them, scrubbed: the browser is not used, and nothing is changed — the edit is said back first.
+     */
+    Optional<ChatCommand> translate(String sentence) {
+        LanguageModel model = models.get();
+        BuildState now = state;
+        int first = now.firstStepNumber(), last = first + now.steps().size() - 1;
+        String steps = site.scrub(numberedSteps(now));
+        String feedback = "";
+        for (int attempt = 1; attempt <= StepAsker.ATTEMPTS; attempt++) {
+            String answer;
+            try {
+                answer = model.answer(EditPrompt.of(site.scrub(sentence), steps, feedback));
+            } catch (ModelException failure) {
+                throw site.failure(failure);
+            }
+            try {
+                return EditAnswer.read(answer, first, last);
+            } catch (InvalidStepException invalid) {
+                feedback = invalid.getMessage();
+                String reason = feedback;
+                LOG.info(() -> "edit refused: " + reason);
+            }
+        }
+        throw new JTestsException("The model gave no edit JTests can check after " + StepAsker.ATTEMPTS + " tries. The last one: " + feedback);
+    }
+
+    /** The test's steps as the chat's list numbers them, one a line: opening the site and the login fixed. */
+    private static String numberedSteps(BuildState state) {
+        StringBuilder lines = new StringBuilder("1. Open the site (fixed)\n");
+        if (state.firstStepNumber() > TestPlan.LOGIN_STEP) lines.append(TestPlan.LOGIN_STEP).append(". Log in (fixed)\n");
+        for (int i = 0; i < state.steps().size(); i++) {
+            PlanStep step = state.steps().get(i);
+            lines.append(state.firstStepNumber() + i).append(". ").append(step.action().caption()).append(" — ").append(step.action().describe());
+            if (step.expected() != null) lines.append("; its check: ").append(step.expected().caption());
+            lines.append('\n');
+        }
+        return lines.toString();
     }
 
     /** The steps taken out put back after the one that replaced the first of them. */

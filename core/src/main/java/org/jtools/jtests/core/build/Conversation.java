@@ -49,7 +49,9 @@ import org.jtools.jtests.core.plan.TestPlan;
  * time: the page reads the state meanwhile, a message sent then is enqueued and taken once the builder has finished, and Stop
  * cuts its wait short and drops the enqueued ones. A message the builder could not do for want of the site's login
  * ({@link LoginMissingException}) is kept, and said again once the login is given. Each order that changed the test
- * can be undone, and done again ({@link ChangeHistory}): "undo", "redo". Every change of the session's state is the
+ * can be undone, and done again ({@link ChangeHistory}): "undo", "redo". A change of the steps JTests cannot read by
+ * itself is read by the model as one edit, said back, and done only on a yes ({@link ChatCommand.Yes}); "no", "undo"
+ * or any other message drops it. Every change of the session's state is the
  * session's, under its lock; whether the conversation is at work is read without it.
  */
 public final class Conversation {
@@ -74,6 +76,8 @@ public final class Conversation {
     private final Queue<Enqueued> queued = new ConcurrentLinkedQueue<>();
     /** The message that stopped for want of the site's login: said again once it is given; null when none waits. */
     private volatile String waitingForLogin;
+    /** A change JTests read with the model and said back, and the test as it was then: done on a yes; null when none waits. */
+    private volatile Proposal proposed;
     /** The orders that changed the test worked on, to undo and redo. */
     private final ChangeHistory history = new ChangeHistory();
 
@@ -117,6 +121,16 @@ public final class Conversation {
         if (state.testName().isEmpty()) throw new JTestsException("Choose a test, or create one, first.");
         refuseItself.accept(state.url());
         if (working) return enqueue(command, message.strip());
+        // a change said back waits for its answer: any other message drops it
+        Proposal waiting = proposed;
+        proposed = null;
+        if (command instanceof ChatCommand.Yes) return confirm(waiting, message);
+        if (command instanceof ChatCommand.No || (waiting != null && command instanceof ChatCommand.Undo)) {
+            session.addToChat(Kind.USER, message);
+            return session.addToChat(Kind.INFO, waiting == null ? "Nothing waits for an answer: say what the test should do, or a change of its steps."
+                    : "Nothing changed: the change I read is dropped.");
+        }
+        if (waiting != null) session.addToChat(Kind.INFO, "The change I read, “" + waiting.command().said() + "”, is dropped: nothing done.");
         // the test before the order, to undo it: the builder's orders are kept once it has finished, the others at once
         TestPlan before = session.planNow();
         BuildState done = switch (command) {
@@ -136,11 +150,10 @@ public final class Conversation {
                 yield runBuilder(message, builder -> builder.expectAt(index, expect.request(), siteLogin()), before);
             }
             case ChatCommand.DropCheck drop -> dropChecks(state, message, drop.numbers());
-            case ChatCommand.Unclear unclear -> {
-                // never the model's: it answers with an action on the page, not a change of the steps
-                session.addToChat(Kind.USER, message);
-                yield session.addToChat(Kind.PROBLEM, ChatCommand.Unclear.HELP);
-            }
+            // never asked of the model as steps to add: it reads one edit, said back, done on a yes
+            case ChatCommand.Unclear unclear -> runBuilder(message, builder -> builder.translate(message, this::propose), before);
+            case ChatCommand.Yes yes -> throw new IllegalStateException("taken above");
+            case ChatCommand.No no -> throw new IllegalStateException("taken above");
             case ChatCommand.LoginByHand byHand -> loginByHand(message);
             case ChatCommand.Rename rename -> {
                 int index = indexOf(state, rename.number());
@@ -190,7 +203,7 @@ public final class Conversation {
     /** Whether the builder does that order, on its thread: what the model finds — steps added, changed or inserted. */
     private static boolean byTheBuilder(ChatCommand command) {
         return command instanceof ChatCommand.Build || command instanceof ChatCommand.Change || command instanceof ChatCommand.Insert
-                || command instanceof ChatCommand.Expect;
+                || command instanceof ChatCommand.Expect || command instanceof ChatCommand.Unclear;
     }
 
     /** Those steps removed, in one edit: every one checked first — the login, or a step there is not, refuses them all. */
@@ -273,6 +286,75 @@ public final class Conversation {
         return state.steps().size() == 1 ? "step " + first : "steps " + first + " to " + (first + state.steps().size() - 1);
     }
 
+    /** A change read with the model, waiting for the user's yes, and the test it was read on. */
+    private record Proposal(ChatCommand command, TestPlan plan) {}
+
+    /**
+     * The edit the model read, said back with the steps it touches, for the user to say yes: refused at once when it
+     * could not be done — the steps checked as the test is now. Called on the builder's thread.
+     */
+    private void propose(ChatCommand command) {
+        BuildState state = session.state();
+        String refused = refusal(state, command);
+        if (refused != null) {
+            session.addToChat(Kind.PROBLEM, "I read: “" + command.said() + "”, but " + refused + " " + ChatCommand.Unclear.HELP);
+            return;
+        }
+        proposed = new Proposal(command, session.planNow());
+        session.addToChat(Kind.INFO, "I read: “" + command.said() + "”" + touched(state, command) + ". Do it? Say “yes”, or “no”.");
+    }
+
+    /** Why that edit cannot be done on the test as it is, the steps it names all there: null when it can. */
+    private static String refusal(BuildState state, ChatCommand command) {
+        return switch (command) {
+            case ChatCommand.DropCheck drop when drop.numbers().stream().allMatch(number -> step(state, number).expected() == null) ->
+                    (drop.numbers().size() == 1 ? "that step has" : "those steps have") + " no check to drop.";
+            case ChatCommand.Expect expect when step(state, expect.number()).action().action().isCheck() ->
+                    "step " + expect.number() + " is a check itself.";
+            case ChatCommand.Move move when move.numbers().size() > 1 && move.numbers().contains(move.target()) ->
+                    "step " + move.target() + " is one of the steps moved.";
+            default -> null;
+        };
+    }
+
+    /** " (Open the cart; Check the cart)": the explanations of the steps an edit touches, empty for one that adds a step. */
+    private static String touched(BuildState state, ChatCommand command) {
+        List<Integer> numbers = switch (command) {
+            case ChatCommand.Remove remove -> remove.numbers();
+            case ChatCommand.DropCheck drop -> drop.numbers();
+            case ChatCommand.Move move -> move.numbers();
+            case ChatCommand.MoveToEdge move -> move.numbers();
+            case ChatCommand.Swap swap -> List.of(swap.first(), swap.second());
+            case ChatCommand.Rename rename -> List.of(rename.number());
+            case ChatCommand.Change change -> List.of(change.number());
+            case ChatCommand.Expect expect -> List.of(expect.number());
+            default -> List.of();
+        };
+        if (numbers.isEmpty()) return "";
+        return numbers.stream().map(number -> "step " + number + ": " + step(state, number).action().caption().replaceAll("[.\\s]+$", ""))
+                .collect(Collectors.joining("; ", " (", ")"));
+    }
+
+    private static org.jtools.jtests.core.plan.PlanStep step(BuildState state, int number) {
+        return state.steps().get(indexOf(state, number));
+    }
+
+    /**
+     * The change said back done, as if the user had typed it — its words in the chat, its checks, its undo —, while
+     * the test is as it was when it was read; else said again.
+     */
+    private BuildState confirm(Proposal waiting, String message) {
+        if (waiting == null) {
+            session.addToChat(Kind.USER, message);
+            return session.addToChat(Kind.INFO, "Nothing waits for a yes: say what the test should do, or a change of its steps.");
+        }
+        if (!waiting.plan().equals(session.planNow())) {
+            session.addToChat(Kind.USER, message);
+            return session.addToChat(Kind.PROBLEM, "The test changed since I read that: nothing done. Say the change again.");
+        }
+        return take(waiting.command(), waiting.command().said());
+    }
+
     /** The last order that changed the test undone: the test saved, and shown, as it was before it. */
     private BuildState undo(String message) {
         session.addToChat(Kind.USER, message);
@@ -314,6 +396,7 @@ public final class Conversation {
         StoppableWork now = job;
         if (working && !now.stopAsked()) session.addToChatAtOnce(Kind.INFO, "Stopping…");
         now.stop();
+        proposed = null;
         if (!queued.isEmpty()) {
             queued.clear();
             session.addToChatAtOnce(Kind.INFO, "Your enqueued messages are dropped.");
@@ -352,6 +435,7 @@ public final class Conversation {
      */
     void forgetTheWaiting() {
         waitingForLogin = null;
+        proposed = null;
         history.forget();
     }
 
@@ -403,14 +487,14 @@ public final class Conversation {
     }
 
     /** A message enqueued: what it asks, and the words the chat shows for it. */
-    private record Enqueued(ChatCommand command, String message) {}
+    private record Enqueued(ChatCommand command, String message, Proposal answering) {}
 
     /**
      * A message sent while the builder works: said in the conversation as enqueued, and taken once it has finished.
      * Never waits for the builder.
      */
     private BuildState enqueue(ChatCommand command, String message) {
-        queued.add(new Enqueued(command, message));
+        queued.add(new Enqueued(command, message, proposed));
         return session.addToChatAtOnce(Kind.QUEUED, "Enqueued: " + session.scrub(message));
     }
 
@@ -418,6 +502,13 @@ public final class Conversation {
     private void takeTheEnqueued() {
         for (Enqueued next = queued.poll(); next != null; next = queued.poll()) {
             try {
+                boolean answer = next.command() instanceof ChatCommand.Yes || next.command() instanceof ChatCommand.No;
+                if (answer && next.answering() != proposed) {
+                    // sent before the change it would answer was said back: it answers nothing
+                    session.addToChat(Kind.USER, next.message());
+                    session.addToChat(Kind.INFO, "That “" + next.message() + "” came before the change I read: nothing done. Read it, then answer.");
+                    continue;
+                }
                 take(next.command(), next.message());
             } catch (JTestsException refused) {
                 session.addToChat(Kind.of(refused), refused.getMessage());

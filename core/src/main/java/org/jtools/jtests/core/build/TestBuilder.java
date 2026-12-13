@@ -21,6 +21,7 @@ package org.jtools.jtests.core.build;
  */
 
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -40,6 +41,8 @@ import org.jtools.jtests.core.step.BrowserStep;
  * step under the session's lock; Stop asks its job to stop, and cuts its wait short.
  */
 final class TestBuilder {
+
+    private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(TestBuilder.class.getName());
 
     /** What the user can do when the model finds nothing. */
     static final String STRONGER_MODEL = " Say it otherwise, change a step — or choose a stronger language model (Claude online, "
@@ -245,6 +248,29 @@ final class TestBuilder {
         }
         stopped();
         return false;
+    }
+
+    /**
+     * A change of the steps JTests could not read by itself, read by the model as one edit and handed to
+     * {@code proposed}, which says it back for the user to say yes: nothing is changed here. When the model reads none
+     * — or there is no model, or its answers cannot be checked —, the chat says the orders JTests reads.
+     */
+    void translate(String sentence, Consumer<ChatCommand> proposed) {
+        say(Kind.INFO, "Reading that change of the steps with the model…");
+        Optional<ChatCommand> edit;
+        try {
+            edit = stoppable(() -> session.translate(sentence));
+        } catch (JTestsException failed) {
+            if (job.stopAsked()) {
+                stopped();
+                return;
+            }
+            LOG.info(() -> "no edit read: " + failed.getMessage());
+            say(Kind.PROBLEM, ChatCommand.Unclear.HELP);
+            return;
+        }
+        if (edit.isEmpty()) say(Kind.PROBLEM, ChatCommand.Unclear.HELP);
+        else proposed.accept(edit.get());
     }
 
     /** The number of the test's last step: its last action's, else its login's, else opening the site's. */

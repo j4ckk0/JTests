@@ -152,6 +152,28 @@ class ChatCommandTest {
     }
 
     @Test
+    void readsAChangeOfTheStepsWithoutNumbersAsOneForTheModelToReadAndYesAndNo() {
+        for (String said : List.of("remove the steps about the cart", "delete the step that opens the cart", "supprime les étapes du panier",
+                "drop the duplicate steps", "remove the second step", "drop the check of the last step", "rename the last step: Done",
+                "move the payment step first", "swap the first step with the last one", "add a check after every step", "check each step",
+                "use 'Bob' instead of 'Alice' everywhere", "mets « Bob » au lieu de « Alice » partout")) {
+            assertEquals(new ChatCommand.Unclear(said), ChatCommand.read(said), said);
+        }
+        for (String said : List.of("remove the backpack from the cart", "delete the item in the cart", "move to the checkout page",
+                "change the quantity to 2", "check that the cart shows 1", "supprime le sac du panier", "move to the next step",
+                "put Tea in the Product field and go to the next step", "put the backpack in the cart\nthen go to the checkout step",
+                "mets Tea dans le champ puis passe à l'étape suivante", "move on to the payment step", "go to the next step")) {
+            assertEquals(new ChatCommand.Build(said), ChatCommand.read(said), "an action on the page: " + said);
+        }
+        for (String said : List.of("yes", "Yes!", "ok", "do it", "oui", "d'accord", "vas-y", "oui, merci")) {
+            assertEquals(new ChatCommand.Yes(), ChatCommand.read(said), said);
+        }
+        for (String said : List.of("no", "No.", "cancel", "non", "laisse tomber")) {
+            assertEquals(new ChatCommand.No(), ChatCommand.read(said), said);
+        }
+    }
+
+    @Test
     void readsUndoAndRedo() {
         for (String undo : List.of("undo", "Undo that.", "please undo the last change", "annule", "annule ça", "défais la dernière modification")) {
             assertEquals(new ChatCommand.Undo(), ChatCommand.read(undo), undo);
@@ -186,7 +208,7 @@ class ChatCommandTest {
         assertEquals("remove steps 2, 4 and 7", new ChatCommand.Remove(List.of(2, 4, 7, 4)).said());
         for (ChatCommand command : List.of(new ChatCommand.Remove(3), new ChatCommand.Remove(List.of(5, 6, 7, 8)),
                 new ChatCommand.Remove(List.of(5, 6)), new ChatCommand.Remove(List.of(2, 4, 7)), new ChatCommand.Move(4, 3, true), new ChatCommand.Move(3, 4, false),
-                new ChatCommand.Rename(3, "Open the list of orders"), new ChatCommand.LoginByHand(), new ChatCommand.Undo(), new ChatCommand.Redo(),
+                new ChatCommand.Rename(3, "Open the list of orders"), new ChatCommand.LoginByHand(), new ChatCommand.Undo(), new ChatCommand.Redo(), new ChatCommand.Yes(), new ChatCommand.No(),
                 new ChatCommand.Expect(4, "the cart shows 1"), new ChatCommand.DropCheck(4), new ChatCommand.DropCheck(List.of(4, 5, 6)),
                 new ChatCommand.RemoveLast(1), new ChatCommand.RemoveLast(3), new ChatCommand.RemoveAfter(5),
                 new ChatCommand.Move(List.of(5, 6, 7), 2, false), new ChatCommand.MoveToEdge(List.of(6), true),

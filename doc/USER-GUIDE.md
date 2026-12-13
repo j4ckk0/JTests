@@ -25,8 +25,13 @@ It works in three modes, from one page, **Build**:
 
   *Undo* takes back the last order that changed the test — however many steps it added —, again and
   again, and *redo* does it again; once the test changes on its own page, or another test is opened, there is nothing
-  left to undo. A change of the steps JTests cannot read — *delete the first 2 steps* — is answered with the forms
-  it reads, never sent to the model. *Stop* stops at once. Each step is saved as it is added.
+  left to undo. A change of the steps JTests cannot read by itself — *remove the steps about the cart*, *swap the
+  first step with the last one* — is read by the model as one change, never as steps to add, and said back: *I read:
+  “remove steps 3 and 4” (step 3: Open the cart; step 4: Check the cart). Do it?* It is done on *yes* (*oui*, *ok*),
+  as if you had typed it — the chat shows the order it stands for —, and dropped on *no*, *undo*, any other message,
+  or when the test changed since. When the model reads no single change in it — several at once, a value typed
+  otherwise (*use “Bob” instead of “Alice” everywhere*), every step at once (*add a check after every step*) — the
+  chat says the forms JTests reads. *Stop* stops at once. Each step is saved as it is added.
 - **Demo**: plays the test in a browser window from its start, at once, 4 s before each step: the login typed, a
   pointer going to each element, each step highlighted with its explanation, then done and its expected result
   checked. **Pause**, then **Next**, goes one step at a time; **Play all** goes on. It is a way to show a person how to

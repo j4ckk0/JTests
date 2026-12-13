@@ -186,7 +186,7 @@ class ChatAndLibraryTest {
 
     /** A JTests on a workspace of its own, working on a test of two steps, 2 and 3, the chat's. */
     @Test
-    void removesSeveralStepsAtOnceAndNeverAsksTheModelAChangeItCannotRead(@TempDir Path folder) throws Exception {
+    void removesSeveralStepsAtOnceAndNeverAsksTheModelForStepsWhenAChangeIsUnclear(@TempDir Path folder) throws Exception {
         JTests jtests = withTwoSteps(folder);
         jtests.chat("Open them a third time");
         assertEquals(3, awaitEnd(jtests).steps().size());
@@ -194,10 +194,12 @@ class ChatAndLibraryTest {
         jtests.chat("rename step 4: Open them a third time");
 
         int before = jtests.state().chat().size();
-        BuildState unclear = jtests.chat("delete the first 2 steps");
-        assertFalse(unclear.working(), "the model is not asked");
-        assertEquals(List.of("USER delete the first 2 steps", "PROBLEM " + ChatCommand.Unclear.HELP), lines(unclear).subList(before, unclear.chat().size()));
-        assertEquals(3, unclear.steps().size());
+        jtests.chat("delete the first 2 steps");
+        // the model is asked for one edit, never for steps to add: a click is no edit, refused, and the orders JTests reads said
+        BuildState unclear = awaitEnd(jtests);
+        assertEquals(List.of("USER delete the first 2 steps", "INFO Reading that change of the steps with the model…", "PROBLEM " + ChatCommand.Unclear.HELP),
+                lines(unclear).subList(before, unclear.chat().size()));
+        assertEquals(3, unclear.steps().size(), "no step added, none removed");
 
         JTestsException missing = assertThrows(JTestsException.class, () -> jtests.chat("remove steps 3 to 9"));
         assertTrue(missing.getMessage().startsWith("There is no step 5"), missing.getMessage());
@@ -302,6 +304,131 @@ class ChatAndLibraryTest {
         assertEquals("Step 2 has no expected result to drop.", nothing.getMessage());
         jtests.chat("undo");
         assertEquals(java.util.Arrays.asList(null, "The orders are listed"), checks(jtests.state()), "a drop undone as one order");
+    }
+
+    @Test
+    void readsAChangeItCannotReadWithTheModelSaysItBackAndDoesItOnAYes(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        java.util.Queue<String> edits = new java.util.concurrent.ConcurrentLinkedQueue<>();
+        List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
+        LanguageModel model = new LanguageModel() {
+            @Override
+            public String answer(ModelRequest request) throws ModelException {
+                if (!request.system().contains("ONE edit")) return CLICK_ORDERS.answer(request);
+                asked.add(request.question());
+                String next = edits.poll();
+                return next != null ? next : "{\"edit\":\"none\",\"reason\":\"No single edit.\"}";
+            }
+
+            @Override
+            public String describe() { return "fake"; }
+        };
+        JTests jtests = new JTests(visible -> new BuildSessionTest.FakeBrowser(), settings -> model, ModelSettingsStore.inMemory(), workbench);
+        jtests.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+        jtests.createTest(site.id(), "OpenOrders");
+        for (String step : List.of("Open the orders", "Open the cart", "Check the cart", "Pay")) {
+            jtests.chat(step);
+            awaitEnd(jtests);
+        }
+        for (int i = 0; i < 4; i++) jtests.chat("rename step " + (i + 2) + ": " + List.of("Open the orders", "Open the cart", "Check the cart", "Pay").get(i));
+
+        // a step that is not there refused, and asked again with the reason
+        edits.add("{\"edit\":\"remove\",\"steps\":[9]}");
+        edits.add("Here it is: {\"edit\":\"remove\",\"steps\":[3,4]}");
+        jtests.chat("remove the steps about the cart");
+        BuildState read = awaitEnd(jtests);
+        assertEquals("INFO I read: “remove steps 3 and 4” (step 3: Open the cart; step 4: Check the cart). Do it? Say “yes”, or “no”.",
+                lines(read).getLast());
+        assertEquals(4, read.steps().size(), "nothing done before the yes");
+        assertTrue(asked.getFirst().contains("2. Open the orders — click"), asked.getFirst());
+        assertTrue(asked.getFirst().contains("1. Open the site (fixed)"), asked.getFirst());
+        assertTrue(asked.get(1).contains("There is no step 9 to edit: the test's steps are 2 to 5"), asked.get(1));
+
+        BuildState done = jtests.chat("yes");
+        assertEquals(List.of("Open the orders", "Pay"), captions(done));
+        assertEquals("USER remove steps 3 and 4", lines(done).get(lines(done).size() - 2), "the order the yes stood for, as if typed");
+        jtests.chat("undo");
+        assertEquals(4, jtests.state().steps().size(), "undone as the order it stood for");
+
+        edits.add("{\"edit\":\"swap\",\"steps\":[2,5]}");
+        jtests.chat("swap the first step with the last one");
+        awaitEnd(jtests);
+        assertEquals("INFO Nothing changed: the change I read is dropped.", lines(jtests.chat("non")).getLast());
+        assertEquals(List.of("Open the orders", "Open the cart", "Check the cart", "Pay"), captions(jtests.state()));
+        assertEquals("INFO Nothing waits for a yes: say what the test should do, or a change of its steps.", lines(jtests.chat("yes")).getLast());
+
+        // another message drops the change said back
+        edits.add("{\"edit\":\"move\",\"steps\":[5],\"to\":\"start\"}");
+        jtests.chat("move the payment step first");
+        assertTrue(lines(awaitEnd(jtests)).getLast().startsWith("INFO I read: “move step 5 to the start” (step 5: Pay)"));
+        assertTrue(lines(jtests.chat("rename step 2: Orders")).contains("INFO The change I read, “move step 5 to the start”, is dropped: nothing done."));
+        assertEquals("INFO Nothing waits for a yes: say what the test should do, or a change of its steps.", lines(jtests.chat("ok")).getLast());
+
+        // "undo" while a change waits drops it, and undoes nothing
+        edits.add("{\"edit\":\"remove\",\"steps\":[5]}");
+        jtests.chat("remove the payment step");
+        awaitEnd(jtests);
+        assertEquals("INFO Nothing changed: the change I read is dropped.", lines(jtests.chat("undo")).getLast());
+        assertEquals("Orders", jtests.state().steps().getFirst().action().caption(), "the rename before it is not undone");
+
+        // none read: the orders JTests reads
+        jtests.chat("remove the steps that are slow");
+        assertEquals("PROBLEM " + ChatCommand.Unclear.HELP, lines(awaitEnd(jtests)).getLast());
+        assertEquals(4, jtests.state().steps().size());
+    }
+
+    @Test
+    void doesAChangeReadByTheModelOnlyOnTheTestItWasReadOnAndOnlyOnAYesSentOnceItWasSaid(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        java.util.concurrent.CountDownLatch answer = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicBoolean slow = new java.util.concurrent.atomic.AtomicBoolean();
+        LanguageModel model = new LanguageModel() {
+            @Override
+            public String answer(ModelRequest request) throws ModelException {
+                if (!request.system().contains("ONE edit")) return CLICK_ORDERS.answer(request);
+                if (slow.get()) {
+                    try {
+                        answer.await(5, java.util.concurrent.TimeUnit.SECONDS);
+                    } catch (InterruptedException stopped) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
+                return "{\"edit\":\"remove\",\"steps\":[3]}";
+            }
+
+            @Override
+            public String describe() { return "fake"; }
+        };
+        JTests jtests = new JTests(visible -> new BuildSessionTest.FakeBrowser(), settings -> model, ModelSettingsStore.inMemory(), workbench);
+        jtests.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+        jtests.createTest(site.id(), "OpenOrders");
+        jtests.chat("Open the orders");
+        awaitEnd(jtests);
+        jtests.chat("Open them again");
+        awaitEnd(jtests);
+
+        // the test changed on its own page since: the change read is not done on it
+        jtests.chat("remove the step that opens them again");
+        awaitEnd(jtests);
+        jtests.editTest(site.id(), "OpenOrders", List.of(new PlanEdit(0, "Orders", false), new PlanEdit(1, "Again", false)));
+        assertEquals("PROBLEM The test changed since I read that: nothing done. Say the change again.", lines(jtests.chat("yes")).getLast());
+        assertEquals(2, jtests.state().steps().size());
+
+        // a yes sent while the model still reads answers nothing: it came before the question
+        slow.set(true);
+        jtests.chat("remove the step that opens them again");
+        assertTrue(jtests.chat("yes").working());
+        answer.countDown();
+        BuildState after = awaitEnd(jtests);
+        for (int i = 0; i < 100 && lines(after).stream().noneMatch(line -> line.contains("came before")); i++) {
+            Thread.sleep(20);
+            after = jtests.state();
+        }
+        assertTrue(lines(after).contains("INFO That “yes” came before the change I read: nothing done. Read it, then answer."), String.valueOf(lines(after)));
+        assertEquals(2, after.steps().size(), "nothing removed");
+        assertEquals(List.of("Orders"), captions(jtests.chat("yes")), "the yes sent once it was said does it");
     }
 
     /** Each step's expected result, by its explanation: null for a step without one. */

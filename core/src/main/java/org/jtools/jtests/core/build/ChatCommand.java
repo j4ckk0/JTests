@@ -36,8 +36,9 @@ import java.util.stream.Collectors;
  * should do next, for the model. Step numbers are the ones the list shows:
  * opening the site step 1, the login 2, in figures or in words up to twenty. English and French, a "please" around
  * them taken off. A message that starts as
- * a change of the steps and names one, but that JTests cannot read, is {@link Unclear}: never sent to the model, which
- * answers only with an action on the page. The page's step buttons send these records as they are, never a sentence
+ * a change of the steps and names one, but that JTests cannot read, is {@link Unclear}: never asked of the model as
+ * steps to add; the model reads it as one edit of the closed set ({@link EditAnswer}), which the chat says back, and
+ * does only once the user says {@link Yes}. The page's step buttons send these records as they are, never a sentence
  * to read back: each gives the sentence the user would have typed for it ({@link #said}), which the conversation shows.
  */
 public sealed interface ChatCommand {
@@ -172,6 +173,18 @@ public sealed interface ChatCommand {
         public String said() { return "change step " + number + ": " + instruction; }
     }
 
+    /** The change JTests said back — a sentence it read with the model — done: "yes", "oui", "do it". */
+    record Yes() implements ChatCommand {
+        @Override
+        public String said() { return "yes"; }
+    }
+
+    /** The change JTests said back dropped: "no", "non", "cancel". */
+    record No() implements ChatCommand {
+        @Override
+        public String said() { return "no"; }
+    }
+
     /** The last order that changed the test undone: its steps, login and words as they were before it. */
     record Undo() implements ChatCommand {
         @Override
@@ -185,8 +198,10 @@ public sealed interface ChatCommand {
     }
 
     /**
-     * A change of the steps JTests cannot read — "delete the first 2 steps" —: the
-     * chat says what it reads instead. Sent to the model, it could only fail, or add a step nobody asked for.
+     * A change of the steps JTests cannot read by itself — "delete the first 2 steps", "remove the steps about the
+     * cart" —: never asked of the model as steps to add, which could only fail, or add a step nobody asked for. The
+     * model reads it as one edit instead, said back for the user to say yes; when it reads none, the chat says what
+     * JTests reads.
      */
     record Unclear(String message) implements ChatCommand {
 
@@ -197,7 +212,7 @@ public sealed interface ChatCommand {
                 + "“at the start: accept the cookies”, “change step 3: click the cart instead”, “rename step 3: Open the cart”, "
                 + "“step 4 should check: the cart shows 1”, “drop the check of step 4”, "
                 + "“log in by hand”, “undo”, “redo” — one change per message. "
-                + "To ask for an action on the page, say it without a step number.";
+                + "To ask for an action on the page, say it without naming the test's steps.";
 
         @Override
         public String said() { return message; }
@@ -232,6 +247,22 @@ public sealed interface ChatCommand {
     /** How a change of the steps starts: what the model is never asked. */
     Pattern EDIT_VERB = Pattern.compile("(?U)^(?:remove|delete|drop|move|put|rename|describe|change|replace|modify|swap|reorder|undo|redo|insert|ins[eè]r\\w*"
             + "|supprim\\w*|enl[eè]v\\w*|d[ée]plac\\w*|mets|mettre|renomm\\w*|modifi\\w*|rempla\\w*|[ée]chang\\w*)\\b");
+    Pattern YES = Pattern.compile("(?U)(?:yes|y|yep|yeah|ok|okay|sure|do\\s+it|go|go\\s+ahead|right|correct|oui|ouais|d'accord|vas-y|allez-y"
+            + "|fais-le|faites-le|c'est\\s+[çc]a|exactement)\\s*[.!]*");
+    Pattern NO = Pattern.compile("(?U)(?:no|n|nope|cancel|don't|do\\s+not|non|laisse\\s+tomber|ne\\s+le\\s+fais\\s+pas|pas\\s+[çc]a)\\s*[.!]*");
+    /**
+     * The steps as the object of the edit verb, on the first line: "remove the steps about the cart", "move the payment
+     * step first", "supprime les étapes du panier" — never "move to the next step", "put Tea in the field and go to the
+     * next step", a page's own steps reached through a preposition or a second action.
+     */
+    Pattern STEP_OBJECT = Pattern.compile("(?U)^\\S+\\s+(?:(?!(?:to|on|onto|into|in|at|through|then|and|dans|vers|puis|et|sur|en|jusqu)\\b)"
+            + "(?:[\\p{L}\\d'’-]+)\\s+){0,4}?(?:steps?|[ée]tapes?)(?!\\p{L})");
+    /** Every step at once, or a value replaced everywhere: no single edit, never steps to add. */
+    Pattern EVERY_STEP = Pattern.compile("(?U)(?<!\\p{L})(?:every|each|all(?:\\s+of)?(?:\\s+the)?|chaque|toutes\\s+les)\\s+(?:steps?|[ée]tapes?)(?!\\p{L})"
+            + "|(?:instead\\s+of|au\\s+lieu\\s+de|[àa]\\s+la\\s+place\\s+de)[^\\n]*(?<!\\p{L})(?:everywhere|partout)(?!\\p{L})");
+    /** A step's check named: "the check of the last step", "le résultat attendu". */
+    Pattern CHECK_WORD = Pattern.compile("(?<!\\p{L})(?:(?:checks?|v[ée]rifications?)\\s+(?:of|on|for|de|des|du)|expected\\s+results?"
+            + "|r[ée]sultats?\\s+attendus?)(?!\\p{L})");
     /** A step named by its number, or the first or last ones: "step 5", "4 steps", "the first 2 steps", "les 2 premières étapes". */
     Pattern STEP_NAMED = Pattern.compile("(?:steps?|[ée]tapes?)\\s*\\d|\\d+\\s*(?:\\p{L}+\\s+)?(?:steps|[ée]tapes)|(?:first|premi[eè]re?s?)\\s+(?:\\d+\\s+)?(?:steps?|[ée]tapes?)|(?:last|derni[eè]re?s?)\\s+(?:\\d+\\s+)?(?:steps?|[ée]tapes?)");
     String MOVE_VERB = "(?:move|put|d[ée]placer?|d[ée]placez|mettre|mets)\\s+";
@@ -315,6 +346,8 @@ public sealed interface ChatCommand {
         String said = message.strip();
         String asked = inFigures(polite(said));
         String lower = lowered(asked);
+        if (YES.matcher(lower).matches()) return new Yes();
+        if (NO.matcher(lower).matches()) return new No();
         if (LOGIN_BY_HAND.matcher(lower).matches()) return new LoginByHand();
         if (UNDO.matcher(lower).matches()) return new Undo();
         if (REDO.matcher(lower).matches()) return new Redo();
@@ -365,7 +398,13 @@ public sealed interface ChatCommand {
         if (rename.matches()) return new Rename(Integer.parseInt(rename.group(1)), asked.substring(rename.start(2)).strip());
         Matcher change = CHANGE.matcher(lower);
         if (change.matches()) return new Change(Integer.parseInt(change.group(1)), asked.substring(change.start(2)).strip());
-        if (EDIT_VERB.matcher(lower).find() && STEP_NAMED.matcher(lower).find()) return new Unclear(said);
+        // an edit verb, then the steps or a check named — or every step at once: a change of the steps, never steps to add
+        String firstLine = lower.lines().findFirst().orElse("");
+        if (EDIT_VERB.matcher(lower).find() && (STEP_NAMED.matcher(lower).find() || STEP_OBJECT.matcher(firstLine).find()
+                || CHECK_WORD.matcher(firstLine).find())) {
+            return new Unclear(said);
+        }
+        if (EVERY_STEP.matcher(firstLine).find()) return new Unclear(said);
         return new Build(said);
     }
 

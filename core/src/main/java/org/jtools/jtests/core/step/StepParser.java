@@ -118,7 +118,7 @@ public final class StepParser {
      * many, words — left aside, as the words before it are. The object then goes through every check: nothing is
      * trusted more for being found this way.
      */
-    private static Map<?, ?> jsonObjectIn(String answer) throws InvalidStepException {
+    public static Map<?, ?> jsonObjectIn(String answer) throws InvalidStepException {
         if (answer == null) throw new InvalidStepException("The answer is empty.");
         int start = answer.indexOf('{');
         if (start < 0) throw new InvalidStepException("The answer holds no JSON object.");
