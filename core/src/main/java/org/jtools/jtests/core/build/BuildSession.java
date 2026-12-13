@@ -378,6 +378,8 @@ public final class BuildSession {
             if (!site.scrub(to).equals(to) || to.contains("{{") || from.contains("{{")) {
                 throw new JTestsException("That value stands for the site's login: a test types it from the login, never as a value.");
             }
+            if (draft.isExpecting()) draft.skipExpected();
+            draft.dropProposal();
             List<Integer> changed = new java.util.ArrayList<>();
             List<PlanStep> steps = draft.steps();
             for (int i = 0; i < steps.size(); i++) {
@@ -395,11 +397,37 @@ public final class BuildSession {
         }
     }
 
-    /** The step with the value replaced where it types, chooses or checks it, and in its explanation. */
+    /**
+     * The step with the value replaced where it types, chooses or checks it — a check's text on the page too, "Order
+     * saved: Tea" —, and in its explanation: whole words only, never inside a stand-in for the login. What an action
+     * clicks is left as it was.
+     */
     static BrowserStep replaced(BrowserStep step, String from, String to) {
         boolean hasValue = step.action() == StepAction.FILL || step.action() == StepAction.SELECT || step.action() == StepAction.EXPECT_TEXT;
-        String value = hasValue && step.value() != null ? step.value().replace(from, to) : step.value();
-        return new BrowserStep(step.action(), step.target(), value, step.caption().replace(from, to));
+        String value = hasValue && step.value() != null ? words(step.value(), from, to) : step.value();
+        org.jtools.jtests.core.step.Target target = step.target();
+        if (step.action().isCheck() && target != null && target.kind() != org.jtools.jtests.core.step.Target.Kind.CSS
+                && target.kind() != org.jtools.jtests.core.step.Target.Kind.TEST_ID) {
+            target = new org.jtools.jtests.core.step.Target(target.kind(), target.role(), words(target.text(), from, to));
+        }
+        return new BrowserStep(step.action(), target, value, words(step.caption(), from, to));
+    }
+
+    /** A stand-in for the login in a step: {{username}}, {{password}}. */
+    private static final java.util.regex.Pattern STAND_IN = java.util.regex.Pattern.compile("\\{\\{[^}]*}}");
+
+    /** The text with every whole word {@code from} — not "1" in "10" — as {@code to}, the stand-ins for the login left whole. */
+    static String words(String text, String from, String to) {
+        java.util.regex.Pattern word = java.util.regex.Pattern.compile("(?<![\\p{L}\\p{N}])" + java.util.regex.Pattern.quote(from) + "(?![\\p{L}\\p{N}])");
+        String replacement = java.util.regex.Matcher.quoteReplacement(to);
+        StringBuilder out = new StringBuilder();
+        java.util.regex.Matcher stand = STAND_IN.matcher(text);
+        int at = 0;
+        while (stand.find()) {
+            out.append(word.matcher(text.substring(at, stand.start())).replaceAll(replacement)).append(stand.group());
+            at = stand.end();
+        }
+        return out.append(word.matcher(text.substring(at)).replaceAll(replacement)).toString();
     }
 
     /** A step changed by the user's words, read again as a stored one: the value's length, the caption's. */
@@ -414,6 +442,8 @@ public final class BuildSession {
     /** Copies of steps put at {@code index}: the browser no longer where the test's last step leaves it. */
     void insertCopies(int index, List<PlanStep> copies) {
         synchronized (lock) {
+            if (draft.isExpecting()) draft.skipExpected();
+            draft.dropProposal();
             draft.insert(index, copies);
             ready = false;
             publish();

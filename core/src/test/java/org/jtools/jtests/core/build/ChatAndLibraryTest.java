@@ -354,6 +354,8 @@ class ChatAndLibraryTest {
         edits.add("{\"edit\":\"swap\",\"steps\":[2,5]}");
         jtests.chat("swap the first step with the last one");
         awaitEnd(jtests);
+        // a question about the steps, asked before answering, keeps the change said back
+        assertTrue(lines(jtests.chat("what does step 5 do?")).getLast().startsWith("INFO Step 5: Pay"));
         assertEquals("INFO Nothing changed: the change I read is dropped.", lines(jtests.chat("non")).getLast());
         assertEquals(List.of("Open the orders", "Open the cart", "Check the cart", "Pay"), captions(jtests.state()));
         assertEquals("INFO Nothing waits for a yes: say what the test should do, or a change of its steps.", lines(jtests.chat("yes")).getLast());
@@ -519,8 +521,8 @@ class ChatAndLibraryTest {
         edits.add("{\"edit\":\"several\",\"edits\":[{\"edit\":\"check\",\"step\":2,\"request\":\"what the step did\"},"
                 + "{\"edit\":\"check\",\"step\":3,\"request\":\"what the step did\"}]}");
         jtests.chat("add a check after every step");
-        assertEquals("INFO I read: “step 2 should check: what the step did; step 3 should check: what the step did” (step 2: Type Alice; "
-                + "step 3: Open the orders). Do it? Say “yes”, or “no”.", lines(awaitEnd(jtests)).getLast());
+        assertEquals("INFO I read: “step 2 should check: what the step did; step 3 should check: what the step did” (step 2: Type Alice "
+                + "— its check “It greets Alice” replaced; step 3: Open the orders). Do it? Say “yes”, or “no”.", lines(awaitEnd(jtests)).getLast());
         jtests.chat("yes");
         BuildState checked = awaitEnd(jtests);
         assertEquals(List.of("Checked", "Checked"), checks(checked), String.valueOf(lines(checked)));
@@ -806,6 +808,56 @@ class ChatAndLibraryTest {
         assertTrue(said.contains("INFO Stopping…") && said.contains("INFO Stopped."), String.valueOf(said));
         assertTrue(said.stream().noneMatch(line -> line.startsWith("PROBLEM")), "a stop is no problem: " + said);
         assertEquals(List.of(), stopped.steps());
+    }
+
+    @Test
+    void goesOnWithSeveralEditsThatWaitedForTheLoginAsTheyWereNeverAsTheirWords(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        java.util.Queue<String> edits = new java.util.concurrent.ConcurrentLinkedQueue<>();
+        LanguageModel model = new LanguageModel() {
+            @Override
+            public String answer(ModelRequest request) throws ModelException {
+                if (request.system().contains("ONE edit")) return edits.poll();
+                return request.question().contains("Check after the step just done")
+                        ? "{\"action\":\"expect_visible\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"Checked\"}"
+                        : CLICK_ORDERS.answer(request);
+            }
+
+            @Override
+            public String describe() { return "fake"; }
+        };
+        BuildSessionTest.FakeBrowser browser = new BuildSessionTest.FakeBrowser();
+        browser.loginForm = true;
+        JTests first = new JTests(visible -> browser, settings -> model, ModelSettingsStore.inMemory(), workbench);
+        first.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+        first.createTest(site.id(), "OpenOrders");
+        first.giveLogin(site.id(), "someone", "secret");
+        first.chat("Open the orders");
+        awaitEnd(first);
+        first.chat("Open them again");
+        assertEquals(2, awaitEnd(first).steps().size());
+        first.close();
+
+        // another session, as after a restart: the test's login not given yet
+        BuildSessionTest.FakeBrowser again = new BuildSessionTest.FakeBrowser();
+        again.loginForm = true;
+        Workbench restarted = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        JTests jtests = new JTests(visible -> again, settings -> model, ModelSettingsStore.inMemory(), restarted);
+        jtests.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        jtests.chooseTest(site.id(), "OpenOrders");
+        edits.add("{\"edit\":\"several\",\"edits\":[{\"edit\":\"check\",\"step\":3,\"request\":\"what the step did\"},"
+                + "{\"edit\":\"check\",\"step\":4,\"request\":\"what the step did\"}]}");
+        jtests.chat("add a check after every step");
+        assertTrue(lines(awaitEnd(jtests)).getLast().startsWith("INFO I read: “step 3 should check"), String.valueOf(lines(jtests.state())));
+        jtests.chat("yes");
+        BuildState waiting = awaitEnd(jtests);
+        assertEquals(ChatEntry.Kind.LOGIN_NEEDED, waiting.chat().getLast().kind(), String.valueOf(lines(waiting)));
+
+        jtests.giveLogin(site.id(), "someone", "secret");
+        BuildState done = awaitEnd(jtests);
+        assertEquals(List.of("Checked", "Checked"), checks(done), "both edits done, as they were said back: " + lines(done));
+        jtests.close();
     }
 
     @Test

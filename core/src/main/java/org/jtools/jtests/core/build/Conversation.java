@@ -74,8 +74,13 @@ public final class Conversation {
     private volatile StoppableWork job = new StoppableWork(STOPPED);
     /** The user's messages sent while the builder works, in order, each with what it asks: taken once it has finished. */
     private final Queue<Enqueued> queued = new ConcurrentLinkedQueue<>();
-    /** The message that stopped for want of the site's login: said again once it is given; null when none waits. */
-    private volatile String waitingForLogin;
+    /**
+     * The order that stopped for want of the site's login, with its words: taken again once it is given, as it was —
+     * never read again from its words, which may not read back as it (several edits) —; null when none waits.
+     */
+    private volatile Enqueued waitingForLogin;
+    /** The order being taken, with its words: what waits for the login when the builder stops for want of it. */
+    private volatile Enqueued taking;
     /** A change JTests read with the model and said back, and the test as it was then: done on a yes; null when none waits. */
     private volatile Proposal proposed;
     /** The orders that changed the test worked on, to undo and redo. */
@@ -121,16 +126,18 @@ public final class Conversation {
         if (state.testName().isEmpty()) throw new JTestsException("Choose a test, or create one, first.");
         refuseItself.accept(state.url());
         if (working) return enqueue(command, message.strip());
-        // a change said back waits for its answer: any other message drops it
+        taking = new Enqueued(command, message, null);
+        // a change said back waits for its answer: any other message drops it — a question about the steps does not
         Proposal waiting = proposed;
-        proposed = null;
+        boolean question = command instanceof ChatCommand.ShowSteps || command instanceof ChatCommand.Explain;
+        if (!question) proposed = null;
         if (command instanceof ChatCommand.Yes) return confirm(waiting, message);
         if (command instanceof ChatCommand.No || (waiting != null && command instanceof ChatCommand.Undo)) {
             session.addToChat(Kind.USER, message);
             return session.addToChat(Kind.INFO, waiting == null ? "Nothing waits for an answer: say what the test should do, or a change of its steps."
                     : "Nothing changed: the change I read is dropped.");
         }
-        if (waiting != null) session.addToChat(Kind.INFO, "The change I read, “" + waiting.command().said() + "”, is dropped: nothing done.");
+        if (waiting != null && !question) session.addToChat(Kind.INFO, "The change I read, “" + waiting.command().said() + "”, is dropped: nothing done.");
         // the test before the order, to undo it: the builder's orders are kept once it has finished, the others at once
         TestPlan before = session.planNow();
         BuildState done = switch (command) {
@@ -428,8 +435,17 @@ public final class Conversation {
             default -> List.of();
         };
         if (numbers.isEmpty()) return "";
-        return numbers.stream().map(number -> "step " + number + ": " + step(state, number).action().caption().replaceAll("[.\\s]+$", ""))
-                .collect(Collectors.joining("; ", " (", ")"));
+        java.util.Set<Integer> checked = new java.util.HashSet<>();
+        if (command instanceof ChatCommand.Expect expect) checked.add(expect.number());
+        if (command instanceof ChatCommand.Several several) {
+            several.edits().stream().filter(ChatCommand.Expect.class::isInstance).forEach(edit -> checked.add(((ChatCommand.Expect) edit).number()));
+        }
+        return numbers.stream().map(number -> {
+            org.jtools.jtests.core.plan.PlanStep step = step(state, number);
+            String replaced = checked.contains(number) && step.expected() != null
+                    ? " — its check “" + step.expected().caption().replaceAll("[.\\s]+$", "") + "” replaced" : "";
+            return "step " + number + ": " + step.action().caption().replaceAll("[.\\s]+$", "") + replaced;
+        }).collect(Collectors.joining("; ", " (", ")"));
     }
 
     private static org.jtools.jtests.core.plan.PlanStep step(BuildState state, int number) {
@@ -507,12 +523,12 @@ public final class Conversation {
      */
     public void loginGiven(String siteId) {
         if (!session.testSiteId().equals(siteId) || working) return;
-        String waiting = waitingForLogin;
+        Enqueued waiting = waitingForLogin;
         waitingForLogin = null;
         if (waiting == null) return;
         session.addToChat(Kind.INFO, "The login is given: JTests goes on with your message.");
         try {
-            take(waiting);
+            take(waiting.command(), waiting.message());
         } catch (JTestsException refused) {
             session.addToChat(Kind.of(refused), refused.getMessage());
         }
@@ -554,6 +570,7 @@ public final class Conversation {
      */
     private BuildState runBuilder(String said, Consumer<TestBuilder> task, TestPlan before) {
         StoppableWork now = new StoppableWork(STOPPED);
+        Enqueued asked = taking != null && taking.message().equals(said) ? taking : new Enqueued(ChatCommand.read(said), said, null);
         session.handToTheBuilder(said, () -> {
             working = true;
             job = now;
@@ -564,7 +581,7 @@ public final class Conversation {
                 task.accept(new TestBuilder(session, now, keep));
             } catch (LoginMissingException missing) {
                 // the builder said why in the chat already
-                waitingForLogin = said;
+                waitingForLogin = asked;
             } catch (RuntimeException unexpected) {
                 LOG.log(Level.WARNING, "the builder stopped", unexpected);
                 session.addToChat(Kind.PROBLEM, "Something went wrong: " + unexpected.getMessage());

@@ -479,4 +479,24 @@ class BuildSessionTest {
         assertEquals(1, session.state().demo().currentNumber());
         assertThrows(JTestsException.class, () -> session.playDemo(BuildSession.MAX_PLAY_PAUSE.plusSeconds(1)));
     }
+
+    @Test
+    void replacesAValueAsWholeWordsNeverInsideAStandInForTheLoginAndInTheChecksText() throws Exception {
+        assertEquals("10 items", BuildSession.words("10 items", "1", "2"), "not the 1 of 10");
+        assertEquals("Hello Bob, Bob!", BuildSession.words("Hello Alice, Alice!", "Alice", "Bob"));
+        assertEquals("{{username}} x", BuildSession.words("{{username}} user", "user", "x"), "the stand-in left whole");
+        assertEquals("Cost: $5", BuildSession.words("Cost: $4", "$4", "$5"), "a value that is no word");
+        java.net.URI origin = java.net.URI.create("https://shop.example");
+        BrowserStep saved = ((org.jtools.jtests.core.step.NextStep.Proposed) org.jtools.jtests.core.step.StepParser.parse(
+                "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"Order saved: Tea\"},\"value\":\"Tea\",\"caption\":\"Tea is saved\"}",
+                origin)).step();
+        BrowserStep coffee = BuildSession.replaced(saved, "Tea", "Coffee");
+        assertEquals("Order saved: Coffee", coffee.target().text(), "the check's text on the page follows the value");
+        assertEquals("Coffee", coffee.value());
+        assertEquals("Coffee is saved", coffee.caption());
+        BrowserStep click = ((org.jtools.jtests.core.step.NextStep.Proposed) org.jtools.jtests.core.step.StepParser.parse(
+                "{\"action\":\"click\",\"target\":{\"by\":\"text\",\"text\":\"Tea\"},\"caption\":\"Open the tea\"}", origin)).step();
+        assertEquals("Tea", BuildSession.replaced(click, "Tea", "Coffee").target().text(), "what an action clicks is left as it was");
+    }
+
 }
