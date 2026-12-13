@@ -8,7 +8,7 @@ checked on 2026-12-09.
 
 | Your computer | A good choice |
 |---|---|
-| No graphics card, 16 GB of memory or more | **Qwen3-1.7B** (the integrated model, from its model pack; or `qwen3:1.7b` in Ollama): it answers within JTests' 3-minute limit for each answer. Qwen3-4B may not, on the processor alone. |
+| No graphics card, 16 GB of memory or more | **Qwen3-1.7B** (`qwen3:1.7b` in Ollama; or the integrated model, from a model pack): it answers within JTests' 3-minute limit for each answer. Qwen3-4B may not, on the processor alone. |
 | A graphics card with 8 GB or more | **Qwen3-4B** or **Qwen3-8B** (Ollama or a server): better at finding the right element. |
 | Online | **Claude**: the best at finding elements and naming pages; what JTests reads of the site goes to Anthropic. |
 
@@ -18,20 +18,15 @@ help it the most.
 ## The integrated model: llama.cpp and a GGUF model
 
 JTests can run a model itself, on the processor, with llama.cpp: nothing leaves the computer. A model JTests runs this
-way is a single GGUF file. JTests' archives carry none: a **model pack** brings llama.cpp and Qwen3-1.7B, downloaded
-apart from JTests, then imported in it.
+way is a single GGUF file. JTests' archives carry none: a **model pack** brings llama.cpp and Qwen3-1.7B, imported in
+JTests.
 
 ### The model packs
 
-They are **not published yet**. llama.cpp's server carries a web page of its own, built from JavaScript libraries
-(svelte, mermaid, KaTeX, DOMPurify, highlight.js, pdf.js and others), and its CPU libraries carry Mozilla's llamafile
-code: a pack is published once it carries every notice their licences ask for. They will be on JTests' releases page,
-beside the archives: https://github.com/j4ckk0/JTests/releases. Meanwhile, Ollama runs the same model (below).
-
-| Pack | For | Size | What it holds |
-|---|---|---|---|
-| `jtests-<version>-model-qwen3-1.7b-linux.tar.gz` | Linux x64 | about 1.8 GB | llama.cpp's server (its build b10896) and the libraries it loads; Qwen3-1.7B, `models/Qwen3-1.7B-Q8_0.gguf`; their licences, with those of what llama.cpp compiles in (cpp-httplib, nlohmann/json); `jtests-model-pack.json` |
-| `jtests-<version>-model-qwen3-1.7b-windows.zip` | Windows x64 | about 1.8 GB | the same for Windows, with the OpenMP runtime of LLVM that llama.cpp's build loads, and BoringSSL compiled in, each with its licence |
+JTests **publishes no model packs**, nor archives with a model: llama.cpp's server carries a web page of its own,
+built from JavaScript libraries (svelte, mermaid, KaTeX, DOMPurify, highlight.js, pdf.js and others), and its CPU
+libraries carry Mozilla's llamafile code, whose notices a pack would have to carry. Ollama runs the same model
+(below). A pack built from this repository (doc/BUILDING.md) is imported as below.
 
 On Linux, llama.cpp's server also needs these libraries of the system: OpenSSL 3 (`libssl.so.3`, `libcrypto.so.3`)
 and libgomp (`libgomp.so.1`). When one is missing, JTests says which as the model starts.

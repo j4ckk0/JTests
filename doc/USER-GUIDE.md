@@ -91,13 +91,12 @@ unpack and run, with nothing to install: it carries its own Java runtime and the
 
 | Archive | Size | What it is |
 |---|---|---|
-| `jtests-<version>-<platform>` (`.tar.gz`, `.zip`) | about 150 MB | JTests. Its language model is one you choose in it: Ollama or an OpenAI-compatible server on your computer or network, or Claude — or an integrated one, imported from a model pack |
-| `jtests-<version>-model-qwen3-1.7b-<platform>` | about 1.8 GB | a **model pack**, downloaded apart if you want it: Qwen3-1.7B and llama.cpp, which runs it on your computer, with nothing leaving it. Import it in JTests: *File ▸ Import a model…*. **Not published yet**: the web page llama.cpp's server carries is built from libraries whose notices a pack must carry first ([MODELS.md](MODELS.md)) |
+| `jtests-<version>-<platform>` (`.tar.gz`, `.zip`) | about 150 MB | JTests. Its language model is one you choose in it: Ollama or an OpenAI-compatible server on your computer or network, or Claude. No model is published with it ([MODELS.md](MODELS.md)) |
 
 The integrated model is small and runs on the processor. It needs about 2 GB of free memory, and up to a few minutes
 to load the first time. It reads at most 20,000 characters of a page, does not read screenshots, and guides simple
 flows. A larger model (Qwen3-4B or more in Ollama, or Claude: [MODELS.md](MODELS.md)) guides better. A 1.2.0
-`-with-model` distribution keeps working; a model pack brings the same model to any JTests.
+`-with-model` distribution keeps working, and its `llm/`, copied beside a later JTests' jar, is listed there too.
 
 Platforms: **Linux** (x64), **Windows** (x64).
 
@@ -124,8 +123,8 @@ The archives are not signed: Windows may warn about `JTests.exe` (*More info ▸
 
 1. **Sites ▸ + New site**: a name and its address.
 2. In the bar above every view, click **No login** and give the site's login *for this session*.
-3. **Language model**: choose Ollama, a server, or Claude; or, once model packs are published, *File ▸ Import a
-   model…* and *Use it*. A JTests started with no model chosen, and an integrated model there, uses it.
+3. **Language model**: choose Ollama, a server, or Claude; or an integrated model you have, *File ▸ Import a
+   model…*, and *Use it*. A JTests started with no model chosen, and an integrated model there, uses it.
 4. **Build**: once per site, **Analyse the site**, for the model to know its pages. Then choose a test, or create
    one (a name such as *AddTheBackpack*), and say in the chat what it should do, a step per line.
 5. Beside the list of actions, **Demo** plays the test in a window (**Pause**, then **Next**, for one step at a time);
@@ -151,7 +150,7 @@ New* nor *Delete*: a run starts from *Run*, and *Stop* ends one under way.
 | **Suites** | The suites; *+ New suite* (a name, which the server checks as it is typed — a Java class —, a title, tests picked and ordered). The suite chosen beside the list: *Run*, *Export…* (its tests with it), *Delete*; its title and tests, *Save*; its JUnit class. |
 | **Runs** | The runs, newest first, each with its result. The run chosen beside the list, live: each step's result as it ends, a failure's message, trace and screenshot, the output, the bug report (Markdown); *Stop* while under way. |
 | **Sites** | The sites, the one in use marked; *+ New site*. The site chosen beside the list: *Use this site*, *Open the site*, *Delete*; its name and address; its login for the session (give, change or forget it); its map — analyse it, and *See it*: the pages and your notes for the model. |
-| **Language model** | An integrated model — *Import a model…* (a model pack, or a GGUF file of your own, by its path on this computer), then *Use it* or *Delete* —; Ollama (its address and a model); a server (its address, model and key); or Claude (`claude-opus-5-5`, your API key). |
+| **Language model** | An integrated model — *Import a model…* (a model pack built from JTests' repository, or a GGUF file of your own to run with it, by its path on this computer), then *Use it* or *Delete* —; Ollama (its address and a model); a server (its address, model and key); or Claude (`claude-opus-5-5`, your API key). |
 
 ![A run beside the list of runs: each step's result; for a step that failed, why, and the page when it failed](images/run.png)
 

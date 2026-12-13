@@ -74,17 +74,18 @@ sources, which Adoptium publishes for each release.
 Node.js 24.21.0, for the distribution's platform — https://nodejs.org/dist/v24.21.0/ — MIT License, with the
 licences of what it embeds (V8, ICU, libuv, OpenSSL, zlib…): node/LICENSE. Playwright's driver runs on it.
 
-A distribution carries no language model (the model packs below do), and no browser. The Chromium Playwright
+A distribution carries no language model, and no browser. The Chromium Playwright
 installs for the project's own tests is Google's "Chrome for Testing": its ABOUT file reads "Copyright Google LLC. All
 rights reserved", under Google's terms, and its WidevineCdm/LICENSE forbids distributing that component without a
 licence from Google. A distribution drives the Google Chrome or Microsoft Edge installed on the computer.
 
 -------------------------------------------------------------------------------------------------------------------
-Carried by the model packs (jtests-<version>-model-qwen3-1.7b-linux.tar.gz, -windows.zip), each with its licence
+Carried by a model pack built from the repository (-model-qwen3-1.7b-linux.tar.gz, -windows.zip), with its licence
 -------------------------------------------------------------------------------------------------------------------
 
-A model pack is downloaded apart from the distributions and imported in JTests, which unpacks it, with its licences,
-into its data folder (~/.jtests/llm/); doc/COMPONENTS.md says what each part is for. Paths below are in the pack's llm/.
+JTests publishes no model pack; one built from its repository (scripts/linux/package.sh --with-model) is imported in
+JTests, which unpacks it, with its licences, into its data folder (~/.jtests/llm/); doc/COMPONENTS.md says what each
+part is for. Paths below are in the pack's llm/.
 
 llama.cpp b10896, for the pack's platform — https://github.com/ggml-org/llama.cpp/releases/tag/b10896 — MIT License:
 LICENSE. Of its release build, llama-server and the libraries it loads, carried unmodified; JTests runs llama-server

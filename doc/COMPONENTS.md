@@ -54,9 +54,10 @@ Qwen3-1.7B. It is a small model: it guides simple flows, answers in seconds to a
 screenshots — a larger model (Ollama, a server, Claude) guides better. The distributions carry none, so that they stay
 light: the packs are downloaded apart, `jtests-<version>-model-qwen3-1.7b-linux.tar.gz` and `-windows.zip`, and
 imported in JTests (*File ▸ Import a model…*), which unpacks them into its data folder, `~/.jtests/llm/`
-([MODELS.md](MODELS.md)). They are not published yet: llama.cpp's server also carries a web page built from
-JavaScript libraries (svelte, mermaid, KaTeX, DOMPurify, highlight.js, pdf.js…), and ggml's CPU libraries Mozilla's
-llamafile code, whose notices a pack must carry first; the table below says what a pack carries so far.
+([MODELS.md](MODELS.md)). JTests publishes none: llama.cpp's server also carries a web page built from JavaScript
+libraries (svelte, mermaid, KaTeX, DOMPurify, highlight.js, pdf.js…), and ggml's CPU libraries Mozilla's llamafile
+code, whose notices a pack would have to carry. The table below says what a pack built from this repository
+carries.
 
 A pack is the folder `llm/`, each file of it named, with its SHA-256, in its manifest:
 

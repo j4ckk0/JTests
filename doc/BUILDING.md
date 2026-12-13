@@ -79,7 +79,7 @@ together were read, in brackets:
 
 | Model | shop | library | booking | mail | support | bank (held out) |
 |---|---|---|---|---|---|---|
-| qwen3:1.7b (the model packs') | 23, 23 of 23 (21, 21) | 15, 14 of 17 (14, 14) | 14, 14 of 16 (15, 15) | 14, 14 of 17 (14, 14) | 19, 19 of 21 (19, 19) | 16, 16 of 20 |
+| qwen3:1.7b (MODELS.md's choice without a graphics card) | 23, 23 of 23 (21, 21) | 15, 14 of 17 (14, 14) | 14, 14 of 16 (15, 15) | 14, 14 of 17 (14, 14) | 19, 19 of 21 (19, 19) | 16, 16 of 20 |
 | qwen2.5:7b | 20, 20 of 23 (18, 17) | 16, 16 of 17 (16, 16) | 15, 15 of 16 (15, 15) | 13, 14 of 17 (14, 13) | 20, 21 of 21 (21, 21) | 16, 16 of 20 |
 
 What the bank shows is left: "remove the template and reference steps" taken for steps to add; the French words no

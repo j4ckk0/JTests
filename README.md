@@ -96,8 +96,8 @@ holds their licence texts in `licences/`, `jre/legal/` and `node/LICENSE`.
 - **Named by a project you export, not carried**: a Maven or Gradle project names JUnit 5 and Playwright for Java;
   a Playwright Test project names Playwright Test (`@playwright/test`, Apache License 2.0) and the types of
   Node.js (`@types/node`, MIT). Maven, Gradle or npm downloads them; the project's README lists them.
-- **The model packs** — llama.cpp and Qwen3-1.7B, to run a model in JTests itself — are not published yet: they wait
-  until they carry every notice of what llama.cpp compiles in ([language models](doc/MODELS.md)).
+- **No model is published with JTests**: neither llama.cpp nor Qwen3-1.7B, nor the model packs that carried them.
+  Ollama runs the same model ([language models](doc/MODELS.md)).
 
 This is not legal advice: for a commercial distribution, have a lawyer read the terms. Playwright, Claude, Google
 Chrome, Microsoft Edge, Ollama, Qwen, Node.js, npm, TypeScript, IntelliJ IDEA, Eclipse, Maven, Gradle and the other product names here

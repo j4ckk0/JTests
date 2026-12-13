@@ -29,8 +29,13 @@ anything is done.
   step; `npm install`, then `npx playwright test`.
 - **Your tests add to the site map**: a page a step reaches in Build behind a button or a form is added with the
   button that leads there, and kept by the next analysis. The analysis opens a site's menus and tabs for their links.
+- **The way home from any page**: the model is told the page the test starts on, after the login, so *go back to the
+  home page* goes there from a page without the site's menu — where both small models tried went to another page
+  the map knew.
+- **No model packs**: JTests publishes no model, nor llama.cpp to run one; Ollama runs the same model.
 - doc/USER-GUIDE.md (each mode and view, the workspace, export and import) and doc/BUILDING.md (the build, and the
-  trial that measures the chat's reading on real models, `EditTrialTest`).
+  trials that measure on real models the chat's reading of a change, `EditTrialTest`, and Build's step finding,
+  `BuildTrialTest`).
 
 ## 1.3.0
 
