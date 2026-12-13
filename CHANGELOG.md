@@ -3,6 +3,35 @@
 What each version brought, newest first: `scripts/linux/release.sh` publishes a version with its "## <version>"
 section as the notes.
 
+## 1.4.0
+
+The chat changes a test's steps as you would say it, in English or in French, and says back what it read before
+anything is done.
+
+- **Changes of the steps in the chat**: steps removed (*remove steps 5 to 8*, *the last 2 steps*, *everything after
+  step 5*), moved (*move steps 5 to 7 after step 2*, *to the start*), swapped, renamed, changed or inserted in words
+  (*after step 3: open the cart*), duplicated; a step's check set (*step 4 should check: the cart shows 1*) or
+  dropped; a value replaced everywhere (*use “Bob” instead of “Alice” everywhere*); the steps said (*show the steps*,
+  *what does step 4 do?*); *undo* and *redo*. Numbers may be written in words, apostrophes and question marks as a
+  phone types them.
+- **Steps named by their words**: *remove the payment step*, *the step that opens the cart*, *the steps about the
+  cart*, *after the borrowing*, *supprime l'étape du paiement*, *ne vérifie plus la page du livre* — when the words
+  name the steps clearly, JTests numbers them itself; else the model reads the sentence as one change of a closed
+  set, which JTests checks against the test. Either way the chat says what it read — *I read: “remove step 7” (step
+  7: Pay). Do it?* — and does it only on *yes*.
+- **Doubts said before the yes**: when the step read has none of your words while another has some, when it is
+  another kind of change than your verb asks, or on the other side of the step your sentence names. A sentence that
+  may be a change of the steps or steps to add — *look for Foundation instead of Dune* — is asked about first.
+- Several checks in one sentence — *add a check after every step* — are said back together and found in one play of
+  the test; undone as one.
+- The words tests use most are read in French as in English: *panier* is the cart, *paiement* the payment.
+- **Export as a Playwright Test project** in TypeScript: each test JTests wrote from its plan, as a spec, step for
+  step; `npm install`, then `npx playwright test`.
+- **Your tests add to the site map**: a page a step reaches in Build behind a button or a form is added with the
+  button that leads there, and kept by the next analysis. The analysis opens a site's menus and tabs for their links.
+- doc/USER-GUIDE.md (each mode and view, the workspace, export and import) and doc/BUILDING.md (the build, and the
+  trial that measures the chat's reading on real models, `EditTrialTest`).
+
 ## 1.3.0
 
 - **One way to list, choose, create and delete**: Tests, Suites, Sites and Runs each show their list at the left —
