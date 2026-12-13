@@ -154,6 +154,16 @@ public final class Conversation {
                 List<Integer> indexes = duplicate.numbers().stream().map(number -> indexOf(state, number)).toList();
                 yield runBuilder(message, builder -> builder.duplicate(indexes, siteLogin()), before);
             }
+            case ChatCommand.ReplaceValue replace -> runBuilder(message, builder -> builder.replaceValue(replace.from(), replace.to(), siteLogin()), before);
+            case ChatCommand.Several several -> {
+                List<TestBuilder.StepEdit> edits = new ArrayList<>();
+                for (ChatCommand edit : several.edits()) {
+                    String refused = refusal(state, edit);
+                    if (refused != null) throw new JTestsException(capitalized(refused));
+                    edits.add(new TestBuilder.StepEdit(indexOf(state, stepOf(edit)), edit));
+                }
+                yield runBuilder(message, builder -> builder.several(edits, siteLogin()), before);
+            }
             case ChatCommand.ShowSteps show -> {
                 session.addToChat(Kind.USER, message);
                 yield session.addToChat(Kind.INFO, session.scrub(stepsShown(state)));
@@ -216,7 +226,7 @@ public final class Conversation {
     private static boolean byTheBuilder(ChatCommand command) {
         return command instanceof ChatCommand.Build || command instanceof ChatCommand.Change || command instanceof ChatCommand.Insert
                 || command instanceof ChatCommand.Expect || command instanceof ChatCommand.Unclear
-                || command instanceof ChatCommand.Duplicate;
+                || command instanceof ChatCommand.Duplicate || command instanceof ChatCommand.ReplaceValue || command instanceof ChatCommand.Several;
     }
 
     /** Those steps removed, in one edit: every one checked first — the login, or a step there is not, refuses them all. */
@@ -338,8 +348,14 @@ public final class Conversation {
      * The edit the model read, said back with the steps it touches, for the user to say yes: refused at once when it
      * could not be done — the steps checked as the test is now. Called on the builder's thread.
      */
-    private void propose(ChatCommand command) {
+    private void propose(ChatCommand read) {
         BuildState state = session.state();
+        ChatCommand command = withoutWhatCannotBeDone(state, read);
+        if (command == null) {
+            session.addToChat(Kind.PROBLEM, "I read: “" + read.said() + "”, but none of it can be done: "
+                    + refusal(state, ((ChatCommand.Several) read).edits().getFirst()) + " " + ChatCommand.Unclear.HELP);
+            return;
+        }
         String refused = refusal(state, command);
         if (refused != null) {
             session.addToChat(Kind.PROBLEM, "I read: “" + command.said() + "”, but " + refused + " " + ChatCommand.Unclear.HELP);
@@ -347,6 +363,37 @@ public final class Conversation {
         }
         proposed = new Proposal(command, session.planNow());
         session.addToChat(Kind.INFO, "I read: “" + command.said() + "”" + touched(state, command) + ". Do it? Say “yes”, or “no”.");
+    }
+
+    /**
+     * Several edits without those that cannot be done — a check of a step that is a check itself —: what is left, one
+     * edit alone when one is; null when none is. Any other edit as it is.
+     */
+    private static ChatCommand withoutWhatCannotBeDone(BuildState state, ChatCommand command) {
+        if (!(command instanceof ChatCommand.Several several)) return command;
+        List<ChatCommand> left = several.edits().stream().filter(edit -> refusal(state, edit) == null).toList();
+        return left.isEmpty() ? null : left.size() == 1 ? left.getFirst() : new ChatCommand.Several(left);
+    }
+
+    /** The step a check or a change is of. */
+    private static int stepOf(ChatCommand edit) {
+        return switch (edit) {
+            case ChatCommand.Expect expect -> expect.number();
+            case ChatCommand.Change change -> change.number();
+            default -> throw new IllegalArgumentException(String.valueOf(edit));
+        };
+    }
+
+    /** The numbers of the steps that type, choose or check that value, or say it. */
+    private static List<Integer> stepsWith(BuildState state, String value) {
+        List<Integer> numbers = new ArrayList<>();
+        for (int i = 0; i < state.steps().size(); i++) {
+            org.jtools.jtests.core.plan.PlanStep step = state.steps().get(i);
+            boolean changes = !BuildSession.replaced(step.action(), value, value + "\u0000").equals(step.action())
+                    || step.expected() != null && !BuildSession.replaced(step.expected(), value, value + "\u0000").equals(step.expected());
+            if (changes) numbers.add(state.firstStepNumber() + i);
+        }
+        return numbers;
     }
 
     /** Why that edit cannot be done on the test as it is, the steps it names all there: null when it can. */
@@ -358,6 +405,8 @@ public final class Conversation {
                     "step " + expect.number() + " is a check itself.";
             case ChatCommand.Move move when move.numbers().size() > 1 && move.numbers().contains(move.target()) ->
                     "step " + move.target() + " is one of the steps moved.";
+            case ChatCommand.ReplaceValue replace when stepsWith(state, replace.from()).isEmpty() ->
+                    "no step types, chooses or checks “" + replace.from() + "”.";
             default -> null;
         };
     }
@@ -374,6 +423,8 @@ public final class Conversation {
             case ChatCommand.Rename rename -> List.of(rename.number());
             case ChatCommand.Change change -> List.of(change.number());
             case ChatCommand.Expect expect -> List.of(expect.number());
+            case ChatCommand.ReplaceValue replace -> stepsWith(state, replace.from());
+            case ChatCommand.Several several -> several.edits().stream().map(Conversation::stepOf).toList();
             default -> List.of();
         };
         if (numbers.isEmpty()) return "";

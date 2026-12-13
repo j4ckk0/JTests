@@ -20,6 +20,7 @@ It works in three modes, from one page, **Build**:
   | insert steps | *after step 3: open the cart*, *before step 5: check the cart shows 1*, *at the start: accept the cookies* — the model finds them there, and the steps after them are played again |
   | change a step | *change step 3: click the cart instead*, *rename step 3: Open the cart* |
   | a step's check | *step 4 should check: the cart shows 1* (or *check at step 4: …*) — the step is done again out of sight, and the model finds the check; when none holds, the step keeps its own —, *drop the check of step 4*, *drop the checks of steps 4 to 6*; a check of its own goes after a step: *after step 4: check the cart shows 1* |
+  | a value | *use “Bob” instead of “Alice” everywhere*, *remplace « Alice » par « Bob » partout* — in every step that types, chooses or checks it, and in their explanations; the test is then played to see its steps still work |
   | repeat steps | *duplicate step 4*, *repeat steps 3 to 5* — done again right after the last of them, with their checks; the test is then played to see its steps still work |
   | look | *show the steps*, *what does step 4 do?* — the chat answers, nothing changes |
   | the login | *log in by hand* |
@@ -31,9 +32,9 @@ It works in three modes, from one page, **Build**:
   first step with the last one* — is read by the model as one change, never as steps to add, and said back: *I read:
   “remove steps 3 and 4” (step 3: Open the cart; step 4: Check the cart). Do it?* It is done on *yes* (*oui*, *ok*),
   as if you had typed it — the chat shows the order it stands for —, and dropped on *no*, *undo*, any other message,
-  or when the test changed since. When the model reads no single change in it — several at once, a value typed
-  otherwise (*use “Bob” instead of “Alice” everywhere*), every step at once (*add a check after every step*) — the
-  chat says the forms JTests reads. *Stop* stops at once. Each step is saved as it is added.
+  or when the test changed since. The model may read several checks or changes in it, one per step — *add a check
+  after every step* —: said back together, done one after another, undone as one. When it reads no change it can do
+  — edits of different kinds at once, something none of them does — the chat says the forms JTests reads. *Stop* stops at once. Each step is saved as it is added.
 - **Demo**: plays the test in a browser window from its start, at once, 4 s before each step: the login typed, a
   pointer going to each element, each step highlighted with its explanation, then done and its expected result
   checked. **Pause**, then **Next**, goes one step at a time; **Play all** goes on. It is a way to show a person how to

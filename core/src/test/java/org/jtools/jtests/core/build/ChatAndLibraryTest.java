@@ -463,6 +463,72 @@ class ChatAndLibraryTest {
         assertEquals(4, jtests.state().steps().size(), "nothing changed");
     }
 
+    @Test
+    void replacesAValueEverywhereAndDoesSeveralChecksAsOneOrder(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        java.util.Queue<String> edits = new java.util.concurrent.ConcurrentLinkedQueue<>();
+        LanguageModel model = new LanguageModel() {
+            @Override
+            public String answer(ModelRequest request) throws ModelException {
+                String question = request.question();
+                if (request.system().contains("ONE edit")) return edits.poll();
+                if (question.contains("The step just done")) {
+                    return question.contains("Check after the step just done")
+                            ? "{\"action\":\"expect_visible\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"Checked\"}"
+                            : question.contains("The step just done: fill")
+                            ? "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"Hello\"},\"value\":\"Hello Alice\",\"caption\":\"It greets Alice\"}"
+                            : "{\"action\":\"done\"}";
+                }
+                return question.contains("Type the name")
+                        ? "{\"action\":\"fill\",\"target\":{\"by\":\"label\",\"text\":\"Name\"},\"value\":\"Alice\",\"caption\":\"Type Alice\"}"
+                        : CLICK_ORDERS.answer(request);
+            }
+
+            @Override
+            public String describe() { return "fake"; }
+        };
+        JTests jtests = new JTests(visible -> new BuildSessionTest.FakeBrowser(), settings -> model, ModelSettingsStore.inMemory(), workbench);
+        jtests.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+        jtests.createTest(site.id(), "OpenOrders");
+        jtests.chat("Type the name");
+        awaitEnd(jtests);
+        jtests.chat("Open the orders");
+        BuildState built = awaitEnd(jtests);
+        assertEquals("Alice", built.steps().getFirst().action().value());
+        assertEquals("Hello Alice", built.steps().getFirst().expected().value());
+
+        jtests.chat("use 'Bob' instead of 'Alice' everywhere");
+        BuildState replaced = awaitEnd(jtests);
+        assertEquals("Bob", replaced.steps().getFirst().action().value());
+        assertEquals("Type Bob", replaced.steps().getFirst().action().caption());
+        assertEquals("Hello Bob", replaced.steps().getFirst().expected().value());
+        assertEquals("It greets Bob", replaced.steps().getFirst().expected().caption());
+        assertTrue(lines(replaced).contains("DONE “Alice” is now “Bob” in step 2."), String.valueOf(lines(replaced)));
+        assertEquals("DONE The test's steps still work.", lines(replaced).getLast());
+        assertEquals("Bob", workbench.library().plan(site.id(), "OpenOrders").steps().getFirst().action().value(), "saved");
+        jtests.chat("use 'Zed' instead of 'Nobody' everywhere");
+        assertEquals("PROBLEM No step types, chooses or checks “Nobody”: nothing changed.", lines(awaitEnd(jtests)).getLast());
+        jtests.chat("use '{{password}}' instead of 'Bob' everywhere");
+        assertEquals("PROBLEM That value stands for the site's login: a test types it from the login, never as a value.", lines(awaitEnd(jtests)).getLast());
+        assertEquals("Bob", jtests.state().steps().getFirst().action().value(), "no stand-in for the login typed as a value");
+        jtests.chat("undo");
+        assertEquals("Alice", jtests.state().steps().getFirst().action().value(), "undone as one order");
+
+        // several checks read from one sentence, said back, done on a yes, undone as one
+        edits.add("{\"edit\":\"several\",\"edits\":[{\"edit\":\"check\",\"step\":2,\"request\":\"what the step did\"},"
+                + "{\"edit\":\"check\",\"step\":3,\"request\":\"what the step did\"}]}");
+        jtests.chat("add a check after every step");
+        assertEquals("INFO I read: “step 2 should check: what the step did; step 3 should check: what the step did” (step 2: Type Alice; "
+                + "step 3: Open the orders). Do it? Say “yes”, or “no”.", lines(awaitEnd(jtests)).getLast());
+        jtests.chat("yes");
+        BuildState checked = awaitEnd(jtests);
+        assertEquals(List.of("Checked", "Checked"), checks(checked), String.valueOf(lines(checked)));
+        assertTrue(lines(checked).contains("INFO Edit 2 of 2: step 3 should check: what the step did…"), String.valueOf(lines(checked)));
+        jtests.chat("undo");
+        assertEquals(java.util.Arrays.asList("It greets Alice", null), checks(jtests.state()), "the several checks undone as one order");
+    }
+
     /** A test with steps of these captions, from step 2: no login. */
     private static JTests withSteps(Path folder, String... captions) throws Exception {
         JTests jtests = withTwoSteps(folder);

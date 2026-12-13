@@ -23,6 +23,7 @@ package org.jtools.jtests.core.build;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -167,6 +168,44 @@ public sealed interface ChatCommand {
         public String said() { return "duplicate " + described(numbers); }
     }
 
+    /**
+     * A value replaced in every step that types it, chooses it or checks it — and in their explanations —: "use
+     * “Bob” instead of “Alice” everywhere". The test is then played to see its steps still work.
+     */
+    record ReplaceValue(String from, String to) implements ChatCommand {
+
+        public ReplaceValue {
+            if (from == null || from.isBlank() || to == null || from.equals(to)) throw new IllegalArgumentException("nothing to replace");
+        }
+
+        @Override
+        public String said() { return "replace \"" + from + "\" with \"" + to + "\" everywhere"; }
+    }
+
+    /**
+     * Several checks or changes, each of a step of its own, read by the model from one sentence — "add a check after
+     * every step" —: done one after another, undone as one. Never typed: its words are its edits'.
+     */
+    record Several(List<ChatCommand> edits) implements ChatCommand {
+
+        public Several {
+            if (edits == null || edits.size() < 2) throw new IllegalArgumentException("several edits, not " + edits);
+            Set<Integer> steps = new java.util.HashSet<>();
+            for (ChatCommand edit : edits) {
+                int number = switch (edit) {
+                    case Expect expect -> expect.number();
+                    case Change change -> change.number();
+                    default -> throw new IllegalArgumentException("only checks and changes, not " + edit);
+                };
+                if (!steps.add(number)) throw new IllegalArgumentException("step " + number + " edited twice");
+            }
+            edits = List.copyOf(edits);
+        }
+
+        @Override
+        public String said() { return edits.stream().map(ChatCommand::said).collect(Collectors.joining("; ")); }
+    }
+
     /** The test's steps said in the chat, as the list shows them: nothing changes. */
     record ShowSteps() implements ChatCommand {
         @Override
@@ -235,7 +274,7 @@ public sealed interface ChatCommand {
                 + "“move steps 5 to 7 after step 2”, “move step 6 to the start”, “swap steps 3 and 4”, “after step 3: open the cart”, "
                 + "“at the start: accept the cookies”, “change step 3: click the cart instead”, “rename step 3: Open the cart”, "
                 + "“step 4 should check: the cart shows 1”, “drop the check of step 4”, "
-                + "“duplicate steps 3 to 5”, “show the steps”, “what does step 4 do?”, "
+                + "“duplicate steps 3 to 5”, “use “Bob” instead of “Alice” everywhere”, “show the steps”, “what does step 4 do?”, "
                 + "“log in by hand”, “undo”, “redo” — one change per message. "
                 + "To ask for an action on the page, say it without naming the test's steps.";
 
@@ -306,6 +345,16 @@ public sealed interface ChatCommand {
     Pattern INSERT = Pattern.compile(INSERT_VERB + "(before|after|avant|apr[eè]s)\\s+" + STEP + "\\s*[:,;—–-]?\\s*(.+)", Pattern.DOTALL);
     Pattern INSERT_AT_START = Pattern.compile("(?:" + INSERT_VERB + "(?:at\\s+the\\s+(?:start|beginning)|au\\s+d[ée]but)"
             + "|start\\s+with|begin\\s+with|commencer?\\s+par|commencez\\s+par)\\s*[:,;—–-]?\\s*(.+)", Pattern.DOTALL);
+    /** A value as a sentence quotes it: "Bob", 'Bob', “Bob”, « Bob ». */
+    String QUOTED = "[\"“”«»']\\s*(.+?)\\s*[\"“”«»']";
+    String EVERYWHERE = "(?:everywhere|in\\s+every\\s+step|in\\s+all\\s+(?:the\\s+)?steps|partout|dans\\s+toutes\\s+les\\s+[ée]tapes"
+            + "|dans\\s+chaque\\s+[ée]tape)";
+    /** "use “Bob” instead of “Alice” everywhere": the new value first. */
+    Pattern USE_INSTEAD = Pattern.compile("(?U)(?:use|type|put|mets|mettre|utilise|utiliser|tape|taper)\\s+" + QUOTED
+            + "\\s+(?:instead\\s+of|rather\\s+than|au\\s+lieu\\s+de|[àa]\\s+la\\s+place\\s+de)\\s+" + QUOTED + "\\s+" + EVERYWHERE + "\\s*[.!]?");
+    /** "replace “Alice” with “Bob” everywhere": the value replaced first. */
+    Pattern REPLACE_WITH = Pattern.compile("(?U)(?:replace|change|remplacer?|remplacez|changer?|changez)\\s+" + QUOTED
+            + "\\s+(?:with|by|to|par|en)\\s+" + QUOTED + "\\s+" + EVERYWHERE + "\\s*[.!]?");
     Pattern DUPLICATE = Pattern.compile("(?:duplicate|repeat|copy|dupliquer?|dupliquez|r[ée]p[eè]te|r[ée]p[ée]ter|r[ée]p[ée]tez|copier?|copiez)\\s+"
             + STEPS + "(?:\\s+(?:again|once\\s+more|encore(?:\\s+une\\s+fois)?))?\\s*[.!]?");
     Pattern SHOW_STEPS = Pattern.compile("(?:(?:show|list|display|give|montre|affiche|liste|donne)(?:\\s*-?\\s*(?:me|moi))?\\s+(?:all\\s+)?"
@@ -383,6 +432,10 @@ public sealed interface ChatCommand {
         if (LOGIN_BY_HAND.matcher(lower).matches()) return new LoginByHand();
         if (UNDO.matcher(lower).matches()) return new Undo();
         if (REDO.matcher(lower).matches()) return new Redo();
+        Matcher use = USE_INSTEAD.matcher(lower);
+        if (use.matches()) return replaced(asked, use, 2, 1);
+        Matcher replace = REPLACE_WITH.matcher(lower);
+        if (replace.matches()) return replaced(asked, replace, 1, 2);
         if (SHOW_STEPS.matcher(lower).matches()) return new ShowSteps();
         Matcher explain = EXPLAIN.matcher(lower);
         if (explain.matches()) return new Explain(Integer.parseInt(explain.group(1)));
@@ -494,6 +547,12 @@ public sealed interface ChatCommand {
      */
     static String straightApostrophes(String text) {
         return text.replace('’', '\'').replace('‘', '\'').replace('ʼ', '\'');
+    }
+
+    /** The value replaced, and its new one, as the user wrote them; unclear when they are the same. */
+    private static ChatCommand replaced(String asked, Matcher found, int from, int to) {
+        String was = asked.substring(found.start(from), found.end(from)), now = asked.substring(found.start(to), found.end(to));
+        return was.equals(now) ? new Unclear(asked) : new ReplaceValue(was, now);
     }
 
     /**

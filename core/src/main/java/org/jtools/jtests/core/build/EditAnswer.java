@@ -38,19 +38,25 @@ import org.jtools.jtests.core.step.StepParser;
 final class EditAnswer {
 
     /** The edits a model may answer with, as it is told them. */
-    static final Set<String> EDITS = Set.of("remove", "move", "swap", "rename", "change", "insert", "check", "drop_check", "duplicate", "none");
+    static final Set<String> EDITS = Set.of("remove", "move", "swap", "rename", "change", "insert", "check", "drop_check", "duplicate", "replace_value", "several", "none");
+    /** The edits "several" may hold: those that keep every step where it is, each of a step of its own. */
+    static final Set<String> SEVERAL = Set.of("check", "change");
     private static final int MAX_REQUEST = 500;
 
     private EditAnswer() {}
 
     /** The edit the answer names, on the test's steps numbered {@code first} to {@code last}: none when it says so. */
     static Optional<ChatCommand> read(String answer, int first, int last) throws InvalidStepException {
-        Map<?, ?> json = StepParser.jsonObjectIn(answer);
-        if (!(json.get("edit") instanceof String edit) || !EDITS.contains(edit)) {
-            throw new InvalidStepException("The answer names no edit: \"edit\" is one of " + String.join(", ", EDITS.stream().sorted().toList()) + ".");
+        return Optional.ofNullable(edit(StepParser.jsonObjectIn(answer), first, last, EDITS));
+    }
+
+    /** One edit of those {@code allowed}; null for "none". */
+    private static ChatCommand edit(Map<?, ?> json, int first, int last, Set<String> allowed) throws InvalidStepException {
+        if (!(json.get("edit") instanceof String edit) || !allowed.contains(edit)) {
+            throw new InvalidStepException("The answer names no edit: \"edit\" is one of " + String.join(", ", allowed.stream().sorted().toList()) + ".");
         }
         if (last < first && !edit.equals("none") && !edit.equals("insert")) throw new InvalidStepException("The test has no step to edit: answer \"none\".");
-        return Optional.ofNullable(switch (edit) {
+        return switch (edit) {
             case "none" -> null;
             case "remove" -> new ChatCommand.Remove(steps(json, first, last));
             case "drop_check" -> new ChatCommand.DropCheck(steps(json, first, last));
@@ -84,8 +90,30 @@ final class EditAnswer {
                 }
                 yield new ChatCommand.Insert(number(json, before ? "before" : "after", first, last), before, request);
             }
+            case "replace_value" -> {
+                String from = text(json, "from", MAX_REQUEST);
+                if (!(json.get("to") instanceof String to) || to.length() > MAX_REQUEST) throw new InvalidStepException("The edit needs \"to\", the new value.");
+                if (from.equals(to.strip())) throw new InvalidStepException("\"from\" and \"to\" are the same value.");
+                yield new ChatCommand.ReplaceValue(from, to.strip());
+            }
+            case "several" -> {
+                if (!(json.get("edits") instanceof List<?> list) || list.size() < 2) {
+                    throw new InvalidStepException("\"several\" holds a list of two edits or more in \"edits\".");
+                }
+                if (list.size() > last - first + 1) throw new InvalidStepException("\"edits\" holds more edits than the test has steps.");
+                List<ChatCommand> edits = new ArrayList<>();
+                Set<Integer> steps = new java.util.HashSet<>();
+                for (Object each : list) {
+                    if (!(each instanceof Map<?, ?> one)) throw new InvalidStepException("Each of \"edits\" is an edit object.");
+                    ChatCommand read = edit(one, first, last, SEVERAL);
+                    int step = read instanceof ChatCommand.Expect expect ? expect.number() : ((ChatCommand.Change) read).number();
+                    if (!steps.add(step)) throw new InvalidStepException("Step " + step + " is edited twice: one edit per step.");
+                    edits.add(read);
+                }
+                yield new ChatCommand.Several(edits);
+            }
             default -> throw new IllegalStateException(edit);
-        });
+        };
     }
 
     /** The step numbers of "steps", each once, in ascending order: each one of the test's own. */

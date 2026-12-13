@@ -53,6 +53,11 @@ class EditAnswerTest {
                 read("{\"edit\":\"insert\",\"after\":2,\"request\":\"accept the cookies\"}"), "after the login: before every step");
         assertEquals(Optional.of(new ChatCommand.Insert(ChatCommand.Insert.START, true, "go")), read("{\"edit\":\"insert\",\"at\":\"start\",\"request\":\"go\"}"));
         assertEquals(Optional.empty(), read("Sorry: {\"edit\":\"none\",\"reason\":\"two edits\"} that's all"));
+        assertEquals(Optional.of(new ChatCommand.Duplicate(List.of(4))), read("{\"edit\":\"duplicate\",\"steps\":[4]}"));
+        assertEquals(Optional.of(new ChatCommand.ReplaceValue("Alice", "Bob")), read("{\"edit\":\"replace_value\",\"from\":\"Alice\",\"to\":\"Bob\"}"));
+        assertEquals(Optional.of(new ChatCommand.Several(List.of(new ChatCommand.Expect(3, "what it did"), new ChatCommand.Change(5, "click Buy")))),
+                read("{\"edit\":\"several\",\"edits\":[{\"edit\":\"check\",\"step\":3,\"request\":\"what it did\"},"
+                        + "{\"edit\":\"change\",\"step\":5,\"request\":\"click Buy\"}]}"));
     }
 
     @Test
@@ -60,8 +65,13 @@ class EditAnswerTest {
         for (String answer : List.of("{\"edit\":\"remove\",\"steps\":[2]}", "{\"edit\":\"remove\",\"steps\":[1]}", "{\"edit\":\"remove\",\"steps\":[8]}",
                 "{\"edit\":\"remove\",\"steps\":[]}", "{\"edit\":\"remove\",\"steps\":[\"4\"]}", "{\"edit\":\"change\",\"step\":4.5,\"request\":\"x\"}",
                 "{\"edit\":\"swap\",\"steps\":[4,4]}", "{\"edit\":\"swap\",\"steps\":[3,4,5]}", "{\"edit\":\"rename\",\"step\":4}",
-                "{\"edit\":\"move\",\"steps\":[4],\"to\":\"middle\"}", "{\"edit\":\"replace_value\",\"from\":\"Alice\",\"to\":\"Bob\"}",
-                "{\"action\":\"click\"}", "no JSON at all", "{\"edit\":\"remove\",\"steps\":[3,4,5,6,7,3,4,5,6,7,3]}")) {
+                "{\"edit\":\"move\",\"steps\":[4],\"to\":\"middle\"}", "{\"edit\":\"rewrite_everything\"}",
+                "{\"action\":\"click\"}", "no JSON at all", "{\"edit\":\"remove\",\"steps\":[3,4,5,6,7,3,4,5,6,7,3]}",
+                "{\"edit\":\"replace_value\",\"from\":\"Bob\",\"to\":\"Bob\"}", "{\"edit\":\"replace_value\",\"to\":\"Bob\"}",
+                "{\"edit\":\"several\",\"edits\":[{\"edit\":\"check\",\"step\":3,\"request\":\"x\"}]}",
+                "{\"edit\":\"several\",\"edits\":[{\"edit\":\"check\",\"step\":3,\"request\":\"x\"},{\"edit\":\"change\",\"step\":3,\"request\":\"y\"}]}",
+                "{\"edit\":\"several\",\"edits\":[{\"edit\":\"remove\",\"steps\":[3]},{\"edit\":\"check\",\"step\":4,\"request\":\"y\"}]}",
+                "{\"edit\":\"several\",\"edits\":[{\"edit\":\"several\",\"edits\":[]},{\"edit\":\"check\",\"step\":4,\"request\":\"y\"}]}")) {
             InvalidStepException refused = assertThrows(InvalidStepException.class, () -> read(answer), answer);
             assertTrue(!refused.getMessage().isBlank(), answer);
         }

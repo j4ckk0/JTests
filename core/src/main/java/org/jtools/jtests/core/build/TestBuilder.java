@@ -250,6 +250,54 @@ final class TestBuilder {
         }
     }
 
+    /**
+     * A value replaced in every step that types it, chooses it or checks it, then the test played to see its steps
+     * still work: the page may answer otherwise to the new value.
+     */
+    void replaceValue(String from, String to, Credentials siteLogin) {
+        List<Integer> changed;
+        try {
+            changed = session.replaceValue(from, to);
+        } catch (JTestsException refused) {
+            say(Kind.PROBLEM, refused.getMessage());
+            return;
+        }
+        if (changed.isEmpty()) {
+            say(Kind.PROBLEM, "No step types, chooses or checks “" + from + "”: nothing changed.");
+            return;
+        }
+        keep.accept(session.testToSave());
+        int first = session.state().firstStepNumber();
+        say(Kind.DONE, "“" + from + "” is now “" + to + "” in " + ChatCommand.described(changed.stream().map(index -> first + index).toList()) + ".");
+        try {
+            say(Kind.INFO, "Playing the test, to check its steps still work…");
+            stoppable(() -> session.playToTheEnd(siteLogin));
+            say(Kind.DONE, "The test's steps still work.");
+        } catch (JTestsException broken) {
+            problemOrStopped(broken);
+        }
+    }
+
+    /** One edit of several, on the step at {@code index}: a check found again, or the step changed. */
+    record StepEdit(int index, ChatCommand edit) {}
+
+    /** Several checks or changes, one after another, each said as it starts: Stop ends them there, those done kept. */
+    void several(List<StepEdit> edits, Credentials siteLogin) {
+        for (int i = 0; i < edits.size(); i++) {
+            if (job.stopAsked()) {
+                stopped();
+                return;
+            }
+            StepEdit next = edits.get(i);
+            say(Kind.INFO, "Edit " + (i + 1) + " of " + edits.size() + ": " + next.edit().said() + "…");
+            switch (next.edit()) {
+                case ChatCommand.Expect expect -> expectAt(next.index(), expect.request(), siteLogin);
+                case ChatCommand.Change change -> changeStep(next.index(), change.instruction(), siteLogin);
+                default -> throw new IllegalArgumentException("only checks and changes: " + next.edit());
+            }
+        }
+    }
+
     /** The expected result of the step just done, asked until one holds: whether one did. */
     private boolean findExpected(int number) {
         while (!job.stopAsked()) {

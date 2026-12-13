@@ -155,8 +155,7 @@ class ChatCommandTest {
     void readsAChangeOfTheStepsWithoutNumbersAsOneForTheModelToReadAndYesAndNo() {
         for (String said : List.of("remove the steps about the cart", "delete the step that opens the cart", "supprime les étapes du panier",
                 "drop the duplicate steps", "remove the second step", "supprime l'étape du paiement", "déplace l’étape du paiement au début", "drop the check of the last step", "rename the last step: Done",
-                "move the payment step first", "swap the first step with the last one", "add a check after every step", "check each step",
-                "use 'Bob' instead of 'Alice' everywhere", "mets « Bob » au lieu de « Alice » partout")) {
+                "move the payment step first", "swap the first step with the last one", "add a check after every step", "check each step")) {
             assertEquals(new ChatCommand.Unclear(said), ChatCommand.read(said), said);
         }
         for (String said : List.of("remove the backpack from the cart", "delete the item in the cart", "move to the checkout page",
@@ -191,6 +190,18 @@ class ChatCommandTest {
         assertEquals(new ChatCommand.Explain(4), ChatCommand.read("que fait l’étape 4 ?"));
         assertEquals(new ChatCommand.Explain(4), ChatCommand.read("describe step 4"));
         assertEquals(new ChatCommand.Rename(4, "Open the cart"), ChatCommand.read("describe step 4: Open the cart"), "with words: a rename");
+    }
+
+    @Test
+    void readsAValueReplacedEverywhereAsTheUserWroteIt() {
+        ChatCommand bob = new ChatCommand.ReplaceValue("Alice", "Bob");
+        for (String said : List.of("use 'Bob' instead of 'Alice' everywhere", "use “Bob” instead of “Alice” in every step", "replace \"Alice\" with \"Bob\" everywhere",
+                "remplace « Alice » par « Bob » partout", "mets « Bob » au lieu de « Alice » partout", "utilise ‘Bob’ à la place de ‘Alice’ dans toutes les étapes")) {
+            assertEquals(bob, ChatCommand.read(said), said);
+        }
+        assertEquals(new ChatCommand.ReplaceValue("Tea", "Earl Grey"), ChatCommand.read("Use 'Earl Grey' instead of 'Tea' everywhere, please"));
+        assertEquals(new ChatCommand.Unclear("use 'Bob' instead of 'Bob' everywhere"), ChatCommand.read("use 'Bob' instead of 'Bob' everywhere"));
+        assertEquals(new ChatCommand.Build("use 'Bob' instead of 'Alice'"), ChatCommand.read("use 'Bob' instead of 'Alice'"), "not everywhere: a step to add");
     }
 
     @Test
@@ -230,6 +241,7 @@ class ChatCommandTest {
                 new ChatCommand.Remove(List.of(5, 6)), new ChatCommand.Remove(List.of(2, 4, 7)), new ChatCommand.Move(4, 3, true), new ChatCommand.Move(3, 4, false),
                 new ChatCommand.Rename(3, "Open the list of orders"), new ChatCommand.LoginByHand(), new ChatCommand.Undo(), new ChatCommand.Redo(), new ChatCommand.Yes(), new ChatCommand.No(),
                 new ChatCommand.Duplicate(List.of(4)), new ChatCommand.Duplicate(List.of(3, 4, 5)), new ChatCommand.ShowSteps(), new ChatCommand.Explain(4),
+                new ChatCommand.ReplaceValue("Alice", "Bob"), new ChatCommand.ReplaceValue("Tea", "Earl Grey"),
                 new ChatCommand.Expect(4, "the cart shows 1"), new ChatCommand.DropCheck(4), new ChatCommand.DropCheck(List.of(4, 5, 6)),
                 new ChatCommand.RemoveLast(1), new ChatCommand.RemoveLast(3), new ChatCommand.RemoveAfter(5),
                 new ChatCommand.Move(List.of(5, 6, 7), 2, false), new ChatCommand.MoveToEdge(List.of(6), true),

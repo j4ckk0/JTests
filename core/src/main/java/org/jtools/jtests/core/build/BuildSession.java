@@ -368,6 +368,49 @@ public final class BuildSession {
         }
     }
 
+    /**
+     * A value replaced in every step that types it, chooses it or checks it, and in the explanations: the indexes of
+     * the steps changed, each read again with the checks a step from a file goes through. Refused when the new value is
+     * the site's login, or a stand-in for it: a test never holds one.
+     */
+    List<Integer> replaceValue(String from, String to) {
+        synchronized (lock) {
+            if (!site.scrub(to).equals(to) || to.contains("{{") || from.contains("{{")) {
+                throw new JTestsException("That value stands for the site's login: a test types it from the login, never as a value.");
+            }
+            List<Integer> changed = new java.util.ArrayList<>();
+            List<PlanStep> steps = draft.steps();
+            for (int i = 0; i < steps.size(); i++) {
+                PlanStep step = steps.get(i);
+                PlanStep now = new PlanStep(checkedAgain(replaced(step.action(), from, to)),
+                        step.expected() == null ? null : checkedAgain(replaced(step.expected(), from, to)));
+                if (!now.equals(step)) {
+                    draft.replace(i, now);
+                    changed.add(i);
+                }
+            }
+            if (!changed.isEmpty()) ready = false;
+            publish();
+            return changed;
+        }
+    }
+
+    /** The step with the value replaced where it types, chooses or checks it, and in its explanation. */
+    static BrowserStep replaced(BrowserStep step, String from, String to) {
+        boolean hasValue = step.action() == StepAction.FILL || step.action() == StepAction.SELECT || step.action() == StepAction.EXPECT_TEXT;
+        String value = hasValue && step.value() != null ? step.value().replace(from, to) : step.value();
+        return new BrowserStep(step.action(), step.target(), value, step.caption().replace(from, to));
+    }
+
+    /** A step changed by the user's words, read again as a stored one: the value's length, the caption's. */
+    private BrowserStep checkedAgain(BrowserStep step) {
+        try {
+            return org.jtools.jtests.core.step.StepParser.stored(org.jtools.jtests.core.step.StepJson.of(step), draft.origin());
+        } catch (InvalidStepException refused) {
+            throw new JTestsException("That value cannot go in a step: " + refused.getMessage());
+        }
+    }
+
     /** Copies of steps put at {@code index}: the browser no longer where the test's last step leaves it. */
     void insertCopies(int index, List<PlanStep> copies) {
         synchronized (lock) {
