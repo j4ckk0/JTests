@@ -220,13 +220,17 @@ public sealed interface ChatCommand {
     int MOST_STEPS = 500;
     Pattern REMOVE = Pattern.compile("(?:remove|delete|drop|supprimer?|supprimez|enlever|enl[eè]ve)\\s+" + STEPS + "\\s*[.!]?");
     /** Words that only ask nicely, around a change of the steps: "please", "s'il te plaît". */
-    Pattern POLITE_START = Pattern.compile("^(?:please|pls|kindly|could you|can you|would you|peux-tu|pouvez-vous|merci de)\\b\\s*,?\\s*");
-    Pattern POLITE_END = Pattern.compile("\\s*[,;]?\\s*(?:\\b(?:please|pls|thanks|thank you|s'il te pla[iî]t|s'il vous pla[iî]t|stp|svp|merci))?\\s*[.!]*\\s*$");
+    // (?U): \\b and \\w know the accented letters of French, which Java's ASCII-only ones do not
+    Pattern POLITE_START = Pattern.compile("(?U)^(?:please|pls|kindly|could\\s+you|can\\s+you|would\\s+you|will\\s+you|s'il\\s+te\\s+pla[iî]t"
+            + "|s'il\\s+vous\\s+pla[iî]t|stp|svp|peux-tu|pouvez-vous|pourrais-tu|pourriez-vous|veux-tu|voulez-vous|tu\\s+peux|vous\\s+pouvez"
+            + "|est-ce\\s+que\\s+(?:tu\\s+peux|vous\\s+pouvez)|veuillez|merci\\s+de)\\b\\s*,?\\s*");
+    Pattern POLITE_END = Pattern.compile("(?U)\\s*[,;]?\\s*(?:\\b(?:please|pls|thanks|thank\\s+you|s'il\\s+te\\s+pla[iî]t|s'il\\s+vous\\s+pla[iî]t|stp|svp"
+            + "|merci))?\\s*[.!?]*\\s*$");
     Pattern UNDO = Pattern.compile("(?:undo|annuler?|annulez|d[ée]faire|d[ée]fais)(?:\\s+(?:that|it|this|the\\s+last\\s+(?:change|order|edit)"
             + "|[çc]a|cela|la\\s+derni[eè]re\\s+(?:modification|action)))?\\s*[.!]?");
     Pattern REDO = Pattern.compile("(?:redo|refaire|refais|r[ée]tablir|r[ée]tablis)(?:\\s+(?:that|it|this|[çc]a|cela))?\\s*[.!]?");
     /** How a change of the steps starts: what the model is never asked. */
-    Pattern EDIT_VERB = Pattern.compile("^(?:remove|delete|drop|move|put|rename|describe|change|replace|modify|swap|reorder|undo|redo|insert|ins[eè]r\\w*"
+    Pattern EDIT_VERB = Pattern.compile("(?U)^(?:remove|delete|drop|move|put|rename|describe|change|replace|modify|swap|reorder|undo|redo|insert|ins[eè]r\\w*"
             + "|supprim\\w*|enl[eè]v\\w*|d[ée]plac\\w*|mets|mettre|renomm\\w*|modifi\\w*|rempla\\w*|[ée]chang\\w*)\\b");
     /** A step named by its number, or the first or last ones: "step 5", "4 steps", "the first 2 steps", "les 2 premières étapes". */
     Pattern STEP_NAMED = Pattern.compile("(?:steps?|[ée]tapes?)\\s*\\d|\\d+\\s*(?:\\p{L}+\\s+)?(?:steps|[ée]tapes)|(?:first|premi[eè]re?s?)\\s+(?:\\d+\\s+)?(?:steps?|[ée]tapes?)|(?:last|derni[eè]re?s?)\\s+(?:\\d+\\s+)?(?:steps?|[ée]tapes?)");
@@ -310,7 +314,7 @@ public sealed interface ChatCommand {
     static ChatCommand read(String message) {
         String said = message.strip();
         String asked = inFigures(polite(said));
-        String lower = asked.toLowerCase(Locale.ROOT);
+        String lower = lowered(asked);
         if (LOGIN_BY_HAND.matcher(lower).matches()) return new LoginByHand();
         if (UNDO.matcher(lower).matches()) return new Undo();
         if (REDO.matcher(lower).matches()) return new Redo();
@@ -371,7 +375,7 @@ public sealed interface ChatCommand {
      * "rename step three: Open two carts" keeps "two carts".
      */
     static String inFigures(String asked) {
-        String lower = asked.toLowerCase(Locale.ROOT);
+        String lower = lowered(asked);
         // a letter whose lower case is longer would shift every offset: such a message is read as it is
         if (lower.length() != asked.length()) return asked;
         StringBuilder figures = new StringBuilder(asked);
@@ -400,11 +404,29 @@ public sealed interface ChatCommand {
         return figures.toString();
     }
 
-    /** The message without the words that only ask nicely around it: "please remove step 5, thanks" is "remove step 5". */
+    /** The text in lower case, its apostrophes straight: what the patterns read. */
+    private static String lowered(String text) {
+        return text.toLowerCase(Locale.ROOT).transform(ChatCommand::straightApostrophes);
+    }
+
+    /**
+     * The message as the patterns read it: the typographic apostrophes a phone or a French keyboard types — "l’étape"
+     * — made straight, one character for one, so that the offsets in the message stay true.
+     */
+    static String straightApostrophes(String text) {
+        return text.replace('’', '\'').replace('‘', '\'').replace('ʼ', '\'');
+    }
+
+    /**
+     * The message without the words that only ask nicely around it: "please remove step 5, thanks" is "remove step 5",
+     * "could you please remove step 5?" too, "s'il te plaît, supprime l'étape 5" is "supprime l'étape 5".
+     */
     private static String polite(String said) {
-        Matcher start = POLITE_START.matcher(said.toLowerCase(Locale.ROOT));
-        String asked = start.lookingAt() ? said.substring(start.end()) : said;
-        Matcher end = POLITE_END.matcher(asked.toLowerCase(Locale.ROOT));
+        String asked = said;
+        for (Matcher start = POLITE_START.matcher(lowered(asked)); start.lookingAt(); start = POLITE_START.matcher(lowered(asked))) {
+            asked = asked.substring(start.end());
+        }
+        Matcher end = POLITE_END.matcher(lowered(asked));
         return end.find() ? asked.substring(0, end.start()).strip() : asked.strip();
     }
 
@@ -414,8 +436,8 @@ public sealed interface ChatCommand {
      */
     private static List<Integer> numbers(String list) {
         TreeSet<Integer> numbers = new TreeSet<>();
-        String ranges = list.replaceAll("\\s*(?:to|through|thru|–|à|\\ba\\b)\\s*", "-");
-        for (String part : ranges.split("\\s*(?:,|\\band\\b|\\bet\\b|&)\\s*")) {
+        String ranges = list.replaceAll("(?U)\\s*(?:to|through|thru|–|à|\\ba\\b)\\s*", "-");
+        for (String part : ranges.split("(?U)\\s*(?:,|\\band\\b|\\bet\\b|&)\\s*")) {
             String[] bounds = part.strip().split("\\s*-\\s*");
             if (bounds.length < 1 || bounds.length > 2 || bounds[0].isEmpty()) return List.of();
             try {

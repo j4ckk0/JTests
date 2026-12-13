@@ -134,6 +134,24 @@ class ChatCommandTest {
     }
 
     @Test
+    void readsTheOrdersAsPeopleTypeThemPolitelyWithTypographicApostrophesAndQuestionMarks() {
+        ChatCommand removeFive = new ChatCommand.Remove(5);
+        for (String said : List.of("supprime l’étape 5", "Supprime l’Étape 5", "s'il te plaît, supprime l'étape 5", "s’il vous plaît supprime l’étape 5",
+                "veuillez supprimer l'étape 5", "pourriez-vous supprimer l'étape 5 ?", "peux-tu supprimer l'étape 5 ?", "tu peux supprimer l'étape 5",
+                "est-ce que tu peux supprimer l'étape 5 ?", "could you please remove step 5", "please, could you remove step 5?", "can you remove step 5?",
+                "supprime l'étape 5, s'il te plaît", "supprime l’étape 5 svp", "remove step 5 please!")) {
+            assertEquals(removeFive, ChatCommand.read(said), said);
+        }
+        assertEquals(new ChatCommand.Rename(3, "L’ouverture du panier"), ChatCommand.read("renomme l’étape 3 : L’ouverture du panier"),
+                "the user's own words keep their apostrophe");
+        assertEquals(new ChatCommand.Insert(3, false, "ouvre l’onglet"), ChatCommand.read("après l’étape 3 : ouvre l’onglet"));
+        assertEquals(new ChatCommand.RemoveLast(2), ChatCommand.read("supprime les deux dernières étapes, s’il te plaît"));
+        assertEquals(new ChatCommand.Build("tu peux ajouter le sac au panier ?"), ChatCommand.read("tu peux ajouter le sac au panier ?"),
+                "a request goes to the model as the user said it");
+        assertEquals(new ChatCommand.Build("What does step 4 do?"), ChatCommand.read("What does step 4 do?"), "a question is no order");
+    }
+
+    @Test
     void readsUndoAndRedo() {
         for (String undo : List.of("undo", "Undo that.", "please undo the last change", "annule", "annule ça", "défais la dernière modification")) {
             assertEquals(new ChatCommand.Undo(), ChatCommand.read(undo), undo);
