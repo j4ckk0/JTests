@@ -197,11 +197,15 @@ final class StepWords {
     /** "l'étape du paiement", "l'étape de l'objet", "l'étape d'envoi", "l'étape qui emprunte" — never "les étapes". */
     private static final Pattern L_ETAPE = Pattern.compile("(?U)(?<!\\p{L})l['’]\\s?[ée]tape\\s+(?:du|de\\s+la|de\\s+l['’]|des|de|d['’]|qui)\\s*(.+?)" + NAME_END);
 
+    /** The step a place names, not as "the … step": what follows "before" or "after", to the clause's end. */
+    private static final Pattern PLACE_TARGET = Pattern.compile("(?U)(?<!\\p{L})(before|after|avant|apr[eè]s)\\s+"
+            + "(?!(?:the\\s+)?(?:steps?|every|each|all)(?![\\p{L}])|l['’]\\s?[ée]tapes?|les\\s+[ée]tapes|chaque|toutes?(?![\\p{L}])|\\d)(.+?)" + NAME_END);
+
     /**
      * The sentence with each step it names by its words — "the payment step", "the step that opens the cart",
-     * "l'étape du paiement" — named by its number instead, when those words name one step alone: "remove step 7",
-     * "supprime l'étape 7". What follows a colon, a new name or request, is kept as it is. Empty when it names no
-     * step so: the sentence is then read as it was said.
+     * "l'étape du paiement", or after "before" or "after": "after the borrowing" — named by its number instead, when
+     * those words name one step alone: "remove step 7", "supprime l'étape 7", "after step 5". What follows a colon, a
+     * new name or request, is kept as it is. Empty when it names no step so: the sentence is then read as it was said.
      */
     static String numbered(String sentence, List<PlanStep> steps, int first) {
         int colon = sentence.indexOf(':');
@@ -223,6 +227,17 @@ final class StepWords {
                 spans.add(new int[] {start, end});
                 names.add((pattern == L_ETAPE ? "l'étape " : "step ") + (first + named));
             }
+        }
+        // the step a place names without the word "step": "after the borrowing", "avant la date d'arrivée"
+        Matcher place = PLACE_TARGET.matcher(lower);
+        while (place.find()) {
+            int start = place.start(2), end = place.end(2);
+            if (spans.stream().anyMatch(span -> start < span[1] && span[0] < end)) continue;
+            if (BY_PLACE.matcher(place.group(2)).find()) continue;
+            int named = namedBest(place.group(2), steps);
+            if (named < 0) continue;
+            spans.add(new int[] {start, end});
+            names.add((place.group(1).startsWith("a") && !place.group(1).equals("after") ? "l'étape " : "step ") + (first + named));
         }
         if (spans.isEmpty()) return "";
         StringBuilder out = new StringBuilder(head);

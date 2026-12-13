@@ -140,4 +140,13 @@ class StepWordsTest {
         assertEquals(java.util.Optional.empty(), StepWords.readNumbered(""));
         assertEquals(java.util.Optional.empty(), StepWords.readNumbered("show the steps"), "not a change of the steps");
     }
+
+    @Test
+    void numbersTheStepAPlaceNamesWithoutTheWordStep() throws Exception {
+        assertEquals("move step 2 after step 7", StepWords.numbered("move the inventory step after the payment", shop(), 2));
+        assertEquals("add a step before step 7: check the total", StepWords.numbered("add a step before paying: check the total", shop(), 2));
+        assertEquals("déplace l'étape 2 après l'étape 7", StepWords.numbered("déplace l'étape de l'inventaire après le paiement", shop(), 2));
+        assertEquals("", StepWords.numbered("add a check after every step", shop(), 2));
+        assertEquals("", StepWords.numbered("insert a step after step 3: open the cart", shop(), 2));
+    }
 }
