@@ -103,14 +103,14 @@ class IntegratedChoiceTest {
         assertFalse(choice.offers(ModelSettings.Provider.EMBEDDED));
         assertEquals(ModelSettings.Provider.NONE, choice.modelSettings().provider());
         JTestsException refused = assertThrows(JTestsException.class, () -> choice.useModel(ModelSettings.embedded()));
-        assertTrue(refused.getMessage().contains("import a model pack"), refused.getMessage());
+        assertTrue(refused.getMessage().contains("import llama.cpp, then a GGUF model"), refused.getMessage());
 
         // a choice kept by a with-model JTests 1.2.0, in a JTests that has none: kept, not ready, and Build says why
         store.save(ModelSettings.embedded());
         ModelChoice kept = choice();
         assertEquals(ModelSettings.Provider.EMBEDDED, kept.modelSettings().provider());
         assertFalse(kept.ready());
-        assertTrue(assertThrows(JTestsException.class, kept::model).getMessage().contains("import a model pack first"));
+        assertTrue(assertThrows(JTestsException.class, kept::model).getMessage().contains("import llama.cpp, then a GGUF model"));
     }
 
     @Test

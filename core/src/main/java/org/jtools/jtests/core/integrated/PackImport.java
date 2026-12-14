@@ -39,6 +39,8 @@ import java.util.TreeMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.Versions;
 import org.jtools.jtests.core.workbench.RunnableParts.Platform;
 
 /**
@@ -47,6 +49,10 @@ import org.jtools.jtests.core.workbench.RunnableParts.Platform;
  * platform's, every file it names there with its sum, no other, its links naming files beside them, its model a GGUF —;
  * then moved into place, the llama.cpp of the pack imported before replaced, its models kept. Only the archive's
  * {@code llm/} folder is read: a pack is that folder, which a person may also unpack by hand beside a JTests' jar.
+ *
+ * <p>llama.cpp's own release archive is installed the same way, without a model ({@link LlamaCppRelease}): the whole
+ * archive checked against the release's SHA-256 first, then only the files its server needs unpacked, the licences
+ * JTests carries for it added, and its manifest written by JTests — what the next install reads to replace them.
  */
 final class PackImport {
 
@@ -64,6 +70,8 @@ final class PackImport {
     private final IntegratedModels models;
     private final Path archive;
     private final Path staging;
+    /** The llama.cpp release an archive is; null for a model pack. */
+    private final LlamaCppRelease release;
     private ModelPack manifest;
     private String manifestText;
     /** What was unpacked: each file's SHA-256, each link's target, by path in the pack. */
@@ -71,9 +79,15 @@ final class PackImport {
     private final Set<String> folders = new HashSet<>();
 
     PackImport(ModelImport job, IntegratedModels models, Path archive) {
+        this(job, models, archive, null);
+    }
+
+    /** The import of that release's archive: llama.cpp alone. */
+    PackImport(ModelImport job, IntegratedModels models, Path archive, LlamaCppRelease release) {
         this.job = job;
         this.models = models;
         this.archive = archive;
+        this.release = release;
         this.staging = models.folder().resolve(STAGING);
     }
 
@@ -82,14 +96,17 @@ final class PackImport {
         ModelImport.deleteTree(staging);   // what an import cut short by the program's end left
         Files.createDirectories(staging);
         try {
+            if (release != null) checkReleaseSum();
             String step = "Unpacking " + archive.getFileName();
             ArchiveIn.Progress progress = (done, total) -> job.progress(step, done, total);
+            ArchiveIn.Reader reader = release == null ? this::entry : this::releaseEntry;
             if (archive.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".zip")) {
-                ArchiveIn.readZip(archive, ROOT + ModelPack.MANIFEST, this::entry, progress);
+                ArchiveIn.readZip(archive, ROOT + ModelPack.MANIFEST, reader, progress);
             } else {
-                ArchiveIn.readTarGz(archive, this::entry, progress);
+                ArchiveIn.readTarGz(archive, reader, progress);
             }
             job.checkCancelled();
+            if (release != null) writeReleaseManifest();
             check();
             install();
             return manifest;
@@ -128,6 +145,74 @@ final class PackImport {
                 if (entry.executable()) ModelImport.makeExecutable(target);
             }
         }
+    }
+
+    /** The release's archive, whole, against the SHA-256 its release publishes: anything else is refused before it is unpacked. */
+    private void checkReleaseSum() throws IOException {
+        MessageDigest digest = ModelImport.sha256();
+        try (InputStream in = Files.newInputStream(archive)) {
+            job.copy(in, OutputStream.nullOutputStream(), digest, "Checking " + archive.getFileName(), Files.size(archive));
+        }
+        if (!ModelImport.hex(digest).equals(release.sha256())) {
+            throw new JTestsException(archive.getFileName() + " is not llama.cpp's " + release.build()
+                    + " archive as its release publishes it: its SHA-256 differs. It is damaged or was changed: download it again from "
+                    + release.page() + ".");
+        }
+    }
+
+    /**
+     * One entry of a release's archive: unpacked when it is a file or link its server needs, at the archive's root or
+     * its folder's; any other is passed over, a path with a way out refused.
+     */
+    private void releaseEntry(ArchiveIn.Entry entry, InputStream content) throws IOException {
+        job.checkCancelled();
+        String path = entry.path().startsWith("./") ? entry.path().substring(2) : entry.path();
+        if (!path.startsWith(release.folder())) return;
+        String name = path.substring(release.folder().length());
+        if (name.isEmpty() || name.contains("/") || name.contains("\\") || !release.files().matcher(name).matches()) return;
+        ModelPack.checkPath(name);
+        switch (entry.type()) {
+            case FOLDER -> { }
+            case LINK -> {
+                if (links.put(name, entry.linkTarget()) != null) throw ArchiveIn.refused("it holds " + name + " twice.");
+            }
+            case FILE -> {
+                if (sums.containsKey(name)) throw ArchiveIn.refused("it holds " + name + " twice.");
+                unpack(name, content, entry.executable());
+            }
+        }
+    }
+
+    /** A file of the archive written into the staging folder, its SHA-256 kept. */
+    private void unpack(String path, InputStream content, boolean executable) throws IOException {
+        Path target = staging.resolve(path);
+        Files.createDirectories(target.getParent());
+        MessageDigest digest = ModelImport.sha256();
+        try (OutputStream out = Files.newOutputStream(target)) {
+            job.copy(content, out, digest, "", 0);
+        }
+        sums.put(path, ModelImport.hex(digest));
+        if (executable) ModelImport.makeExecutable(target);
+    }
+
+    /**
+     * The manifest of a release's llama.cpp, written by JTests once its files are unpacked: the licences it carries
+     * added beside them — llama.cpp's own replacing any the archive held —, then read back as any manifest is checked.
+     */
+    private void writeReleaseManifest() throws IOException {
+        if (!sums.containsKey(release.server())) throw ArchiveIn.refused("it holds no " + release.server() + ", llama.cpp's server.");
+        List<String> licences = new ArrayList<>();
+        for (String licence : release.licences()) {
+            try (InputStream text = LlamaCppRelease.licence(licence)) {
+                unpack(licence, text, false);
+            }
+            licences.add(licence);
+        }
+        for (String path : sums.keySet()) if (path.startsWith("LICENSE") && !licences.contains(path)) licences.add(path);
+        ModelPack written = new ModelPack(Versions.JTESTS, release.platform(), null,
+                new ModelPack.LlamaCpp(release.build(), release.server(), "LICENSE", release.page()), licences, sums, links);
+        manifestText = written.json();
+        manifest = ModelPack.read(manifestText);
     }
 
     /** The manifest, read and checked as soon as it comes: a pack for another platform is refused before its gigabytes. */
@@ -170,7 +255,7 @@ final class PackImport {
             }
         }
         if (!links.equals(manifest.links())) throw ArchiveIn.refused("its symbolic links are not those its manifest names.");
-        if (!ModelImport.isGguf(staging.resolve(manifest.model().file()))) throw ArchiveIn.refused("its model, " + manifest.model().file() + ", is not a GGUF model.");
+        if (manifest.model() != null && !ModelImport.isGguf(staging.resolve(manifest.model().file()))) throw ArchiveIn.refused("its model, " + manifest.model().file() + ", is not a GGUF model.");
     }
 
     /**

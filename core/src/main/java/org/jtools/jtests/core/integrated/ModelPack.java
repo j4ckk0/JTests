@@ -37,10 +37,13 @@ import org.jtools.jtests.core.workbench.RunnableParts.Platform;
  * unpacks into JTests' data folder as it is: what the pack is, the platform its llama.cpp was built for, the model it
  * carries and llama.cpp's build, each with its licence, the SHA-256 of every file, and the symbolic links of llama.cpp's
  * Linux libraries. The build writes it ({@link ModelPackBuild}); the import ({@link ModelImport}) reads it as it reads
- * any file it did not write — every path checked before it becomes one, every file against its sum.
+ * any file it did not write — every path checked before it becomes one, every file against its sum. llama.cpp
+ * installed from its own release's archive ({@link LlamaCppRelease}) is written down the same way, as a pack with no
+ * model: the next install reads it to know which files to replace.
  *
  * @param jtests   the JTests version whose build made the pack
  * @param platform the platform llama.cpp's server runs on, as a distribution's name says it: {@code linux}, {@code windows}
+ * @param model    the model it carries; null for llama.cpp alone
  * @param files    each file of the pack, by its path in it ({@code /} between folders), and its SHA-256 in hexadecimal
  * @param links    each symbolic link, by its path, and the file beside it it names
  * @param licences the licence texts the pack carries, by their paths
@@ -69,15 +72,14 @@ public record ModelPack(String jtests, String platform, Model model, LlamaCpp ll
     public record LlamaCpp(String build, String server, String licence, String source) {}
 
     public ModelPack {
-        Objects.requireNonNull(model, "model");
         Objects.requireNonNull(llamaCpp, "llamaCpp");
         licences = List.copyOf(licences);
         files = java.util.Collections.unmodifiableMap(new TreeMap<>(files));
         links = java.util.Collections.unmodifiableMap(new TreeMap<>(links));
     }
 
-    /** The model's file name, as JTests lists it once imported: {@code Qwen3-1.7B-Q8_0.gguf}. */
-    public String modelName() { return model.file().substring(MODELS.length()); }
+    /** The model's file name, as JTests lists it once imported: {@code Qwen3-1.7B-Q8_0.gguf}; empty for llama.cpp alone. */
+    public String modelName() { return model == null ? "" : model.file().substring(MODELS.length()); }
 
     /** Refuses a pack built for another platform than the one this JTests runs on. */
     void checkPlatform(Platform current) {
@@ -103,12 +105,14 @@ public record ModelPack(String jtests, String platform, Model model, LlamaCpp ll
         json.put("about", ABOUT);
         json.put("jtests", jtests);
         json.put("platform", platform);
-        Map<String, Object> modelJson = new LinkedHashMap<>();
-        modelJson.put("name", model.name());
-        modelJson.put("file", model.file());
-        modelJson.put("licence", model.licence());
-        modelJson.put("source", model.source());
-        json.put("model", modelJson);
+        if (model != null) {
+            Map<String, Object> modelJson = new LinkedHashMap<>();
+            modelJson.put("name", model.name());
+            modelJson.put("file", model.file());
+            modelJson.put("licence", model.licence());
+            modelJson.put("source", model.source());
+            json.put("model", modelJson);
+        }
         Map<String, Object> llamaJson = new LinkedHashMap<>();
         llamaJson.put("build", llamaCpp.build());
         llamaJson.put("server", llamaCpp.server());
@@ -125,7 +129,7 @@ public record ModelPack(String jtests, String platform, Model model, LlamaCpp ll
 
     /**
      * A manifest's text, checked as a whole — refused, with why, when it is not one this JTests reads: every path a
-     * plain relative one, every sum a SHA-256, the model a GGUF file of {@code models/}, each file it names in its
+     * plain relative one, every sum a SHA-256, the model, if any, a GGUF file of {@code models/}, each file it names in its
      * files, each link naming a file beside it.
      */
     static ModelPack read(String text) {
@@ -145,9 +149,9 @@ public record ModelPack(String jtests, String platform, Model model, LlamaCpp ll
             throw new JTestsException("This model pack was made for a newer JTests (its format " + version.intValue() + "; this JTests reads "
                     + VERSION + "): update JTests to import it.");
         }
-        Map<?, ?> model = object(json, "model"), llama = object(json, "llamaCpp");
-        ModelPack pack = new ModelPack(string(json, "jtests"), required(json, "platform"),
-                new Model(required(model, "name"), required(model, "file"), required(model, "licence"), string(model, "source")),
+        Map<?, ?> model = json.containsKey("model") ? object(json, "model") : null, llama = object(json, "llamaCpp");
+        ModelPack pack = new ModelPack(string(json, "jtests"), required(json, "platform"), model == null ? null
+                : new Model(required(model, "name"), required(model, "file"), required(model, "licence"), string(model, "source")),
                 new LlamaCpp(required(llama, "build"), required(llama, "server"), required(llama, "licence"), string(llama, "source")),
                 strings(json, "licences"), stringMap(json, "files"), stringMap(json, "links"));
         pack.check();
@@ -171,10 +175,14 @@ public record ModelPack(String jtests, String platform, Model model, LlamaCpp ll
             if (!files.containsKey(beside) && !links.containsKey(beside)) throw refused("its link " + link.getKey() + " names " + target + ", which it does not hold.");
             if (files.containsKey(link.getKey())) throw refused("its manifest names " + link.getKey() + " both a file and a link.");
         }
-        if (!model.file().startsWith(MODELS) || model.file().indexOf('/', MODELS.length()) >= 0 || !model.file().endsWith(IntegratedModels.GGUF)) {
-            throw refused("its model, " + model.file() + ", is not a .gguf file of its models/ folder.");
+        List<String> named = new ArrayList<>(List.of(llamaCpp.server(), llamaCpp.licence()));
+        if (model != null) {
+            if (!model.file().startsWith(MODELS) || model.file().indexOf('/', MODELS.length()) >= 0 || !model.file().endsWith(IntegratedModels.GGUF)) {
+                throw refused("its model, " + model.file() + ", is not a .gguf file of its models/ folder.");
+            }
+            named.addAll(List.of(model.file(), model.licence()));
         }
-        for (String path : List.of(model.file(), model.licence(), llamaCpp.server(), llamaCpp.licence())) {
+        for (String path : named) {
             if (!files.containsKey(path)) throw refused("its manifest names " + path + " without giving its SHA-256.");
         }
         for (String licence : licences) {

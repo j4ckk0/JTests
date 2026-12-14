@@ -212,7 +212,7 @@ class ModelImportTest {
         noManifest.remove("llm/" + ModelPack.MANIFEST);
         assertTrue(importing(TestPacks.tarGz(noManifest, temp.resolve("bare.tar.gz"))).message().contains("holds no llm/jtests-model-pack.json"));
         JTestsException other = assertThrows(JTestsException.class, () -> models.startImport(Files.writeString(temp.resolve("notes.txt"), "x").toString()));
-        assertTrue(other.getMessage().contains("neither a model pack (.tar.gz, .zip) nor a GGUF model (.gguf)"), other.getMessage());
+        assertTrue(other.getMessage().contains("neither a model pack (.tar.gz, .zip), llama.cpp's release archive, nor a GGUF model (.gguf)"), other.getMessage());
         assertThrows(JTestsException.class, () -> models.startImport(temp.resolve("nowhere.gguf").toString()));
         assertThrows(JTestsException.class, () -> models.startImport("relative/model.gguf"));
     }
@@ -221,7 +221,7 @@ class ModelImportTest {
     void importsAGgufOnceAPackBroughtLlamaCpp() throws Exception {
         Path gguf = Files.write(temp.resolve("My Model.Q4.gguf"), "GGUF\3\0\0\0my weights".getBytes(StandardCharsets.ISO_8859_1));
         JTestsException noLlama = assertThrows(JTestsException.class, () -> models.startImport(gguf.toString()));
-        assertTrue(noLlama.getMessage().contains("import a model pack first"), noLlama.getMessage());
+        assertTrue(noLlama.getMessage().contains("import llama-b10896-bin-"), noLlama.getMessage());
 
         importing(TestPacks.pack(temp.resolve("stage"), temp.resolve("tiny.tar.gz")));
         Path notGguf = Files.writeString(temp.resolve("fake.gguf"), "not a model");

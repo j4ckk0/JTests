@@ -80,6 +80,19 @@ rights reserved", under Google's terms, and its WidevineCdm/LICENSE forbids dist
 licence from Google. A distribution drives the Google Chrome or Microsoft Edge installed on the computer.
 
 -------------------------------------------------------------------------------------------------------------------
+llama.cpp's release archive, which the user downloads from its authors and imports: the licences JTests carries
+-------------------------------------------------------------------------------------------------------------------
+
+JTests carries no llama.cpp: the user downloads its release b10896's archive from llama.cpp's own release page
+(https://github.com/ggml-org/llama.cpp/releases/tag/b10896) and imports it; JTests checks it against the SHA-256 the
+release publishes, and unpacks its llama-server and the libraries it loads, unmodified, into its data folder
+(~/.jtests/llm/). The archives carry few of their licences, so JTests' jar carries these texts, as llama.cpp's
+repository and BoringSSL's hold them at that build (org/jtools/jtests/core/integrated/llama.cpp/), and writes them
+beside the server: llama.cpp's — MIT License: LICENSE; cpp-httplib's — MIT License: LICENSE-cpp-httplib; JSON for
+Modern C++'s — MIT License: LICENSE-jsonhpp; and on Windows BoringSSL 0.20260903.0's — Apache License 2.0:
+LICENSE-BoringSSL. The Windows archive carries LLVM's OpenMP licence itself (LICENSE-LLVM-OpenMP), kept beside it.
+
+-------------------------------------------------------------------------------------------------------------------
 Carried by a model pack built from the repository (-model-qwen3-1.7b-linux.tar.gz, -windows.zip), with its licence
 -------------------------------------------------------------------------------------------------------------------
 

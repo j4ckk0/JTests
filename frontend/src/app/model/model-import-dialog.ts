@@ -32,9 +32,9 @@ import { ModelImportService, shownSize } from './model-import.service';
       }
       @if (!models.importing()) {
         <label class="field">
-          The file to import: a model pack (.tar.gz, .zip) or a GGUF model (.gguf), by its path on this computer
+          The file to import: llama.cpp's release archive, a GGUF model (.gguf) or a model pack, by its path on this computer
           <input name="model-file" autocomplete="off" [value]="path()" (input)="path.set(value($event))"
-                 placeholder="/home/you/Downloads/jtests-…-model-qwen3-1.7b-linux.tar.gz" />
+                 placeholder="/home/you/Downloads/Qwen3-1.7B-Q8_0.gguf" />
         </label>
         <div class="row">
           <button type="button" class="secondary" (click)="browse(folder()?.folder ?? '')" [disabled]="!!browsing.busy()">Browse…</button>
@@ -61,11 +61,11 @@ import { ModelImportService, shownSize } from './model-import.service';
               @for (file of folder.files; track file.path) {
                 <li>
                   <button type="button" class="link file" [class.chosen]="file.path === path()" (click)="path.set(file.path)">{{ file.name }}</button>
-                  <span class="muted">{{ file.kind === 'pack' ? 'model pack' : 'GGUF model' }}, {{ size(file.size) }}</span>
+                  <span class="muted">{{ kinds[file.kind] }}, {{ size(file.size) }}</span>
                 </li>
               }
               @if (!folder.files.length) {
-                <li class="muted">No model pack nor GGUF model in this folder.</li>
+                <li class="muted">Nothing JTests imports in this folder: llama.cpp's archive, a GGUF model, a model pack.</li>
               }
             </ul>
           </div>
@@ -74,8 +74,14 @@ import { ModelImportService, shownSize } from './model-import.service';
           <p class="error" role="alert">{{ error }}</p>
         }
         <p class="notice">
-          A GGUF model of your own: use only one whose licence allows your use — JTests does not check it. A model pack
-          carries its own licences, which JTests keeps beside the model.
+          @if (models.list()?.llamaCppArchive; as archive) {
+            llama.cpp first, once: {{ archive }}, from its release's page ({{ models.list()?.llamaCppPage }}) — JTests
+            checks it is that file, and keeps llama.cpp's licences beside it. Then a GGUF model:
+          } @else {
+            A GGUF model:
+          }
+          use only one whose licence allows your use — JTests does not check it. A model pack carries its own licences,
+          which JTests keeps beside the model.
         </p>
       }
       @if (call.error() ?? models.error(); as error) {
@@ -124,6 +130,8 @@ export class ModelImportDialog {
   protected readonly browsing = new ViewCall();
   protected readonly value = valueOf;
   protected readonly size = shownSize;
+  /** What each kind of file is, as the chooser names it. */
+  protected readonly kinds: Record<'pack' | 'llama_cpp' | 'gguf', string> = { pack: 'model pack', llama_cpp: 'llama.cpp', gguf: 'GGUF model' };
   protected readonly path = signal('');
   protected readonly folder = signal<ImportableFolder | undefined>(undefined);
 

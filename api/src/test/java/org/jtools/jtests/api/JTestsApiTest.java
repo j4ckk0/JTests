@@ -373,7 +373,7 @@ class JTestsApiTest {
                 "GGUF my weights".getBytes(StandardCharsets.US_ASCII));
         HttpResponse<String> noLlama = send(JTestsApi.INTEGRATED_IMPORT, "{\"path\":" + Json.string(mine.toString()) + "}");
         assertEquals(409, noLlama.statusCode());
-        assertTrue(noLlama.body().contains("import a model pack first"), noLlama.body());
+        assertTrue(noLlama.body().contains("import llama-b10896-bin-"), noLlama.body());
 
         // what a pack's import leaves: llama.cpp's server and a model
         Path llm = Files.createDirectories(folder.resolve("llm/models"));

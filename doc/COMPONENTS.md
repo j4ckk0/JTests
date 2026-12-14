@@ -2,8 +2,8 @@
 
 A JTests distribution — `jtests-<version>-<platform>` — is a folder you unpack and run: nothing to install. Besides
 JTests itself, it carries the programs JTests needs to run, each with its licence. This page says what each one is,
-what JTests uses it for, where it sits in the folder, its licence and where its source is; then what a **model pack**
-carries — the integrated model, downloaded apart and imported in JTests. [NOTICE](../NOTICE) lists them too, with the
+what JTests uses it for, where it sits in the folder, its licence and where its source is; then what the **integrated model** installs —
+llama.cpp and a model, downloaded apart from their authors and imported in JTests. [NOTICE](../NOTICE) lists them too, with the
 Java libraries inside `jtests.jar`.
 
 | Folder | What | Why JTests needs it | Licence (its text) |
@@ -45,19 +45,20 @@ the chat's, not the tests' when they run. Nothing else in JTests uses it.
   Node.js for every platform, 230 MB in each distribution. JTests leaves it out and carries the one Node.js its
   platform needs.
 
-## What a model pack carries — the integrated model
+## What the integrated model installs — llama.cpp and a model
 
 **What it is for.** In Build, a language model reads the page and finds each step of a test; it also says what a
-site's pages are for, when the site is analysed. A model pack brings one that JTests runs itself, so that it works
-with nothing else installed and nothing leaving the computer: llama.cpp, which runs a model on the processor, and
-Qwen3-1.7B. It is a small model: it guides simple flows, answers in seconds to a minute, and does not read
-screenshots — a larger model (Ollama, a server, Claude) guides better. The distributions carry none, so that they stay
-light: the packs are downloaded apart, `jtests-<version>-model-qwen3-1.7b-linux.tar.gz` and `-windows.zip`, and
-imported in JTests (*File ▸ Import a model…*), which unpacks them into its data folder, `~/.jtests/llm/`
-([MODELS.md](MODELS.md)). JTests publishes none: llama.cpp's server also carries a web page built from JavaScript
-libraries (svelte, mermaid, KaTeX, DOMPurify, highlight.js, pdf.js…), and ggml's CPU libraries Mozilla's llamafile
-code, whose notices a pack would have to carry. The table below says what a pack built from this repository
-carries.
+site's pages are for, when the site is analysed. The integrated model is one JTests runs itself, so that nothing
+leaves the computer: llama.cpp, which runs a model on the processor, and a GGUF model, Qwen3-1.7B for instance. It is
+a small model: it guides simple flows, answers in seconds to a minute, and does not read screenshots — a larger model
+(Ollama, a server, Claude) guides better. The distributions carry neither: the user downloads llama.cpp's release
+archive and the model from their authors and imports them (*File ▸ Import a model…*), which unpacks them into JTests'
+data folder, `~/.jtests/llm/` ([MODELS.md](MODELS.md)). Of llama.cpp's archive, JTests unpacks what a model pack
+carried, below, with the licence texts it carries for it (`LICENSE`, `LICENSE-cpp-httplib`, `LICENSE-jsonhpp`,
+`LICENSE-BoringSSL`), and writes the manifest. JTests publishes no pack: llama.cpp's server also carries a web page
+built from JavaScript libraries (svelte, mermaid, KaTeX, DOMPurify, highlight.js, pdf.js…), and ggml's CPU libraries
+Mozilla's llamafile code, whose notices a pack would have to carry. The table below says what a pack built from this
+repository carries.
 
 A pack is the folder `llm/`, each file of it named, with its SHA-256, in its manifest:
 

@@ -142,7 +142,7 @@ export type ImportStatus = 'idle' | 'running' | 'done' | 'failed' | 'cancelled';
 export interface ModelImportState {
   status: ImportStatus;
   file: string;
-  kind: 'pack' | 'gguf' | '';
+  kind: 'pack' | 'llama_cpp' | 'gguf' | '';
   step: string;
   done: number;
   total: number;
@@ -154,10 +154,14 @@ export interface ModelImportState {
 /** What api/model/integrated answers: the models llama.cpp runs here, the one chosen, and the import under way or the last one. */
 export interface IntegratedModels {
   folder: string;
-  /** Whether llama.cpp's server is there: a pack brought it, or a with-model distribution carries it. */
+  /** Whether llama.cpp's server is there: imported, or carried by a with-model distribution. */
   server: boolean;
-  /** llama.cpp's release, when a pack brought it. */
+  /** llama.cpp's release, when it was imported. */
   llamaCpp: string;
+  /** The archive of llama.cpp's release this JTests imports, for this platform; empty on another. */
+  llamaCppArchive: string;
+  /** That release's page, where the archive is downloaded. */
+  llamaCppPage: string;
   runnable: boolean;
   /** The integrated model chosen, when the provider is the integrated one; empty otherwise. */
   chosen: string;
@@ -172,7 +176,7 @@ export interface ImportableFolder {
   parent: string;
   roots: string[];
   folders: { name: string; path: string }[];
-  files: { name: string; path: string; size: number; kind: 'pack' | 'gguf' }[];
+  files: { name: string; path: string; size: number; kind: 'pack' | 'llama_cpp' | 'gguf' }[];
 }
 
 /** A site's map (the server's sitemap): what its analysis found, the user's notes, and its analysis under way or last. */

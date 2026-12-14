@@ -95,7 +95,7 @@ public final class ModelChoice {
     public synchronized void useModel(ModelSettings chosen) {
         if (chosen.provider() == ModelSettings.Provider.EMBEDDED) {
             if (integrated.server().isEmpty()) {
-                throw new JTestsException("This JTests has no integrated model yet: import a model pack (File ▸ Import a model…), or choose another.");
+                throw new JTestsException("This JTests has no integrated model yet: import llama.cpp, then a GGUF model (File ▸ Import a model…), or choose another.");
             }
             integrated.resolve(chosen.model());
         }
@@ -147,7 +147,7 @@ public final class ModelChoice {
         if (chosen.provider() == ModelSettings.Provider.EMBEDDED) {
             IntegratedModel model = integrated.resolve(chosen.model());
             Path server = integrated.server().orElseThrow(() -> new JTestsException(
-                    "llama.cpp, which runs the integrated model, is not there any more: import a model pack again."));
+                    "llama.cpp, which runs the integrated model, is not there any more: import it again (File ▸ Import a model…)."));
             return models.integrated(server, model);
         }
         return models.of(chosen);

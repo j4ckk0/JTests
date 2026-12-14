@@ -107,7 +107,9 @@ holds their licence texts in `licences/`, `jre/legal/` and `node/LICENSE`.
   a Playwright Test project names Playwright Test (`@playwright/test`, Apache License 2.0) and the types of
   Node.js (`@types/node`, MIT). Maven, Gradle or npm downloads them; the project's README lists them.
 - **No model is published with JTests**: neither llama.cpp nor Qwen3-1.7B, nor the model packs that carried them.
-  Ollama runs the same model ([language models](doc/MODELS.md)).
+  Ollama runs the same model; or you download llama.cpp's release archive and the model from their authors, and
+  import them ([language models](doc/MODELS.md)). For that archive, `jtests.jar` carries the licence texts it lacks:
+  llama.cpp's, cpp-httplib's and nlohmann/json's (MIT), BoringSSL's (Apache License 2.0), written beside the server.
 
 This is not legal advice: for a commercial distribution, have a lawyer read the terms. Playwright, Claude, Google
 Chrome, Microsoft Edge, Ollama, Qwen, Node.js, npm, TypeScript, IntelliJ IDEA, Eclipse, Maven, Gradle and the other product names here

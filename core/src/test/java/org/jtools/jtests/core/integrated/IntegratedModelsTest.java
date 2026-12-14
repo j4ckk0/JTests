@@ -93,7 +93,7 @@ class IntegratedModelsTest {
         assertTrue(models.server().isEmpty());
         assertFalse(models.runnable());
         JTestsException none = assertThrows(JTestsException.class, () -> models.resolve(""));
-        assertTrue(none.getMessage().contains("import a model pack first"), none.getMessage());
+        assertTrue(none.getMessage().contains("import llama.cpp, then a GGUF model"), none.getMessage());
     }
 
     @Test

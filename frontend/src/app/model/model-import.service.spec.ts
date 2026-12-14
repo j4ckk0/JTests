@@ -7,7 +7,7 @@ import { MODEL } from '../testing';
 import { ModelImportService, shownSize } from './model-import.service';
 
 const IDLE: ModelImportState = { status: 'idle', file: '', kind: '', step: '', done: 0, total: 0, message: '', model: '' };
-const LIST: IntegratedModels = { folder: '/home/me/.jtests/llm', server: false, llamaCpp: '', runnable: false, chosen: '', models: [], importing: IDLE };
+const LIST: IntegratedModels = { folder: '/home/me/.jtests/llm', server: false, llamaCpp: '', llamaCppArchive: 'llama-b10896-bin-ubuntu-x64.tar.gz', llamaCppPage: 'https://github.com/ggml-org/llama.cpp/releases/tag/b10896', runnable: false, chosen: '', models: [], importing: IDLE };
 
 describe('ModelImportService', () => {
   beforeEach(() => {

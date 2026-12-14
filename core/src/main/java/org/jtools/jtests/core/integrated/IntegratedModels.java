@@ -39,9 +39,9 @@ import org.jtools.jtests.core.workbench.RunnableParts.Platform;
 /**
  * The integrated models: the language models this JTests runs itself, with llama.cpp's server, nothing leaving the
  * computer. They are found in two places. JTests' data folder, {@code llm/} beside the workspace
- * ({@code ~/.jtests/llm}), is where the user imports them ({@link ModelImport}): a model pack unpacks there its
- * llama.cpp and its model, with their licences; a GGUF file of the user's own goes into its {@code models/}, and runs
- * on the llama.cpp a pack brought. The folder {@code llm/} beside the jar (or the one {@value #FOLDER_PROPERTY} names)
+ * ({@code ~/.jtests/llm}), is where the user imports them ({@link ModelImport}): llama.cpp's release archive
+ * unpacks there its server, with its licences; a GGUF file goes into its {@code models/}, and runs on it. A model pack,
+ * which JTests 1.2 and 1.3 published, unpacks both there. The folder {@code llm/} beside the jar (or the one {@value #FOLDER_PROPERTY} names)
  * is read too: a with-model distribution's {@code model.gguf}, or a pack unpacked there by hand.
  *
  * <pre>
@@ -110,6 +110,12 @@ public final class IntegratedModels implements AutoCloseable {
                 .filter(server -> Files.isRegularFile(server) && Files.isExecutable(server)).findFirst();
     }
 
+    /** The archive of llama.cpp's release that this platform's JTests installs: {@code llama-b10896-bin-ubuntu-x64.tar.gz}; empty on another. */
+    public String llamaCppArchive() { return LlamaCppRelease.forThisPlatform().map(LlamaCppRelease::archive).orElse(""); }
+
+    /** The page of that release, where its archive is downloaded; empty on a platform JTests has no llama.cpp for. */
+    public String llamaCppPage() { return LlamaCppRelease.forThisPlatform().map(LlamaCppRelease::page).orElse(""); }
+
     /** The pack whose llama.cpp is in the data folder, as its manifest says; none before a pack is imported. */
     public Optional<ModelPack> installedPack() {
         Path manifest = folder.resolve(ModelPack.MANIFEST);
@@ -149,7 +155,10 @@ public final class IntegratedModels implements AutoCloseable {
     /** The model of that name; for an empty name, the first one — a with-model distribution's, when it carries one. */
     public IntegratedModel resolve(String name) {
         List<IntegratedModel> all = models();
-        if (all.isEmpty()) throw new JTestsException("There is no integrated model: import a model pack first (File ▸ Import a model…).");
+        if (all.isEmpty()) {
+            throw new JTestsException("There is no integrated model: import " + (server().isEmpty() ? "llama.cpp, then a GGUF model" : "a GGUF model")
+                    + " (File ▸ Import a model…).");
+        }
         if (name == null || name.isEmpty()) return all.getFirst();
         return all.stream().filter(model -> model.name().equals(name)).findFirst().orElseThrow(() -> new JTestsException(
                 "The integrated model " + name + " is not there any more: choose another in Language model."));

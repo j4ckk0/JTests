@@ -148,7 +148,7 @@ New* nor *Delete*: a run starts from *Run*, and *Stop* ends one under way.
 | **Suites** | The suites; *+ New suite* (a name, which the server checks as it is typed — a Java class —, a title, tests picked and ordered). The suite chosen beside the list: *Run*, *Export…* (its tests with it), *Delete*; its title and tests, *Save*; its JUnit class. |
 | **Runs** | The runs, newest first, each with its result. The run chosen beside the list, live: each step's result as it ends, a failure's message, trace and screenshot, the output, the bug report (Markdown); *Stop* while under way. |
 | **Sites** | The sites, the one in use marked; *+ New site*. The site chosen beside the list: *Use this site*, *Open the site*, *Delete*; its name and address; its login for the session (give, change or forget it); its map — analyse it, and *See it*: the pages and your notes for the model. |
-| **Language model** | An integrated model — *Import a model…* (a model pack built from JTests' repository, or a GGUF file of your own to run with it, by its path on this computer), then *Use it* or *Delete* —; Ollama (its address and a model); a server (its address, model and key); or Claude (`claude-opus-5-5`, your API key). |
+| **Language model** | An integrated model — *Import a model…* (llama.cpp's release archive, then a GGUF model, each downloaded from its authors, by its path on this computer), then *Use it* or *Delete* —; Ollama (its address and a model); a server (its address, model and key); or Claude (`claude-opus-5-5`, your API key). |
 
 ![A run beside the list of runs: each step's result; for a step that failed, why, and the page when it failed](images/run.png)
 
@@ -159,7 +159,7 @@ models to download…*.
 
 | Model | What it needs | Where what it reads goes |
 |---|---|---|
-| **An integrated one** (a model pack, imported) | the pack, or a GGUF model and a pack's llama.cpp | stays on your computer |
+| **An integrated one** (imported) | llama.cpp's release archive and a GGUF model, downloaded ([MODELS.md](MODELS.md)) | stays on your computer |
 | **Ollama** | Ollama running, and a model pulled (`ollama pull qwen3:1.7b`); on a computer without a graphics card, qwen3:1.7b answers within JTests' 3-minute limit, qwen3:4b may not | your computer |
 | **An OpenAI-compatible server** (vLLM, llama.cpp, LM Studio…) | its address, a model, a key if it asks one | that server: your network, or the internet if its address is there |
 | **Claude** | an API key (typed, or `ANTHROPIC_API_KEY`) | Anthropic |
@@ -167,11 +167,15 @@ models to download…*.
 **Importing a model**: *File ▸ Import a model…* (or *Import a model…* in *Language model*) takes a file of this computer by its path, typed or found
 with *Browse…* — JTests reads it from the disk, never through the page:
 
-- a **model pack** (`.tar.gz` on Linux, `.zip` on Windows): checked before anything is kept — made for this platform,
-  each file against the SHA-256 its manifest gives —, then unpacked into `~/.jtests/llm/` with its licences;
-- a **GGUF model** (`.gguf`) of your own, Qwen3-4B for instance: checked to be one, copied into
-  `~/.jtests/llm/models/`, and run on the llama.cpp a pack brought — import a pack first. Use only a model whose
-  licence allows your use: JTests does not check it.
+- **llama.cpp's release archive**, first and once — build b10896, `llama-b10896-bin-ubuntu-x64.tar.gz` on Linux,
+  `llama-b10896-bin-win-cpu-x64.zip` on Windows, from https://github.com/ggml-org/llama.cpp/releases/tag/b10896:
+  checked whole against the SHA-256 its release publishes, then its server and the libraries it loads unpacked into
+  `~/.jtests/llm/`, with the licences JTests carries for them;
+- a **GGUF model** (`.gguf`), Qwen3-1.7B (`Qwen3-1.7B-Q8_0.gguf`, https://huggingface.co/Qwen/Qwen3-1.7B-GGUF) or
+  another: checked to be one, copied into `~/.jtests/llm/models/`, and run on that llama.cpp. Use only a model whose
+  licence allows your use: JTests does not check it;
+- a **model pack**, which JTests 1.2 and 1.3 built: checked before anything is kept — made for this platform, each
+  file against the SHA-256 its manifest gives —, then unpacked into `~/.jtests/llm/` with its licences.
 
 The import shows how far it is, and *Cancel* stops it, nothing kept. The models imported are listed under *The
 integrated model*, to *Use it* or *Delete*. [MODELS.md](MODELS.md) says more.

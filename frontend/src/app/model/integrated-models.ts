@@ -18,8 +18,8 @@ import { ModelImportService, shownSize } from './model-import.service';
     <section class="panel stack" aria-label="The integrated model">
       <h2>The integrated model</h2>
       <p class="muted">
-        A GGUF model JTests runs on this computer with llama.cpp: nothing leaves it. A model pack brings both, with their
-        licences (Help ▸ Language models to download…).
+        A GGUF model JTests runs on this computer with llama.cpp: nothing leaves it. Import llama.cpp's release archive
+        once, then the model (Help ▸ Language models to download…).
         @if (models.list(); as list) {
           @if (list.server) {
             llama.cpp {{ list.llamaCpp || 'of this JTests' }} is there.
@@ -56,7 +56,7 @@ import { ModelImportService, shownSize } from './model-import.service';
             </tbody>
           </table>
         } @else {
-          <p class="muted">None yet: import a model pack, downloaded from JTests' releases page.</p>
+          <p class="muted">None yet: import llama.cpp, then a GGUF model (File ▸ Import a model…).</p>
         }
         @if (models.importing()) {
           <p class="busy" role="status">

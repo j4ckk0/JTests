@@ -43,25 +43,22 @@ API key of your Anthropic account, created at https://console.anthropic.com/sett
 What JTests reads of the site — the pages' structure, the elements a step can act on, the site's map and your notes,
 your requests — goes to Anthropic; the site's login never does.
 
-## The integrated model: llama.cpp and a GGUF model, for a pack built from this repository
+## The integrated model: llama.cpp and a GGUF model, from their authors
 
 JTests can run a model itself, on the processor, with llama.cpp: nothing leaves the computer. A model JTests runs this
-way is a single GGUF file. JTests' archives carry none: a **model pack** brings llama.cpp and Qwen3-1.7B, imported in
-JTests.
+way is a single GGUF file. JTests' archives carry neither: you download both from their authors, and import them.
 
-### The model packs
+1. **llama.cpp**, once: from its release b10896's page, https://github.com/ggml-org/llama.cpp/releases/tag/b10896,
+   download the archive for your system — `llama-b10896-bin-ubuntu-x64.tar.gz` on Linux x64,
+   `llama-b10896-bin-win-cpu-x64.zip` on Windows x64. Leave it as it is: JTests unpacks it.
+2. **A model**: from https://huggingface.co/Qwen/Qwen3-1.7B-GGUF (*Files and versions*), download
+   `Qwen3-1.7B-Q8_0.gguf`, 1.83 GB — or another GGUF model of the table below.
+3. In JTests, *File ▸ Import a model…*: the llama.cpp archive, then the model. Then *Language model*: *Use it*.
 
-JTests **publishes no model packs**, nor archives with a model: llama.cpp's server carries a web page of its own,
-built from JavaScript libraries (svelte, mermaid, KaTeX, DOMPurify, highlight.js, pdf.js and others), and its CPU
-libraries carry Mozilla's llamafile code, whose notices a pack would have to carry. Ollama runs the same model
-(below). A pack built from this repository (doc/BUILDING.md) is imported as below.
-
-On Linux, llama.cpp's server also needs these libraries of the system: OpenSSL 3 (`libssl.so.3`, `libcrypto.so.3`)
-and libgomp (`libgomp.so.1`). When one is missing, JTests says which as the model starts.
-
-A pack is a folder, `llm/`. Its manifest, `jtests-model-pack.json`, says what it is, the platform it is for, the model
-and llama.cpp's build, and every file's SHA-256. [COMPONENTS.md](COMPONENTS.md) says what each part is for, and under
-which licence.
+JTests takes llama.cpp's build b10896 only, the one it is tried with: it checks the archive is that release's, by the
+SHA-256 the release publishes, and says which to download when it is another. On Linux, llama.cpp's server also needs
+these libraries of the system: OpenSSL 3 (`libssl.so.3`, `libcrypto.so.3`) and libgomp (`libgomp.so.1`). When one is
+missing, JTests says which as the model starts.
 
 ### Importing a model
 
@@ -69,28 +66,36 @@ In JTests, *File ▸ Import a model…* (or *Import a model…* in *Language mod
 of this computer and the files JTests can import, from your *Downloads* folder on. Then *Import*. JTests reads the file
 where it is: a model weighs gigabytes, and never goes through the page.
 
-- **A model pack** is checked before anything of it is kept: made for this computer's platform, every file its manifest
-  names there with its SHA-256, and no other. Then it is unpacked into JTests' data folder, `~/.jtests/llm/` (beside
-  the workspace: with `--workspace DIR`, `llm/` beside `DIR`), with its licences: llama.cpp's server and libraries
-  there, the model in `models/` with its licence beside it (`Qwen3-1.7B-Q8_0-LICENSE`). The llama.cpp of a pack
-  imported later replaces the first one's; the models stay.
-- **A GGUF model of your own** (`.gguf`: see the table below) is checked to be one — its file begins with `GGUF` — and
-  copied into `~/.jtests/llm/models/`. It runs on the llama.cpp a pack brought: import a pack first. **Use only a model
-  whose licence allows your use: JTests does not check it.**
+- **llama.cpp's release archive** is checked whole against its release's SHA-256 before anything of it is kept. Then
+  of its sixty files, its server and the libraries it loads are unpacked into JTests' data folder, `~/.jtests/llm/`
+  (beside the workspace: with `--workspace DIR`, `llm/` beside `DIR`), with llama.cpp's licence and those of what its
+  server compiles in, which JTests carries — the archives hold few of them. Imported again, or another build later,
+  it replaces the first; the models stay.
+- **A GGUF model** (`.gguf`: see the table below) is checked to be one — its file begins with `GGUF` — and copied into
+  `~/.jtests/llm/models/`. It runs on llama.cpp: import it first. **Use only a model whose licence allows your use:
+  JTests does not check it.**
+- **A model pack** (`.tar.gz`, `.zip`), which JTests 1.2 and 1.3 built — llama.cpp and Qwen3-1.7B, with their licences
+  and a manifest, `jtests-model-pack.json`, of every file's SHA-256 —, is still imported: checked to be made for this
+  platform, every file its manifest names there with its sum and no other, then unpacked the same way. JTests
+  **publishes no model packs**: llama.cpp's server carries a web page of its own, built from JavaScript libraries
+  (svelte, mermaid, KaTeX, DOMPurify, highlight.js, pdf.js and others), and its CPU libraries carry Mozilla's
+  llamafile code, whose notices a pack would have to carry. Downloaded from llama.cpp's own release, they come as its
+  authors publish them.
 
-The import shows how far it is — copying 2 GB takes a while —, and *Cancel* stops it: nothing of it is kept. A pack or
-a file JTests refuses says why. The models imported are listed under *The integrated model*: *Use it* chooses one,
+The import shows how far it is — copying 2 GB takes a while —, and *Cancel* stops it: nothing of it is kept. A file
+JTests refuses says why. The models imported are listed under *The integrated model*: *Use it* chooses one,
 *Delete* deletes it with its licence. A model in `llm/` beside JTests' jar — a 1.2.0 with-model distribution's `llm/`
-copied there, or a pack unpacked there by hand — is listed too, and cannot be removed.
+copied there, or a pack unpacked there by hand — is listed too, and cannot be removed. [COMPONENTS.md](COMPONENTS.md)
+says what each file of llama.cpp is for, and under which licence.
 
 ### GGUF models
 
 | What | File | Size | Licence | Where |
 |---|---|---|---|---|
-| Qwen3-1.7B (what a model pack carries) | `Qwen3-1.7B-Q8_0.gguf` | 1.83 GB | Apache 2.0 | https://huggingface.co/Qwen/Qwen3-1.7B-GGUF |
+| Qwen3-1.7B (the one JTests is tried with) | `Qwen3-1.7B-Q8_0.gguf` | 1.83 GB | Apache 2.0 | https://huggingface.co/Qwen/Qwen3-1.7B-GGUF |
 | Qwen3-4B | `Q4_K_M` to `Q8_0` | 2.5 to 4.28 GB | Apache 2.0 | https://huggingface.co/Qwen/Qwen3-4B-GGUF |
 | Qwen3-8B | `Q4_K_M` to `Q8_0` | 5.03 to 8.71 GB | Apache 2.0 | https://huggingface.co/Qwen/Qwen3-8B-GGUF |
-| llama.cpp, which runs them (the packs carry its build b10896) | `llama-b10896-bin-…` for your system | | MIT | https://github.com/ggml-org/llama.cpp/releases |
+| llama.cpp, which runs them: its build b10896 | `llama-b10896-bin-ubuntu-x64.tar.gz`, `llama-b10896-bin-win-cpu-x64.zip` | 16, 18 MB | MIT | https://github.com/ggml-org/llama.cpp/releases/tag/b10896 |
 
 Of a GGUF model, `Q4_K_M` is the smallest and fastest file, `Q8_0` the most faithful to the original. Use only a model
 whose licence allows your use: Apache 2.0 allows commercial use, with its notice kept. A larger model needs as much

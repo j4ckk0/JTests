@@ -8,7 +8,7 @@ import { MODEL } from '../testing';
 import { ModelImportDialog } from './model-import-dialog';
 
 const IDLE: ModelImportState = { status: 'idle', file: '', kind: '', step: '', done: 0, total: 0, message: '', model: '' };
-const EMPTY: IntegratedModels = { folder: '/home/me/.jtests/llm', server: false, llamaCpp: '', runnable: false, chosen: '', models: [], importing: IDLE };
+const EMPTY: IntegratedModels = { folder: '/home/me/.jtests/llm', server: false, llamaCpp: '', llamaCppArchive: 'llama-b10896-bin-ubuntu-x64.tar.gz', llamaCppPage: 'https://github.com/ggml-org/llama.cpp/releases/tag/b10896', runnable: false, chosen: '', models: [], importing: IDLE };
 
 describe('ModelImportDialog', () => {
   beforeEach(() =>
@@ -36,9 +36,12 @@ describe('ModelImportDialog', () => {
   it('imports a file chosen in the folders the server lists, and follows the import, which Cancel stops', async () => {
     const { fixture, http, page, button } = await opened({
       folder: '/home/me/Downloads', parent: '/home/me', roots: ['/'], folders: [{ name: 'models', path: '/home/me/Downloads/models' }],
-      files: [{ name: 'jtests-1.2.1-model-qwen3-1.7b-linux.tar.gz', path: '/home/me/Downloads/jtests-1.2.1-model-qwen3-1.7b-linux.tar.gz', size: 1_800_000_000, kind: 'pack' }],
+      files: [{ name: 'jtests-1.2.1-model-qwen3-1.7b-linux.tar.gz', path: '/home/me/Downloads/jtests-1.2.1-model-qwen3-1.7b-linux.tar.gz', size: 1_800_000_000, kind: 'pack' },
+        { name: 'llama-b10896-bin-ubuntu-x64.tar.gz', path: '/home/me/Downloads/llama-b10896-bin-ubuntu-x64.tar.gz', size: 16_800_000, kind: 'llama_cpp' }],
     });
     expect(page.textContent).toContain('use only one whose licence allows your use');
+    expect(page.textContent).toContain('llama.cpp first, once: llama-b10896-bin-ubuntu-x64.tar.gz');
+    expect(page.textContent).toContain('llama.cpp, 17 MB');
     button('models/')?.click();
     expect(http.expectOne((request) => request.url === 'api/model/integrated/files').request.params.get('folder')).toBe('/home/me/Downloads/models');
 
@@ -64,7 +67,7 @@ describe('ModelImportDialog', () => {
 
   it('types a path and says why an import is refused', async () => {
     const { fixture, http, page, button } = await opened({ folder: '/home/me', parent: '/home', roots: ['/'], folders: [], files: [] });
-    expect(page.textContent).toContain('No model pack nor GGUF model in this folder.');
+    expect(page.textContent).toContain('Nothing JTests imports in this folder');
     const input = page.querySelector('input[name="model-file"]') as HTMLInputElement;
     input.value = '/home/me/Mine.gguf';
     input.dispatchEvent(new Event('input'));
@@ -72,8 +75,8 @@ describe('ModelImportDialog', () => {
     button('Import')?.click();
     http
       .expectOne('api/model/integrated/import')
-      .flush({ error: 'A GGUF model runs on llama.cpp, which a model pack brings: import a model pack first, then this model.' }, { status: 409, statusText: 'Conflict' });
+      .flush({ error: 'A GGUF model runs on llama.cpp: import llama-b10896-bin-ubuntu-x64.tar.gz first, then this model.' }, { status: 409, statusText: 'Conflict' });
     fixture.detectChanges();
-    expect(page.textContent).toContain('import a model pack first');
+    expect(page.textContent).toContain('import llama-b10896-bin-ubuntu-x64.tar.gz first');
   });
 });

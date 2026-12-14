@@ -100,7 +100,8 @@ public final class JTestsApi {
     }
 
     /**
-     * The integrated models: where they are imported, llama.cpp's build there, each model — {@code carried} by a
+     * The integrated models: where they are imported, llama.cpp's build there and the archive of the one to import —
+     * its name and its release's page —, each model — {@code carried} by a
      * with-model distribution, else imported; its {@code licence}'s path, empty for a file of the user's own —, the one
      * chosen, and the import under way or the last one.
      */
@@ -110,6 +111,8 @@ public final class JTestsApi {
         out.put("folder", integrated.folder().toString());
         out.put("server", integrated.server().isPresent());
         out.put("llamaCpp", integrated.installedPack().map(pack -> pack.llamaCpp().build()).orElse(""));
+        out.put("llamaCppArchive", integrated.llamaCppArchive());
+        out.put("llamaCppPage", integrated.llamaCppPage());
         out.put("runnable", integrated.runnable());
         out.put("chosen", modelChoice.chosenIntegrated());
         out.put("models", integrated.models().stream().map(model -> {

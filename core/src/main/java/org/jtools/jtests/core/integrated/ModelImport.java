@@ -32,6 +32,7 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -42,8 +43,10 @@ import org.jtools.jtests.core.JTestsException;
 /**
  * The import of a model into JTests' data folder, from a file of this computer named by its path: JTests runs here,
  * and a model weighs gigabytes, so the page never sends it — the program reads it from the disk. A model pack
- * ({@code .tar.gz}, {@code .zip}) is unpacked and checked against its manifest ({@link PackImport}); a GGUF model
- * ({@code .gguf}) is checked to be one and copied into {@code models/}, to run on the llama.cpp a pack brought. One
+ * ({@code .tar.gz}, {@code .zip}) is unpacked and checked against its manifest ({@link PackImport}); llama.cpp's own
+ * release archive, as GitHub serves it, is checked against its release's sum and its server unpacked
+ * ({@link LlamaCppRelease}); a GGUF model ({@code .gguf}) is checked to be one and copied into {@code models/}, to run
+ * on the llama.cpp a pack or a release archive brought. One
  * import at a time, on a thread of its own: the page polls its {@link State}, and may cancel it. Whatever ends it —
  * done, refused, failed, cancelled —, nothing half written is left where the integrated model is looked for: a pack is
  * unpacked into a folder of its own and moved into place once checked whole, what it replaces put back if that fails;
@@ -60,14 +63,15 @@ public final class ModelImport {
         public String jsonName() { return name().toLowerCase(Locale.ROOT); }
     }
 
-    /** What is imported: a model pack, or a GGUF model. */
+    /** What is imported: a model pack, llama.cpp's release archive, or a GGUF model. */
     public enum Kind {
-        PACK, GGUF;
+        PACK, LLAMA_CPP, GGUF;
 
         public String jsonName() { return name().toLowerCase(Locale.ROOT); }
 
-        /** The kind of a file, by its name's end: a pack's archive, or a GGUF model; none for any other. */
+        /** The kind of a file, by its name: llama.cpp's release archive, a pack's archive, or a GGUF model; none for any other. */
         static Kind of(String fileName) {
+            if (LlamaCppRelease.isArchiveName(fileName)) return LLAMA_CPP;
             String name = fileName.toLowerCase(Locale.ROOT);
             if (name.endsWith(".tar.gz") || name.endsWith(".tgz") || name.endsWith(".zip")) return PACK;
             if (name.endsWith(IntegratedModels.GGUF)) return GGUF;
@@ -106,6 +110,8 @@ public final class ModelImport {
     private volatile boolean cancelAsked;
     /** Run after each chunk copied: a test holds the copy there, to cancel it half way. */
     volatile Runnable afterChunk = () -> {};
+    /** The llama.cpp releases whose archives are taken: the pinned ones, or a test's, of an archive it made. */
+    volatile List<LlamaCppRelease> releases = LlamaCppRelease.PINNED;
 
     ModelImport(IntegratedModels models) {
         this.models = models;
@@ -122,15 +128,22 @@ public final class ModelImport {
         Path file = existingFile(path);
         Kind kind = Kind.of(file.getFileName().toString());
         if (kind == null) {
-            throw new JTestsException(file.getFileName() + " is neither a model pack (.tar.gz, .zip) nor a GGUF model (.gguf): JTests imports those.");
+            throw new JTestsException(file.getFileName() + " is neither a model pack (.tar.gz, .zip), llama.cpp's release archive, nor a GGUF "
+                    + "model (.gguf): JTests imports those.");
         }
         long size = sizeOf(file);
+        LlamaCppRelease release = kind == Kind.LLAMA_CPP ? LlamaCppRelease.of(file.getFileName().toString(), releases) : null;
         if (kind == Kind.GGUF) checkGguf(file);
-        // a pack unpacks to a little more than its archive: its model barely compresses, its libraries do
-        checkRoom(kind == Kind.PACK ? size + size / 10 : size);
+        // a pack unpacks to a little more than its archive: its model barely compresses, its libraries do; of
+        // llama.cpp's archive, its server's files unpack to about twice it
+        checkRoom(switch (kind) {
+            case PACK -> size + size / 10;
+            case LLAMA_CPP -> 2 * size;
+            case GGUF -> size;
+        });
         cancelAsked = false;
         state = new State(Status.RUNNING, file.toString(), kind, "Starting", 0, size, "", "");
-        Thread.ofPlatform().name("model import").daemon(true).start(() -> run(file, kind));
+        Thread.ofPlatform().name("model import").daemon(true).start(() -> run(file, kind, release));
         return state;
     }
 
@@ -140,12 +153,16 @@ public final class ModelImport {
         return state;
     }
 
-    private void run(Path file, Kind kind) {
+    private void run(Path file, Kind kind, LlamaCppRelease release) {
         try {
             if (kind == Kind.PACK) {
                 ModelPack pack = new PackImport(this, models, file).run();
                 state = state.ended(Status.DONE, "Imported " + pack.model().name() + " (" + pack.modelName() + ") and llama.cpp "
                         + pack.llamaCpp().build() + ", with their licences.", pack.modelName());
+            } else if (kind == Kind.LLAMA_CPP) {
+                ModelPack installed = new PackImport(this, models, file, release).run();
+                state = state.ended(Status.DONE, "Installed llama.cpp " + installed.llamaCpp().build() + ", with its licences. Now import a "
+                        + "GGUF model to run on it.", "");
             } else {
                 String name = copyGguf(file);
                 state = state.ended(Status.DONE, "Imported " + name + ". Use only a model whose licence allows your use: JTests does not check it.", name);
@@ -250,7 +267,8 @@ public final class ModelImport {
     /** A GGUF model of the user's: llama.cpp to run it, and the file one — "GGUF" first —, not one imported already. */
     private void checkGguf(Path file) {
         if (models.server().isEmpty()) {
-            throw new JTestsException("A GGUF model runs on llama.cpp, which a model pack brings: import a model pack first, then this model.");
+            String archive = LlamaCppRelease.forThisPlatform().map(LlamaCppRelease::archive).orElse("llama.cpp's release archive");
+            throw new JTestsException("A GGUF model runs on llama.cpp: import " + archive + " first, then this model.");
         }
         if (!isGguf(file)) throw new JTestsException(file.getFileName() + " is not a GGUF model: its file does not begin with \"GGUF\".");
         try {
