@@ -106,8 +106,8 @@ mvn -o -pl runner -am test -Dtest=BuildTrialTest -Dsurefire.failIfNoSpecifiedTes
                                                     # only (a word of their names, or tuning, held_out, new)
 ```
 
-Its cases come in pairs, the same sentence in English and in French: 10 to tune on, 14 held out, measured only, and
-14 new ones (below).
+Its cases come in pairs, the same sentence in English and in French: 10 to tune on, 14 held out, measured only, 14
+new ones and 16 fresh ones (below).
 The scores of 13 December 2026, two runs each, the right actions of each half; before the model was told the test's
 first page, in brackets:
 
@@ -157,6 +157,12 @@ right ones, /orders, /settings, /profile, /logout, / and #/hours. A map learned 
 links to pages it knows, so almost every page a test goes to first is one it has not seen; and /settings, /reports
 and /contact are reached by a script, which no map's links show.
 The new cases, which that run showed, are held out for it no longer.
+
+Later that day, 16 fresh cases were written — 8 pairs: the help from the orders, the reports from the home, writing
+to the shop from the orders (pages with no link to where the sentence goes), the frequently asked questions, the
+settings saved, the profile from the home, signing out from the profile, the contact form sent once filled — and
+their right actions set before the changes they measure were made. On the code of that day, two runs each: the 1.7b
+7, 7 of 16, the 7b 9, 9. Both type values no one gave: "write to the shop" fills the product with Tea.
 
 ## Project layout
 

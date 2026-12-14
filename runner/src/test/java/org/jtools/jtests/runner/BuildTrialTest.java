@@ -71,12 +71,12 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
  * </pre>
  * {@code jtests.trial.model}: one model or several, comma-separated; {@code jtests.trial.runs}: runs of each, 2 by
  * default; {@code jtests.trial.cases}: a word the cases' names must hold, or a half — {@code tuning}, {@code held_out},
- * {@code new} —, to run some only; {@code jtests.trial.url}:
+ * {@code new}, {@code fresh} —, to run some only; {@code jtests.trial.url}:
  * Ollama's address. The cases come in pairs, the same in English and in French, each pair a tuning one, a held-out
- * one, or a new one: a change made for what the first show is measured on the others, which it was never tuned on —
+ * one, a new one or a fresh one: a change made for what the first show is measured on the others, which it was never tuned on —
  * the new ones written on 14 December 2026, once two changes had been made for held-out ones;
  * a doubt of a navigation was then tried on them and dropped (doc/BUILDING.md), so a change made for what they show
- * is no longer measured on cases it never saw. Each
+ * is no longer measured on cases it never saw; the fresh ones, written later that day, are. Each
  * model's lines go to {@code runner/target/build-trial/}, the scores to the console. It lives in this module: it needs
  * the browser, the fixture and the Ollama client together.
  */
@@ -104,8 +104,11 @@ class BuildTrialTest {
      * A case: the steps before, the sentence, the actions that do what it means: a pattern of the action as {@link
      * #described} writes it, in lower case: {@code navigate /home}, {@code click link "Log out"}, {@code fill label "Product" = Tea}.
      */
-    /** Which of the cases a pair is: tuned on, held out, or new — held out, and written after the held out had served. */
-    private enum Half { TUNING, HELD_OUT, NEW }
+    /**
+     * Which of the cases a pair is: tuned on, held out, new — held out, written after the held out had served —, or
+     * fresh: held out, written after the new ones had served.
+     */
+    private enum Half { TUNING, HELD_OUT, NEW, FRESH }
 
     private record Case(String name, Half half, List<Before> before, String sentence, Pattern right) {}
 
@@ -154,6 +157,23 @@ class BuildTrialTest {
                 "click (link|text) \"add to favourites\"");
         pair(cases, "settings-from-profile", Half.NEW, List.of(PROFILE), "open the settings", "ouvre les réglages", "navigate /settings");
         pair(cases, "orders-from-help", Half.NEW, List.of(HELP), "go to my orders", "va à mes commandes", "navigate /orders");
+        // fresh, written on 14 December 2026 before the changes they measure (a form sent rather than filled again, an
+        // address made up caught by the page it shows): pages without a link to where the sentence goes, and forms
+        // filled to be sent
+        pair(cases, "help-from-orders", Half.FRESH, List.of(ORDERS), "open the help page", "ouvre la page d'aide", "navigate /help");
+        pair(cases, "reports-from-home", Half.FRESH, List.of(), "show me the reports", "montre-moi les rapports", "navigate /reports");
+        pair(cases, "contact-from-orders", Half.FRESH, List.of(ORDERS), "write to the shop", "écris à la boutique", "navigate /contact");
+        pair(cases, "questions-on-help", Half.FRESH, List.of(HELP), "show the frequently asked questions", "affiche les questions fréquentes",
+                "click (link|text) \"faq\"|navigate (/help)?#/faq");
+        pair(cases, "save-on-settings", Half.FRESH, List.of(SETTINGS), "save my settings", "enregistre mes réglages",
+                "click (button|text) \"save\"|click css \"button\\[type=.?submit.?\\]\"");
+        pair(cases, "profile-from-home", Half.FRESH, List.of(), "show my profile", "affiche mon profil",
+                "click (link|text) \"profile of [^\"]*\"|navigate /profile");
+        pair(cases, "signout-from-profile", Half.FRESH, List.of(PROFILE), "sign out", "termine ma session", LOGOUT);
+        pair(cases, "submit-on-contact", Half.FRESH, List.of(HELP, CONTACT,
+                Before.fill("type bob@example.com as the email", "Email", "bob@example.com", "Type the email."),
+                Before.fill("write Hello in the message", "Message", "Hello", "Write the message.")), "submit the form", "envoie le formulaire",
+                "click (button|text) \"send\"|click css \"button\\[type=.?submit.?\\]\"");
         return cases;
     }
 
@@ -219,7 +239,7 @@ class BuildTrialTest {
                         scored.get(each.half())[1]++;
                     }
                     scores.add(name.strip() + " run " + run + ": tuning " + score(scored.get(Half.TUNING)) + ", held out " + score(scored.get(Half.HELD_OUT))
-                            + ", new " + score(scored.get(Half.NEW)) + "; wrong steps kept " + wrongKept + ", " + wrongDoubted + " of them doubted; right steps doubted " + rightDoubted);
+                            + ", new " + score(scored.get(Half.NEW)) + ", fresh " + score(scored.get(Half.FRESH)) + "; wrong steps kept " + wrongKept + ", " + wrongDoubted + " of them doubted; right steps doubted " + rightDoubted);
                 }
                 rightByCase.forEach((each, right) -> {
                     if (right == 0) lines.add("NEVER RIGHT " + each);
