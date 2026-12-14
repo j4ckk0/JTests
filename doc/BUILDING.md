@@ -102,10 +102,12 @@ it adds scored against what a person means. Its lines go to `runner/target/build
 
 ```bash
 mvn -o -pl runner -am test -Dtest=BuildTrialTest -Dsurefire.failIfNoSpecifiedTests=false \
-    -Djtests.trial.model=qwen3:1.7b,qwen2.5:7b      # -Djtests.trial.runs=2, -Djtests.trial.cases=WORD: those cases only
+    -Djtests.trial.model=qwen3:1.7b,qwen2.5:7b      # -Djtests.trial.runs=2, -Djtests.trial.cases=WORD: those cases
+                                                    # only (a word of their names, or tuning, held_out, new)
 ```
 
-Its 24 cases come in pairs, the same sentence in English and in French: 10 to tune on, 14 held out, measured only.
+Its cases come in pairs, the same sentence in English and in French: 10 to tune on, 14 held out, measured only, and
+14 new ones (below).
 The scores of 13 December 2026, two runs each, the right actions of each half; before the model was told the test's
 first page, in brackets:
 
@@ -134,6 +136,27 @@ Reports —, two of them held-out cases, so what follows is no longer held out: 
 each, 20 of their 24 steps were right and none of them doubted; the 1.7b's click on the Menu for "ouvre les rapports",
 wrong, still was. The quotes were not met again — every selector that time had the list's own —: a unit test covers
 them.
+
+On 14 December 2026, 14 new cases were written — 7 pairs, the help page's FAQ and opening hours, the contact form's
+message and its Send, the home's *Add to favourites*, the settings from the profile, the orders from the help — and
+their right actions set before any change was measured on them. Run alone on the code of that day, two runs each:
+the 1.7b 7, 9 of 14, the 7b 10, 9. The whole trial then, two runs each:
+
+| Model | tuning | held out | new |
+|---|---|---|---|
+| qwen3:1.7b | 8, 7 of 10 | 5, 6 of 14 | 10, 10 of 14 |
+| qwen2.5:7b | 8, 8 of 10 | 13, 11 of 14 | 10, 10 of 14 |
+
+The 1.7b's wrong steps kept, 12 and 13, were doubted 8 and 10 times, the 7b's 3 and 3, 0 and 2 times; each run, one
+right step was doubted, *ajoute cette page à mes favoris* for *Add to favourites*. Neither model sends the message:
+both type one instead.
+
+A doubt of a navigation to a page the site's map has not seen — the 1.7b's /contact-us for "contact us" — was tried
+in that run, and dropped: in four runs it caught 3 wrong navigations, /contact-us once and #/faq twice, and doubted 15
+right ones, /orders, /settings, /profile, /logout, / and #/hours. A map learned from Build's steps keeps only the
+links to pages it knows, so almost every page a test goes to first is one it has not seen; and /settings, /reports
+and /contact are reached by a script, which no map's links show.
+The new cases, which that run showed, are held out for it no longer.
 
 ## Project layout
 

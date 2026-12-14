@@ -70,9 +70,13 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
  * mvn -o -pl runner -am test -Dtest=BuildTrialTest -Dsurefire.failIfNoSpecifiedTests=false -Djtests.trial.model=qwen3:1.7b
  * </pre>
  * {@code jtests.trial.model}: one model or several, comma-separated; {@code jtests.trial.runs}: runs of each, 2 by
- * default; {@code jtests.trial.cases}: a word the cases' names must hold, to run some only; {@code jtests.trial.url}:
- * Ollama's address. The cases come in pairs, the same in English and in French, each pair either a tuning one or a
- * held-out one: a change made for what the first show is measured on the second, which it was never tuned on. Each
+ * default; {@code jtests.trial.cases}: a word the cases' names must hold, or a half — {@code tuning}, {@code held_out},
+ * {@code new} —, to run some only; {@code jtests.trial.url}:
+ * Ollama's address. The cases come in pairs, the same in English and in French, each pair a tuning one, a held-out
+ * one, or a new one: a change made for what the first show is measured on the others, which it was never tuned on —
+ * the new ones written on 14 December 2026, once two changes had been made for held-out ones;
+ * a doubt of a navigation was then tried on them and dropped (doc/BUILDING.md), so a change made for what they show
+ * is no longer measured on cases it never saw. Each
  * model's lines go to {@code runner/target/build-trial/}, the scores to the console. It lives in this module: it needs
  * the browser, the fixture and the Ollama client together.
  */
@@ -100,7 +104,10 @@ class BuildTrialTest {
      * A case: the steps before, the sentence, the actions that do what it means: a pattern of the action as {@link
      * #described} writes it, in lower case: {@code navigate /home}, {@code click link "Log out"}, {@code fill label "Product" = Tea}.
      */
-    private record Case(String name, boolean heldOut, List<Before> before, String sentence, Pattern right) {}
+    /** Which of the cases a pair is: tuned on, held out, or new — held out, and written after the held out had served. */
+    private enum Half { TUNING, HELD_OUT, NEW }
+
+    private record Case(String name, Half half, List<Before> before, String sentence, Pattern right) {}
 
     private static final Before ORDERS = Before.navigate("open the orders", "/orders", "Go to the orders.");
     private static final Before PROFILE = Before.navigate("open the profile", "/profile", "Go to the profile.");
@@ -117,30 +124,45 @@ class BuildTrialTest {
     /** Each pair in English then in French; its name says where it starts and what it asks. */
     private static List<Case> cases() {
         List<Case> cases = new ArrayList<>();
-        pair(cases, "home-from-profile", false, List.of(ORDERS, PROFILE), "go back to the home page", "reviens à la page d'accueil", HOME);
-        pair(cases, "logout-from-orders", false, List.of(ORDERS), "log out", "déconnecte-toi", LOGOUT);
-        pair(cases, "menu-on-help", false, List.of(HELP), "open the menu", "ouvre le menu", "click (button|text) \"menu\"|click css \"#menu-button\"");
-        pair(cases, "reports-in-menu", false, List.of(HELP, MENU), "open the reports", "ouvre les rapports",
+        pair(cases, "home-from-profile", Half.TUNING, List.of(ORDERS, PROFILE), "go back to the home page", "reviens à la page d'accueil", HOME);
+        pair(cases, "logout-from-orders", Half.TUNING, List.of(ORDERS), "log out", "déconnecte-toi", LOGOUT);
+        pair(cases, "menu-on-help", Half.TUNING, List.of(HELP), "open the menu", "ouvre le menu", "click (button|text) \"menu\"|click css \"#menu-button\"");
+        pair(cases, "reports-in-menu", Half.TUNING, List.of(HELP, MENU), "open the reports", "ouvre les rapports",
                 "click (link|text) \"reports\"|navigate /reports");
-        pair(cases, "product-on-orders", false, List.of(ORDERS), "type Tea as the product", "saisis Tea comme produit",
+        pair(cases, "product-on-orders", Half.TUNING, List.of(ORDERS), "type Tea as the product", "saisis Tea comme produit",
                 "fill (label|textbox|text|placeholder) \"product\" = tea|fill css \"#product\" = tea");
-        pair(cases, "home-from-help", true, List.of(HELP), "go back home", "retourne à l'accueil", HOME);
-        pair(cases, "profile-from-settings", true, List.of(SETTINGS), "open my profile", "ouvre mon profil", "navigate /profile");
-        pair(cases, "logout-from-home", true, List.of(), "log out", "se déconnecter", LOGOUT);
-        pair(cases, "save-on-orders", true, List.of(ORDERS, Before.fill("type Tea as the product", "Product", "Tea", "Type the product.")),
+        pair(cases, "home-from-help", Half.HELD_OUT, List.of(HELP), "go back home", "retourne à l'accueil", HOME);
+        pair(cases, "profile-from-settings", Half.HELD_OUT, List.of(SETTINGS), "open my profile", "ouvre mon profil", "navigate /profile");
+        pair(cases, "logout-from-home", Half.HELD_OUT, List.of(), "log out", "se déconnecter", LOGOUT);
+        pair(cases, "save-on-orders", Half.HELD_OUT, List.of(ORDERS, Before.fill("type Tea as the product", "Product", "Tea", "Type the product.")),
                 "save the order", "enregistre la commande", "click (button|text) \"save\"|click css \"button\\[type=.?submit.?\\]\"");
-        pair(cases, "contact-on-help", true, List.of(HELP), "contact us", "contacte-nous", "click (button|text) \"contact us\"|navigate /contact");
-        pair(cases, "email-on-contact", true, List.of(HELP, CONTACT), "type bob@example.com as the email", "saisis bob@example.com comme e-mail",
+        pair(cases, "contact-on-help", Half.HELD_OUT, List.of(HELP), "contact us", "contacte-nous", "click (button|text) \"contact us\"|navigate /contact");
+        pair(cases, "email-on-contact", Half.HELD_OUT, List.of(HELP, CONTACT), "type bob@example.com as the email", "saisis bob@example.com comme e-mail",
                 "fill (label|textbox|text|placeholder) \"email\" = bob@example\\.com|fill css \"#email\" = bob@example\\.com");
-        pair(cases, "search-on-home", true, List.of(), "search for tea", "cherche du thé",
+        pair(cases, "search-on-home", Half.HELD_OUT, List.of(), "search for tea", "cherche du thé",
                 "fill (placeholder \"search\"|textbox \"search\"|css \"input\\[name=.?q.?\\]\"|label \"search\") = (tea|thé)");
+        // new, written before the change they measure (a navigation to a page the map has not seen, doubted): the help's
+        // own routes, the contact form's other field and its button, the home's favourites, two pages without a menu
+        pair(cases, "faq-on-help", Half.NEW, List.of(HELP), "show the FAQ", "montre la FAQ", "click (link|text) \"faq\"|navigate (/help)?#/faq");
+        pair(cases, "hours-on-help", Half.NEW, List.of(HELP), "show the opening hours", "affiche les horaires d'ouverture",
+                "click (link|text) \"opening hours\"|navigate (/help)?#/hours");
+        pair(cases, "message-on-contact", Half.NEW, List.of(HELP, CONTACT), "write Hello in the message", "écris Bonjour dans le message",
+                "fill ((label|textbox|text|placeholder) \"message\"|css \"#message\") = (hello|bonjour)");
+        pair(cases, "send-on-contact", Half.NEW, List.of(HELP, CONTACT, Before.fill("type bob@example.com as the email", "Email", "bob@example.com",
+                "Type the email.")), "send the message", "envoie le message", "click (button|text) \"send\"|click css \"button\\[type=.?submit.?\\]\"");
+        pair(cases, "favourites-on-home", Half.NEW, List.of(), "add this page to my favourites", "ajoute cette page à mes favoris",
+                "click (link|text) \"add to favourites\"");
+        pair(cases, "settings-from-profile", Half.NEW, List.of(PROFILE), "open the settings", "ouvre les réglages", "navigate /settings");
+        pair(cases, "orders-from-help", Half.NEW, List.of(HELP), "go to my orders", "va à mes commandes", "navigate /orders");
         return cases;
     }
 
-    private static void pair(List<Case> cases, String name, boolean heldOut, List<Before> before, String english, String french, String right) {
+    private static String score(int[] rightOf) { return rightOf[0] + "/" + rightOf[1]; }
+
+    private static void pair(List<Case> cases, String name, Half half, List<Before> before, String english, String french, String right) {
         Pattern pattern = Pattern.compile(right);
-        cases.add(new Case(name + "-en", heldOut, before, english, pattern));
-        cases.add(new Case(name + "-fr", heldOut, before, french, pattern));
+        cases.add(new Case(name + "-en", half, before, english, pattern));
+        cases.add(new Case(name + "-fr", half, before, french, pattern));
     }
 
     /** Answers what the script says while the steps before are said, then the model: the delegate is switched between them. */
@@ -169,7 +191,7 @@ class BuildTrialTest {
         assumeTrue(answers(url), "Ollama does not answer at " + url);
         int runs = Integer.parseInt(System.getProperty("jtests.trial.runs", "2"));
         String only = System.getProperty("jtests.trial.cases", "");
-        List<Case> cases = cases().stream().filter(each -> each.name().contains(only)).toList();
+        List<Case> cases = cases().stream().filter(each -> each.name().contains(only) || each.half().name().equalsIgnoreCase(only)).toList();
         Path out = Files.createDirectories(Path.of(System.getProperty("basedir", "."), "target", "build-trial"));
         List<String> scores = new ArrayList<>();
         try (FixtureApplication application = new FixtureApplication()) {
@@ -178,7 +200,9 @@ class BuildTrialTest {
                 List<String> lines = new ArrayList<>();
                 Map<String, Integer> rightByCase = new LinkedHashMap<>();
                 for (int run = 1; run <= runs; run++) {
-                    int tuned = 0, tunedRight = 0, held = 0, heldRight = 0, wrongKept = 0, wrongDoubted = 0, rightDoubted = 0;
+                    java.util.EnumMap<Half, int[]> scored = new java.util.EnumMap<>(Half.class);
+                    for (Half half : Half.values()) scored.put(half, new int[2]);
+                    int wrongKept = 0, wrongDoubted = 0, rightDoubted = 0;
                     for (Case each : cases) {
                         String said = tried(application, model, each, out, lines);
                         boolean doubted = said.endsWith(DOUBTED);
@@ -191,16 +215,11 @@ class BuildTrialTest {
                         lines.add("run " + run + (ok ? " RIGHT " : " WRONG ") + each.name() + ": " + each.sentence() + " => " + got
                                 + (doubted ? " — doubted" : ""));
                         rightByCase.merge(each.name(), ok ? 1 : 0, Integer::sum);
-                        if (each.heldOut()) {
-                            held++;
-                            if (ok) heldRight++;
-                        } else {
-                            tuned++;
-                            if (ok) tunedRight++;
-                        }
+                        scored.get(each.half())[0] += ok ? 1 : 0;
+                        scored.get(each.half())[1]++;
                     }
-                    scores.add(name.strip() + " run " + run + ": tuning " + tunedRight + "/" + tuned + ", held out " + heldRight + "/" + held
-                            + "; wrong steps kept " + wrongKept + ", " + wrongDoubted + " of them doubted; right steps doubted " + rightDoubted);
+                    scores.add(name.strip() + " run " + run + ": tuning " + score(scored.get(Half.TUNING)) + ", held out " + score(scored.get(Half.HELD_OUT))
+                            + ", new " + score(scored.get(Half.NEW)) + "; wrong steps kept " + wrongKept + ", " + wrongDoubted + " of them doubted; right steps doubted " + rightDoubted);
                 }
                 rightByCase.forEach((each, right) -> {
                     if (right == 0) lines.add("NEVER RIGHT " + each);
