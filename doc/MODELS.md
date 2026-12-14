@@ -46,7 +46,14 @@ your requests — goes to Anthropic; the site's login never does.
 ## The integrated model: llama.cpp and a GGUF model, from their authors
 
 JTests can run a model itself, on the processor, with llama.cpp: nothing leaves the computer. A model JTests runs this
-way is a single GGUF file. JTests' archives carry neither: you download both from their authors, and import them.
+way is a single GGUF file. JTests' archives carry neither: they come from their authors.
+
+**Online**, in JTests: *File ▸ Download a model…* (or *Download a model…* in *Language model*). It says what it will
+fetch before it does — llama.cpp b10896 for your system from its GitHub release, 17 MB, MIT; Qwen3-1.7B from Qwen's
+Hugging Face repository, 1.83 GB, Apache 2.0 —, then fetches them, checks each against the SHA-256 of the file JTests
+was tried with, and installs them with their licences. Then *Language model*: *Use it*. llama.cpp is fetched once.
+
+**Offline**, or to choose another model, download them yourself and import them:
 
 1. **llama.cpp**, once: from its release b10896's page, https://github.com/ggml-org/llama.cpp/releases/tag/b10896,
    download the archive for your system — `llama-b10896-bin-ubuntu-x64.tar.gz` on Linux x64,

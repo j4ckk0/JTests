@@ -186,6 +186,30 @@ public final class IntegratedModels implements AutoCloseable {
     /** Starts importing that file of this computer, a model pack or a GGUF model, on a thread of its own: {@link ModelImport}. */
     public ModelImport.State startImport(String path) { return importer.start(path); }
 
+    /**
+     * Starts downloading that model from its authors, by its file's name, with llama.cpp when it is not here yet, on a
+     * thread of its own: {@link ModelDownload}. It is followed and cancelled as an import is.
+     */
+    public ModelImport.State startDownload(String file) { return importer.startDownload(file); }
+
+    /**
+     * A model JTests downloads, as the page offers it: its name, file, size, licence and repository, and what its
+     * download takes of the disk — with llama.cpp's archive and its server unpacked, when it comes too.
+     */
+    public record Offered(String name, String file, long size, String licence, String source, long needs) {}
+
+    /** The models JTests downloads. */
+    public List<Offered> downloadable() {
+        long llamaCpp = llamaCppToDownload();
+        return importer.downloadable.stream().map(model -> new Offered(model.name(), model.file(), model.size(), model.licence(), model.repository(),
+                model.size() + ModelImport.UNPACKED * llamaCpp)).toList();
+    }
+
+    /** The size of llama.cpp's archive a download would fetch too; 0 when this data folder has its build already, or the platform none. */
+    public long llamaCppToDownload() {
+        return LlamaCppRelease.forThisPlatform(importer.releases).filter(importer::needsLlamaCpp).map(LlamaCppRelease::size).orElse(0L);
+    }
+
     /** The import under way, or the last one: what it does, how far it is, or how it ended. */
     public ModelImport.State importState() { return importer.state(); }
 

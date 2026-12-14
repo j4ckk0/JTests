@@ -81,7 +81,7 @@ class LlamaCppImportTest {
     /** The pinned release, but for that archive's sum: the release a test made. */
     private void takes(Path archive) throws IOException {
         models.importer().releases = List.of(new LlamaCppRelease(pinned.build(), pinned.platform(), pinned.archive(),
-                TestPacks.sha256(Files.readAllBytes(archive)), pinned.folder(), pinned.files(), pinned.licences()));
+                TestPacks.sha256(Files.readAllBytes(archive)), Files.size(archive), pinned.folder(), pinned.files(), pinned.licences()));
     }
 
     private ModelImport.State importing(Path file) throws InterruptedException {

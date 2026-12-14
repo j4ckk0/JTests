@@ -52,6 +52,7 @@ public final class JTestsApi {
     public static final String INTEGRATED_IMPORT_CANCEL = INTEGRATED + "/import/cancel";
     public static final String INTEGRATED_REMOVE = INTEGRATED + "/remove";
     public static final String INTEGRATED_FILES = INTEGRATED + "/files";
+    public static final String INTEGRATED_DOWNLOAD = INTEGRATED + "/download";
 
     private JTestsApi() {}
 
@@ -75,6 +76,7 @@ public final class JTestsApi {
                 .get(INTEGRATED, ex -> integrated(modelChoice))
                 .post(INTEGRATED_IMPORT, ex -> importState(integrated.startImport(text(ex.jsonObject(), "path"))))
                 .post(INTEGRATED_IMPORT_CANCEL, ex -> importState(integrated.cancelImport()))
+                .post(INTEGRATED_DOWNLOAD, ex -> importState(integrated.startDownload(text(ex.jsonObject(), "file"))))
                 .post(INTEGRATED_REMOVE, ex -> {
                     modelChoice.removeIntegrated(text(ex.jsonObject(), "name"));
                     return integrated(modelChoice);
@@ -101,7 +103,8 @@ public final class JTestsApi {
 
     /**
      * The integrated models: where they are imported, llama.cpp's build there and the archive of the one to import —
-     * its name and its release's page —, each model — {@code carried} by a
+     * its name and its release's page, and the size of it a download would fetch too —, the models JTests downloads,
+     * each model — {@code carried} by a
      * with-model distribution, else imported; its {@code licence}'s path, empty for a file of the user's own —, the one
      * chosen, and the import under way or the last one.
      */
@@ -113,6 +116,17 @@ public final class JTestsApi {
         out.put("llamaCpp", integrated.installedPack().map(pack -> pack.llamaCpp().build()).orElse(""));
         out.put("llamaCppArchive", integrated.llamaCppArchive());
         out.put("llamaCppPage", integrated.llamaCppPage());
+        out.put("llamaCppToDownload", integrated.llamaCppToDownload());
+        out.put("downloadable", integrated.downloadable().stream().map(model -> {
+            Map<String, Object> one = Json.obj();
+            one.put("name", model.name());
+            one.put("file", model.file());
+            one.put("size", model.size());
+            one.put("licence", model.licence());
+            one.put("source", model.source());
+            one.put("needs", model.needs());
+            return one;
+        }).toList());
         out.put("runnable", integrated.runnable());
         out.put("chosen", modelChoice.chosenIntegrated());
         out.put("models", integrated.models().stream().map(model -> {

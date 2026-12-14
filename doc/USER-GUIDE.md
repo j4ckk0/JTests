@@ -148,7 +148,7 @@ New* nor *Delete*: a run starts from *Run*, and *Stop* ends one under way.
 | **Suites** | The suites; *+ New suite* (a name, which the server checks as it is typed — a Java class —, a title, tests picked and ordered). The suite chosen beside the list: *Run*, *Export…* (its tests with it), *Delete*; its title and tests, *Save*; its JUnit class. |
 | **Runs** | The runs, newest first, each with its result. The run chosen beside the list, live: each step's result as it ends, a failure's message, trace and screenshot, the output, the bug report (Markdown); *Stop* while under way. |
 | **Sites** | The sites, the one in use marked; *+ New site*. The site chosen beside the list: *Use this site*, *Open the site*, *Delete*; its name and address; its login for the session (give, change or forget it); its map — analyse it, and *See it*: the pages and your notes for the model. |
-| **Language model** | An integrated model — *Import a model…* (llama.cpp's release archive, then a GGUF model, each downloaded from its authors, by its path on this computer), then *Use it* or *Delete* —; Ollama (its address and a model); a server (its address, model and key); or Claude (`claude-opus-5-5`, your API key). |
+| **Language model** | An integrated model — *Download a model…* (llama.cpp and Qwen3-1.7B, fetched from their authors) or *Import a model…* (llama.cpp's release archive, then a GGUF model, each downloaded by you, by its path on this computer), then *Use it* or *Delete* —; Ollama (its address and a model); a server (its address, model and key); or Claude (`claude-opus-5-5`, your API key). |
 
 ![A run beside the list of runs: each step's result; for a step that failed, why, and the page when it failed](images/run.png)
 
@@ -159,10 +159,16 @@ models to download…*.
 
 | Model | What it needs | Where what it reads goes |
 |---|---|---|
-| **An integrated one** (imported) | llama.cpp's release archive and a GGUF model, downloaded ([MODELS.md](MODELS.md)) | stays on your computer |
+| **An integrated one** (downloaded or imported) | llama.cpp and a GGUF model: *Download a model…*, or both downloaded and imported ([MODELS.md](MODELS.md)) | stays on your computer |
 | **Ollama** | Ollama running, and a model pulled (`ollama pull qwen3:1.7b`); on a computer without a graphics card, qwen3:1.7b answers within JTests' 3-minute limit, qwen3:4b may not | your computer |
 | **An OpenAI-compatible server** (vLLM, llama.cpp, LM Studio…) | its address, a model, a key if it asks one | that server: your network, or the internet if its address is there |
 | **Claude** | an API key (typed, or `ANTHROPIC_API_KEY`) | Anthropic |
+
+**Downloading a model**: *File ▸ Download a model…* (or *Download a model…* in *Language model*) says what it will
+fetch — llama.cpp b10896 from its GitHub release, when it is not there yet, and Qwen3-1.7B from Qwen's Hugging Face
+repository, with their sizes, licences and the disk they take —, then on *Download* fetches them, checks each against
+the SHA-256 of the file JTests was tried with — a file changed since is refused —, and installs them with their
+licences. It shows how far it is, and *Cancel* stops it.
 
 **Importing a model**: *File ▸ Import a model…* (or *Import a model…* in *Language model*) takes a file of this computer by its path, typed or found
 with *Browse…* — JTests reads it from the disk, never through the page:

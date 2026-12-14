@@ -4,12 +4,12 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { IntegratedModels, ModelImportState } from '../api.service';
 import { DialogsService } from '../shared/dialogs.service';
-import { MODEL } from '../testing';
+import { MODEL, QWEN } from '../testing';
 import { IntegratedModelsPanel } from './integrated-models';
 
 const IDLE: ModelImportState = { status: 'idle', file: '', kind: '', step: '', done: 0, total: 0, message: '', model: '' };
 const LIST: IntegratedModels = {
-  folder: '/home/me/.jtests/llm', server: true, llamaCpp: 'b10896', llamaCppArchive: 'llama-b10896-bin-ubuntu-x64.tar.gz', llamaCppPage: 'https://github.com/ggml-org/llama.cpp/releases/tag/b10896', runnable: true, chosen: 'Qwen3-1.7B-Q8_0.gguf',
+  folder: '/home/me/.jtests/llm', server: true, llamaCpp: 'b10896', llamaCppArchive: 'llama-b10896-bin-ubuntu-x64.tar.gz', llamaCppPage: 'https://github.com/ggml-org/llama.cpp/releases/tag/b10896', llamaCppToDownload: 16_813_547, downloadable: [QWEN], runnable: true, chosen: 'Qwen3-1.7B-Q8_0.gguf',
   models: [
     { name: 'Mine-Q4.gguf', size: 2_500_000_000, licence: '', carried: false },
     { name: 'Qwen3-1.7B-Q8_0.gguf', size: 1_834_426_016, licence: '/home/me/.jtests/llm/models/Qwen3-1.7B-Q8_0-LICENSE', carried: false },
@@ -72,7 +72,7 @@ describe('IntegratedModelsPanel', () => {
       ...LIST, models: [], chosen: '', server: false, runnable: false,
       importing: { ...IDLE, status: 'running', file: '/home/me/Downloads/pack.tar.gz', kind: 'pack', step: 'Unpacking the pack', done: 450_000_000, total: 1_800_000_000 },
     });
-    expect(page.textContent).toContain('None yet: import llama.cpp, then a GGUF model');
+    expect(page.textContent).toContain('None yet: download one, or import llama.cpp');
     expect(page.textContent).toContain('Importing /home/me/Downloads/pack.tar.gz: Unpacking the pack — 450 MB of 1.8 GB');
     expect(button(page, 'Import a model…')?.disabled).toBe(true);
     button(page, 'Show it')?.click();

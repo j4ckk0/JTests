@@ -142,7 +142,7 @@ export type ImportStatus = 'idle' | 'running' | 'done' | 'failed' | 'cancelled';
 export interface ModelImportState {
   status: ImportStatus;
   file: string;
-  kind: 'pack' | 'llama_cpp' | 'gguf' | '';
+  kind: 'pack' | 'llama_cpp' | 'gguf' | 'download' | '';
   step: string;
   done: number;
   total: number;
@@ -162,11 +162,25 @@ export interface IntegratedModels {
   llamaCppArchive: string;
   /** That release's page, where the archive is downloaded. */
   llamaCppPage: string;
+  /** The size of llama.cpp's archive a download fetches too; 0 when its build is here already. */
+  llamaCppToDownload: number;
+  /** The models JTests downloads from their authors. */
+  downloadable: DownloadableModel[];
   runnable: boolean;
   /** The integrated model chosen, when the provider is the integrated one; empty otherwise. */
   chosen: string;
   models: IntegratedModel[];
   importing: ModelImportState;
+}
+
+/** A model JTests downloads: its name, file, size, licence, its repository, and what its download takes of the disk. */
+export interface DownloadableModel {
+  name: string;
+  file: string;
+  size: number;
+  licence: string;
+  source: string;
+  needs: number;
 }
 
 /** A folder of this computer, for the import's chooser: the folders in it, and the files JTests can import. */
@@ -373,6 +387,11 @@ export class ApiService {
   /** Starts importing a model pack or a GGUF model, named by its path on this computer: the server reads it from the disk. */
   importModel(path: string): Observable<ModelImportState> {
     return this.http.post<ModelImportState>('api/model/integrated/import', { path });
+  }
+
+  /** Starts downloading that model, by its file's name, from its authors — with llama.cpp when it is not here yet. */
+  downloadModel(file: string): Observable<ModelImportState> {
+    return this.http.post<ModelImportState>('api/model/integrated/download', { file });
   }
 
   cancelModelImport(): Observable<ModelImportState> {

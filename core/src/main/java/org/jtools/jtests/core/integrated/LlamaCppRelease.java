@@ -48,11 +48,12 @@ import org.jtools.jtests.core.workbench.RunnableParts.Platform;
  * @param platform the platform its server runs on, as a distribution's name says it
  * @param archive  the archive's file name
  * @param sha256   its SHA-256, as the release publishes it
+ * @param size     its size in bytes
  * @param folder   the folder the archive holds its files in, with its slash; empty when they are at its root
  * @param files    the names of the files and links the server needs, at the archive's root or its folder's
  * @param licences the licence texts JTests carries for it, by their names
  */
-record LlamaCppRelease(String build, String platform, String archive, String sha256, String folder, Pattern files, List<String> licences) {
+record LlamaCppRelease(String build, String platform, String archive, String sha256, long size, String folder, Pattern files, List<String> licences) {
 
     /** The build JTests installs. */
     static final String BUILD = "b10896";
@@ -63,12 +64,12 @@ record LlamaCppRelease(String build, String platform, String archive, String sha
 
     static final List<LlamaCppRelease> PINNED = List.of(
             new LlamaCppRelease(BUILD, "linux", "llama-" + BUILD + "-bin-ubuntu-x64.tar.gz",
-                    "92a01f8a882de0d7f71dd8be415d2858810153d6a42a569db0e0f40a66d34a7a", "llama-" + BUILD + "/",
+                    "92a01f8a882de0d7f71dd8be415d2858810153d6a42a569db0e0f40a66d34a7a", 16_813_547L, "llama-" + BUILD + "/",
                     Pattern.compile("llama-server|libllama-server-impl\\.so|(?:libllama-common|libllama|libmtmd|libggml|libggml-base)\\.so(?:\\.\\d+)*"
                             + "|libggml-cpu-[a-z0-9]+\\.so"),
                     List.of("LICENSE", "LICENSE-cpp-httplib", "LICENSE-jsonhpp")),
             new LlamaCppRelease(BUILD, "windows", "llama-" + BUILD + "-bin-win-cpu-x64.zip",
-                    "76ea475e53aba41dd280f84f759706bf2d8822700220edc1d0c6ae145ecf0daf", "",
+                    "76ea475e53aba41dd280f84f759706bf2d8822700220edc1d0c6ae145ecf0daf", 18_423_878L, "",
                     Pattern.compile("llama-server\\.exe|(?:llama-server-impl|llama-common|llama|mtmd|ggml|ggml-base)\\.dll|ggml-cpu-[a-z0-9]+\\.dll"
                             + "|libomp\\.dll|LICENSE-LLVM-OpenMP"),
                     List.of("LICENSE", "LICENSE-cpp-httplib", "LICENSE-jsonhpp", "LICENSE-BoringSSL")));

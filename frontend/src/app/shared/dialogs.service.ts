@@ -7,12 +7,12 @@ export interface Chosen {
 }
 
 /** The dialog open over the page, and what it starts with. */
-export type OpenDialog = { kind: 'export'; chosen: Chosen } | { kind: 'import-tests' } | { kind: 'import-model' };
+export type OpenDialog = { kind: 'export'; chosen: Chosen } | { kind: 'import-tests' } | { kind: 'import-model' } | { kind: 'download-model' };
 
 const NOTHING: Chosen = { tests: [], suites: [] };
 
 /**
- * The page's dialogs — File ▸ Import tests…, Export tests…, Import a model… —, which the views open too: one dialog
+ * The page's dialogs — File ▸ Import tests…, Export tests…, Import a model…, Download a model… —, which the views open too: one dialog
  * for each, wherever it is opened from. The view shown says what it has chosen, the tests checked or the test or suite
  * shown: the export opened from the menu starts with it.
  */
@@ -43,6 +43,10 @@ export class DialogsService {
 
   importModel(): void {
     this.open.set({ kind: 'import-model' });
+  }
+
+  downloadModel(): void {
+    this.open.set({ kind: 'download-model' });
   }
 
   close(): void {

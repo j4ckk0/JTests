@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { MenuBar, ProgramAbout, ProgramApiService, apiErrorMessage } from '@jtools/web';
+import { ModelDownloadDialog } from './model/model-download-dialog';
 import { ModelImportDialog } from './model/model-import-dialog';
 import { DialogsService } from './shared/dialogs.service';
 import { WorkBar } from './shared/work-bar';
@@ -12,7 +13,7 @@ import { ImportTestsDialog } from './transfer/import-tests-dialog';
  * model), the views' links, the view, the footer, and the dialog open over them.
  */
 @Component({
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, MenuBar, WorkBar, ExportDialog, ImportTestsDialog, ModelImportDialog],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, MenuBar, WorkBar, ExportDialog, ImportTestsDialog, ModelImportDialog, ModelDownloadDialog],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',

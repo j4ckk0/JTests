@@ -46,7 +46,8 @@ import org.jtools.jtests.core.JTestsException;
  * ({@code .tar.gz}, {@code .zip}) is unpacked and checked against its manifest ({@link PackImport}); llama.cpp's own
  * release archive, as GitHub serves it, is checked against its release's sum and its server unpacked
  * ({@link LlamaCppRelease}); a GGUF model ({@code .gguf}) is checked to be one and copied into {@code models/}, to run
- * on the llama.cpp a pack or a release archive brought. One
+ * on the llama.cpp a pack or a release archive brought. A download from the models' authors ({@link ModelDownload})
+ * is the same job, its files written in a folder of their own, checked, then installed as an import would. One
  * import at a time, on a thread of its own: the page polls its {@link State}, and may cancel it. Whatever ends it —
  * done, refused, failed, cancelled —, nothing half written is left where the integrated model is looked for: a pack is
  * unpacked into a folder of its own and moved into place once checked whole, what it replaces put back if that fails;
@@ -63,9 +64,9 @@ public final class ModelImport {
         public String jsonName() { return name().toLowerCase(Locale.ROOT); }
     }
 
-    /** What is imported: a model pack, llama.cpp's release archive, or a GGUF model. */
+    /** What is imported: a model pack, llama.cpp's release archive, or a GGUF model; or a model downloaded. */
     public enum Kind {
-        PACK, LLAMA_CPP, GGUF;
+        PACK, LLAMA_CPP, GGUF, DOWNLOAD;
 
         public String jsonName() { return name().toLowerCase(Locale.ROOT); }
 
@@ -112,6 +113,14 @@ public final class ModelImport {
     volatile Runnable afterChunk = () -> {};
     /** The llama.cpp releases whose archives are taken: the pinned ones, or a test's, of an archive it made. */
     volatile List<LlamaCppRelease> releases = LlamaCppRelease.PINNED;
+    /** The models JTests downloads, and where a release's archive is downloaded from: their authors', or a test's server. */
+    volatile List<ModelDownload.Downloadable> downloadable = ModelDownload.MODELS;
+    volatile java.util.function.Function<LlamaCppRelease, String> llamaCppSource = ModelDownload.fromGitHub();
+
+    /** What llama.cpp's archive takes of the disk as it is downloaded and installed, in archives' sizes: itself, and its server's files unpacked. */
+    static final int UNPACKED = 3;
+    /** Where a download's files are written before they are checked and installed: nothing in it is looked for as a model. */
+    static final String DOWNLOADING = ".downloading";
 
     ModelImport(IntegratedModels models) {
         this.models = models;
@@ -139,12 +148,87 @@ public final class ModelImport {
         checkRoom(switch (kind) {
             case PACK -> size + size / 10;
             case LLAMA_CPP -> 2 * size;
-            case GGUF -> size;
+            case GGUF, DOWNLOAD -> size;
         });
         cancelAsked = false;
         state = new State(Status.RUNNING, file.toString(), kind, "Starting", 0, size, "", "");
         Thread.ofPlatform().name("model import").daemon(true).start(() -> run(file, kind, release));
         return state;
+    }
+
+    /**
+     * Starts downloading that model, by its file's name, with llama.cpp when the data folder has not its pinned build:
+     * refused at once when JTests does not download it, or there is not room for it.
+     */
+    synchronized State startDownload(String file) {
+        if (state.status() == Status.RUNNING) throw new JTestsException("An import is under way: wait for it to end, or cancel it.");
+        ModelDownload.Downloadable model = downloadable.stream().filter(one -> one.file().equals(file)).findFirst().orElseThrow(() -> new JTestsException(
+                "JTests downloads " + String.join(", ", downloadable.stream().map(ModelDownload.Downloadable::file).toList()) + " only."));
+        LlamaCppRelease release = LlamaCppRelease.forThisPlatform(releases).orElseThrow(() -> new JTestsException("JTests runs llama.cpp on Linux and Windows only."));
+        boolean withLlamaCpp = needsLlamaCpp(release);
+        checkRoom(model.size() + (withLlamaCpp ? UNPACKED * release.size() : 0));
+        cancelAsked = false;
+        state = new State(Status.RUNNING, model.file(), Kind.DOWNLOAD, "Starting", 0, model.size(), "", "");
+        Thread.ofPlatform().name("model download").daemon(true).start(() -> download(model, withLlamaCpp ? release : null));
+        return state;
+    }
+
+    /** Whether a download needs llama.cpp too: the data folder has none, or another build than that one. */
+    boolean needsLlamaCpp(LlamaCppRelease release) {
+        boolean thatBuild = models.installedPack().map(pack -> pack.llamaCpp().build().equals(release.build())).orElse(false);
+        return !thatBuild || !Files.isRegularFile(models.folder().resolve(release.server()));
+    }
+
+    /**
+     * The model's licence, then llama.cpp's archive — installed as an import of it is —, then the model, each checked
+     * against its SHA-256 as it comes; the model and its licence moved into {@code models/} once both are whole.
+     */
+    private void download(ModelDownload.Downloadable model, LlamaCppRelease release) {
+        Path folder = models.folder().resolve(DOWNLOADING);
+        boolean llamaCppInstalled = false;
+        try {
+            deleteTree(folder);   // what a download cut short by the program's end left
+            Files.createDirectories(folder);
+            ModelDownload fetching = new ModelDownload(this);
+            Path licence = folder.resolve("LICENSE");
+            fetching.fetch(model.licenceUrl(), licence, model.licenceSha256(), "Downloading " + model.name() + "'s licence", 0);
+            if (release != null) {
+                Path archive = folder.resolve(release.archive());
+                fetching.fetch(llamaCppSource.apply(release), archive, release.sha256(), "Downloading llama.cpp " + release.build(), release.size());
+                new PackImport(this, models, archive, release).run();
+                llamaCppInstalled = true;
+                Files.deleteIfExists(archive);
+            }
+            Path gguf = folder.resolve(model.file());
+            fetching.fetch(model.url(), gguf, model.sha256(), "Downloading " + model.file(), model.size());
+            checkCancelled();
+            if (!isGguf(gguf)) throw new JTestsException(model.file() + " is not a GGUF model: its file does not begin with \"GGUF\".");
+            progress("Installing", 0, 0);
+            Path target = models.modelsFolder().resolve(model.file());
+            models.change(() -> {
+                Files.createDirectories(target.getParent());
+                Files.move(licence, IntegratedModels.licenceOf(target), StandardCopyOption.REPLACE_EXISTING);
+                Files.move(gguf, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            });
+            state = state.ended(Status.DONE, "Downloaded " + model.name() + " (" + model.file() + ")" + (release == null ? "" : " and llama.cpp "
+                    + release.build()) + ", with their licences, from their authors. Use it: it is listed under The integrated model.", model.file());
+            LOG.info(() -> "model downloaded: " + model.file());
+        } catch (Cancelled cancelled) {
+            state = state.ended(Status.CANCELLED, llamaCppInstalled ? "Download cancelled: llama.cpp is installed, the model was not kept."
+                    : "Download cancelled: nothing of it was kept.", "");
+        } catch (JTestsException refused) {
+            state = state.ended(Status.FAILED, refused.getMessage(), "");
+        } catch (IOException | RuntimeException failed) {
+            LOG.log(Level.WARNING, "model download failed", failed);
+            String why = failed.getMessage() == null ? failed.getClass().getSimpleName() : failed.getMessage();
+            state = state.ended(Status.FAILED, "The download failed: " + why + ". Is there room enough on the disk?", "");
+        } finally {
+            try {
+                deleteTree(folder);
+            } catch (IOException stuck) {
+                LOG.log(Level.WARNING, "the folder " + folder + " could not be removed", stuck);
+            }
+        }
     }
 
     /** Asks the import under way to stop at its next chunk; what it wrote is removed. */

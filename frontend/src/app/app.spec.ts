@@ -59,6 +59,7 @@ describe('App', () => {
     for (const [entry, dialog] of [
       ['Import tests…', 'Import tests'],
       ['Export tests…', 'Export tests'],
+      ['Download a model…', 'Download a model'],
       ['Import a model…', 'Import a model'],
     ]) {
       button('File').click();

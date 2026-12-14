@@ -18,8 +18,9 @@ import { ModelImportService, shownSize } from './model-import.service';
     <section class="panel stack" aria-label="The integrated model">
       <h2>The integrated model</h2>
       <p class="muted">
-        A GGUF model JTests runs on this computer with llama.cpp: nothing leaves it. Import llama.cpp's release archive
-        once, then the model (Help ▸ Language models to download…).
+        A GGUF model JTests runs on this computer with llama.cpp: nothing leaves it. Download a model… fetches both from
+        their authors; without the internet, import llama.cpp's release archive, then the model (Help ▸ Language models
+        to download…).
         @if (models.list(); as list) {
           @if (list.server) {
             llama.cpp {{ list.llamaCpp || 'of this JTests' }} is there.
@@ -56,7 +57,7 @@ import { ModelImportService, shownSize } from './model-import.service';
             </tbody>
           </table>
         } @else {
-          <p class="muted">None yet: import llama.cpp, then a GGUF model (File ▸ Import a model…).</p>
+          <p class="muted">None yet: download one, or import llama.cpp and a GGUF model you downloaded.</p>
         }
         @if (models.importing()) {
           <p class="busy" role="status">
@@ -68,7 +69,8 @@ import { ModelImportService, shownSize } from './model-import.service';
         }
       }
       <div class="row">
-        <button type="button" (click)="dialogs.importModel()" [disabled]="models.importing()">Import a model…</button>
+        <button type="button" (click)="dialogs.downloadModel()" [disabled]="models.importing()">Download a model…</button>
+        <button type="button" class="secondary" (click)="dialogs.importModel()" [disabled]="models.importing()">Import a model…</button>
       </div>
       @if (call.error() ?? models.error(); as error) {
         <p class="error" role="alert">{{ error }}</p>

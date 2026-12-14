@@ -4,11 +4,11 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { IntegratedModels, ModelImportState } from '../api.service';
 import { DialogsService } from '../shared/dialogs.service';
-import { MODEL } from '../testing';
+import { MODEL, QWEN } from '../testing';
 import { ModelImportDialog } from './model-import-dialog';
 
 const IDLE: ModelImportState = { status: 'idle', file: '', kind: '', step: '', done: 0, total: 0, message: '', model: '' };
-const EMPTY: IntegratedModels = { folder: '/home/me/.jtests/llm', server: false, llamaCpp: '', llamaCppArchive: 'llama-b10896-bin-ubuntu-x64.tar.gz', llamaCppPage: 'https://github.com/ggml-org/llama.cpp/releases/tag/b10896', runnable: false, chosen: '', models: [], importing: IDLE };
+const EMPTY: IntegratedModels = { folder: '/home/me/.jtests/llm', server: false, llamaCpp: '', llamaCppArchive: 'llama-b10896-bin-ubuntu-x64.tar.gz', llamaCppPage: 'https://github.com/ggml-org/llama.cpp/releases/tag/b10896', llamaCppToDownload: 16_813_547, downloadable: [QWEN], runnable: false, chosen: '', models: [], importing: IDLE };
 
 describe('ModelImportDialog', () => {
   beforeEach(() =>

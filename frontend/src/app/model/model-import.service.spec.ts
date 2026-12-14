@@ -3,11 +3,11 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { IntegratedModels, ModelImportState } from '../api.service';
 import { ModelStateService } from '../model-state.service';
-import { MODEL } from '../testing';
+import { MODEL, QWEN } from '../testing';
 import { ModelImportService, shownSize } from './model-import.service';
 
 const IDLE: ModelImportState = { status: 'idle', file: '', kind: '', step: '', done: 0, total: 0, message: '', model: '' };
-const LIST: IntegratedModels = { folder: '/home/me/.jtests/llm', server: false, llamaCpp: '', llamaCppArchive: 'llama-b10896-bin-ubuntu-x64.tar.gz', llamaCppPage: 'https://github.com/ggml-org/llama.cpp/releases/tag/b10896', runnable: false, chosen: '', models: [], importing: IDLE };
+const LIST: IntegratedModels = { folder: '/home/me/.jtests/llm', server: false, llamaCpp: '', llamaCppArchive: 'llama-b10896-bin-ubuntu-x64.tar.gz', llamaCppPage: 'https://github.com/ggml-org/llama.cpp/releases/tag/b10896', llamaCppToDownload: 16_813_547, downloadable: [QWEN], runnable: false, chosen: '', models: [], importing: IDLE };
 
 describe('ModelImportService', () => {
   beforeEach(() => {
