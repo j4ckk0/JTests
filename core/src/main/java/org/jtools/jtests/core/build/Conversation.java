@@ -729,8 +729,18 @@ public final class Conversation {
      * say again once it is given.
      */
     private BuildState runBuilder(Said said, Consumer<TestBuilder> task, TestPlan before) {
-        StoppableWork now = new StoppableWork(STOPPED);
         Enqueued asked = taking != null && taking.message().equals(said) ? taking : new Enqueued(ChatCommand.read(said.english()), said, null);
+        // the builder says why it stopped, a login missing included
+        return onTheBuilderThread(said, asked, now -> task.accept(new TestBuilder(session, now, keep)),
+                () -> history.record(before, session.planNow(), said));
+    }
+
+    /**
+     * Work on the builder's thread, the conversation working until it ends: {@code asked} taken again once a missing
+     * login is given, {@code afterwards} run whatever happened, then the messages enqueued meanwhile taken.
+     */
+    private BuildState onTheBuilderThread(Said said, Enqueued asked, Consumer<StoppableWork> work, Runnable afterwards) {
+        StoppableWork now = new StoppableWork(STOPPED);
         session.handToTheBuilder(said, () -> {
             working = true;
             job = now;
@@ -738,15 +748,14 @@ public final class Conversation {
         });
         Thread.ofVirtual().name("test-builder").start(() -> {
             try {
-                task.accept(new TestBuilder(session, now, keep));
+                work.accept(now);
             } catch (LoginMissingException missing) {
-                // the builder said why in the chat already
                 waitingForLogin = asked;
             } catch (RuntimeException unexpected) {
                 LOG.log(Level.WARNING, "the builder stopped", unexpected);
                 session.addToChat(Kind.PROBLEM, Said.of("chat.wentWrong", String.valueOf(unexpected.getMessage())));
             } finally {
-                history.record(before, session.planNow(), said);
+                afterwards.run();
                 draining = true;
                 working = false;
                 try {
@@ -766,41 +775,22 @@ public final class Conversation {
      * is kept for "done", which keeps the whole showing as one order to undo.
      */
     private BuildState startShowing(Said message, TestPlan before) {
-        StoppableWork now = new StoppableWork(STOPPED);
-        session.handToTheBuilder(message, () -> {
-            working = true;
-            job = now;
-            waitingForLogin = null;
-        });
         Credentials login = siteLogin();
-        Thread.ofVirtual().name("test-builder").start(() -> {
+        return onTheBuilderThread(message, new Enqueued(new ChatCommand.ShowYou(), message, null), now -> {
+            session.addToChat(Kind.INFO, Said.of("chat.showingOpens"));
+            beforeShowing = before;
+            stepsShown.set(0);
             try {
-                session.addToChat(Kind.INFO, Said.of("chat.showingOpens"));
                 // Stop stops the site opening, the steps played; once the showing has begun, Done ends it
-                beforeShowing = before;
-                stepsShown.set(0);
                 now.waitFor(() -> session.startShowing(login, this::shown));
                 session.addToChat(Kind.INFO, Said.of("chat.showing"));
             } catch (LoginMissingException missing) {
-                waitingForLogin = new Enqueued(new ChatCommand.ShowYou(), message, null);
                 session.addToChat(Kind.PROBLEM, missing.said());
+                throw missing;
             } catch (JTestsException refused) {
                 session.addToChat(Kind.of(refused), refused.said());
-            } catch (RuntimeException unexpected) {
-                LOG.log(Level.WARNING, "showing did not start", unexpected);
-                session.addToChat(Kind.PROBLEM, Said.of("chat.wentWrong", String.valueOf(unexpected.getMessage())));
-            } finally {
-                draining = true;
-                working = false;
-                try {
-                    takeTheEnqueued();
-                } finally {
-                    draining = false;
-                    session.publishAgain();
-                }
             }
-        });
-        return session.state();
+        }, () -> {});
     }
 
     /**
