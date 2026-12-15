@@ -40,6 +40,7 @@ import org.jtools.jtests.core.StoppableWork;
 import org.jtools.jtests.core.build.BuildSession.TestToSave;
 import org.jtools.jtests.core.build.ChatEntry.Kind;
 import org.jtools.jtests.core.plan.PlanEdit;
+import org.jtools.jtests.core.plan.PlanEdits;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.step.ValueReplacement;
 
@@ -253,10 +254,7 @@ public final class Conversation {
             case ChatCommand.No no -> throw new IllegalStateException("taken above");
             case ChatCommand.LoginByHand byHand -> loginByHand(message);
             case ChatCommand.Rename rename -> {
-                int index = indexOf(state, rename.number());
-                List<PlanEdit> edits = new ArrayList<>(edits(state));
-                PlanEdit was = edits.get(index);
-                edits.set(index, new PlanEdit(was.from(), rename.caption(), was.keepExpected()));
+                List<PlanEdit> edits = PlanEdits.renamed(edits(state), indexOf(state, rename.number()), rename.caption());
                 yield editInChat(message, edits, Said.of("chat.renamed", rename.number(), rename.caption()));
             }
             case ChatCommand.Move move -> {
@@ -267,26 +265,21 @@ public final class Conversation {
                     if (moved.size() > 1) throw new JTestsException(Said.of("chat.targetMoved", move.target()));
                     yield editInChat(message, all, Said.of("chat.stays", move.target()));
                 }
-                List<PlanEdit> edits = new ArrayList<>(all);
-                edits.removeAll(moved);
-                edits.addAll(edits.indexOf(target) + (move.before() ? 0 : 1), moved);
+                List<PlanEdit> edits = PlanEdits.moved(all, moved, target, move.before());
                 yield editInChat(message, edits, Said.count(move.before() ? "chat.movedBefore" : "chat.movedAfter", move.numbers().size(),
                         ChatCommand.numbers(move.numbers()), move.target()));
             }
             case ChatCommand.MoveToEdge move -> {
                 List<PlanEdit> all = edits(state);
                 List<PlanEdit> moved = move.numbers().stream().map(number -> all.get(indexOf(state, number))).toList();
-                List<PlanEdit> edits = new ArrayList<>(all);
-                edits.removeAll(moved);
-                edits.addAll(move.start() ? 0 : edits.size(), moved);
+                List<PlanEdit> edits = PlanEdits.movedToEdge(all, moved, move.start());
                 yield editInChat(message, edits, Said.count(move.start() ? "chat.movedToStart" : "chat.movedToEnd", move.numbers().size(),
                         ChatCommand.numbers(move.numbers())));
             }
             case ChatCommand.Swap swap -> {
                 int first = indexOf(state, swap.first()), second = indexOf(state, swap.second());
                 if (first == second) throw new JTestsException(Said.of("chat.swapSelf", swap.first()));
-                List<PlanEdit> edits = new ArrayList<>(edits(state));
-                java.util.Collections.swap(edits, first, second);
+                List<PlanEdit> edits = PlanEdits.swapped(edits(state), first, second);
                 yield editInChat(message, edits, Said.of("chat.swapped", swap.first(), swap.second()));
             }
         };
