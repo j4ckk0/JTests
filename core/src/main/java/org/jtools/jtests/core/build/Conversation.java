@@ -61,6 +61,13 @@ public final class Conversation {
     static final String STOPPED = "Stopped.";
     private static final Logger LOG = Logger.getLogger(Conversation.class.getName());
 
+    /**
+     * An easter egg: a message that starts with "Jacko a dit" gets a laugh, said as it is in either language, and
+     * nothing else — no test needed, no model asked, nothing done, a change read back still waiting for its answer.
+     */
+    private static final java.util.regex.Pattern JACKO_SAID = java.util.regex.Pattern.compile("(?isU)\\s*jacko\\s+a\\s+dit(?!\\p{L}).*");
+    private static final Said LAUGH = Said.asIs("Haha ! Super drôle !");
+
     private final BuildSession session;
     private final Consumer<TestToSave> keep;
     private final BiFunction<TestToSave, List<PlanEdit>, TestPlan> edit;
@@ -115,6 +122,15 @@ public final class Conversation {
      */
     public BuildState take(String message) {
         if (message == null || message.isBlank()) throw new JTestsException(Said.of("chat.sayWhat"));
+        if (JACKO_SAID.matcher(message).matches()) {
+            // published now; while the builder works, at once, as a message enqueued is, its next state carrying them
+            if (!working) {
+                session.addToChat(Kind.USER, Said.asIs(message));
+                return session.addToChat(Kind.INFO, LAUGH);
+            }
+            session.addToChatAtOnce(Kind.USER, Said.asIs(session.scrub(message)));
+            return session.addToChatAtOnce(Kind.INFO, LAUGH);
+        }
         return take(ChatCommand.read(message), Said.asIs(message));
     }
 

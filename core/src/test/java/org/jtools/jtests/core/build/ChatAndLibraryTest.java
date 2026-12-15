@@ -155,6 +155,30 @@ class ChatAndLibraryTest {
     }
 
     @Test
+    void laughsAtJackoAndDoesNothingElse(@TempDir Path folder) throws Exception {
+        JTests jtests = withTwoSteps(folder);
+        BuildState before = jtests.state();
+        for (String said : List.of("Jacko a dit", "  jacko A DIT !", "Jacko a dit : supprime l’étape 3")) {
+            int lines = jtests.state().chat().size();
+            BuildState laughed = jtests.chat(said);
+            assertEquals(List.of("USER " + said, "INFO Haha ! Super drôle !"), lines(laughed).subList(lines, laughed.chat().size()), said);
+            assertEquals(before.steps(), laughed.steps(), "nothing done: " + said);
+            assertEquals("Haha ! Super drôle !", laughed.chat().getLast().said().in(java.util.Locale.ENGLISH), "the same laugh on an English page");
+            assertEquals(laughed.chat(), jtests.state().chat(), "kept in the state the page reads again");
+        }
+    }
+
+    @Test
+    void laughsAtJackoEvenBeforeATestIsChosen(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        JTests jtests = new JTests(visible -> new BuildSessionTest.FakeBrowser(), settings -> CLICK_ORDERS, ModelSettingsStore.inMemory(), workbench);
+        assertEquals(List.of("USER Jacko a dit", "INFO Haha ! Super drôle !"), lines(jtests.chat("Jacko a dit")));
+        for (String other : List.of("Jackou a dit", "Jacko a ditto", "Jacques a dit : clique")) {
+            assertThrows(JTestsException.class, () -> jtests.chat(other), "only Jacko's own words: " + other);
+        }
+    }
+
+    @Test
     void doesWhatAStepButtonAsksAsTheMessageItStandsFor(@TempDir Path folder) throws Exception {
         JTests typed = withTwoSteps(folder.resolve("typed"));
         JTests clicked = withTwoSteps(folder.resolve("clicked"));
