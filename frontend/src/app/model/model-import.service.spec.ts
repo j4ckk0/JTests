@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { IntegratedModels, ModelImportState } from '../api.service';
 import { ModelStateService } from '../model-state.service';
 import { MODEL, QWEN } from '../testing';
-import { ModelImportService, shownSize } from './model-import.service';
+import { ModelImportService } from './model-import.service';
 
 const IDLE: ModelImportState = { status: 'idle', file: '', kind: '', step: '', done: 0, total: 0, message: '', model: '' };
 const LIST: IntegratedModels = { folder: '/home/me/.jtests/llm', server: false, llamaCpp: '', llamaCppArchive: 'llama-b10896-bin-ubuntu-x64.tar.gz', llamaCppPage: 'https://github.com/ggml-org/llama.cpp/releases/tag/b10896', llamaCppToDownload: 16_813_547, downloadable: [QWEN], runnable: false, chosen: '', models: [], importing: IDLE };
@@ -39,6 +39,7 @@ describe('ModelImportService', () => {
   });
 
   it('says sizes as a person reads them', () => {
-    expect([shownSize(0), shownSize(12_000), shownSize(750_000_000), shownSize(1_834_426_016)]).toEqual(['0 kB', '12 kB', '750 MB', '1.8 GB']);
+    const service = TestBed.inject(ModelImportService);
+    expect([service.size(0), service.size(12_000), service.size(750_000_000), service.size(1_834_426_016)]).toEqual(['0 kB', '12 kB', '750 MB', '1.8 GB']);
   });
 });

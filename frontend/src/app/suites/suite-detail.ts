@@ -1,12 +1,14 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { TextPipe } from '@jtools/web';
 import { ApiService, TestSuite } from '../api.service';
 import { CallStatus } from '../shared/call-status';
 import { CodeView } from '../shared/code-view';
 import { DeleteButton } from '../shared/delete-button';
 import { DialogsService } from '../shared/dialogs.service';
 import { NameField } from '../shared/name-field';
+import { TextCountPipe } from '../shared/text-count';
 import { ViewCall, valueOf } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
 import { SuitesState } from './suites';
@@ -18,21 +20,21 @@ import { SuitesState } from './suites';
  */
 @Component({
   selector: 'app-suite-detail',
-  imports: [NgTemplateOutlet, RouterLink, CallStatus, CodeView, DeleteButton, NameField],
+  imports: [NgTemplateOutlet, RouterLink, CallStatus, CodeView, DeleteButton, NameField, TextPipe, TextCountPipe],
   template: `
     @if (!name()) {
-      <p class="panel muted">Choose a suite in the list, or + New suite to make one of the site's tests.</p>
+      <p class="panel muted">{{ 'suites.choose' | t }}</p>
     } @else if (creating()) {
       <form class="panel stack" (submit)="$event.preventDefault(); create()">
-        <div class="detail-head"><h2>New suite</h2></div>
+        <div class="detail-head"><h2>{{ 'suites.newTitle' | t }}</h2></div>
         <div class="grid">
-          <app-name-field label="Name (a Java class)" placeholder="SmokeTests" [(value)]="newName" [(refusal)]="refusal" [(checking)]="checking" />
-          <label class="field">Title <input [value]="title()" (input)="title.set(value($event))" placeholder="The smoke tests" /></label>
+          <app-name-field [label]="'suites.nameLabel' | t" placeholder="SmokeTests" [(value)]="newName" [(refusal)]="refusal" [(checking)]="checking" />
+          <label class="field">{{ 'suites.titleLabel' | t }} <input [value]="title()" (input)="title.set(value($event))" [placeholder]="'suites.titlePlaceholder' | t" /></label>
         </div>
         <ng-container *ngTemplateOutlet="picker" />
         <div class="detail-actions">
-          <button type="submit" [disabled]="!!call.busy() || !newName().trim() || checking() || !!refusal() || !picked().length">Create suite</button>
-          <button type="button" class="secondary" (click)="leave()">Cancel</button>
+          <button type="submit" [disabled]="!!call.busy() || !newName().trim() || checking() || !!refusal() || !picked().length">{{ 'suites.create' | t }}</button>
+          <button type="button" class="secondary" (click)="leave()">{{ 'common.cancel' | t }}</button>
         </div>
         <app-call-status [call]="call" />
       </form>
@@ -40,59 +42,59 @@ import { SuitesState } from './suites';
       <section class="panel stack">
         <div class="detail-head">
           <h2>{{ suite.name }}</h2>
-          <span class="muted">{{ suite.title }} · {{ suite.tests.length }} test{{ suite.tests.length === 1 ? '' : 's' }}</span>
+          <span class="muted">{{ suite.title }} · {{ 'suites.tests' | tn: suite.tests.length }}</span>
         </div>
         <div class="detail-actions">
-          <button type="button" (click)="startRun()" [disabled]="!!call.busy()">Run</button>
-          <label class="inline"><input type="checkbox" [checked]="watch()" (change)="watch.set($any($event.target).checked)" /> watch the browser</label>
-          <button type="button" class="secondary" (click)="dialogs.exportTests({ tests: [], suites: [suite.name] })">Export…</button>
-          <app-delete-button [what]="'the suite ' + suite.name" consequence="Its tests stay." [disabled]="!!call.busy()" (confirmed)="remove()" />
+          <button type="button" (click)="startRun()" [disabled]="!!call.busy()">{{ 'suites.run' | t }}</button>
+          <label class="inline"><input type="checkbox" [checked]="watch()" (change)="watch.set($any($event.target).checked)" /> {{ 'suites.watch' | t }}</label>
+          <button type="button" class="secondary" (click)="dialogs.exportTests({ tests: [], suites: [suite.name] })">{{ 'suites.export' | t }}</button>
+          <app-delete-button [what]="'delete.suite' | t: suite.name" [consequence]="'suites.deleteConsequence' | t" [disabled]="!!call.busy()" (confirmed)="remove()" />
         </div>
         <app-call-status [call]="call" />
-        <label class="field">Title <input [value]="title()" (input)="title.set(value($event))" placeholder="The smoke tests" /></label>
+        <label class="field">{{ 'suites.titleLabel' | t }} <input [value]="title()" (input)="title.set(value($event))" [placeholder]="'suites.titlePlaceholder' | t" /></label>
         <ng-container *ngTemplateOutlet="picker" />
         <div class="row">
-          <button type="button" (click)="save()" [disabled]="!!call.busy() || !changed() || !picked().length">Save</button>
+          <button type="button" (click)="save()" [disabled]="!!call.busy() || !changed() || !picked().length">{{ 'common.save' | t }}</button>
           @if (changed()) {
-            <span class="muted">Not saved yet.</span>
-            <button type="button" class="link" (click)="reset(suite)">Undo the changes</button>
+            <span class="muted">{{ 'suites.notSaved' | t }}</span>
+            <button type="button" class="link" (click)="reset(suite)">{{ 'suites.undo' | t }}</button>
           }
         </div>
         @if (source()) {
           <details>
-            <summary>Its Java class</summary>
+            <summary>{{ 'suites.javaClass' | t }}</summary>
             <app-code-view [source]="source()" [fileName]="suite.name + '.java'" />
           </details>
         }
       </section>
     } @else if (state.loaded()) {
-      <p class="panel">This site has no suite {{ name() }}. <a routerLink="/suites">Back to the suites</a></p>
+      <p class="panel">{{ 'suites.unknown' | t: name() }} <a routerLink="/suites">{{ 'suites.back' | t }}</a></p>
     }
 
     <ng-template #picker>
       <div class="pick">
         <div>
-          <strong>In the suite, in this order</strong>
+          <strong>{{ 'suites.inOrder' | t }}</strong>
           <ol>
             @for (test of picked(); track test; let i = $index, last = $last) {
               <li class="row">
                 <a class="grow" [routerLink]="['/tests', test]">{{ test }}</a>
-                <button type="button" class="link" (click)="move(i, -1)" [disabled]="i === 0" aria-label="Up">↑</button>
-                <button type="button" class="link" (click)="move(i, 1)" [disabled]="last" aria-label="Down">↓</button>
-                <button type="button" class="link" (click)="unpick(test)">remove</button>
+                <button type="button" class="link" (click)="move(i, -1)" [disabled]="i === 0" [attr.aria-label]="'suites.up' | t">↑</button>
+                <button type="button" class="link" (click)="move(i, 1)" [disabled]="last" [attr.aria-label]="'suites.down' | t">↓</button>
+                <button type="button" class="link" (click)="unpick(test)">{{ 'suites.remove' | t }}</button>
               </li>
             } @empty {
-              <li class="muted">Add tests from the list.</li>
+              <li class="muted">{{ 'suites.addFromList' | t }}</li>
             }
           </ol>
         </div>
         <div>
-          <strong>The site's tests</strong>
+          <strong>{{ 'suites.siteTests' | t }}</strong>
           <ul>
             @for (test of unpicked(); track test.name) {
-              <li class="row"><span class="grow">{{ test.name }}</span><button type="button" class="link" (click)="pick(test.name)">add</button></li>
+              <li class="row"><span class="grow">{{ test.name }}</span><button type="button" class="link" (click)="pick(test.name)">{{ 'suites.add' | t }}</button></li>
             } @empty {
-              <li class="muted">{{ state.tests().length ? 'All are in the suite.' : 'No test yet.' }}</li>
+              <li class="muted">{{ (state.tests().length ? 'suites.allIn' : 'suites.noTest') | t }}</li>
             }
           </ul>
         </div>
@@ -201,7 +203,7 @@ export class SuiteDetail {
   protected create(): void {
     const site = this.selection.selectedId();
     const name = this.newName().trim();
-    this.call.send('Creating…', this.api.saveSuite(site, name, this.title(), this.picked(), true), (suite) => {
+    this.call.send('suites.creating', this.api.saveSuite(site, name, this.title(), this.picked(), true), (suite) => {
       this.state.load(site);
       void this.router.navigate(['/suites', suite.name]);
     });
@@ -209,7 +211,7 @@ export class SuiteDetail {
 
   protected save(): void {
     const site = this.selection.selectedId();
-    this.call.send('Saving…', this.api.saveSuite(site, this.name()!, this.title(), this.picked()), (saved) => {
+    this.call.send('common.saving', this.api.saveSuite(site, this.name()!, this.title(), this.picked()), (saved) => {
       this.reset(saved);
       this.state.load(site);
       this.api.source(site, this.name()!).subscribe((answer) => this.source.set(answer.source));
@@ -217,14 +219,14 @@ export class SuiteDetail {
   }
 
   protected startRun(): void {
-    this.call.send('Starting the run…', this.api.startRun(this.selection.selectedId(), [], this.name()!, this.watch()), (run) =>
+    this.call.send('suites.starting', this.api.startRun(this.selection.selectedId(), [], this.name()!, this.watch()), (run) =>
       void this.router.navigate(['/runs', run.id]),
     );
   }
 
   protected remove(): void {
     const site = this.selection.selectedId();
-    this.call.send('Deleting…', this.api.deleteSuite(site, this.name()!), () => {
+    this.call.send('common.deleting', this.api.deleteSuite(site, this.name()!), () => {
       this.state.load(site);
       void this.router.navigate(['/suites']);
     });

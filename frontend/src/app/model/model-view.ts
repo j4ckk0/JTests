@@ -1,4 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
+import { TextPipe } from '@jtools/web';
 import { ApiService, ModelState, Provider } from '../api.service';
 import { ViewCall, valueOf } from '../shared/view-call';
 import { ModelStateService } from '../model-state.service';
@@ -10,31 +11,30 @@ import { IntegratedModelsPanel } from './integrated-models';
  */
 @Component({
   selector: 'app-model-view',
-  imports: [IntegratedModelsPanel],
+  imports: [IntegratedModelsPanel, TextPipe],
   template: `
-    <h1>Language model</h1>
+    <h1>{{ 'model.title' | t }}</h1>
     <section class="panel stack">
       <div class="grid">
         <label class="field">
-          Provider
+          {{ 'model.provider' | t }}
           <select [value]="provider()" (change)="pick($any(value($event)))">
-            <option value="none">None</option>
+            <option value="none">{{ 'model.none' | t }}</option>
             @if (modelState.current()?.embedded || provider() === 'embedded') {
-              <option value="embedded">The integrated model, on this computer{{ provider() === 'embedded' && model() ? ' (' + model() + ')' : '' }}</option>
+              <option value="embedded">{{ provider() === 'embedded' && model() ? ('model.integratedNamed' | t: model()) : ('model.integrated' | t) }}</option>
             }
-            <option value="ollama">Ollama, on this computer</option>
-            <option value="openai-compatible">A server (OpenAI-compatible: vLLM, llama.cpp, LM Studio…)</option>
+            <option value="ollama">{{ 'model.ollama' | t }}</option>
+            <option value="openai-compatible">{{ 'model.server' | t }}</option>
             <option value="claude">Claude (Anthropic)</option>
           </select>
         </label>
         @if (provider() === 'ollama' || provider() === 'openai-compatible') {
-          <label class="field">Address <input [value]="url()" (input)="url.set(value($event))" (change)="listModels()" placeholder="http://127.0.0.1:11434" /></label>
+          <label class="field">{{ 'model.address' | t }} <input [value]="url()" (input)="url.set(value($event))" (change)="listModels()" placeholder="http://127.0.0.1:11434" /></label>
         }
         @if (provider() !== 'none' && provider() !== 'embedded') {
-          <label class="field">Model <input name="model" autocomplete="off" data-1p-ignore data-lpignore="true" [value]="model()" (input)="model.set(value($event))" placeholder="qwen2.5:7b" /></label>
+          <label class="field">{{ 'model.model' | t }} <input name="model" autocomplete="off" data-1p-ignore data-lpignore="true" [value]="model()" (input)="model.set(value($event))" placeholder="qwen2.5:7b" /></label>
           <label class="field">
-            API key
-            {{ modelState.current()?.apiKeySet ? '(set; type another to replace it)' : provider() === 'claude' ? '(else ANTHROPIC_API_KEY)' : '(if the server asks one)' }}
+            {{ modelState.current()?.apiKeySet ? ('model.apiKeySet' | t) : provider() === 'claude' ? ('model.apiKeyClaude' | t) : ('model.apiKeyServer' | t) }}
             <!-- new-password: a browser never fills a saved password there, such as a site's login given in JTests -->
             <input type="password" name="api-key" autocomplete="new-password" data-1p-ignore data-lpignore="true" [value]="apiKey()" (input)="apiKey.set(value($event))" />
           </label>
@@ -43,10 +43,10 @@ import { IntegratedModelsPanel } from './integrated-models';
       @if (provider() !== 'none' && provider() !== 'embedded') {
         <div class="available stack">
           <div class="row">
-            <span class="muted">{{ provider() === 'claude' ? 'The models your key may use' : 'The models this server serves' }}</span>
-            <button type="button" class="link" (click)="listModels()" [disabled]="!!listing.busy()">{{ available() ? 'refresh' : 'list them' }}</button>
+            <span class="muted">{{ (provider() === 'claude' ? 'model.claudeModels' : 'model.serverModels') | t }}</span>
+            <button type="button" class="link" (click)="listModels()" [disabled]="!!listing.busy()">{{ (available() ? 'model.refresh' : 'model.listThem') | t }}</button>
             @if (listing.busy(); as doing) {
-              <span class="busy">{{ doing }}</span>
+              <span class="busy">{{ doing | t }}</span>
             }
           </div>
           @if (listing.error(); as error) {
@@ -60,35 +60,25 @@ import { IntegratedModelsPanel } from './integrated-models';
                 }
               </div>
               @if (model() && !models.includes(model())) {
-                <p class="error">“{{ model() }}” is not among them: choose one above{{ provider() === 'ollama' ? ', or get it first with ollama pull ' + model() : '' }}.</p>
+                <p class="error">{{ provider() === 'ollama' ? ('model.notAmongOllama' | t: model()) : ('model.notAmong' | t: model()) }}</p>
               }
             } @else {
-              <p class="muted">None yet{{ provider() === 'ollama' ? ': get one with ollama pull, qwen2.5:7b for instance' : '' }}.</p>
+              <p class="muted">{{ (provider() === 'ollama' ? 'model.noneYetOllama' : 'model.noneYet') | t }}</p>
             }
           }
         </div>
       }
       @if (provider() === 'embedded') {
-        <p class="muted">
-          Run on this computer by llama.cpp: nothing leaves it. Choose which below. A small model such as Qwen3-1.7B,
-          on the processor, guides simple flows, answers in seconds to a minute, and does not read screenshots.
-        </p>
+        <p class="muted">{{ 'model.integratedHint' | t }}</p>
       }
       @if (provider() === 'claude') {
-        <p class="notice">
-          With Claude, what JTests reads of the site — its pages' structure and the elements a step can act on, the
-          site's map and your notes, your requests — is sent to Anthropic. The site's login is never sent. The API key
-          stays in memory, never on disk.
-        </p>
+        <p class="notice">{{ 'model.claudeNotice' | t }}</p>
       }
-      <p class="muted">
-        A larger model guides better. On a computer without a graphics card, a small one answers in time: qwen3:1.7b
-        does within JTests' 3-minute limit, where qwen3:4b may not.
-      </p>
+      <p class="muted">{{ 'model.sizeHint' | t }}</p>
       <div class="row">
-        <button type="button" (click)="save()" [disabled]="!!call.busy()">Use this model</button>
+        <button type="button" (click)="save()" [disabled]="!!call.busy()">{{ 'model.use' | t }}</button>
         @if (saved()) {
-          <span class="badge passed">saved</span>
+          <span class="badge passed">{{ 'model.saved' | t }}</span>
         }
       </div>
       @if (call.error(); as error) {
@@ -167,7 +157,7 @@ export class ModelView {
     if (onItsOwn && (provider === 'claude' || !onThisComputer(this.url()))) return;
     if (provider !== 'claude' && !this.url().trim()) return;
     this.listing.send(
-      'Asking…',
+      'model.asking',
       this.api.availableModels({ provider, url: this.url(), model: '', apiKey: this.apiKey() }),
       (answer) => this.available.set(answer.models),
     );
@@ -188,7 +178,7 @@ export class ModelView {
 
   protected save(): void {
     this.call.send(
-      'Saving…',
+      'common.saving',
       this.api.useModel({ provider: this.provider(), url: this.url(), model: this.model(), apiKey: this.apiKey() }),
       (model) => {
         this.modelState.current.set(model);

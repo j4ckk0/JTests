@@ -1,13 +1,16 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { TextPipe } from '@jtools/web';
 import { ApiService } from '../api.service';
 import { CallStatus } from '../shared/call-status';
 import { DeleteButton } from '../shared/delete-button';
 import { DialogsService } from '../shared/dialogs.service';
 import { ListDetail } from '../shared/list-detail';
 import { ListPanel } from '../shared/list-panel';
+import { TextCountPipe } from '../shared/text-count';
 import { ViewCall } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
+import { OUTCOME } from './test-outcome';
 import { TestsState } from './tests-state';
 
 /**
@@ -17,48 +20,48 @@ import { TestsState } from './tests-state';
  */
 @Component({
   selector: 'app-tests',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, CallStatus, DeleteButton, ListDetail, ListPanel],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, CallStatus, DeleteButton, ListDetail, ListPanel, TextPipe, TextCountPipe],
   providers: [TestsState],
   template: `
-    <h1>Tests @if (selection.site(); as site) { <span class="muted">of {{ site.name }}</span> }</h1>
+    <h1>{{ 'tests.title' | t }} @if (selection.site(); as site) { <span class="muted">{{ 'tests.ofSite' | t: site.name }}</span> }</h1>
     @if (!selection.site()) {
-      <p class="panel">Add the site to test first, in <a routerLink="/sites">Sites</a>.</p>
+      <p class="panel">{{ 'tests.addSiteFirst' | t }} <a routerLink="/sites">{{ 'tests.sitesLink' | t }}</a>.</p>
     } @else {
       <app-list-detail>
-        <app-list-panel list title="Tests" newLabel="+ New test" [filterable]="state.tests().length > 8" [(filter)]="filter"
+        <app-list-panel list [title]="'tests.title' | t" [newLabel]="'tests.new' | t" [filterLabel]="'tests.filter' | t" [filterable]="state.tests().length > 8" [(filter)]="filter"
                         (create)="newTest()">
           @if (shown().length > 1) {
             <label class="inline all">
-              <input type="checkbox" [checked]="allChosen()" (change)="chooseAll(checked($event))" aria-label="Choose them all" /> all
+              <input type="checkbox" [checked]="allChosen()" (change)="chooseAll(checked($event))" [attr.aria-label]="'tests.chooseAll' | t" /> {{ 'tests.all' | t }}
             </label>
           }
           <ul class="items">
             @for (test of shown(); track test.name) {
               <li class="checkable">
-                <input type="checkbox" [attr.aria-label]="'Choose ' + test.name" [checked]="chosen().includes(test.name)"
+                <input type="checkbox" [attr.aria-label]="'tests.choose' | t: test.name" [checked]="chosen().includes(test.name)"
                        (change)="choose(test.name, checked($event))" />
                 <a class="item" [routerLink]="['/tests', test.name]" routerLinkActive="chosen">
                   <span class="item-name">{{ test.name }}</span>
-                  <span class="item-what">{{ test.writtenByHand ? 'written by hand' : test.request }}</span>
-                  <span class="badge {{ test.lastStatus }}">{{ test.lastStatus || 'never run' }}</span>
+                  <span class="item-what">{{ test.writtenByHand ? ('tests.byHand' | t) : test.request }}</span>
+                  <span class="badge {{ test.lastStatus }}">{{ test.lastStatus ? ((OUTCOME[test.lastStatus] ?? test.lastStatus) | t) : ('tests.neverRun' | t) }}</span>
                 </a>
               </li>
             } @empty {
-              <li class="empty">{{ state.tests().length ? 'No test matches the filter.' : 'No test yet: + New test builds one in Build.' }}</li>
+              <li class="empty">{{ (state.tests().length ? 'tests.noMatch' : 'tests.none') | t }}</li>
             }
           </ul>
           @if (chosen().length; as count) {
-            <div class="bulk stack-tight" aria-label="The tests chosen">
-              <strong>{{ count }} chosen</strong>
+            <div class="bulk stack-tight" [attr.aria-label]="'tests.chosenLabel' | t">
+              <strong>{{ 'tests.chosen' | tn: count }}</strong>
               <div class="row">
-                <button type="button" (click)="runChosen()" [disabled]="!!call.busy()">Run {{ count }}</button>
-                <label class="inline"><input type="checkbox" [checked]="watch()" (change)="watch.set(checked($event))" /> watch</label>
+                <button type="button" (click)="runChosen()" [disabled]="!!call.busy()">{{ 'tests.runCount' | tn: count }}</button>
+                <label class="inline"><input type="checkbox" [checked]="watch()" (change)="watch.set(checked($event))" /> {{ 'tests.watch' | t }}</label>
               </div>
               <div class="row">
-                <button type="button" class="secondary" (click)="makeSuite()">Make a suite of them</button>
-                <button type="button" class="secondary" (click)="dialogs.exportTests({ tests: chosen(), suites: [] })">Export…</button>
-                <app-delete-button [what]="count === 1 ? 'the test ' + chosen()[0] : count + ' tests'"
-                                   [consequence]="count === 1 ? 'Its Java file goes too.' : 'Their Java files go too.'"
+                <button type="button" class="secondary" (click)="makeSuite()">{{ 'tests.makeSuite' | t }}</button>
+                <button type="button" class="secondary" (click)="dialogs.exportTests({ tests: chosen(), suites: [] })">{{ 'tests.export' | t }}</button>
+                <app-delete-button [what]="count === 1 ? ('delete.test' | t: chosen()[0]) : ('tests.deleteMany' | tn: count)"
+                                   [consequence]="(count === 1 ? 'tests.deleteOne' : 'tests.deleteManyConsequence') | t"
                                    [disabled]="!!call.busy()" (confirmed)="deleteChosen()" />
               </div>
             </div>
@@ -67,7 +70,7 @@ import { TestsState } from './tests-state';
           @if (state.call.error(); as error) {
             <p class="error" role="alert">{{ error }}</p>
           }
-          <div class="row"><button type="button" class="link" (click)="dialogs.importTests()">Import tests…</button></div>
+          <div class="row"><button type="button" class="link" (click)="dialogs.importTests()">{{ 'tests.import' | t }}</button></div>
         </app-list-panel>
         <div detail><router-outlet /></div>
       </app-list-detail>
@@ -99,6 +102,7 @@ export class Tests {
   private readonly router = inject(Router);
   protected readonly dialogs = inject(DialogsService);
   protected readonly call = new ViewCall();
+  protected readonly OUTCOME = OUTCOME;
   protected readonly chosen = signal<string[]>([]);
   protected readonly filter = signal('');
   protected readonly watch = signal(false);
@@ -157,7 +161,7 @@ export class Tests {
 
   protected runChosen(): void {
     const site = this.selection.selectedId();
-    this.call.send('Starting the run…', this.api.startRun(site, this.chosen(), '', this.watch()), (run) =>
+    this.call.send('tests.starting', this.api.startRun(site, this.chosen(), '', this.watch()), (run) =>
       void this.router.navigate(['/runs', run.id]),
     );
   }
@@ -176,7 +180,7 @@ export class Tests {
         if (this.state.shown() && names.includes(this.state.shown()!)) void this.router.navigate(['/tests']);
         return;
       }
-      this.call.send('Deleting…', this.api.deleteTest(site, names[i]), () => next(i + 1));
+      this.call.send('common.deleting', this.api.deleteTest(site, names[i]), () => next(i + 1));
     };
     next(0);
   }

@@ -1,3 +1,4 @@
+import { TextPipe } from '@jtools/web';
 import { Component, DestroyRef, ElementRef, afterNextRender, inject, input, output } from '@angular/core';
 
 /**
@@ -8,13 +9,14 @@ import { Component, DestroyRef, ElementRef, afterNextRender, inject, input, outp
  */
 @Component({
   selector: 'app-dialog',
+  imports: [TextPipe],
   host: { '(document:keydown.escape)': 'escape($event)' },
   template: `
     <div class="modal" (click)="beside($event)">
       <div class="dialog" [class.wide]="wide()" role="dialog" aria-modal="true" [attr.aria-label]="title()">
         <div class="dialog-head">
           <b>{{ title() }}</b>
-          <button type="button" class="close" title="Close" aria-label="Close" (click)="close()" [disabled]="locked()">×</button>
+          <button type="button" class="close" [title]="'common.close' | t" [attr.aria-label]="'common.close' | t" (click)="close()" [disabled]="locked()">×</button>
         </div>
         <div class="dialog-body"><ng-content /></div>
       </div>

@@ -1,14 +1,26 @@
 import { Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { TextPipe, TextsService } from '@jtools/web';
 import { Observable, Subject, debounceTime, switchMap } from 'rxjs';
-import { ApiService, BuildState, Run, SavedTest } from '../api.service';
+import { ApiService, BuildState, Run, RunStatus, SavedTest } from '../api.service';
 import { ModelStateService } from '../model-state.service';
 import { DeleteButton } from '../shared/delete-button';
 import { DialogsService } from '../shared/dialogs.service';
 import { SiteMapStatus } from '../shared/site-map-status';
 import { ViewCall, valueOf } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
+import { OUTCOME } from '../tests/test-outcome';
 import { BuildDraftService } from './build-draft.service';
+
+/** A run's status, as the test bar says it: its text's key. */
+const RUN: Record<RunStatus, string> = {
+  running: 'build.run.running',
+  passed: 'build.run.passed',
+  failed: 'build.run.failed',
+  cancelled: 'build.run.cancelled',
+  skipped: 'build.run.skipped',
+  error: 'build.run.error',
+};
 
 /**
  * Build, on one screen: the web site, its login and its map; the test — chosen, or a new one named —; the
@@ -18,7 +30,7 @@ import { BuildDraftService } from './build-draft.service';
  */
 @Component({
   selector: 'app-build',
-  imports: [RouterLink, SiteMapStatus, DeleteButton],
+  imports: [RouterLink, SiteMapStatus, DeleteButton, TextPipe],
   templateUrl: './build.html',
   styleUrl: './build.css',
 })
@@ -26,7 +38,10 @@ export class Build {
   protected readonly selection = inject(SiteSelectionService);
   protected readonly modelState = inject(ModelStateService);
   private readonly api = inject(ApiService);
+  private readonly texts = inject(TextsService);
   protected readonly call = new ViewCall();
+  protected readonly RUN: Record<string, string | undefined> = RUN;
+  protected readonly OUTCOME = OUTCOME;
   protected readonly value = valueOf;
   private readonly draft = inject(BuildDraftService);
   private readonly dialogs = inject(DialogsService);
@@ -75,7 +90,7 @@ export class Build {
   /** Why each step failed in the test's last run, by step number. */
   protected readonly failures = computed(() => {
     const failures = new Map<number, string>();
-    for (const result of this.run()?.results ?? []) if (result.step && result.message) failures.set(result.step, Build.briefly(result.message));
+    for (const result of this.run()?.results ?? []) if (result.step && result.message) failures.set(result.step, this.briefly(result.message));
     return failures;
   });
   protected readonly running = computed(() => this.run()?.status === 'running');
@@ -88,7 +103,7 @@ export class Build {
   private readonly composer = viewChild<ElementRef<HTMLTextAreaElement>>('composer');
 
   constructor() {
-    this.call.send('Loading…', this.api.buildState(), (state) => this.show(state));
+    this.call.send('common.loading', this.api.buildState(), (state) => this.show(state));
     // the site's tests, listed for the site chosen in the work bar, once Build's state is known — and again once
     // File ▸ Import tests… brought some
     effect(() => {
@@ -140,10 +155,10 @@ export class Build {
   }
 
   /** A failure's first words, and what the browser was waiting for: the whole of it is in the run's report. */
-  private static briefly(message: string): string {
+  private briefly(message: string): string {
     const what = /message='([^'\n]*)/.exec(message)?.[1] ?? message.split('\n')[0];
     const waiting = /waiting for ([^\n]*)/.exec(message)?.[1];
-    return waiting ? `${what.trim()} — waiting for ${waiting.trim()}` : what.trim();
+    return waiting ? this.texts.t('build.failureWaiting', what.trim(), waiting.trim()) : what.trim();
   }
 
   private loadTests(site: string): void {
@@ -160,7 +175,7 @@ export class Build {
         const chosen = tests.find((test) => test.name === this.chosen());
         if (chosen && !chosen.demoable && !state.testName) return;
         // another site: the test Build worked on there, when there is one
-        this.chatCall('…', this.api.switchSite(site), (now) => {
+        this.chatCall('common.working', this.api.switchSite(site), (now) => {
           this.chosen.set(now.testName);
           this.run.set(null);
           this.selected.set(null);
@@ -184,7 +199,7 @@ export class Build {
     this.selected.set(null);
     this.run.set(null);
     const test = this.tests().find((one) => one.name === name);
-    this.chatCall('…', this.api.chooseTest(this.selection.selectedId(), test?.demoable ? name : ''));
+    this.chatCall('common.working', this.api.chooseTest(this.selection.selectedId(), test?.demoable ? name : ''));
   }
 
   protected typeName(name: string): void {
@@ -195,7 +210,7 @@ export class Build {
 
   protected create(): void {
     const site = this.selection.selectedId();
-    this.chatCall('Creating the test…', this.api.createTest(site, this.newName().trim()), (state) => {
+    this.chatCall('build.creating', this.api.createTest(site, this.newName().trim()), (state) => {
       this.newName.set('');
       this.nameRefusal.set(null);
       this.chosen.set(state.testName);
@@ -224,13 +239,13 @@ export class Build {
 
   /** A step button's change of the selected action: the server does it, and says so in the chat as if it had been typed there. */
   private stepCall(request: Observable<BuildState>): void {
-    this.chatCall('…', request, (state) => {
+    this.chatCall('common.working', request, (state) => {
       if (!state.working) this.loadTests(this.selection.selectedId());
     });
   }
 
   protected renameSelected(number: number, caption: string): void {
-    const now = prompt(`Step ${number}: what it does, for the person`, caption);
+    const now = prompt(this.texts.t('build.renamePrompt', number), caption);
     if (now === null || !now.trim() || now.trim() === caption) return;
     this.stepCall(this.api.renameStep(number, now.trim()));
   }
@@ -248,13 +263,14 @@ export class Build {
 
   /** The test's login done by hand from now on: the test pauses there for a person to log in. */
   protected loginByHand(): void {
-    if (!confirm('Log in by hand from now on? The test will pause at the login, in a browser window, for a person to log in.')) return;
+    if (!confirm(this.texts.t('build.byHandConfirm'))) return;
     this.stepCall(this.api.loginByHand());
   }
 
   /** The chat made ready to say what the selected action should do instead. */
   protected changeSelected(number: number): void {
-    this.message.set(`change step ${number}: `);
+    // a command the chat reads in either language, the step's new action typed after it
+    this.message.set(this.texts.t('build.changeStep', number) + ' ');
     setTimeout(() => this.composer()?.nativeElement.focus());
   }
 
@@ -263,7 +279,7 @@ export class Build {
     const name = this.chosen();
     if (!name) return;
     const site = this.selection.selectedId();
-    this.call.send('Deleting the test…', this.api.deleteTest(site, name), () => {
+    this.call.send('build.deletingTest', this.api.deleteTest(site, name), () => {
       this.chosen.set('');
       this.run.set(null);
       this.api.buildState().subscribe((state) => this.show(state));
@@ -275,46 +291,46 @@ export class Build {
   protected send(): void {
     const message = this.message().trim();
     if (!message) return;
-    this.chatCall('…', this.api.say(message), (state) => {
+    this.chatCall('common.working', this.api.say(message), (state) => {
       this.message.set('');
       if (!state.working) this.loadTests(this.selection.selectedId());
     });
   }
 
   protected stopWork(): void {
-    this.chatCall('…', this.api.stopWork());
+    this.chatCall('common.working', this.api.stopWork());
   }
 
   protected confirmLoggedIn(): void {
-    this.chatCall('…', this.api.confirmLoggedIn());
+    this.chatCall('common.working', this.api.confirmLoggedIn());
   }
 
   // Demo, in a browser window
 
   protected startDemo(): void {
-    this.chatCall('Opening the site in a browser window…', this.api.startDemo(this.playPause()));
+    this.chatCall('build.openingDemo', this.api.startDemo(this.playPause()));
   }
 
   protected demoNext(): void {
-    this.chatCall('…', this.api.demoNext());
+    this.chatCall('common.working', this.api.demoNext());
   }
 
   protected playAll(): void {
-    this.chatCall('…', this.api.playDemo(this.playPause()));
+    this.chatCall('common.working', this.api.playDemo(this.playPause()));
   }
 
   protected pauseDemo(): void {
-    this.chatCall('…', this.api.pauseDemo());
+    this.chatCall('common.working', this.api.pauseDemo());
   }
 
   protected stopDemo(): void {
-    this.chatCall('…', this.api.stopDemo());
+    this.chatCall('common.working', this.api.stopDemo());
   }
 
   // Test
 
   protected runTest(): void {
-    this.call.send('Starting the run…', this.api.startRun(this.selection.selectedId(), [this.chosen()], '', false), (run) => this.run.set(run));
+    this.call.send('tests.starting', this.api.startRun(this.selection.selectedId(), [this.chosen()], '', false), (run) => this.run.set(run));
   }
 
   private chatCall(doing: string, request: Observable<BuildState>, then?: (state: BuildState) => void): void {

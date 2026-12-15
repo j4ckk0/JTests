@@ -17,8 +17,8 @@ import { valueOf } from './view-call';
         }
       </div>
       @if (filterable() || filter()) {
-        <input type="search" [value]="filter()" (input)="filter.set(value($event))" [placeholder]="'Filter the ' + what()"
-               [attr.aria-label]="'Filter the ' + what()" />
+        <input type="search" [value]="filter()" (input)="filter.set(value($event))" [placeholder]="filterLabel()"
+               [attr.aria-label]="filterLabel()" />
       }
       <ng-content />
     </section>
@@ -30,15 +30,14 @@ import { valueOf } from './view-call';
   `,
 })
 export class ListPanel {
+  /** Its title, its create button's and its filter's words: in the page's language, the view's texts. */
   readonly title = input.required<string>();
   /** The create button's words, "+ New suite"; none, no button. */
   readonly newLabel = input('');
+  /** "Filter the tests". */
+  readonly filterLabel = input('');
   readonly filterable = input(false);
   readonly filter = model('');
   readonly create = output<void>();
   protected readonly value = valueOf;
-
-  protected what(): string {
-    return this.title().toLowerCase();
-  }
 }

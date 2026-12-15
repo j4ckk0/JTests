@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { TextPipe } from '@jtools/web';
 import { ApiService } from '../api.service';
 import { ListDetail } from '../shared/list-detail';
 import { ListPanel } from '../shared/list-panel';
@@ -12,11 +13,11 @@ import { SiteSelectionService } from '../site-selection.service';
  */
 @Component({
   selector: 'app-sites',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, ListDetail, ListPanel],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, ListDetail, ListPanel, TextPipe],
   template: `
-    <h1>Sites</h1>
+    <h1>{{ 'sites.title' | t }}</h1>
     <app-list-detail>
-      <app-list-panel list title="Sites" newLabel="+ New site" [filterable]="selection.sites().length > 8" [(filter)]="filter"
+      <app-list-panel list [title]="'sites.title' | t" [newLabel]="'sites.new' | t" [filterLabel]="'sites.filter' | t" [filterable]="selection.sites().length > 8" [(filter)]="filter"
                       (create)="create()">
         <ul class="items">
           @for (site of shown(); track site.id) {
@@ -25,16 +26,16 @@ import { SiteSelectionService } from '../site-selection.service';
                 <span class="item-name">{{ site.name }}</span>
                 <span class="item-what">{{ site.url }}</span>
                 @if (site.id === selection.selectedId()) {
-                  <span class="badge passed">in use</span>
+                  <span class="badge passed">{{ 'sites.inUse' | t }}</span>
                 }
               </a>
             </li>
           } @empty {
-            <li class="empty">{{ selection.sites().length ? 'No site matches the filter.' : 'No site yet: + New site adds the first one to test.' }}</li>
+            <li class="empty">{{ (selection.sites().length ? 'sites.noMatch' : 'sites.none') | t }}</li>
           }
         </ul>
         @if (folder()) {
-          <p class="muted">The tests are kept in {{ folder() }}.</p>
+          <p class="muted">{{ 'sites.folder' | t: folder() }}</p>
         }
       </app-list-panel>
       <div detail><router-outlet /></div>

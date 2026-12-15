@@ -1,5 +1,6 @@
 import { Component, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { TextPipe, TextsService } from '@jtools/web';
 import { Dialog } from '../shared/dialog';
 import { DialogsService } from '../shared/dialogs.service';
 import { readText } from '../shared/download';
@@ -14,30 +15,27 @@ import { ChosenFile, ImportPanel } from './import-panel';
  */
 @Component({
   selector: 'app-import-tests-dialog',
-  imports: [Dialog, ImportPanel, RouterLink],
+  imports: [Dialog, ImportPanel, RouterLink, TextPipe],
   template: `
-    <app-dialog title="Import tests" [wide]="true" [locked]="!!panel()?.busy()" (closed)="dialogs.close()">
+    <app-dialog [title]="'import.title' | t" [wide]="true" [locked]="!!panel()?.busy()" (closed)="dialogs.close()">
       @if (selection.site(); as site) {
         @if (file(); as file) {
           <app-import-panel [file]="file" (imported)="dialogs.testsImported()" />
         } @else {
-          <p>
-            A JTests file (<code>.jtests.json</code>), exported from a JTests: its tests and suites come into {{ site.name }},
-            once you have seen what the import would do.
-          </p>
+          <p>{{ 'import.introFile' | t }} (<code>.jtests.json</code>){{ 'import.introRest' | t: site.name }}</p>
         }
         @if (call.error(); as error) {
           <p class="error" role="alert">{{ error }}</p>
         }
         <div class="row end">
           <button type="button" [class.secondary]="!!file()" (click)="picker.click()" [disabled]="!!panel()?.busy()">
-            {{ file() ? 'Another file…' : 'Choose a JTests file…' }}
+            {{ (file() ? 'import.anotherFile' : 'import.chooseFile') | t }}
           </button>
-          <button type="button" class="secondary" (click)="dialogs.close()" [disabled]="!!panel()?.busy()">Close</button>
+          <button type="button" class="secondary" (click)="dialogs.close()" [disabled]="!!panel()?.busy()">{{ 'common.close' | t }}</button>
         </div>
-        <input #picker type="file" accept=".json,application/json" hidden aria-label="The JTests file to import" (change)="chooseFile(picker)" />
+        <input #picker type="file" accept=".json,application/json" hidden [attr.aria-label]="'import.fileLabel' | t" (change)="chooseFile(picker)" />
       } @else {
-        <p>Add the site to test first, in <a routerLink="/sites" (click)="dialogs.close()">Sites</a>.</p>
+        <p>{{ 'import.addSiteFirst' | t }} <a routerLink="/sites" (click)="dialogs.close()">{{ 'import.sites' | t }}</a>.</p>
       }
     </app-dialog>
   `,
@@ -45,6 +43,7 @@ import { ChosenFile, ImportPanel } from './import-panel';
 export class ImportTestsDialog {
   protected readonly dialogs = inject(DialogsService);
   protected readonly selection = inject(SiteSelectionService);
+  private readonly texts = inject(TextsService);
   protected readonly call = new ViewCall();
   protected readonly file = signal<ChosenFile | undefined>(undefined);
   protected readonly panel = viewChild(ImportPanel);
@@ -57,7 +56,7 @@ export class ImportTestsDialog {
     this.call.error.set(undefined);
     readText(file).then(
       (text) => this.file.set({ name: file.name, text }),
-      () => this.call.fail(`${file.name} could not be read.`),
+      () => this.call.fail(this.texts.t('import.unreadable', file.name)),
     );
   }
 }

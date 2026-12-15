@@ -65,6 +65,8 @@ public final class Launcher {
                 .flag("--headless", "never open a browser window, not even for a demo (a trial, a machine with no display)", () -> headless = true)
                 .option("--workspace", "DIR", "the folder of the sites and their tests (default: ~/.jtests/workspace)",
                         dir -> workspace = Path.of(dir))
+                // the page's texts, in English and French: Settings ▸ Language
+                .catalogue(JTestsApi.TEXTS)
                 // made once the command line is read: it names the workspace and the browser
                 .endpoints(server -> JTestsApi.endpoints(server, application.updateAndGet(made -> made != null ? made : application())))
                 // in the JVM's shutdown: what kills processes first, each on its own — one that fails stops not the rest

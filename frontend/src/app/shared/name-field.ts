@@ -1,6 +1,6 @@
 import { Component, DestroyRef, inject, input, model } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { apiErrorMessage } from '@jtools/web';
+import { TextPipe, TextsService, apiErrorMessage } from '@jtools/web';
 import { Subject, catchError, map, of, switchMap, timer } from 'rxjs';
 import { ApiService } from '../api.service';
 import { SiteSelectionService } from '../site-selection.service';
@@ -13,16 +13,17 @@ import { valueOf } from './view-call';
  */
 @Component({
   selector: 'app-name-field',
+  imports: [TextPipe],
   template: `
     <label class="field">
-      {{ label() }}
+      {{ label() || ('name.label' | t) }}
       <input [value]="value()" (input)="type(valueOf($event))" [class.invalid]="!!refusal()" [placeholder]="placeholder()"
              autocomplete="off" />
     </label>
     @if (refusal(); as why) {
       <p class="field-error" role="alert">{{ why }}</p>
     } @else {
-      <p class="muted small">A capital letter first, then letters and digits only: {{ examples() }}.</p>
+      <p class="muted small">{{ 'name.rule' | t: examples() }}</p>
     }
   `,
   styles: `
@@ -47,15 +48,17 @@ import { valueOf } from './view-call';
   `,
 })
 export class NameField {
-  readonly label = input('Name');
+  /** Its label, in the page's language; none, Name. */
+  readonly label = input('');
   readonly placeholder = input('');
-  readonly examples = input('Smoke, Checkout2');
+  readonly examples = input('Smoke, Checkout2'); // names
   readonly value = model('');
   /** Why the server refuses the name typed; null once it takes it, or while nothing is typed. */
   readonly refusal = model<string | null>(null);
   /** The server is asked about the name last typed: until it answers, the name is neither taken nor refused. */
   readonly checking = model(false);
   private readonly api = inject(ApiService);
+  private readonly texts = inject(TextsService);
   private readonly selection = inject(SiteSelectionService);
   private readonly typed = new Subject<string>();
   protected readonly valueOf = valueOf;
@@ -70,7 +73,7 @@ export class NameField {
             : timer(250).pipe(
                 switchMap(() => this.api.nameRefusal(this.selection.selectedId(), name)),
                 map((answer) => answer.refusal),
-                catchError((error) => of('The name could not be checked: ' + apiErrorMessage(error))),
+                catchError((error) => of(this.texts.t('name.unchecked', apiErrorMessage(error, this.texts.t('app.unreachable'))))),
               ),
         ),
         takeUntilDestroyed(inject(DestroyRef)),

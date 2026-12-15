@@ -1,9 +1,10 @@
 import { Component, inject, signal } from '@angular/core';
+import { TextPipe } from '@jtools/web';
 import { ApiService, ImportableFolder } from '../api.service';
 import { Dialog } from '../shared/dialog';
 import { DialogsService } from '../shared/dialogs.service';
 import { ViewCall, valueOf } from '../shared/view-call';
-import { ModelImportService, shownSize } from './model-import.service';
+import { ModelImportService } from './model-import.service';
 
 /**
  * File ▸ Import a model…, and Language model's Import a model…: a file of this computer named by its path, typed or
@@ -12,19 +13,19 @@ import { ModelImportService, shownSize } from './model-import.service';
  */
 @Component({
   selector: 'app-model-import-dialog',
-  imports: [Dialog],
+  imports: [Dialog, TextPipe],
   template: `
-    <app-dialog title="Import a model" [wide]="true" (closed)="dialogs.close()">
+    <app-dialog [title]="'modelImport.title' | t" [wide]="true" (closed)="dialogs.close()">
       @if (models.list()?.importing; as importing) {
         @if (models.importing()) {
           <div class="stack progress" role="status">
             <div class="row">
-              <span>{{ importing.step || 'Importing' }} — {{ size(importing.done) }} of {{ size(importing.total) }}</span>
+              <span>{{ 'modelImport.progress' | t: (importing.step || ('modelImport.importing' | t)) : models.size(importing.done) : models.size(importing.total) }}</span>
               <span class="grow"></span>
-              <button type="button" class="danger" (click)="cancel()" [disabled]="!!call.busy()">Cancel</button>
+              <button type="button" class="danger" (click)="cancel()" [disabled]="!!call.busy()">{{ 'common.cancel' | t }}</button>
             </div>
             <progress [value]="importing.done" [max]="importing.total || 1"></progress>
-            <span class="muted">It goes on if you close this: Language model shows it too.</span>
+            <span class="muted">{{ 'modelImport.goesOn' | t }}</span>
           </div>
         } @else if (importing.status !== 'idle' && importing.message) {
           <p [class]="importing.status === 'done' ? 'notice' : 'error'" role="alert">{{ importing.message }}</p>
@@ -32,18 +33,18 @@ import { ModelImportService, shownSize } from './model-import.service';
       }
       @if (!models.importing()) {
         <label class="field">
-          The file to import: llama.cpp's release archive, a GGUF model (.gguf) or a model pack, by its path on this computer
+          {{ 'modelImport.fileLabel' | t }}
           <input name="model-file" autocomplete="off" [value]="path()" (input)="path.set(value($event))"
                  placeholder="/home/you/Downloads/Qwen3-1.7B-Q8_0.gguf" />
         </label>
         <div class="row">
-          <button type="button" class="secondary" (click)="browse(folder()?.folder ?? '')" [disabled]="!!browsing.busy()">Browse…</button>
+          <button type="button" class="secondary" (click)="browse(folder()?.folder ?? '')" [disabled]="!!browsing.busy()">{{ 'modelImport.browse' | t }}</button>
           @if (call.busy() ?? browsing.busy(); as doing) {
-            <span class="busy">{{ doing }}</span>
+            <span class="busy">{{ doing | t }}</span>
           }
         </div>
         @if (folder(); as folder) {
-          <div class="chooser stack" aria-label="Folders of this computer">
+          <div class="chooser stack" [attr.aria-label]="'modelImport.folders' | t">
             <div class="row">
               <strong class="path">{{ folder.folder }}</strong>
               <span class="grow"></span>
@@ -53,7 +54,7 @@ import { ModelImportService, shownSize } from './model-import.service';
             </div>
             <ul>
               @if (folder.parent) {
-                <li><button type="button" class="link" (click)="browse(folder.parent)">↑ the folder above</button></li>
+                <li><button type="button" class="link" (click)="browse(folder.parent)">{{ 'modelImport.folderAbove' | t }}</button></li>
               }
               @for (inside of folder.folders; track inside.path) {
                 <li><button type="button" class="link" (click)="browse(inside.path)">{{ inside.name }}/</button></li>
@@ -61,11 +62,11 @@ import { ModelImportService, shownSize } from './model-import.service';
               @for (file of folder.files; track file.path) {
                 <li>
                   <button type="button" class="link file" [class.chosen]="file.path === path()" (click)="path.set(file.path)">{{ file.name }}</button>
-                  <span class="muted">{{ kinds[file.kind] }}, {{ size(file.size) }}</span>
+                  <span class="muted">{{ 'modelImport.fileKind' | t: (kinds[file.kind] | t) : models.size(file.size) }}</span>
                 </li>
               }
               @if (!folder.files.length) {
-                <li class="muted">Nothing JTests imports in this folder: llama.cpp's archive, a GGUF model, a model pack.</li>
+                <li class="muted">{{ 'modelImport.nothingHere' | t }}</li>
               }
             </ul>
           </div>
@@ -75,13 +76,10 @@ import { ModelImportService, shownSize } from './model-import.service';
         }
         <p class="notice">
           @if (models.list()?.llamaCppArchive; as archive) {
-            llama.cpp first, once: {{ archive }}, from its release's page ({{ models.list()?.llamaCppPage }}) — JTests
-            checks it is that file, and keeps llama.cpp's licences beside it. Then a GGUF model:
+            {{ 'modelImport.noticeLlamaCpp' | t: archive : models.list()?.llamaCppPage }}
           } @else {
-            A GGUF model:
+            {{ 'modelImport.notice' | t }}
           }
-          use only one whose licence allows your use — JTests does not check it. A model pack carries its own licences,
-          which JTests keeps beside the model.
         </p>
       }
       @if (call.error() ?? models.error(); as error) {
@@ -89,9 +87,9 @@ import { ModelImportService, shownSize } from './model-import.service';
       }
       <div class="row end">
         @if (!models.importing()) {
-          <button type="button" (click)="start()" [disabled]="!path().trim() || !!call.busy()">Import</button>
+          <button type="button" (click)="start()" [disabled]="!path().trim() || !!call.busy()">{{ 'modelImport.import' | t }}</button>
         }
-        <button type="button" class="secondary" (click)="dialogs.close()">Close</button>
+        <button type="button" class="secondary" (click)="dialogs.close()">{{ 'common.close' | t }}</button>
       </div>
     </app-dialog>
   `,
@@ -129,9 +127,12 @@ export class ModelImportDialog {
   protected readonly call = new ViewCall();
   protected readonly browsing = new ViewCall();
   protected readonly value = valueOf;
-  protected readonly size = shownSize;
-  /** What each kind of file is, as the chooser names it. */
-  protected readonly kinds: Record<'pack' | 'llama_cpp' | 'gguf', string> = { pack: 'model pack', llama_cpp: 'llama.cpp', gguf: 'GGUF model' };
+  /** What each kind of file is, as the chooser names it: a key of the page's texts. */
+  protected readonly kinds: Record<'pack' | 'llama_cpp' | 'gguf', string> = {
+    pack: 'modelImport.kindPack',
+    llama_cpp: 'modelImport.kindLlamaCpp',
+    gguf: 'modelImport.kindGguf',
+  };
   protected readonly path = signal('');
   protected readonly folder = signal<ImportableFolder | undefined>(undefined);
 
@@ -141,11 +142,11 @@ export class ModelImportDialog {
   }
 
   protected browse(folder: string): void {
-    this.browsing.send('Reading the folder…', this.api.importableFiles(folder), (listing) => this.folder.set(listing));
+    this.browsing.send('modelImport.reading', this.api.importableFiles(folder), (listing) => this.folder.set(listing));
   }
 
   protected start(): void {
-    this.call.send('Starting the import…', this.api.importModel(this.path().trim()), (state) => {
+    this.call.send('modelImport.starting', this.api.importModel(this.path().trim()), (state) => {
       this.models.showImport(state);
       this.folder.set(undefined);
       this.path.set('');
@@ -153,6 +154,6 @@ export class ModelImportDialog {
   }
 
   protected cancel(): void {
-    this.call.send('Cancelling…', this.api.cancelModelImport(), () => this.models.refresh());
+    this.call.send('modelImport.cancelling', this.api.cancelModelImport(), () => this.models.refresh());
   }
 }

@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { MenuBar, ProgramAbout, ProgramApiService, apiErrorMessage } from '@jtools/web';
+import { MenuBar, ProgramAbout, ProgramApiService, TextPipe, TextsService, apiErrorMessage } from '@jtools/web';
 import { ModelDownloadDialog } from './model/model-download-dialog';
 import { ModelImportDialog } from './model/model-import-dialog';
 import { DialogsService } from './shared/dialogs.service';
@@ -10,15 +10,17 @@ import { ImportTestsDialog } from './transfer/import-tests-dialog';
 
 /**
  * The frame of every view: the menu bar — File's imports and export among its entries —, the work bar (site, login,
- * model), the views' links, the view, the footer, and the dialog open over them.
+ * model), the views' links, the view, the footer, and the dialog open over them. Its words, as every view's, are the
+ * page's texts (api/src/main/resources/…/texts*.properties) in the page's language: `| t`, `| tn` for a count.
  */
 @Component({
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, MenuBar, WorkBar, ExportDialog, ImportTestsDialog, ModelImportDialog, ModelDownloadDialog],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, TextPipe, MenuBar, WorkBar, ExportDialog, ImportTestsDialog, ModelImportDialog, ModelDownloadDialog],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',
 })
 export class App {
+  private readonly texts = inject(TextsService);
   protected readonly about = signal<ProgramAbout | undefined>(undefined);
   /** Why the server did not answer, when it did not. */
   protected readonly error = signal<string | undefined>(undefined);
@@ -43,7 +45,7 @@ export class App {
       .about()
       .subscribe({
         next: (about) => this.about.set(about),
-        error: (error) => this.error.set(apiErrorMessage(error)),
+        error: (error) => this.error.set(apiErrorMessage(error, this.texts.t('app.unreachable'))),
       });
   }
 }

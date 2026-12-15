@@ -1,112 +1,112 @@
 @if (!selection.selectedId()) {
-  <p class="panel hint">Add the site to test first, in <a routerLink="/sites">Sites</a>.</p>
+  <p class="panel hint">{{ 'build.addSiteFirst' | t }} <a routerLink="/sites">{{ 'build.sitesLink' | t }}</a>.</p>
 } @else {
   <div class="build">
     <div class="left">
-      <section class="panel site-box" aria-label="Web site">
-        <h2>1. The web site</h2>
+      <section class="panel site-box" [attr.aria-label]="'build.siteBox' | t">
+        <h2>{{ 'build.siteHeading' | t }}</h2>
         <div class="row">
-          <select class="grow" (change)="selection.select(value($event))" aria-label="Web site" [disabled]="busy()">
+          <select class="grow" (change)="selection.select(value($event))" [attr.aria-label]="'build.siteBox' | t" [disabled]="busy()">
             @for (site of selection.sites(); track site.id) {
               <option [value]="site.id" [selected]="site.id === selection.selectedId()">{{ site.name }} — {{ site.url }}</option>
             }
           </select>
           <button type="button" class="secondary" (click)="openSite()" [disabled]="!selection.site()?.url"
-            title="Open the site in a new tab of this browser">Open the site</button>
+            [title]="'build.openSiteTitle' | t">{{ 'build.openSite' | t }}</button>
         </div>
         <p class="muted small">
-          <span class="badge" [class.passed]="selection.site()?.loginSet">{{ selection.site()?.loginSet ? 'Its login: given for this session' : 'Its login: none given' }}</span>
-          <button type="button" class="link" (click)="giveLogin()">{{ selection.site()?.loginSet ? 'change it' : 'give it' }}</button>
-          · <a routerLink="/sites">Add or change a site</a>
+          <span class="badge" [class.passed]="selection.site()?.loginSet">{{ (selection.site()?.loginSet ? 'build.loginGiven' : 'build.loginNone') | t }}</span>
+          <button type="button" class="link" (click)="giveLogin()">{{ (selection.site()?.loginSet ? 'build.changeLogin' : 'build.giveLogin') | t }}</button>
+          · <a routerLink="/sites">{{ 'build.manageSites' | t }}</a>
         </p>
         <app-site-map-status [site]="selection.selectedId()" />
       </section>
 
-      <section class="panel test-box" aria-label="Test">
-        <h2>2. The test</h2>
+      <section class="panel test-box" [attr.aria-label]="'build.testBox' | t">
+        <h2>{{ 'build.testHeading' | t }}</h2>
         <div class="row">
-          <select class="grow" (change)="choose(value($event))" aria-label="Test" [disabled]="busy()">
-            <option value="" [selected]="!chosen()">Choose a test…</option>
+          <select class="grow" (change)="choose(value($event))" [attr.aria-label]="'build.testBox' | t" [disabled]="busy()">
+            <option value="" [selected]="!chosen()">{{ 'build.chooseTest' | t }}</option>
             @if (unsaved()) {
-              <option [value]="unsaved()" [selected]="unsaved() === chosen()">{{ unsaved() }} (new)</option>
+              <option [value]="unsaved()" [selected]="unsaved() === chosen()">{{ 'build.unsavedTest' | t: unsaved() }}</option>
             }
             @for (test of tests(); track test.name) {
-              <option [value]="test.name" [selected]="test.name === chosen()">{{ test.name }}{{ test.writtenByHand ? ' (written by hand)' : '' }}</option>
+              <option [value]="test.name" [selected]="test.name === chosen()">{{ test.writtenByHand ? ('build.byHandTest' | t: test.name) : test.name }}</option>
             }
           </select>
-          <app-delete-button [what]="'the test ' + chosen()" consequence="Its steps and its Java file go too." [disabled]="!!call.busy() || busy() || !chosenTest()" (confirmed)="deleteTest()" />
+          <app-delete-button [what]="'delete.test' | t: chosen()" [consequence]="'build.deleteConsequence' | t" [disabled]="!!call.busy() || busy() || !chosenTest()" (confirmed)="deleteTest()" />
         </div>
         <form class="new-test" (submit)="$event.preventDefault(); create()">
-          <span class="muted">or a new one:</span>
+          <span class="muted">{{ 'build.orNew' | t }}</span>
           <input [value]="newName()" (input)="typeName(value($event))" [class.invalid]="!!nameRefusal()" placeholder="AddTheBackpack"
-            aria-label="New test name" [disabled]="busy()" />
-          <button type="submit" [disabled]="!!call.busy() || busy() || !newName().trim() || !!nameRefusal()">Create</button>
+            [attr.aria-label]="'build.newNameLabel' | t" [disabled]="busy()" />
+          <button type="submit" [disabled]="!!call.busy() || busy() || !newName().trim() || !!nameRefusal()">{{ 'build.create' | t }}</button>
         </form>
         @if (nameRefusal(); as refusal) {
           <p class="field-error" role="alert">{{ refusal }}</p>
         } @else {
-          <p class="muted small">A capital letter first, then letters and digits only: OrderTea, Login2.</p>
+          <p class="muted small">{{ 'name.rule' | t: 'OrderTea, Login2' }}</p>
         }
       </section>
 
-      <section class="panel chat-box" aria-label="Chat">
-        <h2>3. The chat</h2>
+      <section class="panel chat-box" [attr.aria-label]="'build.chatBox' | t">
+        <h2>{{ 'build.chatHeading' | t }}</h2>
         <ol class="conversation" #conversation aria-live="polite">
           @if (working()) {
             @for (line of state()!.chat; track $index) {
               <li class="line" [class]="line.kind">{{ line.text }}
                 @if (line.kind === 'login-needed') {
-                  <button type="button" class="link" (click)="giveLogin()">give it</button>
+                  <button type="button" class="link" (click)="giveLogin()">{{ 'build.giveLogin' | t }}</button>
                 }
               </li>
             }
           }
           @if (busy()) {
-            <li class="line working" role="status"><span class="spinner" aria-hidden="true"></span> JTests is working…</li>
+            <li class="line working" role="status"><span class="spinner" aria-hidden="true"></span> {{ 'build.working' | t }}</li>
           }
         </ol>
         @if (call.error(); as error) {
           <p class="error" role="alert">{{ error }}
             @if (call.needsLogin()) {
-              <button type="button" class="link" (click)="giveLogin()">give it</button>
+              <button type="button" class="link" (click)="giveLogin()">{{ 'build.giveLogin' | t }}</button>
             }
           </p>
         }
         @if (state()?.connection === 'login-by-hand') {
           <div class="row by-hand">
-            <span class="grow">Log in by hand in the browser window that opened, then:</span>
-            <button type="button" (click)="confirmLoggedIn()" [disabled]="!!call.busy()">I am logged in</button>
+            <span class="grow">{{ 'build.logInByHandNow' | t }}</span>
+            <button type="button" (click)="confirmLoggedIn()" [disabled]="!!call.busy()">{{ 'build.loggedIn' | t }}</button>
           </div>
         }
         <form class="composer" (submit)="$event.preventDefault(); send()">
           <textarea #composer rows="2" [value]="message()" (input)="message.set(value($event))" (keydown.enter)="$event.preventDefault(); send()"
-            [disabled]="!working()" aria-label="Message"
-            [placeholder]="state()?.steps?.length ? 'What next? Or: remove step 3 · move step 4 before step 2 · change step 2: click the cart' : 'What should the test do?'"></textarea>
+            [disabled]="!working()" [attr.aria-label]="'build.message' | t"
+            [placeholder]="(state()?.steps?.length ? 'build.messageNext' : 'build.messageFirst') | t"></textarea>
           <div class="composer-buttons">
             <button type="submit" [disabled]="!!call.busy() || !working() || !message().trim() || !modelState.current()?.ready"
-              [title]="busy() ? 'JTests takes it once it has finished' : 'Send it'">Send</button>
+              [title]="(busy() ? 'build.sendLater' : 'build.sendNow') | t">{{ 'build.send' | t }}</button>
             @if (busy()) {
-              <button type="button" class="secondary" (click)="stopWork()" title="Stop now: the answer or the step under way is given up, the enqueued messages dropped">Stop</button>
+              <button type="button" class="secondary" (click)="stopWork()" [title]="'build.stopTitle' | t">{{ 'build.stop' | t }}</button>
             }
           </div>
         </form>
         @if (!modelState.current()?.ready) {
-          <p class="muted small">Choose a <a routerLink="/model">language model</a> first: it finds the actions.</p>
+          <p class="muted small">{{ 'build.modelFirst' | t }} (<a routerLink="/model">{{ 'build.modelLink' | t }}</a>).</p>
         } @else if (!modelState.current()?.remote) {
-          <p class="muted small">Enter sends. A small local model misses elements at times: online, Claude does best (<a routerLink="/model">Language model</a>).</p>
+          <p class="muted small">{{ 'build.smallModel' | t }} (<a routerLink="/model">{{ 'build.modelLink' | t }}</a>).</p>
         } @else {
-          <p class="muted small">Enter sends.</p>
+          <p class="muted small">{{ 'build.enterSends' | t }}</p>
         }
       </section>
     </div>
 
-    <section class="panel actions-box" aria-label="The test's actions">
+    <section class="panel actions-box" [attr.aria-label]="'build.actionsBox' | t">
       <div class="row actions-head">
-        <h2 class="grow">4. The actions</h2>
+        <h2 class="grow">{{ 'build.actionsHeading' | t }}</h2>
         <button type="button" class="secondary" (click)="startDemo()" [disabled]="!!call.busy() || busy() || !working() || !state()?.steps?.length"
-          title="Play the test in a browser window, from its start, slowly">Demo</button>
+          [title]="'build.demoTitle' | t">{{ 'build.demo' | t }}</button>
         <button type="button" (click)="runTest()" [disabled]="!!call.busy() || busy() || running() || !(working() ? state()?.steps?.length : withoutPlan())"
-          title="Run the whole test, and write its report">Test</button>
+          [title]="'build.testTitle' | t">{{ 'build.test' | t }}</button>
       </div>
 
       @if (demo(); as demo) {
@@ -115,20 +115,20 @@
             @if (demo.failure) {
               <span class="error">{{ demo.failure }}</span>
             } @else if (demo.over) {
-              <span class="ok">Demo over: every action was done, and its expected result held.</span>
+              <span class="ok">{{ 'build.demoOver' | t }}</span>
             } @else {
-              Demo in the browser window: step {{ demo.current }} is highlighted.
-              <span class="warning">Don't use the mouse or the keyboard in that window until the demo ends.</span>
+              {{ 'build.demoAt' | t: demo.current }}
+              <span class="warning">{{ 'build.demoHandsOff' | t }}</span>
             }
           </span>
           @if (!demo.over) {
-            <button type="button" (click)="demoNext()" [disabled]="!!call.busy() || demo.playing || state()?.connection !== 'logged-in'">Next</button>
+            <button type="button" (click)="demoNext()" [disabled]="!!call.busy() || demo.playing || state()?.connection !== 'logged-in'">{{ 'build.next' | t }}</button>
             @if (demo.playing) {
-              <button type="button" (click)="pauseDemo()" [disabled]="!!call.busy()">Pause</button>
+              <button type="button" (click)="pauseDemo()" [disabled]="!!call.busy()">{{ 'build.pause' | t }}</button>
             } @else {
-              <button type="button" (click)="playAll()" [disabled]="!!call.busy() || state()?.connection !== 'logged-in'">Play all</button>
+              <button type="button" (click)="playAll()" [disabled]="!!call.busy() || state()?.connection !== 'logged-in'">{{ 'build.playAll' | t }}</button>
             }
-            <select (change)="playPause.set(+value($event))" [disabled]="demo.playing" aria-label="Pause before each action">
+            <select (change)="playPause.set(+value($event))" [disabled]="demo.playing" [attr.aria-label]="'build.pauseBefore' | t">
               <option value="1000" [selected]="playPause() === 1000">1 s</option>
               <option value="2000" [selected]="playPause() === 2000">2 s</option>
               <option value="4000" [selected]="playPause() === 4000">4 s</option>
@@ -136,16 +136,16 @@
               <option value="10000" [selected]="playPause() === 10000">10 s</option>
             </select>
           }
-          <button type="button" class="link" (click)="stopDemo()" [disabled]="!!call.busy()">Close</button>
+          <button type="button" class="link" (click)="stopDemo()" [disabled]="!!call.busy()">{{ 'common.close' | t }}</button>
         </div>
       }
       @if (run(); as run) {
         <div class="test-bar">
           <span class="badge" [class.passed]="run.status === 'passed'" [class.failed]="run.status !== 'passed' && run.status !== 'running'">
-            Test {{ run.status }}
+            {{ (RUN[run.status] ?? run.status) | t }}
           </span>
           @if (!running()) {
-            <a [routerLink]="['/runs', run.id]">The report</a>
+            <a [routerLink]="['/runs', run.id]">{{ 'build.report' | t }}</a>
           }
         </div>
       }
@@ -157,14 +157,14 @@
             (click)="select(state.open.number)" (keydown.enter)="select(state.open.number)">
             <div class="line-head">
               <span class="number">{{ state.open.number }}</span>
-              <span class="caption">Open the site</span>
+              <span class="caption">{{ 'build.stepOpenSite' | t }}</span>
               @if (marks().get(state.open.number); as mark) {
-                <span class="badge" [class.passed]="mark === 'passed'" [class.failed]="mark !== 'passed'">{{ mark }}</span>
+                <span class="badge" [class.passed]="mark === 'passed'" [class.failed]="mark !== 'passed'">{{ (OUTCOME[mark] ?? mark) | t }}</span>
               }
             </div>
             <code>navigate {{ state.open.url }}</code>
             @if (selected() === state.open.number && selectable()) {
-              <p class="step-details muted">Every run of the test starts here, at the site's address when the test was made.</p>
+              <p class="step-details muted">{{ 'build.openDetails' | t }}</p>
             }
           </li>
           @if (state.login; as login) {
@@ -173,23 +173,23 @@
               (click)="select(login.number)" (keydown.enter)="select(login.number)">
               <div class="line-head">
                 <span class="number">{{ login.number }}</span>
-                <span class="caption">{{ login.byHand ? 'Log in, by hand' : 'Log in' }}</span>
+                <span class="caption">{{ (login.byHand ? 'build.stepLoginByHand' : 'build.stepLogin') | t }}</span>
                 @if (marks().get(login.number); as mark) {
-                  <span class="badge" [class.passed]="mark === 'passed'" [class.failed]="mark !== 'passed'">{{ mark }}</span>
+                  <span class="badge" [class.passed]="mark === 'passed'" [class.failed]="mark !== 'passed'">{{ (OUTCOME[mark] ?? mark) | t }}</span>
                 }
               </div>
               @if (selected() === login.number && selectable()) {
                 <div class="step-details" (click)="$event.stopPropagation()">
                   @if (login.byHand) {
-                    <p class="muted">A person logs in by hand, in the browser window: the test pauses there until it is done.</p>
+                    <p class="muted">{{ 'build.byHandDetails' | t }}</p>
                   } @else {
-                    <p class="muted">How it logs in, with the site's login given in the bar above — never written in the test:</p>
+                    <p class="muted">{{ 'build.loginDetails' | t }}</p>
                     @for (part of login.steps; track $index) {
                       <code>{{ part.shown }}</code>
                     }
                     <div class="step-tools">
                       <button type="button" class="secondary" (click)="loginByHand()" [disabled]="!!call.busy() || busy()"
-                        title="For a site with a captcha, or a code sent by text message">Log in by hand instead</button>
+                        [title]="'build.byHandWhy' | t">{{ 'build.byHandInstead' | t }}</button>
                     </div>
                   }
                 </div>
@@ -205,7 +205,7 @@
                 <span class="number">{{ step.number }}</span>
                 <span class="caption">{{ step.caption }}</span>
                 @if (marks().get(step.number); as mark) {
-                  <span class="badge" [class.passed]="mark === 'passed'" [class.failed]="mark !== 'passed'">{{ mark }}</span>
+                  <span class="badge" [class.passed]="mark === 'passed'" [class.failed]="mark !== 'passed'">{{ (OUTCOME[mark] ?? mark) | t }}</span>
                 }
               </div>
               <code>{{ step.shown }}</code>
@@ -217,33 +217,33 @@
               }
               @if (selected() === step.number && selectable()) {
                 <div class="step-tools" (click)="$event.stopPropagation()">
-                  <button type="button" class="secondary" (click)="renameSelected(step.number, step.caption)" [disabled]="!!call.busy() || busy()" title="Change what it says it does">Edit</button>
-                  <button type="button" class="secondary" (click)="moveSelected(step.number, true)" [disabled]="!!call.busy() || busy() || first" title="Move it up">↑</button>
-                  <button type="button" class="secondary" (click)="moveSelected(step.number, false)" [disabled]="!!call.busy() || busy() || last" title="Move it down">↓</button>
-                  <button type="button" class="secondary" (click)="changeSelected(step.number)" [disabled]="!!call.busy() || busy()" title="Say in the chat what it should do instead">Change…</button>
-                  <button type="button" class="danger" (click)="deleting.set(step.number)" [disabled]="!!call.busy() || busy()" title="Delete it">Delete</button>
+                  <button type="button" class="secondary" (click)="renameSelected(step.number, step.caption)" [disabled]="!!call.busy() || busy()" [title]="'build.editTitle' | t">{{ 'build.edit' | t }}</button>
+                  <button type="button" class="secondary" (click)="moveSelected(step.number, true)" [disabled]="!!call.busy() || busy() || first" [title]="'build.upTitle' | t">↑</button>
+                  <button type="button" class="secondary" (click)="moveSelected(step.number, false)" [disabled]="!!call.busy() || busy() || last" [title]="'build.downTitle' | t">↓</button>
+                  <button type="button" class="secondary" (click)="changeSelected(step.number)" [disabled]="!!call.busy() || busy()" [title]="'build.changeTitle' | t">{{ 'build.change' | t }}</button>
+                  <button type="button" class="danger" (click)="deleting.set(step.number)" [disabled]="!!call.busy() || busy()" [title]="'build.deleteTitle' | t">{{ 'delete.label' | t }}</button>
                   @if (deleting() === step.number) {
-                    <span class="confirm" role="alert">Delete step {{ step.number }}?
-                      <button type="button" class="danger" (click)="removeSelected(step.number)" [disabled]="!!call.busy() || busy()">Yes, delete it</button>
-                      <button type="button" class="secondary" (click)="deleting.set(null)">No</button>
+                    <span class="confirm" role="alert">{{ 'build.deleteStep' | t: step.number }}
+                      <button type="button" class="danger" (click)="removeSelected(step.number)" [disabled]="!!call.busy() || busy()">{{ 'build.deleteYes' | t }}</button>
+                      <button type="button" class="secondary" (click)="deleting.set(null)">{{ 'build.deleteNo' | t }}</button>
                     </span>
                   }
                   @if (busy()) {
-                    <span class="muted small">once JTests has finished</span>
+                    <span class="muted small">{{ 'build.onceFinished' | t }}</span>
                   }
                 </div>
               }
             </li>
           }
           @if (!state.steps.length) {
-            <li class="empty muted">{{ busy() ? 'The actions appear here as JTests finds them.' : 'No action yet: say in the chat what the test should do.' }}</li>
+            <li class="empty muted">{{ (busy() ? 'build.actionsComing' : 'build.noAction') | t }}</li>
           }
         </ol>
         @if (state.steps.length && !state.checks) {
-          <p class="muted small">No check yet: the test would only fail on an element it does not find. Ask for one: “check the cart shows 1”.</p>
+          <p class="muted small">{{ 'build.noCheck' | t }}</p>
         }
       } @else {
-        <p class="empty muted">{{ withoutPlan() ? 'Written by hand: no list of actions.' : 'Choose or create a test.' }}</p>
+        <p class="empty muted">{{ (withoutPlan() ? 'build.byHandNoPlan' : 'build.chooseOrCreate') | t }}</p>
       }
     </section>
   </div>

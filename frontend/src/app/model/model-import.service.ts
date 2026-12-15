@@ -1,5 +1,5 @@
 import { Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
-import { apiErrorMessage } from '@jtools/web';
+import { TextsService, apiErrorMessage } from '@jtools/web';
 import { ApiService, ImportStatus, IntegratedModels, ModelImportState } from '../api.service';
 import { ModelStateService } from '../model-state.service';
 
@@ -13,6 +13,7 @@ import { ModelStateService } from '../model-state.service';
 export class ModelImportService implements OnDestroy {
   private readonly api = inject(ApiService);
   private readonly modelState = inject(ModelStateService);
+  private readonly texts = inject(TextsService);
   readonly list = signal<IntegratedModels | undefined>(undefined);
   readonly importing = computed(() => this.list()?.importing.status === 'running');
   /** Why the last read of the list failed; cleared by the next one that does not. */
@@ -51,6 +52,13 @@ export class ModelImportService implements OnDestroy {
     else this.refresh();
   }
 
+  /** A size as a person reads it, in the page's language: 1.8 GB, 750 MB, 12 kB (« 1.8 Go »). */
+  size(bytes: number): string {
+    if (bytes >= 1e9) return this.texts.t('modelImport.gigabytes', (bytes / 1e9).toFixed(1));
+    if (bytes >= 1e6) return this.texts.t('modelImport.megabytes', Math.round(bytes / 1e6));
+    return this.texts.t('modelImport.kilobytes', Math.round(bytes / 1e3));
+  }
+
   ngOnDestroy(): void {
     clearTimeout(this.timer);
   }
@@ -59,11 +67,4 @@ export class ModelImportService implements OnDestroy {
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.refresh(), milliseconds);
   }
-}
-
-/** A size as a person reads it: 1.8 GB, 750 MB, 12 kB. */
-export function shownSize(bytes: number): string {
-  if (bytes >= 1e9) return (bytes / 1e9).toFixed(1) + ' GB';
-  if (bytes >= 1e6) return Math.round(bytes / 1e6) + ' MB';
-  return Math.round(bytes / 1e3) + ' kB';
 }

@@ -1,5 +1,6 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { TextPipe } from '@jtools/web';
 import { ApiService, Site } from '../api.service';
 import { CallStatus } from '../shared/call-status';
 import { DeleteButton } from '../shared/delete-button';
@@ -13,24 +14,24 @@ import { SiteSelectionService } from '../site-selection.service';
  */
 @Component({
   selector: 'app-site-detail',
-  imports: [RouterLink, CallStatus, DeleteButton, SiteMapStatus],
+  imports: [RouterLink, CallStatus, DeleteButton, SiteMapStatus, TextPipe],
   template: `
     @if (!id()) {
-      <p class="panel muted">Choose a site in the list, or + New site to add one to test.</p>
+      <p class="panel muted">{{ 'sites.choose' | t }}</p>
     } @else if (creating()) {
       <form class="panel stack" (submit)="$event.preventDefault(); create()">
-        <div class="detail-head"><h2>New site</h2></div>
+        <div class="detail-head"><h2>{{ 'sites.newTitle' | t }}</h2></div>
         <div class="grid">
-          <label class="field">Name <input [value]="name()" (input)="name.set(value($event))" placeholder="My shop" /></label>
+          <label class="field">{{ 'name.label' | t }} <input [value]="name()" (input)="name.set(value($event))" [placeholder]="'sites.namePlaceholder' | t" /></label>
           <label class="field">
-            Address
+            {{ 'sites.address' | t }}
             <input type="url" [value]="url()" (input)="url.set(value($event))" placeholder="https://shop.example.com/login" />
           </label>
         </div>
-        <p class="muted small">Its address without its login: JTests asks for the login for the session, and never writes it.</p>
+        <p class="muted small">{{ 'sites.addressHint' | t }}</p>
         <div class="detail-actions">
-          <button type="submit" [disabled]="!!call.busy() || !name().trim() || !url().trim()">Create site</button>
-          <button type="button" class="secondary" (click)="leave()">Cancel</button>
+          <button type="submit" [disabled]="!!call.busy() || !name().trim() || !url().trim()">{{ 'sites.create' | t }}</button>
+          <button type="button" class="secondary" (click)="leave()">{{ 'common.cancel' | t }}</button>
         </div>
         <app-call-status [call]="call" />
       </form>
@@ -40,64 +41,62 @@ import { SiteSelectionService } from '../site-selection.service';
           <h2>{{ site.name }}</h2>
           <span class="muted">{{ site.url }}</span>
           @if (inUse()) {
-            <span class="badge passed">in use</span>
+            <span class="badge passed">{{ 'sites.inUse' | t }}</span>
           }
         </div>
         <div class="detail-actions">
           <button type="button" (click)="selection.select(site.id)" [disabled]="inUse()"
-                  title="The site Build, Tests, Suites and Runs work on">Use this site</button>
-          <button type="button" class="secondary" (click)="openSite(site)">Open the site</button>
-          <app-delete-button [what]="'the site ' + site.name" consequence="Its runs go too; its tests and suites must be deleted first."
+                  [title]="'sites.useHint' | t">{{ 'sites.use' | t }}</button>
+          <button type="button" class="secondary" (click)="openSite(site)">{{ 'sites.open' | t }}</button>
+          <app-delete-button [what]="'delete.site' | t: site.name" [consequence]="'sites.deleteConsequence' | t"
                              [disabled]="!!call.busy()" (confirmed)="remove(site)" />
         </div>
         <app-call-status [call]="call" />
 
         <form class="stack-tight" (submit)="$event.preventDefault(); save(site)">
           <div class="grid">
-            <label class="field">Name <input [value]="name()" (input)="name.set(value($event))" /></label>
-            <label class="field">Address <input type="url" [value]="url()" (input)="url.set(value($event))" /></label>
+            <label class="field">{{ 'name.label' | t }} <input [value]="name()" (input)="name.set(value($event))" /></label>
+            <label class="field">{{ 'sites.address' | t }} <input type="url" [value]="url()" (input)="url.set(value($event))" /></label>
           </div>
           <div class="row">
-            <button type="submit" [disabled]="!!call.busy() || !changed() || !name().trim() || !url().trim()">Save</button>
+            <button type="submit" [disabled]="!!call.busy() || !changed() || !name().trim() || !url().trim()">{{ 'common.save' | t }}</button>
             @if (changed()) {
-              <span class="muted">Not saved yet.</span>
-              <button type="button" class="link" (click)="reset(site)">Undo the changes</button>
+              <span class="muted">{{ 'sites.notSaved' | t }}</span>
+              <button type="button" class="link" (click)="reset(site)">{{ 'sites.undo' | t }}</button>
             }
           </div>
         </form>
 
         <div class="stack-tight">
-          <h3>Its login, for this session</h3>
+          <h3>{{ 'sites.login' | t }}</h3>
           @if (givingLogin()) {
             <form class="row" (submit)="$event.preventDefault(); setLogin(site)">
-              <input autocomplete="off" data-1p-ignore data-lpignore="true" placeholder="login" aria-label="Login" [value]="username()"
+              <input autocomplete="off" data-1p-ignore data-lpignore="true" [placeholder]="'login.usernamePlaceholder' | t" [attr.aria-label]="'login.username' | t" [value]="username()"
                      (input)="username.set(value($event))" />
-              <input type="password" autocomplete="off" data-1p-ignore data-lpignore="true" placeholder="password" aria-label="Password"
+              <input type="password" autocomplete="off" data-1p-ignore data-lpignore="true" [placeholder]="'login.passwordPlaceholder' | t" [attr.aria-label]="'login.password' | t"
                      [value]="password()" (input)="password.set(value($event))" />
-              <button type="submit" [disabled]="!!call.busy() || !username() || !password()">Use it</button>
-              <button type="button" class="link" (click)="closeLogin()">Cancel</button>
+              <button type="submit" [disabled]="!!call.busy() || !username() || !password()">{{ 'sites.useLogin' | t }}</button>
+              <button type="button" class="link" (click)="closeLogin()">{{ 'common.cancel' | t }}</button>
             </form>
           } @else {
             <div class="row">
-              <span class="badge" [class.passed]="site.loginSet">{{ site.loginSet ? 'given for this session' : 'none given' }}</span>
-              <button type="button" class="link" (click)="givingLogin.set(true)">{{ site.loginSet ? 'Change it' : 'Give it' }}</button>
+              <span class="badge" [class.passed]="site.loginSet">{{ (site.loginSet ? 'sites.loginGiven' : 'sites.loginNone') | t }}</span>
+              <button type="button" class="link" (click)="givingLogin.set(true)">{{ (site.loginSet ? 'sites.loginChange' : 'sites.loginGive') | t }}</button>
               @if (site.loginSet) {
-                <button type="button" class="link" (click)="forget(site)">Forget it</button>
+                <button type="button" class="link" (click)="forget(site)">{{ 'login.forget' | t }}</button>
               }
             </div>
           }
-          <p class="muted small">
-            Kept in memory while JTests runs — never written, never sent to the model — and given to the tests that log in.
-          </p>
+          <p class="muted small">{{ 'sites.loginKept' | t }}</p>
         </div>
 
         <div class="stack-tight">
-          <h3>Its map</h3>
+          <h3>{{ 'sites.map' | t }}</h3>
           <app-site-map-status [site]="site.id" />
         </div>
       </section>
     } @else if (selection.sites().length) {
-      <p class="panel">There is no site {{ id() }}. <a routerLink="/sites">Back to the sites</a></p>
+      <p class="panel">{{ 'sites.unknown' | t: id() }} <a routerLink="/sites">{{ 'sites.back' | t }}</a></p>
     }
   `,
   styles: `
@@ -163,7 +162,7 @@ export class SiteDetail {
 
   protected create(): void {
     const first = this.selection.sites().length === 0;
-    this.call.send('Adding…', this.api.saveSite('', this.name().trim(), this.url().trim()), (site) => {
+    this.call.send('common.adding', this.api.saveSite('', this.name().trim(), this.url().trim()), (site) => {
       this.selection.updated(site);
       if (first) this.selection.select(site.id);
       void this.router.navigate(['/sites', site.id]);
@@ -171,14 +170,14 @@ export class SiteDetail {
   }
 
   protected save(site: Site): void {
-    this.call.send('Saving…', this.api.saveSite(site.id, this.name().trim(), this.url().trim()), (saved) => {
+    this.call.send('common.saving', this.api.saveSite(site.id, this.name().trim(), this.url().trim()), (saved) => {
       this.selection.updated(saved);
       this.reset(saved);
     });
   }
 
   protected setLogin(site: Site): void {
-    this.call.send('…', this.api.setLogin(site.id, this.username(), this.password()), (saved) => {
+    this.call.send('common.working', this.api.setLogin(site.id, this.username(), this.password()), (saved) => {
       this.selection.updated(saved);
       this.closeLogin();
     });
@@ -191,11 +190,11 @@ export class SiteDetail {
   }
 
   protected forget(site: Site): void {
-    this.call.send('…', this.api.forgetLogin(site.id), (saved) => this.selection.updated(saved));
+    this.call.send('common.working', this.api.forgetLogin(site.id), (saved) => this.selection.updated(saved));
   }
 
   protected remove(site: Site): void {
-    this.call.send('Deleting…', this.api.deleteSite(site.id), () => {
+    this.call.send('common.deleting', this.api.deleteSite(site.id), () => {
       this.selection.refreshSites();
       void this.router.navigate(['/sites']);
     });

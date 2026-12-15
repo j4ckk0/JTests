@@ -1,10 +1,21 @@
 import { Component, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { TextPipe } from '@jtools/web';
 import { ApiService, Run } from '../api.service';
 import { CodeView } from '../shared/code-view';
 import { LocalTime } from '../shared/local-time';
+import { TextCountPipe } from '../shared/text-count';
 import { ViewCall } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
+import { RUN_STATUS } from './runs';
+
+/** A test's or a step's result as the page shows it: the runner's code, each with its text's key. */
+const RESULT_STATUS: Record<string, string> = {
+  passed: 'runs.result.passed',
+  failed: 'runs.result.failed',
+  aborted: 'runs.result.notRun',
+  skipped: 'runs.result.notRun',
+};
 
 /**
  * One run: each step's result as it comes, the failures' messages and traces, the screenshot of a page where a step
@@ -12,22 +23,22 @@ import { SiteSelectionService } from '../site-selection.service';
  */
 @Component({
   selector: 'app-run-detail',
-  imports: [RouterLink, LocalTime, CodeView],
+  imports: [RouterLink, LocalTime, CodeView, TextPipe, TextCountPipe],
   template: `
     @if (!id()) {
-      <p class="panel muted">Choose a run in the list: each step's result, the screenshots, its bug report.</p>
+      <p class="panel muted">{{ 'runs.choose' | t }}</p>
     } @else if (run(); as run) {
       <section class="panel stack">
         <div class="detail-head">
           <h2>{{ run.title }}</h2>
-          <span class="badge {{ run.status }}">{{ run.status }}</span>
-          <span class="muted">started {{ run.startedAt | localTime }}@if (run.endedAt) {, ended {{ run.endedAt | localTime: 'time' }}}</span>
+          <span class="badge {{ run.status }}">{{ status[run.status] | t }}</span>
+          <span class="muted">{{ run.endedAt ? ('runs.startedEnded' | t: (run.startedAt | localTime) : (run.endedAt | localTime: 'time')) : ('runs.started' | t: (run.startedAt | localTime)) }}</span>
         </div>
         <div class="detail-actions">
-          <span>{{ run.passed }} passed · {{ run.failed }} failed{{ run.skipped ? ' · ' + run.skipped + ' not run' : '' }}</span>
+          <span>{{ 'runs.passed' | tn: run.passed }} · {{ 'runs.failed' | tn: run.failed }}{{ run.skipped ? ' · ' + ('runs.notRun' | tn: run.skipped) : '' }}</span>
           @if (run.status === 'running') {
-            <span class="busy" role="status">{{ run.running ? 'Running ' + run.running + '…' : 'Starting…' }}</span>
-            <button type="button" class="danger stop" (click)="cancel(run.id)">Stop</button>
+            <span class="busy" role="status">{{ run.running ? ('runs.running' | t: run.running) : ('runs.starting' | t) }}</span>
+            <button type="button" class="danger stop" (click)="cancel(run.id)">{{ 'runs.stop' | t }}</button>
           }
         </div>
         @if (run.error) {
@@ -38,7 +49,7 @@ import { SiteSelectionService } from '../site-selection.service';
         }
         <table class="list">
           <thead>
-            <tr><th>Step</th><th>Result</th><th>Time</th></tr>
+            <tr><th>{{ 'runs.step' | t }}</th><th>{{ 'runs.result' | t }}</th><th>{{ 'runs.time' | t }}</th></tr>
           </thead>
           <tbody>
             @for (result of run.results ?? []; track $index) {
@@ -58,23 +69,23 @@ import { SiteSelectionService } from '../site-selection.service';
                     </details>
                   }
                 </td>
-                <td><span class="badge {{ result.status }}">{{ result.status === 'aborted' || result.status === 'skipped' ? 'not run' : result.status }}</span></td>
+                <td><span class="badge {{ result.status }}">{{ resultStatus[result.status] ? (resultStatus[result.status] | t) : result.status }}</span></td>
                 <td class="muted">{{ (result.durationMs / 1000).toFixed(1) }} s</td>
               </tr>
             } @empty {
-              <tr><td colspan="3" class="muted">{{ run.status === 'running' ? 'No test has ended yet.' : 'No test ran.' }}</td></tr>
+              <tr><td colspan="3" class="muted">{{ (run.status === 'running' ? 'runs.noneEnded' : 'runs.noneRan') | t }}</td></tr>
             }
           </tbody>
         </table>
         @for (name of run.screenshots ?? []; track name) {
           <figure>
-            <a [href]="screenshot(name)" [download]="name"><img [src]="screenshot(name)" [alt]="'The page when ' + name.replace('.png', '') + ' failed'" /></a>
-            <figcaption class="muted">{{ name }}: the page when the step failed, as it was (what it shows is not scrubbed).</figcaption>
+            <a [href]="screenshot(name)" [download]="name"><img [src]="screenshot(name)" [alt]="'runs.screenshotAlt' | t: name.replace('.png', '')" /></a>
+            <figcaption class="muted">{{ 'runs.screenshotCaption' | t: name }}</figcaption>
           </figure>
         }
         @if (run.output?.length) {
           <details>
-            <summary>Output ({{ run.output!.length }} lines)</summary>
+            <summary>{{ 'runs.output' | tn: run.output!.length }}</summary>
             <pre class="code">{{ run.output!.join('\\n') }}</pre>
           </details>
         }
@@ -82,14 +93,11 @@ import { SiteSelectionService } from '../site-selection.service';
       @if (run.status !== 'running') {
         <section class="panel stack report">
           <div class="row">
-            <h2>Bug report</h2>
+            <h2>{{ 'runs.report' | t }}</h2>
             <span class="grow"></span>
-            <button type="button" class="secondary" (click)="showReport(run.id)" [disabled]="!!call.busy()">{{ report() ? 'Again' : 'Write it' }}</button>
+            <button type="button" class="secondary" (click)="showReport(run.id)" [disabled]="!!call.busy()">{{ (report() ? 'runs.reportAgain' : 'runs.reportWrite') | t }}</button>
           </div>
-          <p class="muted">
-            Passed or not, the step that failed, what was expected and what happened, the steps to reproduce it, the
-            stack trace, the site and the browser: in Markdown, to paste into a bug tracker. Save the screenshots beside it.
-          </p>
+          <p class="muted">{{ 'runs.reportHint' | t }}</p>
           @if (report(); as text) {
             <app-code-view [source]="text" [fileName]="run.id + '-report.md'" />
           }
@@ -128,6 +136,8 @@ export class RunDetail {
   private readonly selection = inject(SiteSelectionService);
   private readonly api = inject(ApiService);
   protected readonly call = new ViewCall();
+  protected readonly status = RUN_STATUS;
+  protected readonly resultStatus = RESULT_STATUS;
   protected readonly run = signal<Run | undefined>(undefined);
   protected readonly report = signal<string | undefined>(undefined);
 
@@ -150,7 +160,7 @@ export class RunDetail {
   }
 
   protected showReport(id: string): void {
-    this.call.send('Writing the report…', this.api.runReport(this.selection.selectedId(), id), (text) => this.report.set(text));
+    this.call.send('runs.writingReport', this.api.runReport(this.selection.selectedId(), id), (text) => this.report.set(text));
   }
 
   protected screenshot(name: string): string {
@@ -158,7 +168,7 @@ export class RunDetail {
   }
 
   protected cancel(id: string): void {
-    this.call.send('Stopping…', this.api.cancelRun(id), () => this.load(this.selection.selectedId(), id));
+    this.call.send('runs.stopping', this.api.cancelRun(id), () => this.load(this.selection.selectedId(), id));
   }
 
   private load(site: string, id: string): void {

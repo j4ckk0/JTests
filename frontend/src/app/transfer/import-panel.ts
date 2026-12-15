@@ -1,4 +1,5 @@
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { TextPipe, TextsService } from '@jtools/web';
 import { ApiService, ImportAction, ImportChoices, ImportReport } from '../api.service';
 import { LocalTime } from '../shared/local-time';
 import { ViewCall } from '../shared/view-call';
@@ -11,6 +12,15 @@ export interface ChosenFile {
 }
 
 /**
+ * What the import does with a test or a suite, said before it or once done: keys of the page's texts, one set for each,
+ * for French says them in the gender of the noun (« ajouté », « ajoutée »).
+ */
+const TEST_TO_DO: Record<ImportAction, string> = { add: 'import.testAdd', replace: 'import.testReplace', skip: 'import.testSkip' };
+const TEST_DONE: Record<ImportAction, string> = { add: 'import.testAdded', replace: 'import.testReplaced', skip: 'import.testSkipped' };
+const SUITE_TO_DO: Record<ImportAction, string> = { add: 'import.suiteAdd', replace: 'import.suiteReplace', skip: 'import.suiteSkip' };
+const SUITE_DONE: Record<ImportAction, string> = { add: 'import.suiteAdded', replace: 'import.suiteReplaced', skip: 'import.suiteSkipped' };
+
+/**
  * A JTests file imported into the site worked on: first what the server says the import would do — each test new
  * or already on the site, Java written by hand, each suite —, again whenever a choice changes; then the import, and
  * what it did. Java written by hand is imported only once the user says they trust where the file comes from. The
@@ -18,32 +28,25 @@ export interface ChosenFile {
  */
 @Component({
   selector: 'app-import-panel',
-  imports: [LocalTime],
+  imports: [LocalTime, TextPipe],
   template: `
-    <section class="stack" aria-label="Import a JTests file">
+    <section class="stack" [attr.aria-label]="'import.panelLabel' | t">
       <h3>
-        {{ done() ? 'Imported' : 'Import' }} {{ file().name }}
-        <span class="muted">into {{ selection.site()?.name }}</span>
+        {{ (done() ? 'import.headingImported' : 'import.headingImport') | t: file().name }}
+        <span class="muted">{{ 'import.into' | t: selection.site()?.name }}</span>
       </h3>
       @if (report(); as report) {
         <p class="muted">
-          Exported from {{ report.fromSite || 'a site' }}
-          @if (report.fromUrl) {
-            ({{ report.fromUrl }})
-          }
-          by JTests {{ report.jtests || '?' }}
-          @if (report.exportedAt) {
-            , {{ report.exportedAt | localTime }}
-          }
-          . A test JTests wrote comes as its plan: JTests writes its Java for this site's address.
+          {{ report.exportedAt ? ('import.exportedFromAt' | t: origin(report) : (report.jtests || '?') : (report.exportedAt | localTime)) : ('import.exportedFrom' | t: origin(report) : (report.jtests || '?')) }}
+          {{ 'import.asPlan' | t }}
         </p>
         <table class="list">
           <thead>
             <tr>
-              <th>Test</th>
-              <th>What it is</th>
-              <th>This site</th>
-              <th>Import</th>
+              <th>{{ 'import.test' | t }}</th>
+              <th>{{ 'import.whatItIs' | t }}</th>
+              <th>{{ 'import.thisSite' | t }}</th>
+              <th>{{ 'import.import' | t }}</th>
             </tr>
           </thead>
           <tbody>
@@ -52,15 +55,15 @@ export interface ChosenFile {
                 <td>{{ test.name }}</td>
                 <td>
                   @if (test.handWritten) {
-                    <span class="badge failed">Java written by hand</span>
+                    <span class="badge failed">{{ 'import.handWritten' | t }}</span>
                     <span class="muted">{{ test.note }}</span>
                   } @else {
                     {{ test.request }}
                   }
                 </td>
-                <td>{{ test.exists ? 'has one' : 'new' }}</td>
+                <td>{{ (test.exists ? 'import.testExists' : 'import.testNew') | t }}</td>
                 <td>
-                  <span class="badge {{ test.action }}">{{ words(test.action) }}</span>
+                  <span class="badge {{ test.action }}">{{ (done() ? TEST_DONE : TEST_TO_DO)[test.action] | t }}</span>
                   <span class="muted">{{ test.reason }}</span>
                 </td>
               </tr>
@@ -71,10 +74,10 @@ export interface ChosenFile {
           <table class="list">
             <thead>
               <tr>
-                <th>Suite</th>
-                <th>Its tests</th>
-                <th>This site</th>
-                <th>Import</th>
+                <th>{{ 'import.suite' | t }}</th>
+                <th>{{ 'import.itsTests' | t }}</th>
+                <th>{{ 'import.thisSite' | t }}</th>
+                <th>{{ 'import.import' | t }}</th>
               </tr>
             </thead>
             <tbody>
@@ -84,9 +87,9 @@ export interface ChosenFile {
                     {{ suite.name }} <span class="muted">{{ suite.title }}</span>
                   </td>
                   <td>{{ suite.tests.join(', ') }}</td>
-                  <td>{{ suite.exists ? 'has one' : 'new' }}</td>
+                  <td>{{ (suite.exists ? 'import.suiteExists' : 'import.suiteNew') | t }}</td>
                   <td>
-                    <span class="badge {{ suite.action }}">{{ words(suite.action) }}</span>
+                    <span class="badge {{ suite.action }}">{{ (done() ? SUITE_DONE : SUITE_TO_DO)[suite.action] | t }}</span>
                     <span class="muted">{{ suite.reason }}</span>
                   </td>
                 </tr>
@@ -102,7 +105,7 @@ export interface ChosenFile {
               [disabled]="busy()"
               (change)="choose($any($event.target).checked, trust())"
             />
-            replace what this site has under the same names (else it is kept as it is)
+            {{ 'import.replace' | t }}
           </label>
           @if (report.handWritten) {
             <label class="inline notice">
@@ -112,17 +115,16 @@ export interface ChosenFile {
                 [disabled]="busy()"
                 (change)="choose(replace(), $any($event.target).checked)"
               />
-              It contains code written by hand: it runs on this computer when the test runs — import
-              it, I trust where it comes from
+              {{ 'import.trust' | t }}
             </label>
           }
           <div class="row">
-            <button type="button" (click)="importFile()" [disabled]="busy() || !importable()">Import</button>
+            <button type="button" (click)="importFile()" [disabled]="busy() || !importable()">{{ 'import.import' | t }}</button>
           </div>
         }
       }
       @if (call.busy(); as doing) {
-        <p class="busy" role="status">{{ doing }}</p>
+        <p class="busy" role="status">{{ doing | t }}</p>
       }
       @if (call.error(); as error) {
         <p class="error" role="alert">{{ error }}</p>
@@ -146,7 +148,12 @@ export class ImportPanel {
   readonly imported = output<void>();
   protected readonly selection = inject(SiteSelectionService);
   private readonly api = inject(ApiService);
+  private readonly texts = inject(TextsService);
   protected readonly call = new ViewCall();
+  protected readonly TEST_TO_DO = TEST_TO_DO;
+  protected readonly TEST_DONE = TEST_DONE;
+  protected readonly SUITE_TO_DO = SUITE_TO_DO;
+  protected readonly SUITE_DONE = SUITE_DONE;
   /** Waiting for the server: a preview, or the import itself, which closing the dialog would lose. */
   readonly busy = computed(() => !!this.call.busy());
   protected readonly report = signal<ImportReport | undefined>(undefined);
@@ -185,7 +192,7 @@ export class ImportPanel {
     this.replace.set(replace);
     this.trust.set(trust);
     const asked = this.choices();
-    this.call.send('Reading the file…', this.api.previewImport(this.selection.selectedId(), this.file().text, asked), (report) => {
+    this.call.send('import.reading', this.api.previewImport(this.selection.selectedId(), this.file().text, asked), (report) => {
       this.report.set(report);
       this.previewed.set(asked);
     });
@@ -193,7 +200,7 @@ export class ImportPanel {
 
   protected importFile(): void {
     this.call.send(
-      'Importing…',
+      'import.importing',
       this.api.importTests(this.selection.selectedId(), this.file().text, this.choices()),
       (report) => {
         this.report.set(report);
@@ -203,14 +210,10 @@ export class ImportPanel {
     );
   }
 
-  /** What the import does with an item, said before it, or once done. */
-  protected words(action: ImportAction): string {
-    const done = this.done();
-    return {
-      add: done ? 'added' : 'add',
-      replace: done ? 'replaced' : 'replace',
-      skip: done ? 'left out' : 'leave out',
-    }[action];
+  /** Where the file was exported from: its site's name, else "a site" in the page's language, with its address. */
+  protected origin(report: ImportReport): string {
+    const site = report.fromSite || this.texts.t('import.aSite');
+    return report.fromUrl ? `${site} (${report.fromUrl})` : site;
   }
 
   private choices(): ImportChoices {

@@ -1,5 +1,7 @@
 import { Component, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { TextPipe } from '@jtools/web';
+import { TextCountPipe } from './text-count';
 import { ApiService, SiteMapView } from '../api.service';
 import { SiteSelectionService } from '../site-selection.service';
 import { ViewCall, valueOf } from './view-call';
@@ -11,21 +13,21 @@ import { ViewCall, valueOf } from './view-call';
  */
 @Component({
   selector: 'app-site-map-status',
-  imports: [RouterLink],
+  imports: [RouterLink, TextPipe, TextCountPipe],
   template: `
     @if (asking()) {
       <form class="ask-login" (submit)="$event.preventDefault(); analyseWithLogin()">
-        <span class="muted">To map the pages behind its login, the analysis logs in. Its login, for this session only — never written:</span>
+        <span class="muted">{{ 'mapStatus.askLogin' | t }}</span>
         <span class="row">
-          <input autocomplete="off" data-1p-ignore data-lpignore="true" placeholder="login" aria-label="Login" [value]="username()"
+          <input autocomplete="off" data-1p-ignore data-lpignore="true" [placeholder]="'login.usernamePlaceholder' | t" [attr.aria-label]="'login.username' | t" [value]="username()"
             (input)="username.set(value($event))" />
-          <input type="password" autocomplete="off" data-1p-ignore data-lpignore="true" placeholder="password" aria-label="Password"
+          <input type="password" autocomplete="off" data-1p-ignore data-lpignore="true" [placeholder]="'login.passwordPlaceholder' | t" [attr.aria-label]="'login.password' | t"
             [value]="password()" (input)="password.set(value($event))" />
-          <button type="submit" [disabled]="!!call.busy() || !username() || !password()">Log in and analyse</button>
+          <button type="submit" [disabled]="!!call.busy() || !username() || !password()">{{ 'mapStatus.logInAndAnalyse' | t }}</button>
         </span>
         <span>
-          <button type="button" class="link" (click)="start()" [disabled]="!!call.busy()">The site has no login: analyse it</button> ·
-          <button type="button" class="link" (click)="asking.set(false)">Cancel</button>
+          <button type="button" class="link" (click)="start()" [disabled]="!!call.busy()">{{ 'mapStatus.noLogin' | t }}</button> ·
+          <button type="button" class="link" (click)="asking.set(false)">{{ 'common.cancel' | t }}</button>
         </span>
       </form>
     } @else if (map(); as map) {
@@ -33,30 +35,30 @@ import { ViewCall, valueOf } from './view-call';
         @if (map.running) {
           <span class="spinner" aria-hidden="true"></span>
           @if (map.naming) {
-            {{ map.found }} {{ map.found === 1 ? 'page' : 'pages' }} found: asking the language model what each one is for…
+            {{ 'mapStatus.naming' | tn: map.found }}
           } @else {
-            Analysing the site… {{ map.found }} {{ map.found === 1 ? 'page' : 'pages' }} found{{ map.at ? ', reading ' + map.at : '' }}.
+            {{ map.at ? ('mapStatus.analysingAt' | tn: map.found : map.at) : ('mapStatus.analysing' | tn: map.found) }}
           }
-          <button type="button" class="link" (click)="stop()" [disabled]="!!call.busy()">Stop</button>
+          <button type="button" class="link" (click)="stop()" [disabled]="!!call.busy()">{{ 'mapStatus.stop' | t }}</button>
         } @else if (map.pages) {
           <span class="badge" [class.passed]="map.complete"
-            [title]="map.complete ? 'Every page its links lead to is mapped' : 'Some of its pages only: see why below'">
-            Its map: {{ map.pages }} {{ map.pages === 1 ? 'page' : 'pages' }}{{ map.complete ? '' : ', in part' }}
+            [title]="(map.complete ? 'mapStatus.complete' : 'mapStatus.partial') | t">
+            {{ map.complete ? ('mapStatus.pages' | tn: map.pages) : ('mapStatus.pagesPartial' | tn: map.pages) }}
           </span>
-          analysed {{ map.analysedAt }}.
-          <a [routerLink]="['/sites', map.site, 'map']">See it</a> ·
-          <button type="button" class="link" (click)="analyse()" [disabled]="!!call.busy()" [title]="hint">Analyse again</button>
+          {{ 'mapStatus.analysedAt' | t: map.analysedAt }}
+          <a [routerLink]="['/sites', map.site, 'map']">{{ 'mapStatus.seeIt' | t }}</a> ·
+          <button type="button" class="link" (click)="analyse()" [disabled]="!!call.busy()" [title]="'mapStatus.hint' | t">{{ 'mapStatus.analyseAgain' | t }}</button>
         } @else {
-          No map yet: it helps the model find the site's pages.
-          <button type="button" class="link" (click)="analyse()" [disabled]="!!call.busy()" [title]="hint">Analyse the site</button>
+          {{ 'mapStatus.none' | t }}
+          <button type="button" class="link" (click)="analyse()" [disabled]="!!call.busy()" [title]="'mapStatus.hint' | t">{{ 'mapStatus.analyse' | t }}</button>
           @if (map.notes) {
-            · <a [routerLink]="['/sites', map.site, 'map']">Its notes</a>
+            · <a [routerLink]="['/sites', map.site, 'map']">{{ 'mapStatus.notes' | t }}</a>
           }
         }
         @if (!map.running && map.note) {
           <span class="note">{{ map.note }}
             @if (map.needsLogin) {
-              <button type="button" class="link" (click)="asking.set(true)">Give it and analyse again</button>
+              <button type="button" class="link" (click)="asking.set(true)">{{ 'mapStatus.giveLogin' | t }}</button>
             }
           </span>
         }
@@ -115,7 +117,6 @@ export class SiteMapStatus {
   protected readonly asking = signal(false);
   protected readonly username = signal('');
   protected readonly password = signal('');
-  protected readonly hint = 'JTests follows the site’s links out of sight for a few minutes: analyse only a site you may test.';
 
   constructor() {
     effect(() => {
@@ -157,7 +158,7 @@ export class SiteMapStatus {
 
   /** The login given for the session, then the analysis started with it. */
   protected analyseWithLogin(): void {
-    this.call.send('…', this.api.setLogin(this.site(), this.username(), this.password()), (saved) => {
+    this.call.send('common.working', this.api.setLogin(this.site(), this.username(), this.password()), (saved) => {
       this.selection.updated(saved);
       this.password.set('');
       this.start();
@@ -166,10 +167,10 @@ export class SiteMapStatus {
 
   protected start(): void {
     this.asking.set(false);
-    this.call.send('…', this.api.analyseSite(this.site()), (map) => this.show(map));
+    this.call.send('common.working', this.api.analyseSite(this.site()), (map) => this.show(map));
   }
 
   protected stop(): void {
-    this.call.send('…', this.api.stopSiteAnalysis(this.site()), (map) => this.show(map));
+    this.call.send('common.working', this.api.stopSiteAnalysis(this.site()), (map) => this.show(map));
   }
 }

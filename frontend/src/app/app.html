@@ -1,39 +1,39 @@
 @if (stopped()) {
   <main class="stopped">
-    <p class="big">JTests stopped</p>
-    <p>The server has been shut down; you can close this window.</p>
+    <p class="big">{{ 'app.stopped' | t }}</p>
+    <p>{{ 'app.stoppedDetail' | t }}</p>
   </main>
 } @else {
   <header [attr.inert]="dialogs.open() ? '' : null">
     <jtools-menu-bar [name]="about()?.name ?? 'JTests'" (stopped)="stopped.set(true)">
-      <p about>JTests builds Playwright tests from what you tell it, with a language model and a browser it drives, then shows and runs them.</p>
-      <button fileItems type="button" (click)="dialogs.importTests()">Import tests…</button>
-      <button fileItems type="button" (click)="dialogs.exportTests()">Export tests…</button>
-      <button fileItems type="button" (click)="dialogs.downloadModel()">Download a model…</button>
-      <button fileItems type="button" (click)="dialogs.importModel()">Import a model…</button>
-      <button helpItems type="button" (click)="openPage(modelsPage)">Language models to download…</button>
-      <button helpItems type="button" (click)="openPage(releasesPage)">JTests releases…</button>
-      <button helpItems type="button" (click)="openPage(noticePage)">Licences and third-party software…</button>
-      <button helpItems type="button" (click)="openPage(componentsPage)">What JTests carries…</button>
+      <p about>{{ 'app.about' | t }}</p>
+      <button fileItems type="button" (click)="dialogs.importTests()">{{ 'menu.importTests' | t }}</button>
+      <button fileItems type="button" (click)="dialogs.exportTests()">{{ 'menu.exportTests' | t }}</button>
+      <button fileItems type="button" (click)="dialogs.downloadModel()">{{ 'menu.downloadModel' | t }}</button>
+      <button fileItems type="button" (click)="dialogs.importModel()">{{ 'menu.importModel' | t }}</button>
+      <button helpItems type="button" (click)="openPage(modelsPage)">{{ 'menu.modelsPage' | t }}</button>
+      <button helpItems type="button" (click)="openPage(releasesPage)">{{ 'menu.releasesPage' | t }}</button>
+      <button helpItems type="button" (click)="openPage(noticePage)">{{ 'menu.noticePage' | t }}</button>
+      <button helpItems type="button" (click)="openPage(componentsPage)">{{ 'menu.componentsPage' | t }}</button>
     </jtools-menu-bar>
     <app-work-bar />
   </header>
 
   <div class="body" [attr.inert]="dialogs.open() ? '' : null">
-    <nav aria-label="Views">
-      <a routerLink="/build" routerLinkActive="active">Build</a>
+    <nav [attr.aria-label]="'nav.label' | t">
+      <a routerLink="/build" routerLinkActive="active">{{ 'nav.build' | t }}</a>
       <hr />
-      <a routerLink="/tests" routerLinkActive="active">Tests</a>
-      <a routerLink="/suites" routerLinkActive="active">Suites</a>
-      <a routerLink="/runs" routerLinkActive="active">Runs</a>
+      <a routerLink="/tests" routerLinkActive="active">{{ 'nav.tests' | t }}</a>
+      <a routerLink="/suites" routerLinkActive="active">{{ 'nav.suites' | t }}</a>
+      <a routerLink="/runs" routerLinkActive="active">{{ 'nav.runs' | t }}</a>
       <hr />
-      <a routerLink="/sites" routerLinkActive="active">Sites</a>
-      <a routerLink="/model" routerLinkActive="active">Language model</a>
+      <a routerLink="/sites" routerLinkActive="active">{{ 'nav.sites' | t }}</a>
+      <a routerLink="/model" routerLinkActive="active">{{ 'nav.model' | t }}</a>
     </nav>
     <main>
       @if (error(); as error) {
         <p class="error">
-          {{ error }} Start JTests again, then reload this page.
+          {{ error }} {{ 'app.restart' | t }}
         </p>
       }
       <router-outlet />

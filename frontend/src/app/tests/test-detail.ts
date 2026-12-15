@@ -1,5 +1,6 @@
 import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { TextPipe } from '@jtools/web';
 import { ApiService, SavedTest, Step, TestPlan } from '../api.service';
 import { BuildDraftService } from '../build/build-draft.service';
 import { CallStatus } from '../shared/call-status';
@@ -9,6 +10,7 @@ import { DialogsService } from '../shared/dialogs.service';
 import { LocalTime } from '../shared/local-time';
 import { ViewCall, valueOf } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
+import { OUTCOME } from './test-outcome';
 import { TestsState } from './tests-state';
 
 /** A step of the plan as the user edits it: which saved step it is, its explanation, whether it keeps its expected result. */
@@ -26,44 +28,44 @@ interface PlanRow {
  */
 @Component({
   selector: 'app-test-detail',
-  imports: [RouterLink, CodeView, CallStatus, DeleteButton, LocalTime],
+  imports: [RouterLink, CodeView, CallStatus, DeleteButton, LocalTime, TextPipe],
   template: `
     @if (!name()) {
-      <p class="panel muted">Choose a test in the list. A new test is built in <a routerLink="/build">Build</a>: + New test goes there.</p>
+      <p class="panel muted">{{ 'tests.chooseHint' | t }} <a routerLink="/build">{{ 'tests.buildLink' | t }}</a>.</p>
     } @else if (!test() && loaded()) {
-      <p class="panel">This site has no test {{ name() }}. <a routerLink="/tests">Back to the tests</a></p>
+      <p class="panel">{{ 'tests.noSuchTest' | t: name() }} <a routerLink="/tests">{{ 'tests.back' | t }}</a></p>
     } @else {
     <section class="panel stack">
       <div class="detail-head">
         <h2>{{ name() }}</h2>
         @if (test(); as test) {
           @if (test.lastStatus) {
-            <span class="badge {{ test.lastStatus }}">{{ test.lastStatus }}</span>
+            <span class="badge {{ test.lastStatus }}">{{ (OUTCOME[test.lastStatus] ?? test.lastStatus) | t }}</span>
             <span class="muted">{{ test.lastRunAt | localTime }}</span>
           } @else {
-            <span class="badge">never run</span>
+            <span class="badge">{{ 'tests.neverRun' | t }}</span>
           }
         }
       </div>
       @if (test(); as test) {
         <p class="request">
-          {{ test.writtenByHand ? 'Written by hand.' : test.request }}
+          {{ test.writtenByHand ? ('tests.byHandRequest' | t) : test.request }}
           @if (test.checks === 0) {
-            <span class="badge failed">no check: it can only fail on an element it does not find</span>
+            <span class="badge failed">{{ 'tests.noCheck' | t }}</span>
           }
         </p>
       }
       <div class="detail-actions">
-        <button type="button" (click)="startRun()" [disabled]="!!call.busy()">Run</button>
-        <label class="inline"><input type="checkbox" [checked]="watch()" (change)="watch.set($any($event.target).checked)" /> watch the browser</label>
-        <button type="button" class="secondary" (click)="openInBuild()" [disabled]="!!call.busy()">Open in Build</button>
-        <button type="button" class="secondary" (click)="dialogs.exportTests({ tests: [name()!], suites: [] })">Export…</button>
-        <app-delete-button [what]="'the test ' + name()" consequence="Its Java file goes too." [disabled]="!!call.busy()" (confirmed)="remove()" />
+        <button type="button" (click)="startRun()" [disabled]="!!call.busy()">{{ 'tests.run' | t }}</button>
+        <label class="inline"><input type="checkbox" [checked]="watch()" (change)="watch.set($any($event.target).checked)" /> {{ 'tests.watchBrowser' | t }}</label>
+        <button type="button" class="secondary" (click)="openInBuild()" [disabled]="!!call.busy()">{{ 'tests.openInBuild' | t }}</button>
+        <button type="button" class="secondary" (click)="dialogs.exportTests({ tests: [name()!], suites: [] })">{{ 'tests.export' | t }}</button>
+        <app-delete-button [what]="'delete.test' | t: name()" [consequence]="'tests.deleteOne' | t" [disabled]="!!call.busy()" (confirmed)="remove()" />
       </div>
       <app-call-status [call]="call" />
       @if (inSuites().length) {
         <p class="muted">
-          In the suites
+          {{ 'tests.inSuites' | t }}
           @for (suite of inSuites(); track suite; let last = $last) {
             <a [routerLink]="['/suites', suite]">{{ suite }}</a>{{ last ? '.' : ',' }}
           }
@@ -73,40 +75,40 @@ interface PlanRow {
 
     @if (test(); as test) {
       <section class="panel stack plan">
-        <h2>The plan</h2>
+        <h2>{{ 'tests.plan' | t }}</h2>
         @if (!test.hasPlan) {
-          <p class="muted">{{ test.writtenByHand ? 'Written by hand: it has no plan.' : 'It has no plan: saved before plans were kept, or with a step JTests could not keep (the log says which). Build it again in the chat to have one.' }}</p>
+          <p class="muted">{{ (test.writtenByHand ? 'tests.byHandNoPlan' : 'tests.noPlan') | t }}</p>
         } @else if (test.editedByHand) {
-          <p class="muted">Its file was edited by hand since it was saved: its plan no longer says what it does. Edit the file, or build the test again in the chat.</p>
+          <p class="muted">{{ 'tests.editedByHand' | t }}</p>
         } @else {
           <ol class="plan-steps">
-            <li class="login"><span class="number">1</span> Open the site <span class="muted">{{ plan()!.url }}</span></li>
+            <li class="login"><span class="number">1</span> {{ 'tests.stepOpenSite' | t }} <span class="muted">{{ plan()!.url }}</span></li>
             @if (plan()?.hasLogin) {
-              <li class="login"><span class="number">{{ plan()!.loginStep }}</span> {{ plan()!.loginByHand ? 'Log in by hand' : 'Log in' }} <span class="muted">with the site's login</span></li>
+              <li class="login"><span class="number">{{ plan()!.loginStep }}</span> {{ (plan()!.loginByHand ? 'tests.stepLoginByHand' : 'tests.stepLogin') | t }} <span class="muted">{{ 'tests.withLogin' | t }}</span></li>
             }
             @for (row of rows(); track row.from; let i = $index; let last = $last) {
               <li>
                 <span class="number">{{ firstNumber() + i }}</span>
                 <div class="grow stack-tight">
-                  <input class="caption" [value]="row.caption" (input)="setCaption(i, value($event))" aria-label="What the step does" />
+                  <input class="caption" [value]="row.caption" (input)="setCaption(i, value($event))" [attr.aria-label]="'tests.stepCaption' | t" />
                   <code>{{ row.step.shown }}</code>
                   @if (row.step.expected; as expected) {
                     <label class="inline expected" [class.dropped]="!row.keepExpected">
                       <input type="checkbox" [checked]="row.keepExpected" (change)="keepExpected(i, $any($event.target).checked)" />
-                      expected: {{ expected.caption }} <code>{{ expected.shown }}</code>
+                      {{ 'tests.expected' | t: expected.caption }} <code>{{ expected.shown }}</code>
                     </label>
                   }
                 </div>
-                <button type="button" class="link" (click)="move(i, -1)" [disabled]="i === 0" title="Up">↑</button>
-                <button type="button" class="link" (click)="move(i, 1)" [disabled]="last" title="Down">↓</button>
-                <button type="button" class="link" (click)="removeStep(i)" title="Delete the step">✕</button>
+                <button type="button" class="link" (click)="move(i, -1)" [disabled]="i === 0" [title]="'tests.up' | t">↑</button>
+                <button type="button" class="link" (click)="move(i, 1)" [disabled]="last" [title]="'tests.down' | t">↓</button>
+                <button type="button" class="link" (click)="removeStep(i)" [title]="'tests.deleteStep' | t">✕</button>
               </li>
             }
           </ol>
           <div class="row">
-            <button type="button" (click)="savePlan()" [disabled]="!!call.busy() || !changed()">Save the plan</button>
-            <button type="button" class="secondary" (click)="loadPlan()" [disabled]="!!call.busy() || !changed()">Undo the changes</button>
-            <span class="muted">Saving writes the test's file again from its plan. A step is added in the chat, where it is tried.</span>
+            <button type="button" (click)="savePlan()" [disabled]="!!call.busy() || !changed()">{{ 'tests.savePlan' | t }}</button>
+            <button type="button" class="secondary" (click)="loadPlan()" [disabled]="!!call.busy() || !changed()">{{ 'tests.undoChanges' | t }}</button>
+            <span class="muted">{{ 'tests.saveHint' | t }}</span>
           </div>
         }
       </section>
@@ -114,9 +116,9 @@ interface PlanRow {
 
     @if (source(); as source) {
       <details class="panel">
-        <summary>Its Java class</summary>
+        <summary>{{ 'tests.javaClass' | t }}</summary>
         <app-code-view [source]="source" [fileName]="name() + '.java'" />
-        <p class="muted">The file JTests runs, in the workspace: change it there if you wish, it is compiled at each run; its plan then no longer describes it.</p>
+        <p class="muted">{{ 'tests.javaNote' | t }}</p>
       </details>
     }
     }
@@ -181,6 +183,7 @@ export class TestDetail {
   private readonly state = inject(TestsState);
   protected readonly call = new ViewCall();
   protected readonly value = valueOf;
+  protected readonly OUTCOME = OUTCOME;
   protected readonly source = signal('');
   protected readonly test = signal<SavedTest | undefined>(undefined);
   /** The site's tests have been read: a test not among them is not the site's. */
@@ -234,7 +237,7 @@ export class TestDetail {
   /** Build, working on this test: its list of actions, the chat to add some. */
   protected openInBuild(): void {
     const name = this.name()!;
-    this.call.send('Opening it in Build…', this.api.chooseTest(this.selection.selectedId(), this.test()?.demoable ? name : ''), () => {
+    this.call.send('tests.openingInBuild', this.api.chooseTest(this.selection.selectedId(), this.test()?.demoable ? name : ''), () => {
       this.draft.chosen.set(name);
       void this.router.navigate(['/build']);
     });
@@ -273,7 +276,7 @@ export class TestDetail {
   protected savePlan(): void {
     const site = this.selection.selectedId();
     const edits = this.rows().map((row) => ({ from: row.from, caption: row.caption, expected: row.keepExpected && !!row.step.expected }));
-    this.call.send('Saving the plan and compiling the test…', this.api.savePlan(site, this.name()!, edits), (saved) => {
+    this.call.send('tests.savingPlan', this.api.savePlan(site, this.name()!, edits), (saved) => {
       this.test.set(saved);
       this.loadPlan();
       this.api.source(site, this.name()!).subscribe((answer) => this.source.set(answer.source));
@@ -282,13 +285,13 @@ export class TestDetail {
   }
 
   protected startRun(): void {
-    this.call.send('Starting the run…', this.api.startRun(this.selection.selectedId(), [this.name()!], '', this.watch()), (run) =>
+    this.call.send('tests.starting', this.api.startRun(this.selection.selectedId(), [this.name()!], '', this.watch()), (run) =>
       void this.router.navigate(['/runs', run.id]),
     );
   }
 
   protected remove(): void {
-    this.call.send('Deleting…', this.api.deleteTest(this.selection.selectedId(), this.name()!), () => {
+    this.call.send('common.deleting', this.api.deleteTest(this.selection.selectedId(), this.name()!), () => {
       this.state.load(this.selection.selectedId());
       void this.router.navigate(['/tests']);
     });

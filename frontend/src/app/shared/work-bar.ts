@@ -1,5 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { TextPipe } from '@jtools/web';
 import { ApiService } from '../api.service';
 import { ModelStateService } from '../model-state.service';
 import { SiteSelectionService } from '../site-selection.service';
@@ -11,45 +12,45 @@ import { ViewCall, valueOf } from './view-call';
  */
 @Component({
   selector: 'app-work-bar',
-  imports: [RouterLink],
+  imports: [RouterLink, TextPipe],
   template: `
     <label class="inline">
-      Site
-      <select (change)="selection.select(value($event))" aria-label="Site under test">
+      {{ 'workBar.site' | t }}
+      <select (change)="selection.select(value($event))" [attr.aria-label]="'workBar.siteLabel' | t">
         @for (site of selection.sites(); track site.id) {
           <option [value]="site.id" [selected]="site.id === selection.selectedId()">{{ site.name }}</option>
         } @empty {
-          <option value="">No site yet</option>
+          <option value="">{{ 'workBar.noSite' | t }}</option>
         }
       </select>
     </label>
     @if (selection.site(); as site) {
       <span class="muted url">{{ site.url }}</span>
       <button type="button" class="chip" [class.set]="site.loginSet" (click)="loginOpen.set(!loginOpen())">
-        {{ site.loginSet ? 'Login set for this session' : 'No login' }}
+        {{ (site.loginSet ? 'workBar.loginSet' : 'workBar.noLogin') | t }}
       </button>
     } @else {
-      <a routerLink="/sites">Add the site to test</a>
+      <a routerLink="/sites">{{ 'workBar.addSite' | t }}</a>
     }
     <span class="grow"></span>
     <a routerLink="/model" class="chip" [class.set]="modelState.current()?.ready">
-      {{ !modelState.current()?.ready ? 'No language model' : modelState.current()?.provider === 'embedded' ? 'Model: integrated' : 'Model: ' + modelState.current()?.model }}
+      {{ !modelState.current()?.ready ? ('workBar.noModel' | t) : modelState.current()?.provider === 'embedded' ? ('workBar.modelIntegrated' | t) : ('workBar.model' | t: modelState.current()?.model) }}
     </a>
     @if (loginOpen() && selection.site(); as site) {
       <form class="login panel" (submit)="$event.preventDefault(); saveLogin(site.id)">
-        <strong>Login of {{ site.name }}</strong>
-        <label class="field">Login <input autocomplete="off" data-1p-ignore data-lpignore="true" [value]="username()" (input)="username.set(value($event))" /></label>
+        <strong>{{ 'workBar.loginOf' | t: site.name }}</strong>
+        <label class="field">{{ 'login.username' | t }} <input autocomplete="off" data-1p-ignore data-lpignore="true" [value]="username()" (input)="username.set(value($event))" /></label>
         <label class="field">
-          Password
+          {{ 'login.password' | t }}
           <input type="password" autocomplete="off" data-1p-ignore data-lpignore="true" [value]="password()" (input)="password.set(value($event))" />
         </label>
-        <p class="muted">Kept in memory while JTests runs: never written, never sent to the model.</p>
+        <p class="muted">{{ 'login.kept' | t }}</p>
         <div class="row">
-          <button type="submit" [disabled]="!!call.busy()">Use for this session</button>
+          <button type="submit" [disabled]="!!call.busy()">{{ 'login.use' | t }}</button>
           @if (site.loginSet) {
-            <button type="button" class="secondary" (click)="forget(site.id)">Forget it</button>
+            <button type="button" class="secondary" (click)="forget(site.id)">{{ 'login.forget' | t }}</button>
           }
-          <button type="button" class="link" (click)="loginOpen.set(false)">Close</button>
+          <button type="button" class="link" (click)="loginOpen.set(false)">{{ 'common.close' | t }}</button>
         </div>
         @if (call.error(); as error) {
           <p class="error">{{ error }}</p>
@@ -111,7 +112,7 @@ export class WorkBar {
   protected readonly value = valueOf;
 
   protected saveLogin(site: string): void {
-    this.call.send('…', this.api.setLogin(site, this.username(), this.password()), (saved) => {
+    this.call.send('common.working', this.api.setLogin(site, this.username(), this.password()), (saved) => {
       this.selection.updated(saved);
       this.password.set('');
       this.loginOpen.set(false);
@@ -119,7 +120,7 @@ export class WorkBar {
   }
 
   protected forget(site: string): void {
-    this.call.send('…', this.api.forgetLogin(site), (saved) => {
+    this.call.send('common.working', this.api.forgetLogin(site), (saved) => {
       this.selection.updated(saved);
       this.username.set('');
       this.loginOpen.set(false);

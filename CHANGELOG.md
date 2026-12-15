@@ -25,6 +25,15 @@ them, with nothing else to install.
   to type. qwen3:1.7b now sends the message 4 times in 4, from none; qwen2.5:7b still types one of its own.
 - Steps named together by names joined by "and" — *remove the template and reference steps* — are a change of the
   steps, not steps to add.
+- **The site's map goes four links or buttons deep, and changes nothing on the site**: *Analyse the site* fills a
+  form's fields with plain values (*Test*, `test@example.com`, today's date…) and presses the buttons that show more
+  — *Add a section*, *Choose a template* —, a sub-form's too, each once for the whole site; never the one that sends
+  the form, nor a button that would delete or publish. Once logged in, its browser sends the site nothing but reads
+  (GET, HEAD, OPTIONS): anything else a button would send is stopped, and the map says so beside the form. A form
+  that asks for a password or a file is left alone.
+- **The page in English and French**: *Settings ▸ Language*, else your browser's language. The chat's sentences and
+  the server's messages are still in English.
+- On JToolsFramework 1.8.0.
 
 ## 1.4.0
 

@@ -12,6 +12,6 @@ export class TestsState {
   readonly call = new ViewCall();
 
   load(site: string): void {
-    this.call.send('Loading…', this.api.tests(site), (tests) => this.tests.set(tests));
+    this.call.send('common.loading', this.api.tests(site), (tests) => this.tests.set(tests));
   }
 }

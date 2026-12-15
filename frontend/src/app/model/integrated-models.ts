@@ -1,10 +1,11 @@
 import { Component, inject, output } from '@angular/core';
+import { TextPipe } from '@jtools/web';
 import { ApiService, ModelState } from '../api.service';
 import { ModelStateService } from '../model-state.service';
 import { DeleteButton } from '../shared/delete-button';
 import { DialogsService } from '../shared/dialogs.service';
 import { ViewCall } from '../shared/view-call';
-import { ModelImportService, shownSize } from './model-import.service';
+import { ModelImportService } from './model-import.service';
 
 /**
  * The integrated models: those JTests runs itself with llama.cpp, nothing leaving the computer — imported from a model
@@ -13,17 +14,15 @@ import { ModelImportService, shownSize } from './model-import.service';
  */
 @Component({
   selector: 'app-integrated-models',
-  imports: [DeleteButton],
+  imports: [DeleteButton, TextPipe],
   template: `
-    <section class="panel stack" aria-label="The integrated model">
-      <h2>The integrated model</h2>
+    <section class="panel stack" [attr.aria-label]="'model.integratedTitle' | t">
+      <h2>{{ 'model.integratedTitle' | t }}</h2>
       <p class="muted">
-        A GGUF model JTests runs on this computer with llama.cpp: nothing leaves it. Download a model… fetches both from
-        their authors; without the internet, import llama.cpp's release archive, then the model (Help ▸ Language models
-        to download…).
+        {{ 'model.integratedIntro' | t }}
         @if (models.list(); as list) {
           @if (list.server) {
-            llama.cpp {{ list.llamaCpp || 'of this JTests' }} is there.
+            {{ list.llamaCpp ? ('model.llamaCppThere' | t: list.llamaCpp) : ('model.llamaCppOwnThere' | t) }}
           }
         }
       </p>
@@ -36,19 +35,19 @@ import { ModelImportService, shownSize } from './model-import.service';
                   <td>
                     <strong>{{ model.name }}</strong>
                     @if (model.name === list.chosen) {
-                      <span class="badge passed">in use</span>
+                      <span class="badge passed">{{ 'model.inUse' | t }}</span>
                     }
                   </td>
-                  <td class="muted">{{ size(model.size) }}</td>
+                  <td class="muted">{{ models.size(model.size) }}</td>
                   <td class="muted">
-                    {{ model.carried ? 'comes with this JTests' : model.licence ? 'its licence: ' + model.licence : 'your own file: check its licence' }}
+                    {{ model.carried ? ('model.carried' | t) : model.licence ? ('model.itsLicence' | t: model.licence) : ('model.ownFile' | t) }}
                   </td>
                   <td class="actions">
                     @if (model.name !== list.chosen) {
-                      <button type="button" class="secondary" (click)="use(model.name)" [disabled]="!list.runnable || !!call.busy()">Use it</button>
+                      <button type="button" class="secondary" (click)="use(model.name)" [disabled]="!list.runnable || !!call.busy()">{{ 'model.useIt' | t }}</button>
                     }
                     @if (!model.carried) {
-                      <app-delete-button [what]="'the model ' + model.name" consequence="Its file and its licence go." [disabled]="!!call.busy() || models.importing()"
+                      <app-delete-button [what]="'delete.model' | t: model.name" [consequence]="'model.deleteConsequence' | t" [disabled]="!!call.busy() || models.importing()"
                                          (confirmed)="remove(model.name)" />
                     }
                   </td>
@@ -57,20 +56,20 @@ import { ModelImportService, shownSize } from './model-import.service';
             </tbody>
           </table>
         } @else {
-          <p class="muted">None yet: download one, or import llama.cpp and a GGUF model you downloaded.</p>
+          <p class="muted">{{ 'model.noIntegrated' | t }}</p>
         }
         @if (models.importing()) {
           <p class="busy" role="status">
-            Importing {{ list.importing.file }}: {{ list.importing.step || 'starting' }} — {{ size(list.importing.done) }} of {{ size(list.importing.total) }}.
-            <button type="button" class="link" (click)="dialogs.importModel()">Show it</button>
+            {{ 'model.importing' | t: list.importing.file : (list.importing.step || ('model.starting' | t)) : models.size(list.importing.done) : models.size(list.importing.total) }}
+            <button type="button" class="link" (click)="dialogs.importModel()">{{ 'model.showIt' | t }}</button>
           </p>
         } @else if (list.importing.status !== 'idle' && list.importing.message) {
           <p [class]="list.importing.status === 'done' ? 'notice' : 'error'" role="alert">{{ list.importing.message }}</p>
         }
       }
       <div class="row">
-        <button type="button" (click)="dialogs.downloadModel()" [disabled]="models.importing()">Download a model…</button>
-        <button type="button" class="secondary" (click)="dialogs.importModel()" [disabled]="models.importing()">Import a model…</button>
+        <button type="button" (click)="dialogs.downloadModel()" [disabled]="models.importing()">{{ 'model.downloadModel' | t }}</button>
+        <button type="button" class="secondary" (click)="dialogs.importModel()" [disabled]="models.importing()">{{ 'model.importModel' | t }}</button>
       </div>
       @if (call.error() ?? models.error(); as error) {
         <p class="error" role="alert">{{ error }}</p>
@@ -92,14 +91,13 @@ export class IntegratedModelsPanel {
   /** The model in use after Use it or Delete here: the view shows it as the provider chosen. */
   readonly changed = output<ModelState>();
   protected readonly call = new ViewCall();
-  protected readonly size = shownSize;
 
   constructor() {
     this.models.refresh();
   }
 
   protected use(name: string): void {
-    this.call.send('Choosing…', this.api.useModel({ provider: 'embedded', url: '', model: name, apiKey: '' }), (model) => {
+    this.call.send('model.choosing', this.api.useModel({ provider: 'embedded', url: '', model: name, apiKey: '' }), (model) => {
       this.modelState.current.set(model);
       this.changed.emit(model);
       this.models.refresh();
@@ -108,7 +106,7 @@ export class IntegratedModelsPanel {
 
   /** Deletes a model's file and its licence; the server may choose another model with it, which the view then shows. */
   protected remove(name: string): void {
-    this.call.send('Removing…', this.api.removeIntegratedModel(name), (list) => {
+    this.call.send('model.removing', this.api.removeIntegratedModel(name), (list) => {
       this.models.show(list);
       this.api.model().subscribe((model) => {
         this.modelState.current.set(model);

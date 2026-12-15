@@ -1,27 +1,21 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { TextPipe, TextsService } from '@jtools/web';
 import { ApiService, ExportFormat, RunnableExport, SavedTest, TestSuite } from '../api.service';
 import { Dialog } from '../shared/dialog';
 import { DialogsService } from '../shared/dialogs.service';
 import { downloadFrom, saveDownload } from '../shared/download';
+import { TextCountPipe } from '../shared/text-count';
 import { ViewCall } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
 
-/** The formats an export offers, each with what it is for. */
+/** The formats an export offers, each with what it is for: keys of the page's texts. */
 const FORMATS: { format: ExportFormat; name: string; what: string }[] = [
-  { format: 'jtests', name: 'JTests file', what: 'to import into another JTests: readable JSON, never a login' },
-  { format: 'maven', name: 'Maven project', what: 'to open in IntelliJ IDEA or Eclipse, or run with mvn test' },
-  { format: 'gradle', name: 'Gradle project', what: 'the same, run with gradle test' },
-  {
-    format: 'playwright',
-    name: 'Playwright Test project (TypeScript)',
-    what: 'run with npx playwright test: the tests JTests wrote from their plan, not Java written or edited by hand',
-  },
-  {
-    format: 'runnable',
-    name: "Ready-to-run suite (this computer's platform)",
-    what: 'compiled, with a Java runtime and Node.js: runs where nothing is installed but Chrome or Edge',
-  },
+  { format: 'jtests', name: 'export.jtests', what: 'export.jtestsWhat' },
+  { format: 'maven', name: 'export.maven', what: 'export.mavenWhat' },
+  { format: 'gradle', name: 'export.gradle', what: 'export.gradleWhat' },
+  { format: 'playwright', name: 'export.playwright', what: 'export.playwrightWhat' },
+  { format: 'runnable', name: 'export.runnable', what: 'export.runnableWhat' },
 ];
 
 /**
@@ -31,62 +25,62 @@ const FORMATS: { format: ExportFormat; name: string; what: string }[] = [
  */
 @Component({
   selector: 'app-export-dialog',
-  imports: [Dialog, RouterLink],
+  imports: [Dialog, RouterLink, TextPipe, TextCountPipe],
   template: `
-    <app-dialog title="Export tests" [wide]="true" [locked]="!!call.busy()" (closed)="dialogs.close()">
+    <app-dialog [title]="'export.title' | t" [wide]="true" [locked]="!!call.busy()" (closed)="dialogs.close()">
       @if (selection.site(); as site) {
-        <p class="muted">From {{ site.name }}. A suite's tests go with it.</p>
+        <p class="muted">{{ 'export.from' | t: site.name }}</p>
         <div class="grid">
           <fieldset class="choices">
-            <legend>Suites</legend>
+            <legend>{{ 'export.suites' | t }}</legend>
             @for (suite of suites(); track suite.name) {
               <label class="inline">
                 <input type="checkbox" [checked]="chosenSuites().includes(suite.name)" (change)="toggleSuite(suite.name, checked($event))" />
-                <span><strong>{{ suite.name }}</strong> <span class="muted">{{ suite.title }} · {{ suite.tests.length }} test{{ suite.tests.length === 1 ? '' : 's' }}</span></span>
+                <span><strong>{{ suite.name }}</strong> <span class="muted">{{ suite.title }} · {{ 'export.testCount' | tn: suite.tests.length }}</span></span>
               </label>
             } @empty {
-              <span class="muted">No suite.</span>
+              <span class="muted">{{ 'export.noSuite' | t }}</span>
             }
           </fieldset>
           <fieldset class="choices">
-            <legend>Tests</legend>
+            <legend>{{ 'export.tests' | t }}</legend>
             @for (test of tests(); track test.name) {
               <label class="inline">
                 <input type="checkbox" [checked]="chosenTests().includes(test.name)" (change)="toggleTest(test.name, checked($event))" />
-                <span><strong>{{ test.name }}</strong> <span class="muted">{{ test.writtenByHand ? 'written by hand' : test.request }}</span></span>
+                <span><strong>{{ test.name }}</strong> <span class="muted">{{ test.writtenByHand ? ('export.writtenByHand' | t) : test.request }}</span></span>
               </label>
             } @empty {
-              <span class="muted">No test yet.</span>
+              <span class="muted">{{ 'export.noTest' | t }}</span>
             }
           </fieldset>
         </div>
         <fieldset class="choices">
-          <legend>As</legend>
+          <legend>{{ 'export.as' | t }}</legend>
           @for (one of formats; track one.format) {
             <label class="inline">
               <input type="radio" name="export-format" [value]="one.format" [checked]="format() === one.format" (change)="format.set(one.format)" />
-              <span><strong>{{ one.name }}</strong> <span class="muted">{{ one.what }}</span></span>
+              <span><strong>{{ one.name | t }}</strong> <span class="muted">{{ one.what | t }}</span></span>
             </label>
           }
         </fieldset>
         @if (call.busy(); as doing) {
-          <p class="busy" role="status">{{ doing }}</p>
+          <p class="busy" role="status">{{ doing | t }}</p>
         }
         @if (call.error(); as error) {
           <p class="error" role="alert">{{ error }}</p>
         }
         @if (written(); as runnable) {
           <p class="muted" role="status">
-            Written to <code>{{ runnable.file }}</code> ({{ megabytes(runnable.size) }} MB):
-            <a [href]="api.exportedFileUrl(runnable.fileName)" [download]="runnable.fileName">download it again</a>
+            {{ 'export.writtenTo' | t }} <code>{{ runnable.file }}</code> {{ 'export.writtenSize' | t: megabytes(runnable.size) }}
+            <a [href]="api.exportedFileUrl(runnable.fileName)" [download]="runnable.fileName">{{ 'export.downloadAgain' | t }}</a>
           </p>
         }
         <div class="row end">
-          <button type="button" (click)="export()" [disabled]="!!call.busy() || !anything()">Export {{ what() }}</button>
-          <button type="button" class="secondary" (click)="dialogs.close()" [disabled]="!!call.busy()">Close</button>
+          <button type="button" (click)="export()" [disabled]="!!call.busy() || !anything()">{{ exportLabel() }}</button>
+          <button type="button" class="secondary" (click)="dialogs.close()" [disabled]="!!call.busy()">{{ 'common.close' | t }}</button>
         </div>
       } @else {
-        <p>Add the site to test first, in <a routerLink="/sites" (click)="dialogs.close()">Sites</a>.</p>
+        <p>{{ 'export.addSiteFirst' | t }} <a routerLink="/sites" (click)="dialogs.close()">{{ 'export.sites' | t }}</a>.</p>
       }
     </app-dialog>
   `,
@@ -95,6 +89,7 @@ export class ExportDialog {
   protected readonly api = inject(ApiService);
   protected readonly dialogs = inject(DialogsService);
   protected readonly selection = inject(SiteSelectionService);
+  private readonly texts = inject(TextsService);
   protected readonly call = new ViewCall();
   protected readonly formats = FORMATS;
   protected readonly tests = signal<SavedTest[]>([]);
@@ -105,10 +100,15 @@ export class ExportDialog {
   /** The ready-to-run suite written: where it is, to say it and download it again. */
   protected readonly written = signal<RunnableExport | undefined>(undefined);
   protected readonly anything = computed(() => this.chosenTests().length + this.chosenSuites().length > 0);
-  /** What the button exports: "1 suite and 2 tests". */
-  protected readonly what = computed(() =>
-    [count(this.chosenSuites().length, 'suite'), count(this.chosenTests().length, 'test')].filter((part) => part).join(' and '),
-  );
+  /** The button's words, with what it exports: "Export 1 suite and 2 tests", in the page's language. */
+  protected readonly exportLabel = computed(() => {
+    const suites = this.chosenSuites().length;
+    const tests = this.chosenTests().length;
+    if (suites && tests) return this.texts.t('export.exportBoth', this.texts.tn('export.suiteCount', suites), this.texts.tn('export.testCount', tests));
+    if (suites) return this.texts.t('export.exportWhat', this.texts.tn('export.suiteCount', suites));
+    if (tests) return this.texts.t('export.exportWhat', this.texts.tn('export.testCount', tests));
+    return this.texts.t('export.export');
+  });
 
   constructor() {
     const open = this.dialogs.open();
@@ -149,7 +149,7 @@ export class ExportDialog {
     this.written.set(undefined);
     if (this.format() === 'runnable') {
       this.call.send(
-        'Writing the ready-to-run suite… (a minute or so)',
+        'export.writing',
         this.api.exportRunnable(site, this.chosenTests(), this.chosenSuites()),
         (runnable) => {
           this.written.set(runnable);
@@ -158,14 +158,10 @@ export class ExportDialog {
       );
       return;
     }
-    this.call.send('Exporting…', this.api.exportTests(site, this.chosenTests(), this.chosenSuites(), this.format()), saveDownload);
+    this.call.send('export.exporting', this.api.exportTests(site, this.chosenTests(), this.chosenSuites(), this.format()), saveDownload);
   }
 
   protected megabytes(bytes: number): string {
     return (bytes / 1_000_000).toFixed(0);
   }
-}
-
-function count(n: number, what: string): string {
-  return n === 0 ? '' : `${n} ${what}${n === 1 ? '' : 's'}`;
 }

@@ -1,9 +1,11 @@
 import { Component, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { TextPipe } from '@jtools/web';
 import { ApiService, SavedTest, TestSuite } from '../api.service';
 import { DialogsService } from '../shared/dialogs.service';
 import { ListDetail } from '../shared/list-detail';
 import { ListPanel } from '../shared/list-panel';
+import { TextCountPipe } from '../shared/text-count';
 import { ViewCall } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
 
@@ -35,26 +37,26 @@ export class SuitesState {
  */
 @Component({
   selector: 'app-suites',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, ListDetail, ListPanel],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, ListDetail, ListPanel, TextPipe, TextCountPipe],
   providers: [SuitesState],
   template: `
-    <h1>Suites @if (selection.site(); as site) { <span class="muted">of {{ site.name }}</span> }</h1>
+    <h1>{{ 'suites.title' | t }} @if (selection.site(); as site) { <span class="muted">{{ 'suites.ofSite' | t: site.name }}</span> }</h1>
     @if (!selection.site()) {
-      <p class="panel">Add the site to test first, in <a routerLink="/sites">Sites</a>.</p>
+      <p class="panel">{{ 'suites.noSite' | t }} <a routerLink="/sites">{{ 'nav.sites' | t }}</a>.</p>
     } @else {
       <app-list-detail>
-        <app-list-panel list title="Suites" newLabel="+ New suite" [filterable]="state.suites().length > 8" [(filter)]="filter"
+        <app-list-panel list [title]="'suites.title' | t" [newLabel]="'suites.new' | t" [filterLabel]="'suites.filter' | t" [filterable]="state.suites().length > 8" [(filter)]="filter"
                         (create)="create()">
           <ul class="items">
             @for (suite of shown(); track suite.name) {
               <li>
                 <a class="item" [routerLink]="['/suites', suite.name]" routerLinkActive="chosen">
                   <span class="item-name">{{ suite.name }}</span>
-                  <span class="item-what">{{ suite.title }} · {{ suite.tests.length }} test{{ suite.tests.length === 1 ? '' : 's' }}</span>
+                  <span class="item-what">{{ suite.title }} · {{ 'suites.tests' | tn: suite.tests.length }}</span>
                 </a>
               </li>
             } @empty {
-              <li class="empty">{{ state.suites().length ? 'No suite matches the filter.' : 'No suite yet: + New suite makes one of the site’s tests.' }}</li>
+              <li class="empty">{{ (state.suites().length ? 'suites.noMatch' : 'suites.none') | t }}</li>
             }
           </ul>
           @if (state.call.error(); as error) {

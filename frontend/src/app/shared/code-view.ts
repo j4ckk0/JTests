@@ -1,14 +1,17 @@
 import { Component, computed, input } from '@angular/core';
+import { TextPipe } from '@jtools/web';
+import { TextCountPipe } from './text-count';
 
 /** A text shown with its line numbers, with Copy and Download: a test's or a suite's Java, the page's DOM, a run's report. */
 @Component({
   selector: 'app-code-view',
+  imports: [TextPipe, TextCountPipe],
   template: `
     <div class="row bar">
-      <span class="muted">{{ fileName() }} · {{ lines().length }} lines</span>
+      <span class="muted">{{ fileName() }} · {{ 'code.lines' | tn: lines().length }}</span>
       <span class="grow"></span>
-      <button type="button" class="secondary" (click)="copy()">Copy</button>
-      <button type="button" class="secondary" (click)="download()">Download</button>
+      <button type="button" class="secondary" (click)="copy()">{{ 'code.copy' | t }}</button>
+      <button type="button" class="secondary" (click)="download()">{{ 'code.download' | t }}</button>
     </div>
     <pre class="code"><code>@for (line of lines(); track $index) {<span class="number">{{ $index + 1 }}</span>{{ line }}
 }</code></pre>

@@ -22,9 +22,11 @@ package org.jtools.jtests.api;
 
 import static org.jtools.jtests.api.ApiBodies.text;
 
+import java.util.Locale;
 import java.util.Map;
 
 import org.jtools.framework.server.WebServer;
+import org.jtools.framework.support.Catalogue;
 import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.JTestsException;
@@ -53,6 +55,13 @@ public final class JTestsApi {
     public static final String INTEGRATED_REMOVE = INTEGRATED + "/remove";
     public static final String INTEGRATED_FILES = INTEGRATED + "/files";
     public static final String INTEGRATED_DOWNLOAD = INTEGRATED + "/download";
+
+    /**
+     * The page's texts, in English and in French (texts.properties, texts_fr.properties beside this class): sent to the
+     * page by the framework (/api/texts), in the language chosen in Settings ▸ Language, else the browser's. Core answers
+     * facts; the words people read are here — the page's own so far, the chat's sentences still core's.
+     */
+    public static final Catalogue TEXTS = Catalogue.load(JTestsApi.class, "org.jtools.jtests.api.texts", Locale.ENGLISH, Locale.FRENCH);
 
     private JTestsApi() {}
 

@@ -44,6 +44,14 @@ class ChatCommandTest {
     }
 
     @Test
+    void readsTheCommandsTheFrenchPageSuggests() {
+        // As the page writes them: build.messageNext's examples, and build.changeStep filled, a space after it.
+        assertEquals(new ChatCommand.Remove(3), ChatCommand.read("supprimer l’étape 3"));
+        assertEquals(new ChatCommand.Move(4, 2, true), ChatCommand.read("déplacer l’étape 4 avant l’étape 2"));
+        assertEquals(new ChatCommand.Change(2, "cliquer sur le panier"), ChatCommand.read("modifier l’étape 2 : cliquer sur le panier"));
+    }
+
+    @Test
     void readsSeveralStepsRemovedAtOnceAndThePleaseAroundACommand() {
         ChatCommand fiveToEight = new ChatCommand.Remove(List.of(5, 6, 7, 8));
         assertEquals(fiveToEight, ChatCommand.read("remove steps 5 to 8, please"));

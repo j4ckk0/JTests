@@ -1,20 +1,23 @@
+import { TextPipe } from '@jtools/web';
 import { Component, ElementRef, Injector, afterNextRender, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 
 /**
  * Delete, asked again in the page — a browser's confirm() can be blocked —: what goes and what goes with it, then
- * Delete or Keep it, the keyboard's focus on Keep it. Every deletion of a site, test, suite or model is asked so.
+ * Delete or Keep it, the keyboard's focus on Keep it. Every deletion of a site, test, suite or model is asked so. What
+ * goes is a whole phrase of the page's texts, its article in it (delete.test: « the test {0} », « le test {0} »).
  */
 @Component({
   selector: 'app-delete-button',
+  imports: [TextPipe],
   template: `
     @if (asking()) {
       <span class="confirm" role="alert">
-        Delete {{ what() }}? {{ consequence() }}
-        <button type="button" class="danger" (click)="confirm()" [disabled]="disabled()">Delete</button>
-        <button #keepRef type="button" class="secondary" (click)="keepIt()">Keep it</button>
+        {{ 'delete.ask' | t: what() }} {{ consequence() }}
+        <button type="button" class="danger" (click)="confirm()" [disabled]="disabled()">{{ 'delete.label' | t }}</button>
+        <button #keepRef type="button" class="secondary" (click)="keepIt()">{{ 'delete.keep' | t }}</button>
       </span>
     } @else {
-      <button #askRef type="button" class="danger" (click)="ask()" [disabled]="disabled()" [title]="'Delete ' + what()">{{ label() }}</button>
+      <button #askRef type="button" class="danger" (click)="ask()" [disabled]="disabled()" [title]="'delete.title' | t: what()">{{ label() || ('delete.label' | t) }}</button>
     }
   `,
   styles: `
@@ -24,11 +27,12 @@ import { Component, ElementRef, Injector, afterNextRender, effect, inject, input
   `,
 })
 export class DeleteButton {
-  /** What goes, as the question names it: "the suite Smoke". */
+  /** What goes, as the question names it, in the page's language: "the suite Smoke" ('delete.suite' | t: name). */
   readonly what = input.required<string>();
-  /** What goes with it, or stays: "Its tests stay." */
+  /** What goes with it, or stays, in the page's language: "Its tests stay." */
   readonly consequence = input('');
-  readonly label = input('Delete');
+  /** The button's words; none, Delete in the page's language. */
+  readonly label = input('');
   readonly disabled = input(false);
   readonly confirmed = output<void>();
   protected readonly asking = signal(false);

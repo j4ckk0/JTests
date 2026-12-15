@@ -123,6 +123,10 @@ installs nothing in it: no extension, no change to your profile (Playwright star
 3. Your browser opens JTests' page at `http://127.0.0.1:8096/`. JTests stops 15 seconds after its last page is
    closed; `--keep-alive` keeps it running.
 
+The page speaks English or French: your browser's language, or the one you choose in *Settings ▸ Language*, which
+JTests keeps. What JTests says in the chat, and its messages from the server — a refusal, a run's output, a report —,
+are in English for now.
+
 The archives are not signed: Windows may warn about `JTests.exe` (*More info ▸ Run anyway*).
 
 ## First steps
@@ -317,7 +321,7 @@ this JTests or another), and import the file into it: the tests go to the new ad
 | `--no-browser` | starts without opening JTests' page; it then runs until stopped |
 | `--keep-alive` | keeps running once the last page is closed |
 | `--log-level LEVEL`, `--verbose`, `--log-file FILE` | the log |
-| `--lang en\|fr` | the language of JTests' own messages |
+| `--lang en\|fr` | the language of JTests' console and log (the page's: *Settings ▸ Language*) |
 | `--host H` | the address it answers on — see [Your data](#your-data) before changing it |
 
 ## How it works
