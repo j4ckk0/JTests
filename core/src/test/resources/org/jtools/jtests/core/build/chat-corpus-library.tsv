@@ -1,0 +1,125 @@
+# What users say to the chat about a library's test: the chat corpus' second file (ChatCorpusTest); its fields as in
+# chat-corpus.tsv. Said to: 1 Open the site; 2 Log in; 3 Search for Dune (types "Dune" in the search box); 4 Open the
+# book Dune; 5 Borrow the book (clicks "Borrow"; its check: "Borrowed until 12 January"); 6 Open my loans; 7 Log out.
+# Its held-out half (l…) was written by an agent that never saw the code, after round 2 of 15 Dec 2026: its counts measure
+# that round; its failures are read once the next round starts.
+l001	held	ok	en	search for Foundation	build	page action
+l002	held	ok	en	cancel my reservation	build	cancel used on the page
+l003	held	ok	en	remove Dune from my loans	build	remove used on the page, not a step
+l004	held	ok	en	place a hold on Dune	build	place used on the page
+l005	held	ok	en	switch to the French catalogue	build	switch used on the page
+l006	held	ok	en	move to the second page of results	build	page navigation, number is not a step
+l007	held	ok	en	first, search for Dune	build	sequencing word, not insertStart
+l008	held	ok	en	open the 3rd result	build	ordinal names a result, not a step
+l009	held	ok	en	check that Dune is in my loans	build	a check step to add, no step number
+l010	held	ok	en	change the language to French	build	change used on the page
+l011	held	ok	en	renew it for 3 more weeks please	build	number is a duration
+l012	held	ok	en	erase the search field and type Hyperion	build	erase used on the page
+l013	held	ok	en	copy the call number of the book	build	copy used on the page
+l014	held	ok	en	sort the results by newest first	build	page action, first is not a place
+l015	held	ok	en	get rid of step 6	remove 6	remove said familiarly
+l016	held	ok	en	delete steps 2 to 4 please	remove 2,3,4	range with trailing please
+l017	held	ok	en	remove steps two through four	remove 2,3,4	numbers in words
+l018	held	ok	en	drop the last two steps	removeLast 2 | remove 6,7 | removeAfter 5	same effect, three readings
+l019	held	ok	en	remove the borrow step	remove 5	step named by its words alone
+l020	held	ok	en	take out the third step	remove 3	step named by its place
+l021	held	ok	en	can you delete step 6?	remove 6	question form of a remove
+l022	held	ok	en	remvoe step 3	remove 3 | edit	typo in the verb
+l023	held	gap	en	ok so remove step 3	remove 3	filler before the command, not a yes
+l024	held	gap	en	remove the steps about the book	edit	steps named by topic, model must read it
+l025	held	ok	en	put step 6 after step 7	move 6 after 7 | moveToEnd 6 | swap 6 7	same effect
+l026	held	ok	en	move steps 3 and 4 after step 6	move 3,4 after 6	two steps moved
+l027	held	gap	en	move the fourth step before the second	move 4 before 2	ordinals for both steps
+l028	held	ok	en	move the log out step to the start	moveToStart 7 | move 7 before 1	step named by words, same effect
+l029	held	gap	en	switch step 6 and step 5 around	swap 6 5 | swap 5 6	switch on steps, either order
+l030	held	ok	en	swap the first step with the last one	edit | swap 1 7	guide sends it to the model; the swap is fine too
+l031	held	gap	en	can you put the search before the login?	move 3 before 2 | swap 2 3 | ask	steps named by words; may be read as asking
+l032	held	ok	en	after step 4: check the book is available	insert 4 after: check the book is available	guide form
+l033	held	gap	en	at the very beginning: close the welcome banner	insertStart: close the welcome banner	start said another way
+l034	held	ok	en	add a step after 3 that opens the first result	insert 3 after: * | edit	no clean cut of the text
+l035	held	ok	en	between steps 5 and 6: go back to the home page	insert 5 after: go back to the home page | insert 6 before: go back to the home page	same place
+l036	held	ok	en	change step 3: search for Hyperion instead	change 3: search for Hyperion instead	guide form
+l037	held	ok	en	the borrow step should press Reserve instead	edit	change said in prose
+l038	held	ok	en	step 4 should open Hyperion instead	edit | change 4: *	change said in prose
+l039	held	ok	en	rename step 6: Open the loans page	rename 6: Open the loans page	guide form
+l040	held	ok	en	step 5 should check: the loan shows in my account	expect 5: the loan shows in my account	guide form
+l041	held	ok	en	check at step 6: Dune is listed	expect 6: Dune is listed	guide form
+l042	held	gap	en	at step 4, make sure the title says Dune	expect 4: * | edit	check said in prose
+l043	held	ok	en	drop the check of step 5	dropCheck 5	guide form
+l044	held	ok	en	no need to check the due date anymore	edit | dropCheck 5	check named by topic; only step 5 has one
+l045	held	ok	en	use "Hyperion" instead of "Dune" everywhere	replace Dune -> Hyperion	guide form
+l046	held	ok	en	look for Foundation instead of Dune	ask	change of step 3 or a new search
+l047	held	ok	en	do step 3 twice	duplicate 3 | edit	duplicate said in prose
+l048	held	ok	en	repeat steps 3 to 5	duplicate 3,4,5	guide form
+l049	held	ok	en	repeat the search	duplicate 3 | build | ask	a step repeated or a new search on the page
+l050	held	ok	en	show me the steps	show	look
+l051	held	ok	en	what does step 5 do?	explain 5	guide form
+l052	held	gap	en	what does the borrow step check?	explain 5	step named by its words
+l053	held	gap	en	I'll log in myself	loginByHand	login by hand said another way
+l054	held	ok	en	yep, go ahead	yes	casual yes
+l055	held	ok	en	no, keep it	no	no with a reason
+l056	held	ok	en	undo that	undo	take back
+l057	held	ok	en	oops, take that back	undo	take back said another way
+l058	held	ok	en	go back	undo | build | ask	undo or the browser's back
+l059	held	gap	en	actually, redo it	redo	redo with filler
+l060	held	decide	en	hi there	decide	small talk
+l061	held	ok	fr	ouvre mes prêts	build	action sur la page
+l062	held	ok	fr	annule ma réservation	build	annuler sur la page, pas undo
+l063	held	ok	fr	efface le champ de recherche	build	effacer sur la page
+l064	held	ok	fr	passe à la deuxième page	build	page de résultats, pas une étape
+l065	held	ok	fr	d'abord, ouvre mes prêts	build	ordre des actions, pas insertStart
+l066	held	ok	fr	cherche Fondation	build	action sur la page
+l067	held	ok	fr	réserve le livre Hyperion	build	action sur la page
+l068	held	ok	fr	prolonge le prêt de Dune stp	build	action sur la page
+l069	held	ok	fr	supprime Dune de ma liste de lecture	build	supprimer sur la page
+l070	held	ok	fr	retire Dune de mes favoris	build	retirer sur la page
+l071	held	ok	fr	change la langue en anglais	build	changer sur la page
+l072	held	ok	fr	clique sur le troisième résultat	build	ordinal d'un résultat
+l073	held	ok	fr	vérifie que Dune apparaît dans mes prêts	build	une vérification à ajouter
+l074	held	ok	fr	copie la cote du livre	build	copier sur la page
+l075	held	ok	fr	place une réservation sur Hyperion	build	placer sur la page
+l076	held	ok	fr	annule le dernier prêt	build	annuler sur la page, pas undo
+l077	held	ok	fr	déplace le livre dans ma liste à lire plus tard	build	déplacer sur la page
+l078	held	ok	fr	enlève les étapes 2 à 4	remove 2,3,4	plage
+l079	held	ok	fr	vire les étapes 4, 5 et 6 stp	remove 4,5,6	mot familier, liste
+l080	held	ok	fr	supprime les deux dernières étapes	removeLast 2 | remove 6,7 | removeAfter 5	même effet
+l081	held	ok	fr	supprime tout après l'étape 5	removeAfter 5 | remove 6,7	même effet
+l082	held	ok	fr	enleve la derniere etape	removeLast 1 | remove 7	sans accents, même effet
+l083	held	ok	fr	supprime l'étape de l'emprunt	remove 5	étape nommée par ses mots
+l084	held	ok	fr	retire la deuxième étape	remove 2	étape par sa place
+l085	held	ok	fr	vous pouvez supprimer l'étape sept s'il vous plaît ?	remove 7 | removeLast 1	vouvoiement, nombre en lettres
+l086	held	gap	fr	bon alors supprime l'étape 3	remove 3	remplissage avant la commande
+l087	held	gap	fr	supprime les étapes qui parlent du livre	edit	étapes nommées par leur sujet
+l088	held	ok	fr	mets l'étape 6 au début	moveToStart 6 | move 6 before 1	même effet
+l089	held	ok	fr	mets les étapes 3 et 4 après l'étape 6	move 3,4 after 6	deux étapes
+l090	held	ok	fr	déplacez l'étape 2 à la fin	moveToEnd 2 | move 2 after 7	même effet
+l091	held	gap	fr	deplace l etape 3 apres la 4	move 3 after 4 | swap 3 4	sans accents ni apostrophe, même effet
+l092	held	ok	fr	inverse les étapes 4 et 5	swap 4 5	inverser
+l093	held	ok	fr	échange l'étape six et l'étape cinq	swap 6 5 | swap 5 6	nombres en lettres, ordre indifférent
+l094	held	ok	fr	intervertis la première et la dernière étape	edit | swap 1 7	comme l'exemple du guide
+l095	held	ok	fr	mets la recherche à la fin	ask	exemple du guide : changement ou action
+l096	held	ok	fr	après l'étape 4 : vérifie que le livre est disponible	insert 4 after: vérifie que le livre est disponible	forme du guide
+l097	held	ok	fr	au début : accepte les cookies	insertStart: accepte les cookies	forme du guide
+l098	held	ok	fr	ajoute une étape après la 3 qui ouvre le premier résultat	insert 3 after: * | edit	pas de coupe nette
+l099	held	ok	fr	modifie l'étape 3 : cherche Hyperion à la place	change 3: cherche Hyperion à la place	forme du guide
+l100	held	gap	fr	l'étape de l'emprunt devrait cliquer sur Réserver plutôt	edit	changement en prose
+l101	held	ok	fr	renomme l'étape 6 : Ouvrir la page des prêts	rename 6: Ouvrir la page des prêts	forme du guide
+l102	held	ok	fr	l'étape 5 doit vérifier : le prêt apparaît dans mon compte	expect 5: le prêt apparaît dans mon compte	forme du guide
+l103	held	ok	fr	enlève la vérification de l'étape 5	dropCheck 5	forme du guide
+l104	held	ok	fr	plus besoin de vérifier la date de retour	edit | dropCheck 5	vérification par son sujet, seule l'étape 5 en a
+l105	held	ok	fr	remplace « Dune » par « Hyperion » partout	replace Dune -> Hyperion	forme du guide
+l106	held	ok	fr	cherche Fondation au lieu de Dune	ask	changement de l'étape 3 ou nouvelle recherche
+l107	held	ok	fr	répète les étapes 3 à 5	duplicate 3,4,5	forme du guide
+l108	held	gap	fr	fais la recherche deux fois	duplicate 3 | ask	étape répétée ou nouvelle action
+l109	held	ok	fr	montre-moi les étapes	show	regarder
+l110	held	ok	fr	que fait l'étape 5 ?	explain 5	forme du guide
+l111	held	ok	fr	elle sert à quoi la troisième étape ?	explain 3	étape par sa place
+l112	held	gap	fr	je me connecte moi-même	loginByHand	connexion à la main
+l113	held	ok	fr	oui vas-y	yes	oui
+l114	held	gap	fr	non, garde-la	no	non avec une raison
+l115	held	gap	fr	nan	no	non familier
+l116	held	ok	fr	annule	undo	annuler seul : défaire
+l117	held	ok	fr	reviens en arrière	undo | build | ask	défaire ou retour du navigateur
+l118	held	gap	fr	finalement refais-le	redo	refaire
+l119	held	decide	fr	salut !	decide	politesse
+l120	held	decide	fr	il fera beau demain ?	decide	hors sujet

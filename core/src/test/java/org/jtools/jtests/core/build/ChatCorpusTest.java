@@ -48,30 +48,48 @@ import org.junit.jupiter.api.Test;
  */
 class ChatCorpusTest {
 
-    /** The first of the shop's own steps: no login, opening the site is step 1. */
-    private static final int FIRST = 2;
+    /** A corpus, and the test its sentences are said to: its own steps, numbered from {@code first}. */
+    record Corpus(String name, String resource, List<PlanStep> steps, int first) {}
 
     record Case(String id, String half, String status, String lang, String sentence, List<String> expected, String why) {}
+
+    /** The corpora: a shop's test, its steps 2 to 7, no login; a library's, its steps 3 to 7 after the login. */
+    static List<Corpus> corpora() throws Exception {
+        return List.of(new Corpus("shop", "chat-corpus.tsv", StepWordsTest.shop(), 2), new Corpus("library", "chat-corpus-library.tsv", library(), 3));
+    }
+
+    /** A library's steps 3 to 7: search for Dune, open it, borrow it (checked), open the loans, log out. */
+    static List<PlanStep> library() throws Exception {
+        return List.of(
+                StepWordsTest.step("{\"action\":\"fill\",\"target\":{\"by\":\"role\",\"role\":\"searchbox\",\"name\":\"Search\"},\"value\":\"Dune\","
+                        + "\"caption\":\"Search for Dune\"}", null),
+                StepWordsTest.step(StepWordsTest.click("link", "Dune", "Open the book Dune"), null),
+                StepWordsTest.step(StepWordsTest.click("button", "Borrow", "Borrow the book"),
+                        "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"Borrowed until 12 January\"},"
+                        + "\"value\":\"Borrowed until 12 January\",\"caption\":\"Borrowed until 12 January\"}"),
+                StepWordsTest.step(StepWordsTest.click("link", "My loans", "Open my loans"), null),
+                StepWordsTest.step(StepWordsTest.click("button", "Log out", "Log out"), null));
+    }
 
     /** Where a sentence goes: {@code route} own, words (own once its steps are numbered), edit, ask or build. */
     record Outcome(String route, String got, String asked) {}
 
     @Test
     void everySentenceGoesWhereTheCorpusSays() throws Exception {
-        List<PlanStep> steps = StepWordsTest.shop();
         List<String> report = new ArrayList<>();
         report.add("id\thalf\tstatus\tlang\tpass\troute\tgot\texpected\tsentence\tmodel asked\tsaid (en)\tsaid (fr)");
         List<String> broken = new ArrayList<>();
         TreeMap<String, int[]> counts = new TreeMap<>();
-        for (Case one : corpus()) {
-            Outcome outcome = outcome(one.sentence(), steps);
+        for (Corpus corpus : corpora()) for (Case one : corpus(corpus.resource())) {
+            List<PlanStep> steps = corpus.steps();
+            Outcome outcome = outcome(one.sentence(), steps, corpus.first());
             boolean pass = one.expected().stream().anyMatch(expected -> matches(expected, outcome));
-            ChatCommand read = command(one.sentence(), steps);
+            ChatCommand read = command(one.sentence(), steps, corpus.first());
             report.add(String.join("\t", one.id(), one.half(), one.status(), one.lang(), pass ? "pass" : "FAIL", outcome.route(), outcome.got(),
                     String.join(" | ", one.expected()), one.sentence(), outcome.asked(),
                     read == null ? "" : read.said().english(), read == null ? "" : read.said().in(Locale.FRENCH)));
             if (!one.status().equals("decide")) {
-                int[] count = counts.computeIfAbsent(one.half() + " " + one.lang(), key -> new int[2]);
+                int[] count = counts.computeIfAbsent(corpus.name() + " " + one.half() + " " + one.lang(), key -> new int[2]);
                 count[0] += pass ? 1 : 0;
                 count[1]++;
             }
@@ -89,7 +107,8 @@ class ChatCorpusTest {
 
     @Test
     void theCorpusIsWellFormed() throws Exception {
-        List<Case> cases = corpus();
+        List<Case> cases = new ArrayList<>();
+        for (Corpus corpus : corpora()) cases.addAll(corpus(corpus.resource()));
         assertTrue(cases.size() > 300, "read whole: " + cases.size());
         assertEquals(cases.size(), cases.stream().map(Case::id).distinct().count(), "each id once");
         for (Case one : cases) {
@@ -105,10 +124,10 @@ class ChatCorpusTest {
     }
 
     /** The corpus, its comments left out. */
-    static List<Case> corpus() throws Exception {
+    static List<Case> corpus(String resource) throws Exception {
         List<Case> cases = new ArrayList<>();
         try (BufferedReader lines = new BufferedReader(new InputStreamReader(
-                ChatCorpusTest.class.getResourceAsStream("chat-corpus.tsv"), StandardCharsets.UTF_8))) {
+                ChatCorpusTest.class.getResourceAsStream(resource), StandardCharsets.UTF_8))) {
             for (String line = lines.readLine(); line != null; line = lines.readLine()) {
                 if (line.isBlank() || line.startsWith("#")) continue;
                 String[] field = line.split("\t", -1);
@@ -120,12 +139,12 @@ class ChatCorpusTest {
     }
 
     /** Where the chat sends the sentence, as Conversation and TestBuilder decide, with no model. */
-    static Outcome outcome(String sentence, List<PlanStep> steps) {
+    static Outcome outcome(String sentence, List<PlanStep> steps, int first) {
         ChatCommand read = ChatCommand.read(sentence);
         return switch (read) {
             case ChatCommand.Build build -> new Outcome(Conversation.Choice.mayBeAChange(build.request(), steps) ? "ask" : "build", "", "");
             case ChatCommand.Unclear unclear -> {
-                StepNumbering.Numbering numbering = StepNumbering.numbering(sentence, steps, FIRST);
+                StepNumbering.Numbering numbering = StepNumbering.numbering(sentence, steps, first);
                 Optional<ChatCommand> own = StepNumbering.readNumbered(numbering.text());
                 if (own.isPresent()) yield new Outcome("words", shown(own.get()), numbering.text());
                 yield new Outcome("edit", "", numbering.text().isEmpty() || numbering.partial() ? sentence : numbering.text());
@@ -135,10 +154,10 @@ class ChatCorpusTest {
     }
 
     /** The command the chat reads by itself, null when it reads none. */
-    private static ChatCommand command(String sentence, List<PlanStep> steps) {
+    private static ChatCommand command(String sentence, List<PlanStep> steps, int first) {
         ChatCommand read = ChatCommand.read(sentence);
         if (read instanceof ChatCommand.Unclear) {
-            return StepNumbering.readNumbered(StepNumbering.numbering(sentence, steps, FIRST).text()).orElse(null);
+            return StepNumbering.readNumbered(StepNumbering.numbering(sentence, steps, first).text()).orElse(null);
         }
         return read instanceof ChatCommand.Build ? null : read;
     }

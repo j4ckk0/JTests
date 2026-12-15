@@ -35,12 +35,12 @@ class StepWordsTest {
 
     private static final URI ORIGIN = URI.create("https://shop.example");
 
-    private static PlanStep step(String action, String check) throws Exception {
+    static PlanStep step(String action, String check) throws Exception {
         return new PlanStep(((NextStep.Proposed) StepParser.parse(action, ORIGIN)).step(),
                 check == null ? null : ((NextStep.Proposed) StepParser.parse(check, ORIGIN)).step());
     }
 
-    private static String click(String role, String name, String caption) {
+    static String click(String role, String name, String caption) {
         return "{\"action\":\"click\",\"target\":{\"by\":\"role\",\"role\":\"" + role + "\",\"name\":\"" + name + "\"},\"caption\":\"" + caption + "\"}";
     }
 

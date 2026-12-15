@@ -59,7 +59,10 @@ final class StepWords {
             "supprime", "supprimer", "enleve", "enlever", "retire", "retirer", "deplace", "deplacer", "mets", "mettre",
             "echange", "inverse", "renomme", "renommer", "appelle", "modifie", "modifier", "insere", "ajoute", "ajouter",
             "duplique", "repete", "copie", "verifie", "verifier", "verification", "plus", "premiere", "premier", "derniere",
-            "dernier", "debut", "fin", "chaque", "toutes", "tous", "fois", "encore");
+            "dernier", "debut", "fin", "chaque", "toutes", "tous", "fois", "encore",
+            // the edit verbs read since: never a step's name, even when a caption has them ("Place the order")
+            "erase", "place", "switch", "make", "verify", "efface", "effacer", "vire", "virer", "placer", "permute", "permuter",
+            "intervertis", "refais", "refaire", "verifs");
 
     private static final Pattern WORD = Pattern.compile("\\p{L}+");
     /** A step named by its place, which the model reads from the list, not from the step's words. */

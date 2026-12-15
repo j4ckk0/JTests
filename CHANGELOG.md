@@ -46,10 +46,10 @@ them, with nothing else to install.
   step named by its place (*the second step*, *la troisième étape*) is the list's, said back for a yes, as you may count
   your own steps only. A sentence about a step's number that is no form of the chat's (*step 6 should come before step
   4*, *I don't need step 3 anymore*), or whose verb is misspelt (*remvoe step 3*), goes to the model as a change, never
-  as steps to add; *first of all, …* is asked about. Measured on a corpus of 446 sentences in English and French
-  (`ChatCorpusTest`): before, 270 of 313 written to tune on and 88 of 127 held out (written by an agent that never saw
-  the code) went where they should; after a first round of fixes, 313 and 99; after a second, on the held-out half's
-  failures, 313 and 121 (small talk aside, for you to decide).
+  as steps to add; *first of all, …* is asked about. Measured on a corpus of sentences in English and French, each with
+  where it should go (`ChatCorpusTest`): of 127 written by an agent that never saw the code, 88 went where they should
+  before, 99 after a first round of fixes; a second set of 120, written after the second round for another test, gets 98
+  — the rest mostly sentences still taken as steps to add, the next round's work.
 - On JToolsFramework 1.8.0.
 
 ## 1.4.0

@@ -679,6 +679,9 @@ public sealed interface ChatCommand {
     Pattern ORDINAL_STEP = Pattern.compile("(?U)(?<!\\p{L})(?:(?:the\\s+)?(?:(" + String.join("|", ORDINALS.subList(2, 21).reversed()) + ")|(\\d+)(?:nd|rd|th))\\s+step(?!s|\\p{L})"
             + "|(?:la\\s+)?(?:(" + String.join("|", ORDINAUX.subList(2, 21).reversed()) + ")[eè]me|(seconde?)|(\\d+)(?:e|[eè]me))\\s+[ée]tape(?!s|\\p{L}))");
 
+    /** A preposition just before a step named by its place: the step is somewhere to go, not the one the verb acts on. */
+    Pattern PLACE_BEFORE = Pattern.compile("(?U)(?<!\\p{L})(?:to|on|onto|into|at|through|from|toward|towards|[àa]|vers|jusqu'[àa]|sur|dans)\\s*$");
+
     /**
      * The steps a message names by their place — "the second step", "la troisième étape" — named by their numbers
      * instead: "step 2", "l'étape 3"; never the first nor the last, which the model reads with the test's steps.
@@ -694,7 +697,8 @@ public sealed interface ChatCommand {
         while (ordinal.find()) {
             int number = ordinal.group(1) != null ? ORDINALS.indexOf(ordinal.group(1)) : ordinal.group(2) != null ? Integer.parseInt(ordinal.group(2))
                     : ordinal.group(3) != null ? ORDINAUX.indexOf(ordinal.group(3)) : ordinal.group(4) != null ? 2 : Integer.parseInt(ordinal.group(5));
-            if (number < 2) continue;
+            // "move to the second step", "passe à la deuxième étape": a page's own steps, reached, never the test's
+            if (number < 2 || PLACE_BEFORE.matcher(lower.substring(0, ordinal.start())).find()) continue;
             figures.append(asked, from, ordinal.start()).append(ordinal.group(1) != null || ordinal.group(2) != null ? "step " : "l'étape ").append(number);
             from = ordinal.end();
         }

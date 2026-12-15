@@ -407,9 +407,9 @@ public final class Conversation {
         /** "don't check the sent folder": a check dropped, or a box left unticked — what it names, to the clause's end. */
         private static final java.util.regex.Pattern DONT_CHECK = java.util.regex.Pattern.compile("(?U)^(?:don't|dont|do\\s+not)\\s+check\\s+"
                 + "(?!that(?!\\p{L})|whether(?!\\p{L}))([^,.;:\\n]+)");
-        /** "first of all, …", "tout d'abord, …": the test's start, or a way of speaking. */
+        /** "first of all, …", "tout d'abord, …": the test's start, or a way of speaking — never a bare "first", "d'abord", too common. */
         private static final java.util.regex.Pattern FIRST_OF_ALL = java.util.regex.Pattern.compile("(?U)^(?:first\\s+of\\s+all|first\\s+thing|before\\s+anything(?:\\s+else)?"
-                + "|tout\\s+d'abord|avant\\s+tout|d'abord)(?!\\p{L})");
+                + "|tout\\s+d'abord|avant\\s+tout)(?!\\p{L})");
         /** What a sentence would be done after: "after opening my loans, …", to the comma — never the login, step 2. */
         private static final java.util.regex.Pattern AFTER_DOING = java.util.regex.Pattern.compile("(?U)^(?:after|before|apr[eè]s|avant)\\s+"
                 + "(?!(?:logging|signing)\\s+(?:in|on)(?!\\p{L})|s'[eê]tre\\s+connect|(?:d')?avoir\\s+connect)(\\p{L}+ing(?!\\p{L})[^,.;:\\n]*"

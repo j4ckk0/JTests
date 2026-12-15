@@ -333,6 +333,34 @@ t316	tune	ok	en	sign out	build	BuildTrialTest signout-from-profile
 t317	tune	ok	fr	termine ma session	build	BuildTrialTest signout-from-profile
 t318	tune	ok	en	submit the form	build	BuildTrialTest submit-on-contact
 t319	tune	ok	fr	envoie le formulaire	build	BuildTrialTest submit-on-contact
+t320	tune	ok	en	move to the second step	build	an ordinal after a preposition: a page's own steps
+t321	tune	ok	en	go back to the second step	build	a page's own steps
+t322	tune	ok	en	fill in the second step of the form	build	a page's own steps
+t323	tune	ok	fr	passe à la deuxième étape	build	a page's own steps
+t324	tune	ok	fr	va à la troisième étape du formulaire	build	a page's own steps
+t325	tune	ok	en	first, open the cart	build | ask	a common opener
+t326	tune	ok	fr	d'abord, ouvre le panier	build | ask	a common opener
+t327	tune	ok	en	place the order	build	place: a page action
+t328	tune	ok	en	switch to the monthly plan	build	switch: a page action
+t329	tune	ok	en	erase the search field	build	erase: a page action
+t330	tune	ok	fr	efface le champ de recherche	build	efface: a page action
+t331	tune	ok	fr	vire le produit du panier	build	vire: a page action
+t332	tune	ok	en	redo the search	build	redo: a page action
+t333	tune	ok	en	undo the filter	build	undo: a page action
+t334	tune	ok	en	take the backpack out of the cart	build	take out: a page action
+t335	tune	ok	en	no, open the cart instead	build	a no, then what to do
+t336	tune	ok	fr	non, ouvre plutôt le panier	build	a no, then what to do
+t337	tune	ok	en	ok, now open the cart	build	ok, then what to do
+t338	tune	ok	fr	ok, ouvre le panier	build	ok, then what to do
+t339	tune	ok	en	yes, and add the socks too	build	yes, then what to do
+t340	tune	ok	fr	oui, et ajoute aussi les chaussettes	build	yes, then what to do
+t341	tune	ok	en	copy the order number	build	copy: a page action
+t342	tune	ok	fr	copie le numéro de commande	build	copie: a page action
+t343	tune	ok	en	make the payment	build	make: a page action
+t344	tune	ok	fr	à la caisse, vérifie le total	build	a place on the page, not a step
+t345	tune	ok	en	at checkout, check the total	build	a place on the page, not a step
+t346	tune	ok	en	remove the second item from the cart	build	an ordinal, not a step
+t347	tune	ok	fr	supprime le deuxième article du panier	build	an ordinal, not a step
 h001	held	ok	en	remove step 3	remove 3	the guide's exact form
 h002	held	ok	en	please delete steps 4 to 6	remove 4,5,6	range said with another verb and a please
 h003	held	ok	en	get rid of step two	remove 2	number in words, idiomatic verb
