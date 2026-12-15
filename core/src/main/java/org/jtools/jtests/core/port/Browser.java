@@ -268,6 +268,12 @@ public interface Browser extends AutoCloseable {
         throw new BrowserException("This browser records nothing.");
     }
 
+    /**
+     * Ends the showing once what the user did is all told: the field they were typing in, then every action told,
+     * handed to the consumer before this returns.
+     */
+    default void finishShowing() throws BrowserException { stopShowing(); }
+
     /** Stops telling what the user does. */
     default void stopShowing() {}
 

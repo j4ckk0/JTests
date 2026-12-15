@@ -80,6 +80,51 @@ class ShowingRecorderTest {
         }
     }
 
+    @Test
+    void whatItTellsPlaysAgainTheFieldBeingTypedAndAnotherOriginIncluded() throws Exception {
+        try (FixtureApplication application = new FixtureApplication()) {
+            Browser browser = PlaywrightBrowser.launcher(PlaywrightInstallation.find(), true).launch(false);
+            try {
+                browser.open(application.url("/showing"), Credentials.none());
+                List<Shown> shown = new CopyOnWriteArrayList<>();
+                browser.startShowing(shown::add);
+                browser.perform(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Code"), "424242", "Type the code"));
+                browser.perform(new BrowserStep(StepAction.SELECT, Target.of(Target.Kind.LABEL, "Size"), "Large", "Choose large"));
+                browser.perform(new BrowserStep(StepAction.CLICK, Target.role("button", "Save"), null, "Save"));
+                browser.perform(new BrowserStep(StepAction.CLICK, Target.role("link", "Elsewhere"), null, "Elsewhere"));
+                // on the other origin: a field typed in, then Done before it is left
+                ((PlaywrightBrowser) browser).onPage(page -> page.waitForURL("**/showing?elsewhere"));
+                awaitCount(shown, 4);
+                Thread.sleep(400);   // the mark set on the new origin at the owner's next turn
+                ((PlaywrightBrowser) browser).onPage(page -> page.getByLabel("City", new com.microsoft.playwright.Page.GetByLabelOptions().setExact(true))
+                        .pressSequentially("Paris"));
+                browser.finishShowing();
+
+                List<String> said = shown.stream().map(one -> one.kind() + " " + one.targets().getFirst().describe() + " " + one.value()).toList();
+                assertEquals(List.of("SECRET textbox \"Code\" ", "SELECT combobox \"Size\" Large", "CLICK button \"Save\" ",
+                        "CLICK link \"Elsewhere\" ", "FILL textbox \"City\" Paris"), said);
+                assertFalse(shown.toString().contains("424242"), "a one-time code never leaves the page");
+
+                // played again from the start, as Done does: each first target finds its element alone, and does it
+                browser.open(application.url("/showing"), Credentials.none());
+                for (Shown action : shown.subList(1, shown.size())) {
+                    Target target = action.targets().getFirst();
+                    assertEquals(1, browser.count(target), "found alone: " + target.describe());
+                    StepAction step = switch (action.kind()) {
+                        case CLICK -> StepAction.CLICK;
+                        case SELECT -> StepAction.SELECT;
+                        case FILL -> StepAction.FILL;
+                        default -> throw new AssertionError(action);
+                    };
+                    browser.perform(new BrowserStep(step, target, action.value().isEmpty() ? null : action.value(), "again"));
+                }
+                assertTrue(browser.snapshot().url().contains("localhost"), browser.snapshot().url());
+            } finally {
+                browser.close();
+            }
+        }
+    }
+
     private static void awaitCount(List<Shown> shown, int count) throws InterruptedException {
         for (int i = 0; i < 100 && shown.size() < count; i++) Thread.sleep(50);
     }

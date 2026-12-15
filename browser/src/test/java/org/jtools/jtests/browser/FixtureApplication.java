@@ -106,7 +106,9 @@ public final class FixtureApplication implements AutoCloseable {
                     <label for="size">Size</label> <select id="size"><option>Small</option><option>Large</option></select>
                     <p id="total">Total: 12 euros</p>
                     <button type="button" onclick="document.getElementById('total').textContent = 'Saved'">Save</button>
-                    <a href="/showing?again">Next page</a>""");
+                    <label for="code">Code</label> <input id="code" autocomplete="one-time-code">
+                    <a href="/showing?again">Next page</a>
+                    <a href="http://localhost:%d/showing?elsewhere">Elsewhere</a>""".formatted(exchange.getLocalAddress().getPort()));
         } else if (!loggedIn) {
             page(exchange, "Login", loginForm(""));
         } else if (path.equals("/orders") && exchange.getRequestMethod().equals("POST")) {

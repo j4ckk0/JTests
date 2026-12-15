@@ -94,6 +94,12 @@ public final class PlaywrightBrowser implements Browser {
     private boolean recorderInstalled;
     /** How long the owner waits for the page's events at a time while showing: the other calls go between. */
     private static final double SHOWING_PUMP_MS = 100;
+    /** How long Done waits for the last actions told to become steps. */
+    private static final long DRAIN_WAIT_MS = 5_000;
+    /** The page went elsewhere while showing: its origin's mark set at the owner's next turn. */
+    private volatile boolean markAgain;
+    /** The thread that hands the actions told to the consumer. */
+    private volatile Thread shownDrain;
 
     private PlaywrightBrowser() {}
 
@@ -319,6 +325,10 @@ public final class PlaywrightBrowser implements Browser {
                 page.onClose(closed -> {
                     if (showing) shownQueue.add("{\"kind\":\"closed\"}");
                 });
+                // the mark is the origin's: a page of another one is marked once it is there
+                page.onFrameNavigated(frame -> {
+                    if (showing && frame == page.mainFrame()) markAgain = true;
+                });
                 recorderInstalled = true;
             }
             page.evaluate(ShowingRecorder.START);
@@ -327,7 +337,7 @@ public final class PlaywrightBrowser implements Browser {
         });
         shownQueue.clear();
         showing = true;
-        Thread.ofVirtual().name("jtests-shown").start(() -> {
+        shownDrain = Thread.ofVirtual().name("jtests-shown").start(() -> {
             while (showing || !shownQueue.isEmpty()) {
                 try {
                     String said = shownQueue.poll(200, java.util.concurrent.TimeUnit.MILLISECONDS);
@@ -352,6 +362,15 @@ public final class PlaywrightBrowser implements Browser {
      */
     private void pumpShown() {
         if (!showing) return;
+        if (markAgain) {
+            markAgain = false;
+            try {
+                page.evaluate(ShowingRecorder.START);
+            } catch (PlaywrightException navigating) {
+                // the page still loads: marked at the next turn
+                markAgain = !page.isClosed();
+            }
+        }
         try {
             page.waitForTimeout(SHOWING_PUMP_MS);
         } catch (PlaywrightException gone) {
@@ -364,6 +383,31 @@ public final class PlaywrightBrowser implements Browser {
             if (showing) owner.submit(this::pumpShown);
         } catch (java.util.concurrent.RejectedExecutionException closed) {
             showing = false;
+        }
+    }
+
+    /**
+     * The field the user was typing in told first, then every action told handed to the consumer before this returns
+     * — unless the consumer itself asks, as when the window closed.
+     */
+    @Override
+    public void finishShowing() {
+        if (!showing) return;
+        try {
+            onOwner(() -> {
+                if (!page.isClosed()) page.evaluate(ShowingRecorder.FLUSH);
+                return null;
+            });
+        } catch (BrowserException gone) {
+            // the window is closed: nothing more to tell
+        }
+        stopShowing();
+        Thread drain = shownDrain;
+        if (drain == null || drain == Thread.currentThread()) return;
+        try {
+            drain.join(DRAIN_WAIT_MS);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
         }
     }
 

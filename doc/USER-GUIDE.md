@@ -65,8 +65,8 @@ It works in three modes, from one page, **Build**:
   it yourself instead: the site opens in a browser window, where the test's last step leaves it — logged in, every
   step played —, and each thing you do there becomes the test's next step, saved at once: a click, a field filled
   (once you leave it or press Enter), a choice in a list, a box ticked. **Alt+click** a text to check it is shown: it
-  becomes a check step, and the page does nothing. Passwords are never recorded: the test logs in with the site's
-  login, given in *Sites*. An element nothing tells apart on the page is not recorded: the chat says so, and you may
+  becomes a check step, and the page does nothing. Passwords, one-time codes and card numbers are never recorded
+  (the fields that say so, or are named so): the test logs in with the site's login, given in *Sites*. An element nothing tells apart on the page is not recorded: the chat says so, and you may
   say it in words. While you show, the chat takes only *done* and questions about the steps. **Done** (or *done*, *c'est
   fini*) ends it: the test is played again out of sight, as it will run, to see the steps you showed work there too;
   *undo* then takes the whole showing back at once. Only the window's tab is followed: a popup, a frame, the address

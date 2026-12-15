@@ -788,7 +788,8 @@ public final class Conversation {
         Thread.ofVirtual().name("test-builder").start(() -> {
             try {
                 session.addToChat(Kind.INFO, Said.of("chat.showingOpens"));
-                session.startShowing(login, this::shown);
+                // Stop stops the site opening, the steps played; once the showing has begun, Done ends it
+                now.waitFor(() -> session.startShowing(login, this::shown));
                 beforeShowing = before;
                 session.addToChat(Kind.INFO, Said.of("chat.showing"));
             } catch (LoginMissingException missing) {

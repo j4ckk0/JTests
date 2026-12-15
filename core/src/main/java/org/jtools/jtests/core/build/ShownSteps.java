@@ -54,6 +54,7 @@ final class ShownSteps {
      * finds several, or the step is no step.
      */
     static BrowserStep step(Shown shown, ToIntFunction<Target> count, UnaryOperator<String> scrub, URI origin) {
+        if (shown.kind() == Shown.Kind.SECRET || shown.kind() == Shown.Kind.CLOSED) throw new IllegalArgumentException("no step: " + shown.kind());
         // the page proposed only targets that found the element alone then: one that finds none now, the page moved on
         int[] counts = shown.targets().stream().mapToInt(count).toArray();
         Target target = null;
@@ -73,7 +74,7 @@ final class ShownSteps {
                 yield text.isEmpty() ? new BrowserStep(StepAction.EXPECT_VISIBLE, target, null, "Check " + named(target) + " is shown")
                         : new BrowserStep(StepAction.EXPECT_TEXT, target, text, "Check “" + text + "” is shown");
             }
-            case SECRET, CLOSED -> throw new IllegalArgumentException("no step: " + shown.kind());
+            case SECRET, CLOSED -> throw new AssertionError(shown.kind());
         };
         try {
             return StepParser.stored(StepJson.of(step), origin);

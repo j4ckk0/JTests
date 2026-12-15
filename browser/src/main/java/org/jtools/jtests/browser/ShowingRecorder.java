@@ -46,6 +46,8 @@ final class ShowingRecorder {
     /** Marks the tab as recording, and installs the script on the page already open. */
     static final String START = "() => { try { sessionStorage.setItem('" + MARK + "', '1'); } catch (none) {} }";
     static final String STOP = "() => { try { sessionStorage.removeItem('" + MARK + "'); } catch (none) {} }";
+    /** The field the user is typing in told now, its value not yet sent: Done is clicked in another window, which leaves it focused. */
+    static final String FLUSH = "() => window.__jtestsFlush ? window.__jtestsFlush() : null";
 
     static final String SCRIPT = """
             (() => {
@@ -109,17 +111,35 @@ final class ShowingRecorder {
                 };
               };
               const send = (kind, e, value) => {
-                try { window.%s(JSON.stringify(Object.assign({kind: kind, value: value === undefined ? '' : value}, facts(e)))); } catch (gone) {}
+                // a field typed in and not left yet is told first: what was done before comes before
+                const active = document.activeElement;
+                if (kind !== 'fill' && kind !== 'secret' && active && active !== e && field(active) && active.__jtestsTyped) filled(active);
+                try { return window.%s(JSON.stringify(Object.assign({kind: kind, value: value === undefined ? '' : value}, facts(e)))); } catch (gone) { return null; }
               };
               const field = (e) => e && (e.tagName === 'TEXTAREA' || e.isContentEditable
                 || (e.tagName === 'INPUT' && !['submit', 'button', 'reset', 'image', 'checkbox', 'radio', 'file', 'hidden'].includes(e.type)));
-              // a field's value, once: when it is left, or Enter pressed in it — never a password's
+              // a password, a one-time code, a card's number — one shown as text once typed too: never sent
+              const secret = (e) => e.__jtestsSecret || e.type === 'password'
+                || /password|one-time-code|cc-/.test(e.getAttribute('autocomplete') || '')
+                || /pass|pwd|otp|cvc|cvv/i.test((e.getAttribute('name') || '') + ' ' + (e.id || ''));
+              // a field's value, once: when it is left, or Enter pressed in it
               const filled = (e) => {
                 const value = e.isContentEditable ? e.innerText : e.value;
-                if (e.__jtestsValue === value) return;
+                if (e.__jtestsValue === value) return null;
                 e.__jtestsValue = value;
-                if (e.type === 'password') send('secret', e, '');
-                else send('fill', e, value);
+                return secret(e) ? send('secret', e, '') : send('fill', e, value);
+              };
+              const typed = (event) => {
+                const e = event.target;
+                if (!(e instanceof Element)) return;
+                if (event.type === 'input') e.__jtestsTyped = true;
+                if (e.type === 'password') e.__jtestsSecret = true;
+              };
+              document.addEventListener('focusin', typed, true);
+              document.addEventListener('input', typed, true);
+              window.__jtestsFlush = () => {
+                const e = document.activeElement;
+                return recording() && e && field(e) && e.__jtestsTyped ? filled(e) : null;
               };
               document.addEventListener('click', (event) => {
                 if (!recording()) return;
@@ -154,7 +174,7 @@ final class ShowingRecorder {
                 const e = event.target;
                 if (!(e instanceof Element) || !field(e) || e.tagName === 'TEXTAREA' || e.isContentEditable) return;
                 filled(e);
-                if (e.type !== 'password') send('press', e, 'Enter');
+                if (!secret(e)) send('press', e, 'Enter');
               }, true);
               document.addEventListener('focusout', (event) => {
                 if (recording() && event.target instanceof Element && event.target.isContentEditable) filled(event.target);

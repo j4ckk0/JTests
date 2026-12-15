@@ -593,13 +593,15 @@ public final class BuildSession {
      */
     BuildState startShowing(Credentials siteLogin, Consumer<Browser.Shown> shown) {
         synchronized (lock) {
+            if (showing) return publish();
             demo.end();
-            if (!draft.hasSteps() && !draft.plan().hasLogin()) {
+            // a window already where the last step leaves it — the user logged in by hand there — is the one shown in
+            if (!(ready && site.isShown()) && !draft.hasSteps() && !draft.plan().hasLogin()) {
                 String name = draft.testName(), siteId = draft.siteId();
-                URI address = draft.url();
-                openSite(siteId, address, siteLogin, true);
+                openSite(siteId, draft.url(), siteLogin, true);
                 if (site.connection() == Connection.LOGIN_BY_HAND) {
                     draft.begin(name, siteId, "", site.url(), site.origin(), List.of(), false, null);
+                    afterLogin = AfterLogin.START_THE_TEST;
                     throw new JTestsException(Said.of("show.logInFirst"));
                 }
                 try {
@@ -607,7 +609,7 @@ public final class BuildSession {
                 } catch (BrowserException failure) {
                     throw site.failure(failure);
                 }
-            } else if (!ready || !site.isShown()) {
+            } else if (!(ready && site.isShown())) {
                 goToTheLastStep(siteLogin, true);
             }
             if (site.connection() == Connection.LOGIN_BY_HAND) throw new JTestsException(Said.of("show.logInFirst"));
@@ -647,10 +649,23 @@ public final class BuildSession {
         }
     }
 
-    /** Stops showing: the window stays, the steps shown with it. */
+    /**
+     * Stops showing once what the user did is all told — the field they were typing in a step too —, out of the lock,
+     * which each step told takes: the window stays, the steps shown with it.
+     */
     BuildState stopShowing() {
+        Browser browser;
         synchronized (lock) {
-            endShowing();
+            if (!showing) return publish();
+            browser = site.isOpen() ? site.browser() : null;
+        }
+        try {
+            if (browser != null) browser.finishShowing();
+        } catch (BrowserException gone) {
+            // the window is closed: nothing more to tell
+        }
+        synchronized (lock) {
+            showing = false;
             return publish();
         }
     }
@@ -866,6 +881,8 @@ public final class BuildSession {
     public BuildState startDemo(Credentials siteLogin) {
         synchronized (lock) {
             refuseWhileWorking();
+            // a demo's actions on the page would be taken as the user's
+            if (showing) throw new JTestsException(Said.of("show.sayDoneFirst"));
             if (!draft.hasSteps()) throw new JTestsException(Said.of("session.nothingToShow"));
             TestPlan plan = draft.plan();
             if (!plan.loginSteps().isEmpty() && siteLogin.isEmpty()) {

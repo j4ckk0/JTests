@@ -268,6 +268,92 @@ class ChatAndLibraryTest {
         assertEquals(List.of("Open the orders"), captions(awaitEnd(jtests)), "one undo takes the whole showing back");
     }
 
+    /** A browser with a window, that tells what the user does there through {@link #act}. */
+    static class ShowingBrowser extends BuildSessionTest.FakeBrowser {
+        volatile java.util.function.Consumer<Browser.Shown> listener;
+        /** Whether the page asks the user to log in by hand, until they did. */
+        volatile boolean loginByHand;
+        final java.util.concurrent.atomic.AtomicBoolean finished = new java.util.concurrent.atomic.AtomicBoolean();
+
+        @Override
+        public boolean hasWindow() { return true; }
+
+        @Override
+        public Login open(URI url, Credentials credentials) {
+            Login login = super.open(url, credentials);
+            return loginByHand ? new Login(false, List.of(), "Log in, please.") : login;
+        }
+
+        @Override
+        public void startShowing(java.util.function.Consumer<Browser.Shown> shown) { listener = shown; }
+
+        @Override
+        public void finishShowing() { finished.set(true); }
+
+        void act(Browser.Shown.Kind kind, Target target, String value) { listener.accept(new Browser.Shown(kind, List.of(target), value)); }
+    }
+
+    @Test
+    void showsWhereTheAutomaticLoginAndTheStepsLeaveTheSiteInAWindow(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        ShowingBrowser browser = new ShowingBrowser();
+        browser.loginForm = true;
+        List<Boolean> launched = new java.util.concurrent.CopyOnWriteArrayList<>();
+        JTests jtests = new JTests(visible -> {
+            launched.add(visible);
+            return browser;
+        }, settings -> CLICK_ORDERS, ModelSettingsStore.inMemory(), workbench);
+        jtests.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+        jtests.createTest(site.id(), "OpenOrders");
+        jtests.giveLogin(site.id(), "someone", "secret");
+        jtests.chat("Open the orders");
+        assertEquals(1, awaitEnd(jtests).steps().size());
+        int played = browser.performed.size();
+
+        jtests.chat("let me show you");
+        BuildState showing = awaitEnd(jtests);
+        assertTrue(showing.showing(), String.valueOf(lines(showing)));
+        assertEquals(true, launched.getLast(), "opened anew in a window");
+        assertTrue(browser.performed.size() > played, "the test's steps played there first");
+        browser.act(Browser.Shown.Kind.CLICK, Target.role("link", "Invoices"), "");
+        assertEquals(List.of("Open the orders", "Click “Invoices”"), captions(jtests.state()));
+        assertTrue(lines(jtests.state()).contains("DONE Step 4: Click “Invoices”."), "after the login, step 2: " + lines(jtests.state()));
+        assertThrows(JTestsException.class, () -> jtests.startDemo(java.time.Duration.ZERO), "a demo's actions would be taken as the user's");
+        jtests.close();
+    }
+
+    @Test
+    void startsANewTestByShowingOnceTheUserLoggedInByHandWithoutAModel(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        ShowingBrowser browser = new ShowingBrowser();
+        browser.loginByHand = true;
+        JTests jtests = new JTests(visible -> browser, settings -> CLICK_ORDERS, ModelSettingsStore.inMemory(), workbench);
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+        jtests.createTest(site.id(), "OpenOrders");
+
+        jtests.chat("let me show you");
+        BuildState waiting = awaitEnd(jtests);
+        assertFalse(waiting.showing());
+        assertEquals("PROBLEM " + Said.of("show.logInFirst").english(), lines(waiting).getLast());
+        browser.loginByHand = false;
+        jtests.confirmLoggedIn();
+        int opens = browser.opens.get();
+
+        jtests.chat("je vais te montrer");
+        BuildState showing = awaitEnd(jtests);
+        assertTrue(showing.showing(), String.valueOf(lines(showing)));
+        assertEquals(opens, browser.opens.get(), "the window the user logged in is the one shown in, not opened again");
+        browser.act(Browser.Shown.Kind.FILL, Target.of(Target.Kind.LABEL, "Search"), "Dune");
+        jtests.chat("c'est fini");
+        BuildState done = awaitEnd(jtests);
+        assertFalse(done.showing());
+        assertTrue(browser.finished.get());
+        assertEquals(List.of("Type “Dune” in “Search”"), captions(done), String.valueOf(lines(done)));
+        assertTrue(done.login() != null && done.login().byHand(), "its login done by hand, step 2");
+        jtests.close();
+    }
+
     @Test
     void laughsAtJackoEvenBeforeATestIsChosen(@TempDir Path folder) throws Exception {
         Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
