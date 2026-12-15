@@ -25,6 +25,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
+import org.jtools.jtests.core.Platform;
 import org.jtools.jtests.browser.PlaywrightInstallation;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.port.Browser.BrowserException;
@@ -62,7 +63,7 @@ final class ProgramFiles {
 
     /** The parts of a program whose code is {@code jar}, running on {@code javaHome}, its Playwright on {@code node}. */
     static RunnableParts find(Path jar, Path javaHome, Path node) {
-        RunnableParts.Platform platform = RunnableParts.Platform.current().orElseThrow(() -> new JTestsException(
+        Platform platform = Platform.current().orElseThrow(() -> new JTestsException(
                 "A ready-to-run suite carries the Java runtime and the Node.js of the computer it is made on, and is made on Linux x64 or "
                         + "Windows x64 only: this is " + System.getProperty("os.name") + " " + System.getProperty("os.arch") + "."));
         if (!Files.isRegularFile(jar) || !jar.getFileName().toString().endsWith(".jar")) {

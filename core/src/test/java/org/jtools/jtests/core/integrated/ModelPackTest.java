@@ -37,7 +37,7 @@ import java.util.Map;
 import java.util.zip.GZIPInputStream;
 
 import org.jtools.jtests.core.JTestsException;
-import org.jtools.jtests.core.workbench.RunnableParts.Platform;
+import org.jtools.jtests.core.Platform;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

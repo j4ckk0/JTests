@@ -149,7 +149,7 @@ port of the server it is mounted on, once, which the server knows from its start
   folder of classes is refused); the runtime, `java.home`; Node.js, `PlaywrightInstallation.find()`'s, its `LICENSE`
   beside it or above its `bin/`; the licences beside the jar (`licences/`, `LICENSE`, `NOTICE`: a distribution), else
   a source build's (`app/target/dist/licences`, which every build collects, `app/src/licences`, and the project's
-  `LICENSE` and `NOTICE`). The platform is this JVM's, Linux or Windows on x64 (`RunnableParts.Platform`).
+  `LICENSE` and `NOTICE`). The platform is this JVM's, Linux or Windows on x64 (`core.Platform`, which an integrated model's llama.cpp and a model pack name too).
 - **What each distribution holds**: `app/src/assembly/` — `base-*` the program, its runtime, Node.js and the licences;
   `model-pack-*` a model pack, `llm/` alone, its manifest written by `ModelPackBuild` (profile `dist-model`)
   ([COMPONENTS.md](COMPONENTS.md)).
@@ -171,6 +171,6 @@ typed, one address rule, one home for the tests' environment. What remains:
 - **One name per concept** across Java, JSON and TypeScript: Build is named so everywhere (`core.build`, `BuildApi`,
   the page's `build/`) but in the API's routes, still `/api/chat/*`; `siteId` / `site`, "embedded" / "integrated" (the
   page says "integrated").
-- Smaller: `PlaywrightBrowser.Channel` as a top-level type, the OS checks in one place, `SuiteWriter`'s literals in a
+- Smaller: `PlaywrightBrowser.Channel` as a top-level type, the OS checks in one place (`Platform` holds the platforms; `os.name` is still read in `browser` and `model`), `SuiteWriter`'s literals in a
   `JavaLiterals` class, a parity test between `JUnitTestWriter.statement`/`locator` and
   `PlaywrightBrowser.perform`/`locator`.

@@ -23,7 +23,6 @@ package org.jtools.jtests.core.port;
 import java.nio.file.Path;
 import java.util.List;
 
-import org.jtools.jtests.core.integrated.IntegratedModel;
 
 /** Makes the language model the user's settings name: the model module's, given to {@code JTests} by the program. */
 @FunctionalInterface

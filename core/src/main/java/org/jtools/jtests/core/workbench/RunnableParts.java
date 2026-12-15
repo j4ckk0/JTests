@@ -22,8 +22,8 @@ package org.jtools.jtests.core.workbench;
 
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Locale;
-import java.util.Optional;
+
+import org.jtools.jtests.core.Platform;
 
 /**
  * What a ready-to-run suite carries besides its tests, taken from the JTests that exports it: the Java runtime it
@@ -38,44 +38,5 @@ public record RunnableParts(Platform platform, Path javaHome, Path node, Path no
 
     public RunnableParts {
         licenceFolders = List.copyOf(licenceFolders);
-    }
-
-    /** The platforms a ready-to-run suite is made for: those JTests' distributions are made for. */
-    public enum Platform {
-        LINUX_X64("linux", ".tar.gz", "Linux x64"), WINDOWS_X64("windows", ".zip", "Windows x64");
-
-        private final String id;
-        private final String extension;
-        private final String shown;
-
-        Platform(String id, String extension, String shown) {
-            this.id = id;
-            this.extension = extension;
-            this.shown = shown;
-        }
-
-        /** As a file name says it, like a distribution's: {@code linux}, {@code windows}. */
-        public String id() { return id; }
-
-        /** The archive's extension: a tar.gz keeps the executables' mode on Linux; Windows opens a zip itself. */
-        public String extension() { return extension; }
-
-        /** As a person reads it: {@code Linux x64}. */
-        public String shown() { return shown; }
-
-        public boolean isWindows() { return this == WINDOWS_X64; }
-
-        /** The platform this JVM runs on, when a suite can be made for it: Linux or Windows, on x64. */
-        public static Optional<Platform> current() {
-            return of(System.getProperty("os.name", ""), System.getProperty("os.arch", ""));
-        }
-
-        static Optional<Platform> of(String osName, String osArch) {
-            String os = osName.toLowerCase(Locale.ROOT), arch = osArch.toLowerCase(Locale.ROOT);
-            if (!arch.equals("amd64") && !arch.equals("x86_64")) return Optional.empty();
-            if (os.startsWith("linux")) return Optional.of(LINUX_X64);
-            if (os.startsWith("windows")) return Optional.of(WINDOWS_X64);
-            return Optional.empty();
-        }
     }
 }

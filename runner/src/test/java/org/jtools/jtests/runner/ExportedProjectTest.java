@@ -42,6 +42,7 @@ import java.util.zip.ZipInputStream;
 import javax.tools.JavaCompiler;
 import javax.tools.ToolProvider;
 
+import org.jtools.jtests.core.Platform;
 import org.jtools.jtests.core.Versions;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;

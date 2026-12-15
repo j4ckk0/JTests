@@ -35,7 +35,7 @@ import org.jtools.jtests.core.OneLine;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.Versions;
 import org.jtools.jtests.core.script.TestEnvironment;
-import org.jtools.jtests.core.workbench.RunnableParts.Platform;
+import org.jtools.jtests.core.Platform;
 
 /**
  * A ready-to-run suite: a site's tests, compiled, with what runs them where neither Java, Maven nor an IDE is

@@ -30,6 +30,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import org.jtools.jtests.core.port.IntegratedModel;
 import org.jtools.jtests.core.JTestsException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

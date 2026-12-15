@@ -23,7 +23,7 @@ package org.jtools.jtests.model;
 import java.nio.file.Path;
 import java.util.List;
 
-import org.jtools.jtests.core.integrated.IntegratedModel;
+import org.jtools.jtests.core.port.IntegratedModel;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.LanguageModel.ModelException;
 import org.jtools.jtests.core.port.LanguageModels;

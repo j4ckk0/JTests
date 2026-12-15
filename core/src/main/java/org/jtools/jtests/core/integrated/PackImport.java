@@ -41,7 +41,7 @@ import java.util.logging.Logger;
 
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.Versions;
-import org.jtools.jtests.core.workbench.RunnableParts.Platform;
+import org.jtools.jtests.core.Platform;
 
 /**
  * A model pack imported: its archive's {@code llm/} folder unpacked as it streams into {@value #STAGING}, each file's

@@ -34,6 +34,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
+import org.jtools.jtests.core.Platform;
 import org.jtools.framework.server.WebServer;
 import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.JTests;
@@ -307,7 +308,7 @@ class JTestsApiTest {
             Files.createDirectories(dist.resolve(file).getParent());
             Files.writeString(dist.resolve(file), file);
         }
-        return new RunnableParts(RunnableParts.Platform.LINUX_X64, dist.resolve("jre"), dist.resolve("node/node"), dist.resolve("node/LICENSE"),
+        return new RunnableParts(Platform.LINUX_X64, dist.resolve("jre"), dist.resolve("node/node"), dist.resolve("node/LICENSE"),
                 dist.resolve("jtests.jar"), "org.jtools.jtests.runner.ConsoleRunner", dist.resolve("LICENSE"), dist.resolve("NOTICE"),
                 List.of(dist.resolve("licences")));
     }

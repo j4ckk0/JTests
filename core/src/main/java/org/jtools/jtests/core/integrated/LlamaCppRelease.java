@@ -28,7 +28,7 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 
 import org.jtools.jtests.core.JTestsException;
-import org.jtools.jtests.core.workbench.RunnableParts.Platform;
+import org.jtools.jtests.core.Platform;
 
 /**
  * The llama.cpp release JTests installs its server from, one build pinned: for each platform, its archive as llama.cpp
@@ -80,7 +80,12 @@ record LlamaCppRelease(String build, String platform, String archive, String sha
     String page() { return "https://github.com/ggml-org/llama.cpp/releases/tag/" + build; }
 
     /** llama.cpp's server, as its platform names it. */
-    String server() { return platform.equals("windows") ? "llama-server.exe" : "llama-server"; }
+    String server() { return serverFile(platform); }
+
+    /** llama.cpp's server's file on a platform, by its {@link Platform#id()}: Windows' has its extension. */
+    static String serverFile(String platformId) {
+        return platformId.equals(Platform.WINDOWS_X64.id()) ? "llama-server.exe" : "llama-server";
+    }
 
     /** The pinned release for this JTests' platform; none on a platform it has no server for. */
     static Optional<LlamaCppRelease> forThisPlatform() { return forThisPlatform(PINNED); }

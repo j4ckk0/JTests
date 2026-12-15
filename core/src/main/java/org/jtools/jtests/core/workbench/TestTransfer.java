@@ -44,6 +44,7 @@ import java.util.logging.Logger;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import org.jtools.jtests.core.Platform;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.Versions;
 import org.jtools.jtests.core.plan.TestPlan;
@@ -88,7 +89,7 @@ public final class TestTransfer {
     public record Export(String fileName, String contentType, byte[] bytes) {}
 
     /** A ready-to-run suite, written: its file, in the exports folder, its name and size, and the platform it runs on. */
-    public record RunnableExport(Path file, String fileName, long size, RunnableParts.Platform platform) {}
+    public record RunnableExport(Path file, String fileName, long size, Platform platform) {}
 
     /** The names of the files a ready-to-run export writes: what the download of one accepts, and nothing else. */
     private static final Pattern RUNNABLE_FILE = Pattern.compile("[a-z0-9][a-z0-9-]{0,39}-[A-Za-z][A-Za-z0-9]{0,63}-(linux|windows)\\.(tar\\.gz|zip)");

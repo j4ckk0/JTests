@@ -99,7 +99,7 @@ public final class ModelPackBuild {
         }
         String inPack = ModelPack.MODELS + modelFile;
         files.put(inPack, modelSum);
-        String server = platform.equals("windows") ? "llama-server.exe" : "llama-server";
+        String server = LlamaCppRelease.serverFile(platform);
         ModelPack pack = new ModelPack(version, platform,
                 new ModelPack.Model(modelName, inPack, IntegratedModels.licenceOf(Path.of(inPack)).toString().replace('\\', '/'), modelSource),
                 new ModelPack.LlamaCpp(build, server, "LICENSE", llamaSource), licences, files, links);

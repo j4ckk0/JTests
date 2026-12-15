@@ -33,8 +33,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import org.jtools.jtests.core.port.IntegratedModel;
 import org.jtools.jtests.core.JTestsException;
-import org.jtools.jtests.core.workbench.RunnableParts.Platform;
+import org.jtools.jtests.core.Platform;
 
 /**
  * The integrated models: the language models this JTests runs itself, with llama.cpp's server, nothing leaving the
@@ -102,7 +103,7 @@ public final class IntegratedModels implements AutoCloseable {
     Path modelsFolder() { return folder.resolve(MODELS); }
 
     /** llama.cpp's server, as this platform names it. */
-    static String serverName() { return Platform.current().map(Platform::isWindows).orElse(false) ? "llama-server.exe" : "llama-server"; }
+    static String serverName() { return LlamaCppRelease.serverFile(Platform.current().map(Platform::id).orElse("")); }
 
     /** llama.cpp's server: the data folder's — a pack's or a release archive's —, else a with-model distribution's. */
     public Optional<Path> server() {

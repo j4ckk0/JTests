@@ -31,7 +31,7 @@ import java.util.regex.Pattern;
 import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.IndentedJson;
 import org.jtools.jtests.core.JTestsException;
-import org.jtools.jtests.core.workbench.RunnableParts.Platform;
+import org.jtools.jtests.core.Platform;
 
 /**
  * A model pack's manifest, {@value #MANIFEST} at the root of the pack — its {@code llm/} folder, which the import

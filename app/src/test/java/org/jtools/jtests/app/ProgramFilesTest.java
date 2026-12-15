@@ -30,6 +30,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
+import org.jtools.jtests.core.Platform;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.workbench.RunnableParts;
 import org.jtools.jtests.runner.ConsoleRunner;
@@ -45,7 +46,7 @@ class ProgramFilesTest {
 
     @BeforeEach
     void onAPlatformASuiteIsMadeFor() {
-        assumeTrue(RunnableParts.Platform.current().isPresent(), "a ready-to-run suite is made on Linux x64 or Windows x64");
+        assumeTrue(Platform.current().isPresent(), "a ready-to-run suite is made on Linux x64 or Windows x64");
     }
 
     private static Path touch(Path file) throws IOException {
