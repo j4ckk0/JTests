@@ -123,11 +123,12 @@ installs nothing in it: no extension, no change to your profile (Playwright star
 3. Your browser opens JTests' page at `http://127.0.0.1:8096/`. JTests stops 15 seconds after its last page is
    closed; `--keep-alive` keeps it running.
 
-The page speaks English or French: your browser's language, or the one you choose in *Settings ▸ Language*, which
-JTests keeps. The chat speaks it too: what JTests says there, reads back, refuses, and the demo's messages, in the
-language chosen, the chat's earlier lines included once you change it. Some words stay as they came: a step's caption,
-which the language model writes, in English; what the browser says when a step fails (*Timeout 5000ms exceeded*); and
-the other views' messages from the server — a run's output, a report, a refusal outside Build — are in English for now.
+The page speaks English or French: your browser's language, or the one you choose in *Settings ▸ Language*, which JTests
+keeps. The chat speaks it too: what JTests says there, reads back, refuses, and the demo's messages, in the language
+chosen, the chat's earlier lines included once you change it. Some words stay as they came: a step's caption, which the
+language model writes, in English; the action and element a step names (*click link "Orders"*); what the browser says
+when a step fails (*Timeout 5000ms exceeded*); and the other views' messages from the server — a run's output, a report,
+a refusal outside Build — are in English for now.
 
 The archives are not signed: Windows may warn about `JTests.exe` (*More info ▸ Run anyway*).
 

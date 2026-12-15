@@ -35,7 +35,8 @@ them, with nothing else to install.
 - **The chat in English and French**: what Build says, reads back and refuses, and the demo's messages, in the page's
   language — the chat's earlier lines too, once you change it. The commands the French help suggests are all read as
   such (*montre-moi les étapes*, *affiche les étapes du test* too). Still in English: the steps' captions, which the
-  model writes; the browser's own words when a step fails; the other views' messages from the server.
+  model writes; the action and element a step names (*click link "Orders"*); the browser's own words when a step fails;
+  the other views' messages from the server.
 - On JToolsFramework 1.8.0.
 
 ## 1.4.0
