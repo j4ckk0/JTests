@@ -29,6 +29,7 @@ import java.util.TreeMap;
 import java.util.regex.Pattern;
 
 import org.jtools.framework.support.Json;
+import org.jtools.jtests.core.IndentedJson;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.workbench.RunnableParts.Platform;
 
@@ -122,9 +123,7 @@ public record ModelPack(String jtests, String platform, Model model, LlamaCpp ll
         json.put("licences", licences);
         json.put("files", files);
         json.put("links", links);
-        StringBuilder text = new StringBuilder();
-        pretty(text, json, "");
-        return text.append('\n').toString();
+        return IndentedJson.of(json);
     }
 
     /**
@@ -246,30 +245,5 @@ public record ModelPack(String jtests, String platform, Model model, LlamaCpp ll
     /** A file that is no model pack, or not one JTests can import: why, for the person. */
     static JTestsException refused(String why) {
         return new JTestsException("This is not a model pack JTests can import: " + why);
-    }
-
-    /** JSON with each object's fields and each list's items on lines of their own, indented. */
-    private static void pretty(StringBuilder out, Object value, String indent) {
-        String inner = indent + "  ";
-        if (value instanceof Map<?, ?> map && !map.isEmpty()) {
-            out.append("{\n");
-            int i = 0;
-            for (Map.Entry<?, ?> field : map.entrySet()) {
-                out.append(inner).append(Json.string(String.valueOf(field.getKey()))).append(": ");
-                pretty(out, field.getValue(), inner);
-                out.append(++i < map.size() ? ",\n" : "\n");
-            }
-            out.append(indent).append('}');
-        } else if (value instanceof List<?> list && !list.isEmpty()) {
-            out.append("[\n");
-            for (int i = 0; i < list.size(); i++) {
-                out.append(inner);
-                pretty(out, list.get(i), inner);
-                out.append(i + 1 < list.size() ? ",\n" : "\n");
-            }
-            out.append(indent).append(']');
-        } else {
-            Json.write(out, value);
-        }
     }
 }
