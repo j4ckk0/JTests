@@ -321,6 +321,17 @@ class ChatCommandTest {
     }
 
     @Test
+    void saysWhatEachCommandDoesToTheTest() {
+        assertEquals(ChatCommand.Effect.QUESTION, ChatCommand.read("show me the steps").effect());
+        assertEquals(ChatCommand.Effect.QUESTION, ChatCommand.read("thanks").effect());
+        assertEquals(ChatCommand.Effect.AT_ONCE, ChatCommand.read("remove step 3").effect());
+        assertEquals(ChatCommand.Effect.BY_THE_BUILDER, ChatCommand.read("add the backpack to the cart").effect());
+        assertEquals(ChatCommand.Effect.SHOWING, ChatCommand.read("done").effect());
+        assertEquals(ChatCommand.Effect.HISTORY, ChatCommand.read("undo").effect());
+        assertEquals(ChatCommand.Effect.ANSWER, ChatCommand.read("yes").effect());
+    }
+
+    @Test
     void readsTheUserShowingWhatToDo() {
         for (String show : List.of("let me show you", "Let me show you how", "I'll show you", "watch me", "je vais te montrer", "je vous montre",
                 "laisse-moi te montrer", "ok, let me show you")) {

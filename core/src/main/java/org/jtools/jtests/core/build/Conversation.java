@@ -168,15 +168,15 @@ public final class Conversation {
             command = StepNumbering.question(unclear.message(), state.steps(), state.firstStepNumber()).orElse(command);
         }
         // while the user shows what to do, the window is theirs: only "done", "let me show you", questions and small talk
-        if (session.isShowing() && !(command instanceof ChatCommand.DoneShowing || command instanceof ChatCommand.ShowSteps
-                || command instanceof ChatCommand.Explain || command instanceof ChatCommand.Talk || command instanceof ChatCommand.ShowYou)) {
+        ChatCommand.Effect effect = command.effect();
+        if (session.isShowing() && effect != ChatCommand.Effect.QUESTION && effect != ChatCommand.Effect.SHOWING) {
             session.addToChat(Kind.USER, message);
             return session.addToChat(Kind.INFO, Said.of("chat.showingSayDone"));
         }
         taking = new Enqueued(command, message, null, chosen);
         // a change said back waits for its answer: any other message drops it — a question about the steps does not
         Proposal waiting = proposed;
-        boolean question = command instanceof ChatCommand.ShowSteps || command instanceof ChatCommand.Explain || command instanceof ChatCommand.Talk;
+        boolean question = effect == ChatCommand.Effect.QUESTION;
         if (!question) proposed = null;
         Choice choice = choosing;
         if (!question) choosing = null;
@@ -290,19 +290,12 @@ public final class Conversation {
             }
         };
         // the builder's orders are kept once it has finished; the others now
-        if (!(command instanceof ChatCommand.Undo || command instanceof ChatCommand.Redo || byTheBuilder(command))) {
+        if (effect == ChatCommand.Effect.AT_ONCE) {
             history.record(before, session.planNow(), message);
         }
         return done;
     }
 
-    /** Whether the builder does that order, on its thread: what the model finds — steps added, changed or inserted. */
-    private static boolean byTheBuilder(ChatCommand command) {
-        return command instanceof ChatCommand.Build || command instanceof ChatCommand.Change || command instanceof ChatCommand.Insert
-                || command instanceof ChatCommand.Expect || command instanceof ChatCommand.Unclear
-                || command instanceof ChatCommand.Duplicate || command instanceof ChatCommand.ReplaceValue || command instanceof ChatCommand.Several
-                || command instanceof ChatCommand.DoneShowing;
-    }
 
     /** Those steps removed, in one edit: every one checked first — the login, or a step there is not, refuses them all. */
     private BuildState removeSteps(BuildState state, Said message, List<Integer> numbers) {

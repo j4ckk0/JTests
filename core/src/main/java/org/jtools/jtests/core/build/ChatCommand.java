@@ -46,6 +46,34 @@ public sealed interface ChatCommand {
      */
     Said said();
 
+    /** What a command does to the test, which decides how the conversation takes it. */
+    enum Effect {
+        /** A question about the steps, or small talk: answered, nothing changed; a change said back still waits. */
+        QUESTION,
+        /** A change done at once, kept for undo at once. */
+        AT_ONCE,
+        /** A change the builder does on its thread, with the model or the browser: kept for undo once it has finished. */
+        BY_THE_BUILDER,
+        /** "Let me show you" and "done": taken while the user shows what to do; "done" is kept for undo as the builder's. */
+        SHOWING,
+        /** Undo and redo: the history itself. */
+        HISTORY,
+        /** Yes and no: the answer to a change said back. */
+        ANSWER
+    }
+
+    /** What this command does to the test: one case per command, so that a new one must say. */
+    default Effect effect() {
+        return switch (this) {
+            case ShowSteps _, Explain _, Talk _ -> Effect.QUESTION;
+            case Remove _, RemoveLast _, RemoveAfter _, Move _, MoveToEdge _, Swap _, DropCheck _, LoginByHand _, Rename _ -> Effect.AT_ONCE;
+            case Build _, Change _, Insert _, Expect _, Duplicate _, ReplaceValue _, Several _, Unclear _ -> Effect.BY_THE_BUILDER;
+            case ShowYou _, DoneShowing _ -> Effect.SHOWING;
+            case Undo _, Redo _ -> Effect.HISTORY;
+            case Yes _, No _ -> Effect.ANSWER;
+        };
+    }
+
     /** What the test should do (next): the model finds the steps. */
     record Build(String request) implements ChatCommand {
         @Override
