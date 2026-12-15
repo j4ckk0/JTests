@@ -11,7 +11,9 @@ It works in three modes, from one page, **Build**:
   its **expected result**, which JTests checks there. JTests works out of sight and says what it does: it opens the
   site (step 1) and logs in (step 2), and before adding a step it plays the test's steps again from the start. When
   the model clicks or fills an element that has none of your words, the step is added and the chat says so — *Step 4
-  acts on button "Save", which has none of your words: if it is not what you meant, say undo.* Change
+  acts on button "Save", which has none of your words: if it is not what you meant, say undo.* So does a step that
+  goes to an address showing a page not found, or the same page as another address the test went to — *Step 5 goes
+  to /contact-us, which shows the same page as /home*. Change
   the steps in the chat, in English or French, a *please* or a *s’il te plaît* welcome — *could you remove step 5?* too —, the step numbers in figures or in words up to twenty
   (*remove the last two steps*), or with a step's buttons:
 

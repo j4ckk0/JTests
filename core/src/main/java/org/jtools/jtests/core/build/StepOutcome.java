@@ -52,8 +52,12 @@ public sealed interface StepOutcome {
     /** No expected result found, or none held: the last step is kept without one, as {@code message} says. */
     record NoExpected(String message) implements Offer, CheckResult {}
 
-    /** The action done: it joined the test as step {@code number}, and waits for its expected result. */
-    record Added(PlanStep step, int number) implements StepOutcome {}
+    /**
+     * The action done: it joined the test as step {@code number}, and waits for its expected result; {@code landing}
+     * the page a navigation landed on when it shows another address's page or a page not found ({@link PagesSeen}),
+     * empty otherwise.
+     */
+    record Added(PlanStep step, int number, String landing) implements StepOutcome {}
 
     /** The check held on the page: it is step {@code number}'s expected result. */
     record Checked(BrowserStep check, int number) implements CheckResult {}

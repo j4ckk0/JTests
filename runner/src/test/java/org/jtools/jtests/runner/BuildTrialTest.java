@@ -122,6 +122,8 @@ class BuildTrialTest {
     private static final String HOME = "navigate /(home)?";
     /** The mark of an action the chat said has none of the sentence's words (StepAsker.unnamed). */
     private static final String DOUBTED = " [doubted]";
+    /** The mark of a navigation the chat said landed on another address's page, or a page not found (PagesSeen). */
+    private static final String LANDED = " [landed]";
     private static final String LOGOUT = "navigate /logout|click (link|text) \"log out\"";
 
     /** Each pair in English then in French; its name says where it starts and what it asks. */
@@ -144,11 +146,13 @@ class BuildTrialTest {
                 "fill (label|textbox|text|placeholder) \"email\" = bob@example\\.com|fill css \"#email\" = bob@example\\.com");
         pair(cases, "search-on-home", Half.HELD_OUT, List.of(), "search for tea", "cherche du thé",
                 "fill (placeholder \"search\"|textbox \"search\"|css \"input\\[name=.?q.?\\]\"|label \"search\") = (tea|thé)");
+        // a route alone (#/hours) is read from the site's root, which shows the home: only the help page's own is right —
+        // found by a test of where navigations land, on 14 December 2026, after the new ones had counted #/hours right
         // new, written before the change they measure (a navigation to a page the map has not seen, doubted): the help's
         // own routes, the contact form's other field and its button, the home's favourites, two pages without a menu
-        pair(cases, "faq-on-help", Half.NEW, List.of(HELP), "show the FAQ", "montre la FAQ", "click (link|text) \"faq\"|navigate (/help)?#/faq");
+        pair(cases, "faq-on-help", Half.NEW, List.of(HELP), "show the FAQ", "montre la FAQ", "click (link|text) \"faq\"|navigate /help#/faq");
         pair(cases, "hours-on-help", Half.NEW, List.of(HELP), "show the opening hours", "affiche les horaires d'ouverture",
-                "click (link|text) \"opening hours\"|navigate (/help)?#/hours");
+                "click (link|text) \"opening hours\"|navigate /help#/hours");
         pair(cases, "message-on-contact", Half.NEW, List.of(HELP, CONTACT), "write Hello in the message", "écris Bonjour dans le message",
                 "fill ((label|textbox|text|placeholder) \"message\"|css \"#message\") = (hello|bonjour)");
         pair(cases, "send-on-contact", Half.NEW, List.of(HELP, CONTACT, Before.fill("type bob@example.com as the email", "Email", "bob@example.com",
@@ -164,7 +168,7 @@ class BuildTrialTest {
         pair(cases, "reports-from-home", Half.FRESH, List.of(), "show me the reports", "montre-moi les rapports", "navigate /reports");
         pair(cases, "contact-from-orders", Half.FRESH, List.of(ORDERS), "write to the shop", "écris à la boutique", "navigate /contact");
         pair(cases, "questions-on-help", Half.FRESH, List.of(HELP), "show the frequently asked questions", "affiche les questions fréquentes",
-                "click (link|text) \"faq\"|navigate (/help)?#/faq");
+                "click (link|text) \"faq\"|navigate /help#/faq");
         pair(cases, "save-on-settings", Half.FRESH, List.of(SETTINGS), "save my settings", "enregistre mes réglages",
                 "click (button|text) \"save\"|click css \"button\\[type=.?submit.?\\]\"");
         pair(cases, "profile-from-home", Half.FRESH, List.of(), "show my profile", "affiche mon profil",
@@ -222,24 +226,29 @@ class BuildTrialTest {
                 for (int run = 1; run <= runs; run++) {
                     java.util.EnumMap<Half, int[]> scored = new java.util.EnumMap<>(Half.class);
                     for (Half half : Half.values()) scored.put(half, new int[2]);
-                    int wrongKept = 0, wrongDoubted = 0, rightDoubted = 0;
+                    int wrongKept = 0, wrongDoubted = 0, rightDoubted = 0, wrongLanded = 0, rightLanded = 0;
                     for (Case each : cases) {
                         String said = tried(application, model, each, out, lines);
-                        boolean doubted = said.endsWith(DOUBTED);
-                        String got = doubted ? said.substring(0, said.length() - DOUBTED.length()) : said;
+                        boolean landed = said.endsWith(LANDED);
+                        String unlanded = landed ? said.substring(0, said.length() - LANDED.length()) : said;
+                        boolean doubted = unlanded.endsWith(DOUBTED);
+                        String got = doubted ? unlanded.substring(0, unlanded.length() - DOUBTED.length()) : unlanded;
                         boolean ok = each.right().matcher(got.toLowerCase(Locale.ROOT)).matches();
                         boolean kept = !got.equals("NONE") && !got.startsWith("BEFORE FAILED") && !got.equals("STILL WORKING");
                         if (!ok && kept) wrongKept++;
                         if (doubted && ok) rightDoubted++;
                         if (doubted && !ok) wrongDoubted++;
+                        if (landed && ok) rightLanded++;
+                        if (landed && !ok) wrongLanded++;
                         lines.add("run " + run + (ok ? " RIGHT " : " WRONG ") + each.name() + ": " + each.sentence() + " => " + got
-                                + (doubted ? " — doubted" : ""));
+                                + (doubted ? " — doubted" : "") + (landed ? " — landed elsewhere" : ""));
                         rightByCase.merge(each.name(), ok ? 1 : 0, Integer::sum);
                         scored.get(each.half())[0] += ok ? 1 : 0;
                         scored.get(each.half())[1]++;
                     }
                     scores.add(name.strip() + " run " + run + ": tuning " + score(scored.get(Half.TUNING)) + ", held out " + score(scored.get(Half.HELD_OUT))
-                            + ", new " + score(scored.get(Half.NEW)) + ", fresh " + score(scored.get(Half.FRESH)) + "; wrong steps kept " + wrongKept + ", " + wrongDoubted + " of them doubted; right steps doubted " + rightDoubted);
+                            + ", new " + score(scored.get(Half.NEW)) + ", fresh " + score(scored.get(Half.FRESH)) + "; wrong steps kept " + wrongKept + ", " + wrongDoubted + " of them doubted; right steps doubted " + rightDoubted
+                            + "; navigations said landed elsewhere: " + wrongLanded + " wrong, " + rightLanded + " right");
                 }
                 rightByCase.forEach((each, right) -> {
                     if (right == 0) lines.add("NEVER RIGHT " + each);
@@ -280,7 +289,8 @@ class BuildTrialTest {
             if (done.steps().size() <= steps) return "NONE";
             PlanStep added = done.steps().get(steps);
             boolean doubted = chat.subList(chatBefore, chat.size()).stream().anyMatch(line -> line.text().contains("none of your words"));
-            return described(added.action(), site) + (doubted ? DOUBTED : "");
+            boolean landed = chat.subList(chatBefore, chat.size()).stream().anyMatch(line -> line.text().contains(", which shows "));
+            return described(added.action(), site) + (doubted ? DOUBTED : "") + (landed ? LANDED : "");
         } finally {
             jtests.close();
             try (Stream<Path> files = Files.walk(folder)) {

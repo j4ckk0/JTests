@@ -484,6 +484,9 @@ final class TestBuilder {
                         say(Kind.INFO, "Step " + done.number() + " acts on " + action.unnamed() + ", which has none of your words: "
                                 + "if it is not what you meant, say undo.");
                     }
+                    if (!done.landing().isEmpty()) {
+                        say(Kind.INFO, "Step " + done.number() + " goes to " + done.landing() + ": if it is not what you meant, say undo.");
+                    }
                     keep.accept(session.testToSave());
                 }
             }

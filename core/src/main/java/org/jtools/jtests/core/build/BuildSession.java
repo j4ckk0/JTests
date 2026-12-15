@@ -90,6 +90,8 @@ public final class BuildSession {
 
     /** The sites' maps — none until the program gives them —: read for the model, and what the steps show added. */
     private final MapLearner learner;
+    /** The pages this session has seen, to tell where a navigation landed. */
+    private PagesSeen pagesSeen;
 
     /** {@code models} gives the model the user chose, or refuses when there is none. */
     public BuildSession(Browser.Launcher browsers, Supplier<LanguageModel> models) {
@@ -674,14 +676,32 @@ public final class BuildSession {
                 browser.clearHighlight();
                 before = browser.snapshot();
                 draft.pageBefore(site.scrub(before.ariaTree()));
+                pagesSeen().saw(before.url(), site.scrub(before.ariaTree()));
                 browser.perform(draft.proposal());
             } catch (BrowserException failure) {
                 throw site.failure(failure);
             }
+            String landing = draft.proposal().action() == StepAction.NAVIGATE ? landing(browser) : "";
             learner.after(draft.siteId(), browser, before.url(), draft.proposal());
             draft.accept();
             publish();
-            return new StepOutcome.Added(draft.last(), stepNumber(draft.steps().size() - 1));
+            return new StepOutcome.Added(draft.last(), stepNumber(draft.steps().size() - 1), landing);
+        }
+    }
+
+    /** The pages seen on the site of this session: those of another are forgotten. */
+    private PagesSeen pagesSeen() {
+        if (pagesSeen == null || !pagesSeen.origin().equals(site.origin())) pagesSeen = new PagesSeen(site.origin());
+        return pagesSeen;
+    }
+
+    /** Where the navigation just done landed, when it is not a page of its own ({@link PagesSeen#landing}); empty otherwise. */
+    private String landing(Browser browser) {
+        try {
+            Browser.PageSnapshot after = browser.snapshot();
+            return pagesSeen().landing(after.url(), site.scrub(after.title()), site.scrub(after.ariaTree()), StepAsker.firstPage(draft.plan()));
+        } catch (BrowserException | RuntimeException unread) {
+            return "";
         }
     }
 

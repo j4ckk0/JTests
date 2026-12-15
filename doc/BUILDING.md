@@ -185,6 +185,15 @@ rose, the 1.7b's from 5, 3 to 7, 5 and the 7b's from 7, 9 to 8, 10. The 1.7b's w
 (16 and 19 before, doubted 13 and 16 times), were doubted 13 and 15 times; the 7b's, 6 and 6, all of them (4 and 6 of 6 before); right steps
 doubted, the 1.7b's 3 and 3 as before, the 7b's 3 and 4 (5 and 5).
 
+In the same run, a navigation that lands on a page not found, or on the same page as another address the test went
+to, was said in the chat — *Step 4 goes to /#/hours, which shows the same page as /home: if it is not what you meant,
+say undo.* It was said once, for that 1.7b's `#/hours`, wrong, and for none of the 35 right navigations. The other
+wrong ones went to real pages, /orders for the reports and /help for the orders, which it does not judge; and no
+address was made up that time. What it catches of those is shown in a real browser on the fixture shop
+(`runner/…/BuildLandingTest`): /contact-us, /menu and `#/hours` said, /orders, /settings, /reports, /help, / and
+/help#/hours not. A site that answers an unknown address with a redirect to its home is not caught: the address
+landed on is then the home's own.
+
 ## Project layout
 
 ```

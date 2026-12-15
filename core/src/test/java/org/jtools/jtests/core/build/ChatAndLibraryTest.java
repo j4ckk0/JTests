@@ -25,10 +25,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.net.URI;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
+import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.plan.PlanEdit;
@@ -999,6 +1001,52 @@ class ChatAndLibraryTest {
         jtests.chat("Open the orders");
         BuildState done = awaitEnd(jtests);
         assertEquals(List.of("Go to the orders"), captions(done), "a map made without the login knows only some pages: no address is refused");
+    }
+
+    @Test
+    void saysWhenANavigationLandsOnAnotherAddresssPage(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        LanguageModel madeUp = new LanguageModel() {
+            @Override
+            public String answer(ModelRequest request) {
+                return request.question().contains("The step just done")
+                        ? "{\"action\":\"expect_visible\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"Shown\"}"
+                        : "{\"action\":\"navigate\",\"value\":\"https://app.example/contact-us\",\"caption\":\"Go to the contact page\"}";
+            }
+
+            @Override
+            public String describe() { return "fake"; }
+        };
+        // a site that answers any address with its home page, as many do
+        BuildSessionTest.FakeBrowser homeAnywhere = new BuildSessionTest.FakeBrowser() {
+            volatile String at = "https://app.example/home";
+
+            @Override
+            public Login open(URI url, Credentials credentials) {
+                at = "https://app.example/home";
+                return super.open(url, credentials);
+            }
+
+            @Override
+            public PageSnapshot snapshot() { return new PageSnapshot(at, "Home", "- link \"Orders\""); }
+
+            @Override
+            public void perform(BrowserStep step) throws BrowserException {
+                super.perform(step);
+                if (step.action() == StepAction.NAVIGATE) at = step.value();
+            }
+        };
+        JTests jtests = new JTests(visible -> homeAnywhere, settings -> madeUp, ModelSettingsStore.inMemory(), workbench);
+        jtests.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+
+        jtests.createTest(site.id(), "Contact");
+        jtests.chat("contact us");
+        BuildState done = awaitEnd(jtests);
+        assertEquals(List.of("Go to the contact page"), captions(done), "the step is kept");
+        assertTrue(done.chat().stream().anyMatch(line -> line.text().equals(
+                "Step 2 goes to /contact-us, which shows the same page as /home: if it is not what you meant, say undo.")),
+                "but said: " + done.chat().stream().map(ChatEntry::text).toList());
     }
 
     @Test
