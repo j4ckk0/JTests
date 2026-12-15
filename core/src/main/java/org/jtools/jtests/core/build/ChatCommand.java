@@ -315,12 +315,20 @@ public sealed interface ChatCommand {
                 + " and " + numbers.getLast();
     }
 
+    /**
+     * A French verb in -er as users say it: to "tu", to "vous", or the infinitive — "supprime", "supprimes",
+     * "supprimez", "supprimer" —, its stem given: {@code fr("supprim")}.
+     */
+    static String fr(String stem) {
+        return stem + "(?:e|es|ez|er)";
+    }
+
     String STEP = "(?:the\\s+)?(?:step|l'[ée]tape|[ée]tape)\\s*(\\d+)";
     /** Steps by their numbers: "step 5", "steps 5 to 8", "steps 5-8", "les étapes 5, 6 et 8". */
-    String STEPS = "(?:the\\s+|les\\s+)?(?:steps?|l'[ée]tape|[ée]tapes?)\\s*(\\d+(?:\\s*(?:,|and|et|&|to|through|thru|-|–|à|a)\\s*\\d+)*)";
+    String STEPS = "(?:the\\s+|les\\s+)?(?:steps?|l'[ée]tape|[ée]tapes?)\\s*(\\d+(?:\\s*(?:,|and|et|&|to|through|thru|-|–|à|a)\\s*"
+            + "(?:(?:the\\s+)?(?:step|l'[ée]tape|[ée]tape)\\s*)?\\d+)*)";
     /** The most steps a range names: a test has far fewer, and a range is expanded number by number. */
     int MOST_STEPS = 500;
-    Pattern REMOVE = Pattern.compile("(?:remove|delete|drop|supprimer?|supprimez|enlever|enl[eè]ve)\\s+" + STEPS + "\\s*[.!]?");
     /** Words that only ask nicely, around a change of the steps: "please", "s'il te plaît". */
     // (?U): \\b and \\w know the accented letters of French, which Java's ASCII-only ones do not
     Pattern POLITE_START = Pattern.compile("(?U)^(?:please|pls|kindly|could\\s+you|can\\s+you|would\\s+you|will\\s+you|s'il\\s+te\\s+pla[iî]t"
@@ -330,13 +338,17 @@ public sealed interface ChatCommand {
             + "|merci))?\\s*[.!?]*\\s*$");
     Pattern UNDO = Pattern.compile("(?:undo|annuler?|annulez|d[ée]faire|d[ée]fais)(?:\\s+(?:that|it|this|the\\s+last\\s+(?:change|order|edit)"
             + "|[çc]a|cela|la\\s+derni[eè]re\\s+(?:modification|action)))?\\s*[.!]?");
-    Pattern REDO = Pattern.compile("(?:redo|refaire|refais|r[ée]tablir|r[ée]tablis)(?:\\s+(?:that|it|this|[çc]a|cela))?\\s*[.!]?");
+    Pattern REDO = Pattern.compile("(?:redo|refaire|refais|refaites|r[ée]tablir|r[ée]tablis|r[ée]tablissez)(?:-le|\\s+(?:that|it|this|[çc]a|cela))?\\s*[.!]?");
     /** How a change of the steps starts: what the model is never asked. */
     Pattern EDIT_VERB = Pattern.compile("(?U)^(?:remove|delete|drop|get\\s+rid\\s+of|take\\s+out|move|put|rename|call|describe|change|replace|modify|swap|exchange|reorder|undo|redo|insert|ins[eè]r\\w*"
-            + "|duplicate|repeat|copy|dupliqu\\w*|r[ée]p[eè]t\\w*|copi\\w*|supprim\\w*|enl[eè]v\\w*|d[ée]plac\\w*|mets|mettre|renomm\\w*|modifi\\w*|rempla\\w*|[ée]chang\\w*)\\b");
-    Pattern YES = Pattern.compile("(?U)(?:yes|y|yep|yeah|ok|okay|sure|do\\s+it|go|go\\s+ahead|right|correct|oui|ouais|d'accord|vas-y|allez-y"
-            + "|fais-le|faites-le|c'est\\s+[çc]a|exactement)\\s*[.!]*");
-    Pattern NO = Pattern.compile("(?U)(?:no|n|nope|cancel|don't|do\\s+not|non|laisse\\s+tomber|ne\\s+le\\s+fais\\s+pas|pas\\s+[çc]a)\\s*[.!]*");
+            + "|duplicate|repeat|copy|dupliqu\\w*|r[ée]p[eèé]t\\w*|copi\\w*|supprim\\w*|enl[eè]v\\w*|d[ée]plac\\w*|mets|mettre|mettez|renomm\\w*|modifi\\w*|rempla\\w*|[ée]chang\\w*"
+            + "|erase|effac\\w*|retir\\w*|place|plac\\w*|switch|permut\\w*|intervert\\w*|invers\\w*)\\b");
+    /** What says yes, alone or with others: "yes", "yes, do it", "oui vas-y", "ok, fais-le". */
+    String YES_WORD = "(?:yes|y|yep|yeah|ok|okay|sure|do\\s+it|go|go\\s+ahead|go\\s+for\\s+it|please\\s+do|right|correct|perfect|oui|ouais"
+            + "|d'accord|vas-y|allez-y|fais-le|faites-le|fais\\s+[çc]a|c'est\\s+[çc]a|c'est\\s+bon|exactement|parfait|please|thanks|merci)";
+    Pattern YES = Pattern.compile("(?U)(?!(?:please|thanks|merci)(?:\\s*[.!]*$))" + YES_WORD + "(?:\\s*[,;]?\\s*" + YES_WORD + ")*\\s*[.!]*");
+    String NO_WORD = "(?:no|n|nope|cancel|don't|do\\s+not|non|laisse\\s+tomber|ne\\s+le\\s+fais\\s+pas|pas\\s+[çc]a)";
+    Pattern NO = Pattern.compile("(?U)" + NO_WORD + "(?:\\s*[,;]?\\s*(?:" + NO_WORD + "|thanks|merci))*\\s*[.!]*");
     /**
      * The steps as the object of the edit verb, on the first line: "remove the steps about the cart", "move the payment
      * step first", "supprime les étapes du panier" — never "move to the next step", "put Tea in the field and go to the
@@ -360,7 +372,11 @@ public sealed interface ChatCommand {
      * the page's own steps: "the shipping step should be shown", "check what the payment step shows". Two steps
      * swapped may be named apart: "swap the arrival and the nights steps".
      */
-    Pattern EDIT_PHRASE = Pattern.compile("(?U)^(?:the\\s+(?!(?:next|following|new)\\s)(?:[\\p{L}\\d'-]+\\s+){0,4}?steps?\\s+(?:should|must|has\\s+to|needs?\\s+to)(?!\\p{L})(?!\\s+(?:be|appear)(?!\\p{L}))"
+    Pattern EDIT_PHRASE = Pattern.compile("(?U)^(?:(?:the\\s+)?(?:step|l'[ée]tape|[ée]tape)\\s*\\d+\\s+(?:should|must|has\\s+to|needs?\\s+to|ought\\s+to|doit|devrait)(?!\\p{L})"
+            + "|(?:the\\s+)?(?:step|l'[ée]tape|[ée]tape)\\s*\\d+\\s+(?:can\\s+go|is\\s+(?:useless|not\\s+needed|unnecessary)|isn't\\s+needed|ne\\s+sert\\s+[àa]\\s+rien|est\\s+inutile)"
+            + "|(?:i\\s+)?(?:don't|do\\s+not|no\\s+longer)\\s+need\\s+(?:the\\s+)?step\\s*\\d|no\\s+need\\s+for\\s+(?:the\\s+)?step\\s*\\d"
+            + "|(?:je\\s+)?n'ai\\s+(?:plus|pas)\\s+besoin\\s+de\\s+l'[ée]tape\\s*\\d|pas\\s+besoin\\s+de\\s+l'[ée]tape\\s*\\d"
+            + "|the\\s+(?!(?:next|following|new)\\s)(?:[\\p{L}\\d'-]+\\s+){0,4}?steps?\\s+(?:should|must|has\\s+to|needs?\\s+to)(?!\\p{L})(?!\\s+(?:be|appear)(?!\\p{L}))"
             + "|the\\s+(?:[\\p{L}\\d'-]+\\s+){0,6}?steps?\\s+(?:should|must|need\\s+to|needs\\s+to)\\s+be\\s+"
             + "(?:swapped|moved|removed|deleted|renamed|duplicated|repeated|changed|dropped)(?!\\p{L})"
             + "|(?:swap|exchange|[ée]chang\\w*|invers\\w*)\\s(?:(?!(?<!\\p{L})(?:then|and\\s+go|puis)(?!\\p{L}))[^\\n])*?(?<!\\p{L})(?:steps?|[ée]tapes?)(?!\\p{L})"
@@ -377,46 +393,66 @@ public sealed interface ChatCommand {
             + "|(?:instead\\s+of|au\\s+lieu\\s+de|[àa]\\s+la\\s+place\\s+de)[^\\n]*(?<!\\p{L})(?:everywhere|partout)(?!\\p{L})");
     /** A step's check named: "the check of the last step", "le résultat attendu". */
     Pattern CHECK_WORD = Pattern.compile("(?<!\\p{L})(?:(?:checks?|v[ée]rifications?)\\s+(?:of|on|for|after|de|des|du|apr[eè]s)|expected\\s+results?"
-            + "|r[ée]sultats?\\s+attendus?)(?!\\p{L})");
+            + "|r[ée]sultats?\\s+attendus?|(?:all|every|each|the)\\s+(?:the\\s+)?checks|(?:toutes\\s+)?les\\s+v[ée]rifications|chaque\\s+v[ée]rification)(?!\\p{L})");
     /** A step named by its number, or the first or last ones: "step 5", "4 steps", "the first 2 steps", "les 2 premières étapes". */
     Pattern STEP_NAMED = Pattern.compile("(?:steps?|[ée]tapes?)\\s*\\d|\\d+\\s*(?:\\p{L}+\\s+)?(?:steps|[ée]tapes)|(?:first|premi[eè]re?s?)\\s+(?:\\d+\\s+)?(?:steps?|[ée]tapes?)|(?:last|derni[eè]re?s?)\\s+(?:\\d+\\s+)?(?:steps?|[ée]tapes?)");
-    String MOVE_VERB = "(?:move|put|d[ée]placer?|d[ée]placez|mettre|mets)\\s+";
+    String MOVE_VERB = "(?:move|put|place|" + fr("d[ée]plac") + "|" + fr("plac") + "|mettre|mets|mettez)\\s+";
     Pattern MOVE = Pattern.compile(MOVE_VERB + STEPS + "\\s+(before|after|avant|apr[eè]s)\\s+" + STEP + "\\s*[.!]?");
-    Pattern MOVE_TO_EDGE = Pattern.compile(MOVE_VERB + STEPS + "\\s+(?:to\\s+the\\s+(start|beginning|top|end|bottom)"
-            + "|(au\\s+d[ée]but|en\\s+premier|[àa]\\s+la\\s+fin|en\\s+dernier))\\s*[.!]?");
-    Pattern SWAP = Pattern.compile("(?:swap|exchange|switch|invert|[ée]changer?|[ée]changez|inverser?|inversez|intervertir|intervertis)\\s+"
+    Pattern MOVE_TO_EDGE = Pattern.compile(MOVE_VERB + STEPS + "\\s+(?:(?:right\\s+|all\\s+the\\s+way\\s+)?(?:to|at)\\s+the\\s+(start|beginning|top|end|bottom)"
+            + "|(?:tout\\s+)?(au\\s+d[ée]but|en\\s+premier|[àa]\\s+la\\s+fin|en\\s+dernier)|(first|last))\\s*[.!]?");
+    Pattern SWAP = Pattern.compile("(?:swap|exchange|switch|invert|" + fr("[ée]chang") + "|" + fr("invers") + "|" + fr("permut")
+            + "|intervertir|intervertis|intervertissez)\\s+"
             + "(?:the\\s+|les\\s+)?(?:steps?|l'[ée]tape|[ée]tapes?)\\s*(\\d+)\\s*(?:and|with|&|et|avec)\\s*"
             + "(?:(?:the\\s+)?(?:step|l'[ée]tape|[ée]tape)\\s*)?(\\d+)\\s*[.!]?");
-    String REMOVE_VERB = "(?:remove|delete|drop|supprimer?|supprimez|enlever|enl[eè]ve)\\s+";
+    String REMOVE_VERB = "(?:remove|delete|drop|erase|get\\s+rid\\s+of|take\\s+out|" + fr("supprim") + "|" + fr("effac") + "|" + fr("retir") + "|" + fr("enl[eè]v") + ")\\s+";
+    Pattern REMOVE = Pattern.compile(REMOVE_VERB + STEPS + "\\s*[.!]?");
     Pattern REMOVE_LAST = Pattern.compile(REMOVE_VERB + "(?:the\\s+)?(?:(last\\s+step)|last\\s+(\\d+)\\s+steps|(\\d+)\\s+last\\s+steps"
             + "|(la\\s+derni[eè]re\\s+[ée]tape)|les\\s+(\\d+)\\s+derni[eè]res\\s+[ée]tapes)\\s*[.!]?");
     Pattern REMOVE_AFTER = Pattern.compile(REMOVE_VERB + "(?:everything|all(?:\\s+the)?(?:\\s+steps)?|the\\s+steps|tout|toutes\\s+les\\s+[ée]tapes"
             + "|les\\s+[ée]tapes)\\s+(?:after|apr[eè]s)\\s+" + STEP + "\\s*[.!]?");
-    String INSERT_VERB = "(?:(?:insert|add|put|ins[eè]rer?|ins[eè]rez|ajouter?|ajoutez|mets)\\s+)?";
+    /** "insert", "add a step", "ajoute une nouvelle étape": what may come before where it goes. */
+    String INSERT_VERB = "(?:(?:insert|add|put|" + fr("ins[eè]r") + "|" + fr("ajout") + "|mets|mettez)\\s+"
+            + "(?:(?:a|an|one|another|une?|une\\s+autre)\\s+(?:new\\s+|nouvelle\\s+)?(?:step|[ée]tape)\\s+)?)?";
     Pattern INSERT = Pattern.compile(INSERT_VERB + "(before|after|avant|apr[eè]s)\\s+" + STEP + "\\s*[:,;—–-]?\\s*(.+)", Pattern.DOTALL);
+    /** "between steps 3 and 4: open the help": next to each other, after the first. */
+    Pattern INSERT_BETWEEN = Pattern.compile(INSERT_VERB + "(?:between|entre)\\s+(?:the\\s+|les\\s+)?(?:steps|[ée]tapes)\\s*(\\d+)\\s*(?:and|et)\\s*"
+            + "(?:(?:the\\s+)?(?:step|l'[ée]tape|[ée]tape)\\s*)?(\\d+)\\s*[:,;—–-]?\\s*(.+)", Pattern.DOTALL);
     Pattern INSERT_AT_START = Pattern.compile("(?:" + INSERT_VERB + "(?:at\\s+the\\s+(?:start|beginning)|au\\s+d[ée]but)"
             + "|start\\s+with|begin\\s+with|commencer?\\s+par|commencez\\s+par)\\s*[:,;—–-]?\\s*(.+)", Pattern.DOTALL);
     /** A value as a sentence quotes it: "Bob", 'Bob', “Bob”, « Bob ». */
     String QUOTED = "[\"“”«»']\\s*(.+?)\\s*[\"“”«»']";
     String EVERYWHERE = "(?:everywhere|in\\s+every\\s+step|in\\s+all\\s+(?:the\\s+)?steps|partout|dans\\s+toutes\\s+les\\s+[ée]tapes"
             + "|dans\\s+chaque\\s+[ée]tape)";
+    /** A value quoted, or a word alone: "Bob", Bob. Two groups: the quoted value's, the word's. */
+    String VALUE = "(?:" + QUOTED + "|([^\\s\"“”«»']+))";
     /** "use “Bob” instead of “Alice” everywhere": the new value first. */
-    Pattern USE_INSTEAD = Pattern.compile("(?U)(?:use|type|put|mets|mettre|utilise|utiliser|tape|taper)\\s+" + QUOTED
-            + "\\s+(?:instead\\s+of|rather\\s+than|au\\s+lieu\\s+de|[àa]\\s+la\\s+place\\s+de)\\s+" + QUOTED + "\\s+" + EVERYWHERE + "\\s*[.!]?");
+    Pattern USE_INSTEAD = Pattern.compile("(?U)(?:use|type|put|mets|mettre|mettez|" + fr("utilis") + "|" + fr("tap") + ")\\s+" + VALUE
+            + "\\s+(?:instead\\s+of|rather\\s+than|au\\s+lieu\\s+de|[àa]\\s+la\\s+place\\s+de)\\s+" + VALUE + "\\s+" + EVERYWHERE + "\\s*[.!]?");
     /** "replace “Alice” with “Bob” everywhere": the value replaced first. */
-    Pattern REPLACE_WITH = Pattern.compile("(?U)(?:replace|change|remplacer?|remplacez|changer?|changez)\\s+" + QUOTED
-            + "\\s+(?:with|by|to|par|en)\\s+" + QUOTED + "\\s+" + EVERYWHERE + "\\s*[.!]?");
-    Pattern DUPLICATE = Pattern.compile("(?:duplicate|repeat|copy|dupliquer?|dupliquez|r[ée]p[eè]te|r[ée]p[ée]ter|r[ée]p[ée]tez|copier?|copiez)\\s+"
-            + STEPS + "(?:\\s+(?:again|once\\s+more|encore(?:\\s+une\\s+fois)?))?\\s*[.!]?");
-    Pattern SHOW_STEPS = Pattern.compile("(?:(?:show|list|display|give|montrer?|montrez|afficher?|affichez|lister?|listez|donner?|donnez)(?:\\s*-?\\s*(?:me|moi|nous))?\\s+(?:all\\s+)?"
+    Pattern REPLACE_WITH = Pattern.compile("(?U)(?:replace|change|" + fr("remplac") + "|" + fr("chang") + ")\\s+" + VALUE
+            + "\\s+(?:with|by|to|par|en)\\s+" + VALUE + "\\s+" + EVERYWHERE + "\\s*[.!]?");
+    /** Once more: "again", "twice", "une deuxième fois". */
+    String AGAIN = "(?:again|once\\s+more|twice|two\\s+times|a\\s+second\\s+time|encore(?:\\s+une\\s+fois)?|deux\\s+fois"
+            + "|une\\s+(?:deuxi[eè]me|seconde|autre|nouvelle)\\s+fois)";
+    Pattern DUPLICATE = Pattern.compile("(?:duplicate|repeat|copy|" + fr("dupliqu") + "|" + fr("r[ée]p[eèé]t") + "|" + fr("copi") + ")\\s+"
+            + STEPS + "(?:\\s+" + AGAIN + ")?\\s*[.!]?");
+    /** "do step 3 twice", "refais l'étape 3 une deuxième fois": the step done again. */
+    Pattern DO_AGAIN = Pattern.compile("(?:do|redo|fais|faites|faire|refais|refaites|refaire)\\s+" + STEPS + "\\s+" + AGAIN + "\\s*[.!]?");
+    Pattern SHOW_STEPS = Pattern.compile("(?:(?:show|list|display|give|" + fr("montr") + "|" + fr("affich") + "|" + fr("list") + "|" + fr("donn")
+            + ")(?:\\s*-?\\s*(?:me|moi|nous))?\\s+(?:all\\s+)?"
             + "(?:the\\s+|les\\s+|toutes\\s+les\\s+)?(?:steps|[ée]tapes)(?:\\s+(?:of\\s+the\\s+test|du\\s+test))?"
-            + "|what\\s+are\\s+the\\s+steps|quelles\\s+sont\\s+les\\s+[ée]tapes)\\s*[.!]?");
-    Pattern EXPLAIN = Pattern.compile("(?:what\\s+does|what\\s+is|explain|describe|que\\s+fait|qu'est-ce\\s+que\\s+fait|explique|d[ée]cris"
-            + "|c'est\\s+quoi)\\s+" + STEP + "(?:\\s+do)?\\s*[.!]?");
+            + "|what\\s+are\\s+the\\s+steps|quelles\\s+sont\\s+les\\s+[ée]tapes)"
+            + "(?:\\s+(?:so\\s+far|for\\s+now|now|jusqu'ici|pour\\s+l'instant|pour\\s+le\\s+moment|maintenant))?\\s*[.!]?");
+    Pattern EXPLAIN = Pattern.compile("(?:what\\s+does|what\\s+is|what's|explain|describe|que\\s+fait|qu'est-ce\\s+que\\s+fait|" + fr("expliqu")
+            + "|d[ée]cris|c'est\\s+quoi|[àa]\\s+quoi\\s+sert)\\s+" + STEP + "(?:\\s+(?:do|for))?\\s*[.!]?");
     /** What a step's expected result is called: "the check of step 4", "la vérification de l'étape 4". */
-    String CHECK_NOUN = "(?:the\\s+|a\\s+|la\\s+|les\\s+|une\\s+)?(?:checks?|expected\\s+results?|expectations?|v[ée]rifications?"
+    String CHECK_NOUN = "(?:the\\s+|a\\s+|la\\s+|les\\s+|une\\s+|le\\s+|l'|un\\s+)?(?:checks?|expected\\s+results?|expectations?|v[ée]rifications?"
             + "|r[ée]sultats?\\s+attendus?)\\s+(?:of|for|on|from|at|to|de|des|du|[àa]|pour|sur)\\s+";
     Pattern DROP_CHECK = Pattern.compile(REMOVE_VERB + CHECK_NOUN + STEPS + "\\s*[.!]?");
+    /** "don't check step 7 anymore", "ne vérifie plus l'étape 7": a step's check no longer wanted, by its number. */
+    Pattern NO_LONGER_CHECK = Pattern.compile("(?:(?:don't|dont|do\\s+not|no\\s+need\\s+to|no\\s+longer|stop)\\s+check(?:ing)?"
+            + "|ne\\s+v[ée]rifie[sz]?\\s+(?:plus|pas)|ne\\s+(?:plus|pas)\\s+v[ée]rifier|arr[eê]te[sz]?\\s+de\\s+v[ée]rifier)\\s+"
+            + STEPS + "(?:\\s+any\\s?more)?\\s*[.!]?");
     /** "step 4 should check: …", "step 4 should show …", "l'étape 4 doit vérifier que …". */
     Pattern EXPECT_SHOULD = Pattern.compile(STEP + "\\s+(?:should|must|doit|devrait)\\s+(?:check|verify|expect|show|display|v[ée]rifier"
             + "|attendre|montrer|afficher)(?:\\s+(?:that|que|qu'))?\\s*[:,;—–-]?\\s*(.+)", Pattern.DOTALL);
@@ -424,7 +460,8 @@ public sealed interface ChatCommand {
     Pattern EXPECT_AT = Pattern.compile("(?:(?:check|verify|expect|v[ée]rifier?|v[ée]rifiez)\\s+(?:at|on|in|for|after|[àa]|pour|sur)\\s+"
             + "|(?:(?:add|set|change|replace|ajouter?|ajoutez|mets|mettre|changer?|changez|remplacer?|remplacez)\\s+)?" + CHECK_NOUN + ")"
             + STEP + "\\s*[:,;—–-]\\s*(.+)", Pattern.DOTALL);
-    Pattern LOGIN_BY_HAND = Pattern.compile("(?:log\\s*in|login|sign\\s*in|connexion|se\\s+connecter)\\s+(?:by\\s+hand|manually|[àa]\\s+la\\s+main|manuellement|manuelle)\\s*(?:instead)?\\s*[.!]?");
+    Pattern LOGIN_BY_HAND = Pattern.compile("(?:(?:(?:i'll|i\\s+will|let\\s+me|i\\s+want\\s+to|i'd\\s+rather)\\s+)?(?:log\\s*in|login|sign\\s*in)|connexion|se\\s+connecter"
+            + "|connecte-toi|connectez-vous|je\\s+(?:vais\\s+)?me\\s+connecter(?:ai|ais)?|je\\s+me\\s+connecte)\\s+(?:by\\s+hand|manually|[àa]\\s+la\\s+main|manuellement|manuelle)\\s*(?:instead)?\\s*[.!]?");
     Pattern RENAME = Pattern.compile("(?:rename|describe|renommer?|renommez|d[ée]crire|d[ée]cris)\\s+" + STEP + "\\s*(?:as\\s+|comme\\s+)?[:,;-]?\\s*(.+)",
             Pattern.DOTALL);
     Pattern CHANGE = Pattern.compile("(?:change|replace|modify|modifier?|modifiez|remplacer?|remplacez)\\s+" + STEP + "\\s*[:,;-]?\\s*(.+)",
@@ -495,9 +532,19 @@ public sealed interface ChatCommand {
             List<Integer> numbers = numbers(duplicate.group(1));
             return numbers.isEmpty() ? new Unclear(said) : new Duplicate(numbers);
         }
+        Matcher again = DO_AGAIN.matcher(lower);
+        if (again.matches()) {
+            List<Integer> numbers = numbers(again.group(1));
+            return numbers.isEmpty() ? new Unclear(said) : new Duplicate(numbers);
+        }
         Matcher drop = DROP_CHECK.matcher(lower);
         if (drop.matches()) {
             List<Integer> numbers = numbers(drop.group(1));
+            return numbers.isEmpty() ? new Unclear(said) : new DropCheck(numbers);
+        }
+        Matcher noLonger = NO_LONGER_CHECK.matcher(lower);
+        if (noLonger.matches()) {
+            List<Integer> numbers = numbers(noLonger.group(1));
             return numbers.isEmpty() ? new Unclear(said) : new DropCheck(numbers);
         }
         for (Pattern expect : List.of(EXPECT_SHOULD, EXPECT_AT)) {
@@ -519,8 +566,8 @@ public sealed interface ChatCommand {
         Matcher edge = MOVE_TO_EDGE.matcher(lower);
         if (edge.matches()) {
             List<Integer> numbers = numbers(edge.group(1));
-            String where = edge.group(2) != null ? edge.group(2) : edge.group(3);
-            boolean start = where.matches("start|beginning|top|au\\s+d[ée]but|en\\s+premier");
+            String where = edge.group(2) != null ? edge.group(2) : edge.group(3) != null ? edge.group(3) : edge.group(4);
+            boolean start = where.matches("start|beginning|top|first|au\\s+d[ée]but|en\\s+premier");
             return numbers.isEmpty() ? new Unclear(said) : new MoveToEdge(numbers, start);
         }
         Matcher move = MOVE.matcher(lower);
@@ -533,6 +580,11 @@ public sealed interface ChatCommand {
         if (swap.matches()) return new Swap(Integer.parseInt(swap.group(1)), Integer.parseInt(swap.group(2)));
         Matcher atStart = INSERT_AT_START.matcher(lower);
         if (atStart.matches()) return new Insert(Insert.START, true, asked.substring(atStart.start(1)).strip());
+        Matcher between = INSERT_BETWEEN.matcher(lower);
+        if (between.matches()) {
+            int first = Integer.parseInt(between.group(1)), second = Integer.parseInt(between.group(2));
+            return Math.abs(second - first) == 1 ? new Insert(Math.min(first, second), false, asked.substring(between.start(3)).strip()) : new Unclear(said);
+        }
         Matcher insert = INSERT.matcher(lower);
         if (insert.matches()) {
             boolean before = insert.group(1).equals("before") || insert.group(1).equals("avant");
@@ -544,7 +596,7 @@ public sealed interface ChatCommand {
         if (change.matches()) return new Change(Integer.parseInt(change.group(1)), asked.substring(change.start(2)).strip());
         // an edit verb, then the steps or a check named — or every step at once: a change of the steps, never steps to add
         String firstLine = lower.lines().findFirst().orElse("");
-        if (EDIT_VERB.matcher(lower).find() && (STEP_NAMED.matcher(lower).find() || STEP_OBJECT.matcher(firstLine).find()
+        if ((EDIT_VERB.matcher(lower).find() || misspeltVerb(lower)) && (STEP_NAMED.matcher(lower).find() || STEP_OBJECT.matcher(firstLine).find()
                 || STEP_PAIR.matcher(firstLine).find() || CHECK_WORD.matcher(firstLine).find())) {
             return new Unclear(said);
         }
@@ -600,8 +652,43 @@ public sealed interface ChatCommand {
         return text.replace('’', '\'').replace('‘', '\'').replace('ʼ', '\'');
     }
 
-    /** The value replaced, and its new one, as the user wrote them; unclear when they are the same. */
-    private static ChatCommand replaced(String asked, Matcher found, int from, int to) {
+    /** The edit verbs a misspelt first word may be: never a word of the page's, whose actions have their own. */
+    List<String> EDIT_VERBS = List.of("remove", "delete", "move", "swap", "rename", "change", "replace", "modify", "duplicate", "repeat",
+            "insert", "supprime", "supprimer", "supprimez", "enleve", "enlever", "deplace", "deplacer", "echange", "echanger", "renomme",
+            "renommer", "modifie", "modifier", "remplace", "remplacer", "duplique", "dupliquer", "repete", "repeter", "insere", "inserer");
+
+    /**
+     * Whether the first word is an edit verb misspelt — "remvoe", "delte", "supprmie" —: one letter added, missing,
+     * changed, or two swapped, in a word of five letters or more that is no edit verb itself. Such a sentence that
+     * names a step is a change of the steps, which the model reads and the user confirms: never steps to add.
+     */
+    private static boolean misspeltVerb(String lower) {
+        Matcher first = Pattern.compile("^\\p{L}+").matcher(java.text.Normalizer.normalize(lower, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}+", ""));
+        if (!first.lookingAt() || first.group().length() < 5 || EDIT_VERBS.contains(first.group())) return false;
+        return EDIT_VERBS.stream().anyMatch(verb -> oneEditApart(first.group(), verb));
+    }
+
+    /** Whether two words differ by one letter added, missing or changed, or by two letters side by side swapped. */
+    private static boolean oneEditApart(String one, String other) {
+        if (Math.abs(one.length() - other.length()) > 1) return false;
+        int start = 0;
+        while (start < Math.min(one.length(), other.length()) && one.charAt(start) == other.charAt(start)) start++;
+        if (one.length() == other.length()) {
+            if (one.substring(start + 1).equals(other.substring(start + 1))) return true;
+            return start + 1 < one.length() && one.charAt(start) == other.charAt(start + 1) && one.charAt(start + 1) == other.charAt(start)
+                    && one.substring(start + 2).equals(other.substring(start + 2));
+        }
+        String longer = one.length() > other.length() ? one : other, shorter = longer == one ? other : one;
+        return longer.substring(start + 1).equals(shorter.substring(start));
+    }
+
+    /**
+     * The value replaced, and its new one, as the user wrote them — each a {@link #VALUE}: quoted, or a word alone —;
+     * unclear when they are the same. {@code from} and {@code to} count the values in the sentence, from 1.
+     */
+    private static ChatCommand replaced(String asked, Matcher found, int fromValue, int toValue) {
+        int from = found.group(2 * fromValue - 1) != null ? 2 * fromValue - 1 : 2 * fromValue;
+        int to = found.group(2 * toValue - 1) != null ? 2 * toValue - 1 : 2 * toValue;
         String was = asked.substring(found.start(from), found.end(from)), now = asked.substring(found.start(to), found.end(to));
         return was.equals(now) ? new Unclear(asked) : new ReplaceValue(was, now);
     }
@@ -625,7 +712,9 @@ public sealed interface ChatCommand {
      */
     private static List<Integer> numbers(String list) {
         TreeSet<Integer> numbers = new TreeSet<>();
-        String ranges = list.replaceAll("(?U)\\s*(?:to|through|thru|–|à|\\ba\\b)\\s*", "-");
+        // "step 3 and step 5": the steps named again between the numbers taken off
+        String plain = list.replaceAll("(?U)(?:the\\s+)?(?:steps?|l'[ée]tapes?|[ée]tapes?)\\s*", " ");
+        String ranges = plain.replaceAll("(?U)\\s*(?:to|through|thru|–|à|\\ba\\b)\\s*", "-");
         for (String part : ranges.split("(?U)\\s*(?:,|\\band\\b|\\bet\\b|&)\\s*")) {
             String[] bounds = part.strip().split("\\s*-\\s*");
             if (bounds.length < 1 || bounds.length > 2 || bounds[0].isEmpty()) return List.of();

@@ -30,6 +30,8 @@ It works in three modes, from one page, **Build**:
   | the login | *log in by hand* |
   | take back | *undo*, *redo* |
 
+  In French, say them to *tu*, to *vous* or in the infinitive: *supprime*, *supprimez*, *supprimer l'étape 3*.
+
   *Undo* takes back the last order that changed the test — however many steps it added —, again and
   again, and *redo* does it again; once the test changes on its own page, or another test is opened, there is nothing
   left to undo. A change of the steps JTests cannot read by itself — *remove the steps about the cart*, *swap the

@@ -47,9 +47,9 @@ final class EditKind {
                     // not "delete the verification step": a step that is a check, which is removed
                     + "(?!\\s+(?:steps?|etapes?)(?!\\p{L}))",
                     ChatCommand.DropCheck.class),
-            verb("remove|delete|drop|get\\s+rid\\s+of|supprim\\w*|enlev\\w*|retir\\w*", ChatCommand.Remove.class, ChatCommand.DropCheck.class),
-            verb("move|put|deplac\\w*|mets|mettre", ChatCommand.Move.class, ChatCommand.MoveToEdge.class),
-            verb("swap|exchange|echang\\w*|invers\\w*", ChatCommand.Swap.class),
+            verb("remove|delete|drop|erase|get\\s+rid\\s+of|supprim\\w*|enlev\\w*|retir\\w*|effac\\w*", ChatCommand.Remove.class, ChatCommand.DropCheck.class),
+            verb("move|put|place|deplac\\w*|plac\\w*|mets|mettre|mettez", ChatCommand.Move.class, ChatCommand.MoveToEdge.class),
+            verb("swap|exchange|switch|echang\\w*|invers\\w*|permut\\w*|intervert\\w*", ChatCommand.Swap.class),
             verb("rename|call|renomm\\w*|appelle", ChatCommand.Rename.class),
             verb("duplicate|repeat|copy|do\\s.*\\s(?:twice|again)|dupliqu\\w*|repet\\w*|copi\\w*", ChatCommand.Duplicate.class),
             verb("insert|inser\\w*|(?:add|ajoute|ajouter)\\s+(?:(?:a|an|another|one|two|\\d+|une|un|deux)\\s+)?(?:new\\s+|nouvelles?\\s+)?(?:steps?|etapes?)",

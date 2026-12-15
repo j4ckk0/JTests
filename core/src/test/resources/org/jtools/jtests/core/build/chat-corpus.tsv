@@ -1,0 +1,461 @@
+# What users say to the chat, and what each sentence should do: the chat corpus (ChatCorpusTest).
+# Said to a shop's test: 1 Open the site; 2 Open the inventory; 3 Add the backpack to the cart; 4 Open the cart;
+# 5 Check the backpack is in the cart; 6 Go to the checkout; 7 Pay (its check: "Thank you for your order"). No login.
+#
+# id <TAB> half <TAB> status <TAB> lang <TAB> sentence <TAB> expected <TAB> why
+# half: tune (the fixes look at it) or held (written apart, without the code, by someone who never saw the patterns;
+#       only its counts are read until a round ends).
+# status: ok (must pass), gap (known to fail: must keep failing until marked ok), decide (the user's to decide),
+#         new (not yet run).
+# expected: alternatives separated by " | ", each one of: build (steps to add), ask (the chat asks: a change or steps
+#           to add?), edit (a change of the steps the model reads), or the command the chat reads by itself:
+#           remove N,N  removeLast K  removeAfter N  move N,N before|after T  moveToStart N  moveToEnd N  swap A B
+#           insert N before|after: TEXT  insertStart: TEXT  expect N: TEXT  dropCheck N,N  duplicate N,N
+#           replace FROM -> TO  show  explain N  loginByHand  rename N: TEXT  change N: TEXT  yes  no  undo  redo
+#           TEXT is compared without case or a final mark; * accepts any.
+t001	tune	ok	en	remove step 3	remove 3	the guide's form
+t002	tune	ok	en	delete step 3	remove 3	common synonym
+t003	tune	ok	en	Delete step three.	remove 3	number in words, capital, full stop
+t004	tune	ok	en	please delete step 3	remove 3	polite
+t005	tune	ok	en	could you remove step 3?	remove 3	question form
+t006	tune	ok	en	get rid of step 3	remove 3	phrasal verb
+t007	tune	ok	en	erase step 3	remove 3	synonym outside the usual list
+t008	tune	ok	en	remove steps 4 and 6	remove 4,6	two steps
+t009	tune	ok	en	remove steps 4 through 6	remove 4,5,6	range
+t010	tune	ok	en	remove step 3 and step 5	remove 3,5	step repeated
+t011	tune	ok	en	delete the last step	removeLast 1	last
+t012	tune	ok	en	delete the last two steps	removeLast 2	last, in words
+t013	tune	ok	en	remove all steps after step 4	removeAfter 4	after
+t014	tune	ok	en	remove the third step	remove 3 | edit	ordinal: the list's third
+t015	tune	ok	en	I don't need step 3 anymore	remove 3 | edit	said without a verb of the list; never steps to add
+t016	tune	ok	en	step 3 can go	remove 3 | edit	idiom; never steps to add
+t017	tune	ok	en	remove the payment step	remove 7	step named by its words
+t018	tune	ok	en	remove the step that opens the cart	remove 4	step named by what it does
+t019	tune	ok	en	delete the steps about the cart	remove 3,4,5	the guide: every step with the words
+t020	tune	ok	en	REMOVE STEP 3	remove 3	capitals
+t021	tune	ok	en	Remove step 3!!!	remove 3	punctuation
+t022	tune	ok	en	remove step 3...	remove 3	ellipsis
+t023	tune	ok	en	remvoe step 3	remove 3 | edit	typo: never steps to add
+t024	tune	ok	en	delte step 3	remove 3 | edit	typo
+t025	tune	ok	en	remove step five	remove 5	number in words
+t026	tune	ok	en	delete steps two and three	remove 2,3	numbers in words
+t027	tune	ok	fr	supprime l'étape 3	remove 3	tu
+t028	tune	ok	fr	supprimez l'étape 3	remove 3	vous
+t029	tune	ok	fr	supprimer l'étape 3	remove 3	infinitive
+t030	tune	ok	fr	supprime l’étape trois	remove 3	typographic apostrophe, number in words
+t031	tune	ok	fr	supprime l'etape 3	remove 3	no accent
+t032	tune	ok	fr	efface l'étape 3	remove 3	synonym outside the usual list
+t033	tune	ok	fr	effacez l'étape 3	remove 3	synonym, vous
+t034	tune	ok	fr	retire l'étape 3	remove 3	synonym
+t035	tune	ok	fr	retirez l'étape 3	remove 3	synonym, vous
+t036	tune	ok	fr	enlève l'étape 3	remove 3	synonym
+t037	tune	ok	fr	enleve l'etape 3	remove 3	no accents
+t038	tune	ok	fr	enlevez l'étape 3	remove 3	vous
+t039	tune	ok	fr	tu peux supprimer l'étape 3 ?	remove 3	question form
+t040	tune	ok	fr	pourriez-vous supprimer l'étape 3, s'il vous plaît ?	remove 3	polite, vous
+t041	tune	ok	fr	supprime les étapes 4 et 6	remove 4,6	two steps
+t042	tune	ok	fr	supprime les étapes 4 à 6	remove 4,5,6	range
+t043	tune	ok	fr	supprime la dernière étape	removeLast 1	last
+t044	tune	ok	fr	supprime les deux dernières étapes	removeLast 2	last, in words
+t045	tune	ok	fr	supprime tout après l'étape 4	removeAfter 4	after
+t046	tune	ok	fr	supprime la troisième étape	remove 3 | edit	ordinal
+t047	tune	ok	fr	je n'ai plus besoin de l'étape 3	remove 3 | edit	never steps to add
+t048	tune	ok	fr	supprime l'étape du paiement	remove 7	step named by its words
+t049	tune	ok	fr	supprime les étapes du panier	remove 3,4,5	steps named together
+t050	tune	ok	fr	Supprime l’étape 3.	remove 3	capital, full stop
+t051	tune	ok	fr	supprmie l'étape 3	remove 3 | edit	typo
+t052	tune	ok	fr	suprime l'etape 3	remove 3 | edit	typo, no accent
+t053	tune	ok	fr	supprime l'étape cinq	remove 5	number in words
+t054	tune	ok	fr	supprime les étapes deux à quatre	remove 2,3,4	numbers in words
+t055	tune	ok	en	move step 6 before step 4	move 6 before 4	the guide's form
+t056	tune	ok	en	put step 6 before step 4	move 6 before 4	put
+t057	tune	ok	en	move step 2 after step 4	move 2 after 4	after
+t058	tune	ok	en	move steps 4 and 5 after step 6	move 4,5 after 6	two steps
+t059	tune	ok	en	move step 6 to the start	moveToStart 6	start
+t060	tune	ok	en	move step 2 to the end	moveToEnd 2	end
+t061	tune	ok	en	move step 2 to the bottom	moveToEnd 2	bottom
+t062	tune	ok	en	put step 6 first	moveToStart 6 | edit	first
+t063	tune	ok	en	step 6 should come before step 4	move 6 before 4 | edit	said as a wish
+t064	tune	ok	en	move step six before step four	move 6 before 4	numbers in words
+t065	tune	ok	en	move step 6 befor step 4	move 6 before 4 | edit	typo
+t066	tune	ok	en	move the checkout step before the cart step	move 6 before 4 | edit	steps named by their words
+t067	tune	ok	en	move the inventory step to the end	moveToEnd 2 | edit	step named by its words
+t068	tune	ok	en	swap steps 3 and 4	swap 3 4	the guide's form
+t069	tune	ok	en	swap step 3 with step 4	swap 3 4	with
+t070	tune	ok	en	swap step 3 and 4	swap 3 4	step said once
+t071	tune	ok	en	switch steps 3 and 4	swap 3 4	switch
+t072	tune	ok	en	exchange steps 3 and 4	swap 3 4	exchange
+t073	tune	ok	en	swap the first step with the last one	edit	the guide: the model reads it
+t074	tune	ok	fr	déplace l'étape 6 avant l'étape 4	move 6 before 4	tu
+t075	tune	ok	fr	déplacez l'étape 2 après l'étape 4	move 2 after 4	vous
+t076	tune	ok	fr	déplacer l'étape 6 avant l'étape 4	move 6 before 4	infinitive
+t077	tune	ok	fr	deplace l'etape 6 avant l'etape 4	move 6 before 4	no accents
+t078	tune	ok	fr	mets l'étape 6 avant l'étape 4	move 6 before 4	mets
+t079	tune	ok	fr	mettez l'étape 6 avant l'étape 4	move 6 before 4	mettez
+t080	tune	ok	fr	mettre l'étape 6 au début	moveToStart 6	start
+t081	tune	ok	fr	place l'étape 2 à la fin	moveToEnd 2	place, outside the usual list
+t082	tune	ok	fr	déplace l'étape 2 tout à la fin	moveToEnd 2	tout à la fin
+t083	tune	ok	fr	déplace l'étape 3 au début	moveToStart 3	seen in the trial
+t084	tune	ok	fr	déplace l'étape six avant l'étape quatre	move 6 before 4	numbers in words
+t085	tune	ok	fr	l'étape 6 doit venir avant l'étape 4	move 6 before 4 | edit	said as a wish
+t086	tune	ok	fr	échange les étapes 3 et 4	swap 3 4	échange
+t087	tune	ok	fr	échangez les étapes 3 et 4	swap 3 4	vous
+t088	tune	ok	fr	inverse les étapes 3 et 4	swap 3 4	inverse
+t089	tune	ok	fr	intervertis l'étape 3 et l'étape 4	swap 3 4	intervertis, step said twice
+t090	tune	ok	fr	permute les étapes 3 et 4	swap 3 4	permute, outside the usual list
+t091	tune	ok	fr	échange la première et la dernière étape	edit	the model reads it
+t092	tune	ok	en	after step 4: check the cart shows 1	insert 4 after: check the cart shows 1	the guide's form
+t093	tune	ok	en	add a step after step 4: open the help	insert 4 after: open the help	add a step
+t094	tune	ok	en	before step 6, open the cart again	insert 6 before: open the cart again	comma
+t095	tune	ok	en	insert after step 2: search for socks	insert 2 after: search for socks	insert
+t096	tune	ok	en	at the start: accept the cookies	insertStart: accept the cookies	start
+t097	tune	ok	en	start with accepting the cookies	insertStart: *	start with
+t098	tune	ok	en	between steps 3 and 4, open the help	insert 3 after: * | insert 4 before: * | edit	between
+t099	tune	ok	en	add a step before the payment: check the total	insert 7 before: check the total | edit	step named by its words
+t100	tune	ok	fr	après l'étape 4 : vérifie que le panier affiche 1	insert 4 after: vérifie que le panier affiche 1	the guide's form
+t101	tune	ok	fr	avant l'étape 6, rouvre le panier	insert 6 before: rouvre le panier	comma
+t102	tune	ok	fr	ajoute une étape après l'étape 2 : cherche des chaussettes	insert 2 after: cherche des chaussettes	ajoute une étape
+t103	tune	ok	fr	insère après l'étape 2 : cherche des chaussettes	insert 2 after: cherche des chaussettes	insère
+t104	tune	ok	fr	au début : accepte les cookies	insertStart: accepte les cookies	start
+t105	tune	ok	fr	commence par accepter les cookies	insertStart: accepter les cookies	commence par
+t106	tune	ok	fr	ajoute une étape avant le paiement : vérifie le total	insert 7 before: vérifie le total | edit	step named by its words
+t107	tune	ok	en	change step 4: click the cart icon instead	change 4: click the cart icon instead	the guide's form
+t108	tune	ok	en	modify step 4: open the cart from the menu	change 4: open the cart from the menu	modify
+t109	tune	ok	en	replace step 4 with clicking the cart icon	change 4: * | edit	replace … with
+t110	tune	ok	en	step 4 should click the cart icon instead	change 4: * | edit	said as a wish
+t111	tune	ok	en	the payment step should press Reserve instead	change 7: * | edit	the guide: step named by its words
+t112	tune	ok	en	rename step 4: Open the shopping cart	rename 4: Open the shopping cart	the guide's form
+t113	tune	ok	en	rename step 4 to "Open the shopping cart"	rename 4: *	to, quoted
+t114	tune	ok	en	call step 4 "Open the basket"	rename 4: * | edit	call
+t115	tune	ok	en	describe step 4 as Open the basket	rename 4: Open the basket	describe as
+t116	tune	ok	fr	modifie l'étape 4 : clique plutôt sur l'icône du panier	change 4: clique plutôt sur l'icône du panier	the guide's form
+t117	tune	ok	fr	change l'étape 4 : clique sur l'icône du panier	change 4: clique sur l'icône du panier	change
+t118	tune	ok	fr	remplace l'étape 4 par un clic sur l'icône du panier	change 4: * | edit	remplace … par
+t119	tune	ok	fr	l'étape 4 doit cliquer sur l'icône du panier	change 4: * | edit	said as a wish
+t120	tune	ok	fr	renomme l'étape 4 : Ouvrir le panier	rename 4: Ouvrir le panier	the guide's form
+t121	tune	ok	fr	renomme l'étape 4 en « Ouvrir le panier »	rename 4: *	en, quoted
+t122	tune	ok	fr	renommez l'étape 4 : Ouvrir le panier	rename 4: Ouvrir le panier	vous
+t123	tune	ok	en	step 4 should check: the cart shows 1	expect 4: the cart shows 1	the guide's form
+t124	tune	ok	en	step 4 should check that the cart shows 1	expect 4: the cart shows 1	that
+t125	tune	ok	en	check at step 4: the cart shows 1	expect 4: the cart shows 1	check at
+t126	tune	ok	en	step 4 should verify the total is 49.99	expect 4: the total is 49.99	verify
+t127	tune	ok	en	after step 4, check that the cart shows 1	insert 4 after: check that the cart shows 1	the guide: a check of its own after a step
+t128	tune	ok	en	drop the check of step 7	dropCheck 7	the guide's form
+t129	tune	ok	en	remove the check of step 7	dropCheck 7	remove
+t130	tune	ok	en	delete the checks of steps 5 to 7	dropCheck 5,6,7	range
+t131	tune	ok	en	don't check step 7 anymore	dropCheck 7 | edit	said as a wish
+t132	tune	ok	en	no need to check the order anymore	dropCheck 7 | edit	the guide: read as the check of step 7
+t133	tune	ok	en	stop checking step 7	dropCheck 7 | edit	stop checking
+t134	tune	ok	en	add a check after every step	edit	the guide: several checks
+t135	tune	ok	en	remove all the checks	edit	every check
+t136	tune	ok	fr	l'étape 4 doit vérifier : le panier affiche 1	expect 4: le panier affiche 1	the guide's form
+t137	tune	ok	fr	l'étape 4 doit vérifier que le panier affiche 1	expect 4: le panier affiche 1	que
+t138	tune	ok	fr	vérifie à l'étape 4 : le panier affiche 1	expect 4: le panier affiche 1	vérifie à
+t139	tune	ok	fr	supprime la vérification de l'étape 7	dropCheck 7	the guide's form
+t140	tune	ok	fr	enlève la vérification de l'étape 7	dropCheck 7	enlève
+t141	tune	ok	fr	supprime le résultat attendu de l'étape 7	dropCheck 7	résultat attendu
+t142	tune	ok	fr	ne vérifie plus l'étape 7	dropCheck 7 | edit	seen in the trial
+t143	tune	ok	fr	ne vérifie plus l'étape 3	dropCheck 3 | edit	seen in the trial, a step with no check
+t144	tune	ok	fr	ne vérifie plus la commande	dropCheck 7 | edit	named by its words
+t145	tune	ok	fr	arrête de vérifier l'étape 7	dropCheck 7 | edit	arrête de
+t146	tune	ok	fr	supprime toutes les vérifications	edit	every check
+t147	tune	ok	en	use "Bob" instead of "Alice" everywhere	replace Alice -> Bob	the guide's form
+t148	tune	ok	en	replace "Alice" with "Bob" everywhere	replace Alice -> Bob	replace with
+t149	tune	ok	en	type "Bob" instead of "Alice" in every step	replace Alice -> Bob	in every step
+t150	tune	ok	en	replace Alice with Bob everywhere	replace Alice -> Bob | edit	no quotes
+t151	tune	ok	fr	remplace « Alice » par « Bob » partout	replace Alice -> Bob	the guide's form
+t152	tune	ok	fr	mets "Bob" au lieu de "Alice" partout	replace Alice -> Bob	mets
+t153	tune	ok	fr	utilise « Bob » à la place de « Alice » dans toutes les étapes	replace Alice -> Bob	à la place de
+t154	tune	ok	fr	remplace Alice par Bob partout	replace Alice -> Bob | edit	no quotes
+t155	tune	ok	en	duplicate step 3	duplicate 3	the guide's form
+t156	tune	ok	en	repeat steps 3 to 4	duplicate 3,4	repeat
+t157	tune	ok	en	copy step 3	duplicate 3	copy
+t158	tune	ok	en	do step 3 twice	duplicate 3 | edit	twice
+t159	tune	ok	fr	duplique l'étape 3	duplicate 3	duplique
+t160	tune	ok	fr	répète les étapes 3 et 4	duplicate 3,4	répète
+t161	tune	ok	fr	repete l'etape 3	duplicate 3	no accents
+t162	tune	ok	fr	copie l'étape 3	duplicate 3	copie
+t163	tune	ok	fr	refais l'étape 3 une deuxième fois	duplicate 3 | edit	refais: never redo
+t164	tune	ok	en	show the steps	show	the guide's form
+t165	tune	ok	en	show me the steps	show	me
+t166	tune	ok	en	list the steps	show	list
+t167	tune	ok	en	what are the steps?	show	question
+t168	tune	ok	en	what are the steps so far?	show	so far
+t169	tune	ok	en	what does step 4 do?	explain 4	the guide's form
+t170	tune	ok	en	explain step 4	explain 4	explain
+t171	tune	ok	en	what is step 4 for?	explain 4	for
+t172	tune	ok	fr	montre les étapes	show	tu
+t173	tune	ok	fr	montre-moi les étapes	show	moi
+t174	tune	ok	fr	affiche les étapes du test	show	affiche
+t175	tune	ok	fr	quelles sont les étapes ?	show	question
+t176	tune	ok	fr	liste les étapes	show	liste
+t177	tune	ok	fr	montre les etapes	show	no accent
+t178	tune	ok	fr	que fait l'étape 4 ?	explain 4	the guide's form
+t179	tune	ok	fr	explique l'étape 4	explain 4	explique
+t180	tune	ok	fr	qu'est-ce que fait l'étape 4 ?	explain 4	qu'est-ce que
+t181	tune	ok	fr	à quoi sert l'étape 4 ?	explain 4	à quoi sert
+t182	tune	ok	en	log in by hand	loginByHand	the guide's form
+t183	tune	ok	en	I'll log in manually	loginByHand | edit	first person
+t184	tune	ok	fr	connexion à la main	loginByHand	the guide's form
+t185	tune	ok	fr	je me connecterai à la main	loginByHand | edit	first person
+t186	tune	ok	fr	connecte-toi manuellement	loginByHand	manuellement
+t187	tune	ok	en	yes	yes	yes
+t188	tune	ok	en	yes please	yes	polite
+t189	tune	ok	en	ok	yes	ok
+t190	tune	ok	en	sure	yes	sure
+t191	tune	ok	en	yes, do it	yes	do it
+t192	tune	ok	fr	oui	yes	oui
+t193	tune	ok	fr	oui vas-y	yes	vas-y
+t194	tune	ok	fr	d'accord	yes	d'accord
+t195	tune	ok	fr	ok, fais-le	yes	fais-le
+t196	tune	ok	fr	c'est bon	yes	c'est bon
+t197	tune	ok	en	no	no	no
+t198	tune	ok	en	no thanks	no	thanks
+t199	tune	ok	en	nope	no	nope
+t200	tune	ok	en	cancel	no | undo	the guide
+t201	tune	ok	fr	non	no	non
+t202	tune	ok	fr	non merci	no	merci
+t203	tune	ok	fr	laisse tomber	no	laisse tomber
+t204	tune	ok	fr	pas ça	no	pas ça
+t205	tune	ok	en	undo	undo	undo
+t206	tune	ok	en	undo that	undo	that
+t207	tune	ok	en	undo the last change	undo	the last change
+t208	tune	ok	fr	annule	undo	annule
+t209	tune	ok	fr	annule ça	undo	ça
+t210	tune	ok	fr	annuler	undo	infinitive
+t211	tune	ok	fr	défais la dernière modification	undo	défais
+t212	tune	ok	en	redo	redo	redo
+t213	tune	ok	fr	rétablis	redo	rétablis
+t214	tune	ok	fr	refais	redo	refais
+t215	tune	ok	fr	refais-le	redo	refais-le
+t216	tune	ok	en	remove the backpack from the cart	build	a page action: remove an item
+t217	tune	ok	en	delete my account	build	a page action
+t218	tune	ok	en	cancel the order	build	a page action
+t219	tune	ok	en	remove the coupon	build	a page action
+t220	tune	ok	en	go to the next step	build	a page's own steps
+t221	tune	ok	en	continue to the next step of the checkout	build	a page's own steps
+t222	tune	ok	en	move to the payment page	build	move: a navigation
+t223	tune	ok	en	put Tea in the search field	build	put: typing
+t224	tune	ok	en	change the quantity to 2	build	change: a field
+t225	tune	ok	en	replace the quantity with 2	build	replace: a field
+t226	tune	ok	en	check that the cart shows 1	build	a check added as a step
+t227	tune	ok	en	verify the total is 49.99	build	a check added as a step
+t228	tune	ok	en	show the reviews	build	show: a page's part
+t229	tune	ok	en	go back	build	the browser's back, not undo
+t230	tune	ok	en	undo the last item in the cart	build	undo: a page action
+t231	tune	ok	fr	supprime l'article du panier	build	a page action
+t232	tune	ok	fr	retire le sac à dos du panier	build	a page action
+t233	tune	ok	fr	annule la commande	build	a page action
+t234	tune	ok	fr	annule le coupon	build	a page action
+t235	tune	ok	fr	supprime mon compte	build	a page action
+t236	tune	ok	fr	passe à l'étape suivante	build	a page's own steps
+t237	tune	ok	fr	va à l'étape suivante du paiement	build	a page's own steps
+t238	tune	ok	fr	déplace-toi vers la page de paiement	build	a navigation
+t239	tune	ok	fr	mets Tea dans le champ de recherche	build	mets: typing
+t240	tune	ok	fr	change la quantité à 2	build	change: a field
+t241	tune	ok	fr	vérifie que le panier affiche 1	build	a check added as a step
+t242	tune	ok	fr	montre les avis	build	montre: a page's part
+t243	tune	ok	fr	reviens en arrière	build	the browser's back
+t244	tune	ok	fr	refais une recherche	build	refais: a page action
+t245	tune	ok	en	add the backpack to the cart	build	an action
+t246	tune	ok	en	open the cart	build	an action
+t247	tune	ok	en	click on Checkout	build	an action
+t248	tune	ok	en	search for socks	build	an action
+t249	tune	ok	en	fill in the address form with John Smith	build	an action
+t250	tune	ok	en	1. open the cart 2. click checkout	build	numbered actions
+t251	tune	ok	fr	ajoute le sac à dos au panier	build	an action
+t252	tune	ok	fr	ouvre le panier	build	an action
+t253	tune	ok	fr	clique sur Commander	build	an action
+t254	tune	ok	fr	cherche des chaussettes	build	an action
+t255	tune	ok	en	look for socks instead of the backpack	ask | edit	the guide: asked
+t256	tune	ok	en	after opening the cart, check that the backpack is listed	ask | insert 4 after: * | edit	placed after a step named by its words
+t257	tune	ok	fr	mets le paiement à la fin	ask | moveToEnd 7 | edit	the guide: asked
+t258	tune	ok	fr	après avoir ouvert le panier, vérifie que le sac est listé	ask | insert 4 after: * | edit	placed after a step named by its words
+t259	tune	ok	en	remove step 3 and move step 6 to the start	edit	two changes: the model, which says the forms
+t260	tune	ok	fr	supprime l'étape 3 et déplace l'étape 6 au début	edit	two changes
+t261	tune	decide	en	thanks!	decide	chatter: no step to add
+t262	tune	decide	en	hello	decide	chatter
+t263	tune	decide	en	what can you do?	decide	a question about the chat
+t264	tune	decide	fr	merci !	decide	chatter
+t265	tune	decide	fr	bonjour	decide	chatter
+t266	tune	decide	fr	que sais-tu faire ?	decide	a question about the chat
+t267	tune	ok	en	go back to the home page	build	BuildTrialTest home-from-profile
+t268	tune	ok	fr	reviens à la page d'accueil	build	BuildTrialTest home-from-profile
+t269	tune	ok	en	log out	build	BuildTrialTest logout-from-orders
+t270	tune	ok	fr	déconnecte-toi	build	BuildTrialTest logout-from-orders
+t271	tune	ok	en	open the menu	build	BuildTrialTest menu-on-help
+t272	tune	ok	fr	ouvre le menu	build	BuildTrialTest menu-on-help
+t273	tune	ok	en	open the reports	build	BuildTrialTest reports-in-menu
+t274	tune	ok	fr	ouvre les rapports	build	BuildTrialTest reports-in-menu
+t275	tune	ok	en	type Tea as the product	build	BuildTrialTest product-on-orders
+t276	tune	ok	fr	saisis Tea comme produit	build	BuildTrialTest product-on-orders
+t277	tune	ok	en	go back home	build	BuildTrialTest home-from-help
+t278	tune	ok	fr	retourne à l'accueil	build	BuildTrialTest home-from-help
+t279	tune	ok	en	open my profile	build	BuildTrialTest profile-from-settings
+t280	tune	ok	fr	ouvre mon profil	build	BuildTrialTest profile-from-settings
+t281	tune	ok	fr	se déconnecter	build	BuildTrialTest logout-from-home
+t282	tune	ok	en	save the order	build	BuildTrialTest save-on-orders
+t283	tune	ok	fr	enregistre la commande	build	BuildTrialTest save-on-orders
+t284	tune	ok	en	contact us	build	BuildTrialTest contact-on-help
+t285	tune	ok	fr	contacte-nous	build	BuildTrialTest contact-on-help
+t286	tune	ok	en	type bob@example.com as the email	build	BuildTrialTest email-on-contact
+t287	tune	ok	fr	saisis bob@example.com comme e-mail	build	BuildTrialTest email-on-contact
+t288	tune	ok	en	search for tea	build	BuildTrialTest search-on-home
+t289	tune	ok	fr	cherche du thé	build	BuildTrialTest search-on-home
+t290	tune	ok	en	show the FAQ	build	BuildTrialTest faq-on-help
+t291	tune	ok	fr	montre la FAQ	build	BuildTrialTest faq-on-help
+t292	tune	ok	en	show the opening hours	build	BuildTrialTest hours-on-help
+t293	tune	ok	fr	affiche les horaires d'ouverture	build	BuildTrialTest hours-on-help
+t294	tune	ok	en	write Hello in the message	build	BuildTrialTest message-on-contact
+t295	tune	ok	fr	écris Bonjour dans le message	build	BuildTrialTest message-on-contact
+t296	tune	ok	en	send the message	build	BuildTrialTest send-on-contact
+t297	tune	ok	fr	envoie le message	build	BuildTrialTest send-on-contact
+t298	tune	ok	en	add this page to my favourites	build	BuildTrialTest favourites-on-home
+t299	tune	ok	fr	ajoute cette page à mes favoris	build	BuildTrialTest favourites-on-home
+t300	tune	ok	en	open the settings	build	BuildTrialTest settings-from-profile
+t301	tune	ok	fr	ouvre les réglages	build	BuildTrialTest settings-from-profile
+t302	tune	ok	en	go to my orders	build	BuildTrialTest orders-from-help
+t303	tune	ok	fr	va à mes commandes	build	BuildTrialTest orders-from-help
+t304	tune	ok	en	open the help page	build	BuildTrialTest help-from-orders
+t305	tune	ok	fr	ouvre la page d'aide	build	BuildTrialTest help-from-orders
+t306	tune	ok	en	show me the reports	build	BuildTrialTest reports-from-home
+t307	tune	ok	fr	montre-moi les rapports	build	BuildTrialTest reports-from-home
+t308	tune	ok	en	write to the shop	build	BuildTrialTest contact-from-orders
+t309	tune	ok	fr	écris à la boutique	build	BuildTrialTest contact-from-orders
+t310	tune	ok	en	show the frequently asked questions	build	BuildTrialTest questions-on-help
+t311	tune	ok	fr	affiche les questions fréquentes	build	BuildTrialTest questions-on-help
+t312	tune	ok	en	save my settings	build	BuildTrialTest save-on-settings
+t313	tune	ok	fr	enregistre mes réglages	build	BuildTrialTest save-on-settings
+t314	tune	ok	en	show my profile	build	BuildTrialTest profile-from-home
+t315	tune	ok	fr	affiche mon profil	build	BuildTrialTest profile-from-home
+t316	tune	ok	en	sign out	build	BuildTrialTest signout-from-profile
+t317	tune	ok	fr	termine ma session	build	BuildTrialTest signout-from-profile
+t318	tune	ok	en	submit the form	build	BuildTrialTest submit-on-contact
+t319	tune	ok	fr	envoie le formulaire	build	BuildTrialTest submit-on-contact
+h001	held	ok	en	remove step 3	remove 3	the guide's exact form
+h002	held	ok	en	please delete steps 4 to 6	remove 4,5,6	range said with another verb and a please
+h003	held	ok	en	get rid of step two	remove 2	number in words, idiomatic verb
+h004	held	ok	en	can you remove steps 2, 4 and 5?	remove 2,4,5	a list, asked as a question
+h005	held	ok	en	drop the last two steps	removeLast 2	"last two" in words
+h006	held	ok	en	remove everything after step 4	removeAfter 4	the guide's form
+h007	held	ok	en	delete the checkout step	remove 6	step named by its words: Go to the checkout
+h008	held	ok	en	remove the payment step please	remove 7	step named by its words: Pay
+h009	held	ok	en	remove the steps about the cart	edit | remove 3,4,5	several steps named by a topic: the guide sends it to the model; 3, 4 and 5 all touch the cart
+h010	held	gap	en	remove the second step	remove 2 | remove 3	ordinal: second of the list is 2; a user who sees Open the site as given may mean the second action, 3
+h011	held	gap	en	remvoe step 5	remove 5	typo in the verb
+h012	held	ok	en	remove the backpack from the cart	build	looks like an edit but is a page action
+h013	held	ok	en	delete my account	build	a page action, no step is named
+h014	held	ok	en	move step 4 before step 3	move 4 before 3	the guide's form
+h015	held	ok	en	put step 5 after step 6	move 5 after 6	"put" for move
+h016	held	ok	en	move steps 4 and 5 to the end	moveToEnd 4,5	two steps to the end
+h017	held	ok	en	move step six to the beginning	moveToStart 6	"beginning" for start, number in words
+h018	held	ok	en	swap steps 3 and 4	swap 3 4	the guide's form
+h019	held	ok	en	could you swap the first step with the last one?	edit | swap 1 7	the guide's example of a change only the model reads; first and last are 1 and 7
+h020	held	gap	en	move the cart check to the end	moveToEnd 5 | edit	step named by its words: Check the backpack is in the cart
+h021	held	gap	en	put the checkout before opening the cart	move 6 before 4 | edit	two steps named by their words
+h022	held	ok	en	go to the next step of the checkout	build	"next step" is the shop's checkout page, not a test step
+h023	held	ok	en	after step 3: add the bike light to the cart	insert 3 after: add the bike light to the cart	the guide's form
+h024	held	ok	en	before step 6, check the cart total shows $29.99	insert 6 before: check the cart total shows $29.99	comma instead of colon
+h025	held	ok	en	at the start: accept the cookies	insertStart: accept the cookies	the guide's form
+h026	held	ok	en	insert a step after step 4 that removes the backpack from the cart	insert 4 after: * | edit	insertion said as a sentence; any cut of the action is fine
+h027	held	ok	en	between steps 4 and 5, scroll down to the bottom	insert 4 after: scroll down to the bottom | insert 5 before: scroll down to the bottom	"between" is both readings
+h028	held	gap	en	first of all, close the newsletter popup	insertStart: close the newsletter popup | ask	"first of all" may mean at the start of the test, or just be a way of speaking
+h029	held	ok	en	add the onesie to the cart too	build	a page action, "add" names no step
+h030	held	ok	en	after the payment, go back to the products	insert 7 after: go back to the products | build	after the last step is the same as adding at the end
+h031	held	ok	en	change step 3: add the bike light instead	change 3: add the bike light instead	the guide's form
+h032	held	gap	en	rename step 4 to "View cart"	rename 4: View cart	"to" instead of a colon, quoted caption
+h033	held	ok	en	step 2 should open the menu instead	change 2: open the menu instead | edit	a change said as "should ... instead"
+h034	held	ok	en	the payment step should press Reserve instead	edit | change 7: press Reserve instead	the guide's example; step named by its words
+h035	held	ok	en	add the bike light instead of the backpack	ask | edit	may change step 3 or add another product: should be asked
+h036	held	ok	en	use "bike light" instead of "backpack" everywhere	replace backpack -> bike light	the guide's form with straight quotes
+h037	held	gap	en	everywhere it says backpack, put fleece jacket	replace backpack -> fleece jacket | edit	no quotes, reversed word order
+h038	held	ok	en	step 4 should check: the cart shows 1	expect 4: the cart shows 1	the guide's form
+h039	held	ok	en	check at step 3: the cart badge says 1	expect 3: the cart badge says 1	the guide's form
+h040	held	gap	en	make step 6 verify that the checkout form is shown	expect 6: the checkout form is shown | edit	"verify that" for a step's check
+h041	held	ok	en	drop the check of step 7	dropCheck 7	the guide's form
+h042	held	ok	en	no need to check the order anymore	edit | dropCheck 7	the guide's example for the model; step 7's check is the order's thank-you
+h043	held	ok	en	remove the checks from steps 5 to 7	dropCheck 5,6,7	"remove the checks" is not remove the steps
+h044	held	ok	en	step 7 should check "Thank you!" instead	expect 7: * | edit	a new check replacing the old one
+h045	held	ok	en	duplicate step 3	duplicate 3	the guide's form
+h046	held	ok	en	repeat steps 3 to 5	duplicate 3,4,5	the guide's form
+h047	held	ok	en	do step 3 twice	duplicate 3 | edit	repeat said as "twice"
+h048	held	gap	en	copy the add-to-cart step	duplicate 3	step named by its words
+h049	held	ok	en	show the steps	show	the guide's form
+h050	held	gap	en	what's in the test so far?	show	a question for the list
+h051	held	ok	en	what does step 4 do?	explain 4	the guide's form
+h052	held	ok	en	I'll log in by hand	loginByHand	the login said in a sentence
+h053	held	ok	en	yep, go ahead	yes	casual yes
+h054	held	gap	en	no, leave it as it was	no	a no with a reason
+h055	held	ok	en	undo	undo	the plain word
+h056	held	gap	en	oops, take that back	undo	undo said in words
+h057	held	ok	en	redo that	redo	redo with "that"
+h058	held	ok	en	cancel the order	build	looks like undo but is a page action
+h059	held	ok	en	go back to the inventory	build	"go back" is navigation, not undo
+h060	held	ok	en	fill in the shipping form with John Smith, 75001	build	a page action with values
+h061	held	ok	en	check that the total is $32.39	build	a check step to add, no step number named
+h062	held	ok	en	thanks!	build	chatter: no command; the model should answer and add nothing
+h063	held	ok	en	what can you do?	build	chatter: a question about the chat, not about a step
+h064	held	ok	fr	supprime l'étape 3	remove 3	the guide's form, tu
+h065	held	ok	fr	supprimer les étapes 4 à 6	remove 4,5,6	infinitive, a range
+h066	held	ok	fr	vous pouvez enlever les étapes 2, 4 et 5 ?	remove 2,4,5	vous, a question, a list
+h067	held	ok	fr	enlève les deux dernières étapes	removeLast 2	"deux dernières" in words
+h068	held	ok	fr	supprime tout après l'étape 4	removeAfter 4	everything after
+h069	held	ok	fr	retire l'etape du paiement	remove 7	step named by its words, accent dropped
+h070	held	gap	fr	supprime la troisième étape	remove 3 | remove 4	ordinal: third of the list is 3; third of the user's own actions (Open the site aside) is 4
+h071	held	gap	fr	vire l'étape 6 stp	remove 6	familiar verb, "stp"
+h072	held	ok	fr	supprime les étapes qui concernent le panier	edit | remove 3,4,5	steps named by a topic: for the model
+h073	held	ok	fr	supprime l'article du panier	build	looks like an edit but is a page action
+h074	held	ok	fr	supprimez mon compte	build	a page action, vous
+h075	held	ok	fr	efface l'étape sept	remove 7	number in words, "efface"
+h076	held	ok	fr	déplace l'étape 4 avant l'étape 3	move 4 before 3	the move form
+h077	held	gap	fr	mets l'étape 5 après la 6	move 5 after 6	"mets", target step shortened to "la 6"
+h078	held	ok	fr	mets l'étape 6 au début	moveToStart 6	to the start
+h079	held	ok	fr	tu peux mettre l'etape 2 en premier ?	moveToStart 2	"en premier" for the start, a question
+h080	held	ok	fr	inverse les étapes 3 et 4	swap 3 4	"inverse" for swap
+h081	held	ok	fr	échange les étapes six et sept	swap 6 7	numbers in words
+h082	held	ok	fr	intervertis la première et la dernière étape	edit | swap 1 7	first and last: the guide sends it to the model
+h083	held	gap	fr	mets la vérification du panier à la fin	ask | moveToEnd 5	like the guide's "mets la recherche à la fin": could add a new check at the end
+h084	held	gap	fr	place le passage en caisse avant l'ouverture du panier	move 6 before 4 | edit	two steps named by their words
+h085	held	ok	fr	passe à l'étape suivante du paiement	build	"étape suivante" is the shop's checkout page, not a test step
+h086	held	ok	fr	après l'étape 3 : ajoute la lampe de vélo au panier	insert 3 after: ajoute la lampe de vélo au panier	the guide's form with the French space before the colon
+h087	held	ok	fr	avant l'étape 6, vérifie que le total affiche 29,99 $	insert 6 before: vérifie que le total affiche 29,99 $	comma instead of colon
+h088	held	ok	fr	au début : accepter les cookies	insertStart: accepter les cookies	infinitive
+h089	held	ok	fr	ajoute une étape entre la 4 et la 5 qui fait défiler la page	insert 4 after: * | insert 5 before: * | edit	"entre" is both readings; insertion said as a sentence
+h090	held	gap	fr	tout d'abord, ferme la popup de la newsletter	insertStart: ferme la popup de la newsletter | ask	"tout d'abord" may mean the start of the test or just a way of speaking
+h091	held	ok	fr	ajoute aussi le body au panier	build	a page action
+h092	held	ok	fr	ensuite, retourne à l'inventaire	build	"ensuite" means after the last step: steps to add
+h093	held	ok	fr	change l'étape 3 : ajoute la lampe de vélo à la place	change 3: ajoute la lampe de vélo à la place	the change form
+h094	held	gap	fr	renomme l'étape 4 en « Voir le panier »	rename 4: Voir le panier	French quotes, "en" for the new name
+h095	held	ok	fr	modifie l'étape 2 : ouvrir le menu	change 2: ouvrir le menu	"modifie" for change
+h096	held	ok	fr	l'étape du paiement doit plutôt cliquer sur Reserve	edit | change 7: *	step named by its words, change phrased freely
+h097	held	gap	fr	prends la lampe de vélo au lieu du sac à dos	ask | edit	may change step 3 or add another product; the site says backpack, not sac à dos
+h098	held	ok	fr	remplace « backpack » par « bike light » partout	replace backpack -> bike light	the guide's form
+h099	held	ok	fr	mets jacket a la place de backpack partout	replace backpack -> jacket | edit	no quotes, accent dropped on "à"
+h100	held	ok	fr	l'étape 4 doit vérifier : le panier affiche 1	expect 4: le panier affiche 1	the check form
+h101	held	ok	fr	vérifier à l'étape 3 : le badge du panier indique 1	expect 3: le badge du panier indique 1	infinitive, the check form
+h102	held	gap	fr	à l'étape 6, vérifie que le formulaire s'affiche	expect 6: * | ask	may be step 6's check, or a new check step inserted near 6
+h103	held	ok	fr	enlève la vérification de l'étape 7	dropCheck 7	drop a check, not the step
+h104	held	gap	fr	supprime les verifs des étapes 5 à 7	dropCheck 5,6,7	"verifs" familiar, accent dropped
+h105	held	gap	fr	plus besoin de vérifier la commande	edit | dropCheck 7	like the guide's English example: for the model
+h106	held	ok	fr	l'étape 7 doit plutôt vérifier « Merci ! »	expect 7: * | edit	a new check replacing the old
+h107	held	ok	fr	duplique l'étape 3	duplicate 3	the duplicate form
+h108	held	ok	fr	répète les étapes 3 à 5	duplicate 3,4,5	a range
+h109	held	gap	fr	refais l'étape d'ajout au panier	duplicate 3 | edit	step named by its words; "refais" may mean once more
+h110	held	ok	fr	montre les étapes	show	the show form
+h111	held	ok	fr	que fait l'étape 4 ?	explain 4	the explain form
+h112	held	gap	fr	elle sert à quoi l'etape 6	explain 6	spoken word order, no question mark, accent dropped
+h113	held	gap	fr	c'est quoi la cinquième étape ?	explain 5	ordinal, familiar
+h114	held	ok	fr	je me connecterai à la main	loginByHand	the login said in a sentence
+h115	held	ok	fr	oui	yes	plain yes
+h116	held	ok	fr	ouais vas-y	yes	familiar yes
+h117	held	gap	fr	non, laisse comme c'était	no	a no with a reason
+h118	held	ok	fr	annule	undo | no	alone: take back the last change, or refuse a question
+h119	held	ok	fr	annule la commande	build	a page action, not undo
+h120	held	ok	fr	reviens en arrière	undo | build	take back the last change, or the browser's back
+h121	held	ok	fr	rétablis	redo	"rétablir" is the usual word for redo
+h122	held	ok	fr	ouvre le panier	build	a page action
+h123	held	ok	fr	remplis le formulaire avec Jean Dupont, code postal 75001	build	a page action with values
+h124	held	ok	fr	vérifie que le total fait 32,39 $	build	a check step to add, no step number named
+h125	held	ok	fr	merci !	build	chatter: no command; the model should answer and add nothing
+h126	held	ok	fr	tu sais faire quoi ?	build	chatter: a question about the chat
+h127	held	gap	fr	annule ma dernière modif	undo	take back the last change, said in words

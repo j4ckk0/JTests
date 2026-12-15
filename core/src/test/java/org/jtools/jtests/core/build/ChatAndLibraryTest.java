@@ -402,8 +402,7 @@ class ChatAndLibraryTest {
         assertEquals(List.of("Open the orders", "Open the cart", "Check the cart", "Pay"), captions(jtests.state()));
         assertEquals("INFO Nothing waits for a yes: say what the test should do, or a change of its steps.", lines(jtests.chat("yes")).getLast());
 
-        // another message drops the change said back
-        edits.add("{\"edit\":\"move\",\"steps\":[5],\"to\":\"start\"}");
+        // another message drops the change said back — "move step 5 first", once its step is numbered, read with no model
         jtests.chat("move the payment step first");
         assertTrue(lines(awaitEnd(jtests)).getLast().startsWith("INFO I read: “move step 5 to the start” (step 5: Pay)"));
         assertTrue(lines(jtests.chat("rename step 2: Orders")).contains("INFO The change I read, “move step 5 to the start”, is dropped: nothing done."));

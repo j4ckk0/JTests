@@ -45,7 +45,7 @@ class StepWordsTest {
     }
 
     /** A shop's steps 2 to 7. */
-    private static List<PlanStep> shop() throws Exception {
+    static List<PlanStep> shop() throws Exception {
         return List.of(
                 step(click("link", "Inventory", "Open the inventory"), null),
                 step(click("button", "Add to cart", "Add the backpack to the cart"), null),

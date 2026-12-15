@@ -37,6 +37,13 @@ them, with nothing else to install.
   such (*montre-moi les étapes*, *affiche les étapes du test* too). Still in English: the steps' captions, which the
   model writes; the action and element a step names (*click link "Orders"*); the browser's own words when a step fails;
   the other views' messages from the server.
+- **The chat reads more of the ways people say a change**: French verbs said to *tu*, to *vous* or in the infinitive
+  alike (*enlevez*, *mettez*, *effacer*), more verbs (*erase*, *efface*, *retire*, *place*, *permute*), *yes* in a few
+  words (*yes, do it*, *oui vas-y*, *ok, fais-le*), *step 3 and step 5*, *add a step after step 4: …*, *between steps 3
+  and 4: …*, *do step 3 twice*, *what is step 4 for?*, *don't check step 7 anymore*, a value without its quotes. A
+  sentence about a step's number that is no form of the chat's (*step 6 should come before step 4*, *I don't need step
+  3 anymore*), or whose verb is misspelt (*remvoe step 3*), goes to the model as a change, never as steps to add.
+  Measured on a corpus of 446 sentences, half of them written apart from the code (`ChatCorpusTest`).
 - On JToolsFramework 1.8.0.
 
 ## 1.4.0

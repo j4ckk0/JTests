@@ -1,0 +1,195 @@
+package org.jtools.jtests.core.build;
+
+/*-
+ * #%L
+ * JTests core
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
+
+import org.jtools.jtests.core.plan.PlanStep;
+import org.junit.jupiter.api.Test;
+
+/**
+ * What users say to the chat, and where each sentence goes with no model: the chat's own reading
+ * ({@link ChatCommand#read}), then the steps named by their words numbered and read again ({@link StepNumbering}), else
+ * the model reading a change, the chat asking whether it is a change or steps to add, or steps to add. The corpus,
+ * {@code chat-corpus.tsv}, says what each sentence should do; each run writes every outcome to
+ * {@code target/chat-corpus/report.tsv}. A case marked ok must pass, one marked gap must still fail — a gap that passes
+ * is marked ok, so that the corpus says what the chat does.
+ */
+class ChatCorpusTest {
+
+    /** The first of the shop's own steps: no login, opening the site is step 1. */
+    private static final int FIRST = 2;
+
+    record Case(String id, String half, String status, String lang, String sentence, List<String> expected, String why) {}
+
+    /** Where a sentence goes: {@code route} own, words (own once its steps are numbered), edit, ask or build. */
+    record Outcome(String route, String got, String asked) {}
+
+    @Test
+    void everySentenceGoesWhereTheCorpusSays() throws Exception {
+        List<PlanStep> steps = StepWordsTest.shop();
+        List<String> report = new ArrayList<>();
+        report.add("id\thalf\tstatus\tlang\tpass\troute\tgot\texpected\tsentence\tmodel asked\tsaid (en)\tsaid (fr)");
+        List<String> broken = new ArrayList<>();
+        TreeMap<String, int[]> counts = new TreeMap<>();
+        for (Case one : corpus()) {
+            Outcome outcome = outcome(one.sentence(), steps);
+            boolean pass = one.expected().stream().anyMatch(expected -> matches(expected, outcome));
+            ChatCommand read = command(one.sentence(), steps);
+            report.add(String.join("\t", one.id(), one.half(), one.status(), one.lang(), pass ? "pass" : "FAIL", outcome.route(), outcome.got(),
+                    String.join(" | ", one.expected()), one.sentence(), outcome.asked(),
+                    read == null ? "" : read.said().english(), read == null ? "" : read.said().in(Locale.FRENCH)));
+            if (!one.status().equals("decide")) {
+                int[] count = counts.computeIfAbsent(one.half() + " " + one.lang(), key -> new int[2]);
+                count[0] += pass ? 1 : 0;
+                count[1]++;
+            }
+            if (one.status().equals("ok") && !pass) broken.add(one.id() + " no longer passes: " + one.sentence() + " → " + outcome);
+            if (one.status().equals("gap") && pass) broken.add(one.id() + " passes now: mark it ok — " + one.sentence());
+        }
+        // beside the test classes, in the module's target, wherever the build runs from
+        Path out = Path.of(ChatCorpusTest.class.getProtectionDomain().getCodeSource().getLocation().toURI()).resolveSibling("chat-corpus");
+        Files.createDirectories(out);
+        Files.write(out.resolve("report.tsv"), report, StandardCharsets.UTF_8);
+        System.out.println("chat corpus: " + counts.entrySet().stream().map(entry -> entry.getKey() + " " + entry.getValue()[0] + "/" + entry.getValue()[1])
+                .collect(Collectors.joining(", ")));
+        assertEquals(List.of(), broken, "the corpus says what the chat does");
+    }
+
+    @Test
+    void theCorpusIsWellFormed() throws Exception {
+        List<Case> cases = corpus();
+        assertTrue(cases.size() > 300, "read whole: " + cases.size());
+        assertEquals(cases.size(), cases.stream().map(Case::id).distinct().count(), "each id once");
+        for (Case one : cases) {
+            assertTrue(List.of("tune", "held").contains(one.half()), one.id());
+            assertTrue(List.of("ok", "gap", "decide", "new").contains(one.status()), one.id());
+            assertTrue(List.of("en", "fr").contains(one.lang()), one.id());
+            for (String expected : one.expected()) {
+                assertTrue(expected.matches("build|ask|edit|decide|yes|no|undo|redo|show|loginByHand|explain \\d+|removeLast \\d+|removeAfter \\d+"
+                        + "|(?:remove|dropCheck|duplicate|moveToStart|moveToEnd) \\d+(?:,\\d+)*|move \\d+(?:,\\d+)* (?:before|after) \\d+|swap \\d+ \\d+"
+                        + "|(?:insert \\d+ (?:before|after)|insertStart|expect \\d+|rename \\d+|change \\d+): .+|replace .+ -> .+"), one.id() + ": " + expected);
+            }
+        }
+    }
+
+    /** The corpus, its comments left out. */
+    static List<Case> corpus() throws Exception {
+        List<Case> cases = new ArrayList<>();
+        try (BufferedReader lines = new BufferedReader(new InputStreamReader(
+                ChatCorpusTest.class.getResourceAsStream("chat-corpus.tsv"), StandardCharsets.UTF_8))) {
+            for (String line = lines.readLine(); line != null; line = lines.readLine()) {
+                if (line.isBlank() || line.startsWith("#")) continue;
+                String[] field = line.split("\t", -1);
+                if (field.length != 7) throw new IllegalArgumentException("7 fields: " + line);
+                cases.add(new Case(field[0], field[1], field[2], field[3], field[4], List.of(field[5].split("\\s+\\|\\s+")), field[6]));
+            }
+        }
+        return cases;
+    }
+
+    /** Where the chat sends the sentence, as Conversation and TestBuilder decide, with no model. */
+    static Outcome outcome(String sentence, List<PlanStep> steps) {
+        ChatCommand read = ChatCommand.read(sentence);
+        return switch (read) {
+            case ChatCommand.Build build -> new Outcome(Conversation.Choice.mayBeAChange(build.request(), steps) ? "ask" : "build", "", "");
+            case ChatCommand.Unclear unclear -> {
+                StepNumbering.Numbering numbering = StepNumbering.numbering(sentence, steps, FIRST);
+                Optional<ChatCommand> own = StepNumbering.readNumbered(numbering.text());
+                if (own.isPresent()) yield new Outcome("words", shown(own.get()), numbering.text());
+                yield new Outcome("edit", "", numbering.text().isEmpty() || numbering.partial() ? sentence : numbering.text());
+            }
+            default -> new Outcome("own", shown(read), "");
+        };
+    }
+
+    /** The command the chat reads by itself, null when it reads none. */
+    private static ChatCommand command(String sentence, List<PlanStep> steps) {
+        ChatCommand read = ChatCommand.read(sentence);
+        if (read instanceof ChatCommand.Unclear) {
+            return StepNumbering.readNumbered(StepNumbering.numbering(sentence, steps, FIRST).text()).orElse(null);
+        }
+        return read instanceof ChatCommand.Build ? null : read;
+    }
+
+    /** Whether an expected outcome is the one the chat came to. */
+    static boolean matches(String expected, Outcome outcome) {
+        if (List.of("build", "ask", "edit").contains(expected)) return expected.equals(outcome.route());
+        if (outcome.got().isEmpty()) return false;
+        int colon = expected.indexOf(": ");
+        if (colon < 0) return expected.equals(outcome.got());
+        int gotColon = outcome.got().indexOf(": ");
+        if (gotColon < 0 || !expected.substring(0, colon).equals(outcome.got().substring(0, gotColon))) return false;
+        String text = expected.substring(colon + 2).strip(), got = outcome.got().substring(gotColon + 2).strip();
+        return text.equals("*") ? !got.isEmpty() : plain(text).equals(plain(got));
+    }
+
+    private static String plain(String text) {
+        return ChatCommand.straightApostrophes(text).toLowerCase(Locale.ROOT).replaceAll("^[\"“”«»'\\s]+|[\"“”«»'\\s.!?]+$", "");
+    }
+
+    /** A command in the corpus' notation. */
+    static String shown(ChatCommand command) {
+        return switch (command) {
+            case ChatCommand.Remove remove -> "remove " + listed(remove.numbers());
+            case ChatCommand.RemoveLast last -> "removeLast " + last.count();
+            case ChatCommand.RemoveAfter after -> "removeAfter " + after.number();
+            case ChatCommand.Move move -> "move " + listed(move.numbers()) + (move.before() ? " before " : " after ") + move.target();
+            case ChatCommand.MoveToEdge edge -> (edge.start() ? "moveToStart " : "moveToEnd ") + listed(edge.numbers());
+            case ChatCommand.Swap swap -> "swap " + swap.first() + " " + swap.second();
+            case ChatCommand.Insert insert -> insert.number() == ChatCommand.Insert.START ? "insertStart: " + insert.request()
+                    : "insert " + insert.number() + (insert.before() ? " before: " : " after: ") + insert.request();
+            case ChatCommand.Expect expect -> "expect " + expect.number() + ": " + expect.request();
+            case ChatCommand.DropCheck drop -> "dropCheck " + listed(drop.numbers());
+            case ChatCommand.Duplicate duplicate -> "duplicate " + listed(duplicate.numbers());
+            case ChatCommand.ReplaceValue replace -> "replace " + replace.from() + " -> " + replace.to();
+            case ChatCommand.ShowSteps show -> "show";
+            case ChatCommand.Explain explain -> "explain " + explain.number();
+            case ChatCommand.LoginByHand login -> "loginByHand";
+            case ChatCommand.Rename rename -> "rename " + rename.number() + ": " + rename.caption();
+            case ChatCommand.Change change -> "change " + change.number() + ": " + change.instruction();
+            case ChatCommand.Yes yes -> "yes";
+            case ChatCommand.No no -> "no";
+            case ChatCommand.Undo undo -> "undo";
+            case ChatCommand.Redo redo -> "redo";
+            case ChatCommand.Several several -> "several";
+            case ChatCommand.Build build -> "build";
+            case ChatCommand.Unclear unclear -> "unclear";
+        };
+    }
+
+    private static String listed(List<Integer> numbers) {
+        return numbers.stream().map(String::valueOf).collect(Collectors.joining(","));
+    }
+}
