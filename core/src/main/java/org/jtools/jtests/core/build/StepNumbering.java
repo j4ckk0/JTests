@@ -28,6 +28,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.jtools.jtests.core.plan.PlanStep;
+import org.jtools.jtests.core.plan.TestPlan;
 
 /**
  * A sentence's steps named by their words named by their numbers instead, with no model: "remove the payment step" is
@@ -43,8 +44,18 @@ final class StepNumbering {
 
     /** A word that may stand in a step's name: never one that joins or places it. */
     private static final String NAME_WORD = "(?!(?:before|after|and|or|of|to|the|with|then|instead|first|last)(?![\\p{L}'’-]))[\\p{L}'’-]+";
+    /**
+     * What a sentence says of a step once it has named it — "l'étape du paiement doit …", "the borrow step should …" —:
+     * never part of its name, or the rest of the sentence would be taken with it.
+     */
+    private static final String VERB_AFTER = "should|must|can|could|has|have|is|are|does|needs?|doit|doivent|devrait|devraient|pourrait|peut|est|sont"
+            + "|ne|fait|sert|v[ée]rifie|plut[oô]t";
+    /** The words that name the login, step 2 when the test has one — never "Log out", whose words look like it. */
+    private static final Pattern LOGIN = Pattern.compile("(?U)\\s*(?:the\\s+|la\\s+|l['’]\\s?)?(?:log\\s*-?\\s*in|login|sign\\s*-?\\s*in|logging\\s+in"
+            + "|connexion|identification|authentification)\\s*");
     /** Where the words of "the step that…" or "l'étape du…" end: a word that places, joins or goes on, or a mark. */
-    private static final String NAME_END = "(?=\\s+(?:before|after|and|to|with|then|instead|first|last|avant|apr[eè]s|et|au|à|en|puis|par)(?![\\p{L}])|\\s*[,.;:!?]|\\s*$)";
+    private static final String NAME_END = "(?=\\s+(?:before|after|and|to|with|then|instead|first|last|avant|apr[eè]s|et|au|à|en|puis|par|" + VERB_AFTER + ")(?![\\p{L}])"
+            + "|\\s+n['’]|\\s*[,.;:!?]|\\s*$)";
     /** "the payment step", "the sent folder step": one to three words before "step" — never "steps", several. */
     private static final Pattern THE_X_STEP = Pattern.compile("(?U)(?<!\\p{L})the\\s+((?:" + NAME_WORD + "\\s+){1,3})step(?![\\p{L}])");
     /** "the step that opens the cart", "the step which saves the date". */
@@ -53,7 +64,8 @@ final class StepNumbering {
     private static final Pattern L_ETAPE = Pattern.compile("(?U)(?<!\\p{L})l['’]\\s?[ée]tape\\s+(?:du|de\\s+la|de\\s+l['’]|des|de|d['’]|qui)\\s*(.+?)" + NAME_END);
 
     /** Where the words of several steps end: as a step's name does, but a name joined by "and" goes on. */
-    private static final String NAMES_END = "(?=\\s+(?:before|after|to|with|then|instead|first|last|avant|apr[eè]s|au|à|en|puis|par)(?![\\p{L}])|\\s*[,.;:!?]|\\s*$)";
+    private static final String NAMES_END = "(?=\\s+(?:before|after|to|with|then|instead|first|last|avant|apr[eè]s|au|à|en|puis|par|" + VERB_AFTER + ")(?![\\p{L}])"
+            + "|\\s+n['’]|\\s*[,.;:!?]|\\s*$)";
     /** "the steps about the cart", "the steps that type and save the return date", "the steps of the checkout and the payment". */
     private static final Pattern THE_STEPS_ABOUT = Pattern.compile("(?U)(?<!\\p{L})the\\s+steps\\s+(?:about|of|for|with|that|which|on)\\s+(.+?)" + NAMES_END);
     /** "the cart steps", "the checkout and payment steps". */
@@ -114,6 +126,13 @@ final class StepNumbering {
                 if (spans.stream().anyMatch(span -> start < span[1] && span[0] < end)) continue;
                 String words = found.group(1);
                 if (StepWords.BY_PLACE.matcher(words).find()) continue;
+                if (LOGIN.matcher(words).matches()) {
+                    // the login, a fixed step the chat refuses to change: named so, when the test has one
+                    if (first <= TestPlan.LOGIN_STEP) continue;
+                    spans.add(new int[] {start, end});
+                    names.add((pattern == L_ETAPE ? "l'étape " : "step ") + TestPlan.LOGIN_STEP);
+                    continue;
+                }
                 int named = StepWords.namedBest(words, steps);
                 if (named < 0) {
                     partial |= !StepWords.words(words).isEmpty();
@@ -147,6 +166,12 @@ final class StepNumbering {
             int start = place.start(2), end = place.end(2);
             if (spans.stream().anyMatch(span -> start < span[1] && span[0] < end)) continue;
             if (StepWords.BY_PLACE.matcher(place.group(2)).find()) continue;
+            if (LOGIN.matcher(place.group(2)).matches()) {
+                if (first <= TestPlan.LOGIN_STEP) continue;
+                spans.add(new int[] {start, end});
+                names.add((place.group(1).startsWith("a") && !place.group(1).equals("after") ? "l'étape " : "step ") + TestPlan.LOGIN_STEP);
+                continue;
+            }
             int named = StepWords.namedBest(place.group(2), steps);
             if (named < 0) {
                 partial |= !StepWords.words(place.group(2)).isEmpty();

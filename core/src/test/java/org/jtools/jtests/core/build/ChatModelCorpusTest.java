@@ -1,0 +1,288 @@
+package org.jtools.jtests.core.build;
+
+/*-
+ * #%L
+ * JTests core
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.TreeMap;
+
+import org.jtools.framework.support.Json;
+import org.jtools.jtests.core.JTests;
+import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.plan.PlanStep;
+import org.jtools.jtests.core.plan.TestPlan;
+import org.jtools.jtests.core.port.LanguageModel;
+import org.jtools.jtests.core.port.ModelRequest;
+import org.jtools.jtests.core.port.ModelSettings;
+import org.jtools.jtests.core.port.ModelSettingsStore;
+import org.jtools.jtests.core.port.TestExecutor;
+import org.jtools.jtests.core.prompt.EditPrompt;
+import org.jtools.jtests.core.step.BrowserStep;
+import org.jtools.jtests.core.step.StepAction;
+import org.jtools.jtests.core.workbench.Site;
+import org.jtools.jtests.core.workbench.Workbench;
+import org.jtools.jtests.core.workbench.Workspace;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * What the chat says back for the changes of the steps a model reads — the chat corpus' sentences it sends to the
+ * model ({@code chat-corpus-model.tsv}), and changes said to a hotel's test ({@code chat-model-hotel.tsv}) —, each
+ * asked several times of a real model, as the product asks it: routed as {@link ChatCorpusTest} does, its steps named
+ * by their numbers (StepNumbering), read by {@link BuildSession#readEdit} and said back by
+ * {@link Conversation#readBack}. Each run is one of: right — the edit expected, said back —; wrong, said back
+ * undoubted — a yes would do it —; wrong but doubted; none — no edit said back —; missed — taken as steps to add or
+ * asked about. Off by default, it needs a model: {@code -Djtests.corpus.model=qwen2.5:7b}, with
+ * {@code -Djtests.corpus.url} (Ollama's at 127.0.0.1:11434 by default) and {@code -Djtests.corpus.runs} (3). It writes
+ * {@code target/chat-model/report.tsv} and asserts nothing: a model's rate is a measure, not a rule.
+ */
+@EnabledIfSystemProperty(named = "jtests.corpus.model", matches = ".+")
+class ChatModelCorpusTest {
+
+    private static final TestExecutor NO_RUNS = new TestExecutor() {
+        @Override
+        public void compile(Path sources, List<String> classNames, Path classes) {}
+
+        @Override
+        public Execution start(Path classes, List<String> classNames, Map<String, String> environment, Listener listener) {
+            throw new UnsupportedOperationException("no runs here");
+        }
+    };
+
+    /** A sentence, the test it is said to, and the edits it should be said back as. */
+    record Case(String id, String set, String lang, String sentence, List<String> expected, String why, String test) {}
+
+    /** The tests the sentences are said to: their steps, numbered from the first, after the site's opening and its login. */
+    record Steps(List<PlanStep> steps, int first) {}
+
+    /** A hotel booking's steps 3 to 8. */
+    static List<PlanStep> hotel() throws Exception {
+        return List.of(
+                StepWordsTest.step("{\"action\":\"fill\",\"target\":{\"by\":\"role\",\"role\":\"textbox\",\"name\":\"Destination\"},\"value\":\"Lyon\","
+                        + "\"caption\":\"Search for hotels in Lyon\"}", null),
+                StepWordsTest.step(StepWordsTest.click("button", "12 to 14 March", "Choose the dates 12 to 14 March"), null),
+                StepWordsTest.step(StepWordsTest.click("link", "Hôtel Bellecour", "Open the hotel Bellecour"), null),
+                StepWordsTest.step(StepWordsTest.click("button", "Book", "Book the room"),
+                        "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"Booking confirmed\"},"
+                        + "\"value\":\"Booking confirmed\",\"caption\":\"Booking confirmed\"}"),
+                StepWordsTest.step(StepWordsTest.click("link", "My bookings", "Open my bookings"), null),
+                StepWordsTest.step(StepWordsTest.click("button", "Log out", "Log out"), null));
+    }
+
+    @Test
+    void theModelReadsTheChangesAsExpected(@TempDir Path folder) throws Exception {
+        String modelName = System.getProperty("jtests.corpus.model");
+        String url = System.getProperty("jtests.corpus.url", "http://127.0.0.1:11434");
+        int runs = Integer.getInteger("jtests.corpus.runs", 3);
+        LanguageModel model = new Ollama(url, modelName);
+
+        Map<String, Steps> tests = new LinkedHashMap<>();
+        tests.put("shop", new Steps(StepWordsTest.shop(), 2));
+        tests.put("library", new Steps(ChatCorpusTest.library(), 3));
+        tests.put("webmail", new Steps(ChatCorpusTest.webmail(), 3));
+        tests.put("hotel", new Steps(hotel(), 3));
+        List<Case> cases = cases();
+
+        // the test as the chat holds it, for its refusals and doubts: each saved, then chosen
+        Workbench workbench = new Workbench(new Workspace(folder), NO_RUNS, Map::of);
+        JTests jtests = new JTests(visible -> new BuildSessionTest.FakeBrowser(), settings -> model, ModelSettingsStore.inMemory(), workbench);
+        jtests.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, url, modelName, ""));
+        Map<String, BuildState> states = new LinkedHashMap<>();
+        for (Map.Entry<String, Steps> test : tests.entrySet()) {
+            String name = Character.toUpperCase(test.getKey().charAt(0)) + test.getKey().substring(1);
+            Site site = workbench.sites().save("", name, "https://" + test.getKey() + ".example/");
+            List<BrowserStep> login = test.getValue().first() > TestPlan.LOGIN_STEP
+                    ? List.of(new BrowserStep(StepAction.NAVIGATE, null, "https://" + test.getKey() + ".example/login", "Log in")) : List.of();
+            workbench.library().save(site.id(), new TestPlan(name + "Test", "", URI.create("https://" + test.getKey() + ".example/"), null, login, false, null,
+                    test.getValue().steps()));
+            BuildState state = jtests.chooseTest(site.id(), name + "Test");
+            if (state.firstStepNumber() != test.getValue().first()) throw new IllegalStateException(test.getKey() + " starts at " + state.firstStepNumber());
+            states.put(test.getKey(), state);
+        }
+
+        List<String> report = new ArrayList<>();
+        report.add(String.join("\t", "id", "set", "lang", "run", "outcome", "route", "said back", "expected", "sentence", "asked", "seconds"));
+        Map<String, int[]> counts = new TreeMap<>();
+        for (Case one : cases) {
+            Steps test = tests.get(one.test());
+            BuildState state = states.get(one.test());
+            ChatCorpusTest.Outcome routed = ChatCorpusTest.outcome(one.sentence(), test.steps(), test.first());
+            boolean asked = routed.route().equals("edit");
+            for (int run = 1; run <= (asked ? runs : 1); run++) {
+                long start = System.nanoTime();
+                String outcome, saidBack = "";
+                switch (routed.route()) {
+                    case "build", "ask" -> outcome = "missed";
+                    case "own" -> {
+                        ChatCommand command = ChatCommand.read(one.sentence());
+                        boolean refused = !(command instanceof ChatCommand.Talk) && Conversation.refusal(state, command) != null;
+                        saidBack = refused ? "" : ChatCorpusTest.shown(command);
+                        outcome = scored(one.expected(), refused ? null : saidBack, false);
+                    }
+                    default -> {
+                        Optional<ChatCommand> read;
+                        if (routed.route().equals("words")) {
+                            read = StepNumbering.readNumbered(StepNumbering.numbering(one.sentence(), test.steps(), test.first()).text());
+                        } else {
+                            String question = routed.asked();
+                            try {
+                                read = BuildSession.readEdit(model, question, EditPrompt.steps(test.first(), test.steps()), test.first(),
+                                        test.first() + test.steps().size() - 1);
+                            } catch (JTestsException noEdit) {
+                                read = Optional.empty();
+                            }
+                        }
+                        Conversation.ReadBack back;
+                        try {
+                            back = read.map(command -> Conversation.readBack(state, command, one.sentence())).orElse(null);
+                        } catch (JTestsException refused) {
+                            // the chat says why it cannot (step 2 is the login…): no edit said back
+                            back = null;
+                        }
+                        saidBack = back == null || back.proposed() == null ? "" : ChatCorpusTest.shown(back.proposed());
+                        outcome = scored(one.expected(), saidBack.isEmpty() ? null : saidBack, back != null && back.doubted());
+                    }
+                }
+                double seconds = (System.nanoTime() - start) / 1e9;
+                report.add(String.join("\t", one.id(), one.set(), one.lang(), String.valueOf(run), outcome, routed.route(), saidBack,
+                        String.join(" | ", one.expected()), one.sentence(), routed.asked(), String.format(java.util.Locale.ROOT, "%.1f", seconds)));
+                int[] count = counts.computeIfAbsent(one.set() + " " + one.lang(), key -> new int[OUTCOMES.size()]);
+                count[OUTCOMES.indexOf(outcome)]++;
+            }
+        }
+        Path written = Path.of(ChatModelCorpusTest.class.getProtectionDomain().getCodeSource().getLocation().toURI()).getParent()
+                .resolve("chat-model").resolve("report.tsv");
+        Files.createDirectories(written.getParent());
+        Files.write(written, report, StandardCharsets.UTF_8);
+        StringBuilder summary = new StringBuilder("chat model " + modelName + ", " + runs + " runs (" + String.join(", ", OUTCOMES) + "):");
+        counts.forEach((key, count) -> summary.append("\n  ").append(key).append(": ").append(Arrays.toString(count)));
+        System.out.println(summary);
+    }
+
+    static final List<String> OUTCOMES = List.of("right", "wrong", "doubted", "none", "missed");
+
+    /** One run's outcome: {@code saidBack} null when no edit was said back. */
+    static String scored(List<String> expected, String saidBack, boolean doubted) {
+        if (saidBack == null) return expected.contains("none") ? "right" : "none";
+        boolean right = expected.stream().anyMatch(one -> matches(one, saidBack));
+        return right ? "right" : doubted ? "doubted" : "wrong";
+    }
+
+    /** Whether an edit said back is one expected: "several: CMD ; CMD" each in order, "several: *" any several. */
+    static boolean matches(String expected, String saidBack) {
+        if (expected.equals("none")) return false;
+        if (expected.startsWith("several: ") && saidBack.startsWith("several: ")) {
+            String want = expected.substring("several: ".length()), got = saidBack.substring("several: ".length());
+            if (want.equals("*")) return true;
+            List<String> wants = List.of(want.split(" ; ")), gots = List.of(got.split(" ; "));
+            if (wants.size() != gots.size()) return false;
+            for (int i = 0; i < wants.size(); i++) {
+                if (!ChatCorpusTest.matches(wants.get(i), new ChatCorpusTest.Outcome("own", gots.get(i), ""))) return false;
+            }
+            return true;
+        }
+        // a value's case aside: "replace backpack -> fleece jacket" is "replace Backpack -> fleece jacket"
+        if (expected.startsWith("replace ") && saidBack.startsWith("replace ")) return expected.equalsIgnoreCase(saidBack);
+        return ChatCorpusTest.matches(expected, new ChatCorpusTest.Outcome("own", saidBack, ""));
+    }
+
+    /** The corpus' sentences the model reads, with their expected edit; then the hotel's. */
+    static List<Case> cases() throws Exception {
+        Map<String, String[]> sentences = new LinkedHashMap<>();
+        for (String[] file : new String[][] {{"chat-corpus.tsv", "shop"}, {"chat-corpus-library.tsv", "library"}, {"chat-corpus-webmail.tsv", "webmail"}}) {
+            for (String line : lines(file[0])) {
+                String[] fields = line.split("\t", -1);
+                sentences.put(fields[0], new String[] {fields[3], fields[4], file[1]});
+            }
+        }
+        List<Case> cases = new ArrayList<>();
+        for (String line : lines("chat-corpus-model.tsv")) {
+            String[] fields = line.split("\t", -1);
+            String[] said = sentences.get(fields[0]);
+            if (said == null) throw new IllegalStateException("no sentence " + fields[0]);
+            cases.add(new Case(fields[0], "corpus", said[0], said[1], List.of(fields[1].split(" \\| ")), fields[2], said[2]));
+        }
+        for (String line : lines("chat-model-hotel.tsv")) {
+            String[] fields = line.split("\t", -1);
+            cases.add(new Case(fields[0], "hotel", fields[1], fields[2], List.of(fields[3].split(" \\| ")), fields[4], "hotel"));
+        }
+        return cases;
+    }
+
+    private static List<String> lines(String resource) throws IOException {
+        try (InputStream in = ChatModelCorpusTest.class.getResourceAsStream(resource)) {
+            if (in == null) throw new IllegalStateException("no " + resource);
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().filter(line -> !line.isBlank() && !line.startsWith("#")).toList();
+        }
+    }
+
+    /**
+     * Ollama asked as JTests' own client asks it (OpenAiCompatibleModel, in the model module): the same body, its
+     * thinking off — no temperature set, as the product sets none.
+     */
+    record Ollama(String url, String model) implements LanguageModel {
+        private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+
+        @Override
+        public String answer(ModelRequest request) throws ModelException {
+            Map<String, Object> body = Json.obj();
+            body.put("model", model);
+            body.put("stream", false);
+            body.put("reasoning_effort", "none");
+            body.put("messages", List.of(Map.of("role", "system", "content", request.system()), Map.of("role", "user", "content", request.question())));
+            HttpRequest post = HttpRequest.newBuilder(URI.create(url.replaceAll("/+$", "") + "/v1/chat/completions")).timeout(Duration.ofMinutes(3))
+                    .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(Json.write(body))).build();
+            try {
+                HttpResponse<String> response = HTTP.send(post, HttpResponse.BodyHandlers.ofString());
+                if (response.statusCode() != 200) throw new ModelException("HTTP " + response.statusCode() + ": " + response.body());
+                if (Json.parse(response.body()) instanceof Map<?, ?> answer && answer.get("choices") instanceof List<?> choices && !choices.isEmpty()
+                        && choices.getFirst() instanceof Map<?, ?> choice && choice.get("message") instanceof Map<?, ?> message
+                        && message.get("content") instanceof String content) {
+                    return content;
+                }
+                throw new ModelException("not a chat completion: " + response.body());
+            } catch (IOException failed) {
+                throw new ModelException("Ollama not reached: " + failed.getMessage(), failed);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw new ModelException("interrupted");
+            }
+        }
+
+        @Override
+        public String describe() { return "Ollama " + model; }
+    }
+}

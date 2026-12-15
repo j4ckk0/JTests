@@ -524,21 +524,27 @@ public final class BuildSession {
      * sees them, scrubbed: the browser is not used, and nothing is changed — the edit is said back first.
      */
     Optional<ChatCommand> translate(String sentence) {
-        LanguageModel model = models.get();
         BuildState now = state;
-        int first = now.firstStepNumber(), last = first + now.steps().size() - 1;
-        String steps = site.scrub(EditPrompt.steps(first, now.steps()));
+        try {
+            return readEdit(models.get(), site.scrub(sentence), site.scrub(EditPrompt.steps(now.firstStepNumber(), now.steps())), now.firstStepNumber(),
+                    now.firstStepNumber() + now.steps().size() - 1);
+        } catch (ModelException failure) {
+            throw site.failure(failure);
+        }
+    }
+
+    /**
+     * The edit {@code model} reads in a sentence, told the test's {@code steps} as {@link EditPrompt#steps} writes them,
+     * scrubbed, numbered {@code first} to {@code last}: {@link #translate} itself, with no session — what the chat
+     * corpus' model run asks too.
+     */
+    static Optional<ChatCommand> readEdit(LanguageModel model, String sentence, String steps, int first, int last) throws ModelException {
         String feedback = "", reason = "";
         java.util.Set<String> refused = new java.util.HashSet<>();
         int tries = 0;
         for (int attempt = 1; attempt <= StepAsker.ATTEMPTS; attempt++) {
             tries = attempt;
-            String answer;
-            try {
-                answer = model.answer(EditPrompt.of(site.scrub(sentence), steps, feedback));
-            } catch (ModelException failure) {
-                throw site.failure(failure);
-            }
+            String answer = model.answer(EditPrompt.of(sentence, steps, feedback));
             try {
                 return EditAnswer.read(answer, first, last);
             } catch (InvalidStepException invalid) {

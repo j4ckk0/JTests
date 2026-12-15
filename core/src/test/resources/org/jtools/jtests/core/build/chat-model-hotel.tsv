@@ -1,0 +1,104 @@
+# Changes said to a hotel booking test, and the edit each should be said back as (ChatModelCorpusTest): id<TAB>lang<TAB>
+# sentence<TAB>expected<TAB>why, expected as in chat-corpus-model.tsv. Said to: 1 Open the site; 2 Log in; 3 Search for
+# hotels in Lyon; 4 Choose the dates 12 to 14 March; 5 Open the hotel Bellecour; 6 Book the room (its check: "Booking
+# confirmed"); 7 Open my bookings; 8 Log out. Written by an agent that never saw the code during round 4 of
+# 15 Dec 2026, before the model run: held out, its failures read once the next round starts.
+m001	en	get rid of the logout step	remove 8	logout named by its words
+m002	en	Could you please remove the booking step?	remove 6	polite, booking = step 6
+m003	en	take out the dates	remove 4	dates = step 4
+m004	en	delete the last step	remove 8	last step = 8
+m005	en	drop the one before last	remove 7	one before last = 7
+m006	en	remove the first step	remove 3	first step listed = 3
+m007	en	scrap both the hotel page and the my bookings steps	remove 5,7	two steps by words
+m008	en	lose the calendar bit, we don't need it	remove 4	calendar = date step
+m009	en	remove teh search step pls	remove 3	typo, search = 3
+m010	en	Steps 'open my bookings' and 'log out' can go	remove 7,8	two steps by their captions
+m011	en	put the dates before the search	move 4 before 3 | moveToStart 4 | swap 3 4	all give the same order
+m012	en	move the my bookings step to the start	moveToStart 7 | move 7 before 3	start = before step 3
+m013	en	bump the dates up to first	moveToStart 4 | move 4 before 3 | swap 3 4	slang, same order
+m014	en	move logging out to right after the booking	move 8 after 6 | move 8 before 7 | swap 7 8 | move 7 after 8	all give 3,4,5,6,8,7
+m015	en	can you move the hotel step after the booking?	move 5 after 6 | move 6 before 5 | swap 5 6	same order
+m016	en	send the search to the end	moveToEnd 3 | move 3 after 8	end = after last
+m017	en	move the first two steps after opening the hotel	move 3,4 after 5 | moveToStart 5 | move 5 before 3	first two = 3,4; same order
+m018	en	put the last step first	moveToStart 8 | move 8 before 3	place words only
+m019	en	uh, could you, like, move the hotel bit to the very top?	moveToStart 5 | move 5 before 3	fillers
+m020	en	mvoe the logout before my bookigns	move 8 before 7 | swap 7 8 | move 7 after 8	typos, same order
+m021	en	swap the dates and the search	swap 3 4	swap by words
+m022	en	switch the last two around	swap 7 8	last two = 7,8
+m023	en	flip the hotel and booking steps	swap 5 6	flip = swap
+m024	en	before the booking, add a step that ticks the "I accept the terms" box	insert 6 before: tick the "I accept the terms" box | insert 5 after: tick the "I accept the terms" box	new step before 6
+m025	en	add a step at the very beginning that accepts the cookie banner	insertStart: accept the cookie banner | insert 3 before: accept the cookie banner	beginning = before 3
+m026	en	at the end, add a step that goes back to the home page	insert 8 after: go back to the home page	new last step
+m027	en	insert "Choose 2 guests" between the dates and the hotel	insert 4 after: Choose 2 guests | insert 5 before: Choose 2 guests	between 4 and 5
+m028	en	after opening my bookings, check that "Hôtel Bellecour" is listed	expect 7: "Hôtel Bellecour" is listed | insert 7 after: check that "Hôtel Bellecour" is listed	ambiguous: check on 7 or a new check step after it
+m029	en	make the search look for Paris instead of Lyon	change 3: Search for hotels in Paris | replace Lyon -> Paris	Lyon only in step 3, both same result
+m030	en	replace Lyon with Paris everywhere	replace Lyon -> Paris	value everywhere
+m031	en	change the dates to 20 to 22 April	change 4: choose the dates 20 to 22 April	what step 4 does
+m032	en	the hotel step should open Hôtel Carlton instead	change 5: open Hôtel Carlton | replace Bellecour -> Carlton	Bellecour only in step 5
+m033	en	the step where it clicks Book should click "Book now" instead	change 6: click the button "Book now"	step named by its action
+m034	en	rename the last step to "Sign out"	rename 8: Sign out	caption of last step
+m035	en	call the booking step "Reserve the room"	rename 6: Reserve the room	call = rename
+m036	en	relabel the dates step as "Pick check-in and check-out"	rename 4: Pick check-in and check-out	relabel = rename
+m037	en	after booking it should say "Reservation confirmed"	expect 6: Reservation confirmed	changes the existing check
+m038	en	check that the hotel page shows "Free cancellation"	expect 5: Free cancellation	new check on step 5
+m039	en	no need to check anything after the booking	dropCheck 6	drop step 6's check
+m040	en	remove the booking confirmation check	dropCheck 6	the check, not the step
+m041	en	duplicate the search step	duplicate 3	duplicate by words
+m042	en	do the dates twice	duplicate 4	twice = duplicate
+m043	en	after the dates, check "2 nights" and after the hotel, check "Bellecour, Lyon"	several: expect 4: 2 nights ; expect 5: Bellecour, Lyon	two checks at once
+m044	en	the search should be for Marseille and the dates 1 to 3 May	several: change 3: search for hotels in Marseille ; change 4: choose the dates 1 to 3 May	two changes at once
+m045	en	remove the login step	none	step 2 is fixed
+m046	en	move opening the site after the search	none	step 1 is fixed
+m047	en	move the first step to the end and rename the booking step	none	two kinds of edit, and no new name
+m048	en	delete the dates and swap the hotel and booking	none	remove and swap at once
+m049	en	what does the hotel step check?	none	a question, not a change
+m050	en	run the test now	none	not a change of the steps
+m051	fr	supprime l'étape de déconnexion	remove 8	déconnexion = 8
+m052	fr	vire la réservation	remove 6	slang, réservation = 6
+m053	fr	enlève les dates stp	remove 4	dates = 4
+m054	fr	supprimer la dernière étape	remove 8	infinitive, dernière = 8
+m055	fr	dégage l'avant-dernière	remove 7	avant-dernière = 7
+m056	fr	Pourriez-vous retirer la première étape ?	remove 3	vous, première = 3
+m057	fr	on n'a plus besoin de la recherche ni de l'ouverture de l'hotel, enleve les	remove 3,5	two steps, no accents
+m058	fr	supprime l'etape "mes reservations"	remove 7	caption without accents
+m059	fr	supprimez les deux dernières étapes svp	remove 7,8	deux dernières = 7,8
+m060	fr	mets les dates en premier	moveToStart 4 | move 4 before 3 | swap 3 4	same order
+m061	fr	déplace la déconnexion juste après la réservation	move 8 after 6 | move 8 before 7 | swap 7 8 | move 7 after 8	all give 3,4,5,6,8,7
+m062	fr	passe l'étape de l'hôtel avant le choix des dates	move 5 before 4 | swap 4 5 | move 4 after 5	same order
+m063	fr	mettre la recherche à la fin	moveToEnd 3 | move 3 after 8	infinitive
+m064	fr	tu peux remonter "mes réservations" tout en haut ?	moveToStart 7 | move 7 before 3	tout en haut = start
+m065	fr	la dernière étape doit passer en premier	moveToStart 8 | move 8 before 3	place words
+m066	fr	déplace les dates et l'hôtel après la réservation	move 4,5 after 6 | move 6 before 4	both give 3,6,4,5,7,8
+m067	fr	euh... tu peux mettre le truc de l'hôtel tout à la fin ?	moveToEnd 5 | move 5 after 8	fillers
+m068	fr	deplace la deconexion avant mes resevations	move 8 before 7 | swap 7 8 | move 7 after 8	typos, same order
+m069	fr	mets l'avant-dernière étape juste avant la réservation	move 7 before 6 | move 6 after 7 | swap 6 7	avant-dernière = 7, same order
+m070	fr	inverse la recherche et les dates	swap 3 4	inverse = swap
+m071	fr	échange les deux dernières étapes	swap 7 8	deux dernières = 7,8
+m072	fr	permute l'hotel et la reservation	swap 5 6	no accents
+m073	fr	ajoute avant la réservation une étape qui coche « J'accepte les conditions »	insert 6 before: cocher « J'accepte les conditions » | insert 5 after: cocher « J'accepte les conditions »	new step before 6
+m074	fr	au tout début, accepter les cookies	insertStart: accepter les cookies | insert 3 before: accepter les cookies	début = before 3
+m075	fr	rajoute une étape à la fin pour fermer la fenêtre d'aide	insert 8 after: fermer la fenêtre d'aide	new last step
+m076	fr	insère « Choisir 2 adultes » entre les dates et l'hôtel	insert 4 after: Choisir 2 adultes | insert 5 before: Choisir 2 adultes	between 4 and 5
+m077	fr	ajoute une étape après mes réservations qui vérifie que Bellecour apparaît	insert 7 after: vérifier que Bellecour apparaît | expect 7: Bellecour apparaît	ambiguous: new check step or check on 7
+m078	fr	remplace Lyon par Paris partout	replace Lyon -> Paris	value everywhere
+m079	fr	la recherche doit se faire sur Bordeaux, pas Lyon	change 3: chercher des hôtels à Bordeaux | replace Lyon -> Bordeaux	Lyon only in step 3
+m080	fr	change les dates : du 5 au 7 avril	change 4: choisir les dates du 5 au 7 avril	what step 4 does
+m081	fr	l'etape de l'hotel doit ouvrir l'Hôtel des Célestins à la place	change 5: ouvrir l'Hôtel des Célestins	other hotel
+m082	fr	l'étape où on clique sur Book doit cliquer sur "Book now"	change 6: cliquer sur le bouton "Book now"	step named by its action
+m083	fr	renomme la dernière étape en « Se déconnecter »	rename 8: Se déconnecter	caption of last step
+m084	fr	appelle l'étape de réservation "Réserver la chambre"	rename 6: Réserver la chambre	appeler = rename
+m085	fr	change le libellé de la recherche : "Chercher un hôtel à Lyon"	rename 3: Chercher un hôtel à Lyon	libellé = caption
+m086	fr	après la réservation on doit voir "Réservation confirmée"	expect 6: Réservation confirmée	changes the existing check
+m087	fr	vérifie qu'après l'ouverture de l'hôtel la page affiche "Petit-déjeuner inclus"	expect 5: Petit-déjeuner inclus	new check on step 5
+m088	fr	plus besoin de vérifier quoi que ce soit après la réservation	dropCheck 6	drop step 6's check
+m089	fr	enlève la vérif de la réservation	dropCheck 6	the check, not the step
+m090	fr	duplique l'étape de recherche	duplicate 3	duplicate by words
+m091	fr	fais les dates deux fois	duplicate 4	deux fois = duplicate
+m092	fr	après les dates vérifier "2 nuits" et après mes réservations vérifier "Hôtel Bellecour"	several: expect 4: 2 nuits ; expect 7: Hôtel Bellecour	two checks at once
+m093	fr	la recherche sur Nice et les dates du 1er au 3 mai	several: change 3: chercher des hôtels à Nice ; change 4: choisir les dates du 1er au 3 mai	two changes at once, terse
+m094	fr	supprime l'étape de connexion	none	step 2 is fixed
+m095	fr	mets l'ouverture du site après la recherche	none	step 1 is fixed
+m096	fr	vire les dates et renomme la réservation en "Réserver"	none	remove and rename at once
+m097	fr	déplace la recherche à la fin et ajoute une étape qui ferme la popup	none	move and insert at once
+m098	fr	à quoi sert l'étape de l'hôtel ?	none	a question, not a change
+m099	fr	lance le test	none	not a change of the steps

@@ -485,19 +485,26 @@ public final class Conversation {
      * when a step it names has none of the user's words while others have (StepWords). Called on the builder's thread.
      */
     private void propose(ChatCommand read, String sentence) {
-        BuildState state = session.state();
+        ReadBack back = readBack(session.state(), read, sentence);
+        if (back.proposed() != null) proposed = new Proposal(back.proposed(), session.planNow());
+        session.addToChat(back.kind(), back.said());
+    }
+
+    /**
+     * What the chat says of an edit read: {@code proposed}, the edit said back for a yes, null when refused; whether
+     * it is doubted; the line itself.
+     */
+    record ReadBack(ChatCommand proposed, boolean doubted, Kind kind, Said said) {}
+
+    /** {@link #propose}'s line for an edit the model read in that sentence, on the test as it is: nothing changed. */
+    static ReadBack readBack(BuildState state, ChatCommand read, String sentence) {
         ChatCommand command = withoutWhatCannotBeDone(state, read);
         if (command == null) {
-            session.addToChat(Kind.PROBLEM, Said.of("chat.readNoneDoable", read.said(),
+            return new ReadBack(null, false, Kind.PROBLEM, Said.of("chat.readNoneDoable", read.said(),
                     refusal(state, ((ChatCommand.Several) read).edits().getFirst()), ChatCommand.Unclear.HELP));
-            return;
         }
         Said refused = refusal(state, command);
-        if (refused != null) {
-            session.addToChat(Kind.PROBLEM, Said.of("chat.readButRefused", command.said(), refused, ChatCommand.Unclear.HELP));
-            return;
-        }
-        proposed = new Proposal(command, session.planNow());
+        if (refused != null) return new ReadBack(null, false, Kind.PROBLEM, Said.of("chat.readButRefused", command.said(), refused, ChatCommand.Unclear.HELP));
         List<Integer> named = command instanceof ChatCommand.ReplaceValue ? List.of() : new ArrayList<>(named(state, command));
         if (command instanceof ChatCommand.Insert insert && insert.number() != ChatCommand.Insert.START) named.add(insert.number());
         // another kind of edit than the verb asks first: the steps' words then say nothing more
@@ -506,7 +513,7 @@ public final class Conversation {
         if (doubt.isEmpty()) doubt = StepWords.doubt(sentence, state.steps(), state.firstStepNumber(), named);
         Said touched = touched(state, command);
         Said readBack = touched == null ? Said.of("chat.read", command.said()) : Said.of("chat.readTouching", command.said(), touched);
-        session.addToChat(Kind.INFO, doubt.isEmpty() ? Said.sentences(readBack, Said.of("chat.doIt"))
+        return new ReadBack(command, !doubt.isEmpty(), Kind.INFO, doubt.isEmpty() ? Said.sentences(readBack, Said.of("chat.doIt"))
                 : Said.sentences(readBack, doubt, Said.of("chat.doIt")));
     }
 
@@ -542,7 +549,7 @@ public final class Conversation {
     }
 
     /** Why that edit cannot be done on the test as it is, the steps it names all there, said after “but”: null when it can. */
-    private static Said refusal(BuildState state, ChatCommand command) {
+    static Said refusal(BuildState state, ChatCommand command) {
         return refusal(state, command, false);
     }
 

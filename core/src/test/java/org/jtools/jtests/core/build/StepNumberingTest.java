@@ -66,6 +66,19 @@ class StepNumberingTest {
         assertEquals("supprime l'étape 7", StepNumbering.numbered("supprime l'étape du paiement", shop(), 2));
         assertEquals("Supprime l’étape 7", StepNumbering.numbered("Supprime l’étape du paiement", shop(), 2).replace("l'étape", "l’étape"));
         assertEquals("step 6 should click Continue instead", StepNumbering.numbered("the checkout step should click Continue instead", shop(), 2));
+        // what the sentence says of the step is never taken as its name: the model would be told the number alone
+        assertEquals("l'étape 7 doit plutôt cliquer sur Reserve", StepNumbering.numbered("l'étape du paiement doit plutôt cliquer sur Reserve", shop(), 2));
+        assertEquals("l'étape 7 devrait vérifier « Merci »", StepNumbering.numbered("l'étape du paiement devrait vérifier « Merci »", shop(), 2));
+        assertEquals("step 7 should press Reserve instead", StepNumbering.numbered("the step that pays should press Reserve instead", shop(), 2));
+    }
+
+    @Test
+    void namesTheLoginByItsFixedNumberNeverTheLogOut() throws Exception {
+        List<PlanStep> withLogOut = List.of(step(click("link", "Inbox", "Open the inbox"), null), step(click("button", "Log out", "Log out"), null));
+        assertEquals("move step 2 to the very beginning", StepNumbering.numbered("move the login step to the very beginning", withLogOut, 3));
+        assertEquals("supprime l'étape 2", StepNumbering.numbered("supprime l'étape de connexion", withLogOut, 3));
+        assertEquals("move step 4 after step 2", StepNumbering.numbered("move the log out step after the login", withLogOut, 3));
+        assertEquals("", StepNumbering.numbered("remove the login step", shop(), 2), "no login: no step 2 to name");
     }
 
     @Test

@@ -1,0 +1,59 @@
+# What the model should read in the chat corpus' sentences it is asked (ChatModelCorpusTest): id<TAB>expected<TAB>why.
+# expected: the edit said back for a yes, in the corpus' notation (alternatives " | "), or "none": no edit said back —
+# the model reads none, or the chat refuses it. "several: CMD ; CMD": checks or changes of several steps, one each;
+# "several: *" any of them. Written on 15 Dec 2026 before any model answer was seen. "prompt example": the sentence,
+# or its French, is one of EditPrompt's own examples: it measures recall, not reading.
+t015	remove 3	no longer needed
+t016	remove 3	can go
+t023	remove 3	misspelt verb
+t024	remove 3	misspelt verb
+t047	remove 3	no longer needed
+t051	remove 3	misspelt verb
+t052	remove 3	misspelt verb
+t063	move 6 before 4	should come before
+t065	move 6 before 4	misspelt before
+t066	move 6 before 4	the checkout and the cart steps by their words
+t073	swap 2 7	prompt example
+t085	move 6 before 4	doit venir avant
+t091	swap 2 7	prompt example, in French
+t110	change 4: *	should do otherwise
+t111	change 7: *	the payment step should do otherwise
+t114	rename 4: Open the basket	call it
+t119	change 4: *	doit faire autrement
+t134	several: *	prompt example: checks after every step
+t135	dropCheck 7	the one step checked after it; step 5 is a check itself
+t146	dropCheck 7	the one step checked after it, in French
+t259	none	two kinds of edit
+t260	none	two kinds of edit, in French
+t383	expect 4: * | change 5: *	the cart step should show: a check
+h011	remove 5	misspelt verb
+h019	swap 2 7	prompt example, polite
+h033	change 2: *	should do otherwise
+h034	change 7: *	the payment step should do otherwise
+h037	replace backpack -> fleece jacket	a value everywhere
+h048	duplicate 3	copy the add-to-cart step
+h082	swap 2 7	prompt example, in French
+h083	moveToEnd 5	the cart's check step to the end
+h089	insert 4 after: * | insert 5 before: *	a step between 4 and 5
+h096	change 7: *	the payment step should do otherwise
+h106	expect 7: *	its check otherwise
+h109	duplicate 3	the add-to-cart step again
+l022	remove 3	misspelt verb
+l030	swap 3 7	prompt example
+l034	insert 3 after: *	a step after 3
+l037	change 5: *	the borrow step should do otherwise
+l038	change 4: *	should do otherwise
+l044	dropCheck 5	the due date is the borrow step's check
+l094	swap 3 7	prompt example, in French
+l098	insert 3 after: *	a step after 3
+l100	change 5: *	the borrow step should do otherwise
+l104	dropCheck 5	the return date is the borrow step's check
+w007	remove 4	misspelt verb
+w008	remove 5 | remove 6 | remove 5,6	the reply: writing it, or sending it
+w014	none	step 2, the login, cannot be swapped
+w021	rename 3: Go to the inbox | change 3: *	make it say
+w028	change 5: * | replace See you there -> Thanks Bob	the reply should say otherwise
+w070	remove 5 | remove 6 | remove 5,6	the reply: writing it, or sending it
+w073	none	before the first listed: before itself, or before opening the site
+w076	none	step 1, opening the site, cannot be moved
+w077	swap 3 7	prompt example, in French

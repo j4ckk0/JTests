@@ -219,7 +219,7 @@ class ChatCorpusTest {
             case ChatCommand.No no -> "no";
             case ChatCommand.Undo undo -> "undo";
             case ChatCommand.Redo redo -> "redo";
-            case ChatCommand.Several several -> "several";
+            case ChatCommand.Several several -> "several: " + several.edits().stream().map(ChatCorpusTest::shown).collect(java.util.stream.Collectors.joining(" ; "));
             case ChatCommand.Build build -> "build";
             case ChatCommand.Unclear unclear -> "unclear";
         };
