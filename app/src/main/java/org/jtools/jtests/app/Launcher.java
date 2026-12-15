@@ -31,6 +31,7 @@ import org.jtools.jtests.browser.PlaywrightBrowser;
 import org.jtools.jtests.browser.PlaywrightInstallation;
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.port.Browser.BrowserException;
 import org.jtools.jtests.core.script.TestEnvironment;
 import org.jtools.jtests.core.workbench.Workbench;
@@ -86,10 +87,24 @@ public final class Launcher {
 
     private static JTests application() {
         Workbench workbench = new Workbench(new Workspace(workspace), new JUnitTestExecutor(), Launcher::testEnvironment, ProgramFiles::find);
-        return new JTests(visible -> {
-            PlaywrightInstallation installation = PlaywrightInstallation.find();
-            return PlaywrightBrowser.launcher(installation, headless, installation.channel(asked)).launch(visible);
-        }, MODELS, new PreferencesModelSettingsStore(), workbench);
+        return new JTests(browsers(), MODELS, new PreferencesModelSettingsStore(), workbench);
+    }
+
+    /** The browsers of the channel asked for, the installation found when one opens: Build's, and the site map's own. */
+    private static Browser.Launcher browsers() {
+        return new Browser.Launcher() {
+            @Override
+            public Browser launch(boolean visible) throws BrowserException {
+                PlaywrightInstallation installation = PlaywrightInstallation.find();
+                return PlaywrightBrowser.launcher(installation, headless, installation.channel(asked)).launch(visible);
+            }
+
+            @Override
+            public Browser launchToMap() throws BrowserException {
+                PlaywrightInstallation installation = PlaywrightInstallation.find();
+                return PlaywrightBrowser.launcher(installation, headless, installation.channel(asked)).launchToMap();
+            }
+        };
     }
 
     /** What the tests' JVM is given to find Playwright's driver and browser, and the browser to run in. */

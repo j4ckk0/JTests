@@ -46,9 +46,18 @@ final class PageOutliner {
     static final String LINKS = "a, [role=link]";
     /** The elements among which a button that opens something is found, in the order their places count in. */
     static final String OPENERS = "button, [role=button], [role=tab], summary, [aria-haspopup], [aria-expanded]";
+    /** The page's forms, in the order their places count in, those in view or not. */
+    static final String FORMS = "form, [role=form], [role=search]";
+    /** A form's fields, in the order their places count in. */
+    static final String FIELDS = "input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]), "
+            + "select, textarea, [role=textbox], [role=combobox], [role=checkbox], [role=radio], [role=switch]";
+    /** A form's buttons. */
+    static final String BUTTONS = "button, input[type=submit], input[type=button], [role=button]";
+    /** The attribute {@link #mark} gives a form's fields ({@code f0}, {@code f1}…) and its button ({@code b}). */
+    static final String MARKED = "data-jtests-map";
 
-    private static final String SCRIPT = """
-            ({links, openers}) => {
+    /** The page's helpers: whether an element is in view, its name and role as a person reads them, {@code role "name"}. */
+    private static final String HELPERS = """
               const visible = (e) => {
                 const box = e.getBoundingClientRect();
                 const style = getComputedStyle(e);
@@ -74,16 +83,18 @@ final class PageOutliner {
                 }
               };
               const control = (e) => roleOf(e) + ' "' + nameOf(e).replace(/"/g, "'") + '"';
+            """;
+
+    private static final String SCRIPT = "({links, openers, formsAt, fieldsIn, buttonsIn}) => {\n" + HELPERS + """
               const headings = [...document.querySelectorAll('h1, h2, h3, [role=heading], [data-test=title], .title')]
                 .filter(visible).map((e) => tidy(e.innerText)).filter((text) => text);
               const controls = [...document.querySelectorAll('button, input:not([type=hidden]), select, textarea, '
                   + '[role=button], [role=checkbox], [role=radio], [role=tab], [role=combobox], [role=switch]')]
                 .filter(visible).slice(0, 100).map(control);
               const typed = ['email', 'password', 'number', 'date', 'time', 'datetime-local', 'month', 'week', 'tel', 'url', 'search', 'file'];
-              const forms = [...document.querySelectorAll('form, [role=form], [role=search]')].filter(visible).slice(0, 5).map((form) => {
-                const fields = [...form.querySelectorAll('input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]), '
-                    + 'select, textarea, [role=textbox], [role=combobox], [role=checkbox], [role=radio], [role=switch]')]
-                  .filter(visible).slice(0, 12).map((e) => ({
+              const forms = [...document.querySelectorAll(formsAt)].map((form, index) => ({ form, index })).filter(({ form }) => visible(form))
+                .slice(0, 5).map(({ form, index }) => {
+                const fields = [...form.querySelectorAll(fieldsIn)].filter(visible).slice(0, 12).map((e) => ({
                     control: control(e),
                     type: e.tagName === 'INPUT' && typed.includes(e.type) ? e.type : '',
                     required: !!(e.required || e.getAttribute('aria-required') === 'true')
@@ -93,7 +104,8 @@ final class PageOutliner {
                 const legend = form.querySelector('legend');
                 const name = form.getAttribute('aria-label') || (labelledBy && document.getElementById(labelledBy) ? document.getElementById(labelledBy).innerText : '')
                   || (legend ? legend.innerText : '');
-                return { name: tidy(name), fields, submit: sends ? control(sends) : '' };
+                const buttons = [...form.querySelectorAll(buttonsIn)].filter(visible).slice(0, 12).map(control);
+                return { name: tidy(name), fields, submit: sends ? control(sends) : '', index, buttons };
               }).filter((form) => form.fields.length);
               const opens = (e) => {
                 const expanded = e.getAttribute('aria-expanded');
@@ -115,11 +127,29 @@ final class PageOutliner {
               return { url: location.href, title: document.title, headings, controls, forms, links: found, openers: opening };
             }""";
 
+    /**
+     * Marks the fields of the form at that place, and its button of that name — when the form is still in view with
+     * the same fields —, for Playwright to find them: the elements the map read, never others that took their place.
+     */
+    private static final String MARK = "({formsAt, fieldsIn, buttonsIn, index, fields, button}) => {\n" + HELPERS + """
+              document.querySelectorAll('[data-jtests-map]').forEach((e) => e.removeAttribute('data-jtests-map'));
+              const form = document.querySelectorAll(formsAt)[index];
+              if (!form || !visible(form)) return false;
+              const found = [...form.querySelectorAll(fieldsIn)].filter(visible).slice(0, 12);
+              if (found.length !== fields.length || found.some((e, i) => control(e) !== fields[i])) return false;
+              const pressed = [...form.querySelectorAll(buttonsIn)].filter(visible).find((e) => control(e) === button);
+              if (!pressed) return false;
+              found.forEach((e, i) => e.setAttribute('data-jtests-map', 'f' + i));
+              pressed.setAttribute('data-jtests-map', 'b');
+              return true;
+            }""";
+
     private PageOutliner() {}
 
     /** The page's outline, served with that HTTP status (0 for none). */
     static PageOutline read(Page page, int status) {
-        Map<?, ?> read = (Map<?, ?>) page.evaluate(SCRIPT, Map.of("links", LINKS, "openers", OPENERS));
+        Map<?, ?> read = (Map<?, ?>) page.evaluate(SCRIPT, Map.of("links", LINKS, "openers", OPENERS, "formsAt", FORMS, "fieldsIn", FIELDS,
+                "buttonsIn", BUTTONS));
         List<OutlineLink> links = new ArrayList<>();
         for (Object item : (List<?>) read.get("links")) {
             Map<?, ?> link = (Map<?, ?>) item;
@@ -134,7 +164,8 @@ final class PageOutliner {
                 Map<?, ?> field = (Map<?, ?>) one;
                 fields.add(new OutlineField(text(field.get("control")), text(field.get("type")), Boolean.TRUE.equals(field.get("required"))));
             }
-            forms.add(new OutlineForm(text(form.get("name")), fields, text(form.get("submit"))));
+            forms.add(new OutlineForm(text(form.get("name")), fields, text(form.get("submit")), ((Number) form.get("index")).intValue(),
+                    texts(form.get("buttons"))));
         }
         List<OutlineOpener> openers = new ArrayList<>();
         for (Object item : (List<?>) read.get("openers")) {
@@ -143,6 +174,21 @@ final class PageOutliner {
         }
         return new PageOutline(text(read.get("url")), status, text(read.get("title")), texts(read.get("headings")), texts(read.get("controls")), forms,
                 links, openers);
+    }
+
+    /**
+     * Marks that form's fields and that button of it, {@link #MARKED}: whether they are still there, the form at its
+     * place with the same fields in view.
+     */
+    static boolean mark(Page page, OutlineForm form, String button) {
+        List<String> fields = form.fields().stream().map(OutlineField::control).toList();
+        return Boolean.TRUE.equals(page.evaluate(MARK, Map.of("formsAt", FORMS, "fieldsIn", FIELDS, "buttonsIn", BUTTONS, "index", form.index(),
+                "fields", fields, "button", button)));
+    }
+
+    /** The marks taken away: the page as the site drew it. */
+    static void unmark(Page page) {
+        page.evaluate("() => document.querySelectorAll('[" + MARKED + "]').forEach((e) => e.removeAttribute('" + MARKED + "'))");
     }
 
     private static String text(Object value) { return value == null ? "" : value.toString(); }

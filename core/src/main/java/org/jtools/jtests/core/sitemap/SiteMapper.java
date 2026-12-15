@@ -25,6 +25,7 @@ import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -41,6 +42,7 @@ import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.WebAddress;
 import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.port.Browser.BrowserException;
+import org.jtools.jtests.core.port.Browser.OutlineForm;
 import org.jtools.jtests.core.port.Browser.OutlineLink;
 import org.jtools.jtests.core.port.Browser.OutlineOpener;
 import org.jtools.jtests.core.port.Browser.PageOutline;
@@ -48,15 +50,20 @@ import org.jtools.jtests.core.port.Browser.PageOutline;
 /**
  * A site's pages found as a person browsing it would find them, out of sight: the site opened and logged in, then
  * each page's links followed — by their address, or clicked when a script follows them —, {@value #MAX_DEPTH} links
- * deep and {@value #MAX_PAGES} pages at most. A button that opens a menu, a tab or a list is clicked, for the links it
- * shows; no other: it never presses a button in a form nor sends one, and never follows a link named like a way out or
- * a deletion (Log out, Reset, Delete…) — mapping a site changes nothing on it. What the pages show is scrubbed of the
- * login.
+ * or buttons deep and {@value #MAX_PAGES} pages at most. A button that opens a menu, a tab or a list is clicked, for
+ * the links it shows. A form's fields are filled ({@link FormValues}) and its buttons pressed, for the sub-forms and
+ * pages they show — but never the one that sends it, named like Save, Send, Publish ({@link #pressable}), and never a
+ * form that asks for a password or a file. Mapping a site changes nothing on it: once logged in, the browser sends no
+ * request but reads ({@link Browser#onlyRead}) — a button named like nothing that writes is stopped there, and the
+ * map says so —; and it never follows a link named like a way out or a deletion (Log out, Reset, Delete…), which a
+ * read may do. A browser that cannot keep to reads has no form pressed. What the pages show is scrubbed of the login.
  */
 public final class SiteMapper {
 
     static final int MAX_PAGES = 30;
-    static final int MAX_DEPTH = 3;
+    static final int MAX_DEPTH = 4;
+    /** How many buttons of a page's forms, and of the sub-forms they show, are pressed at most. */
+    static final int MAX_PRESSES = 8;
     /** How many links a page has clicked at most: those its script follows, which an address does not say. */
     static final int MAX_CLICKS = 15;
     /**
@@ -86,6 +93,11 @@ public final class SiteMapper {
             + "purchase|subscribe|book|vote|like|follow|accept|apply|upload|post|publish|approve|register|sign\\s*up|create|update|edit|"
             + "rename|move|archive|restore|start|stop|run|ajouter|acheter|commander|payer|envoyer|valider|enregistrer|confirmer|"
             + "cr[ée]er|modifier|s'inscrire)(?!\\p{L})");
+    /**
+     * A form's button that opens another form rather than sending this one, though named like an action: "Add an
+     * address", "Edit the delivery".
+     */
+    static final Pattern OPENS_A_FORM = Pattern.compile("(?iu)(add|edit|ajouter|modifier)(?!\\p{L})");
     private static final Pattern UNDOES_IN_ADDRESS = Pattern.compile("(?i)(^|[^a-z])(delete|remove|reset|clear|empty|cancel|unsubscribe)([^a-z]|$)");
     /** What a page that is not there says of itself. */
     private static final Pattern NOT_FOUND = Pattern.compile("(?iu)(^|\\W)(404|not\\s+found|introuvable|error|erreur|forbidden|unavailable)(\\W|$)");
@@ -132,6 +144,8 @@ public final class SiteMapper {
     /** The names of the buttons opened so far, on any page. */
     private final Set<String> opened = new HashSet<>();
     private Instant deadline;
+    /** Whether the browser sends nothing but reads: only then are forms' buttons pressed. */
+    private boolean onlyReads;
 
     private SiteMapper(Browser browser, URI origin, Credentials login, Clock clock, Progress progress) {
         this.browser = browser;
@@ -175,6 +189,12 @@ public final class SiteMapper {
                 seen.remove(landed);
             }
         }
+        try {
+            browser.onlyRead();
+            onlyReads = true;
+        } catch (BrowserException cannot) {
+            // a browser that cannot keep to reads maps the links alone
+        }
         enqueue(first.url(), key(first.url()), 0);
         while (!queue.isEmpty()) {
             if (progress.stopAsked()) return outcome(analysedAt, "Stopped: the pages found until then are mapped.");
@@ -190,7 +210,11 @@ public final class SiteMapper {
             progress.at(key, pages.size() + 1);
             List<String> revealed = new ArrayList<>();
             List<SiteMap.Link> links = links(outline, key, visit.depth(), revealed);
-            pages.put(key, reading.page(key, outline, revealed, links, false));
+            SiteMap.Page page = reading.page(key, outline, revealed, links, false);
+            pages.put(key, page);
+            if (onlyReads && visit.depth() < MAX_DEPTH && outline.forms().stream().anyMatch(FormValues::fillable)) {
+                pages.put(key, pressed(page, outline, visit.depth()));
+            }
         }
         return outcome(analysedAt, "");
     }
@@ -257,6 +281,139 @@ public final class SiteMapper {
         SiteMap.Link kept = new SiteMap.Link(name, to);
         if (name.isEmpty() || found.links.contains(kept) || found.links.size() >= MAX_LINKS) return;
         if (found.namesPerPage.merge(to, 1, Integer::sum) <= NAMES_PER_PAGE) found.links.add(kept);
+    }
+
+    /** A button of a form pressed, its fields filled first: one step of the way to a sub-form, played again to come back to it. */
+    private record Press(OutlineForm form, String button) {}
+
+    /** What pressing a page's forms' buttons found: its forms with the sub-forms they showed, the pages they led to. */
+    private static final class Pressing {
+        final String key, address;
+        final List<SiteMap.Form> forms;
+        final List<SiteMap.Link> links;
+        int presses;
+
+        Pressing(SiteMap.Page page, String address) {
+            this.key = page.key();
+            this.address = address;
+            this.forms = new ArrayList<>(page.forms());
+            this.links = new ArrayList<>(page.links());
+        }
+
+        void shown(SiteMap.Form form) {
+            if (forms.stream().noneMatch(form::same)) forms.add(form);
+        }
+
+        void stopped(SiteMap.Form form, String write) {
+            for (int i = 0; i < forms.size(); i++) {
+                if (forms.get(i).same(form)) {
+                    forms.set(i, forms.get(i).withWriteStopped(write));
+                    return;
+                }
+            }
+            forms.add(form.withWriteStopped(write));
+        }
+    }
+
+    /** The page with what its forms' buttons showed: sub-forms, and links to the pages they led to. */
+    private SiteMap.Page pressed(SiteMap.Page page, PageOutline outline, int depth) throws BrowserException {
+        Pressing found = new Pressing(page, outline.url());
+        explore(found, outline, depth, List.of());
+        return page.withForms(found.forms).withLinks(found.links);
+    }
+
+    /**
+     * Each button of the forms in view pressed in turn, their fields filled: a sub-form it shows is pressed in turn,
+     * one level deeper; a page it leads to is mapped as it shows then; a write it sends, stopped, is told on its form.
+     * After each, the page is opened again and the presses that led there played again.
+     */
+    private void explore(Pressing found, PageOutline state, int depth, List<Press> chain) throws BrowserException {
+        if (depth >= MAX_DEPTH) return;
+        for (OutlineForm form : state.forms()) {
+            if (!FormValues.fillable(form)) continue;
+            SiteMap.Form read = reading.form(form);
+            for (String button : form.buttons()) {
+                if (!pressable(reading.text(nameOf(button)))) continue;
+                if (found.presses >= MAX_PRESSES || progress.stopAsked() || clock.instant().isAfter(deadline)) return;
+                found.presses++;
+                // what the page sent on its own until now is not this button's
+                browser.writesRefused();
+                PageOutline after;
+                try {
+                    after = browser.press(form, FormValues.of(form, LocalDate.now(clock)), button);
+                } catch (BrowserException notPressed) {
+                    after = null;
+                }
+                List<String> writes = browser.writesRefused();
+                if (!writes.isEmpty()) {
+                    for (String write : writes) found.stopped(read, reading.control(button) + " → " + reading.text(write));
+                } else if (after != null) {
+                    String to = key(after.url());
+                    if (to != null && !to.equals(found.key)) {
+                        ledTo(found, after, to, button, depth + 1);
+                    } else if (to != null) {
+                        List<OutlineForm> shown = after.forms().stream().filter(one -> state.forms().stream().noneMatch(before -> sameForm(before, one)))
+                                .toList();
+                        for (OutlineForm sub : shown) found.shown(reading.form(sub).openedBy(reading.control(button)));
+                        List<Press> deeper = new ArrayList<>(chain);
+                        deeper.add(new Press(form, button));
+                        if (!shown.isEmpty()) {
+                            explore(found, new PageOutline(after.url(), after.status(), after.title(), after.headings(), after.controls(), shown,
+                                    after.links(), after.openers()), depth + 1, deeper);
+                        }
+                    }
+                }
+                if (!backTo(found.address, chain)) return;
+            }
+        }
+    }
+
+    /** A page a form's button led to, mapped as it showed then, linked by that button; the pages its own links lead to queued. */
+    private void ledTo(Pressing found, PageOutline after, String to, String button, int depth) {
+        SiteMap.Link link = new SiteMap.Link(reading.text(nameOf(button)), to, "button");
+        if (!found.links.contains(link)) found.links.add(link);
+        if (pages.containsKey(to) || seen.contains(to) || pages.size() >= MAX_PAGES) return;
+        seen.add(to);
+        List<SiteMap.Link> links = new ArrayList<>();
+        for (OutlineLink one : after.links()) {
+            String name = reading.text(one.name());
+            if (!one.visible() || !followsAnAddress(one.href()) || risky(name, one.href())) continue;
+            String next = key(one.address());
+            if (next == null || next.equals(to)) continue;
+            if (depth < MAX_DEPTH) enqueue(one.address(), next, depth + 1);
+            SiteMap.Link kept = new SiteMap.Link(name, next);
+            if (!name.isEmpty() && !links.contains(kept) && links.size() < MAX_LINKS) links.add(kept);
+        }
+        pages.put(to, reading.page(to, after, List.of(), links, false));
+    }
+
+    /** The page opened again, and the presses that led to the state explored played again; false when one cannot be. */
+    private boolean backTo(String address, List<Press> chain) {
+        try {
+            browser.visit(URI.create(address));
+            for (Press press : chain) browser.press(press.form(), FormValues.of(press.form(), LocalDate.now(clock)), press.button());
+            browser.writesRefused();
+            return true;
+        } catch (BrowserException | IllegalArgumentException lost) {
+            return false;
+        }
+    }
+
+    /** Whether a button of a form is pressed: not one that sends it, nor a way out or a deletion; "Add", "Edit" are. */
+    static boolean pressable(String name) {
+        String stripped = name.strip();
+        if (stripped.isEmpty() || risky(stripped, "")) return false;
+        return !ACTS.matcher(stripped).lookingAt() || OPENS_A_FORM.matcher(stripped).lookingAt();
+    }
+
+    /** {@code Next} of {@code button "Next"}. */
+    private static String nameOf(String control) {
+        int quote = control.indexOf('"');
+        return quote < 0 ? control : control.substring(quote + 1, control.endsWith("\"") && control.length() > quote + 1 ? control.length() - 1 : control.length());
+    }
+
+    private static boolean sameForm(OutlineForm one, OutlineForm other) {
+        return one.name().equals(other.name()) && one.fields().equals(other.fields());
     }
 
     /** The page's buttons that open something, to open: not one opened already on another page, nor one named like an action. */

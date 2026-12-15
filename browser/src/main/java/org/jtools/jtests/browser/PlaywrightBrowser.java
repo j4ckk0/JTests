@@ -21,7 +21,10 @@ package org.jtools.jtests.browser;
  */
 
 import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -36,6 +39,7 @@ import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.assertions.PlaywrightAssertions;
 import com.microsoft.playwright.options.AriaRole;
+import com.microsoft.playwright.options.ServiceWorkerPolicy;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.port.Browser;
@@ -74,6 +78,12 @@ public final class PlaywrightBrowser implements Browser {
     private final DemoPointer pointer = new DemoPointer();
     /** How long a demo takes over each letter it types. */
     static final int TYPING_DELAY_MS = 110;
+    /** The requests that only read: the others are cancelled once {@link #onlyRead} is asked. */
+    private static final Set<String> READS = Set.of("GET", "HEAD", "OPTIONS");
+    /** The writes cancelled since {@link #writesRefused} was last asked: the guard's handler adds to it on Playwright's thread. */
+    private final List<String> refused = new ArrayList<>();
+    /** How many cancelled writes are kept until they are asked for. */
+    private static final int MAX_REFUSED = 50;
 
     private PlaywrightBrowser() {}
 
@@ -100,31 +110,48 @@ public final class PlaywrightBrowser implements Browser {
         return launcher(installation, alwaysHeadless, Channel.CHROMIUM);
     }
 
-    /** What opens a browser of that channel: a window when one is asked for, unless {@code alwaysHeadless}. */
+    /**
+     * What opens a browser of that channel: a window when one is asked for, unless {@code alwaysHeadless}; and, for the
+     * site map, a browser out of sight in which no service worker runs — a request a service worker made would escape
+     * {@link #onlyRead}.
+     */
     public static Browser.Launcher launcher(PlaywrightInstallation installation, boolean alwaysHeadless, Channel channel) {
-        return visible -> {
-            boolean headless = alwaysHeadless || !visible;
-            PlaywrightBrowser opened = new PlaywrightBrowser();
-            try {
-                opened.onOwner(() -> {
-                    opened.playwright = Playwright.create(new Playwright.CreateOptions().setEnv(installation.environment()));
-                    opened.browser = opened.playwright.chromium().launch(
-                            new BrowserType.LaunchOptions().setHeadless(headless).setChannel(channel.playwrightName));
-                    // a visible window: the page as large as the user makes it; none: a laptop's screen
-                    BrowserContext context = opened.browser.newContext(headless
-                            ? new com.microsoft.playwright.Browser.NewContextOptions().setViewportSize(1280, 800)
-                            : new com.microsoft.playwright.Browser.NewContextOptions().setViewportSize(null));
-                    opened.page = context.newPage();
-                    opened.page.setDefaultTimeout(TIMEOUT_MS);
-                    return null;
-                });
-            } catch (BrowserException failure) {
-                opened.close();
-                throw failure;
+        return new Browser.Launcher() {
+            @Override
+            public Browser launch(boolean visible) throws BrowserException {
+                return opened(installation, alwaysHeadless || !visible, channel, ServiceWorkerPolicy.ALLOW);
             }
-            LOG.info(() -> channel.name().toLowerCase(Locale.ROOT) + " opened" + (headless ? ", headless" : ""));
-            return opened;
+
+            @Override
+            public Browser launchToMap() throws BrowserException {
+                return opened(installation, true, channel, ServiceWorkerPolicy.BLOCK);
+            }
         };
+    }
+
+    private static Browser opened(PlaywrightInstallation installation, boolean headless, Channel channel, ServiceWorkerPolicy serviceWorkers)
+            throws BrowserException {
+        PlaywrightBrowser opened = new PlaywrightBrowser();
+        try {
+            opened.onOwner(() -> {
+                opened.playwright = Playwright.create(new Playwright.CreateOptions().setEnv(installation.environment()));
+                opened.browser = opened.playwright.chromium().launch(
+                        new BrowserType.LaunchOptions().setHeadless(headless).setChannel(channel.playwrightName));
+                // a visible window: the page as large as the user makes it; none: a laptop's screen
+                BrowserContext context = opened.browser.newContext((headless
+                        ? new com.microsoft.playwright.Browser.NewContextOptions().setViewportSize(1280, 800)
+                        : new com.microsoft.playwright.Browser.NewContextOptions().setViewportSize(null)).setServiceWorkers(serviceWorkers));
+                opened.page = context.newPage();
+                opened.page.setDefaultTimeout(TIMEOUT_MS);
+                return null;
+            });
+        } catch (BrowserException failure) {
+            opened.close();
+            throw failure;
+        }
+        LOG.info(() -> channel.name().toLowerCase(Locale.ROOT) + " opened" + (headless ? ", headless" : "")
+                + (serviceWorkers == ServiceWorkerPolicy.BLOCK ? ", without service workers" : ""));
+        return opened;
     }
 
     @Override
@@ -338,6 +365,94 @@ public final class PlaywrightBrowser implements Browser {
     @Override
     public String address() throws BrowserException {
         return onOwner(() -> page.url());
+    }
+
+    @Override
+    public void onlyRead() throws BrowserException {
+        onOwner(() -> {
+            BrowserContext context = page.context();
+            context.route(url -> true, route -> {
+                String method = route.request().method().toUpperCase(Locale.ROOT);
+                if (READS.contains(method)) {
+                    route.resume();
+                    return;
+                }
+                synchronized (refused) {
+                    // a site that posts on its own — its analytics — between two presses: its latest writes are enough
+                    if (refused.size() >= MAX_REFUSED) refused.removeFirst();
+                    refused.add(method + " " + pathOf(route.request().url()));
+                }
+                route.abort("blockedbyclient");
+            });
+            // a WebSocket never connected to the server: what the page sends on it goes nowhere
+            context.routeWebSocket(url -> true, socket -> {});
+            return null;
+        });
+    }
+
+    @Override
+    public List<String> writesRefused() {
+        synchronized (refused) {
+            List<String> told = List.copyOf(refused);
+            refused.clear();
+            return told;
+        }
+    }
+
+    @Override
+    public PageOutline press(OutlineForm form, List<String> values, String button) throws BrowserException {
+        return onOwner(() -> {
+            // the form and the button the map read, found again: never others that took their place
+            if (!PageOutliner.mark(page, form, button)) throw new BrowserException("The form or its button " + button + " is gone.");
+            for (int i = 0; i < values.size() && i < form.fields().size(); i++) {
+                if (values.get(i) == null || values.get(i).isEmpty()) continue;
+                fill(page.locator("[" + PageOutliner.MARKED + "=f" + i + "]"), values.get(i));
+            }
+            page.locator("[" + PageOutliner.MARKED + "=b]").click(new Locator.ClickOptions().setTimeout(FOLLOW_MS));
+            try {
+                page.waitForLoadState(com.microsoft.playwright.options.LoadState.LOAD, new Page.WaitForLoadStateOptions().setTimeout(FOLLOW_MS));
+            } catch (PlaywrightException stillLoading) {
+                // what it shows is read once it has settled
+            }
+            page.waitForTimeout(STABLE_MS);
+            for (Page other : page.context().pages()) if (other != page) other.close();
+            try {
+                PageOutliner.unmark(page);
+            } catch (PlaywrightException elsewhere) {
+                // another page now: the marks went with the one pressed
+            }
+            settledAriaTree();
+            return PageOutliner.read(page, 0);
+        });
+    }
+
+    /** A field given a value as a person would: a box checked, a list's first choice picked, a text typed. */
+    private static void fill(Locator field, String value) {
+        try {
+            String kind = (String) field.evaluate("(e) => e.tagName + ' ' + (e.type || '') + ' ' + (e.getAttribute('role') || '')");
+            if (kind.startsWith("SELECT")) {
+                String first = (String) field.evaluate("(e) => { const o = [...e.options].find((o) => o.value && !o.disabled); return o ? o.value : ''; }");
+                if (!first.isEmpty()) field.selectOption(first);
+            } else if (kind.startsWith("INPUT checkbox") || kind.startsWith("INPUT radio")) {
+                field.check(new Locator.CheckOptions().setTimeout(FOLLOW_MS));
+            } else if (kind.matches("\\S+ \\S* ?(checkbox|radio|switch|combobox)")) {
+                field.click(new Locator.ClickOptions().setTimeout(FOLLOW_MS));
+            } else {
+                field.fill(value, new Locator.FillOptions().setTimeout(FOLLOW_MS));
+            }
+        } catch (PlaywrightException notFilled) {
+            // a field that takes no value is left as it is: the button may still be pressed
+        }
+    }
+
+    /** The path of a request's address: its query and route may hold what the page sends. */
+    private static String pathOf(String url) {
+        try {
+            String path = URI.create(url).getPath();
+            return path == null || path.isEmpty() ? "/" : path;
+        } catch (IllegalArgumentException unreadable) {
+            return url.replaceAll("[?#].*", "");
+        }
     }
 
     private static boolean sameLink(OutlineLink one, OutlineLink other) {

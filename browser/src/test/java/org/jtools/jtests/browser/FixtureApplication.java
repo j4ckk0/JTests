@@ -37,7 +37,9 @@ import com.sun.net.httpserver.HttpServer;
  * a site map must follow (one by a script) or leave alone (the log-out, one that posts). The login form and the orders
  * form are drawn by a script after the page has loaded, as a single-page application draws them. Its help page has a
  * menu whose link a script draws when it is opened, two routes of the page ({@code #/faq}), and a button to a contact
- * page that no link leads to, with a form.
+ * page that no link leads to, with a form. Behind the reports' New report, a form whose buttons show a sub-form — whose
+ * own shows another —, send a preview with a script, and lead to the templates; and a draft's form that its Continue
+ * sends: what the site map presses, and stops.
  * This computer only: on port 0 in the tests; on its own, to try JTests on ({@link #main}, scripts/linux/fixture.local.sh).
  */
 public final class FixtureApplication implements AutoCloseable {
@@ -129,7 +131,37 @@ public final class FixtureApplication implements AutoCloseable {
                       route();
                     </script>""");
         } else if (path.equals("/reports")) {
-            page(exchange, "Reports", "<h1>Reports</h1>");
+            page(exchange, "Reports", "<h1>Reports</h1><a href=\"/reports/new\">New report</a>");
+        } else if (path.equals("/reports/new")) {
+            page(exchange, "New report", """
+                    <h1>New report</h1>
+                    <form method="post" action="/reports" aria-label="Report">
+                      <label for="title">Title</label> <input id="title" name="title" required>
+                      <label for="period">Period</label>
+                      <select id="period" name="period" required><option value="">Choose</option><option value="week">Week</option></select>
+                      <button type="button" onclick="addSection()">Add a section</button>
+                      <button type="button" onclick="fetch('/reports/preview', {method: 'POST', body: document.getElementById('title').value})">Preview</button>
+                      <button type="button" onclick="location.href = '/reports/templates'">Choose a template</button>
+                      <button type="submit">Publish</button>
+                    </form>
+                    <div id="sections"></div>
+                    <form method="post" action="/reports/drafts" aria-label="Draft">
+                      <label for="note">Note</label> <input id="note" name="note"> <button type="submit">Continue</button>
+                    </form>
+                    <script>
+                      function addSection() {
+                        document.getElementById('sections').innerHTML = '<form method="post" action="/reports/sections" aria-label="Section">'
+                          + '<label for="heading">Heading</label> <input id="heading" name="heading" required>'
+                          + '<button type="button" onclick="addChart()">Add a chart</button> <button type="submit">Save the section</button>'
+                          + '</form><div id="charts"></div>';
+                      }
+                      function addChart() {
+                        document.getElementById('charts').innerHTML = '<form aria-label="Chart"><label for="kind">Kind</label>'
+                          + ' <select id="kind"><option value="bar">Bar</option></select> <button type="submit">Save the chart</button></form>';
+                      }
+                    </script>""");
+        } else if (path.equals("/reports/templates")) {
+            page(exchange, "Templates", "<h1>Templates</h1><p>Weekly</p>");
         } else if (path.equals("/contact")) {
             page(exchange, "Contact", """
                     <h1>Contact</h1>

@@ -37,6 +37,8 @@ import java.util.Map;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.port.Browser;
+import org.jtools.jtests.core.port.Browser.OutlineField;
+import org.jtools.jtests.core.port.Browser.OutlineForm;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.LanguageModel.ModelException;
 import org.jtools.jtests.core.port.ModelRequest;
@@ -254,6 +256,44 @@ class SiteMapTest {
         assertFalse(SiteMapper.risky("Cart, empty", ""), "a cart that is empty is still the cart");
         assertFalse(SiteMapper.risky("Orders", "/orders"));
         assertFalse(SiteMapper.risky("Clearance sale", "/clearance"), "a word that starts like one is not one in the address");
+    }
+
+    @Test
+    void pressesTheButtonsOfAFormThatShowMoreNeverThoseThatSendIt() {
+        for (String shows : List.of("Next", "Continue", "Add a section", "Edit the delivery", "Ajouter une adresse", "Preview")) {
+            assertTrue(SiteMapper.pressable(shows), shows);
+        }
+        for (String sends : List.of("Save", "Send", "Submit", "Publish", "Confirm the order", "Pay now", "Envoyer", "Valider", "Delete", "Log out", " ")) {
+            assertFalse(SiteMapper.pressable(sends), sends);
+        }
+    }
+
+    @Test
+    void fillsAFormWithTheSameValuesByTypeAndNeverOneThatAsksForTheLogin() {
+        java.time.LocalDate today = java.time.LocalDate.of(2026, 12, 15);
+        OutlineForm order = new OutlineForm("Order", List.of(new OutlineField("textbox \"Name\"", "", true), new OutlineField("textbox \"Email\"", "email", true),
+                new OutlineField("textbox \"Quantity\"", "number", false), new OutlineField("textbox \"Delivery\"", "date", false),
+                new OutlineField("checkbox \"Gift\"", "", false), new OutlineField("combobox \"Size\"", "", true)), "button \"Next\"");
+        assertEquals(List.of("Test", "test@example.com", "1", "2026-12-15", FormValues.CHOSEN, FormValues.CHOSEN), FormValues.of(order, today));
+        assertTrue(FormValues.fillable(order));
+        assertFalse(FormValues.fillable(new OutlineForm("", List.of(new OutlineField("textbox \"Password\"", "password", true)), "button \"Sign in\"")),
+                "a form that asks for a password is never filled: the map never types the login");
+        assertFalse(FormValues.fillable(new OutlineForm("", List.of(new OutlineField("textbox \"Invoice\"", "file", false)), "button \"Next\"")));
+    }
+
+    @Test
+    void readsBackTheFormsAButtonShowedAndTheWritesStoppedAndThoseOfAnEarlierFile() {
+        SiteMap.Form report = new SiteMap.Form("Report", List.of("textbox \"Title\" (required)"), "button \"Publish\"", "",
+                List.of("button \"Preview\" → POST /reports/preview", "button \"Draft\" → PUT /reports/1"));
+        SiteMap.Form section = new SiteMap.Form("Section", List.of("textbox \"Heading\""), "button \"Save\"", "button \"Add a section\"", List.of());
+        SiteMap map = new SiteMap("https://shop.example", "2026-12-15 10:00", "", List.of(new SiteMap.Page("/reports/new", "New report", List.of(),
+                List.of(), List.of(report, section), List.of(new SiteMap.Link("Choose a template", "/reports/templates", "button")), "", List.of(), false)), "");
+        assertEquals(map, SiteMapMarkdown.read(SiteMapMarkdown.write(map)));
+
+        SiteMap earlier = SiteMapMarkdown.read("# Site map — https://shop.example\n\n## Pages\n\n### /orders\n"
+                + "- Form \"Order\": textbox \"Product\" (required) — sent by button \"Save\"\n");
+        assertEquals(List.of(new SiteMap.Form("Order", List.of("textbox \"Product\" (required)"), "button \"Save\"")),
+                earlier.page("/orders").orElseThrow().forms(), "a form as 1.4 wrote it");
     }
 
     @Test

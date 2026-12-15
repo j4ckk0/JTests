@@ -73,7 +73,7 @@ final class OutlineReading {
     }
 
     /** A form: its fields, {@code textbox "Email" (email, required)}, and the button that sends it. */
-    private SiteMap.Form form(OutlineForm form) {
+    SiteMap.Form form(OutlineForm form) {
         List<String> fields = new ArrayList<>();
         for (OutlineField field : form.fields().stream().limit(MAX_FIELDS).toList()) {
             List<String> about = new ArrayList<>();

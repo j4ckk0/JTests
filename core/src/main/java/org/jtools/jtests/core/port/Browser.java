@@ -132,8 +132,22 @@ public interface Browser extends AutoCloseable {
      */
     record OutlineLink(int index, String name, String href, String address, boolean visible) {}
 
-    /** A form in view: its name (empty when it has none), its fields, and the button that sends it ({@code button "Save"}; empty when none). */
-    record OutlineForm(String name, List<OutlineField> fields, String submit) {}
+    /**
+     * A form in view: its name (empty when it has none), its fields, the button that sends it ({@code button "Save"};
+     * empty when none), by its place among the page's forms — those in view or not —, and the buttons in view in it,
+     * the one that sends it among them.
+     */
+    record OutlineForm(String name, List<OutlineField> fields, String submit, int index, List<String> buttons) {
+        public OutlineForm {
+            fields = List.copyOf(fields);
+            buttons = List.copyOf(buttons);
+        }
+
+        /** A form read without its place and its buttons: one no analysis presses. */
+        public OutlineForm(String name, List<OutlineField> fields, String submit) {
+            this(name, fields, submit, -1, List.of());
+        }
+    }
 
     /** A field of a form: {@code textbox "Email"}, its type when it says more than text ({@code email}, {@code password}…), whether it is required. */
     record OutlineField(String control, String type, boolean required) {}
@@ -172,6 +186,30 @@ public interface Browser extends AutoCloseable {
         throw new BrowserException("This browser cannot map a site.");
     }
 
+    /**
+     * From now on, sends nothing that could change the site: every request but a read (GET, HEAD, OPTIONS) is
+     * cancelled before it leaves the browser, and no WebSocket reaches the server. What was cancelled is told by
+     * {@link #writesRefused}. The site map's browser, once logged in: what it presses then changes nothing.
+     */
+    default void onlyRead() throws BrowserException {
+        throw new BrowserException("This browser cannot map a site.");
+    }
+
+    /** The writes cancelled since this was last asked, oldest first: {@code POST /reports/preview}, the address's path alone. */
+    default List<String> writesRefused() {
+        return List.of();
+    }
+
+    /**
+     * Fills that form's fields — found again by its place, its name and its fields — with these values, one for each
+     * field, an empty one leaving it as it is ({@code x} checks a box, picks a list's first choice), then presses that
+     * button of it; answers the page's outline then: a sub-form it showed, or the page it led to. Never meant for a form
+     * that holds the login: {@link #onlyRead} first.
+     */
+    default PageOutline press(OutlineForm form, List<String> values, String button) throws BrowserException {
+        throw new BrowserException("This browser cannot map a site.");
+    }
+
     /** The address the page is at now, at once: without waiting for it to settle, as {@link #snapshot} does. */
     default String address() throws BrowserException {
         return snapshot().url();
@@ -195,5 +233,13 @@ public interface Browser extends AutoCloseable {
     @FunctionalInterface
     interface Launcher {
         Browser launch(boolean visible) throws BrowserException;
+
+        /**
+         * A browser out of sight for the site map: one where a site's service workers never run, so that nothing a
+         * page sends escapes {@link Browser#onlyRead}. Build's browser keeps them.
+         */
+        default Browser launchToMap() throws BrowserException {
+            return launch(false);
+        }
     }
 }

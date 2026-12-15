@@ -149,7 +149,7 @@ public final class SiteMapPrompt {
     private static String wayThere(SiteMap map, String here, String key) {
         List<SiteMap.Link> way = map.route(here, key, MAX_WAY);
         if (way.isEmpty()) return "";
-        return " (from this page: " + String.join(", then ", way.stream().map(link -> link.foundByATest() ? link.describe() : "the link " + link.describe())
+        return " (from this page: " + String.join(", then ", way.stream().map(link -> link.byAControl() ? link.describe() : "the link " + link.describe())
                 .toList()) + ")";
     }
 }

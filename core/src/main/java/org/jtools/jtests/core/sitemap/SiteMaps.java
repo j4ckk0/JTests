@@ -227,7 +227,7 @@ public final class SiteMaps {
     private void run(Site site, Credentials login, StoppableWork job) {
         Browser browser = null;
         try {
-            browser = browsers.launch(false);
+            browser = browsers.launchToMap();
             open.add(browser);
             SiteMapper.Outcome outcome = SiteMapper.map(browser, URI.create(site.url()), login, clock, new SiteMapper.Progress() {
                 @Override

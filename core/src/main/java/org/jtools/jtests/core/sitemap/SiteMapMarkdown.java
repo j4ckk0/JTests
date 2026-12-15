@@ -39,6 +39,8 @@ public final class SiteMapMarkdown {
     static final String NOTES_HINT = "<!-- What you write below is kept when the site is analysed again, and given to the model with "
             + "the map: what a page is called, where something is, what never to press. -->";
 
+    /** What a form's line says before the writes its buttons sent, which the analysis stopped. */
+    private static final String WRITES_STOPPED = "the analysis stopped what it sends: ";
     private static final Pattern TITLE = Pattern.compile("# Site map — (https?://\\S+)");
     private static final Pattern ANALYSED = Pattern.compile("Analysed by JTests on ([0-9: -]+)\\.");
     private static final String IN_PART = "In part only: ";
@@ -49,8 +51,12 @@ public final class SiteMapMarkdown {
     private static final String DESCRIBED_BY = "Purposes and other names written by: ";
     private static final Pattern CONTROL = Pattern.compile("[a-z]+ \"[^\"]*\"(?: ×\\d+)?");
     private static final Pattern LINK = Pattern.compile("(?:([a-z]+) )?\"([^\"]*)\" → (\\S+)");
-    /** A form's line: its name, when it has one, its fields, and the button that sends it. */
-    private static final Pattern FORM = Pattern.compile("- Form(?: \"([^\"]*)\")?: (.*?)(?: — sent by ([a-z]+ \"[^\"]*\"))?");
+    /**
+     * A form's line: its name, when it has one, its fields, the button that sends it, the button of another form that
+     * showed it, and the writes its buttons sent that the analysis stopped; a file of 1.4 has the first three only.
+     */
+    private static final Pattern FORM = Pattern.compile("- Form(?: \"([^\"]*)\")?: (.*?)(?: — sent by ([a-z]+ \"[^\"]*\"))?"
+            + "(?: — shown by ([a-z]+ \"[^\"]*\"))?(?: — " + WRITES_STOPPED + "(.*))?");
     private static final Pattern FIELD = Pattern.compile("[a-z]+ \"[^\"]*\"(?: \\([a-z, -]+\\))?");
     private static final String FOUND_BY_A_TEST = "- Found by a test, not by a link.";
     private static final String SEPARATOR = "; ";
@@ -81,7 +87,9 @@ public final class SiteMapMarkdown {
             if (!page.controls().isEmpty()) md.append("- Buttons and fields: ").append(String.join(SEPARATOR, page.controls())).append('\n');
             for (SiteMap.Form form : page.forms()) {
                 md.append("- Form").append(form.name().isEmpty() ? "" : " \"" + form.name() + "\"").append(": ").append(String.join(", ", form.fields()))
-                        .append(form.sentBy().isEmpty() ? "" : " — sent by " + form.sentBy()).append('\n');
+                        .append(form.sentBy().isEmpty() ? "" : " — sent by " + form.sentBy())
+                        .append(form.openedBy().isEmpty() ? "" : " — shown by " + form.openedBy())
+                        .append(form.writesStopped().isEmpty() ? "" : " — " + WRITES_STOPPED + String.join(SEPARATOR, form.writesStopped())).append('\n');
             }
             if (!page.links().isEmpty()) {
                 md.append("- Links: ").append(String.join(SEPARATOR, page.links().stream().map(link -> link.describe() + " → " + link.to()).toList()))
@@ -178,7 +186,9 @@ public final class SiteMapMarkdown {
                 List<String> fields = new ArrayList<>();
                 Matcher field = FIELD.matcher(form.group(2));
                 while (field.find()) fields.add(field.group());
-                if (!fields.isEmpty()) forms.add(new SiteMap.Form(form.group(1), fields, form.group(3)));
+                List<String> stopped = new ArrayList<>();
+                if (form.group(5) != null) for (String write : form.group(5).split(SEPARATOR)) if (!write.isBlank()) stopped.add(write.strip());
+                if (!fields.isEmpty()) forms.add(new SiteMap.Form(form.group(1), fields, form.group(3), form.group(4), stopped));
             } else if (line.startsWith("- Links: ")) {
                 for (String written : line.substring(9).split(SEPARATOR)) {
                     Matcher link = LINK.matcher(written.strip());

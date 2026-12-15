@@ -77,11 +77,16 @@ public record SiteMap(String origin, String analysedAt, String stoppedShort, Lis
         public Page withLinks(List<Link> kept) {
             return new Page(key, title, headings, controls, forms, kept, purpose, names, foundByATest);
         }
+
+        public Page withForms(List<Form> found) {
+            return new Page(key, title, headings, controls, found, links, purpose, names, foundByATest);
+        }
     }
 
     /**
      * A link of a page: its name, and the key of the page it leads to; {@code by} is empty for a link, and for a
-     * button or field a test used to get there, its role or how the test found it: {@code button}, {@code label}.
+     * button or field that leads there — one a test used, or a form's button the analysis pressed —, its role or how
+     * the test found it: {@code button}, {@code label}.
      */
     public record Link(String name, String to, String by) {
         public Link {
@@ -90,28 +95,56 @@ public record SiteMap(String origin, String analysedAt, String stoppedShort, Lis
 
         public Link(String name, String to) { this(name, to, ""); }
 
-        public boolean foundByATest() { return !by.isEmpty(); }
+        /** Whether a button or a field leads there, not a link: a way the analysis' links alone would lose. */
+        public boolean byAControl() { return !by.isEmpty(); }
 
         /** {@code "Cart"} for a link, {@code button "Checkout"} for what a test used: as the map's file and the model read it. */
         public String describe() { return (by.isEmpty() ? "" : by + " ") + "\"" + name + "\""; }
     }
 
     /**
-     * A form of a page: its name (empty when it has none), its fields — {@code textbox "Email" (email, required)} —, and
-     * the button that sends it (empty when none is in view).
+     * A form of a page: its name (empty when it has none), its fields — {@code textbox "Email" (email, required)} —, the
+     * button that sends it (empty when none is in view); the button of another form that showed it — a sub-form — (empty
+     * when the page shows it at once); and what its buttons sent that the analysis stopped, {@code button "Preview" →
+     * POST /reports/preview}.
      */
-    public record Form(String name, List<String> fields, String sentBy) {
+    public record Form(String name, List<String> fields, String sentBy, String openedBy, List<String> writesStopped) {
         public Form {
             name = name == null ? "" : name;
             fields = List.copyOf(fields);
             sentBy = sentBy == null ? "" : sentBy;
+            openedBy = openedBy == null ? "" : openedBy;
+            writesStopped = List.copyOf(writesStopped);
+        }
+
+        /** A form the page shows at once, nothing pressed in it. */
+        public Form(String name, List<String> fields, String sentBy) {
+            this(name, fields, sentBy, "", List.of());
+        }
+
+        /** This form, shown by that button of another. */
+        public Form openedBy(String button) {
+            return new Form(name, fields, sentBy, button, writesStopped);
+        }
+
+        /** This form, with a write one of its buttons sent, which the analysis stopped. */
+        public Form withWriteStopped(String write) {
+            if (writesStopped.contains(write)) return this;
+            List<String> all = new java.util.ArrayList<>(writesStopped);
+            all.add(write);
+            return new Form(name, fields, sentBy, openedBy, all);
+        }
+
+        /** Whether it is that form: the same name and fields, wherever it was shown. */
+        public boolean same(Form other) {
+            return name.equals(other.name) && fields.equals(other.fields);
         }
 
         /** {@code form "Login": textbox "Username", textbox "Password" (password) → button "Log in"}, its first fields only. */
         public String describe(int most) {
             List<String> told = fields.subList(0, Math.min(most, fields.size()));
             return "form" + (name.isEmpty() ? "" : " \"" + name + "\"") + ": " + String.join(", ", told) + (fields.size() > told.size() ? "…" : "")
-                    + (sentBy.isEmpty() ? "" : " → " + sentBy);
+                    + (sentBy.isEmpty() ? "" : " → " + sentBy) + (openedBy.isEmpty() ? "" : ", shown by " + openedBy);
         }
     }
 
@@ -198,7 +231,7 @@ public record SiteMap(String origin, String analysedAt, String stoppedShort, Lis
             Page now = all.get(page.key());
             if (now == null) continue;
             List<Link> links = new ArrayList<>(now.links());
-            for (Link link : page.links()) if (link.foundByATest() && all.containsKey(link.to()) && !links.contains(link)) links.add(link);
+            for (Link link : page.links()) if (link.byAControl() && all.containsKey(link.to()) && !links.contains(link)) links.add(link);
             all.put(page.key(), now.withLinks(links));
         }
         return new SiteMap(origin, analysedAt, stoppedShort, List.copyOf(all.values()), before.notes(), summary, describedBy);
@@ -213,7 +246,7 @@ public record SiteMap(String origin, String analysedAt, String stoppedShort, Lis
         Map<Link, Integer> links = new LinkedHashMap<>();
         for (Page page : pages) {
             page.controls().stream().distinct().forEach(control -> controls.merge(control, 1, Integer::sum));
-            page.links().stream().filter(link -> !link.foundByATest()).distinct().forEach(link -> links.merge(link, 1, Integer::sum));
+            page.links().stream().filter(link -> !link.byAControl()).distinct().forEach(link -> links.merge(link, 1, Integer::sum));
         }
         return new Shared(controls.entrySet().stream().filter(count -> onMostPages(count.getValue())).map(Map.Entry::getKey).toList(),
                 links.entrySet().stream().filter(count -> onMostPages(count.getValue())).map(Map.Entry::getKey).toList());

@@ -37,8 +37,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The site map of the fixture shop, in Chromium: its pages found by their links, a script's link clicked, a menu
- * opened for the link it draws, the routes of a page, its forms; the page behind a button left out; nothing changed on
- * the site.
+ * opened for the link it draws, the routes of a page, its forms; a form's buttons pressed, four levels deep, for the
+ * sub-form and the page they show, the one that sends it never, the write another sends stopped in the browser; the
+ * page behind a button outside a form left out; nothing changed on the site.
  */
 class SiteMapInBrowserTest {
 
@@ -46,6 +47,7 @@ class SiteMapInBrowserTest {
     void mapsTheShopWithoutChangingAnythingOnIt() throws Exception {
         try (FixtureApplication shop = new FixtureApplication();
              Browser browser = PlaywrightBrowser.launcher(PlaywrightInstallation.find(), true).launch(false)) {
+            long started = System.nanoTime();
             SiteMapper.Outcome outcome = SiteMapper.map(browser, shop.url("/home"), new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD),
                     Clock.systemUTC(), new SiteMapper.Progress() {
                         @Override
@@ -55,8 +57,10 @@ class SiteMapInBrowserTest {
                         public boolean stopAsked() { return false; }
                     });
             SiteMap map = outcome.map();
+            System.out.println("The fixture shop mapped in " + (System.nanoTime() - started) / 1_000_000 + " ms, " + map.keys().size() + " pages");
 
-            assertEquals(List.of("/home", "/orders", "/help", "/profile", "/settings", "/help#/faq", "/help#/hours", "/reports"), map.keys(), outcome.note());
+            assertEquals(List.of("/home", "/orders", "/help", "/profile", "/settings", "/help#/faq", "/help#/hours", "/reports", "/reports/new",
+                    "/reports/templates"), map.keys(), outcome.note());
             assertTrue(map.page("/home").orElseThrow().links().contains(new SiteMap.Link("Settings", "/settings")), "the script's link, clicked");
             assertTrue(map.page("/help").orElseThrow().links().contains(new SiteMap.Link("Reports", "/reports")), "the menu's link, once it is opened");
             assertEquals(List.of("Help", "Questions"), map.page("/help#/faq").orElseThrow().headings(), "a route of the page, as it shows it");
@@ -65,7 +69,21 @@ class SiteMapInBrowserTest {
                     "the form a script draws");
             assertEquals(List.of("button \"Save\""), map.page("/settings").orElseThrow().controls(), "a form without a field is a button");
 
+            SiteMap.Page report = map.page("/reports/new").orElseThrow();
+            assertEquals(List.of(
+                    new SiteMap.Form("Report", List.of("textbox \"Title\" (required)", "combobox \"Period\" (required)"), "button \"Publish\"", "",
+                            List.of("button \"Preview\" → POST /reports/preview")),
+                    new SiteMap.Form("Draft", List.of("textbox \"Note\""), "button \"Continue\"", "", List.of("button \"Continue\" → POST /reports/drafts")),
+                    new SiteMap.Form("Section", List.of("textbox \"Heading\" (required)"), "button \"Save the section\"", "button \"Add a section\"",
+                            List.of())),
+                    report.forms(), "the page's forms, then the sub-form four levels deep — the chart's, a fifth, not —; the preview and the draft stopped");
+            assertTrue(report.links().contains(new SiteMap.Link("Choose a template", "/reports/templates", "button")), "the page a form's button leads to");
+            assertEquals(List.of("Templates"), map.page("/reports/templates").orElseThrow().headings());
+            assertEquals(report, SiteMapMarkdown.read(SiteMapMarkdown.write(map)).page("/reports/new").orElseThrow(), "the map's file says it all");
+
             List<String> asked = shop.requests;
+            assertFalse(asked.contains("POST /reports/preview"), "the write a button named like none sends, stopped: " + asked);
+            assertFalse(asked.contains("POST /reports/drafts"), "a form sent by a button named like none, stopped: " + asked);
             assertFalse(asked.contains("GET /logout"), "never the way out: " + asked);
             assertFalse(asked.contains("GET /contact"), "never a button that is no menu: " + asked);
             assertEquals(List.of("POST /login"), asked.stream().filter(request -> request.startsWith("POST")).toList(), "no form sent but the login: " + asked);
