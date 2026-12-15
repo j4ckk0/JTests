@@ -191,7 +191,7 @@ class ChatCorpusTest {
     }
 
     private static String plain(String text) {
-        return ChatCommand.straightApostrophes(text).toLowerCase(Locale.ROOT).replaceAll("^[\"“”«»'\\s]+|[\"“”«»'\\s.!?]+$", "");
+        return ChatReader.straightApostrophes(text).toLowerCase(Locale.ROOT).replaceAll("^[\"“”«»'\\s]+|[\"“”«»'\\s.!?]+$", "");
     }
 
     /** A command in the corpus' notation. */

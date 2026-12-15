@@ -84,7 +84,7 @@ final class TestBuilder {
             }
             if (fresh) say(Kind.DONE, state.login() != null ? Said.of("builder.loggedIn", TestPlan.LOGIN_STEP) : Said.of("builder.siteOpen", TestPlan.OPEN_STEP));
             else say(Kind.DONE, lastNumber(state) == TestPlan.OPEN_STEP ? Said.of("builder.firstDone") : Said.of("builder.upToDone", lastNumber(state)));
-            List<String> asked = ChatCommand.stepsAsked(request);
+            List<String> asked = ChatReader.stepsAsked(request);
             for (String step : asked) {
                 if (job.stopAsked()) {
                     stopped();
@@ -161,7 +161,7 @@ final class TestBuilder {
             return;
         }
         int added = 0;
-        List<String> asked = ChatCommand.stepsAsked(request);
+        List<String> asked = ChatReader.stepsAsked(request);
         try {
             for (String step : asked) {
                 if (job.stopAsked()) break;

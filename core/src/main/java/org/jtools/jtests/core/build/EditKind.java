@@ -77,7 +77,7 @@ final class EditKind {
         plain = Normalizer.normalize(plain, Normalizer.Form.NFD).replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT).replace('’', '\'');
         if (plain.length() != Normalizer.normalize(asked, Normalizer.Form.NFC).length()) return Said.NOTHING;
         asked = Normalizer.normalize(asked, Normalizer.Form.NFC);
-        Matcher polite = ChatCommand.POLITE_START.matcher(plain);
+        Matcher polite = ChatReader.POLITE_START.matcher(plain);
         int from = polite.lookingAt() ? polite.end() : 0;
         String rest = plain.substring(from);
         for (Verb verb : VERBS) {

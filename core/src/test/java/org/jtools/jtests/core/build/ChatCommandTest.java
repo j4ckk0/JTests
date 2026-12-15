@@ -180,7 +180,7 @@ class ChatCommandTest {
         assertEquals(new ChatCommand.Build("add two backpacks to the cart"), ChatCommand.read("add two backpacks to the cart"), "no step named");
         assertEquals(new ChatCommand.Build("Click step one of the wizard"), ChatCommand.read("Click step one of the wizard"),
                 "a request is sent as the user said it");
-        assertEquals("remove steps 5, 6", ChatCommand.inFigures("remove steps 5, six"), "figures and words mixed");
+        assertEquals("remove steps 5, 6", ChatReader.inFigures("remove steps 5, six"), "figures and words mixed");
     }
 
     @Test
@@ -355,12 +355,12 @@ class ChatCommandTest {
 
     @Test
     void readsOneStepForEachThingAsked() {
-        assertEquals(List.of("add the backpack to the cart"), ChatCommand.stepsAsked("add the backpack to the cart"));
+        assertEquals(List.of("add the backpack to the cart"), ChatReader.stepsAsked("add the backpack to the cart"));
         assertEquals(List.of("login", "add the backpack to the cart", "check the cart shows 1"),
-                ChatCommand.stepsAsked("1. login; 2. add the backpack to the cart 3. check the cart shows 1"));
-        assertEquals(List.of("open the cart", "check it shows the backpack"), ChatCommand.stepsAsked("1) open the cart\n\n2) check it shows the backpack"));
-        assertEquals(List.of("open the cart", "checkout"), ChatCommand.stepsAsked("- open the cart\n* checkout"));
-        assertEquals(List.of("add 2 items to the cart"), ChatCommand.stepsAsked("add 2 items to the cart"), "a number in a sentence is no item");
+                ChatReader.stepsAsked("1. login; 2. add the backpack to the cart 3. check the cart shows 1"));
+        assertEquals(List.of("open the cart", "check it shows the backpack"), ChatReader.stepsAsked("1) open the cart\n\n2) check it shows the backpack"));
+        assertEquals(List.of("open the cart", "checkout"), ChatReader.stepsAsked("- open the cart\n* checkout"));
+        assertEquals(List.of("add 2 items to the cart"), ChatReader.stepsAsked("add 2 items to the cart"), "a number in a sentence is no item");
     }
 
     @Test

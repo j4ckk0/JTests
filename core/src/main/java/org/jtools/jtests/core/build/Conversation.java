@@ -453,8 +453,8 @@ public final class Conversation {
          * with no step of its own yet, nor for several steps asked at once.
          */
         static boolean mayBeAChange(String sentence, List<org.jtools.jtests.core.plan.PlanStep> steps) {
-            if (steps.isEmpty() || ChatCommand.stepsAsked(sentence).size() > 1) return false;
-            String lower = ChatCommand.polite(sentence).toLowerCase(java.util.Locale.ROOT).replace('’', '\'');
+            if (steps.isEmpty() || ChatReader.stepsAsked(sentence).size() > 1) return false;
+            String lower = ChatReader.polite(sentence).toLowerCase(java.util.Locale.ROOT).replace('’', '\'');
             if (TO_AN_EDGE.matcher(lower).find() || FIRST_OF_ALL.matcher(lower).find()) return true;
             java.util.regex.Matcher nextTo = NEXT_TO.matcher(lower);
             if (nextTo.find() && (StepWords.namesAStep(nextTo.group(1), steps, 1) || StepWords.namesAStep(nextTo.group(2), steps, 1))) return true;
