@@ -67,14 +67,14 @@ class EmbeddedModelTest {
         Files.writeString(data.resolve("A-Q4.gguf"), "GGUF a");
         Files.writeString(data.resolve("B-Q8.gguf"), "GGUF b");
         IntegratedModels integrated = new IntegratedModels(temp.resolve("llm"), List.of());
-        try (ModelCatalogue catalogue = new ModelCatalogue()) {
-            LanguageModel a = catalogue.integrated(integrated.server().orElseThrow(), integrated.resolve("A-Q4.gguf"));
+        try (ModelProviders providers = new ModelProviders()) {
+            LanguageModel a = providers.integrated(integrated.server().orElseThrow(), integrated.resolve("A-Q4.gguf"));
             EmbeddedModel embedded = assertInstanceOf(EmbeddedModel.class, a);
             assertEquals(List.of(server.toString(), "-m", data.resolve("A-Q4.gguf").toString(), "--host", "127.0.0.1", "--port", "4321",
                     "-c", "16384", "--reasoning", "off", "--no-webui"), embedded.command(4321));
             assertEquals("the integrated model (A-Q4.gguf, llama.cpp)", a.describe());
-            assertSame(a, catalogue.integrated(server, integrated.resolve("A-Q4.gguf")), "one server for the model, started once");
-            assertNotSame(a, catalogue.integrated(server, integrated.resolve("B-Q8.gguf")), "another model, another server");
+            assertSame(a, providers.integrated(server, integrated.resolve("A-Q4.gguf")), "one server for the model, started once");
+            assertNotSame(a, providers.integrated(server, integrated.resolve("B-Q8.gguf")), "another model, another server");
         }
     }
 
@@ -125,14 +125,14 @@ class EmbeddedModelTest {
         assertEquals(EmbeddedModel.CLOSED, assertThrows(ModelException.class, () -> model.answer(QUESTION)).getMessage());
         assertEquals(2, Files.readAllLines(starts).size(), "a question still holding a closed model starts no server");
 
-        // as the catalogue closes the model it replaces, or stops before a model's files change
-        try (ModelCatalogue catalogue = new ModelCatalogue()) {
+        // as the providers close the model it replaces, or stops before a model's files change
+        try (ModelProviders providers = new ModelProviders()) {
             IntegratedModels integrated = new IntegratedModels(Files.createDirectories(temp.resolve("data/models")).getParent(), List.of());
             Files.copy(temp.resolve("counted/llama-server"), temp.resolve("data/llama-server"));
             assertTrue(temp.resolve("data/llama-server").toFile().setExecutable(true));
             Files.writeString(temp.resolve("data/models/A.gguf"), "GGUF a");
-            LanguageModel held = catalogue.integrated(integrated.server().orElseThrow(), integrated.resolve("A.gguf"));
-            catalogue.stopIntegrated();
+            LanguageModel held = providers.integrated(integrated.server().orElseThrow(), integrated.resolve("A.gguf"));
+            providers.stopIntegrated();
             assertEquals(EmbeddedModel.CLOSED, assertThrows(ModelException.class, () -> held.answer(QUESTION)).getMessage());
         }
         assertEquals(2, Files.readAllLines(starts).size());
@@ -150,8 +150,8 @@ class EmbeddedModelTest {
         assumeTrue(unpacked == 0, "llama.cpp unpacked");
         Files.createSymbolicLink(llm.resolve("Qwen3-1.7B-Q8_0.gguf"), dist.resolve("model.gguf").toAbsolutePath());
         IntegratedModels integrated = new IntegratedModels(temp.resolve("llm"), List.of());
-        try (ModelCatalogue catalogue = new ModelCatalogue()) {
-            LanguageModel model = catalogue.integrated(integrated.server().orElseThrow(), integrated.resolve(""));
+        try (ModelProviders providers = new ModelProviders()) {
+            LanguageModel model = providers.integrated(integrated.server().orElseThrow(), integrated.resolve(""));
             PageSnapshot page = new PageSnapshot("http://127.0.0.1:8080/home", "Home",
                     "- heading \"Welcome\" [level=1]\n- navigation:\n  - link \"Orders\"\n  - link \"Help\"");
             String answer = model.answer(StepPrompt.next("Open the orders", false, "", List.of(), "", "", page, "", model.maxPageChars()));

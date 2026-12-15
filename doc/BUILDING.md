@@ -202,7 +202,7 @@ core/      JTests: Build (build/), the site maps (sitemap/), the workbench (work
            models and their import (integrated/), the ports (port/)
 browser/   PlaywrightBrowser: the guided browser, the login form, the highlight, the demo's pointer, the page's
            elements and outline read, the DOM read, Chrome or Edge found
-model/     ModelCatalogue: the integrated model (EmbeddedModel), Ollama or an OpenAI-compatible server, Claude
+model/     ModelProviders: the integrated model (EmbeddedModel), Ollama or an OpenAI-compatible server, Claude
 runner/    JUnitTestExecutor: the tests compiled and run in a JVM of their own (JUnitChildRunner); ConsoleRunner, a
            ready-to-run suite's main
 api/       JTestsApi, BuildApi, WorkbenchApi: the HTTP API over core

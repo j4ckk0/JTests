@@ -35,7 +35,7 @@ import org.jtools.jtests.core.port.ModelSettings;
  * would otherwise open again. The integrated model is one at a time, its server started once: asking for another GGUF
  * stops the one running, and core stops it before its files are replaced or removed. Closed with the program.
  */
-public final class ModelCatalogue implements LanguageModels, AutoCloseable {
+public final class ModelProviders implements LanguageModels, AutoCloseable {
 
     private ModelSettings lastSettings;
     private LanguageModel lastModel;

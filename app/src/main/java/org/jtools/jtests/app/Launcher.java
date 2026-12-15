@@ -37,7 +37,7 @@ import org.jtools.jtests.core.port.Browser.BrowserException;
 import org.jtools.jtests.core.script.TestEnvironment;
 import org.jtools.jtests.core.workbench.Workbench;
 import org.jtools.jtests.core.workbench.Workspace;
-import org.jtools.jtests.model.ModelCatalogue;
+import org.jtools.jtests.model.ModelProviders;
 import org.jtools.jtests.runner.JUnitTestExecutor;
 
 /**
@@ -78,7 +78,7 @@ public final class Launcher {
                 .launch(args);
     }
 
-    private static final ModelCatalogue MODELS = new ModelCatalogue();
+    private static final ModelProviders MODELS = new ModelProviders();
 
     private static void stopQuietly(Runnable stop) {
         try {
