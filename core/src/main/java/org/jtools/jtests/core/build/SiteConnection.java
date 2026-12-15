@@ -29,6 +29,7 @@ import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.WebAddress;
 import org.jtools.jtests.core.port.Browser.BrowserException;
 import org.jtools.jtests.core.port.Browser;
+import org.jtools.jtests.core.port.Browsers;
 import org.jtools.jtests.core.step.BrowserStep;
 
 /**
@@ -37,7 +38,7 @@ import org.jtools.jtests.core.step.BrowserStep;
  */
 final class SiteConnection {
 
-    private final Browser.Launcher browsers;
+    private final Browsers browsers;
     /** Volatile: closed without the lock, so that a stop never waits for a model's answer. */
     private volatile Browser browser;
     private String siteId = "";
@@ -50,7 +51,7 @@ final class SiteConnection {
     /** Whether the browser has a window the user sees: a demo's, a login by hand's, the user's showing; Build's works out of sight. */
     private boolean shown;
 
-    SiteConnection(Browser.Launcher browsers) {
+    SiteConnection(Browsers browsers) {
         this.browsers = browsers;
     }
 

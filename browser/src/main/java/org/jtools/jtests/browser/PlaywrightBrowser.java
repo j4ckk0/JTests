@@ -43,6 +43,7 @@ import com.microsoft.playwright.options.ServiceWorkerPolicy;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.port.Browser;
+import org.jtools.jtests.core.port.Browsers;
 import org.jtools.jtests.core.script.JUnitTestWriter;
 import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.StepAction;
@@ -123,7 +124,7 @@ public final class PlaywrightBrowser implements Browser {
     }
 
     /** What opens Playwright's Chromium; {@code alwaysHeadless}, never a window: the tests. */
-    public static Browser.Launcher launcher(PlaywrightInstallation installation, boolean alwaysHeadless) {
+    public static Browsers launcher(PlaywrightInstallation installation, boolean alwaysHeadless) {
         return launcher(installation, alwaysHeadless, Channel.CHROMIUM);
     }
 
@@ -132,8 +133,8 @@ public final class PlaywrightBrowser implements Browser {
      * site map, a browser out of sight in which no service worker runs — a request a service worker made would escape
      * {@link #onlyRead}.
      */
-    public static Browser.Launcher launcher(PlaywrightInstallation installation, boolean alwaysHeadless, Channel channel) {
-        return new Browser.Launcher() {
+    public static Browsers launcher(PlaywrightInstallation installation, boolean alwaysHeadless, Channel channel) {
+        return new Browsers() {
             @Override
             public Browser launch(boolean visible) throws BrowserException {
                 return opened(installation, alwaysHeadless || !visible, channel, ServiceWorkerPolicy.ALLOW);

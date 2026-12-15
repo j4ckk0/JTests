@@ -288,22 +288,4 @@ public interface Browser extends AutoCloseable {
 
         public BrowserException(String message, Throwable cause) { super(message, cause); }
     }
-
-    /**
-     * Opens a new browser: the browser module's, given to {@code JTests} by the program. {@code visible} asks for a
-     * window the user sees (a demo, a login by hand, "Let me show you"); otherwise none, the browser working out of
-     * sight. The program may open none even when one is asked for (its {@code --headless}).
-     */
-    @FunctionalInterface
-    interface Launcher {
-        Browser launch(boolean visible) throws BrowserException;
-
-        /**
-         * A browser out of sight for the site map: one where a site's service workers never run, so that nothing a
-         * page sends escapes {@link Browser#onlyRead}. Build's browser keeps them.
-         */
-        default Browser launchToMap() throws BrowserException {
-            return launch(false);
-        }
-    }
 }

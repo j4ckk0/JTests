@@ -38,6 +38,7 @@ import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.StoppableWork;
 import org.jtools.jtests.core.WebAddress;
 import org.jtools.jtests.core.port.Browser;
+import org.jtools.jtests.core.port.Browsers;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.LanguageModel.ModelException;
 import org.jtools.jtests.core.workbench.Site;
@@ -78,7 +79,7 @@ public final class SiteMaps {
     }
 
     private final Workspace workspace;
-    private final Browser.Launcher browsers;
+    private final Browsers browsers;
     /** The language model chosen; it refuses when none is. */
     private final Supplier<LanguageModel> models;
     private final Clock clock;
@@ -96,7 +97,7 @@ public final class SiteMaps {
      */
     public record Stepped(String from, String to, String by, Browser.PageOutline outline) {}
 
-    public SiteMaps(Workspace workspace, Browser.Launcher browsers, Supplier<LanguageModel> models, Clock clock) {
+    public SiteMaps(Workspace workspace, Browsers browsers, Supplier<LanguageModel> models, Clock clock) {
         this.workspace = workspace;
         this.browsers = browsers;
         this.models = models;

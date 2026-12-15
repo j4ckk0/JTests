@@ -36,6 +36,7 @@ import org.jtools.jtests.core.WebAddress;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.Browser;
+import org.jtools.jtests.core.port.Browsers;
 import org.jtools.jtests.core.port.Browser.BrowserException;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.LanguageModel.ModelException;
@@ -94,7 +95,7 @@ public final class BuildSession {
     private PagesSeen pagesSeen;
 
     /** {@code models} gives the model the user chose, or refuses when there is none. */
-    public BuildSession(Browser.Launcher browsers, Supplier<LanguageModel> models) {
+    public BuildSession(Browsers browsers, Supplier<LanguageModel> models) {
         this.site = new SiteConnection(browsers);
         this.learner = new MapLearner(site);
         this.models = models;

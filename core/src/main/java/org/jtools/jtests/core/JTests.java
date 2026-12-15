@@ -36,6 +36,7 @@ import org.jtools.jtests.core.integrated.IntegratedModels;
 import org.jtools.jtests.core.plan.PlanEdit;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.Browser;
+import org.jtools.jtests.core.port.Browsers;
 import org.jtools.jtests.core.port.LanguageModels;
 import org.jtools.jtests.core.port.ModelSettingsStore;
 import org.jtools.jtests.core.prompt.PagePrompt;
@@ -69,7 +70,7 @@ public final class JTests {
     /** The test Build worked on for each site, this session only: a restart opens Build on no test. */
     private final Map<String, String> chatTests = new ConcurrentHashMap<>();
 
-    public JTests(Browser.Launcher browsers, LanguageModels models, ModelSettingsStore settingsStore, Workbench workbench) {
+    public JTests(Browsers browsers, LanguageModels models, ModelSettingsStore settingsStore, Workbench workbench) {
         this.workbench = workbench;
         this.ownAddress = workbench.ownAddress();
         this.modelChoice = new ModelChoice(models, settingsStore, workbench.sites()::isLogin,
