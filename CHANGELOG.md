@@ -3,6 +3,29 @@
 What each version brought, newest first: `scripts/linux/release.sh` publishes a version with its "## <version>"
 section as the notes.
 
+## 1.5.0
+
+The integrated model in one step: JTests downloads llama.cpp and Qwen3-1.7B from their authors, checks them, and runs
+them, with nothing else to install.
+
+- **Download a model**: *File ▸ Download a model…*, or *Download a model…* in *Language model*. It says first what it
+  will fetch, from where, under which licence, and the disk it takes. llama.cpp b10896 for Linux or Windows comes from
+  its GitHub release (17 MB, MIT), Qwen3-1.7B (Q8_0) from Qwen's Hugging Face repository (1.83 GB, Apache 2.0).
+  Every file comes over HTTPS and is checked against the SHA-256 of the one JTests was tried with: one that differs
+  is refused, never run. *Cancel* keeps nothing half-fetched.
+- **Offline**: import llama.cpp's own release archive (`llama-b10896-bin-ubuntu-x64.tar.gz`,
+  `llama-b10896-bin-win-cpu-x64.zip`), then a GGUF model, each downloaded by you; no model pack is needed. Their
+  licences are installed with them.
+- **Build says when a step may not be what you meant**, and keeps it: *undo* takes it back. A click or a fill on an
+  element that has none of your words — *Step 4 acts on css "#product" (textbox "Product"), which has none of your
+  words* —, and a step that goes to an address showing a page not found, or the same page as another address the test
+  went to — *Step 5 goes to /contact-us, which shows the same page as /home*.
+- **"Send the message" clicks Send**: the page's elements put first for the model read a French word as its English
+  one, *envoie* as *send*, the element the request's verb names first; and the model is told never to make up a value
+  to type. qwen3:1.7b now sends the message 4 times in 4, from none; qwen2.5:7b still types one of its own.
+- Steps named together by names joined by "and" — *remove the template and reference steps* — are a change of the
+  steps, not steps to add.
+
 ## 1.4.0
 
 The chat changes a test's steps as you would say it, in English or in French, and says back what it read before
