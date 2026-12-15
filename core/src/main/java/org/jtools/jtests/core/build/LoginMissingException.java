@@ -21,6 +21,7 @@ package org.jtools.jtests.core.build;
  */
 
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.Said;
 
 /**
  * Why JTests cannot go on: the site's login is needed — the test logs in, or the page asks for a login — and none was
@@ -33,5 +34,9 @@ public final class LoginMissingException extends JTestsException {
 
     LoginMissingException(String message) {
         super(message);
+    }
+
+    LoginMissingException(Said said) {
+        super(said);
     }
 }

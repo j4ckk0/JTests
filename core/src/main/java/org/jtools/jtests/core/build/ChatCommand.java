@@ -29,6 +29,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import org.jtools.jtests.core.Said;
+
 /**
  * What a message of the chat asks, read by JTests itself when it is a simple change of the steps — "remove step 3",
  * "remove steps 5 to 8", "remove the last 2 steps", "move steps 5 to 7 after step 2", "swap steps 3 and 4" — or one in
@@ -281,17 +283,31 @@ public sealed interface ChatCommand {
     record Unclear(String message) implements ChatCommand {
 
         /** What JTests reads, for the user to say it so. */
-        public static final String HELP = "I can't read that change of the steps. I understand: “remove step 5”, “remove steps 5 to 8”, "
-                + "“remove steps 5, 6 and 8”, “remove the last 2 steps”, “remove the steps after step 5”, “move step 4 before step 2”, "
-                + "“move steps 5 to 7 after step 2”, “move step 6 to the start”, “swap steps 3 and 4”, “after step 3: open the cart”, "
-                + "“at the start: accept the cookies”, “change step 3: click the cart instead”, “rename step 3: Open the cart”, "
-                + "“step 4 should check: the cart shows 1”, “drop the check of step 4”, "
-                + "“duplicate steps 3 to 5”, “use “Bob” instead of “Alice” everywhere”, “show the steps”, “what does step 4 do?”, "
-                + "“log in by hand”, “undo”, “redo” — one change per message. "
-                + "To ask for an action on the page, say it without naming the test's steps.";
+        /** What JTests reads, for the user to say it so (chat.help). */
+        public static final Said HELP = Said.of("chat.help");
 
         @Override
         public String said() { return message; }
+    }
+
+    /** Steps by their numbers, said in the chat's language: "step 5", "steps 5 to 8", "les étapes 2, 4 et 7". */
+    static Said named(List<Integer> numbers) {
+        return Said.count("steps.named", numbers.size(), numbers(numbers));
+    }
+
+    /** The same, at the start of a sentence: "Step 5", "Les étapes 2, 4 et 7". */
+    static Said namedAtStart(List<Integer> numbers) {
+        return Said.count("steps.Named", numbers.size(), numbers(numbers));
+    }
+
+    /** Step numbers alone, said in the chat's language: "5", "5 to 8", "2, 4 and 7", "2, 4 et 7". */
+    static Said numbers(List<Integer> numbers) {
+        if (numbers.size() == 1) return Said.asIs(String.valueOf(numbers.getFirst()));
+        if (numbers.size() > 2 && numbers.getLast() - numbers.getFirst() == numbers.size() - 1) {
+            return Said.of("numbers.range", numbers.getFirst(), numbers.getLast());
+        }
+        return Said.of("numbers.list", numbers.subList(0, numbers.size() - 1).stream().map(String::valueOf).collect(Collectors.joining(", ")),
+                numbers.getLast());
     }
 
     /** Steps by their numbers, as a sentence says them: "step 5", "steps 5 and 7", "steps 5 to 8", "steps 2, 4 and 7". */
@@ -397,7 +413,7 @@ public sealed interface ChatCommand {
             + "\\s+(?:with|by|to|par|en)\\s+" + QUOTED + "\\s+" + EVERYWHERE + "\\s*[.!]?");
     Pattern DUPLICATE = Pattern.compile("(?:duplicate|repeat|copy|dupliquer?|dupliquez|r[ée]p[eè]te|r[ée]p[ée]ter|r[ée]p[ée]tez|copier?|copiez)\\s+"
             + STEPS + "(?:\\s+(?:again|once\\s+more|encore(?:\\s+une\\s+fois)?))?\\s*[.!]?");
-    Pattern SHOW_STEPS = Pattern.compile("(?:(?:show|list|display|give|montre|affiche|liste|donne)(?:\\s*-?\\s*(?:me|moi))?\\s+(?:all\\s+)?"
+    Pattern SHOW_STEPS = Pattern.compile("(?:(?:show|list|display|give|montrer?|montrez|afficher?|affichez|lister?|listez|donner?|donnez)(?:\\s*-?\\s*(?:me|moi|nous))?\\s+(?:all\\s+)?"
             + "(?:the\\s+|les\\s+|toutes\\s+les\\s+)?(?:steps|[ée]tapes)(?:\\s+(?:of\\s+the\\s+test|du\\s+test))?"
             + "|what\\s+are\\s+the\\s+steps|quelles\\s+sont\\s+les\\s+[ée]tapes)\\s*[.!]?");
     Pattern EXPLAIN = Pattern.compile("(?:what\\s+does|what\\s+is|explain|describe|que\\s+fait|qu'est-ce\\s+que\\s+fait|explique|d[ée]cris"

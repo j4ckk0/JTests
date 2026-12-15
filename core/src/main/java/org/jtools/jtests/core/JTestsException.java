@@ -27,7 +27,22 @@ package org.jtools.jtests.core;
  */
 public class JTestsException extends RuntimeException {
 
+    /** What it says, in whichever language it is read: null for one whose message JTests has not translated yet. */
+    private final Said said;
+
     public JTestsException(String message) {
         super(message);
+        this.said = null;
+    }
+
+    /** One whose message is a sentence, said in the language of the page that reads it; its message is the English. */
+    public JTestsException(Said said) {
+        super(said.english());
+        this.said = said;
+    }
+
+    /** What it says: its sentence, or its message as it is. */
+    public Said said() {
+        return said != null ? said : Said.asIs(getMessage());
     }
 }

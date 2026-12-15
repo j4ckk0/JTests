@@ -23,7 +23,10 @@ package org.jtools.jtests.core.build;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
@@ -41,6 +44,44 @@ class ChatCommandTest {
         assertEquals(new ChatCommand.Rename(2, "Open the cart"), ChatCommand.read("rename step 2: Open the cart"));
         assertEquals(new ChatCommand.LoginByHand(), ChatCommand.read("Log in by hand"));
         assertEquals(new ChatCommand.LoginByHand(), ChatCommand.read("connexion à la main"));
+    }
+
+    @Test
+    void readsEveryCommandTheFrenchHelpGives() {
+        String help = ChatCommand.Unclear.HELP.in(java.util.Locale.FRENCH);
+        Map<String, ChatCommand> examples = new LinkedHashMap<>();
+        examples.put("supprimer l’étape 5", new ChatCommand.Remove(5));
+        examples.put("supprimer les étapes 5 à 8", new ChatCommand.Remove(List.of(5, 6, 7, 8)));
+        examples.put("supprimer les étapes 5, 6 et 8", new ChatCommand.Remove(List.of(5, 6, 8)));
+        examples.put("supprimer les 2 dernières étapes", new ChatCommand.RemoveLast(2));
+        examples.put("supprimer les étapes après l’étape 5", new ChatCommand.RemoveAfter(5));
+        examples.put("déplacer l’étape 4 avant l’étape 2", new ChatCommand.Move(4, 2, true));
+        examples.put("déplacer les étapes 5 à 7 après l’étape 2", new ChatCommand.Move(List.of(5, 6, 7), 2, false));
+        examples.put("déplacer l’étape 6 au début", new ChatCommand.MoveToEdge(List.of(6), true));
+        examples.put("échanger les étapes 3 et 4", new ChatCommand.Swap(3, 4));
+        examples.put("après l’étape 3 : ouvrir le panier", new ChatCommand.Insert(3, false, "ouvrir le panier"));
+        examples.put("au début : accepter les cookies", new ChatCommand.Insert(ChatCommand.Insert.START, true, "accepter les cookies"));
+        examples.put("modifier l’étape 3 : cliquer plutôt sur le panier", new ChatCommand.Change(3, "cliquer plutôt sur le panier"));
+        examples.put("renommer l’étape 3 : Ouvrir le panier", new ChatCommand.Rename(3, "Ouvrir le panier"));
+        examples.put("l’étape 4 doit vérifier : le panier affiche 1", new ChatCommand.Expect(4, "le panier affiche 1"));
+        examples.put("supprimer la vérification de l’étape 4", new ChatCommand.DropCheck(List.of(4)));
+        examples.put("dupliquer les étapes 3 à 5", new ChatCommand.Duplicate(List.of(3, 4, 5)));
+        examples.put("mettre “Bob” au lieu de “Alice” partout", new ChatCommand.ReplaceValue("Alice", "Bob"));
+        examples.put("montrer les étapes", new ChatCommand.ShowSteps());
+        examples.put("que fait l’étape 4 ?", new ChatCommand.Explain(4));
+        examples.put("connexion à la main", new ChatCommand.LoginByHand());
+        examples.put("annuler", new ChatCommand.Undo());
+        examples.put("rétablir", new ChatCommand.Redo());
+        List<String> wrong = new ArrayList<>();
+        examples.forEach((example, expected) -> {
+            if (!help.contains("« " + example + " »")) wrong.add("not in the help: " + example);
+            ChatCommand read = ChatCommand.read(example);
+            if (!expected.equals(read)) wrong.add(example + " → " + read);
+        });
+        assertEquals(List.of(), wrong);
+        // the infinitive the help gives, and the forms a person says to it
+        assertEquals(new ChatCommand.ShowSteps(), ChatCommand.read("montrez-moi les étapes"));
+        assertEquals(new ChatCommand.ShowSteps(), ChatCommand.read("affiche les étapes du test"));
     }
 
     @Test

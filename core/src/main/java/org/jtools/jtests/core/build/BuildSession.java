@@ -30,6 +30,7 @@ import java.util.logging.Logger;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.WebAddress;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
@@ -223,11 +224,16 @@ public final class BuildSession {
     }
 
     /** A line of the conversation, scrubbed of the credentials. */
-    public BuildState addToChat(ChatEntry.Kind kind, String text) {
+    public BuildState addToChat(ChatEntry.Kind kind, Said said) {
         synchronized (lock) {
-            chat.add(kind, site.scrub(text));
+            chat.add(kind, said.scrubbed(site::scrub));
             return publish();
         }
+    }
+
+    /** Words said as they are — the user's, or a sentence not yet translated — as a line of the conversation. */
+    public BuildState addToChat(ChatEntry.Kind kind, String text) {
+        return addToChat(kind, Said.asIs(text));
     }
 
     /**
@@ -241,7 +247,7 @@ public final class BuildSession {
             if (!draft.hasTest()) throw new JTestsException("Choose a test, or create one, first.");
             demo.end();
             atWork.run();
-            chat.add(ChatEntry.Kind.USER, site.scrub(said));
+            chat.add(ChatEntry.Kind.USER, Said.asIs(site.scrub(said)));
             return publish();
         }
     }
@@ -258,9 +264,13 @@ public final class BuildSession {
      * operation left it, with the chat as it is now. The text is written as it is: what the user typed is
      * {@link #scrub scrubbed} first.
      */
-    BuildState addToChatAtOnce(ChatEntry.Kind kind, String text) {
-        chat.add(kind, text);
+    BuildState addToChatAtOnce(ChatEntry.Kind kind, Said said) {
+        chat.add(kind, said);
         return withTheChatNow();
+    }
+
+    BuildState addToChatAtOnce(ChatEntry.Kind kind, String text) {
+        return addToChatAtOnce(kind, Said.asIs(text));
     }
 
     /** That text with the site's credentials taken out. */

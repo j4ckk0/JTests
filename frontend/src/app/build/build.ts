@@ -118,6 +118,13 @@ export class Build {
       if (hadLogin === false && loginSet) untracked(() => this.api.buildState().subscribe((state) => this.show(state)));
       hadLogin = loginSet;
     });
+    // the chat's lines are written by the server in the page's language: a language chosen in Settings reads them again
+    let language: string | undefined;
+    effect(() => {
+      const now = this.texts.language();
+      if (language && now !== language) untracked(() => this.api.buildState().subscribe((state) => this.show(state)));
+      language = now;
+    });
     // a refused call may have changed the state all the same: it is read again
     effect(() => {
       if (this.call.error()) untracked(() => this.api.buildState().subscribe((state) => this.show(state)));

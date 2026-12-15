@@ -27,6 +27,7 @@ import java.util.function.Supplier;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.StoppableWork;
 import org.jtools.jtests.core.build.BuildSession.TestToSave;
 import org.jtools.jtests.core.build.ChatEntry.Kind;
@@ -45,8 +46,7 @@ final class TestBuilder {
     private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(TestBuilder.class.getName());
 
     /** What the user can do when the model finds nothing. */
-    static final String STRONGER_MODEL = " Say it otherwise, change a step — or choose a stronger language model (Claude online, "
-            + "qwen3 offline): small models miss elements.";
+    static final Said STRONGER_MODEL = Said.of("builder.strongerModel");
 
     private final BuildSession session;
     private final StoppableWork job;
@@ -70,21 +70,20 @@ final class TestBuilder {
             BuildState state;
             boolean fresh = session.isFresh();
             if (fresh) {
-                say(Kind.INFO, "Opening the site out of sight, and logging in…");
+                say(Kind.INFO, Said.of("builder.opening"));
                 state = stoppable(() -> session.beginOnFirstRequest(request, siteLogin));
             } else {
                 int last = lastNumber(session.state());
-                say(Kind.INFO, session.keepsTheBrowser()
-                        ? "Going on from step " + last + ", where the browser is: the login by hand is kept."
-                        : "Playing " + upTo(last).toLowerCase(java.util.Locale.ROOT) + " out of sight, to add after step " + last + "…");
+                say(Kind.INFO, session.keepsTheBrowser() ? Said.of("builder.goingOnByHand", last)
+                        : last == TestPlan.OPEN_STEP ? Said.of("builder.playingFirst") : Said.of("builder.playingUpTo", last));
                 state = stoppable(() -> session.askMore(request, siteLogin));
             }
             if (!state.ready()) {
-                say(Kind.PROBLEM, state.message().isEmpty() ? "The site is not ready." : state.message());
+                say(Kind.PROBLEM, state.message().isEmpty() ? Said.of("builder.notReady") : Said.asIs(state.message()));
                 return;
             }
-            if (fresh) say(Kind.DONE, state.login() != null ? "Logged in: the login is step " + TestPlan.LOGIN_STEP + ", after opening the site." : "The site is open: opening it is step " + TestPlan.OPEN_STEP + ".");
-            else say(Kind.DONE, upTo(lastNumber(state)) + " done: the new actions go after step " + lastNumber(state) + ".");
+            if (fresh) say(Kind.DONE, state.login() != null ? Said.of("builder.loggedIn", TestPlan.LOGIN_STEP) : Said.of("builder.siteOpen", TestPlan.OPEN_STEP));
+            else say(Kind.DONE, lastNumber(state) == TestPlan.OPEN_STEP ? Said.of("builder.firstDone") : Said.of("builder.upToDone", lastNumber(state)));
             List<String> asked = ChatCommand.stepsAsked(request);
             for (String step : asked) {
                 if (job.stopAsked()) {
@@ -92,10 +91,10 @@ final class TestBuilder {
                     return;
                 }
                 session.askFor(step);
-                say(Kind.INFO, asked.size() == 1 ? "Finding the step…" : "Finding the step for “" + step + "”…");
+                say(Kind.INFO, asked.size() == 1 ? Said.of("builder.finding") : Said.of("builder.findingFor", step));
                 if (!addStep() && !job.stopAsked()) {
-                    say(Kind.INFO, "Nothing added for “" + step + "”"
-                            + (fulfilled == null || fulfilled.isBlank() ? "." : ": " + fulfilled));
+                    say(Kind.INFO, fulfilled == null || fulfilled.isBlank() ? Said.of("builder.nothingAdded", step)
+                            : Said.of("builder.nothingAddedWhy", step, fulfilled));
                 }
             }
         } catch (JTestsException refused) {
@@ -113,7 +112,7 @@ final class TestBuilder {
         int number = session.state().firstStepNumber() + index;
         List<PlanStep> after;
         try {
-            say(Kind.INFO, "Going to step " + number + " out of sight…");
+            say(Kind.INFO, Said.of("builder.goingTo", number));
             after = stoppable(() -> session.cutForChange(index, instruction, siteLogin));
         } catch (JTestsException refused) {
             problemOrStopped(refused);
@@ -122,7 +121,7 @@ final class TestBuilder {
         }
         boolean replaced = false;
         try {
-            say(Kind.INFO, "Finding the action that does it…");
+            say(Kind.INFO, Said.of("builder.findingAction"));
             replaced = addStep();
         } catch (JTestsException refused) {
             problemOrStopped(refused);
@@ -130,15 +129,15 @@ final class TestBuilder {
         List<PlanStep> rest = replaced ? after.subList(1, after.size()) : after;
         session.putBack(rest);
         if (!replaced) {
-            say(job.stopAsked() ? Kind.INFO : Kind.PROBLEM, "Step " + number + " is left as it was.");
+            say(job.stopAsked() ? Kind.INFO : Kind.PROBLEM, Said.of("builder.stepLeft", number));
             return;
         }
         keep.accept(session.testToSave());
         if (rest.isEmpty()) return;
         try {
-            say(Kind.INFO, "Playing the steps after it, to check they still work…");
+            say(Kind.INFO, Said.count("builder.playingAfter", 1));
             stoppable(() -> session.playToTheEnd(siteLogin));
-            say(Kind.DONE, "The steps after it still work.");
+            say(Kind.DONE, Said.count("builder.afterStillWork", 1));
         } catch (JTestsException broken) {
             problemOrStopped(broken);
         }
@@ -154,7 +153,7 @@ final class TestBuilder {
         int number = session.state().firstStepNumber() + index;
         List<PlanStep> after;
         try {
-            say(Kind.INFO, "Going to step " + (number - 1) + " out of sight, to insert before step " + number + "…");
+            say(Kind.INFO, Said.of("builder.goingToInsert", number - 1, number));
             after = stoppable(() -> session.cutForChange(index, request, siteLogin));
         } catch (JTestsException refused) {
             problemOrStopped(refused);
@@ -167,23 +166,24 @@ final class TestBuilder {
             for (String step : asked) {
                 if (job.stopAsked()) break;
                 session.askFor(step);
-                say(Kind.INFO, asked.size() == 1 ? "Finding the step…" : "Finding the step for “" + step + "”…");
+                say(Kind.INFO, asked.size() == 1 ? Said.of("builder.finding") : Said.of("builder.findingFor", step));
                 if (addStep()) added++;
-                else if (!job.stopAsked()) say(Kind.INFO, "Nothing inserted for “" + step + "”" + (fulfilled == null || fulfilled.isBlank() ? "." : ": " + fulfilled));
+                else if (!job.stopAsked()) say(Kind.INFO, fulfilled == null || fulfilled.isBlank() ? Said.of("builder.nothingInserted", step)
+                        : Said.of("builder.nothingInsertedWhy", step, fulfilled));
             }
         } catch (JTestsException refused) {
             problemOrStopped(refused);
         }
         session.putBack(after);
         if (added == 0) {
-            say(job.stopAsked() ? Kind.INFO : Kind.PROBLEM, "Nothing inserted: the steps are as they were.");
+            say(job.stopAsked() ? Kind.INFO : Kind.PROBLEM, Said.of("builder.noneInserted"));
             return;
         }
         keep.accept(session.testToSave());
         try {
-            say(Kind.INFO, "Playing the steps after " + (added == 1 ? "it" : "them") + ", to check they still work…");
+            say(Kind.INFO, Said.count("builder.playingAfter", added));
             stoppable(() -> session.playToTheEnd(siteLogin));
-            say(Kind.DONE, "The steps after " + (added == 1 ? "it" : "them") + " still work.");
+            say(Kind.DONE, Said.count("builder.afterStillWork", added));
         } catch (JTestsException broken) {
             problemOrStopped(broken);
         }
@@ -199,7 +199,7 @@ final class TestBuilder {
         int number = session.state().firstStepNumber() + index;
         List<PlanStep> taken;
         try {
-            say(Kind.INFO, "Doing step " + number + " again out of sight…");
+            say(Kind.INFO, Said.of("builder.doingAgain", number));
             taken = stoppable(() -> session.cutForCheck(index, "Check after the step just done: " + request, siteLogin));
         } catch (JTestsException refused) {
             problemOrStopped(refused);
@@ -209,7 +209,7 @@ final class TestBuilder {
         PlanStep was = taken.getFirst();
         boolean held = false;
         try {
-            say(Kind.INFO, "Finding the check…");
+            say(Kind.INFO, Said.of("builder.findingCheck"));
             held = findExpected(number);
         } catch (JTestsException refused) {
             problemOrStopped(refused);
@@ -217,8 +217,7 @@ final class TestBuilder {
         if (!held) session.restoreStep(index, was);
         session.putBack(taken.subList(1, taken.size()));
         if (!held) {
-            say(job.stopAsked() ? Kind.INFO : Kind.PROBLEM, "No check of that held on the page: step " + number
-                    + (was.expected() == null ? " is kept without one." : " keeps its own: " + was.expected().caption()));
+            say(job.stopAsked() ? Kind.INFO : Kind.PROBLEM, noCheckHeld(number, was));
             return;
         }
         keep.accept(session.testToSave());
@@ -238,13 +237,14 @@ final class TestBuilder {
         List<Integer> numbers = indexes.stream().map(index -> first + index).toList();
         int from = first + at, to = from + copies.size() - 1;
         List<Integer> copied = java.util.stream.IntStream.rangeClosed(from, to).boxed().toList();
-        say(Kind.DONE, (copies.size() == 1 ? "Step " + numbers.getFirst() + " done again: it is step " + from
-                : "S" + ChatCommand.described(numbers).substring(1) + " done again: they are " + ChatCommand.described(copied))
-                + (to < first + session.state().steps().size() - 1 ? ", the steps after them numbered again." : "."));
+        boolean renumbered = to < first + session.state().steps().size() - 1;
+        say(Kind.DONE, copies.size() == 1
+                ? Said.of(renumbered ? "builder.duplicatedOneRenumbered" : "builder.duplicatedOne", numbers.getFirst(), from)
+                : Said.of(renumbered ? "builder.duplicatedManyRenumbered" : "builder.duplicatedMany", ChatCommand.numbers(numbers), ChatCommand.numbers(copied)));
         try {
-            say(Kind.INFO, "Playing the test, to check its steps still work…");
+            say(Kind.INFO, Said.of("builder.playingTest"));
             stoppable(() -> session.playToTheEnd(siteLogin));
-            say(Kind.DONE, "The test's steps still work.");
+            say(Kind.DONE, Said.of("builder.testStillWorks"));
         } catch (JTestsException broken) {
             problemOrStopped(broken);
         }
@@ -259,20 +259,20 @@ final class TestBuilder {
         try {
             changed = session.replaceValue(from, to);
         } catch (JTestsException refused) {
-            say(Kind.PROBLEM, refused.getMessage());
+            say(Kind.PROBLEM, refused.said());
             return;
         }
         if (changed.isEmpty()) {
-            say(Kind.PROBLEM, "No step types, chooses or checks “" + from + "”: nothing changed.");
+            say(Kind.PROBLEM, Said.of("builder.valueNotFound", from));
             return;
         }
         keep.accept(session.testToSave());
         int first = session.state().firstStepNumber();
-        say(Kind.DONE, "“" + from + "” is now “" + to + "” in " + ChatCommand.described(changed.stream().map(index -> first + index).toList()) + ".");
+        say(Kind.DONE, Said.of("builder.valueReplaced", from, to, ChatCommand.named(changed.stream().map(index -> first + index).toList())));
         try {
-            say(Kind.INFO, "Playing the test, to check its steps still work…");
+            say(Kind.INFO, Said.of("builder.playingTest"));
             stoppable(() -> session.playToTheEnd(siteLogin));
-            say(Kind.DONE, "The test's steps still work.");
+            say(Kind.DONE, Said.of("builder.testStillWorks"));
         } catch (JTestsException broken) {
             problemOrStopped(broken);
         }
@@ -297,7 +297,7 @@ final class TestBuilder {
                 return;
             }
             StepEdit next = edits.get(i);
-            say(Kind.INFO, "Edit " + (i + 1) + " of " + edits.size() + ": " + next.edit().said() + "…");
+            say(Kind.INFO, Said.of("builder.editOf", i + 1, edits.size(), next.edit().said()));
             switch (next.edit()) {
                 case ChatCommand.Expect expect -> expectAt(next.index(), expect.request(), siteLogin);
                 case ChatCommand.Change change -> changeStep(next.index(), change.instruction(), siteLogin);
@@ -318,8 +318,8 @@ final class TestBuilder {
         List<PlanStep> held;
         StepEdit start = inOrder.getFirst();
         try {
-            say(Kind.INFO, "Edit 1 of " + inOrder.size() + ": " + start.edit().said() + "…");
-            say(Kind.INFO, "Doing step " + (first + start.index()) + " again out of sight…");
+            say(Kind.INFO, Said.of("builder.editOf", 1, inOrder.size(), start.edit().said()));
+            say(Kind.INFO, Said.of("builder.doingAgain", first + start.index()));
             held = stoppable(() -> session.cutForCheck(start.index(), checkAsked(start), siteLogin));
         } catch (JTestsException refused) {
             problemOrStopped(refused);
@@ -333,7 +333,7 @@ final class TestBuilder {
             PlanStep was = held.getFirst();
             boolean found = false;
             try {
-                say(Kind.INFO, "Finding the check…");
+                say(Kind.INFO, Said.of("builder.findingCheck"));
                 found = findExpected(number);
             } catch (JTestsException refused) {
                 problemOrStopped(refused);
@@ -341,8 +341,7 @@ final class TestBuilder {
             if (found) anyHeld = true;
             else {
                 session.restoreStep(edit.index(), was);
-                if (!job.stopAsked()) say(Kind.PROBLEM, "No check of that held on the page: step " + number
-                        + (was.expected() == null ? " is kept without one." : " keeps its own: " + was.expected().caption()));
+                if (!job.stopAsked()) say(Kind.PROBLEM, noCheckHeld(number, was));
             }
             List<PlanStep> rest = held.subList(1, held.size());
             if (i == inOrder.size() - 1 || job.stopAsked()) {
@@ -353,8 +352,8 @@ final class TestBuilder {
             StepEdit next = inOrder.get(i + 1);
             int between = next.index() - edit.index() - 1;
             try {
-                say(Kind.INFO, "Edit " + (i + 2) + " of " + inOrder.size() + ": " + next.edit().said() + "…");
-                say(Kind.INFO, "Doing step " + (first + next.index()) + " again, on from step " + number + "…");
+                say(Kind.INFO, Said.of("builder.editOf", i + 2, inOrder.size(), next.edit().said()));
+                say(Kind.INFO, Said.of("builder.doingAgainFrom", first + next.index(), number));
                 held = stoppable(() -> session.advanceForCheck(rest, between, checkAsked(next)));
             } catch (JTestsException refused) {
                 problemOrStopped(refused);
@@ -362,6 +361,11 @@ final class TestBuilder {
             }
         }
         if (anyHeld) keep.accept(session.testToSave());
+    }
+
+    /** No check found for step {@code number}: it keeps the one it had, or none. */
+    private static Said noCheckHeld(int number, PlanStep was) {
+        return was.expected() == null ? Said.of("builder.noCheckWithout", number) : Said.of("builder.noCheckOwn", number, was.expected().caption());
     }
 
     private static String checkAsked(StepEdit edit) {
@@ -375,10 +379,10 @@ final class TestBuilder {
                 case StepOutcome.Check _ -> {
                     switch (stoppable(session::performCheck)) {
                         case StepOutcome.Checked(BrowserStep check, int checked) -> {
-                            say(Kind.DONE, "Step " + checked + " now checks: " + check.caption());
+                            say(Kind.DONE, Said.of("builder.nowChecks", checked, check.caption()));
                             return true;
                         }
-                        case StepOutcome.NotHeld(String message) -> say(Kind.INFO, message);
+                        case StepOutcome.NotHeld(String message) -> say(Kind.INFO, Said.asIs(message));
                         case StepOutcome.NoExpected _ -> {
                             return false;
                         }
@@ -411,7 +415,7 @@ final class TestBuilder {
             proposed.accept(own.get());
             return;
         }
-        say(Kind.INFO, "Reading that change of the steps with the model…");
+        say(Kind.INFO, Said.of("builder.readingChange"));
         // numbered in part only, the sentence mixes numbers and words: the model reads it better as it was said
         String asked = numbered.isEmpty() || numbering.partial() ? sentence : numbered;
         Optional<ChatCommand> edit;
@@ -436,11 +440,6 @@ final class TestBuilder {
         return state.login() != null ? TestPlan.LOGIN_STEP : TestPlan.OPEN_STEP;
     }
 
-    /** "Step 1", or "Steps 1 to N". */
-    private static String upTo(int last) {
-        return last == TestPlan.OPEN_STEP ? "Step 1" : "Steps 1 to " + last;
-    }
-
     /**
      * Adds one action, with its expected result: whether it did — not when the model says there is nothing to do, or
      * the user stopped it. A step still waiting for its expected result — the last message stopped before it came —
@@ -454,7 +453,7 @@ final class TestBuilder {
                 offer = stoppable(session::proposeNext);
             } catch (JTestsException nothing) {
                 if (job.stopAsked()) throw nothing;
-                throw new JTestsException(nothing.getMessage() + STRONGER_MODEL);
+                throw new JTestsException(Said.sentences(nothing.said(), STRONGER_MODEL));
             }
             switch (offer) {
                 case StepOutcome.Finished(String summary) -> {
@@ -463,7 +462,7 @@ final class TestBuilder {
                 }
                 case StepOutcome.NoExpected(String message) -> {
                     // no expected result found: the action stays without one
-                    say(Kind.INFO, message);
+                    say(Kind.INFO, Said.asIs(message));
                     keep.accept(session.testToSave());
                     if (added) return true;
                 }
@@ -479,13 +478,12 @@ final class TestBuilder {
                     StepOutcome.Added done = stoppable(session::performAction);
                     added = true;
                     PlanStep step = done.step();
-                    say(Kind.DONE, "Step " + done.number() + " added: " + step.action().caption() + " (" + step.action().describe() + ")");
+                    say(Kind.DONE, Said.of("builder.stepAdded", done.number(), step.action().caption(), step.action().describe()));
                     if (!action.unnamed().isEmpty()) {
-                        say(Kind.INFO, "Step " + done.number() + " acts on " + action.unnamed() + ", which has none of your words: "
-                                + "if it is not what you meant, say undo.");
+                        say(Kind.INFO, Said.of("builder.actsOnUnnamed", done.number(), action.unnamed()));
                     }
                     if (!done.landing().isEmpty()) {
-                        say(Kind.INFO, "Step " + done.number() + " goes to " + done.landing() + ": if it is not what you meant, say undo.");
+                        say(Kind.INFO, Said.of("builder.goesTo", done.number(), done.landing()));
                     }
                     keep.accept(session.testToSave());
                 }
@@ -502,16 +500,16 @@ final class TestBuilder {
     private boolean checkExpected() {
         return switch (stoppable(session::performCheck)) {
             case StepOutcome.Checked(BrowserStep check, int number) -> {
-                say(Kind.DONE, "Step " + number + " checked: " + check.caption());
+                say(Kind.DONE, Said.of("builder.checked", number, check.caption()));
                 keep.accept(session.testToSave());
                 yield true;
             }
             case StepOutcome.NotHeld(String message) -> {
-                say(Kind.INFO, message);
+                say(Kind.INFO, Said.asIs(message));
                 yield false;
             }
             case StepOutcome.NoExpected(String message) -> {
-                say(Kind.INFO, message);
+                say(Kind.INFO, Said.asIs(message));
                 keep.accept(session.testToSave());
                 yield true;
             }
@@ -521,7 +519,7 @@ final class TestBuilder {
     /** What the builder says when the user stopped it, once; any other refusal, as a problem — one the site's login settles, so. */
     private void problemOrStopped(JTestsException refused) {
         if (job.stopAsked()) stopped();
-        else say(Kind.of(refused), refused.getMessage());
+        else say(Kind.of(refused), refused.said());
     }
 
     private boolean saidStopped;
@@ -529,7 +527,7 @@ final class TestBuilder {
     private void stopped() {
         if (saidStopped) return;
         saidStopped = true;
-        say(Kind.INFO, Conversation.STOPPED);
+        say(Kind.INFO, Said.of("chat.stopped"));
     }
 
     /**
@@ -541,7 +539,7 @@ final class TestBuilder {
         return job.waitFor(wait::get);
     }
 
-    private void say(Kind kind, String text) {
-        session.addToChat(kind, text);
+    private void say(Kind kind, Said said) {
+        session.addToChat(kind, said);
     }
 }

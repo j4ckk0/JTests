@@ -23,6 +23,8 @@ package org.jtools.jtests.core.build;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+import org.jtools.jtests.core.Said;
+
 
 /**
  * The conversation about the test worked on: what the user said, and what JTests did, as it did it. In memory only,
@@ -35,8 +37,8 @@ final class ChatLog {
 
     private final List<ChatEntry> entries = new CopyOnWriteArrayList<>();
 
-    void add(ChatEntry.Kind kind, String text) {
-        entries.add(new ChatEntry(kind, text));
+    void add(ChatEntry.Kind kind, Said said) {
+        entries.add(new ChatEntry(kind, said));
         while (entries.size() > MAX_LINES) entries.removeFirst();
     }
 

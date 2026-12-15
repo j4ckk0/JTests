@@ -23,9 +23,19 @@ package org.jtools.jtests.core.build;
 import java.util.Locale;
 
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.Said;
 
-/** One line of the conversation ({@link ChatLog}): the user's, or JTests' saying what it does, has done, or could not do. */
-public record ChatEntry(Kind kind, String text) {
+/**
+ * One line of the conversation ({@link ChatLog}): the user's, or JTests' saying what it does, has done, or could not
+ * do — a sentence, written in the language of the page that reads it.
+ */
+public record ChatEntry(Kind kind, Said said) {
+
+    /** The line in English: what the log and the tests read. */
+    public String text() {
+        return said.english();
+    }
+
     public enum Kind {
         USER,
         /** The user's message sent while JTests works: taken once it has finished. */

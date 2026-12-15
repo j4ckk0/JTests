@@ -28,6 +28,7 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.logging.Logger;
 
@@ -36,6 +37,7 @@ import org.jtools.framework.server.Exchange;
 import org.jtools.framework.server.WebServer;
 import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.JTests;
+import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.build.BuildSession;
 import org.jtools.jtests.core.build.BuildState;
 import org.jtools.jtests.core.build.ChatCommand;
@@ -139,25 +141,27 @@ final class BuildApi {
     }
 
     /**
-     * The endpoint of a call of Build: the whole Build state it leaves. Refused for want of the site's login
-     * ({@link LoginMissingException}), it is a 409 that says so beside its reason — {@code {"error", "needsLogin": true}}
-     * —, for the page to offer to give the login there; any other refusal is the server's {@code {"error"}}.
+     * The endpoint of a call of Build: the whole Build state it leaves, its sentences in the page's language. Refused
+     * for want of the site's login ({@link LoginMissingException}), it is a 409 that says so beside its reason —
+     * {@code {"error", "needsLogin": true}} —, for the page to offer to give the login there; any other refusal of
+     * JTests' is a 409 {@code {"error"}}, said in the page's language too.
      */
     private static WebServer.Endpoint chat(ChatCall call) {
         return ex -> {
             try {
-                return state(call.answer(ex));
-            } catch (LoginMissingException missing) {
-                LOG.info(() -> ex.getRequestMethod() + " " + ex.getRequestURI().getPath() + " refused: " + missing.getMessage());
+                return state(call.answer(ex), ex.language());
+            } catch (JTestsException refused) {
+                LOG.info(() -> ex.getRequestMethod() + " " + ex.getRequestURI().getPath() + " refused: " + refused.getMessage());
                 Map<String, Object> out = Json.obj();
-                out.put("error", missing.getMessage());
-                out.put("needsLogin", true);
+                out.put("error", refused.said().in(ex.language()));
+                if (refused instanceof LoginMissingException) out.put("needsLogin", true);
                 return Answer.json(409, out);
             }
         };
     }
 
-    static Map<String, Object> state(BuildState state) {
+    /** The Build state, its chat's lines written in that language. */
+    static Map<String, Object> state(BuildState state, Locale language) {
         Map<String, Object> out = Json.obj();
         out.put("site", state.siteId());
         out.put("connection", state.connection().jsonName());
@@ -180,7 +184,7 @@ final class BuildApi {
         out.put("ready", state.ready());
         out.put("demo", demo(state.demo()));
         out.put("windowShown", state.windowShown());
-        out.put("chat", state.chat().stream().map(entry -> Map.of("kind", entry.kind().jsonName(), "text", entry.text())).toList());
+        out.put("chat", state.chat().stream().map(entry -> Map.of("kind", entry.kind().jsonName(), "text", entry.said().in(language))).toList());
         out.put("working", state.working());
         return out;
     }
