@@ -402,11 +402,14 @@ public final class Conversation {
                 + "(?!(?:to|on|onto|into|in|at|through|down|up|back|vers|dans|sur|en)(?!\\p{L}))[^\\n]*?(?<!\\p{L})(?:(?:to|at)\\s+the\\s+(?:end|start|beginning|top|bottom)"
                 + "|[àa]\\s+la\\s+fin|au\\s+d[ée]but|en\\s+premier|en\\s+dernier)(?!\\p{L})");
         /** What a sentence would replace: the words after "instead of", to the end of the clause. */
-        private static final java.util.regex.Pattern INSTEAD = java.util.regex.Pattern.compile("(?U)(?<!\\p{L})(?:instead\\s+of|rather\\s+than|au\\s+lieu\\s+de"
+        private static final java.util.regex.Pattern INSTEAD = java.util.regex.Pattern.compile("(?U)(?<!\\p{L})(?:instead\\s+of|rather\\s+than|au\\s+lieu\\s+(?:de|du|des|d')"
                 + "|[àa]\\s+la\\s+place\\s+de)\\s+([^,.;:\\n]+)");
         /** "don't check the sent folder": a check dropped, or a box left unticked — what it names, to the clause's end. */
         private static final java.util.regex.Pattern DONT_CHECK = java.util.regex.Pattern.compile("(?U)^(?:don't|dont|do\\s+not)\\s+check\\s+"
                 + "(?!that(?!\\p{L})|whether(?!\\p{L}))([^,.;:\\n]+)");
+        /** "first of all, …", "tout d'abord, …": the test's start, or a way of speaking. */
+        private static final java.util.regex.Pattern FIRST_OF_ALL = java.util.regex.Pattern.compile("(?U)^(?:first\\s+of\\s+all|first\\s+thing|before\\s+anything(?:\\s+else)?"
+                + "|tout\\s+d'abord|avant\\s+tout|d'abord)(?!\\p{L})");
         /** What a sentence would be done after: "after opening my loans, …", to the comma — never the login, step 2. */
         private static final java.util.regex.Pattern AFTER_DOING = java.util.regex.Pattern.compile("(?U)^(?:after|before|apr[eè]s|avant)\\s+"
                 + "(?!(?:logging|signing)\\s+(?:in|on)(?!\\p{L})|s'[eê]tre\\s+connect|(?:d')?avoir\\s+connect)(\\p{L}+ing(?!\\p{L})[^,.;:\\n]*"
@@ -426,7 +429,7 @@ public final class Conversation {
         static boolean mayBeAChange(String sentence, List<org.jtools.jtests.core.plan.PlanStep> steps) {
             if (steps.isEmpty() || ChatCommand.stepsAsked(sentence).size() > 1) return false;
             String lower = sentence.strip().toLowerCase(java.util.Locale.ROOT).replace('’', '\'');
-            if (TO_AN_EDGE.matcher(lower).find()) return true;
+            if (TO_AN_EDGE.matcher(lower).find() || FIRST_OF_ALL.matcher(lower).find()) return true;
             java.util.regex.Matcher instead = INSTEAD.matcher(lower);
             if (instead.find() && StepWords.namesAStep(instead.group(1), steps, 1)) return true;
             java.util.regex.Matcher noCheck = DONT_CHECK.matcher(lower);

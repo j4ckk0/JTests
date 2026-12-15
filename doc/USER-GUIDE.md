@@ -30,7 +30,9 @@ It works in three modes, from one page, **Build**:
   | the login | *log in by hand* |
   | take back | *undo*, *redo* |
 
-  In French, say them to *tu*, to *vous* or in the infinitive: *supprime*, *supprimez*, *supprimer l'étape 3*.
+  In French, say them to *tu*, to *vous* or in the infinitive: *supprime*, *supprimez*, *supprimer l'étape 3*. A step
+  named by its place — *the second step*, *la troisième étape* — is the list's, step 2 or 3, said back for a *yes*
+  first, as you may count your own steps only.
 
   *Undo* takes back the last order that changed the test — however many steps it added —, again and
   again, and *redo* does it again; once the test changes on its own page, or another test is opened, there is nothing

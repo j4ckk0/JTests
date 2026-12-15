@@ -69,6 +69,7 @@ final class StepNumbering {
      * "don't check the sent folder", "ne vérifie plus la page du livre", and what names it.
      */
     private static final Pattern NO_CHECK = Pattern.compile("(?U)(?:please\\s+)?(?:no\\s+need\\s+to\\s+check|stop\\s+checking|no\\s+longer\\s+check"
+            + "|(?:plus|pas)\\s+besoin\\s+de\\s+v[ée]rifier"
             + "|(?:don't|dont|do\\s+not)\\s+check|ne\\s+v[ée]rifie[sz]?\\s+(?:plus|pas)|ne\\s+(?:plus|pas)\\s+v[ée]rifier|arr[eê]te[sz]?\\s+de\\s+v[ée]rifier)"
             + "\\s+(?:that\\s+|whether\\s+|que\\s+|qu'|si\\s+)?(.+?)(?:\\s+any\\s?more|\\s+anymore)?\\s*[.!]?");
 
@@ -88,10 +89,13 @@ final class StepNumbering {
     /** A sentence {@link #numbered}, and whether some step it names by words was left so: two steps have them. */
     record Numbering(String text, boolean partial) {}
 
-    static Numbering numbering(String sentence, List<PlanStep> steps, int first) {
+    static Numbering numbering(String said, List<PlanStep> steps, int first) {
+        // a step named by its place, "the second step", is the list's: numbered as such
+        String sentence = ChatCommand.ordinalsInFigures(said);
+        boolean byPlace = !sentence.equals(said);
         // a check no longer wanted, named by its step's words or its own: the chat's form for dropping it
         Matcher noCheck = NO_CHECK.matcher(sentence.strip().toLowerCase(Locale.ROOT).replace('’', '\''));
-        if (noCheck.matches()) {
+        if (!byPlace && noCheck.matches()) {
             int named = StepWords.namedBest(noCheck.group(1), steps);
             return new Numbering(named < 0 ? "" : "drop the check of step " + (first + named), false);
         }
@@ -151,7 +155,7 @@ final class StepNumbering {
             spans.add(new int[] {start, end});
             names.add((place.group(1).startsWith("a") && !place.group(1).equals("after") ? "l'étape " : "step ") + (first + named));
         }
-        if (spans.isEmpty()) return new Numbering("", false);
+        if (spans.isEmpty()) return new Numbering(byPlace ? sentence : "", false);
         StringBuilder out = new StringBuilder(head);
         List<Integer> order = new ArrayList<>();
         for (int i = 0; i < spans.size(); i++) order.add(i);

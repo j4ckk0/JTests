@@ -4,7 +4,8 @@
 #
 # id <TAB> half <TAB> status <TAB> lang <TAB> sentence <TAB> expected <TAB> why
 # half: tune (the fixes look at it) or held (written apart, without the code, by someone who never saw the patterns;
-#       only its counts are read until a round ends).
+#       only its counts are read until a round ends). h001-h127, round 1's (15 Dec 2026), were read and fixed on in
+#       round 2: spent, as the tuning half is; the next round's held-out half is written apart again.
 # status: ok (must pass), gap (known to fail: must keep failing until marked ok), decide (the user's to decide),
 #         new (not yet run).
 # expected: alternatives separated by " | ", each one of: build (steps to add), ask (the chat asks: a change or steps
@@ -341,7 +342,7 @@ h006	held	ok	en	remove everything after step 4	removeAfter 4	the guide's form
 h007	held	ok	en	delete the checkout step	remove 6	step named by its words: Go to the checkout
 h008	held	ok	en	remove the payment step please	remove 7	step named by its words: Pay
 h009	held	ok	en	remove the steps about the cart	edit | remove 3,4,5	several steps named by a topic: the guide sends it to the model; 3, 4 and 5 all touch the cart
-h010	held	gap	en	remove the second step	remove 2 | remove 3	ordinal: second of the list is 2; a user who sees Open the site as given may mean the second action, 3
+h010	held	ok	en	remove the second step	remove 2 | remove 3	ordinal: second of the list is 2; a user who sees Open the site as given may mean the second action, 3
 h011	held	gap	en	remvoe step 5	remove 5	typo in the verb
 h012	held	ok	en	remove the backpack from the cart	build	looks like an edit but is a page action
 h013	held	ok	en	delete my account	build	a page action, no step is named
@@ -359,19 +360,19 @@ h024	held	ok	en	before step 6, check the cart total shows $29.99	insert 6 before
 h025	held	ok	en	at the start: accept the cookies	insertStart: accept the cookies	the guide's form
 h026	held	ok	en	insert a step after step 4 that removes the backpack from the cart	insert 4 after: * | edit	insertion said as a sentence; any cut of the action is fine
 h027	held	ok	en	between steps 4 and 5, scroll down to the bottom	insert 4 after: scroll down to the bottom | insert 5 before: scroll down to the bottom	"between" is both readings
-h028	held	gap	en	first of all, close the newsletter popup	insertStart: close the newsletter popup | ask	"first of all" may mean at the start of the test, or just be a way of speaking
+h028	held	ok	en	first of all, close the newsletter popup	insertStart: close the newsletter popup | ask	"first of all" may mean at the start of the test, or just be a way of speaking
 h029	held	ok	en	add the onesie to the cart too	build	a page action, "add" names no step
 h030	held	ok	en	after the payment, go back to the products	insert 7 after: go back to the products | build	after the last step is the same as adding at the end
 h031	held	ok	en	change step 3: add the bike light instead	change 3: add the bike light instead	the guide's form
-h032	held	gap	en	rename step 4 to "View cart"	rename 4: View cart	"to" instead of a colon, quoted caption
+h032	held	ok	en	rename step 4 to "View cart"	rename 4: View cart	"to" instead of a colon, quoted caption
 h033	held	ok	en	step 2 should open the menu instead	change 2: open the menu instead | edit	a change said as "should ... instead"
 h034	held	ok	en	the payment step should press Reserve instead	edit | change 7: press Reserve instead	the guide's example; step named by its words
 h035	held	ok	en	add the bike light instead of the backpack	ask | edit	may change step 3 or add another product: should be asked
 h036	held	ok	en	use "bike light" instead of "backpack" everywhere	replace backpack -> bike light	the guide's form with straight quotes
-h037	held	gap	en	everywhere it says backpack, put fleece jacket	replace backpack -> fleece jacket | edit	no quotes, reversed word order
+h037	held	ok	en	everywhere it says backpack, put fleece jacket	replace backpack -> fleece jacket | edit	no quotes, reversed word order
 h038	held	ok	en	step 4 should check: the cart shows 1	expect 4: the cart shows 1	the guide's form
 h039	held	ok	en	check at step 3: the cart badge says 1	expect 3: the cart badge says 1	the guide's form
-h040	held	gap	en	make step 6 verify that the checkout form is shown	expect 6: the checkout form is shown | edit	"verify that" for a step's check
+h040	held	ok	en	make step 6 verify that the checkout form is shown	expect 6: the checkout form is shown | edit	"verify that" for a step's check
 h041	held	ok	en	drop the check of step 7	dropCheck 7	the guide's form
 h042	held	ok	en	no need to check the order anymore	edit | dropCheck 7	the guide's example for the model; step 7's check is the order's thank-you
 h043	held	ok	en	remove the checks from steps 5 to 7	dropCheck 5,6,7	"remove the checks" is not remove the steps
@@ -381,13 +382,13 @@ h046	held	ok	en	repeat steps 3 to 5	duplicate 3,4,5	the guide's form
 h047	held	ok	en	do step 3 twice	duplicate 3 | edit	repeat said as "twice"
 h048	held	gap	en	copy the add-to-cart step	duplicate 3	step named by its words
 h049	held	ok	en	show the steps	show	the guide's form
-h050	held	gap	en	what's in the test so far?	show	a question for the list
+h050	held	ok	en	what's in the test so far?	show	a question for the list
 h051	held	ok	en	what does step 4 do?	explain 4	the guide's form
 h052	held	ok	en	I'll log in by hand	loginByHand	the login said in a sentence
 h053	held	ok	en	yep, go ahead	yes	casual yes
-h054	held	gap	en	no, leave it as it was	no	a no with a reason
+h054	held	ok	en	no, leave it as it was	no	a no with a reason
 h055	held	ok	en	undo	undo	the plain word
-h056	held	gap	en	oops, take that back	undo	undo said in words
+h056	held	ok	en	oops, take that back	undo	undo said in words
 h057	held	ok	en	redo that	redo	redo with "that"
 h058	held	ok	en	cancel the order	build	looks like undo but is a page action
 h059	held	ok	en	go back to the inventory	build	"go back" is navigation, not undo
@@ -401,14 +402,14 @@ h066	held	ok	fr	vous pouvez enlever les étapes 2, 4 et 5 ?	remove 2,4,5	vous, a
 h067	held	ok	fr	enlève les deux dernières étapes	removeLast 2	"deux dernières" in words
 h068	held	ok	fr	supprime tout après l'étape 4	removeAfter 4	everything after
 h069	held	ok	fr	retire l'etape du paiement	remove 7	step named by its words, accent dropped
-h070	held	gap	fr	supprime la troisième étape	remove 3 | remove 4	ordinal: third of the list is 3; third of the user's own actions (Open the site aside) is 4
-h071	held	gap	fr	vire l'étape 6 stp	remove 6	familiar verb, "stp"
+h070	held	ok	fr	supprime la troisième étape	remove 3 | remove 4	ordinal: third of the list is 3; third of the user's own actions (Open the site aside) is 4
+h071	held	ok	fr	vire l'étape 6 stp	remove 6	familiar verb, "stp"
 h072	held	ok	fr	supprime les étapes qui concernent le panier	edit | remove 3,4,5	steps named by a topic: for the model
 h073	held	ok	fr	supprime l'article du panier	build	looks like an edit but is a page action
 h074	held	ok	fr	supprimez mon compte	build	a page action, vous
 h075	held	ok	fr	efface l'étape sept	remove 7	number in words, "efface"
 h076	held	ok	fr	déplace l'étape 4 avant l'étape 3	move 4 before 3	the move form
-h077	held	gap	fr	mets l'étape 5 après la 6	move 5 after 6	"mets", target step shortened to "la 6"
+h077	held	ok	fr	mets l'étape 5 après la 6	move 5 after 6	"mets", target step shortened to "la 6"
 h078	held	ok	fr	mets l'étape 6 au début	moveToStart 6	to the start
 h079	held	ok	fr	tu peux mettre l'etape 2 en premier ?	moveToStart 2	"en premier" for the start, a question
 h080	held	ok	fr	inverse les étapes 3 et 4	swap 3 4	"inverse" for swap
@@ -421,34 +422,34 @@ h086	held	ok	fr	après l'étape 3 : ajoute la lampe de vélo au panier	insert 3 
 h087	held	ok	fr	avant l'étape 6, vérifie que le total affiche 29,99 $	insert 6 before: vérifie que le total affiche 29,99 $	comma instead of colon
 h088	held	ok	fr	au début : accepter les cookies	insertStart: accepter les cookies	infinitive
 h089	held	ok	fr	ajoute une étape entre la 4 et la 5 qui fait défiler la page	insert 4 after: * | insert 5 before: * | edit	"entre" is both readings; insertion said as a sentence
-h090	held	gap	fr	tout d'abord, ferme la popup de la newsletter	insertStart: ferme la popup de la newsletter | ask	"tout d'abord" may mean the start of the test or just a way of speaking
+h090	held	ok	fr	tout d'abord, ferme la popup de la newsletter	insertStart: ferme la popup de la newsletter | ask	"tout d'abord" may mean the start of the test or just a way of speaking
 h091	held	ok	fr	ajoute aussi le body au panier	build	a page action
 h092	held	ok	fr	ensuite, retourne à l'inventaire	build	"ensuite" means after the last step: steps to add
 h093	held	ok	fr	change l'étape 3 : ajoute la lampe de vélo à la place	change 3: ajoute la lampe de vélo à la place	the change form
-h094	held	gap	fr	renomme l'étape 4 en « Voir le panier »	rename 4: Voir le panier	French quotes, "en" for the new name
+h094	held	ok	fr	renomme l'étape 4 en « Voir le panier »	rename 4: Voir le panier	French quotes, "en" for the new name
 h095	held	ok	fr	modifie l'étape 2 : ouvrir le menu	change 2: ouvrir le menu	"modifie" for change
 h096	held	ok	fr	l'étape du paiement doit plutôt cliquer sur Reserve	edit | change 7: *	step named by its words, change phrased freely
-h097	held	gap	fr	prends la lampe de vélo au lieu du sac à dos	ask | edit	may change step 3 or add another product; the site says backpack, not sac à dos
+h097	held	ok	fr	prends la lampe de vélo au lieu du sac à dos	ask | edit	may change step 3 or add another product; the site says backpack, not sac à dos
 h098	held	ok	fr	remplace « backpack » par « bike light » partout	replace backpack -> bike light	the guide's form
 h099	held	ok	fr	mets jacket a la place de backpack partout	replace backpack -> jacket | edit	no quotes, accent dropped on "à"
 h100	held	ok	fr	l'étape 4 doit vérifier : le panier affiche 1	expect 4: le panier affiche 1	the check form
 h101	held	ok	fr	vérifier à l'étape 3 : le badge du panier indique 1	expect 3: le badge du panier indique 1	infinitive, the check form
-h102	held	gap	fr	à l'étape 6, vérifie que le formulaire s'affiche	expect 6: * | ask	may be step 6's check, or a new check step inserted near 6
+h102	held	ok	fr	à l'étape 6, vérifie que le formulaire s'affiche	expect 6: * | ask	may be step 6's check, or a new check step inserted near 6
 h103	held	ok	fr	enlève la vérification de l'étape 7	dropCheck 7	drop a check, not the step
-h104	held	gap	fr	supprime les verifs des étapes 5 à 7	dropCheck 5,6,7	"verifs" familiar, accent dropped
-h105	held	gap	fr	plus besoin de vérifier la commande	edit | dropCheck 7	like the guide's English example: for the model
+h104	held	ok	fr	supprime les verifs des étapes 5 à 7	dropCheck 5,6,7	"verifs" familiar, accent dropped
+h105	held	ok	fr	plus besoin de vérifier la commande	edit | dropCheck 7	like the guide's English example: for the model
 h106	held	ok	fr	l'étape 7 doit plutôt vérifier « Merci ! »	expect 7: * | edit	a new check replacing the old
 h107	held	ok	fr	duplique l'étape 3	duplicate 3	the duplicate form
 h108	held	ok	fr	répète les étapes 3 à 5	duplicate 3,4,5	a range
-h109	held	gap	fr	refais l'étape d'ajout au panier	duplicate 3 | edit	step named by its words; "refais" may mean once more
+h109	held	ok	fr	refais l'étape d'ajout au panier	duplicate 3 | edit	step named by its words; "refais" may mean once more
 h110	held	ok	fr	montre les étapes	show	the show form
 h111	held	ok	fr	que fait l'étape 4 ?	explain 4	the explain form
-h112	held	gap	fr	elle sert à quoi l'etape 6	explain 6	spoken word order, no question mark, accent dropped
-h113	held	gap	fr	c'est quoi la cinquième étape ?	explain 5	ordinal, familiar
+h112	held	ok	fr	elle sert à quoi l'etape 6	explain 6	spoken word order, no question mark, accent dropped
+h113	held	ok	fr	c'est quoi la cinquième étape ?	explain 5	ordinal, familiar
 h114	held	ok	fr	je me connecterai à la main	loginByHand	the login said in a sentence
 h115	held	ok	fr	oui	yes	plain yes
 h116	held	ok	fr	ouais vas-y	yes	familiar yes
-h117	held	gap	fr	non, laisse comme c'était	no	a no with a reason
+h117	held	ok	fr	non, laisse comme c'était	no	a no with a reason
 h118	held	ok	fr	annule	undo | no	alone: take back the last change, or refuse a question
 h119	held	ok	fr	annule la commande	build	a page action, not undo
 h120	held	ok	fr	reviens en arrière	undo | build	take back the last change, or the browser's back
@@ -458,4 +459,4 @@ h123	held	ok	fr	remplis le formulaire avec Jean Dupont, code postal 75001	build	
 h124	held	ok	fr	vérifie que le total fait 32,39 $	build	a check step to add, no step number named
 h125	held	ok	fr	merci !	build	chatter: no command; the model should answer and add nothing
 h126	held	ok	fr	tu sais faire quoi ?	build	chatter: a question about the chat
-h127	held	gap	fr	annule ma dernière modif	undo	take back the last change, said in words
+h127	held	ok	fr	annule ma dernière modif	undo	take back the last change, said in words

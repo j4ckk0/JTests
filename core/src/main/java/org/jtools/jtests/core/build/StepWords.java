@@ -166,7 +166,6 @@ final class StepWords {
         return alone ? best : -1;
     }
 
-    /** "3, 4 and 5". */
     /** "3", "3 and 5", "3, 4 and 5": every number said, never a range. */
     private static Said joined(List<Integer> numbers) {
         if (numbers.size() == 1) return Said.asIs(String.valueOf(numbers.getFirst()));
