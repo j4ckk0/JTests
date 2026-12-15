@@ -38,7 +38,6 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
 
-import org.jtools.jtests.core.JTestsException;
 
 /**
  * A model pack's archive read entry by entry, as it streams — a pack weighs gigabytes, never held in memory: a tar.gz
