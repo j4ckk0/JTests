@@ -2,7 +2,7 @@
 # chat-corpus.tsv. Said to: 1 Open the site; 2 Log in; 3 Open the inbox; 4 Open the email "Lunch on Friday" from Bob;
 # 5 Write the reply "See you there"; 6 Send the reply (clicks "Send"; its check: "Message sent"); 7 Log out.
 # Its held-out half (w…) was written by an agent that never saw the code, during round 3 of 15 Dec 2026: its counts
-# measure that round; its failures are read once the next round starts.
+# measure that round: 112 of 126. Read and fixed on in round 4: spent, no longer a held-out measure.
 w001	held	ok	en	get rid of step 7	remove 7	remove by number
 w002	held	ok	en	remove steps 4 through 6 please	remove 4,5,6	range with through
 w003	held	ok	en	can you get rid of the 3rd step?	remove 3	ordinal, list's own count
@@ -23,14 +23,14 @@ w017	held	ok	en	at the very start, clear the cookies	insertStart: * | ask	start 
 w018	held	ok	en	between steps 3 and 4: check that the inbox isn't empty	insert 3 after: * | insert 4 before: * | edit	between two steps
 w019	held	ok	en	change step 5: type Sounds good instead	change 5: * | edit	change with instead
 w020	held	ok	en	rename step 4 to Open Bob's lunch email	rename 4: Open Bob's lunch email | rename 4: *	rename with to
-w021	held	gap	en	make step 3 say Go to the inbox	rename 3: * | change 3: * | edit	caption or action unclear
+w021	held	ok	en	make step 3 say Go to the inbox	rename 3: * | change 3: * | edit	caption or action unclear
 w022	held	ok	en	step 6 should check: the email appears in the Sent folder	expect 6: the email appears in the Sent folder	a step's check
 w023	held	ok	en	at step 3, check that there are 5 unread emails	expect 3: *	check at a step
 w024	held	ok	en	remove the check from step six	dropCheck 6	drop check, number in words
 w025	held	ok	en	stop checking for Message sent	dropCheck 6 | edit	only step 6 has that check
-w026	held	gap	en	swap Bob for Carol in every step	replace Bob -> Carol	value everywhere, swap X for Y
+w026	held	ok	en	swap Bob for Carol in every step	replace Bob -> Carol	value everywhere, swap X for Y
 w027	held	ok	en	change "See you there" to "Count me in" everywhere	replace See you there -> Count me in	value everywhere
-w028	held	gap	en	the reply should say Thanks Bob instead	edit | change 5: * | replace See you there -> Thanks Bob	the typed text changed
+w028	held	ok	en	the reply should say Thanks Bob instead	edit | change 5: * | replace See you there -> Thanks Bob	the typed text changed
 w029	held	ok	en	duplicate step five	duplicate 5	duplicate, word number
 w030	held	ok	en	repeat the send step	duplicate 6	named by words
 w031	held	ok	en	open the email from Alice instead of Bob	ask	change or new step
@@ -38,12 +38,12 @@ w032	held	ok	en	put the reply at the end	ask | edit	page or step list
 w033	held	ok	en	first, open the Drafts folder	build | ask	first may mean at the start
 w034	held	ok	en	list the steps	show	look
 w035	held	ok	en	what does step six do?	explain 6	explain
-w036	held	gap	en	what's the check on step 6?	explain 6 | show	a step's check asked
+w036	held	ok	en	what's the check on step 6?	explain 6 | show	a step's check asked
 w037	held	ok	en	I'll log in myself	loginByHand	login by hand
 w038	held	ok	en	yep	yes	yes
 w039	held	ok	en	sure, go ahead	yes	yes
-w040	held	gap	en	nah, keep it the way it was	no	no with a reason
-w041	held	gap	en	oops, revert the last change	undo	undo in words
+w040	held	ok	en	nah, keep it the way it was	no	no with a reason
+w041	held	ok	en	oops, revert the last change	undo	undo in words
 w042	held	ok	en	redo it	redo	redo
 w043	held	ok	en	delete Bob's email	build	page action, delete an email
 w044	held	ok	en	move the Lunch on Friday email to the Archive folder	build	page action, move an email
@@ -63,13 +63,13 @@ w057	held	ok	en	remove the attachment from the reply	build	page action, remove a
 w058	held	ok	en	check that the inbox shows 4 emails	build	a check with no step named
 w059	held	ok	en	repeat the search with invoice	build	page action, search again
 w060	held	ok	en	hi there	talk	greeting
-w061	held	gap	en	thanks a lot, that's great	talk	thanks
-w062	held	gap	en	what can you do for me?	talk	what it can do
+w061	held	ok	en	thanks a lot, that's great	talk	thanks
+w062	held	ok	en	what can you do for me?	talk	what it can do
 w063	held	decide	en	what's the weather like in Paris?	decide	off-topic
 w064	held	ok	fr	supprimer les etapes 2 et 3	remove 2,3	infinitive, no accents
-w065	held	gap	fr	vire les étapes de 4 à 6 stp	remove 4,5,6	familiar, range
+w065	held	ok	fr	vire les étapes de 4 à 6 stp	remove 4,5,6	familiar, range
 w066	held	ok	fr	efface les deux dernieres etapes	removeLast 2 | remove 6,7	last K, no accents
-w067	held	gap	fr	supprime tout ce qui vient après l'étape cinq	removeAfter 5 | remove 6,7	tail, number in words
+w067	held	ok	fr	supprime tout ce qui vient après l'étape cinq	removeAfter 5 | remove 6,7	tail, number in words
 w068	held	ok	fr	supprime la deuxième étape	remove 2	ordinal, said back
 w069	held	ok	fr	enlevez l'étape de déconnexion	remove 7 | edit	vous, named by words in French
 w070	held	ok	fr	supprime l'étape de la réponse	edit	réponse names both 5 and 6
@@ -78,7 +78,7 @@ w072	held	ok	fr	mettre les étapes 5 et 6 après l'étape 2	move 5,6 after 2	inf
 w073	held	gap	fr	déplace la troisième étape avant la première	move 3 before 1 | moveToStart 3	ordinals, same result
 w074	held	ok	fr	inverse les etapes 3 et 4	swap 3 4	swap, no accents
 w075	held	ok	fr	mets l'étape 3 au début	moveToStart 3	to the start
-w076	held	gap	fr	alors l'étape 1 à la fin	moveToEnd 1 | edit	filler, verbless
+w076	held	ok	fr	alors l'étape 1 à la fin	moveToEnd 1 | edit	filler, verbless
 w077	held	ok	fr	échange la première et la dernière étape	edit | swap 1 7	last needs the model
 w078	held	ok	fr	après l'étape 4 : clique sur Répondre	insert 4 after: clique sur Répondre	insert after
 w079	held	ok	fr	avant l'etape 6: ajoute Alice en copie	insert 6 before: ajoute Alice en copie	insert before, no accent

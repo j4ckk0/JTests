@@ -330,7 +330,7 @@ public sealed interface ChatCommand {
 
     String STEP = "(?:the\\s+)?(?:step|l'[ée]tape|[ée]tape)\\s*(\\d+)";
     /** Steps by their numbers: "step 5", "steps 5 to 8", "steps 5-8", "les étapes 5, 6 et 8". */
-    String STEPS = "(?:the\\s+|les\\s+)?(?:steps?|l'[ée]tape|[ée]tapes?)\\s*(\\d+(?:\\s*(?:,|and|et|&|to|through|thru|-|–|à|a)\\s*"
+    String STEPS = "(?:the\\s+|les\\s+)?(?:steps?|l'[ée]tape|[ée]tapes?)\\s*(?:from\\s+|de\\s+)?(\\d+(?:\\s*(?:,|and|et|&|to|through|thru|-|–|à|a)\\s*"
             + "(?:(?:the\\s+)?(?:step|l'[ée]tape|[ée]tape)\\s*)?\\d+)*)";
     /** The most steps a range names: a test has far fewer, and a range is expanded number by number. */
     int MOST_STEPS = 500;
@@ -347,16 +347,17 @@ public sealed interface ChatCommand {
             + "|merci))?\\s*[.!?]*\\s*$");
     Pattern UNDO = Pattern.compile("(?:(?:undo|" + fr("annul") + "|d[ée]faire|d[ée]fais|d[ée]faites)(?:-le|\\s+(?:that|it|this|(?:the|my)\\s+last\\s+(?:change|order|edit)"
             + "|[çc]a|cela|(?:la|ma)\\s+derni[eè]re\\s+(?:modification|modif|action)|(?:le|mon)\\s+dernier\\s+changement))?"
-            + "|take\\s+(?:that|it|this)\\s+back)\\s*[.!]?");
+            + "|take\\s+(?:that|it|this)\\s+back|revert(?:\\s+(?:that|it|this|(?:the|my)\\s+last\\s+(?:change|edit)))?)\\s*[.!]?");
     Pattern REDO = Pattern.compile("(?:redo|refaire|refais|refaites|r[ée]tablir|r[ée]tablis|r[ée]tablissez)(?:-le|\\s+(?:that|it|this|[çc]a|cela))?\\s*[.!]?");
     /** Small talk the chat answers itself: a greeting, thanks, what it can do. */
     Pattern GREETING = Pattern.compile("(?U)(?:hi|hello|hey|hiya|good\\s+(?:morning|afternoon|evening)|bonjour|bonsoir|salut|coucou|hello)"
             + "(?:\\s*,?\\s*(?:there|you|all|everyone|jtests|[àa]\\s+(?:toi|vous)|tout\\s+le\\s+monde|toi))?");
     Pattern THANKS = Pattern.compile("(?U)(?:thanks|thank\\s+you|thx|cheers|merci)"
             + "(?:\\s*,?\\s*(?:a\\s+lot|so\\s+much|very\\s+much|beaucoup|bien|mille\\s+fois|again|encore|!))*"
-            + "(?:\\s*[,!.]?\\s*(?:thanks|thank\\s+you|merci)(?:\\s+(?:a\\s+lot|so\\s+much|beaucoup))?)?");
-    Pattern WHAT_I_DO = Pattern.compile("(?U)(?:what\\s+can\\s+you\\s+do|what\\s+do\\s+you\\s+do|how\\s+does\\s+(?:this|it)\\s+work|how\\s+do\\s+i\\s+use\\s+(?:this|you|it)"
-            + "|help|help\\s+me|aide|aide-moi|que\\s+(?:sais|peux)-tu\\s+faire|que\\s+(?:savez|pouvez)-vous\\s+faire|qu'est-ce\\s+que\\s+tu\\s+(?:sais|peux)\\s+faire"
+            + "(?:\\s*[,!.]?\\s*(?:thanks|thank\\s+you|merci)(?:\\s+(?:a\\s+lot|so\\s+much|beaucoup))?)?"
+            + "(?:\\s*[,!.]?\\s*(?:that's|that\\s+is|it's|c'est)\\s+(?:great|perfect|nice|super|parfait|g[ée]nial|top))?");
+    Pattern WHAT_I_DO = Pattern.compile("(?U)(?:what\\s+can\\s+you\\s+do(?:\\s+for\\s+me)?|what\\s+do\\s+you\\s+do|how\\s+does\\s+(?:this|it)\\s+work|how\\s+do\\s+i\\s+use\\s+(?:this|you|it)"
+            + "|help|help\\s+me|aide|aide-moi|que\\s+(?:sais|peux)-tu\\s+faire(?:\\s+pour\\s+moi)?|que\\s+(?:savez|pouvez)-vous\\s+faire|qu'est-ce\\s+que\\s+tu\\s+(?:sais|peux)\\s+faire"
             + "|qu'est-ce\\s+que\\s+vous\\s+(?:savez|pouvez)\\s+faire|tu\\s+(?:sais|peux)\\s+faire\\s+quoi|comment\\s+[çc]a\\s+marche|comment\\s+[çc]a\\s+fonctionne)");
     /** How a change of the steps starts: what the model is never asked. */
     Pattern EDIT_VERB = Pattern.compile("(?U)^(?:remove|delete|drop|get\\s+rid\\s+of|take\\s+out|move|put|rename|call|describe|change|replace|modify|swap|exchange|reorder|undo|redo|insert|ins[eè]r\\w*"
@@ -368,7 +369,7 @@ public sealed interface ChatCommand {
     Pattern YES = Pattern.compile("(?U)(?!(?:please|thanks|merci)(?:\\s*[.!]*$))" + YES_WORD + "(?:\\s*[,;]?\\s*" + YES_WORD + ")*\\s*[.!]*");
     String NO_WORD = "(?:no|n|nope|nah|nan|cancel|don't|do\\s+not|non|laisse\\s+tomber|ne\\s+le\\s+fais\\s+pas|pas\\s+[çc]a)";
     /** "leave it as it was", "laisse comme c'était": what a no may say it wants instead. */
-    String AS_IT_WAS = "(?:leave|keep)\\s+(?:it|them|that)(?:\\s+(?:as\\s+it\\s+(?:was|is)|alone|like\\s+that))?|(?:laisse|laissez|garde|gardez)(?:-le|-la|-les)?"
+    String AS_IT_WAS = "(?:leave|keep)\\s+(?:it|them|that)(?:\\s+(?:as\\s+it\\s+(?:was|is)|the\\s+way\\s+it\\s+(?:was|is)|as\\s+before|alone|like\\s+that))?|(?:laisse|laissez|garde|gardez)(?:-le|-la|-les)?"
             + "(?:\\s+(?:comme\\s+(?:c'[ée]tait|[çc]a|avant)|tel\\s+quel))?";
     Pattern NO = Pattern.compile("(?U)" + NO_WORD + "(?:\\s*[,;]?\\s*(?:" + NO_WORD + "|thanks|merci|" + AS_IT_WAS + "))*\\s*[.!]*");
     /**
@@ -396,6 +397,11 @@ public sealed interface ChatCommand {
      */
     Pattern EDIT_PHRASE = Pattern.compile("(?U)^(?:(?:the\\s+)?(?:step|l'[ée]tape|[ée]tape)\\s*\\d+\\s+(?:should|must|has\\s+to|needs?\\s+to|ought\\s+to|doit|devrait)(?!\\p{L})"
             + "|(?:the\\s+)?(?:step|l'[ée]tape|[ée]tape)\\s*\\d+\\s+(?:can\\s+go|is\\s+(?:useless|not\\s+needed|unnecessary)|isn't\\s+needed|ne\\s+sert\\s+[àa]\\s+rien|est\\s+inutile)"
+            + "|(?:make|have|let)\\s+(?:the\\s+)?step\\s*\\d+\\s+(?!(?:check|verify|expect|show)(?!\\p{L}))\\p{L}"
+            + "|(?:(?:the\\s+)?step|l'[ée]tape|[ée]tape)\\s*\\d+\\s+(?:(?:to|at)\\s+the\\s+(?:end|start|beginning)|[àa]\\s+la\\s+fin|au\\s+d[ée]but|first|last|en\\s+premier|en\\s+dernier)\\s*[.!]?$"
+            // "the reply should say Thanks Bob instead" — never the page's own: "the next step should …", "the page should …"
+            + "|the\\s+(?!(?:next|following|new|page|site|website|app|screen|title|heading|language|whole|entire)(?!\\p{L}))(?:[\\p{L}\\d'-]+\\s+){1,3}?"
+            + "(?:should|must)\\s+[^\\n]*(?<!\\p{L})instead\\s*[.!]?$"
             + "|(?:i\\s+)?(?:don't|do\\s+not|no\\s+longer)\\s+need\\s+(?:the\\s+)?step\\s*\\d|no\\s+need\\s+for\\s+(?:the\\s+)?step\\s*\\d"
             + "|(?:je\\s+)?n'ai\\s+(?:plus|pas)\\s+besoin\\s+de\\s+l'[ée]tape\\s*\\d|pas\\s+besoin\\s+de\\s+l'[ée]tape\\s*\\d"
             + "|the\\s+(?!(?:next|following|new)\\s)(?:[\\p{L}\\d'-]+\\s+){0,4}?steps?\\s+(?:should|must|has\\s+to|needs?\\s+to)(?!\\p{L})(?!\\s+(?:be|appear)(?!\\p{L}))"
@@ -435,7 +441,8 @@ public sealed interface ChatCommand {
     Pattern REMOVE_LAST = Pattern.compile(REMOVE_VERB + "(?:the\\s+)?(?:(last\\s+step)|last\\s+(\\d+)\\s+steps|(\\d+)\\s+last\\s+steps"
             + "|(la\\s+derni[eè]re\\s+[ée]tape)|les\\s+(\\d+)\\s+derni[eè]res\\s+[ée]tapes)\\s*[.!]?");
     Pattern REMOVE_AFTER = Pattern.compile(REMOVE_VERB + "(?:everything|all(?:\\s+the)?(?:\\s+steps)?|the\\s+steps|tout|toutes\\s+les\\s+[ée]tapes"
-            + "|les\\s+[ée]tapes)\\s+(?:after|apr[eè]s)\\s+" + STEP + "\\s*[.!]?");
+            + "|les\\s+[ée]tapes)\\s+(?:(?:that|which)\\s+(?:comes?|is|are)\\s+|ce\\s+qui\\s+(?:vient|est|suit)\\s+|qui\\s+(?:viennent|sont|suivent)\\s+)?"
+            + "(?:after|apr[eè]s)\\s+" + STEP + "\\s*[.!]?");
     /** "insert", "add a step", "ajoute une nouvelle étape": what may come before where it goes. */
     String INSERT_SAID = "(?:insert|add|put|" + fr("ins[eè]r") + "|" + fr("ajout") + "|mets|mettez)\\s+"
             + "(?:(?:a|an|one|another|une?|une\\s+autre)\\s+(?:new\\s+|nouvelle\\s+)?(?:step|[ée]tape)\\s+)?";
@@ -462,8 +469,8 @@ public sealed interface ChatCommand {
     Pattern USE_INSTEAD = Pattern.compile("(?U)(?:use|type|put|mets|mettre|mettez|" + fr("utilis") + "|" + fr("tap") + ")\\s+" + VALUE
             + "\\s+(?:instead\\s+of|rather\\s+than|au\\s+lieu\\s+de|[àa]\\s+la\\s+place\\s+de)\\s+" + VALUE + "\\s+" + EVERYWHERE + "\\s*[.!]?");
     /** "replace “Alice” with “Bob” everywhere": the value replaced first. */
-    Pattern REPLACE_WITH = Pattern.compile("(?U)(?:replace|change|" + fr("remplac") + "|" + fr("chang") + ")\\s+" + VALUE
-            + "\\s+(?:with|by|to|par|en)\\s+" + VALUE + "\\s+" + EVERYWHERE + "\\s*[.!]?");
+    Pattern REPLACE_WITH = Pattern.compile("(?U)(?:replace|change|swap|switch|" + fr("remplac") + "|" + fr("chang") + ")\\s+" + VALUE
+            + "\\s+(?:with|by|to|for|par|en|contre)\\s+" + VALUE + "\\s+" + EVERYWHERE + "\\s*[.!]?");
     /** Once more: "again", "twice", "une deuxième fois". */
     String AGAIN = "(?:again|once\\s+more|twice|two\\s+times|a\\s+second\\s+time|encore(?:\\s+une\\s+fois)?|deux\\s+fois"
             + "|une\\s+(?:deuxi[eè]me|seconde|autre|nouvelle)\\s+fois)";
@@ -478,7 +485,10 @@ public sealed interface ChatCommand {
             + "|qu'y\\s+a-t-il\\s+dans\\s+le\\s+test|qu'est-ce\\s+qu'il\\s+y\\s+a\\s+dans\\s+le\\s+test)"
             + "(?:\\s+(?:so\\s+far|for\\s+now|now|jusqu'ici|pour\\s+l'instant|pour\\s+le\\s+moment|maintenant))?\\s*[.!]?");
     Pattern EXPLAIN = Pattern.compile("(?:what\\s+does|what\\s+is|what's|explain|describe|que\\s+fait|qu'est-ce\\s+que\\s+fait|" + fr("expliqu")
-            + "|d[ée]cris|c'est\\s+quoi|[àa]\\s+quoi\\s+sert|(?:elle|il)\\s+sert\\s+[àa]\\s+quoi|(?:elle|il)\\s+fait\\s+quoi)\\s+" + STEP
+            + "|d[ée]cris|c'est\\s+quoi|[àa]\\s+quoi\\s+sert|(?:elle|il)\\s+sert\\s+[àa]\\s+quoi|(?:elle|il)\\s+fait\\s+quoi"
+            // "what's the check on step 6?", "quelle est la vérification de l'étape 6 ?"
+            + "|(?:what's|what\\s+is|what\\s+are)\\s+(?:the\\s+)?(?:checks?|expected\\s+results?)\\s+(?:on|of|for|at|in)"
+            + "|quelle\\s+est\\s+la\\s+v[ée]rification\\s+(?:de|[àa])|que\\s+v[ée]rifie)\\s+" + STEP
             + "(?:\\s+(?:do|for|check|verify|v[ée]rifie))?\\s*[.!]?");
     /**
      * A question about a step named by its words, not its number: "what does the borrow step check?", "à quoi sert

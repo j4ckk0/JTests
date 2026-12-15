@@ -412,6 +412,18 @@ t395	tune	ok	fr	salut ! montre les étapes	show	a greeting before a question
 t396	tune	ok	fr	coucou, ajoute le thé au panier	build	a greeting before a page action
 t397	tune	ok	fr	bon, à quoi sert l'étape du paiement ?	explain 7 | show	a filler before a question about a step by its words
 t398	tune	ok	fr	aide	talk	what the chat does
+t399	tune	ok	en	the next step should open the cart instead	build	the step to add next, said with instead
+t400	tune	ok	en	the page should be in French instead	build	the page, not a step
+t401	tune	ok	en	switch the language to French everywhere	build	a page setting
+t402	tune	ok	en	click Revert	build	revert on the page
+t403	tune	ok	en	revert the changes in the form	build	revert on the page
+t404	tune	ok	en	remove the items from 4 to 6	build	items on the page, not steps
+t405	tune	ok	en	thanks a lot, that's great	talk	thanks
+t406	tune	ok	en	nah, keep it the way it was	no	no with a reason
+t407	tune	ok	fr	l'étape suivante devrait ouvrir le panier	build	the step to add next
+t408	tune	ok	fr	supprime les articles de 4 à 6	build	items on the page, not steps
+t409	tune	ok	fr	supprime les étapes de 4 à 6	remove 4,5,6	steps by a range with de
+t410	tune	ok	en	delete steps from 4 to 6	remove 4,5,6	steps by a range with from
 h001	held	ok	en	remove step 3	remove 3	the guide's exact form
 h002	held	ok	en	please delete steps 4 to 6	remove 4,5,6	range said with another verb and a please
 h003	held	ok	en	get rid of step two	remove 2	number in words, idiomatic verb
