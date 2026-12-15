@@ -27,7 +27,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -184,19 +183,31 @@ class ChatAndLibraryTest {
         }
         assertEquals(Said.of("chat.welcome").english(), jtests.state().chat().get(jtests.state().chat().size() - 3).said().english());
         assertEquals(Said.of("chat.whatIDo").english(), jtests.state().chat().getLast().said().english());
+
+        // before a test is chosen, and while the builder works: answered at once
+        Workbench workbench = new Workbench(new Workspace(folder.resolve("none")), COMPILER, Map::of);
+        JTests none = new JTests(visible -> new BuildSessionTest.FakeBrowser(), settings -> CLICK_ORDERS, ModelSettingsStore.inMemory(), workbench);
+        assertEquals(List.of("USER bonjour", "INFO " + Said.of("chat.hello").english()), lines(none.chat("bonjour")));
+        assertTrue(jtests.chat("Open them once more").working());
+        BuildState busy = jtests.chat("thanks!");
+        assertEquals("INFO " + Said.of("chat.welcome").english(), lines(busy).getLast());
+        assertEquals(3, awaitEnd(jtests).steps().size(), "the step asked, nothing else");
     }
 
     @Test
     void answersAQuestionAboutAStepNamedByItsWords(@TempDir Path folder) throws Exception {
         JTests jtests = withTwoSteps(folder);
+        jtests.chat("rename step 3: Check the invoices");
         BuildState before = jtests.state();
-        String shown = lines(jtests.chat("show the steps")).getLast();
-        List<String> answers = new ArrayList<>(List.of(shown));
-        for (int number = 2; number <= 3; number++) answers.add(lines(jtests.chat("what does step " + number + " do?")).getLast());
-        BuildState answered = jtests.chat("what does the orders step do?");
-        assertFalse(answered.working(), "no model asked");
-        assertTrue(answers.contains(lines(answered).getLast()), "the step its words name explained, else the list: " + lines(answered).getLast());
-        assertEquals(before.steps(), answered.steps());
+        String explained = lines(jtests.chat("what does step 3 do?")).getLast(), shown = lines(jtests.chat("show the steps")).getLast();
+        for (String said : List.of("what does the invoices step do?", "ok so what does the invoices step check?", "please explain the invoices step")) {
+            BuildState answered = jtests.chat(said);
+            assertFalse(answered.working(), "no model asked: " + said);
+            assertEquals(explained, lines(answered).getLast(), "the step its words name explained: " + said);
+            assertEquals(before.steps(), answered.steps());
+        }
+        // both steps open the orders: the words name none alone, the list is shown
+        assertEquals(shown, lines(jtests.chat("what does the orders step do?")).getLast());
     }
 
     @Test

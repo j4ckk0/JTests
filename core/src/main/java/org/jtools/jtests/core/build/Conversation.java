@@ -122,16 +122,24 @@ public final class Conversation {
      */
     public BuildState take(String message) {
         if (message == null || message.isBlank()) throw new JTestsException(Said.of("chat.sayWhat"));
-        if (JACKO_SAID.matcher(message).matches()) {
-            // published now; while the builder works, at once, as a message enqueued is, its next state carrying them
-            if (!working) {
-                session.addToChat(Kind.USER, Said.asIs(message));
-                return session.addToChat(Kind.INFO, LAUGH);
-            }
-            session.addToChatAtOnce(Kind.USER, Said.asIs(session.scrub(message)));
-            return session.addToChatAtOnce(Kind.INFO, LAUGH);
+        if (JACKO_SAID.matcher(message).matches()) return answered(message, LAUGH);
+        ChatCommand command = ChatCommand.read(message);
+        // small talk is answered at once: before a test is chosen, while the builder works
+        if (command instanceof ChatCommand.Talk talk) return answered(message, talk.answer());
+        return take(command, Said.asIs(message));
+    }
+
+    /**
+     * A message answered by itself, nothing else done: published now; while the builder works, at once, as a message
+     * enqueued is, its next state carrying them.
+     */
+    private BuildState answered(String message, Said answer) {
+        if (!working) {
+            session.addToChat(Kind.USER, Said.asIs(message));
+            return session.addToChat(Kind.INFO, answer);
         }
-        return take(ChatCommand.read(message), Said.asIs(message));
+        session.addToChatAtOnce(Kind.USER, Said.asIs(session.scrub(message)));
+        return session.addToChatAtOnce(Kind.INFO, answer);
     }
 
     /**

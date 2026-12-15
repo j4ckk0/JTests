@@ -340,7 +340,9 @@ public sealed interface ChatCommand {
             + "|s'il\\s+vous\\s+pla[iî]t|stp|svp|peux-tu|pouvez-vous|pourrais-tu|pourriez-vous|veux-tu|voulez-vous|tu\\s+peux|vous\\s+pouvez"
             + "|est-ce\\s+que\\s+(?:tu\\s+peux|vous\\s+pouvez)|veuillez|merci\\s+de|oops|oups|whoops|zut|mince|euh|hmm"
             // the words a sentence starts with, saying nothing: "ok so remove step 3", "bon alors", "actually, redo it"
-            + "|ok(?:ay)?|alright|so|well|actually|anyway|bon|alors|finalement|en\\s+fait|bref|ah|oh|right(?=\\s*,))\\b\\s*,?\\s*");
+            + "|ok(?:ay)?|alright|so|well|actually|anyway|bon|alors|finalement|en\\s+fait|bref|ah|oh|right(?=\\s*,)"
+            // a greeting first: "hi, can you remove step 3?", "bonjour, supprime l'étape 3"
+            + "|hi|hello|hey|bonjour|bonsoir|salut|coucou)\\b\\s*[,!.]?\\s*");
     Pattern POLITE_END = Pattern.compile("(?U)\\s*[,;]?\\s*(?:\\b(?:please|pls|thanks|thank\\s+you|s'il\\s+te\\s+pla[iî]t|s'il\\s+vous\\s+pla[iî]t|stp|svp"
             + "|merci))?\\s*[.!?]*\\s*$");
     Pattern UNDO = Pattern.compile("(?:(?:undo|" + fr("annul") + "|d[ée]faire|d[ée]fais|d[ée]faites)(?:-le|\\s+(?:that|it|this|(?:the|my)\\s+last\\s+(?:change|order|edit)"
@@ -742,7 +744,8 @@ public sealed interface ChatCommand {
         String placed = figures.append(asked.substring(from)).toString();
         // "move the fourth step before the second": the step it goes next to, its "step" left unsaid
         if (placed.equals(asked)) return placed;
-        Matcher bare = BARE_ORDINAL.matcher(lowered(placed));
+        int placedColon = lowered(placed).indexOf(':');
+        Matcher bare = BARE_ORDINAL.matcher(lowered(placed)).region(0, placedColon < 0 ? placed.length() : placedColon);
         StringBuilder targets = new StringBuilder();
         from = 0;
         while (bare.find()) {

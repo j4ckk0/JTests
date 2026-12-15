@@ -399,6 +399,19 @@ t382	tune	ok	fr	deplace l etape 5 avant l etape 3	move 5 before 3	no apostrophe,
 t383	tune	ok	fr	l'étape du panier devrait afficher 2 articles	edit	a step by its words should do otherwise
 t384	tune	ok	fr	au tout début : accepter les cookies	insertStart: accepter les cookies	the very start
 t385	tune	ok	fr	à l'étape 4, assure-toi que le panier affiche 1	expect 4: *	a check at a step
+t386	tune	ok	en	hi, can you remove step 3?	remove 3	a greeting before a change
+t387	tune	ok	en	hello! show the steps please	show	a greeting before a question
+t388	tune	ok	en	hey, add the tea to the cart	build	a greeting before a page action
+t389	tune	ok	en	ok so what does the payment step do?	explain 7 | show	a filler before a question about a step by its words
+t390	tune	ok	en	could you explain the payment step, please?	explain 7 | show	a polite question about a step by its words
+t391	tune	ok	en	help	talk	what the chat does
+t392	tune	ok	en	open the help page	build	help on the page
+t393	tune	ok	en	rename the second step: Go back before the third	rename 2: Go back before the third	the caption keeps its ordinal
+t394	tune	ok	fr	bonjour, supprime l'étape 3	remove 3	a greeting before a change
+t395	tune	ok	fr	salut ! montre les étapes	show	a greeting before a question
+t396	tune	ok	fr	coucou, ajoute le thé au panier	build	a greeting before a page action
+t397	tune	ok	fr	bon, à quoi sert l'étape du paiement ?	explain 7 | show	a filler before a question about a step by its words
+t398	tune	ok	fr	aide	talk	what the chat does
 h001	held	ok	en	remove step 3	remove 3	the guide's exact form
 h002	held	ok	en	please delete steps 4 to 6	remove 4,5,6	range said with another verb and a please
 h003	held	ok	en	get rid of step two	remove 2	number in words, idiomatic verb
