@@ -27,14 +27,11 @@ import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.step.BrowserStep;
 
 /**
- * All the page shows of Build: the site and address of the test it works on — else those the browser is on — and
- * the connection; the test it works on — its name, what was asked, its login first when it has one, then its steps
- * numbered from {@code firstStepNumber}, each with its expected result —; the demo, when one is under way; the
- * conversation, and whether the builder is at work. {@code ready} when the browser is where the test's last step left
- * it, so the model can go on; {@code windowShown} when the browser has a window the user sees; {@code showing} while
- * the user shows the test what to do there, each action a step ("Let me show you"). The builder's step
- * loop does not steer by it: the step on offer, and what came of it, are the {@link StepOutcome}s the session
- * returns. Never the credentials.
+ * All the page shows of Build: the site and address of the test worked on (else the browser's), the connection; the
+ * test (its login, then its steps numbered from {@code firstStepNumber}); the demo; the chat. {@code ready} when the
+ * browser is where the test's last step left it; {@code windowShown} when the user sees its window; {@code showing}
+ * while the user shows the test what to do ("Let me show you"). The builder's step loop steers by the
+ * {@link StepOutcome}s instead. Never the credentials.
  */
 public record BuildState(String siteId, Connection connection, String url, Said said, String testName, String request,
                          TestLogin login, List<PlanStep> steps, int firstStepNumber, int checks, String testSource, boolean ready,
@@ -48,10 +45,9 @@ public record BuildState(String siteId, Connection connection, String url, Said 
     public record TestLogin(List<BrowserStep> steps, boolean byHand, boolean addedForThisTest) {}
 
     /**
-     * The test played step by step: the step Next does — 0 once over —, why it stopped early, and whether its steps
-     * are being played one after another.
+     * The demo under way: the step Next does (0 once over), {@code failure} why it stopped at a step (null while none
+     * did), and whether its steps are being played one after another.
      */
-    /** The demo under way; {@code failure} why it stopped at a step, null while none did. */
     public record DemoState(int currentNumber, boolean over, Said failure, boolean playing) {}
 
     /** What the session says now, in English: what the log and the tests read. */

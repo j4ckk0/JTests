@@ -41,18 +41,13 @@ import java.util.stream.Stream;
 import org.jtools.jtests.core.JTestsException;
 
 /**
- * The import of a model into JTests' data folder, from a file of this computer named by its path: JTests runs here,
- * and a model weighs gigabytes, so the page never sends it — the program reads it from the disk. A model pack
- * ({@code .tar.gz}, {@code .zip}) is unpacked and checked against its manifest ({@link PackImport}); llama.cpp's own
- * release archive, as GitHub serves it, is checked against its release's sum and its server unpacked
- * ({@link LlamaCppRelease}); a GGUF model ({@code .gguf}) is checked to be one and copied into {@code models/}, to run
- * on the llama.cpp a pack or a release archive brought. A download from the models' authors ({@link ModelDownload})
- * is the same job, its files written in a folder of their own, checked, then installed as an import would. One
- * import at a time, on a thread of its own: the page polls its {@link State}, and may cancel it. Whatever ends it —
- * done, refused, failed, cancelled —, nothing half written is left where the integrated model is looked for: a pack is
- * unpacked into a folder of its own and moved into place once checked whole, what it replaces put back if that fails;
- * a GGUF copied into a {@code .part} file renamed once complete. Only a program killed while a pack's files move can
- * leave them half moved.
+ * The import of a model into JTests' data folder, from a file of this computer named by its path — a model weighs
+ * gigabytes, so the page never sends it: a model pack ({@link PackImport}), llama.cpp's release archive
+ * ({@link LlamaCppRelease}) or a GGUF model; a download from the models' authors ({@link ModelDownload}) is the same
+ * job. One import at a time, on a thread of its own: the page polls its {@link State}, and may cancel it. Whatever
+ * ends it, nothing half written is left where the integrated model is looked for — a pack is moved into place once
+ * checked whole, a GGUF copied as a {@code .part} file —; only a program killed while a pack's files move can leave
+ * them half moved.
  */
 public final class ModelImport {
 
@@ -113,8 +108,9 @@ public final class ModelImport {
     volatile Runnable afterChunk = () -> {};
     /** The llama.cpp releases whose archives are taken: the pinned ones, or a test's, of an archive it made. */
     volatile List<LlamaCppRelease> releases = LlamaCppRelease.PINNED;
-    /** The models JTests downloads, and where a release's archive is downloaded from: their authors', or a test's server. */
+    /** The models JTests downloads: those of their authors, or a test's. */
     volatile List<ModelDownload.Downloadable> downloadable = ModelDownload.MODELS;
+    /** Where a release's archive is downloaded from: its GitHub release, or a test's server. */
     volatile java.util.function.Function<LlamaCppRelease, String> llamaCppSource = ModelDownload.fromGitHub();
 
     /** What llama.cpp's archive takes of the disk as it is downloaded and installed, in archives' sizes: itself, and its server's files unpacked. */
@@ -287,7 +283,7 @@ public final class ModelImport {
 
     /**
      * Copies a stream to another, in chunks, each one looked at for a cancel, its SHA-256 computed on the way when a
-     * digest is given; tells the progress when {@code total} is the copy's own (a GGUF's), not the archive's.
+     * digest is given; tells the progress when {@code total} is given — 0 for an archive's entry, whose reader tells it.
      */
     long copy(InputStream in, OutputStream out, MessageDigest digest, String step, long total) throws IOException {
         byte[] buffer = new byte[CHUNK];
@@ -313,7 +309,7 @@ public final class ModelImport {
         if (now.status() == Status.RUNNING) state = now.at(step, done, total);
     }
 
-    /** A file's SHA-256 digest. */
+    /** A new SHA-256 digest, to compute a file's sum. */
     static MessageDigest sha256() {
         try {
             return MessageDigest.getInstance("SHA-256");

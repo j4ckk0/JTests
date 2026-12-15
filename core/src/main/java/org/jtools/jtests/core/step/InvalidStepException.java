@@ -21,9 +21,10 @@ package org.jtools.jtests.core.step;
  */
 
 /**
- * A model's answer, or a step stored in a plan, that is not a step JTests accepts: malformed JSON, an action outside
- * the closed set, an element the page does not have once, a URL of another site. Its message is written for the
- * model, which is asked again with it; for a stored plan, it goes to the log.
+ * A model's answer, a step stored in a plan, or one the user showed, that is not a step JTests accepts: malformed
+ * JSON, an action outside the closed set, an element the page does not have once, a URL of another site. Its message
+ * is written for the model, which is asked again with it; for a stored plan, it goes to the log; for a step shown,
+ * to the chat.
  */
 public class InvalidStepException extends Exception {
 

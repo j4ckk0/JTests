@@ -231,14 +231,15 @@ public interface Browser extends AutoCloseable {
     /**
      * What the user did in the browser's window while they show the test what to do ("Let me show you"), as the page
      * saw it: facts only — the element's possible targets, best first, and what was typed or chosen —, which JTests
-     * turns into a step, checked as a model's would be. A password field's value is never sent: {@link Kind#SECRET}.
+     * turns into a step, checked as a model's would be. A secret field's value — a password, a one-time code, a card's
+     * number — is never sent: {@link Kind#SECRET}.
      */
     record Shown(Kind kind, List<Target> targets, String value) {
 
         public enum Kind {
             /** A click on an element, or on a text. */
             CLICK,
-            /** A field's value typed, once the field is left or Enter pressed. */
+            /** A field's value typed, told once the field is left, Enter pressed, or the showing finished. */
             FILL,
             /** A list's option chosen: its label. */
             SELECT,
@@ -248,7 +249,7 @@ public interface Browser extends AutoCloseable {
             PRESS,
             /** Alt+click: what the test should check is there — its text, when it has one. */
             CHECK,
-            /** Something typed in a password field: never recorded, nor sent. */
+            /** Something typed in a secret field — a password, a one-time code, a card's number —: no step, its value never sent. */
             SECRET,
             /** The window was closed: nothing more is shown. */
             CLOSED
@@ -270,7 +271,8 @@ public interface Browser extends AutoCloseable {
 
     /**
      * Ends the showing once what the user did is all told: the field they were typing in, then every action told,
-     * handed to the consumer before this returns.
+     * handed to the consumer before this returns — a wait the browser bounds, and none when the consumer itself
+     * calls this, as it does when the window closed.
      */
     default void finishShowing() throws BrowserException { stopShowing(); }
 
@@ -289,8 +291,8 @@ public interface Browser extends AutoCloseable {
 
     /**
      * Opens a new browser: the browser module's, given to {@code JTests} by the program. {@code visible} asks for a
-     * window the user sees (a demo, a login by hand); otherwise none, the browser working out of sight. The program
-     * may open none even when one is asked for (its {@code --headless}).
+     * window the user sees (a demo, a login by hand, "Let me show you"); otherwise none, the browser working out of
+     * sight. The program may open none even when one is asked for (its {@code --headless}).
      */
     @FunctionalInterface
     interface Launcher {

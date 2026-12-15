@@ -48,13 +48,11 @@ import org.jtools.jtests.core.workbench.TestTransfer;
 import org.jtools.jtests.core.workbench.Workbench;
 
 /**
- * JTests: the one entry point to its business, for the server as for any other Java program. The language model the
- * user chose ({@link ModelChoice}), with the integrated models imported into the data folder beside the workspace;
- * Build — the chat that writes a test in a browser ({@link BuildSession}), its messages taken in order
- * ({@link Conversation}), its demo —; the sites, tests, suites and runs ({@link Workbench});
- * the sites' maps ({@link SiteMaps}); and what joins them — Build opened on a site with its login, its test saved
- * as a test of it. Everything about Build goes through here; the workbench's plain reads and writes need not
- * (doc/ARCHITECTURE.md, "Where a new feature goes").
+ * JTests: the one entry point to its business, for the server as for any other Java program — the model chosen
+ * ({@link ModelChoice}); Build, the chat that writes a test in a browser ({@link BuildSession}, {@link Conversation});
+ * the sites, tests, suites and runs ({@link Workbench}); the sites' maps ({@link SiteMaps}); and what joins them, Build
+ * opened on a site with its login, its test saved as a test of it. Everything about Build goes through here; the
+ * workbench's plain reads and writes need not (doc/ARCHITECTURE.md, "Where a new feature goes").
  */
 public final class JTests {
 

@@ -35,12 +35,10 @@ import org.jtools.jtests.core.prompt.SameWords;
 import org.jtools.jtests.core.step.BrowserStep;
 
 /**
- * A check, with no model, of the steps a model read in a sentence that names them by their words: "remove the payment
- * step". A small model often takes the neighbouring step; when a step it named has none of the sentence's words while
- * other steps have some, the chat says so before the user's yes. The words tests use most count in English and in
- * French alike (SameWords). It says nothing when no step has the sentence's words, and nothing for a sentence that
- * gives step numbers or names a step by its place: "the first step", "the last 2 steps", "la deuxième étape". Its
- * reading of words — a step's, a sentence's, the step they name best — is StepNumbering's too.
+ * A check, with no model, of the steps a model read in a sentence that names them by their words ("remove the payment
+ * step"): a small model often takes the neighbouring step, so the chat says so before the user's yes. Silent when no
+ * step has the sentence's words, or the sentence gives numbers or a place ("the first step"). Its reading of words
+ * (English and French alike, {@link SameWords}) is {@link StepNumbering}'s too.
  */
 final class StepWords {
 
@@ -60,7 +58,7 @@ final class StepWords {
             "echange", "inverse", "renomme", "renommer", "appelle", "modifie", "modifier", "insere", "ajoute", "ajouter",
             "duplique", "repete", "copie", "verifie", "verifier", "verification", "plus", "premiere", "premier", "derniere",
             "dernier", "debut", "fin", "chaque", "toutes", "tous", "fois", "encore",
-            // the edit verbs read since: never a step's name, even when a caption has them ("Place the order")
+            // the other edit verbs the chat reads: never a step's name, even when a caption has them ("Place the order")
             "erase", "place", "switch", "make", "verify", "efface", "effacer", "vire", "virer", "placer", "permute", "permuter",
             "intervertis", "refais", "refaire", "verifs");
 

@@ -56,8 +56,8 @@ public final class Sites {
     }
 
     /**
-     * The sites, none with a login in its address: one the file holds — written before JTests refused them, or by
-     * hand — is taken out of it, the file written again, and the user gives the login for the session instead.
+     * The sites, none with a login in its address: a login the file holds is taken out of it, the file written again,
+     * and the user gives the login for the session instead.
      */
     public List<Site> all() {
         List<Site> sites = workspace.sites();

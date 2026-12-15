@@ -32,10 +32,9 @@ import org.jtools.jtests.core.plan.TestPlan;
 
 /**
  * A sentence's steps named by their words named by their numbers instead, with no model: "remove the payment step" is
- * "remove step 7", "supprime les étapes du panier" "supprime les étapes 3, 4 et 5", "ne vérifie plus la page du
- * livre" "drop the check of step 4". The chat then reads the sentence itself when it is one of its own forms, else
- * the model is told the numbers ({@code TestBuilder.translate}). A step is named only by words that name it alone
- * (StepWords: the words tests use most count in English and in French alike); what follows a colon is never read.
+ * "remove step 7". The chat then reads the sentence itself when it is one of its own forms, else the model is told the
+ * numbers ({@code TestBuilder.translate}). A step is named only by words that name it alone ({@link StepWords}); what
+ * follows a colon is never read.
  */
 final class StepNumbering {
 
@@ -60,13 +59,13 @@ final class StepNumbering {
     private static final Pattern THE_X_STEP = Pattern.compile("(?U)(?<!\\p{L})the\\s+((?:" + NAME_WORD + "\\s+){1,3})step(?![\\p{L}])");
     /** "the step that opens the cart", "the step which saves the date". */
     private static final Pattern THE_STEP_THAT = Pattern.compile("(?U)(?<!\\p{L})the\\s+step\\s+(?:that|which)\\s+(.+?)" + NAME_END);
-    /** "l'étape du paiement", "l'étape de l'objet", "l'étape d'envoi", "l'étape qui emprunte" — never "les étapes". */
+    /** "l'étape du paiement", "l'étape qui emprunte" — never "les étapes". */
     private static final Pattern L_ETAPE = Pattern.compile("(?U)(?<!\\p{L})l['’]\\s?[ée]tape\\s+(?:du|de\\s+la|de\\s+l['’]|des|de|d['’]|qui)\\s*(.+?)" + NAME_END);
 
     /** Where the words of several steps end: as a step's name does, but a name joined by "and" goes on. */
     private static final String NAMES_END = "(?=\\s+(?:before|after|to|with|then|instead|first|last|avant|apr[eè]s|au|à|en|puis|par|" + VERB_AFTER + ")(?![\\p{L}])"
             + "|\\s+n['’]|\\s*[,.;:!?]|\\s*$)";
-    /** "the steps about the cart", "the steps that type and save the return date", "the steps of the checkout and the payment". */
+    /** "the steps about the cart", "the steps of the checkout and the payment". */
     private static final Pattern THE_STEPS_ABOUT = Pattern.compile("(?U)(?<!\\p{L})the\\s+steps\\s+(?:about|of|for|with|that|which|on)\\s+(.+?)" + NAMES_END);
     /** "the cart steps", "the checkout and payment steps". */
     private static final Pattern THE_X_STEPS = Pattern.compile("(?U)(?<!\\p{L})the\\s+((?:" + NAME_WORD + "\\s+|and\\s+){1,4})steps(?![\\p{L}])");
@@ -77,8 +76,8 @@ final class StepNumbering {
     private static final Pattern PLACE_TARGET = Pattern.compile("(?U)(?<!\\p{L})(before|after|avant|apr[eè]s)\\s+"
             + "(?!(?:the\\s+)?(?:steps?|every|each|all)(?![\\p{L}])|l['’]\\s?[ée]tapes?|les\\s+[ée]tapes|chaque|toutes?(?![\\p{L}])|\\d)(.+?)" + NAME_END);
     /**
-     * A check no longer wanted, the whole sentence: "no need to check the loan anymore", "stop checking the book page",
-     * "don't check the sent folder", "ne vérifie plus la page du livre", and what names it.
+     * A check no longer wanted, the whole sentence, and what names it: "no need to check the loan anymore", "ne vérifie
+     * plus la page du livre".
      */
     private static final Pattern NO_CHECK = Pattern.compile("(?U)(?:please\\s+)?(?:no\\s+need\\s+to\\s+check|stop\\s+checking|no\\s+longer\\s+check"
             + "|(?:plus|pas)\\s+besoin\\s+de\\s+v[ée]rifier"
@@ -86,19 +85,16 @@ final class StepNumbering {
             + "\\s+(?:that\\s+|whether\\s+|que\\s+|qu'|si\\s+)?(.+?)(?:\\s+any\\s?more|\\s+anymore)?\\s*[.!]?");
 
     /**
-     * The sentence with each step it names by its words — "the payment step", "the step that opens the cart",
-     * "l'étape du paiement", or after "before" or "after": "after the borrowing" — named by its number instead, when
-     * those words name one step alone: "remove step 7", "supprime l'étape 7", "after step 5". Steps named together —
-     * "the steps about the cart", "les étapes du panier" — are every step that has the words: "remove steps 3 to 5". A check no longer
-     * wanted, named by the words of its step or its own, is the chat's form: "drop the check of step 9". What follows
-     * a colon, a new name or request, is kept as it is. Empty when it names no step so: the sentence is then read as
-     * it was said.
+     * The sentence with each step it names by its words ("the payment step", "after the borrowing") named by its
+     * number instead, when those words name one step alone. Steps named together ("the steps about the cart") are every
+     * step that has the words; a check no longer wanted becomes "drop the check of step 9". What follows a colon is
+     * kept as it is. Empty when it names no step so: the sentence is then read as it was said.
      */
     static String numbered(String sentence, List<PlanStep> steps, int first) {
         return numbering(sentence, steps, first).text();
     }
 
-    /** A sentence {@link #numbered}, and whether some step it names by words was left so: two steps have them. */
+    /** A sentence {@link #numbered}, and whether some step it names by words was left unnumbered: no step has them alone. */
     record Numbering(String text, boolean partial) {}
 
     static Numbering numbering(String said, List<PlanStep> steps, int first) {

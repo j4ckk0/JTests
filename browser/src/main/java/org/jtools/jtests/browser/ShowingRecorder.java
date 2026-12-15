@@ -32,9 +32,10 @@ import org.jtools.jtests.core.step.Target;
 /**
  * What the user does in the window while showing the test what to do: a script every page of the window runs, which
  * tells {@link #BINDING} each action as facts — the element's possible targets, what was typed or chosen —, read here
- * as a {@link Shown}, only the targets that find that element alone, as the page was then. The page records only while its tab is marked showing ({@link #MARK}, in its sessionStorage: a
- * page loaded on the same site keeps it); the script, once installed in the window, cannot be taken off. A password
- * field's value never leaves the page. Alt+click is a check, never done on the page.
+ * as a {@link Shown}, only the targets that find that element alone, as the page was then. The page records only while
+ * its tab is marked showing ({@link #MARK}, in its sessionStorage: a page loaded on the same site keeps it); the
+ * script, once installed in the window, cannot be taken off. A password field's value never leaves the page. Alt+click
+ * is a check, never done on the page.
  */
 final class ShowingRecorder {
 
@@ -43,7 +44,7 @@ final class ShowingRecorder {
     /** The tab's mark that it is recording. */
     static final String MARK = "jtests-showing";
 
-    /** Marks the tab as recording, and installs the script on the page already open. */
+    /** Marks the tab as recording: the script records only while the mark is there. */
     static final String START = "() => { try { sessionStorage.setItem('" + MARK + "', '1'); } catch (none) {} }";
     static final String STOP = "() => { try { sessionStorage.removeItem('" + MARK + "'); } catch (none) {} }";
     /** The field the user is typing in told now, its value not yet sent: Done is clicked in another window, which leaves it focused. */

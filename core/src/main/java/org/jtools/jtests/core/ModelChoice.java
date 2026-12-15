@@ -35,10 +35,9 @@ import org.jtools.jtests.core.port.ModelSettingsStore;
 /**
  * The language model the user chose, for Build and the sites' maps to ask. Its settings are kept in the store, its
  * API key in memory only — the one typed, else the one set before for the same provider at the same address, never
- * sent to another. A site's login is refused as a model or a key: a browser's password manager fills it into the
- * model's form, and the model would receive it. The integrated models ({@link IntegratedModels}) — those JTests runs
- * itself, imported or a with-model distribution's — are chosen here by name, and removed through here, so that a
- * removed model is no longer the one chosen.
+ * sent to another. A site's login is refused as a model or a key: a browser's password manager may fill it in, and
+ * the model would receive it. The integrated models ({@link IntegratedModels}) — downloaded, imported or a with-model
+ * distribution's — are chosen by name and removed through here, so that a removed model is no longer the one chosen.
  */
 public final class ModelChoice {
 
@@ -112,8 +111,8 @@ public final class ModelChoice {
     }
 
     /**
-     * Removes an imported integrated model ({@link IntegratedModels#remove}); when it was the one chosen, the choice is
-     * the first integrated model left, or none.
+     * Removes a downloaded or imported integrated model ({@link IntegratedModels#remove}); when it was the one chosen,
+     * the choice is the first integrated model left, or none.
      */
     public synchronized void removeIntegrated(String name) {
         boolean chosen = chosenIntegrated().equals(name);

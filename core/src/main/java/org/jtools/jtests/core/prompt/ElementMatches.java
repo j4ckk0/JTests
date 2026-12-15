@@ -28,12 +28,10 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * The page's elements whose words match the request best: "add the backpack to the cart" finds the "Add to cart" of
- * the Sauce Labs Backpack before the cart's own button. A small model, given these first, has a short choice to make
- * instead of a whole page to read; the model still decides. A word counts in English and in French alike
- * ({@link SameWords}): "envoie le message" finds the button "Send". Of elements matching as many words, the one the
- * request's first word names comes first — its verb: "send the message" is the button "Send" before the field
- * "Message".
+ * The page's elements whose words match the request best, in English or French alike ({@link SameWords}): a small
+ * model, given these first, has a short choice to make instead of a whole page to read; the model still decides. Of
+ * elements matching as many words, the one the request's first word names comes first — its verb: "send the message"
+ * is the button "Send" before the field "Message".
  */
 final class ElementMatches {
 

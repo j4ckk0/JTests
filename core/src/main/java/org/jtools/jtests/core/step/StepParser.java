@@ -66,7 +66,10 @@ public final class StepParser {
         return fromJson(jsonObjectIn(answer), applicationOrigin);
     }
 
-    /** A step stored in a plan, read with the very checks a model's answer goes through: the file is not trusted either. */
+    /**
+     * A step stored in a plan, or one the user showed, read with the very checks a model's answer goes through: a
+     * file, or a page's words, is not trusted either.
+     */
     public static BrowserStep stored(Map<?, ?> json, URI applicationOrigin) throws InvalidStepException {
         if (fromJson(json, applicationOrigin) instanceof NextStep.Proposed(BrowserStep step)) return step;
         throw new InvalidStepException("A plan's step is an action, not \"done\".");

@@ -77,7 +77,7 @@ record TransferFile(String jtests, String exportedAt, String siteName, String si
         boolean isJava() { return plan == null; }
     }
 
-    /** The file's text: an object per line of indentation, for a person to read. */
+    /** The file's text: indented, a field per line, for a person to read. */
     String write() {
         Map<String, Object> json = Json.obj();
         json.put("format", FORMAT);

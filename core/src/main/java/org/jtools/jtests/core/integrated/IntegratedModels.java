@@ -40,9 +40,9 @@ import org.jtools.jtests.core.workbench.RunnableParts.Platform;
  * The integrated models: the language models this JTests runs itself, with llama.cpp's server, nothing leaving the
  * computer. They are found in two places. JTests' data folder, {@code llm/} beside the workspace
  * ({@code ~/.jtests/llm}), is where the user imports them ({@link ModelImport}): llama.cpp's release archive
- * unpacks there its server, with its licences; a GGUF file goes into its {@code models/}, and runs on it. A model pack,
- * which JTests 1.2 and 1.3 published, unpacks both there. The folder {@code llm/} beside the jar (or the one {@value #FOLDER_PROPERTY} names)
- * is read too: a with-model distribution's {@code model.gguf}, or a pack unpacked there by hand.
+ * unpacks there its server, with its licences; a GGUF file goes into its {@code models/}, and runs on it. A model pack
+ * unpacks both there. The folder {@code llm/} beside the jar, and the one {@value #FOLDER_PROPERTY} names, are read
+ * too: a with-model distribution's {@code model.gguf}, or a pack unpacked there by hand.
  *
  * <pre>
  * ~/.jtests/llm/
@@ -55,7 +55,7 @@ import org.jtools.jtests.core.workbench.RunnableParts.Platform;
  */
 public final class IntegratedModels implements AutoCloseable {
 
-    /** A folder that stands for {@code llm/} beside the program's jar: a with-model distribution's, for a trial or a test. */
+    /** A folder read as {@code llm/} beside the program's jar is, and before it: a with-model distribution's, for a trial or a test. */
     public static final String FOLDER_PROPERTY = "jtests.llm";
     static final String MODELS = "models";
     static final String GGUF = ".gguf";
@@ -104,7 +104,7 @@ public final class IntegratedModels implements AutoCloseable {
     /** llama.cpp's server, as this platform names it. */
     static String serverName() { return Platform.current().map(Platform::isWindows).orElse(false) ? "llama-server.exe" : "llama-server"; }
 
-    /** llama.cpp's server: the data folder's — a pack's —, else a with-model distribution's. */
+    /** llama.cpp's server: the data folder's — a pack's or a release archive's —, else a with-model distribution's. */
     public Optional<Path> server() {
         return Stream.concat(Stream.of(folder), programFolders.stream()).map(candidate -> candidate.resolve(serverName()))
                 .filter(server -> Files.isRegularFile(server) && Files.isExecutable(server)).findFirst();

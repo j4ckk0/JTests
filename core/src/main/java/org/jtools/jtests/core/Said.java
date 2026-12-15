@@ -32,13 +32,12 @@ import org.jtools.framework.support.Texts;
 
 /**
  * A sentence JTests says — in the chat, in a refusal — kept as its key and its values rather than as words, so that it
- * is written in the language of the page that reads it, each time it is read: the language chosen in Settings then
- * changes the chat's lines already said. A value is shown as it is (a step's number, the user's or the model's words,
- * a site's name), or is itself a sentence, written in the same language. Words JTests did not write are said
- * {@link #asIs}. English is the default: {@link #english} is what the log, the tests and {@link #toString} read.
+ * is written in the language of the page that reads it, each time it is read: a language chosen in Settings changes
+ * the chat's lines already said. A value is shown as it is, or is itself a sentence; words JTests did not write are
+ * said {@link #asIs}. English is the default: {@link #english} is what the log, the tests and {@link #toString} read.
  *
- * <p>The sentences are {@code said.properties} (English) and {@code said_fr.properties} beside this class; the
- * page's own words are the api's catalogue. SaidTextsTest keeps both languages alike and every key used.
+ * <p>The sentences are {@code said.properties} and {@code said_fr.properties} beside this class (the page's own words
+ * are the api's); SaidTextsTest keeps both languages alike and every key used.
  */
 public record Said(String key, Integer count, String text, List<Object> values) {
 

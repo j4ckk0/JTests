@@ -37,13 +37,11 @@ import org.jtools.jtests.core.integrated.ModelImport;
 import org.jtools.jtests.core.port.ModelSettings;
 
 /**
- * JTests's HTTP API: each endpoint reads the request, asks {@link JTests}, and turns its answer into JSON. A
+ * JTests's HTTP API: each endpoint reads the request, asks {@link JTests}, and turns its answer into JSON — a
  * translation and nothing more: a rule found here belongs in core. Build's endpoints are {@link BuildApi}'s, the
- * sites', tests', suites' and runs' {@link WorkbenchApi}'s, the language model's here — with the integrated models
- * imported, which the page names by their file's path on this computer, never sends —; the page's TypeScript mirror
- * of them all is frontend/src/app/api.service.ts. A refusal is {"error"} with 409 (not now) or 400 (malformed); a
- * Build call refused for want of the site's login says so too, {"error", "needsLogin": true}. The credentials
- * come in, and never go out; nor does the API key.
+ * workbench's {@link WorkbenchApi}'s, the language model's here (a model to import named by its path on this computer,
+ * never sent); their TypeScript mirror is frontend/src/app/api.service.ts. A refusal is {"error"} with 409 (not now)
+ * or 400 (malformed). The credentials come in, and never go out; nor does the API key.
  */
 public final class JTestsApi {
 
@@ -59,7 +57,7 @@ public final class JTestsApi {
     /**
      * The page's texts, in English and in French (texts.properties, texts_fr.properties beside this class): sent to the
      * page by the framework (/api/texts), in the language chosen in Settings ▸ Language, else the browser's. Core answers
-     * facts; the words people read are here — the page's own so far, the chat's sentences still core's.
+     * facts; the page's words are here, the chat's sentences in core ({@code Said}).
      */
     public static final Catalogue TEXTS = Catalogue.load(JTestsApi.class, "org.jtools.jtests.api.texts", Locale.ENGLISH, Locale.FRENCH);
 
@@ -111,11 +109,10 @@ public final class JTestsApi {
     }
 
     /**
-     * The integrated models: where they are imported, llama.cpp's build there and the archive of the one to import —
-     * its name and its release's page, and the size of it a download would fetch too —, the models JTests downloads,
-     * each model — {@code carried} by a
-     * with-model distribution, else imported; its {@code licence}'s path, empty for a file of the user's own —, the one
-     * chosen, and the import under way or the last one.
+     * The integrated models: where they are imported, llama.cpp's build there and the archive to import (its name, its
+     * release's page, the size a download would fetch too), the models JTests downloads, each model there —
+     * {@code carried} by a with-model distribution, else imported; its {@code licence}'s path, empty for a file of the
+     * user's own —, the one chosen, and the import under way or the last one.
      */
     static Map<String, Object> integrated(ModelChoice modelChoice) {
         IntegratedModels integrated = modelChoice.integrated();

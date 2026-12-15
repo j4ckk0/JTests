@@ -314,7 +314,7 @@ export class Build {
     this.chatCall('common.working', this.api.confirmLoggedIn());
   }
 
-  // Demo, in a browser window
+  // In a browser window: Let me show you, and Demo
 
   /** "Let me show you": the site opened in a window, each action there a step of the test. */
   protected startShowing(): void {

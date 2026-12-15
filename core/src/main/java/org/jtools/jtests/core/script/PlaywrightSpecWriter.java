@@ -36,12 +36,10 @@ import org.jtools.jtests.core.step.Target;
 
 /**
  * Writes a guide's plan as a Playwright Test spec in TypeScript ({@code @playwright/test}): the same test as
- * {@link PlaywrightTestWriter}'s JUnit class, for a project of its own outside JTests. One serial {@code describe}
- * shares a page between its tests, one per step — opening the site, the login, then each step's action and its
- * expected result —, so that a run tells which step did not pass and skips the steps after it. Written by JTests from
- * validated steps — never by a model — every text quoted as a TypeScript literal. It reads the same environment as
- * the Java test ({@link TestEnvironment}): the site's address and login here, how the browser runs in the project's
- * {@code playwright.config.ts}.
+ * {@link PlaywrightTestWriter}'s JUnit class, for a project of its own outside JTests, one serial {@code describe}
+ * sharing a page between its tests, one per step. Written by JTests from validated steps — never by a model — every
+ * text quoted as a TypeScript literal. Same environment as the Java test ({@link TestEnvironment}): the site's address
+ * and login read here, how the browser runs read by the project's {@code playwright.config.ts}.
  */
 public final class PlaywrightSpecWriter {
 

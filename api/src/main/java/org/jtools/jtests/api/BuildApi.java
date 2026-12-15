@@ -48,11 +48,9 @@ import org.jtools.jtests.core.plan.TestPlan;
 
 /**
  * Build's endpoints: the test it works on — a saved one chosen, or a new one named —; the conversation, each
- * message a change of the steps or what the test should do, which JTests builds alone and says as it goes, every
- * change saved; the step buttons' changes, each the command itself ({@link ChatCommand}), never a sentence; Demo
- * playing the steps in a browser window, step by step or to the end; the page read or analysed. Each action answers
- * the whole Build state ({@link #state}); the page reads it again while JTests works. One refused for want of the
- * site's login says so beside its reason ({@link #chat}).
+ * message a change of the steps or what the test should do, every change saved; the step buttons' changes, each the
+ * command itself ({@link ChatCommand}), never a sentence; Demo; the page read or analysed. Each action answers the
+ * whole Build state ({@link #state}), which the page reads again while JTests works; its refusals are {@link #chat}'s.
  */
 final class BuildApi {
 

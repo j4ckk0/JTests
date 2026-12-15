@@ -48,16 +48,11 @@ import org.jtools.jtests.core.step.NextStep;
 import org.jtools.jtests.core.step.StepAction;
 
 /**
- * Build: a test built and shown, one test at a time — a new one, or a saved one loaded as it is: its steps are
- * the list Build adds to and Demo plays. Build, out of sight: the model asked for the next step from the page, that
- * step checked and framed, then done and kept, then its expected result — the builder going on without asking the
- * user ({@link TestBuilder}), its step loop steered by the {@link StepOutcome} each move returns. Demo, in a browser
- * window: the steps played again, each highlighted first, one per Next or one after another ({@link DemoControl}). The
- * site is opened only when it must be — before the model is asked for more, as the demo starts —: choosing a test
- * never acts on the site. It also reads the page's DOM, and has the model analyse the page.
- * The user's messages are the {@link Conversation}'s, which sets the builder to work on this session's test. Every
- * operation holds the same lock, except closing the browser, which never waits; {@link #state()} answers at once with
- * the state the last one left.
+ * Build: one test at a time, new or loaded, built out of sight step by step ({@link TestBuilder}, steered by the
+ * {@link StepOutcome} each move returns) and played in a window ({@link DemoControl}). The site is opened only when it
+ * must be: choosing a test never acts on it. The user's messages are the {@link Conversation}'s. Every operation holds
+ * the same lock, except closing the browser, which never waits; {@link #state()} answers at once with the state the
+ * last one left.
  */
 public final class BuildSession {
 
@@ -522,10 +517,9 @@ public final class BuildSession {
 
     /**
      * The change of the steps a sentence asks, read by the model ({@link EditPrompt}) and checked against the test
-     * ({@link EditAnswer}): none when the model reads no single edit in it. An answer refused is asked again with the
-     * reason and the answer refused, {@value StepAsker#ATTEMPTS} times in all — fewer when the model says the same again
-     * —, then refused. Only the test's steps are told, as the person
-     * sees them, scrubbed: the browser is not used, and nothing is changed — the edit is said back first.
+     * ({@link EditAnswer}): none when the model reads no single edit in it. A refused answer is asked again with the
+     * reason, {@value StepAsker#ATTEMPTS} times at most (fewer when the model repeats itself). The model is told only
+     * the test's steps, scrubbed; the browser is not used and nothing is changed: the edit is said back first.
      */
     Optional<ChatCommand> translate(String sentence) {
         BuildState now = state;
@@ -627,8 +621,8 @@ public final class BuildSession {
     }
 
     /**
-     * A thing the user did in the window, the test's step after its last: its number. Refused — nothing added — when
-     * no target finds its element alone, or it is no step ({@link ShownSteps}).
+     * A thing the user did in the window, added as the test's last step: its number. Refused, nothing added, when every
+     * target finds several elements, or the step fails the checks ({@link ShownSteps#step}).
      */
     int addShown(Browser.Shown shown) {
         synchronized (lock) {
@@ -670,7 +664,7 @@ public final class BuildSession {
         }
     }
 
-    /** No longer told what the user does: another test, the site forgotten, the window closed. */
+    /** No longer told what the user does: another test loaded, none worked on, or the site forgotten. */
     private void endShowing() {
         if (!showing) return;
         showing = false;
@@ -729,12 +723,10 @@ public final class BuildSession {
     }
 
     /**
-     * Asks the model for the next step from the page as it is now, checks it — a step of the closed set, on one
-     * element of the page, on the application's own site — and frames it on the page; or ends when the model says
-     * the request is fulfilled. While the last step awaits its expected result, that check is asked for instead, and
-     * the step is kept without one when none comes. An answer refused is asked again with the reason,
-     * {@value StepAsker#ATTEMPTS} times in all. What the builder steers by; public, as {@link #performProposal} and
-     * {@link #skipExpected} are, for the tests that build a test step by step in a real browser.
+     * Asks the model for the next step from the page as it is now, checks it (closed set, one element, the site's
+     * origin) and frames it on the page; or ends when the model says the request is fulfilled. While the last step awaits
+     * its expected result, that check is asked for instead, and the step is kept without one when none comes. Public,
+     * as {@link #performProposal} and {@link #skipExpected} are, for the tests that build step by step in a real browser.
      */
     public StepOutcome.Offer proposeNext() {
         synchronized (lock) {
@@ -852,7 +844,7 @@ public final class BuildSession {
         }
     }
 
-    /** The last step kept without an expected result: the user's choice, when none the model proposes fits. */
+    /** The last step kept without an expected result; public for the tests that build step by step in a real browser. */
     public BuildState skipExpected() {
         synchronized (lock) {
             if (!draft.isExpecting()) throw new JTestsException(Said.of("session.noneWaitsExpected"));

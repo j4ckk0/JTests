@@ -324,7 +324,7 @@ final class ArchiveIn {
         public void close() {}
     }
 
-    /** A stream that tells how much of it was read: a tar.gz's file, for the import's progress. */
+    /** A stream that tells how much of it was read: a tar.gz's file or a zip's entry, for the import's progress. */
     private static final class Counting extends FilterInputStream {
         private final long total;
         private final Progress progress;

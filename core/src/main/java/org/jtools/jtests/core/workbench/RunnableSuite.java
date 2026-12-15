@@ -240,8 +240,8 @@ final class RunnableSuite {
     }
 
     /**
-     * The Windows launcher, the same as the Linux one: its lines end in CRLF, as cmd.exe reads them; the console in
-     * UTF-8 while the tests run, for the steps' marks, then as it was.
+     * The Windows launcher, as the Linux one but with no fallback to Playwright's own Chromium: its lines end in CRLF,
+     * as cmd.exe reads them; the console in UTF-8 while the tests run, for the steps' marks, then as it was.
      */
     static String batchLauncher(String mainClass) {
         return """

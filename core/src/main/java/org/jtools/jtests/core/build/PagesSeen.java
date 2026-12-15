@@ -29,12 +29,10 @@ import org.jtools.jtests.core.sitemap.PageKey;
 
 /**
  * The pages a Build session has seen, each by its address, to tell where a navigation landed: on a page of its own,
- * on the copy of a page seen at another address, or on a page not found. A small model at times makes an address up —
- * /contact-us for "contact us" on a site whose contact page is /contact — and many sites answer an address they do
- * not have with their home page, or a page saying so, rather than an error: the step then passes, and tests nothing
- * the person meant. Pages are told apart by their outline: those kept are taken before a step, on a page done
- * drawing; the one a navigation landed on, just after it. A site that sends an address it does not have to its home
- * page is not caught: the address reached is then the home's own.
+ * on the copy of a page seen at another address, or on a page not found. A small model at times makes an address up,
+ * and many sites answer one they do not have with a page rather than an error: the step then passes and tests nothing.
+ * Pages are told apart by their outline. A site that redirects an unknown address to its home page is not caught: the
+ * address reached is then the home's own.
  */
 final class PagesSeen {
 

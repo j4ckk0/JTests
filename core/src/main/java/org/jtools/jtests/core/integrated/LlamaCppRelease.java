@@ -37,12 +37,11 @@ import org.jtools.jtests.core.workbench.RunnableParts.Platform;
  * file of the user's as it reads any file it did not write. externals.conf names the same archives, for the build
  * (LlamaCppReleaseTest checks they agree).
  *
- * <p>Of an archive's sixty files, the server and what it loads only — the libraries it links (readelf: its -impl
- * library, llama-common, llama, mtmd, ggml, ggml-base) and ggml's CPU back ends, which it picks among as it starts; on
- * Windows LLVM's OpenMP runtime ggml loads, with its licence —, as the model packs carried them (app/pom.xml). The
- * archives carry llama.cpp's licence on Linux only, and none of what its server compiles in: JTests carries those
- * texts, as llama.cpp's own repository holds them at that build — llama.cpp's, cpp-httplib's, nlohmann/json's, and on
- * Windows BoringSSL's, which Linux takes from the system (libssl.so.3).
+ * <p>Of an archive's files, only the server and what it loads — the libraries it links, ggml's CPU back ends it picks
+ * among as it starts, and on Windows LLVM's OpenMP runtime with its licence —, as the model packs carry them
+ * (app/pom.xml). The archives carry llama.cpp's licence on Linux only, and none of what its server compiles in: JTests
+ * carries those texts, as llama.cpp's repository holds them at that build — llama.cpp's, cpp-httplib's,
+ * nlohmann/json's, and on Windows BoringSSL's, which Linux takes from the system (libssl.so.3).
  *
  * @param build    llama.cpp's build, its release's tag: {@code b10896}
  * @param platform the platform its server runs on, as a distribution's name says it

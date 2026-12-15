@@ -85,10 +85,6 @@ public final class EditPrompt {
     private EditPrompt() {}
 
     /**
-     * The question for one edit: the test's steps as {@link #steps} writes them, scrubbed of the credentials, the
-     * person's sentence, and why the previous answer was refused — empty for none.
-     */
-    /**
      * What the model is told of an answer refused, to answer again: the answer itself, on one line and cut short, then
      * why, so that the reason is read against what it said.
      */
@@ -98,6 +94,11 @@ public final class EditPrompt {
         return "Your previous answer, " + said + ", was refused: " + reason;
     }
 
+    /**
+     * The question for one edit: the test's steps as {@link #steps} writes them and the person's sentence, both
+     * already scrubbed of the credentials, and {@code feedback}, what {@link #refused} said of the previous answer —
+     * empty for none.
+     */
     public static ModelRequest of(String sentence, String steps, String feedback) {
         StringBuilder question = new StringBuilder();
         question.append("The test's own steps:\n<<<TEST DATA\n").append(steps.strip()).append("\nTEST DATA>>>\n\n");

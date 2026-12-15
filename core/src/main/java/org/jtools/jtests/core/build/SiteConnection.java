@@ -47,7 +47,7 @@ final class SiteConnection {
     private Credentials credentials = Credentials.none();
     private List<BrowserStep> loginSteps = List.of();
     private boolean loginByHand;
-    /** Whether the browser has a window the user sees: a demo's, a login by hand's; Build's works out of sight. */
+    /** Whether the browser has a window the user sees: a demo's, a login by hand's, the user's showing; Build's works out of sight. */
     private boolean shown;
 
     SiteConnection(Browser.Launcher browsers) {
@@ -56,9 +56,8 @@ final class SiteConnection {
 
     /**
      * Opens the site in a new browser and logs in; the login's message. {@code shown}: in a window the user sees (a
-     * test whose login is by hand); otherwise out of sight — but a login that must be done by hand is shown, the user
-     * doing it there.
-     * A failure leaves the site half open: forget it.
+     * login by hand, the user showing what to do); otherwise out of sight, but a login that must be done by hand is
+     * then shown, the user doing it there. A failure leaves the site half open: forget it.
      */
     Said open(String site, URI target, Credentials login, boolean shown) throws BrowserException {
         closeBrowser();

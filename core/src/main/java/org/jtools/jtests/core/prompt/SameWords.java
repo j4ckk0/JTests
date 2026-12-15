@@ -31,9 +31,9 @@ import java.util.List;
 public final class SameWords {
 
     /**
-     * The words tests use most, in English and in French, written without accents: a word of one stands for the
-     * others, so that "supprime l'étape du paiement" finds the step "Pay". A stem of five letters or more stands for
-     * the words it begins, a shorter one for itself only: "nom" is not "nombre".
+     * Groups written without accents, a word of one standing for the others: "supprime l'étape du paiement" finds the
+     * step "Pay". A stem of five letters or more stands for the words it begins, a shorter one for itself only: "nom"
+     * is not "nombre".
      */
     private static final List<List<String>> GROUPS = List.of(
             List.of("pay", "paid", "paying", "payment", "paiement", "payer", "paye", "regle", "reglement"),

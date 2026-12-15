@@ -87,8 +87,9 @@ public final class PlaywrightBrowser implements Browser {
 
     /** Whether the browser has a window the user sees: launched visible, and not always out of sight. */
     private boolean windowed;
-    /** While the user shows the test what to do: the actions the page tells, on its owner's thread, taken on another. */
+    /** While the user shows the test what to do. */
     private volatile boolean showing;
+    /** The actions the page tells, put here on the owner's thread and taken by {@link #shownDrain}. */
     private final java.util.concurrent.LinkedBlockingQueue<String> shownQueue = new java.util.concurrent.LinkedBlockingQueue<>();
     /** The recorder's script and its binding, once in the window: they cannot be taken off. */
     private boolean recorderInstalled;
@@ -388,7 +389,7 @@ public final class PlaywrightBrowser implements Browser {
 
     /**
      * The field the user was typing in told first, then every action told handed to the consumer before this returns
-     * — unless the consumer itself asks, as when the window closed.
+     * (waited for up to {@link #DRAIN_WAIT_MS}) — unless the consumer itself asks, on the drain's thread.
      */
     @Override
     public void finishShowing() {

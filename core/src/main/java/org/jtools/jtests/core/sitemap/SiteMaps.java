@@ -44,13 +44,11 @@ import org.jtools.jtests.core.workbench.Site;
 import org.jtools.jtests.core.workbench.Workspace;
 
 /**
- * The sites' maps: each read from its {@code site.md}, and its analysis — one at a time for a site — on a thread of
- * its own, with a browser of its own, out of sight: never Build's, which it leaves where it is. The pages found,
- * the language model chosen is asked what each is for and what people call it ({@link PageNamesPrompt}); a model
- * that is slow, absent or stopped leaves the map as found. What a test's steps show in Build is added
- * ({@link #learn}): the pages behind a button or a form, which links do not lead to. A new analysis keeps the notes
- * the user wrote and what tests found; each change of a map's file is made under its site's lock, read and written
- * at once.
+ * The sites' maps: each read from its {@code site.md}; its analysis — one at a time for a site — on a thread and in a
+ * browser of its own, out of sight, never Build's. The pages found, the model chosen says what each is for and what
+ * people call it ({@link PageNamesPrompt}); without its answer the map stays as found. Build's steps add the pages
+ * behind a button or a form ({@link #learn}), and a new analysis keeps them with the user's notes. Each change of a
+ * map's file is read and written under its site's lock.
  */
 public final class SiteMaps {
 

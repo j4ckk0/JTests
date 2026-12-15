@@ -79,13 +79,11 @@ public final class StepPrompt {
     private StepPrompt() {}
 
     /**
-     * The question for the next step: {@code loggedIn} when the test's login, its step 2, is already done; {@code
-     * firstPage} the address the test starts at, after its login — the way back to the site's home page, which the
-     * map may not list, the test never having gone to it —, empty when unknown; told what
-     * the last step changed on the page ({@link PageChanges}) and the part of the site's map that matters for it
-     * ({@link SiteMapPrompt}), each empty for none. {@code feedback} is why the previous answer was refused, or empty;
-     * the tree is already scrubbed of the credentials, and cut beyond {@code maxTree} characters — the model told so —
-     * to fit its context.
+     * The question for the next step: {@code loggedIn} when the test's login, its step 2, is done; {@code firstPage}
+     * where the test starts after it — the way back home, which the map may not list —, empty when unknown;
+     * {@code changes} ({@link PageChanges}) and {@code siteMap} ({@link SiteMapPrompt}) empty for none;
+     * {@code feedback} why the previous answer was refused, or empty. The tree comes scrubbed of the credentials, and is cut beyond
+     * {@code maxTree} characters, the model told so, to fit its context.
      */
     public static ModelRequest next(String request, boolean loggedIn, String firstPage, List<BrowserStep> done, String changes, String siteMap,
                                     PageSnapshot page, String feedback, int maxTree) {

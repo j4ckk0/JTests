@@ -44,11 +44,10 @@ import org.jtools.jtests.core.Versions;
 import org.jtools.jtests.core.workbench.RunnableParts.Platform;
 
 /**
- * A model pack imported: its archive unpacked, as it streams, into a folder of its own inside the data folder
- * ({@value #STAGING}), each file's SHA-256 computed on the way; then checked whole against its manifest — this
- * platform's, every file it names there with its sum, no other, its links naming files beside them, its model a GGUF —;
- * then moved into place, the llama.cpp of the pack imported before replaced, its models kept. Only the archive's
- * {@code llm/} folder is read: a pack is that folder, which a person may also unpack by hand beside a JTests' jar.
+ * A model pack imported: its archive's {@code llm/} folder unpacked as it streams into {@value #STAGING}, each file's
+ * SHA-256 computed on the way; then checked whole against its manifest — this platform's, every file with its sum, no other —; then moved into place, the
+ * llama.cpp of the pack imported before replaced, its models kept. A pack is that {@code llm/} folder, which a person
+ * may also unpack by hand beside a JTests' jar.
  *
  * <p>llama.cpp's own release archive is installed the same way, without a model ({@link LlamaCppRelease}): the whole
  * archive checked against the release's SHA-256 first, then only the files its server needs unpacked, the licences

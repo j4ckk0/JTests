@@ -32,17 +32,12 @@ import org.jtools.jtests.core.workbench.RunnableParts;
 import org.jtools.jtests.runner.ConsoleRunner;
 
 /**
- * Where the files this program runs on are, for a ready-to-run suite to carry them ({@link RunnableParts}): its Java
- * runtime ({@code java.home}), the Node.js its Playwright uses ({@link PlaywrightInstallation}), its jar, and their
- * licences, laid out as its distribution's assembly lays them out (app/src/assembly/base-*.xml).
- * <ul>
- *   <li>In a distribution, beside {@code jtests.jar}: {@code licences/}, {@code LICENSE}, {@code NOTICE}; the
- *       runtime is {@code jre/} with its {@code legal/}, Node.js {@code node/} with its {@code LICENSE}.</li>
- *   <li>From a source build, {@code app/target/jtests.jar}: the licences of the jar's libraries where the build puts
- *       them ({@code app/target/dist/licences}), with {@code app/src/licences} and the project's {@code LICENSE} and
- *       {@code NOTICE}; the runtime is the JDK it runs on ({@code external/jdk}), Node.js {@code external/node}'s.</li>
- * </ul>
- * Anything else — a JTests run from its classes, as in its own tests — has no jar to carry: refused, with why.
+ * Where the files this program runs on are, for a ready-to-run suite to carry them with their licences
+ * ({@link RunnableParts}): its Java runtime, the Node.js its Playwright uses ({@link PlaywrightInstallation}), its jar.
+ * A distribution has the licences beside {@code jtests.jar}, as its assembly lays them out (app/src/assembly/base-*.xml);
+ * a source build's {@code app/target/jtests.jar} has those the build collects, with the project's own. Node.js's
+ * LICENSE is beside its executable, or beside its bin/. A JTests run from its classes, as in its own tests, has no jar
+ * to carry: refused, with why.
  */
 final class ProgramFiles {
 

@@ -18,7 +18,7 @@ import { Tests } from './tests/tests';
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'build' },
   { path: 'build', component: Build, title: 'title.build' },
-  // the address of earlier versions, bookmarked
+  // Build's old address, still in bookmarks
   { path: 'chat', redirectTo: 'build' },
   // the list, and beside it the test chosen: the list, its filter and the tests checked outlive the choice
   {

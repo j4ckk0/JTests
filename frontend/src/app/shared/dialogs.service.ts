@@ -12,9 +12,9 @@ export type OpenDialog = { kind: 'export'; chosen: Chosen } | { kind: 'import-te
 const NOTHING: Chosen = { tests: [], suites: [] };
 
 /**
- * The page's dialogs — File ▸ Import tests…, Export tests…, Import a model…, Download a model… —, which the views open too: one dialog
- * for each, wherever it is opened from. The view shown says what it has chosen, the tests checked or the test or suite
- * shown: the export opened from the menu starts with it.
+ * The page's dialogs — File ▸ Import tests…, Export tests…, Import a model…, Download a model… —, which the views
+ * open too: one dialog for each, wherever it is opened from. The view shown says what it has chosen, the tests checked
+ * or the test or suite shown: the export opened from the menu starts with it.
  */
 @Injectable({ providedIn: 'root' })
 export class DialogsService {

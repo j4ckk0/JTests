@@ -48,15 +48,13 @@ import org.jtools.jtests.core.port.Browser.OutlineOpener;
 import org.jtools.jtests.core.port.Browser.PageOutline;
 
 /**
- * A site's pages found as a person browsing it would find them, out of sight: the site opened and logged in, then
- * each page's links followed — by their address, or clicked when a script follows them —, {@value #MAX_DEPTH} links
- * or buttons deep and {@value #MAX_PAGES} pages at most. A button that opens a menu, a tab or a list is clicked, for
- * the links it shows. A form's fields are filled ({@link FormValues}) and its buttons pressed, for the sub-forms and
- * pages they show — but never the one that sends it, named like Save, Send, Publish ({@link #pressable}), and never a
- * form that asks for a password or a file. Mapping a site changes nothing on it: once logged in, the browser sends no
- * request but reads ({@link Browser#onlyRead}) — a button named like nothing that writes is stopped there, and the
- * map says so —; and it never follows a link named like a way out or a deletion (Log out, Reset, Delete…), which a
- * read may do. A browser that cannot keep to reads has no form pressed. What the pages show is scrubbed of the login.
+ * A site's pages found as a person browsing it would find them, out of sight: the site opened and logged in, its links
+ * followed (clicked when a script follows them), its menus, tabs and lists opened, its forms filled
+ * ({@link FormValues}) and their buttons pressed for the sub-forms and pages they show — {@value #MAX_DEPTH} deep,
+ * {@value #MAX_PAGES} pages at most. Mapping changes nothing on the site: once logged in the browser sends reads only ({@link Browser#onlyRead}),
+ * a write a button sent is stopped and told on its form, and a browser that cannot keep to reads presses no form. Never
+ * a form's sending button ({@link #pressable}), a form asking for a password or a file, nor a link named like a way out
+ * or a deletion ({@link #risky}), which a read may do. What the pages show is scrubbed of the login.
  */
 public final class SiteMapper {
 

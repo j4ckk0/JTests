@@ -32,17 +32,11 @@ import java.util.stream.Collectors;
 import org.jtools.jtests.core.Said;
 
 /**
- * What a message of the chat asks, read by JTests itself when it is a simple change of the steps — "remove step 3",
- * "remove steps 5 to 8", "remove the last 2 steps", "move steps 5 to 7 after step 2", "swap steps 3 and 4" — or one in
- * words — "change step 2: click the cart instead", "after step 3: open the cart", "step 4 should check: the cart
- * shows 1" —; anything else is what the test
- * should do next, for the model. Step numbers are the ones the list shows:
- * opening the site step 1, the login 2, in figures or in words up to twenty. English and French, a "please" around
- * them taken off. A message that starts as
- * a change of the steps and names one, but that JTests cannot read, is {@link Unclear}: never asked of the model as
- * steps to add; the model reads it as one edit of the closed set ({@link EditAnswer}), which the chat says back, and
- * does only once the user says {@link Yes}. The page's step buttons send these records as they are, never a sentence
- * to read back: each gives the sentence the user would have typed for it ({@link #said}), which the conversation shows.
+ * What a message of the chat asks, read by JTests itself, in English and French: a simple change of the steps ("remove
+ * steps 5 to 8", "change step 2: click the cart instead"), small talk, a question; anything else is what the test should
+ * do next, for the model. Step numbers are the list's: opening the site step 1, the login 2. A change of the steps
+ * JTests cannot read is {@link Unclear}: never asked of the model as steps to add, but read by it as one edit, said
+ * back, done on a {@link Yes}. The page's buttons send these records as they are, each shown as its {@link #said}.
  */
 public sealed interface ChatCommand {
 
@@ -69,7 +63,7 @@ public sealed interface ChatCommand {
         /** One step removed: what the page's Delete button asks. */
         public Remove(int number) { this(List.of(number)); }
 
-        /** "remove step 5", "remove steps 5 and 7", "remove steps 5 to 8", "remove steps 2, 4 and 7". */
+        /** "remove step 5", "remove steps 5 to 8". */
         @Override
         public Said said() { return Said.of("command.remove", named(numbers)); }
     }
@@ -205,9 +199,8 @@ public sealed interface ChatCommand {
         }
 
         /**
-         * Each edit's words — "step 2 should check: the total; step 4 should check: the receipt" —, or once for checks
-         * that all ask the same, as "add a check after every step" reads: "steps 2 to 7 should each check: what the
-         * step did".
+         * Each edit's words, joined by ";"; or said once for checks that all ask the same: "steps 2 to 7 should each
+         * check: what the step did".
          */
         @Override
         public Said said() {
@@ -341,7 +334,7 @@ public sealed interface ChatCommand {
     }
 
     String STEP = "(?:the\\s+)?(?:step|l'[ée]tape|[ée]tape)\\s*(\\d+)";
-    /** Steps by their numbers: "step 5", "steps 5 to 8", "steps 5-8", "les étapes 5, 6 et 8". */
+    /** Steps by their numbers: "steps 5 to 8", "les étapes 5, 6 et 8". */
     String STEPS = "(?:the\\s+|les\\s+)?(?:steps?|l'[ée]tape|[ée]tapes?)\\s*(?:from\\s+|de\\s+)?(\\d+(?:\\s*(?:,|and|et|&|to|through|thru|-|–|à|a)\\s*"
             + "(?:(?:the\\s+)?(?:step|l'[ée]tape|[ée]tape)\\s*)?\\d+)*)";
     /** The most steps a range names: a test has far fewer, and a range is expanded number by number. */
@@ -384,7 +377,7 @@ public sealed interface ChatCommand {
     Pattern EDIT_VERB = Pattern.compile("(?U)^(?:remove|delete|drop|get\\s+rid\\s+of|take\\s+out|move|put|rename|call|describe|change|replace|modify|swap|exchange|reorder|undo|redo|insert|ins[eè]r\\w*"
             + "|duplicate|repeat|copy|dupliqu\\w*|r[ée]p[eèé]t\\w*|copi\\w*|supprim\\w*|enl[eè]v\\w*|d[ée]plac\\w*|mets|mettre|mettez|renomm\\w*|modifi\\w*|rempla\\w*|[ée]chang\\w*"
             + "|erase|effac\\w*|retir\\w*|vire[rsz]?|place|plac\\w*|switch|permut\\w*|intervert\\w*|invers\\w*|refai\\w*)\\b");
-    /** What says yes, alone or with others: "yes", "yes, do it", "oui vas-y", "ok, fais-le". */
+    /** What says yes, alone or with others: "yes, do it", "oui vas-y". */
     String YES_WORD = "(?:yes|y|yep|yeah|ok|okay|sure|do\\s+it|go|go\\s+ahead|go\\s+for\\s+it|please\\s+do|right|correct|perfect|oui|ouais"
             + "|d'accord|vas-y|allez-y|fais-le|faites-le|fais\\s+[çc]a|c'est\\s+[çc]a|c'est\\s+bon|exactement|parfait|please|thanks|merci)";
     Pattern YES = Pattern.compile("(?U)(?!(?:please|thanks|merci)(?:\\s*[.!]*$))" + YES_WORD + "(?:\\s*[,;]?\\s*" + YES_WORD + ")*\\s*[.!]*");
@@ -394,27 +387,23 @@ public sealed interface ChatCommand {
             + "(?:\\s+(?:comme\\s+(?:c'[ée]tait|[çc]a|avant)|tel\\s+quel))?";
     Pattern NO = Pattern.compile("(?U)" + NO_WORD + "(?:\\s*[,;]?\\s*(?:" + NO_WORD + "|thanks|merci|" + AS_IT_WAS + "))*\\s*[.!]*");
     /**
-     * The steps as the object of the edit verb, on the first line: "remove the steps about the cart", "move the payment
-     * step first", "supprime les étapes du panier" — never "move to the next step", "put Tea in the field and go to the
-     * next step", a page's own steps reached through a preposition or a second action.
+     * The steps as the object of the edit verb, on the first line: "remove the steps about the cart" — never a page's
+     * own steps reached through a preposition or a second action: "move to the next step".
      */
     Pattern STEP_OBJECT = Pattern.compile("(?U)^\\S+\\s+(?:(?!(?:to|on|onto|into|in|at|through|then|and|dans|vers|puis|et|sur|en|jusqu)\\b)"
             + "(?:[\\p{L}\\d'’-]+)\\s+){0,4}?(?:l')?(?:steps?|[ée]tapes?)(?!\\p{L})");
     /**
-     * Steps named together as the object of the edit verb, their names joined by "and": "remove the template and
-     * reference steps", "drop the cart and the payment steps" — which STEP_OBJECT, stopping at "and" lest it reach a
-     * second action's steps, does not see. After "and" come names only, a "the" first: never "put Tea in the field and
-     * go to the next step", "change the quantity and follow the steps", a second action's verb and its object.
+     * Steps named together as the object of the edit verb, joined by "and", which STEP_OBJECT stops at: "drop the cart
+     * and the payment steps". After "and", names only: never a second action's verb and object, "change the quantity
+     * and follow the steps".
      */
     Pattern STEP_PAIR = Pattern.compile("(?U)^\\S+\\s+(?:(?!(?:to|on|onto|into|in|at|through|then|and|or)\\b)[\\p{L}\\d'’-]+\\s+){1,4}?"
             + "and\\s+(?:the\\s+)?(?:(?!(?:to|on|onto|into|in|at|through|then|and|or|the|a|an|next|following|remaining|other|these|those)\\b)"
             + "[\\p{L}\\d'’-]+\\s+){1,3}?steps(?!\\p{L})");
     /**
      * A change of the steps said without an edit verb first, on the first line: "the borrow step should press Reserve
-     * instead", "no need to check the loan anymore", "add a step before logging out: …", "do the borrow step twice",
-     * "check what the borrow and the save steps did" — never "the next step should open the cart", a step to add, nor
-     * the page's own steps: "the shipping step should be shown", "check what the payment step shows". Two steps
-     * swapped may be named apart: "swap the arrival and the nights steps".
+     * instead", "no need to check the loan anymore" — never a step to add, "the next step should open the cart", nor the
+     * page's own steps, "the shipping step should be shown".
      */
     Pattern EDIT_PHRASE = Pattern.compile("(?U)^(?:(?:the\\s+)?(?:step|l'[ée]tape|[ée]tape)\\s*\\d+\\s+(?:should|must|has\\s+to|needs?\\s+to|ought\\s+to|doit|devrait)(?!\\p{L})"
             + "|(?:the\\s+)?(?:step|l'[ée]tape|[ée]tape)\\s*\\d+\\s+(?:can\\s+go|is\\s+(?:useless|not\\s+needed|unnecessary)|isn't\\s+needed|ne\\s+sert\\s+[àa]\\s+rien|est\\s+inutile)"
@@ -444,7 +433,7 @@ public sealed interface ChatCommand {
     /** A step's check named: "the check of the last step", "le résultat attendu". */
     Pattern CHECK_WORD = Pattern.compile("(?<!\\p{L})(?:(?:checks?|v[ée]rifications?)\\s+(?:of|on|for|after|de|des|du|apr[eè]s)|expected\\s+results?"
             + "|r[ée]sultats?\\s+attendus?|(?:all|every|each|the)\\s+(?:the\\s+)?checks|(?:toutes\\s+)?les\\s+v[ée]rifications|chaque\\s+v[ée]rification)(?!\\p{L})");
-    /** A step named by its number, or the first or last ones: "step 5", "4 steps", "the first 2 steps", "les 2 premières étapes". */
+    /** A step named by its number, or the first or last ones: "step 5", "the first 2 steps". */
     Pattern STEP_NAMED = Pattern.compile("(?:steps?|[ée]tapes?)\\s*\\d|\\d+\\s*(?:\\p{L}+\\s+)?(?:steps|[ée]tapes)|(?:first|premi[eè]re?s?)\\s+(?:\\d+\\s+)?(?:steps?|[ée]tapes?)|(?:last|derni[eè]re?s?)\\s+(?:\\d+\\s+)?(?:steps?|[ée]tapes?)");
     String MOVE_VERB = "(?:move|put|place|" + fr("d[ée]plac") + "|" + fr("plac") + "|mettre|mets|mettez)\\s+";
     /** The step a move goes next to, named again or not: "after step 6", "après la 6". */
@@ -475,8 +464,8 @@ public sealed interface ChatCommand {
     /** The test's start: "at the start", "au tout début". */
     String AT_START = "(?:at\\s+the\\s+(?:very\\s+)?(?:start|beginning)|(?:tout\\s+)?au\\s+(?:tout\\s+)?d[ée]but)";
     /**
-     * "at the start: accept the cookies", "add at the start accept the cookies", "start with …": said alone, the start
-     * is followed by a colon or a comma — "at the beginning of the page, click the logo" is the page's.
+     * "at the start: accept the cookies", "start with …": said alone, the start is followed by a colon or a comma —
+     * "at the beginning of the page, click the logo" is the page's.
      */
     Pattern INSERT_AT_START = Pattern.compile("(?:" + INSERT_SAID + AT_START + "\\s*[:,;—–-]?|" + AT_START + "\\s*[:,;—–-]"
             + "|start\\s+with|begin\\s+with|commencer?\\s+par|commencez\\s+par)\\s*(.+)", Pattern.DOTALL);
@@ -526,14 +515,14 @@ public sealed interface ChatCommand {
     Pattern NO_LONGER_CHECK = Pattern.compile("(?:(?:don't|dont|do\\s+not|no\\s+need\\s+to|no\\s+longer|stop)\\s+check(?:ing)?"
             + "|ne\\s+v[ée]rifie[sz]?\\s+(?:plus|pas)|ne\\s+(?:plus|pas)\\s+v[ée]rifier|arr[eê]te[sz]?\\s+de\\s+v[ée]rifier)\\s+"
             + STEPS + "(?:\\s+any\\s?more)?\\s*[.!]?");
-    /** "step 4 should check: …", "step 4 should show …", "l'étape 4 doit vérifier que …". */
+    /** "step 4 should check: …", "l'étape 4 doit vérifier que …". */
     Pattern EXPECT_SHOULD = Pattern.compile(STEP + "\\s+(?:should|must|doit|devrait)\\s+(?:check|verify|expect|show|display|make\\s+sure|ensure|v[ée]rifier"
             + "|attendre|montrer|afficher)(?:\\s+(?:that|que|qu'))?\\s*[:,;—–-]?\\s*(.+)", Pattern.DOTALL);
-    /** "check at step 4: …", "set the check of step 4: …", "vérifie à l'étape 4 : …". */
+    /** "check at step 4: …", "set the check of step 4: …". */
     Pattern EXPECT_AT = Pattern.compile("(?:(?:check|verify|expect|v[ée]rifier?|v[ée]rifiez)\\s+(?:at|on|in|for|after|[àa]|pour|sur)\\s+"
             + "|(?:(?:add|set|change|replace|ajouter?|ajoutez|mets|mettre|changer?|changez|remplacer?|remplacez)\\s+)?" + CHECK_NOUN + ")"
             + STEP + "\\s*[:,;—–-]\\s*(.+)", Pattern.DOTALL);
-    /** "make step 6 verify that …", "at step 6, check that …", "à l'étape 6, vérifie que …". */
+    /** "make step 6 verify that …", "at step 6, check that …". */
     Pattern EXPECT_MADE = Pattern.compile("(?:(?:make|have|let)\\s+" + STEP + "\\s+|(?:at|on|for|[àa]|pour|sur)\\s+" + STEP + "\\s*[:,;—–-]?\\s*)"
             + "(?:check|verify|expect|show|make\\s+sure|ensure|confirm|assure-toi|assurez-vous|" + fr("v[ée]rifi") + ")(?:\\s+(?:that|que|qu'))?\\s*[:,;—–-]?\\s*(.+)",
             Pattern.DOTALL);
@@ -553,10 +542,10 @@ public sealed interface ChatCommand {
     /** A number in words: the longest first, "dix-sept" before "dix", "seventeen" before "seven". */
     String NUMBER_WORD = "(?:" + java.util.stream.Stream.concat(NUMBER_WORDS.stream(), MOTS_NOMBRES.stream()).filter(word -> !word.isEmpty())
             .distinct().sorted(java.util.Comparator.comparingInt(String::length).reversed()).collect(Collectors.joining("|")) + "|une)(?![\\p{L}-])";
-    /** The numbers of a step reference: "step two", "steps five to seven", "les étapes deux et trois" — \\b would see no word start in "étapes". */
+    /** The numbers of a step reference: "steps five to seven" — \\b would see no word start in "étapes". */
     Pattern STEP_NUMBER_WORDS = Pattern.compile("(?<![\\p{L}\\d])(?:steps?|[ée]tapes?)\\s+((?:\\d+|" + NUMBER_WORD + ")(?:\\s*(?:,|and|et|&|to|through|thru|-|–|à)\\s*"
             + "(?:\\d+|" + NUMBER_WORD + "))*)");
-    /** How many of the first or last steps: "the last two steps", "the two last steps", "les deux dernières étapes". */
+    /** How many of the first or last steps: "the last two steps", "les deux dernières étapes". */
     Pattern COUNT_WORDS = Pattern.compile("(?<![\\p{L}\\d])(?:(?:last|first|derni[eè]res|premi[eè]res)\\s+(" + NUMBER_WORD + ")|(" + NUMBER_WORD
             + ")\\s+(?:last|first|derni[eè]res|premi[eè]res))\\s+(?:steps|[ée]tapes)(?![\\p{L}\\d])");
 
@@ -709,9 +698,8 @@ public sealed interface ChatCommand {
     }
 
     /**
-     * The message with the numbers of its step references in figures — "remove the last two steps" is "remove the last
-     * 2 steps", "move steps five to seven after step two" is "move steps 5 to 7 after step 2" —, the rest as it was:
-     * "rename step three: Open two carts" keeps "two carts".
+     * The message with the numbers of its step references in figures, the rest as it was: "rename step three: Open two
+     * carts" is "rename step 3: Open two carts".
      */
     static String inFigures(String asked) {
         String lower = lowered(asked);
@@ -747,7 +735,7 @@ public sealed interface ChatCommand {
             "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth", "twentieth");
     List<String> ORDINAUX = List.of("", "premi", "deuxi", "troisi", "quatri", "cinqui", "sixi", "septi", "huiti", "neuvi", "dixi", "onzi", "douzi",
             "treizi", "quatorzi", "quinzi", "seizi", "dix-septi", "dix-huiti", "dix-neuvi", "vingti");
-    /** "the second step", "the 3rd step", "la troisième étape", "la 5e étape": a step by its place in the list, from the second. */
+    /** "the 3rd step", "la troisième étape": a step by its place in the list, from the second. */
     Pattern ORDINAL_STEP = Pattern.compile("(?U)(?<!\\p{L})(?:(?:the\\s+)?(?:(" + String.join("|", ORDINALS.subList(2, 21).reversed()) + ")|(\\d+)(?:nd|rd|th))\\s+step(?!s|\\p{L})"
             + "|(?:la\\s+)?(?:(" + String.join("|", ORDINAUX.subList(2, 21).reversed()) + ")[eè]me|(seconde?)|(\\d+)(?:e|[eè]me))\\s+[ée]tape(?!s|\\p{L}))");
 
@@ -818,9 +806,9 @@ public sealed interface ChatCommand {
             "renommer", "modifie", "modifier", "remplace", "remplacer", "duplique", "dupliquer", "repete", "repeter", "insere", "inserer");
 
     /**
-     * Whether the first word is an edit verb misspelt — "remvoe", "delte", "supprmie" —: one letter added, missing,
-     * changed, or two swapped, in a word of five letters or more that is no edit verb itself. Such a sentence that
-     * names a step is a change of the steps, which the model reads and the user confirms: never steps to add.
+     * Whether the first word is an edit verb misspelt ("remvoe", "supprmie"): one letter added, missing, changed, or two
+     * swapped, in a word of five letters or more that is no edit verb itself. Such a sentence that names a step is a
+     * change of the steps, never steps to add.
      */
     private static boolean misspeltVerb(String lower) {
         Matcher first = Pattern.compile("^\\p{L}+").matcher(java.text.Normalizer.normalize(lower, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}+", ""));
@@ -844,7 +832,7 @@ public sealed interface ChatCommand {
 
     /**
      * The value replaced, and its new one, as the user wrote them — each a {@link #VALUE}: quoted, or a word alone —;
-     * unclear when they are the same. {@code from} and {@code to} count the values in the sentence, from 1.
+     * unclear when they are the same. {@code fromValue} and {@code toValue} count the values in the sentence, from 1.
      */
     private static ChatCommand replaced(String asked, Matcher found, int fromValue, int toValue) {
         int from = found.group(2 * fromValue - 1) != null ? 2 * fromValue - 1 : 2 * fromValue;
@@ -855,7 +843,7 @@ public sealed interface ChatCommand {
 
     /**
      * The message without the words that only ask nicely around it: "please remove step 5, thanks" is "remove step 5",
-     * "could you please remove step 5?" too, "s'il te plaît, supprime l'étape 5" is "supprime l'étape 5".
+     * "s'il te plaît, supprime l'étape 5" is "supprime l'étape 5".
      */
     static String polite(String said) {
         String asked = said;

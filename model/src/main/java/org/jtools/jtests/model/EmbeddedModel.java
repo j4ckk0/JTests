@@ -45,13 +45,10 @@ import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.ModelRequest;
 
 /**
- * An integrated model: llama.cpp's server running a GGUF model on this computer — one imported into JTests' data
- * folder ({@code ~/.jtests/llm}, a model pack's llama.cpp), or the one a with-model distribution carries in its
- * {@code llm/}; core's {@code IntegratedModels} finds them. The server is started at the first question — on a free
- * port of this computer only, its reasoning ("thinking") off, so that it answers at once — and stopped with the
- * program, or when another model is chosen; the questions go to it as to any OpenAI-compatible server. Nothing leaves
- * the computer. Once closed — replaced, or its files about to change — it never starts its server again: a question
- * still holding it is refused.
+ * An integrated model: llama.cpp's server running a GGUF model on this computer, as core's {@code IntegratedModels}
+ * finds them. The server starts at the first question — on a free loopback port, its thinking off so that it answers
+ * at once — and stops with the program or when another model is chosen; nothing leaves the computer. Once closed —
+ * replaced, or its files about to change — it never starts its server again: a question still holding it is refused.
  */
 public final class EmbeddedModel implements LanguageModel, AutoCloseable {
 

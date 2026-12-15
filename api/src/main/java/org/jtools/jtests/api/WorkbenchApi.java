@@ -60,9 +60,8 @@ import com.sun.net.httpserver.HttpExchange;
 /**
  * The workbench's endpoints: the sites and their logins (taken, never answered), the sites' maps and their analysis,
  * the tests with their Java sources and plans, the suites, the tests and suites exported — a ready-to-run suite written
- * to the exports folder, then downloaded from there — and imported, the runs
- * started, followed and stopped, with their reports and screenshots. A site is named by {@code ?site=} or a body's
- * {@code site}.
+ * to the exports folder, then downloaded from there — and imported, the runs started, followed and stopped, with their
+ * reports and screenshots. A site is named by {@code ?site=} or a body's {@code site}.
  */
 final class WorkbenchApi {
 

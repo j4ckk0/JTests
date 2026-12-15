@@ -134,7 +134,7 @@ final class TestDraft {
         return taken;
     }
 
-    /** The step at {@code index} as it was: a step whose expected result was asked again, and none held. */
+    /** The step at {@code index} replaced: put back as it was, or with a value replaced. */
     void replace(int index, PlanStep step) {
         steps.set(index, step);
     }
@@ -189,7 +189,7 @@ final class TestDraft {
 
     boolean isLoginAdded() { return loginAdded; }
 
-    /** The model's step, on offer to the user. */
+    /** The step on offer: the model's, or a step's action to be done again. */
     void propose(BrowserStep step) {
         proposal = step;
         feedback = "";
@@ -242,7 +242,7 @@ final class TestDraft {
     /** The step that waits for its expected result: the last one. */
     PlanStep last() { return steps.getLast(); }
 
-    /** The user declines the step on offer: the model is told so, and why, when it is asked for the next one. */
+    /** The step on offer declined: the model is told so, and why, when it is asked for the next one. */
     void reject(String reason) {
         feedback = "The person declined the step \"" + proposal.describe() + "\""
                 + (reason == null || reason.isBlank() ? "." : ": " + reason.strip());

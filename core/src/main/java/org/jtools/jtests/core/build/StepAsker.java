@@ -99,11 +99,10 @@ final class StepAsker {
     }
 
     /**
-     * The element a click or a fill acts on, as the chat says it, when it has none of the words asked — but a fill's
-     * value and the verbs of acting ({@link #ACTING}) —: "textbox "Product"" for "log out". A small model at times acts on whatever the page offers rather
-     * than say it cannot; the chat says so beside the step, which is kept: a word in another language than the site's
-     * would refuse a right step. A target found by its CSS selector is read by the name the page's elements give it.
-     * Empty when it has some of the words, or when the request has none to compare.
+     * The element a click or a fill acts on, as the chat says it, when it has none of the words asked (a fill's value
+     * and {@link #ACTING} aside): "textbox "Product"" for "log out". A small model at times acts on whatever the page
+     * offers; the chat says so beside the step, which is kept, since a word in another language would refuse a right
+     * step. Empty when it has some of the words, or the request has none to compare.
      */
     static String unnamed(BrowserStep step, String asked, String elements) {
         if (step.action() != StepAction.CLICK && step.action() != StepAction.FILL || step.target() == null) return "";

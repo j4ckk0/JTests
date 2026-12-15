@@ -51,11 +51,11 @@ final class ShownSteps {
      * The step {@code shown} is. {@code count}: how many elements a target finds on the page now; {@code scrub}: the
      * site's login made placeholders. The first target that finds one element now, else one that finds none — the
      * page proposed only those that found it alone, and has moved on since: a link followed. Refused when every one
-     * finds several, or the step is no step.
+     * finds several, or the step fails {@link StepParser#stored}; {@code SECRET} and {@code CLOSED} are no step and
+     * must not be passed.
      */
     static BrowserStep step(Shown shown, ToIntFunction<Target> count, UnaryOperator<String> scrub, URI origin) {
         if (shown.kind() == Shown.Kind.SECRET || shown.kind() == Shown.Kind.CLOSED) throw new IllegalArgumentException("no step: " + shown.kind());
-        // the page proposed only targets that found the element alone then: one that finds none now, the page moved on
         int[] counts = shown.targets().stream().mapToInt(count).toArray();
         Target target = null;
         for (int i = 0; i < counts.length && target == null; i++) if (counts[i] == 1) target = shown.targets().get(i);

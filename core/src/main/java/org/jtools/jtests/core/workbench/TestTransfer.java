@@ -54,10 +54,10 @@ import org.jtools.jtests.core.script.SuiteWriter;
 import org.jtools.jtests.core.workbench.TransferFile.TransferredTest;
 
 /**
- * A site's tests and suites taken out of JTests, and brought in. Out: as a JTests file ({@link TransferFile}), for
- * another JTests, another site, another environment; as a Maven or Gradle project ({@link ExportedProject}), or a
- * Playwright Test project in TypeScript ({@link PlaywrightProject}), to run them elsewhere; or as a ready-to-run suite ({@link RunnableSuite}), compiled and with what runs them, written to the
- * exports folder. In: a JTests file imported into a site, once a preview has said what the import would do.
+ * A site's tests and suites taken out of JTests, and brought in. Out: a JTests file ({@link TransferFile}), a Maven
+ * or Gradle project ({@link ExportedProject}), a Playwright Test project ({@link PlaywrightProject}), or a ready-to-run
+ * suite ({@link RunnableSuite}) written to the exports folder. In: a JTests file, once a preview has said what the
+ * import would do.
  *
  * <p>The import's rules, one decision for the preview and the import alike ({@link #decide}). A plan is data: read
  * with the checks of a model's answer, moved onto the site's address, its Java written by JTests. Java written by hand

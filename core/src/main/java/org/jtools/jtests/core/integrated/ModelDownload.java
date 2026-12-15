@@ -75,7 +75,7 @@ final class ModelDownload {
         this.client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(CONNECT).build();
     }
 
-    /** Where a release's archive is downloaded from: its GitHub release, or a test's server. */
+    /** Where a release's archive is downloaded from: its GitHub release (a test gives its own server instead). */
     static Function<LlamaCppRelease, String> fromGitHub() { return LlamaCppRelease::url; }
 
     /**

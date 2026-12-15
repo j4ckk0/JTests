@@ -43,17 +43,12 @@ import org.jtools.jtests.core.plan.PlanEdit;
 import org.jtools.jtests.core.plan.TestPlan;
 
 /**
- * The chat's messages about the test worked on, taken in order. A simple change of the steps — "remove step 3", "move
- * step 4 before step 2", a step explained otherwise, the login by hand — is done and saved at once; the page's step
- * buttons send it as a command ({@link #take(ChatCommand)}), which the chat shows as the words it stands for. Steps to
- * add, or a step changed in words, are the builder's ({@link TestBuilder}), on a thread of its own, one message at a
- * time: the page reads the state meanwhile, a message sent then is enqueued and taken once the builder has finished, and Stop
- * cuts its wait short and drops the enqueued ones. A message the builder could not do for want of the site's login
- * ({@link LoginMissingException}) is kept, and said again once the login is given. Each order that changed the test
- * can be undone, and done again ({@link ChangeHistory}): "undo", "redo". A change of the steps JTests cannot read by
- * itself is read by the model as one edit, said back, and done only on a yes ({@link ChatCommand.Yes}); "no", "undo"
- * or any other message drops it. Every change of the session's state is the
- * session's, under its lock; whether the conversation is at work is read without it.
+ * The chat's messages about the test worked on, taken in order. A simple change of the steps ("remove step 3") is done
+ * and saved at once; steps to add, or a step changed in words, go to the {@link TestBuilder} on a thread of its own,
+ * one message at a time: a message sent meanwhile is enqueued, and Stop drops the enqueued ones. A message stopped for
+ * want of the site's login is said again once it is given. A change JTests cannot read itself is read by the model,
+ * said back, and done only on a yes. Every change of the session's state is the session's, under its lock; whether the
+ * conversation is at work is read without it.
  */
 public final class Conversation {
 
@@ -166,7 +161,7 @@ public final class Conversation {
         if (state.testName().isEmpty()) throw new JTestsException(Said.of("chat.chooseTest"));
         refuseItself.accept(state.url());
         if (working) return enqueue(command, message);
-        // while the user shows what to do, the window is theirs: only "done" and questions about the steps are taken
+        // while the user shows what to do, the window is theirs: only "done", "let me show you", the list and a step by number
         if (session.isShowing() && !(command instanceof ChatCommand.DoneShowing || command instanceof ChatCommand.ShowSteps
                 || command instanceof ChatCommand.Explain || command instanceof ChatCommand.ShowYou)) {
             session.addToChat(Kind.USER, message);
@@ -194,7 +189,7 @@ public final class Conversation {
             return session.addToChat(Kind.INFO, waiting == null ? Said.of("chat.nothingWaits") : Said.of("chat.changeDropped"));
         }
         if (waiting != null && !question) session.addToChat(Kind.INFO, Said.of("chat.readChangeDropped", waiting.command().said()));
-        // the test before the order, to undo it: the builder's orders are kept once it has finished, the others at once
+        // the test before the order, to undo it
         TestPlan before = session.planNow();
         BuildState done = switch (command) {
             case ChatCommand.Undo undo -> undo(message);
@@ -421,9 +416,8 @@ public final class Conversation {
     }
 
     /**
-     * A sentence that may be a change of the test's steps or steps to add — "look for Foundation instead of Dune",
-     * "after opening my loans, check that Dune is listed", "mets la recherche à la fin" —, and the test as it was when
-     * the chat asked which.
+     * A sentence that may be a change of the test's steps or steps to add ("look for Foundation instead of Dune"), and
+     * the test as it was when the chat asked which.
      */
     record Choice(String sentence, TestPlan plan) {
 
@@ -457,12 +451,10 @@ public final class Conversation {
                 + "|ajouter|ajoute|ajoute-les|de\\s+nouvelles\\s+[ée]tapes|nouvelles?\\s+[ée]tapes?)\\s*[.!]*");
 
         /**
-         * Whether a sentence read as steps to add may be a change of the steps it has: something moved to an edge
-         * of the test, a step's own words after "instead of", a check not wanted — "don't check the sent folder", which
-         * may be a box left unticked too —, something put before or after a step or done again — "put the search
-         * before the login", "do the search twice" — or a step done after — "after opening my loans, …" — whose words are those
-         * of a step of the test. Never on a test with no step of its own yet, nor for several
-         * steps asked at once.
+         * Whether a sentence read as steps to add may be a change of the steps it has: something moved to the start or
+         * the end; or, naming a step of the test by its words, something put before or after it, done again, put
+         * "instead of" it, its check not wanted, or done after it ("put the search before the login"). Never on a test
+         * with no step of its own yet, nor for several steps asked at once.
          */
         static boolean mayBeAChange(String sentence, List<org.jtools.jtests.core.plan.PlanStep> steps) {
             if (steps.isEmpty() || ChatCommand.stepsAsked(sentence).size() > 1) return false;

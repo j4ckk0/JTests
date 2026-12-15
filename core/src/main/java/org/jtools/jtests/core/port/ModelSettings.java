@@ -32,13 +32,13 @@ import java.util.Optional;
  */
 public record ModelSettings(Provider provider, String url, String model, String apiKey) {
 
-    /** The integrated model, the first one there: a with-model distribution's, else the first imported. */
+    /** The integrated model, the first one there: a with-model distribution's, else the first downloaded or imported. */
     public static ModelSettings embedded() { return new ModelSettings(Provider.EMBEDDED, "", "", ""); }
 
     /** Where the model runs. */
     public enum Provider {
         NONE,
-        /** A GGUF model JTests runs itself with llama.cpp: imported from a model pack, or a with-model distribution's; its file's name as the model. */
+        /** A GGUF model JTests runs itself with llama.cpp: downloaded, imported, or a with-model distribution's; its file's name as the model. */
         EMBEDDED,
         OLLAMA, OPENAI_COMPATIBLE, CLAUDE;
 
