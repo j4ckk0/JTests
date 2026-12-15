@@ -4,7 +4,7 @@ How the project is built, packaged and laid out. [ARCHITECTURE.md](ARCHITECTURE.
 
 ## Building from source
 
-JTests is built on [JToolsFramework](https://github.com/j4ckk0/JToolsFramework) 1.7.1, from Maven Central. Everything
+JTests is built on [JToolsFramework](https://github.com/j4ckk0/JToolsFramework) 1.8.0, from Maven Central. Everything
 the build needs comes into `external/`, nothing from your machine: Linux (with `bash`, `curl`, `tar`, `unzip`) or
 Windows 10 and later.
 

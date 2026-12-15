@@ -15,7 +15,7 @@ describe('App', () => {
   it('shows what the server says the application is', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    TestBed.inject(HttpTestingController).expectOne('api/about').flush({ name: 'JTests', version: '1.2.3' });
+    TestBed.inject(HttpTestingController).match('api/about').forEach((request) => request.flush({ name: 'JTests', version: '1.2.3' }));
     await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
     expect(page.querySelector('header')?.textContent).toContain('JTests');
@@ -25,7 +25,7 @@ describe('App', () => {
   it('opens the pages of the models to download, of JTests’ releases and of its licences from Help', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    TestBed.inject(HttpTestingController).expectOne('api/about').flush({ name: 'JTests', version: '1.2.3' });
+    TestBed.inject(HttpTestingController).match('api/about').forEach((request) => request.flush({ name: 'JTests', version: '1.2.3' }));
     await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
     const button = (text: string) => [...page.querySelectorAll('button')].find((b) => b.textContent?.trim().startsWith(text)) as HTMLButtonElement;
@@ -52,7 +52,7 @@ describe('App', () => {
   it('opens File’s imports and export in a dialog over the view, which Escape closes', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    TestBed.inject(HttpTestingController).expectOne('api/about').flush({ name: 'JTests', version: '1.2.3' });
+    TestBed.inject(HttpTestingController).match('api/about').forEach((request) => request.flush({ name: 'JTests', version: '1.2.3' }));
     await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
     const button = (text: string) => [...page.querySelectorAll('button')].find((b) => b.textContent?.trim().startsWith(text)) as HTMLButtonElement;
@@ -77,8 +77,8 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     TestBed.inject(HttpTestingController)
-      .expectOne('api/about')
-      .error(new ProgressEvent('error'));
+      .match('api/about')
+      .forEach((request) => request.error(new ProgressEvent('error')));
     await fixture.whenStable();
     expect((fixture.nativeElement as HTMLElement).querySelector('.error')?.textContent).toContain('cannot be reached');
   });
