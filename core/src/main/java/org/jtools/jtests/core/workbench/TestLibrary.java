@@ -37,7 +37,7 @@ import org.jtools.jtests.core.port.TestExecutor.TestExecutionException;
 import org.jtools.jtests.core.plan.PlanEdit;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.script.JavaNames;
-import org.jtools.jtests.core.script.PlaywrightTestWriter;
+import org.jtools.jtests.core.script.JUnitTestWriter;
 import org.jtools.jtests.core.script.SuiteWriter;
 import org.jtools.jtests.core.step.InvalidStepException;
 
@@ -169,7 +169,7 @@ public final class TestLibrary {
             TestPlan kept = plan(siteId, name);   // refuses a class that is not a test JTests wrote, as it wrote it
             String previous = workspace.source(siteId, name);
             // unchanged: its file keeps its date, and the last run its marks
-            if (kept.equals(test) && previous.equals(PlaywrightTestWriter.write(test))) return savedTest(siteId, name);
+            if (kept.equals(test) && previous.equals(JUnitTestWriter.write(test))) return savedTest(siteId, name);
             writeFromPlan(siteId, test, previous);
             LOG.info(() -> "test kept: " + siteId + "/" + name);
             return savedTest(siteId, name);
@@ -246,7 +246,7 @@ public final class TestLibrary {
     /** The same, the test first saved at {@code created}. */
     private void writeFromPlan(String siteId, TestPlan plan, String previous, String created) {
         String name = plan.className();
-        String source = PlaywrightTestWriter.write(plan);
+        String source = JUnitTestWriter.write(plan);
         workspace.writeSource(siteId, name, source);
         compileOrRestore(siteId, name, previous);
         workspace.writeTestRecord(siteId, name, new TestRecord(plan.request(), created, plan.checks(),
@@ -268,7 +268,7 @@ public final class TestLibrary {
             String source = workspace.source(siteId, name);
             if (!record.get().sourceHash().equals(hash(source))) continue;
             TestPlan plan = onTheSiteNow(site, record.get().plan());
-            if (PlaywrightTestWriter.write(plan).equals(source)) continue;
+            if (JUnitTestWriter.write(plan).equals(source)) continue;
             try {
                 writeFromPlan(siteId, plan, source);
                 LOG.info(() -> "test written again for " + site.url() + ": " + siteId + "/" + name);

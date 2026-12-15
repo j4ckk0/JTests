@@ -36,7 +36,7 @@ import org.jtools.jtests.core.step.StepParser;
  * A test Build made — its plan —, as it goes from the session that built it to the test library: its class name
  * ({@link org.jtools.jtests.core.script.JavaNames}), what it does (the user's request), where it starts (step 1,
  * opening the site), how it logged in (step 2: its login steps, or by hand), the page it then went to, and its steps,
- * each with its expected result. {@link org.jtools.jtests.core.script.PlaywrightTestWriter} writes it as a JUnit test.
+ * each with its expected result. {@link org.jtools.jtests.core.script.JUnitTestWriter} writes it as a JUnit test.
  */
 public record TestPlan(String className, String request, URI url, URI origin, List<BrowserStep> loginSteps,
                          boolean loginByHand, BrowserStep start, List<PlanStep> steps) {

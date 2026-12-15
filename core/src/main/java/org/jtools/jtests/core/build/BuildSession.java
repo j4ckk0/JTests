@@ -41,7 +41,7 @@ import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.LanguageModel.ModelException;
 import org.jtools.jtests.core.prompt.EditPrompt;
 import org.jtools.jtests.core.prompt.PagePrompt;
-import org.jtools.jtests.core.script.PlaywrightTestWriter;
+import org.jtools.jtests.core.script.JUnitTestWriter;
 import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.InvalidStepException;
 import org.jtools.jtests.core.step.NextStep;
@@ -1110,7 +1110,7 @@ public final class BuildSession {
 
     private BuildState publish() {
         TestPlan test = draft.plan();
-        String source = draft.hasSteps() ? PlaywrightTestWriter.write(test) : "";
+        String source = draft.hasSteps() ? JUnitTestWriter.write(test) : "";
         BuildState.TestLogin login = test.hasLogin() ? new BuildState.TestLogin(test.loginSteps(), test.loginByHand(), draft.isLoginAdded()) : null;
         URI address = draft.hasTest() ? draft.url() : site.url();
         state = new BuildState(draft.hasTest() ? draft.siteId() : site.siteId(), site.connection(), address == null ? "" : address.toString(), message,

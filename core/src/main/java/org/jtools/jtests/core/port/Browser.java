@@ -116,7 +116,7 @@ public interface Browser extends AutoCloseable {
      * Does the step as a person would, for a demo: a pointer glides to its element and clicks there, a field is typed
      * letter by letter. The same step as {@link #perform}, only seen; a browser without a pointer just does it.
      */
-    default void show(BrowserStep step) throws BrowserException {
+    default void demonstrate(BrowserStep step) throws BrowserException {
         perform(step);
     }
 
@@ -192,21 +192,21 @@ public interface Browser extends AutoCloseable {
      * Clicks that button — found again as {@link #follow} finds a link — and answers the page's outline then: the links
      * and buttons the menu, tab or list it opens shows. Nothing is clicked when it is gone.
      */
-    default PageOutline open(OutlineOpener opener) throws BrowserException {
+    default PageOutline expand(OutlineOpener opener) throws BrowserException {
         throw new BrowserException("This browser cannot map a site.");
     }
 
     /**
      * From now on, sends nothing that could change the site: every request but a read (GET, HEAD, OPTIONS) is
      * cancelled before it leaves the browser, and no WebSocket reaches the server. What was cancelled is told by
-     * {@link #writesRefused}. The site map's browser, once logged in: what it presses then changes nothing.
+     * {@link #takeRefusedWrites}. The site map's browser, once logged in: what it presses then changes nothing.
      */
     default void onlyRead() throws BrowserException {
         throw new BrowserException("This browser cannot map a site.");
     }
 
     /** The writes cancelled since this was last asked, oldest first: {@code POST /reports/preview}, the address's path alone. */
-    default List<String> writesRefused() {
+    default List<String> takeRefusedWrites() {
         return List.of();
     }
 

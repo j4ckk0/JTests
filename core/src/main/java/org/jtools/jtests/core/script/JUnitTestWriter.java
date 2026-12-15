@@ -42,7 +42,7 @@ import org.jtools.jtests.core.step.Target;
  * and how to run come from the environment ({@link TestEnvironment}); targets are found as the browser module finds
  * them.
  */
-public final class PlaywrightTestWriter {
+public final class JUnitTestWriter {
 
     /** The field whose absence says the login went through: the browser's login and the test's look for the same. */
     public static final String PASSWORD_FIELD = "input[type=password]:visible";
@@ -54,7 +54,7 @@ public final class PlaywrightTestWriter {
     /** How a navigate to a page of the site starts: its path on the site's origin, wherever the site is. */
     private static final String TO_A_PAGE_OF_THE_SITE = "page.navigate(onTheSite(";
 
-    private PlaywrightTestWriter() {}
+    private JUnitTestWriter() {}
 
     /**
      * The test class: a browser opened once for the class, then one test per step, in order — opening the site

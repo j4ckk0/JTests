@@ -27,7 +27,7 @@ import java.util.Map;
 import org.jtools.jtests.core.Credentials;
 
 /**
- * The environment a saved test reads, the contract between the tests {@link PlaywrightTestWriter} writes and the runs
+ * The environment a saved test reads, the contract between the tests {@link JUnitTestWriter} writes and the runs
  * that start them: the variables' names, and the environment of a run.
  */
 public final class TestEnvironment {
@@ -87,6 +87,6 @@ public final class TestEnvironment {
     }
 
     private static String reading(String variable) {
-        return "System.getenv(" + PlaywrightTestWriter.literal(variable) + ")";
+        return "System.getenv(" + JUnitTestWriter.literal(variable) + ")";
     }
 }

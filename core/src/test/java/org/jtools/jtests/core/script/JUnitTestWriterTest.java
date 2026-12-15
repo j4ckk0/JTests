@@ -36,11 +36,11 @@ import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 import org.junit.jupiter.api.Test;
 
-class PlaywrightTestWriterTest {
+class JUnitTestWriterTest {
 
     @Test
     void refusesAsATestsNameEveryClassAGeneratedTestOrSuiteImports() {
-        String test = PlaywrightTestWriter.write(TestPlan.ofActions("Orders", "Open the orders", URI.create("https://app.example/"),
+        String test = JUnitTestWriter.write(TestPlan.ofActions("Orders", "Open the orders", URI.create("https://app.example/"),
                 List.of(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#user"), BrowserStep.USERNAME, "Type it")), false, null,
                 List.of(new BrowserStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders"))));
         String suite = SuiteWriter.write("Everything", "Everything", List.of("Orders"));
@@ -60,28 +60,28 @@ class PlaywrightTestWriterTest {
     @Test
     void writesEachStepAsOneStatement() {
         assertEquals("page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName(\"Save\").setExact(true)).first().click();",
-                PlaywrightTestWriter.statement(new BrowserStep(StepAction.CLICK, Target.role("button", "Save"), null, "")));
+                JUnitTestWriter.statement(new BrowserStep(StepAction.CLICK, Target.role("button", "Save"), null, "")));
         assertEquals("page.getByLabel(\"Email\", new Page.GetByLabelOptions().setExact(true)).first().fill(\"me+\" + System.getenv(\"JTESTS_USERNAME\"));",
-                PlaywrightTestWriter.statement(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Email"), "me+{{username}}", "")));
+                JUnitTestWriter.statement(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Email"), "me+{{username}}", "")));
         assertEquals("assertThat(page.getByRole(AriaRole.STATUS, new Page.GetByRoleOptions().setName(\"Saved\").setExact(true)).first()).containsText(\"Tea\");",
-                PlaywrightTestWriter.statement(new BrowserStep(StepAction.EXPECT_TEXT, Target.role("status", "Saved"), "Tea", "")));
+                JUnitTestWriter.statement(new BrowserStep(StepAction.EXPECT_TEXT, Target.role("status", "Saved"), "Tea", "")));
     }
 
     @Test
     void quotesEveryTextSoThatNoneEndsItsLiteralOrComment() {
-        assertEquals("\"a\\\"b\\\\u0022c\\n\\001\"", PlaywrightTestWriter.literal("a\"b\\u0022c\n\u0001"));
-        assertEquals("two lines \\\\u000a", PlaywrightTestWriter.comment("two\nlines \\u000a"));
+        assertEquals("\"a\\\"b\\\\u0022c\\n\\001\"", JUnitTestWriter.literal("a\"b\\u0022c\n\u0001"));
+        assertEquals("two lines \\\\u000a", JUnitTestWriter.comment("two\nlines \\u000a"));
     }
 
     @Test
     void findsAnElementNamedAfterTheUserByTheUsersName() {
         assertEquals("page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName(\"Profile of \" + System.getenv(\"JTESTS_USERNAME\")).setExact(true)).first()",
-                PlaywrightTestWriter.locator(Target.role("link", "Profile of {{username}}")));
+                JUnitTestWriter.locator(Target.role("link", "Profile of {{username}}")));
     }
 
     @Test
     void writesAJUnitTestThatLogsInFromTheEnvironmentAndWaitsForIt() {
-        String source = PlaywrightTestWriter.write(TestPlan.ofActions("SaveAnOrder", "Save an order\n*/ evil();",
+        String source = JUnitTestWriter.write(TestPlan.ofActions("SaveAnOrder", "Save an order\n*/ evil();",
                 URI.create("https://app.example/"),
                 List.of(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#user"), BrowserStep.USERNAME, "")), false, null,
                 List.of(new BrowserStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders"))));
@@ -102,7 +102,7 @@ class PlaywrightTestWriterTest {
     void goesToTheSiteWhereTheEnvironmentSaysAndToItsPagesByTheirPaths() {
         BrowserStep user = new BrowserStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#user"), BrowserStep.USERNAME, "Type it");
         BrowserStep start = new BrowserStep(StepAction.NAVIGATE, null, "https://app.example/home?tab=1", "Go where the test starts.");
-        String source = PlaywrightTestWriter.write(TestPlan.ofActions("Orders", "Open the orders", URI.create("https://app.example/shop/"),
+        String source = JUnitTestWriter.write(TestPlan.ofActions("Orders", "Open the orders", URI.create("https://app.example/shop/"),
                 List.of(user), false, start, List.of(
                         new BrowserStep(StepAction.NAVIGATE, null, "https://app.example/orders?status=open#top", "Open the orders"),
                         new BrowserStep(StepAction.NAVIGATE, null, "https://app.example/users/{{username}}", "Open my page"),
@@ -121,7 +121,7 @@ class PlaywrightTestWriterTest {
         assertTrue(source.contains("        return site.getScheme() + \"://\" + site.getRawAuthority() + path;\n"), source);
         assertFalse(source.contains("origin.equals("), "the site answered on its address's own origin");
 
-        String clicks = PlaywrightTestWriter.write(TestPlan.ofActions("Clicks", "", URI.create("https://app.example/"), List.of(), false, null,
+        String clicks = JUnitTestWriter.write(TestPlan.ofActions("Clicks", "", URI.create("https://app.example/"), List.of(), false, null,
                 List.of(new BrowserStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders"))));
         assertTrue(clicks.contains("page.navigate(SITE_URL);"));
         assertFalse(clicks.contains("onTheSite"), "no helper a test does not use");
@@ -130,7 +130,7 @@ class PlaywrightTestWriterTest {
     @Test
     void goesWhereTheSiteAnsweredWhileItIsWhereTheTestWasMade() {
         // made at http://app.example, the site answered on https://www.app.example: unset, the test goes where it went
-        String source = PlaywrightTestWriter.write(new TestPlan("Orders", "", URI.create("http://app.example/"), URI.create("https://www.app.example"),
+        String source = JUnitTestWriter.write(new TestPlan("Orders", "", URI.create("http://app.example/"), URI.create("https://www.app.example"),
                 List.of(), false, null, List.of(PlanStep.of(new BrowserStep(StepAction.NAVIGATE, null, "https://www.app.example/orders", "Open the orders")))));
         assertTrue(source.contains("page.navigate(onTheSite(\"/orders\"));"), source);
         assertTrue(source.contains("        return (origin.equals(\"http://app.example\") ? \"https://www.app.example\" : origin) + path;\n"), source);
@@ -138,7 +138,7 @@ class PlaywrightTestWriterTest {
 
     @Test
     void skipsALoginByHandWithoutAWindow() {
-        String source = PlaywrightTestWriter.write(TestPlan.ofActions("ByHand", "", URI.create("https://app.example/"),
+        String source = JUnitTestWriter.write(TestPlan.ofActions("ByHand", "", URI.create("https://app.example/"),
                 List.of(), true, null, List.of()));
         assertTrue(source.contains("Assumptions.assumeTrue(\"false\".equals(System.getenv(\"JTESTS_HEADLESS\"))"));
         assertTrue(source.contains("page.pause();"));

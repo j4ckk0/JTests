@@ -49,7 +49,7 @@ import org.jtools.jtests.core.Versions;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.TestExecutor;
 import org.jtools.jtests.core.port.TestExecutor.TestExecutionException;
-import org.jtools.jtests.core.script.PlaywrightTestWriter;
+import org.jtools.jtests.core.script.JUnitTestWriter;
 import org.jtools.jtests.core.script.SuiteWriter;
 import org.jtools.jtests.core.workbench.TransferFile.TransferredTest;
 
@@ -301,7 +301,7 @@ public final class TestTransfer {
         for (SavedTest test : tests) {
             String source = workspace.source(site.id(), test.name());
             sources.put(test.name(), source);
-            writtenByJTests &= test.demoable() && source.equals(PlaywrightTestWriter.write(library.plan(site.id(), test.name())));
+            writtenByJTests &= test.demoable() && source.equals(JUnitTestWriter.write(library.plan(site.id(), test.name())));
         }
         for (TestSuite suite : suites) {
             String source = workspace.source(site.id(), suite.name());

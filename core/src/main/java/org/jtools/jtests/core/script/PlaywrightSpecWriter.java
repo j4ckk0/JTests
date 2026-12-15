@@ -36,7 +36,7 @@ import org.jtools.jtests.core.step.Target;
 
 /**
  * Writes a guide's plan as a Playwright Test spec in TypeScript ({@code @playwright/test}): the same test as
- * {@link PlaywrightTestWriter}'s JUnit class, for a project of its own outside JTests, one serial {@code describe}
+ * {@link JUnitTestWriter}'s JUnit class, for a project of its own outside JTests, one serial {@code describe}
  * sharing a page between its tests, one per step. Written by JTests from validated steps — never by a model — every
  * text quoted as a TypeScript literal. Same environment as the Java test ({@link TestEnvironment}): the site's address
  * and login read here, how the browser runs read by the project's {@code playwright.config.ts}.
@@ -76,8 +76,8 @@ public final class PlaywrightSpecWriter {
             for (BrowserStep step : test.loginSteps()) login.add(statement(step, test.origin()));
             // a page whose scripts draw its login form shows none for a moment, a refused login's included: the form
             // must stay gone, as the guide's login waited for it
-            login.add("await page.waitForTimeout(" + PlaywrightTestWriter.LOGIN_GONE_FOR_MS + ");");
-            login.add("await expect(page.locator(" + literal(PlaywrightTestWriter.PASSWORD_FIELD) + ")).toHaveCount(0);");
+            login.add("await page.waitForTimeout(" + JUnitTestWriter.LOGIN_GONE_FOR_MS + ");");
+            login.add("await expect(page.locator(" + literal(JUnitTestWriter.PASSWORD_FIELD) + ")).toHaveCount(0);");
         }
         List<String> start = new ArrayList<>();
         if (test.start() != null) {

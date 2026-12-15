@@ -43,7 +43,7 @@ import com.microsoft.playwright.options.ServiceWorkerPolicy;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.port.Browser;
-import org.jtools.jtests.core.script.PlaywrightTestWriter;
+import org.jtools.jtests.core.script.JUnitTestWriter;
 import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
@@ -80,7 +80,7 @@ public final class PlaywrightBrowser implements Browser {
     static final int TYPING_DELAY_MS = 110;
     /** The requests that only read: the others are cancelled once {@link #onlyRead} is asked. */
     private static final Set<String> READS = Set.of("GET", "HEAD", "OPTIONS");
-    /** The writes cancelled since {@link #writesRefused} was last asked: the guard's handler adds to it on Playwright's thread. */
+    /** The writes cancelled since {@link #takeRefusedWrites} was last asked: the guard's handler adds to it on Playwright's thread. */
     private final List<String> refused = new ArrayList<>();
     /** How many cancelled writes are kept until they are asked for. */
     private static final int MAX_REFUSED = 50;
@@ -203,7 +203,7 @@ public final class PlaywrightBrowser implements Browser {
 
     @Override
     public boolean asksForLogin() throws BrowserException {
-        return onOwner(() -> page.locator(PlaywrightTestWriter.PASSWORD_FIELD).count() > 0);
+        return onOwner(() -> page.locator(JUnitTestWriter.PASSWORD_FIELD).count() > 0);
     }
 
     @Override
@@ -254,7 +254,7 @@ public final class PlaywrightBrowser implements Browser {
     }
 
     @Override
-    public void show(BrowserStep step) throws BrowserException {
+    public void demonstrate(BrowserStep step) throws BrowserException {
         if (step.target() == null) {
             perform(step);
             return;
@@ -482,7 +482,7 @@ public final class PlaywrightBrowser implements Browser {
     }
 
     @Override
-    public PageOutline open(OutlineOpener opener) throws BrowserException {
+    public PageOutline expand(OutlineOpener opener) throws BrowserException {
         return onOwner(() -> {
             // the button the map vetted, found again: never another that took its place
             java.util.List<OutlineOpener> now = PageOutliner.read(page, 0).openers();
@@ -528,7 +528,7 @@ public final class PlaywrightBrowser implements Browser {
     }
 
     @Override
-    public List<String> writesRefused() {
+    public List<String> takeRefusedWrites() {
         synchronized (refused) {
             List<String> told = List.copyOf(refused);
             refused.clear();
@@ -645,7 +645,7 @@ public final class PlaywrightBrowser implements Browser {
         });
     }
 
-    /** The target as PlaywrightTestWriter writes it in the test: exact names, its placeholders filled with the session's login. */
+    /** The target as JUnitTestWriter writes it in the test: exact names, its placeholders filled with the session's login. */
     Locator locator(Target target) {
         String text = credentials.fillIn(target.text());
         return switch (target.kind()) {

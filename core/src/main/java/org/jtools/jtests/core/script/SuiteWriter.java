@@ -32,14 +32,14 @@ public final class SuiteWriter {
     private SuiteWriter() {}
 
     public static String write(String className, String title, List<String> testClasses) {
-        return "// A suite written by JTests: " + PlaywrightTestWriter.comment(title) + "\n"
+        return "// A suite written by JTests: " + JUnitTestWriter.comment(title) + "\n"
                 + "//\n"
                 + "// The JUnit Platform's suite engine (org.junit.platform:junit-platform-suite) runs its tests in this order.\n"
                 + "import org.junit.platform.suite.api.SelectClasses;\n"
                 + "import org.junit.platform.suite.api.Suite;\n"
                 + "import org.junit.platform.suite.api.SuiteDisplayName;\n\n"
                 + "@Suite\n"
-                + "@SuiteDisplayName(" + PlaywrightTestWriter.literal(title.isBlank() ? className : title) + ")\n"
+                + "@SuiteDisplayName(" + JUnitTestWriter.literal(title.isBlank() ? className : title) + ")\n"
                 + "@SelectClasses({" + testClasses.stream().map(test -> test + ".class").collect(Collectors.joining(", ")) + "})\n"
                 + "class " + className + " {\n"
                 + "}\n";

@@ -40,7 +40,7 @@ import org.jtools.framework.server.WebServer;
 import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.plan.PlanEdit;
 import org.jtools.jtests.core.plan.TestPlan;
-import org.jtools.jtests.core.script.PlaywrightTestWriter;
+import org.jtools.jtests.core.script.JUnitTestWriter;
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.sitemap.SiteMap;
@@ -387,7 +387,7 @@ final class WorkbenchApi {
             out.put("results", run.results().stream().map(result -> {
                 Map<String, Object> one = Json.obj();
                 one.put("testClass", result.testClass());
-                one.put("step", PlaywrightTestWriter.stepNumber(result.testMethod()));
+                one.put("step", JUnitTestWriter.stepNumber(result.testMethod()));
                 one.put("displayName", result.displayName());
                 one.put("status", result.outcome().jsonName());
                 one.put("durationMs", result.durationMs());

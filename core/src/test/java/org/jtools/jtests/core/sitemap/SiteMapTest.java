@@ -165,7 +165,7 @@ class SiteMapTest {
 
         /** The menu opened: a link to the reports, which a script follows, and a button to export them. */
         @Override
-        public PageOutline open(OutlineOpener opener) {
+        public PageOutline expand(OutlineOpener opener) {
             opened.add(opener.name());
             if (opener.name().equals("Lunch menu")) {
                 path = "/lunch";
@@ -278,7 +278,7 @@ class SiteMapTest {
         public void onlyRead() { onlyReads = true; }
 
         @Override
-        public List<String> writesRefused() {
+        public List<String> takeRefusedWrites() {
             List<String> told = List.copyOf(writes);
             writes.clear();
             return told;

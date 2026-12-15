@@ -87,7 +87,7 @@ final class Demo {
             // done as a person would, each action highlighted while the pointer goes to it
             for (BrowserStep action : step.actions()) {
                 if (action.target() != null) browser.highlight(action, step.number());
-                browser.show(action);
+                browser.demonstrate(action);
                 browser.clearHighlight();
             }
         } catch (BrowserException failure) {
@@ -97,7 +97,7 @@ final class Demo {
         if (step.expected() != null) {
             try {
                 browser.highlight(step.expected(), step.number());
-                browser.show(step.expected());
+                browser.demonstrate(step.expected());
                 browser.clearHighlight();
             } catch (BrowserException doesNotHold) {
                 fail(Said.of("demo.doesNotHold", step.number(), site.scrub(doesNotHold.getMessage())));

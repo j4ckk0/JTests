@@ -45,7 +45,7 @@ import org.jtools.jtests.core.WebAddress;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.script.PlaywrightSpecWriter;
-import org.jtools.jtests.core.script.PlaywrightTestWriter;
+import org.jtools.jtests.core.script.JUnitTestWriter;
 import org.jtools.jtests.core.script.SuiteWriter;
 import org.jtools.jtests.core.script.TestEnvironment;
 import org.jtools.jtests.core.step.BrowserStep;
@@ -157,7 +157,7 @@ class TestTransferTest {
         assertEquals(URI.create(TESTING), imported.url(), "the plan is on the site it is imported into");
         assertEquals("https://test.shop.example/orders", imported.steps().getFirst().action().value());
         String source = workbench.library().source(testing.id(), "OrderTea");
-        assertEquals(PlaywrightTestWriter.write(imported), source, "JTests writes the imported test's Java");
+        assertEquals(JUnitTestWriter.write(imported), source, "JTests writes the imported test's Java");
         assertTrue(source.contains(TestEnvironment.SITE_URL));
         assertTrue(workbench.library().tests(testing.id()).getFirst().demoable());
 
@@ -253,7 +253,7 @@ class TestTransferTest {
         assertTrue(pom.contains("<artifactId>junit-platform-suite</artifactId>") && pom.contains("<artifactId>junit-jupiter</artifactId>"), pom);
         assertTrue(pom.contains("<maven.compiler.release>" + ExportedProject.WRITTEN_TESTS_RELEASE + "</maven.compiler.release>"), pom);
         assertTrue(pom.contains("<include>**/OrderTea.java</include>"), pom);
-        assertEquals(PlaywrightTestWriter.write(orderTea(STAGING).rebasedOn(URI.create(TESTING))), test, "brought up to date, as before a run");
+        assertEquals(JUnitTestWriter.write(orderTea(STAGING).rebasedOn(URI.create(TESTING))), test, "brought up to date, as before a run");
         assertTrue(test.contains("System.getenv(\"" + TestEnvironment.SITE_URL + "\")"));
         String readme = files.get("staging-tests/README.md");
         for (String variable : List.of(TestEnvironment.SITE_URL, TestEnvironment.USERNAME, TestEnvironment.PASSWORD, TestEnvironment.HEADLESS,

@@ -32,7 +32,7 @@ import com.microsoft.playwright.options.AriaRole;
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.port.Browser.Login;
-import org.jtools.jtests.core.script.PlaywrightTestWriter;
+import org.jtools.jtests.core.script.JUnitTestWriter;
 import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
@@ -46,7 +46,7 @@ import org.jtools.jtests.core.step.Target;
  */
 final class LoginFormFiller {
 
-    private static final String PASSWORD_FIELD = PlaywrightTestWriter.PASSWORD_FIELD;
+    private static final String PASSWORD_FIELD = JUnitTestWriter.PASSWORD_FIELD;
     /**
      * A field that says it is a login, wherever it is: enough to type the username in when no password field is shown
      * yet (a two-step login). A search box or a newsletter's email field is not one.
@@ -68,7 +68,7 @@ final class LoginFormFiller {
     private static final double FIELD_WAIT_MS = 8_000, LEAVE_WAIT_MS = 10_000;
     /** How long a login form drawn by the page's scripts after it loaded is waited for, before the page is taken as having none. */
     private static final double FORM_WAIT_MS = 5_000;
-    private static final long GONE_FOR_MS = PlaywrightTestWriter.LOGIN_GONE_FOR_MS;
+    private static final long GONE_FOR_MS = JUnitTestWriter.LOGIN_GONE_FOR_MS;
     private static final double POLL_MS = 250;
 
     private final Page page;

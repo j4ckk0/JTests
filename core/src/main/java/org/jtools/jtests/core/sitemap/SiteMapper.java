@@ -209,11 +209,11 @@ public final class SiteMapper {
             seen.add(key);
             progress.at(key, pages.size() + 1);
             List<String> revealed = new ArrayList<>();
-            List<SiteMap.Link> links = links(outline, key, visit.depth(), revealed);
+            List<SiteMap.Link> links = exploreLinks(outline, key, visit.depth(), revealed);
             SiteMap.Page page = reading.page(key, outline, revealed, links, false);
             pages.put(key, page);
             if (onlyReads && visit.depth() < MAX_DEPTH && outline.forms().stream().anyMatch(FormValues::fillable)) {
-                pages.put(key, pressed(page, outline, visit.depth()));
+                pages.put(key, pressForms(page, outline, visit.depth()));
             }
         }
         return outcome(analysedAt, "");
@@ -224,7 +224,7 @@ public final class SiteMapper {
      * opened in turn. A link a script follows is clicked — its menu opened first —, then the page opened again; so is
      * the page once a menu was opened. The buttons and fields an opened one shows join {@code revealed}.
      */
-    private List<SiteMap.Link> links(PageOutline outline, String key, int depth, List<String> revealed) throws BrowserException {
+    private List<SiteMap.Link> exploreLinks(PageOutline outline, String key, int depth, List<String> revealed) throws BrowserException {
         Found found = new Found();
         for (OutlineLink link : outline.links()) take(link, null, outline, key, depth, found);
         for (OutlineOpener opener : openers(outline)) {
@@ -232,7 +232,7 @@ public final class SiteMapper {
             opened.add(opener.name());
             PageOutline open;
             try {
-                open = browser.open(opener);
+                open = browser.expand(opener);
             } catch (BrowserException notOpened) {
                 continue;
             } finally {
@@ -267,7 +267,7 @@ public final class SiteMapper {
                     || clock.instant().isAfter(deadline)) return;
             found.clicks++;
             try {
-                if (opener != null) browser.open(opener);
+                if (opener != null) browser.expand(opener);
                 address = browser.follow(link);
             } catch (BrowserException notFollowed) {
                 address = outline.url();
@@ -316,7 +316,7 @@ public final class SiteMapper {
     }
 
     /** The page with what its forms' buttons showed: sub-forms, and links to the pages they led to. */
-    private SiteMap.Page pressed(SiteMap.Page page, PageOutline outline, int depth) throws BrowserException {
+    private SiteMap.Page pressForms(SiteMap.Page page, PageOutline outline, int depth) throws BrowserException {
         Pressing found = new Pressing(page, outline.url());
         explore(found, outline, outline.forms(), depth, List.of());
         return page.withForms(found.forms).withLinks(found.links);
@@ -338,14 +338,14 @@ public final class SiteMapper {
                 if (found.presses >= MAX_PRESSES || progress.stopAsked() || clock.instant().isAfter(deadline)) return;
                 found.presses++;
                 // what the page sent on its own until now is not this button's
-                browser.writesRefused();
+                browser.takeRefusedWrites();
                 PageOutline after;
                 try {
                     after = browser.press(form, FormValues.of(form, LocalDate.now(clock)), button);
                 } catch (BrowserException notPressed) {
                     after = null;
                 }
-                List<String> writes = browser.writesRefused();
+                List<String> writes = browser.takeRefusedWrites();
                 if (!writes.isEmpty()) {
                     for (String write : writes) found.stopped(read, reading.control(button) + " → " + reading.text(write));
                 } else if (after != null) {
@@ -390,7 +390,7 @@ public final class SiteMapper {
         try {
             browser.visit(URI.create(address));
             for (Press press : chain) browser.press(press.form(), FormValues.of(press.form(), LocalDate.now(clock)), press.button());
-            browser.writesRefused();
+            browser.takeRefusedWrites();
             return true;
         } catch (BrowserException | IllegalArgumentException lost) {
             return false;

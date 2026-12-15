@@ -27,7 +27,7 @@ import java.util.Optional;
 import org.jtools.jtests.core.port.TestExecutor.TestOutcome;
 import org.jtools.jtests.core.port.TestExecutor.TestResult;
 import org.jtools.jtests.core.plan.TestPlan;
-import org.jtools.jtests.core.script.PlaywrightTestWriter;
+import org.jtools.jtests.core.script.JUnitTestWriter;
 import org.jtools.jtests.core.plan.PlanStep;
 
 /**
@@ -80,7 +80,7 @@ public final class RunReport {
     private static void failure(StringBuilder md, RunRecord run, String testClass, TestPlan plan, List<String> screenshots) {
         List<TestResult> results = run.results().stream().filter(result -> result.testClass().equals(testClass)).toList();
         TestResult failed = results.stream().filter(result -> result.outcome() == TestOutcome.FAILED).findFirst().orElseThrow();
-        int number = PlaywrightTestWriter.stepNumber(failed.testMethod());
+        int number = JUnitTestWriter.stepNumber(failed.testMethod());
         // a step's display name is numbered already: "4. Save it"
         String name = number > 0 ? oneLine(failed.displayName()).replaceFirst("^" + number + "\\.\\s*", "") : oneLine(failed.displayName());
         md.append("## ").append(testClass).append(": failed").append(number > 0 ? " at step " + number : "").append(": ").append(name).append("\n\n");

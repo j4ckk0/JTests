@@ -49,7 +49,7 @@ scripts/linux/package.sh [--with-model]  # releases/jtests-<version>-{linux.tar.
 - **Style**: comments and docs in plain explanatory prose stating intent. Commit messages: a feature title in plain
   English.
 - **The model's answers are data, never code**: a step comes from the closed set `StepAction`, is checked by
-  `StepParser` and `StepAsker`, and the test is written by `PlaywrightTestWriter` — never compile or run model output.
+  `StepParser` and `StepAsker`, and the test is written by `JUnitTestWriter` — never compile or run model output.
 - **A test Build wrote has a plan** (`tests/<Name>.json`: its steps, each with its expected result; `PlanJson`):
   its `.java` is written from it (one ordered JUnit test per step: opening the site step 1, the login step 2), Demo
   plays it, Build and its page edit it. The `.java` is what runs; once edited by hand (its hash differs), the plan no longer describes it and Demo and

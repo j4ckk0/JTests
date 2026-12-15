@@ -37,7 +37,7 @@ import org.jtools.jtests.browser.FixtureApplication;
 import org.jtools.jtests.browser.PlaywrightInstallation;
 import org.jtools.jtests.core.port.TestExecutor;
 import org.jtools.jtests.core.plan.TestPlan;
-import org.jtools.jtests.core.script.PlaywrightTestWriter;
+import org.jtools.jtests.core.script.JUnitTestWriter;
 import org.jtools.jtests.core.script.TestEnvironment;
 import org.jtools.jtests.core.script.SuiteWriter;
 import org.jtools.jtests.core.step.BrowserStep;
@@ -74,7 +74,7 @@ class JUnitTestExecutorTest {
 
     /** A test that orders, made with the site at {@code madeAt}: it goes to the orders' page there after the login. */
     private static String orderTest(String className, String expected, URI madeAt) {
-        return PlaywrightTestWriter.write(TestPlan.ofActions(className, "Order " + expected, madeAt.resolve("/home"),
+        return JUnitTestWriter.write(TestPlan.ofActions(className, "Order " + expected, madeAt.resolve("/home"),
                 LOGIN, false, new BrowserStep(StepAction.NAVIGATE, null, madeAt.resolve("/orders").toString(), "Go to the orders"), List.of(
                 new BrowserStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Product"), "Tea", "Name the product"),
                 new BrowserStep(StepAction.CLICK, Target.role("button", "Save"), null, "Save"),
