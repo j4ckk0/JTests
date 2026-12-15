@@ -103,7 +103,7 @@ it adds scored against what a person means. Its lines go to `runner/target/build
 ```bash
 mvn -o -pl runner -am test -Dtest=BuildTrialTest -Dsurefire.failIfNoSpecifiedTests=false \
     -Djtests.trial.model=qwen3:1.7b,qwen2.5:7b      # -Djtests.trial.runs=2, -Djtests.trial.cases=WORD: those cases
-                                                    # only (a word of their names, or tuning, held_out, new)
+                                                    # only (a word of their names, or tuning, held_out, new, fresh)
 ```
 
 Its cases come in pairs, the same sentence in English and in French: 10 to tune on, 14 held out, measured only, 14
@@ -163,6 +163,27 @@ to the shop from the orders (pages with no link to where the sentence goes), the
 settings saved, the profile from the home, signing out from the profile, the contact form sent once filled — and
 their right actions set before the changes they measure were made. On the code of that day, two runs each: the 1.7b
 7, 7 of 16, the 7b 9, 9. Both type values no one gave: "write to the shop" fills the product with Tea.
+
+Two changes were then made for "send the message", which neither model sent, and measured together in one run of the
+whole trial on 15 December 2026, two runs each — so which of the two did what cannot be told. The elements put first
+for the model read a word in English and in French alike, *envoie* as *send*, and of those matching as many words put
+first the one the request's verb names: the button Send before the field Message. And the prompt says that a fill's
+value is never made up, and that a request to send, save or confirm clicks the button that does it.
+
+| Model | tuning | held out | new | fresh |
+|---|---|---|---|---|
+| qwen3:1.7b | 7, 7 of 10 (8, 7) | 6, 6 of 14 (5, 6) | 11, 13 of 14 (9, 9) | 7, 6 of 16 (7, 7) |
+| qwen2.5:7b | 8, 8 of 10 (8, 8) | 12, 12 of 14 (13, 11) | 10, 10 of 14 (10, 10) | 9, 8 of 16 (9, 9) |
+
+In brackets, the runs before; the new cases' FAQ and opening hours are now scored right only for the help page's own
+`/help#/faq` and `/help#/hours`, which the 1.7b's earlier "navigate #/hours", scored right twice, is not: the model's
+`#/hours` is read against the site's root and shows the home. The gain is the case the changes were made for: the
+1.7b sends the message 4 times in 4, from none; the 7b still types one of its own. Nothing else moved beyond what two
+runs of the same code differ by, and the fresh cases, written before, show no gain: "submit the form" now clicks Send,
+"envoie le formulaire", which the 1.7b sent twice before, now clicks the Message field. The steps no model could give
+rose, the 1.7b's from 5, 3 to 7, 5 and the 7b's from 7, 9 to 8, 10. The 1.7b's wrong clicks and fills kept, 14 and 16
+(16 and 19 before, doubted 13 and 16 times), were doubted 13 and 15 times; the 7b's, 6 and 6, all of them (4 and 6 of 6 before); right steps
+doubted, the 1.7b's 3 and 3 as before, the 7b's 3 and 4 (5 and 5).
 
 ## Project layout
 

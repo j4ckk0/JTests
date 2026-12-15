@@ -62,6 +62,8 @@ public final class StepPrompt {
             - When the request numbers several things to do, do them in that order, each one fully, before "done".
             - "value" only for fill, select, press (a key such as Enter), navigate (a URL of the same site) and
               expect_text (text the element must contain).
+            - A fill's value is text the request gives, or {{username}} or {{password}}: never make one up. When the
+              request asks to send, save or confirm, click the button that does it, even if a field of its form is empty.
             - The steps become an automated test: once the request is fulfilled, add one or two checks —
               expect_visible or expect_text on what proves it (a confirmation, the new item) — before "done".
             - Never invent credentials: write {{username}} or {{password}} where they are needed.

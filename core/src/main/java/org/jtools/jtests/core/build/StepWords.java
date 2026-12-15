@@ -30,13 +30,14 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.jtools.jtests.core.plan.PlanStep;
+import org.jtools.jtests.core.prompt.SameWords;
 import org.jtools.jtests.core.step.BrowserStep;
 
 /**
  * A check, with no model, of the steps a model read in a sentence that names them by their words: "remove the payment
  * step". A small model often takes the neighbouring step; when a step it named has none of the sentence's words while
  * other steps have some, the chat says so before the user's yes. The words tests use most count in English and in
- * French alike (SAME_WORDS). It says nothing when no step has the sentence's words, and nothing for a sentence that
+ * French alike (SameWords). It says nothing when no step has the sentence's words, and nothing for a sentence that
  * gives step numbers or names a step by its place: "the first step", "the last 2 steps", "la deuxième étape". Its
  * reading of words — a step's, a sentence's, the step they name best — is StepNumbering's too.
  */
@@ -60,46 +61,6 @@ final class StepWords {
             "dernier", "debut", "fin", "chaque", "toutes", "tous", "fois", "encore");
 
     private static final Pattern WORD = Pattern.compile("\\p{L}+");
-    /**
-     * The words tests use most, in English and in French, written without accents: a word of one stands for the
-     * others, so that "supprime l'étape du paiement" finds the step "Pay". A stem of five letters or more stands for
-     * the words it begins, a shorter one for itself only: "nom" is not "nombre".
-     */
-    private static final List<List<String>> SAME_WORDS = List.of(
-            List.of("pay", "paid", "paying", "payment", "paiement", "payer", "paye", "regle", "reglement"),
-            List.of("cart", "basket", "panier"),
-            List.of("search", "recherch", "cherche", "chercher"),
-            List.of("name", "nom"),
-            List.of("receipt", "recu", "facture", "invoice"),
-            List.of("room", "rooms", "chambre"),
-            List.of("night", "nights", "nuit", "nuits"),
-            List.of("arrival", "arrive", "arrivee"),
-            List.of("login", "log", "connexion", "connecter", "connecte"),
-            List.of("logout", "deconnexion", "deconnecter", "deconnecte"),
-            List.of("order", "orders", "commande", "commander"),
-            List.of("book", "books", "livre", "livres"),
-            List.of("borrow", "emprunt"),
-            List.of("loan", "loans", "pret", "prets"),
-            List.of("save", "saved", "enregistr", "sauvegard"),
-            List.of("confirm", "confirmation"),
-            List.of("download", "telecharg"),
-            List.of("open", "opens", "opening", "opened", "ouvre", "ouvrir", "ouvert", "ouverte", "ouverture"),
-            List.of("product", "produit"),
-            List.of("item", "items", "article", "articles"),
-            List.of("price", "prix", "tarif"),
-            List.of("home", "accueil"),
-            List.of("account", "compte"),
-            List.of("profile", "profil"),
-            List.of("password", "motdepasse"),
-            List.of("user", "username", "utilisateur"),
-            List.of("inventory", "inventaire", "stock"),
-            List.of("checkout", "caisse"),
-            List.of("bag", "backpack", "sac"),
-            List.of("total", "montant"),
-            List.of("delivery", "shipping", "livraison"),
-            List.of("address", "adresse"),
-            List.of("email", "mail", "courriel"),
-            List.of("report", "rapport"));
     /** A step named by its place, which the model reads from the list, not from the step's words. */
     static final Pattern BY_PLACE = Pattern.compile("(?U)(?<!\\p{L})(?:first|second|third|fourth|fifth|last|next|previous"
             + "|premi[eè]re?s?|deuxi[eè]mes?|seconde?s?|troisi[eè]mes?|quatri[eè]mes?|cinqui[eè]mes?|derni[eè]re?s?|suivante?s?|pr[ée]c[ée]dente?s?)"
@@ -245,11 +206,7 @@ final class StepWords {
             String one = word.group();
             if (one.length() < 3 || NOT_NAMES.contains(one)) continue;
             List<String> same = new ArrayList<>(List.of(one));
-            for (List<String> group : SAME_WORDS) {
-                if (group.stream().anyMatch(stem -> stem.length() >= 5 ? one.startsWith(stem) : one.equals(stem))) {
-                    group.stream().filter(other -> !other.equals(one)).forEach(same::add);
-                }
-            }
+            same.addAll(SameWords.others(one));
             each.add(same);
         }
         return each;

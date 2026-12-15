@@ -48,4 +48,28 @@ class ElementMatchesTest {
     void readsNoWordInASelector() {
         assertEquals(List.of(), ElementMatches.best("open the burger", "- button \"Menu\" css=#burger"));
     }
+
+    private static final String CONTACT = """
+            - textbox "Email" css=#email
+            - textbox "Message" css=#message
+            - button "Send" css=button[type="submit"]""";
+
+    @Test
+    void putsTheElementTheVerbNamesFirst() {
+        assertEquals("- button \"Send\" css=button[type=\"submit\"]", ElementMatches.best("send the message", CONTACT).getFirst());
+    }
+
+    @Test
+    void readsAFrenchWordAsItsEnglishOne() {
+        assertEquals(List.of("- button \"Send\" css=button[type=\"submit\"]", "- textbox \"Message\" css=#message"),
+                ElementMatches.best("envoie le message", CONTACT));
+        assertEquals("- link \"Opening hours\" css=#hours", ElementMatches.best("affiche les horaires d'ouverture",
+                "- link \"FAQ\" css=#faq\n- link \"Opening hours\" css=#hours").getFirst());
+    }
+
+    @Test
+    void takesNoVerbOfGoingForAName() {
+        assertEquals("- link \"Reports\" css=#reports", ElementMatches.best("open the reports",
+                "- link \"Opening hours\" css=#hours\n- link \"Reports\" css=#reports").getFirst());
+    }
 }
