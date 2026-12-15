@@ -41,6 +41,7 @@ import org.jtools.jtests.core.build.BuildSession.TestToSave;
 import org.jtools.jtests.core.build.ChatEntry.Kind;
 import org.jtools.jtests.core.plan.PlanEdit;
 import org.jtools.jtests.core.plan.TestPlan;
+import org.jtools.jtests.core.step.ValueReplacement;
 
 /**
  * The chat's messages about the test worked on, taken in order. A simple change of the steps ("remove step 3") is done
@@ -543,8 +544,8 @@ public final class Conversation {
         List<Integer> numbers = new ArrayList<>();
         for (int i = 0; i < state.steps().size(); i++) {
             org.jtools.jtests.core.plan.PlanStep step = state.steps().get(i);
-            boolean changes = !BuildSession.replaced(step.action(), value, value + "\u0000").equals(step.action())
-                    || step.expected() != null && !BuildSession.replaced(step.expected(), value, value + "\u0000").equals(step.expected());
+            boolean changes = !ValueReplacement.replaced(step.action(), value, value + "\u0000").equals(step.action())
+                    || step.expected() != null && !ValueReplacement.replaced(step.expected(), value, value + "\u0000").equals(step.expected());
             if (changes) numbers.add(state.firstStepNumber() + i);
         }
         return numbers;
