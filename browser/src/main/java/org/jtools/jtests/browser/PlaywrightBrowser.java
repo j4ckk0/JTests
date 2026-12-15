@@ -299,7 +299,7 @@ public final class PlaywrightBrowser implements Browser {
             case UNTICK -> element.uncheck();
             case PRESS -> element.press(value);
             case HOVER -> element.hover();
-            // a check that does not hold is the step's failure, said with what was expected: it is not recorded
+            // a check that does not hold fails the step, saying what was expected
             case EXPECT_VISIBLE -> expect(() -> PlaywrightAssertions.assertThat(element).isVisible(),
                     step.target().describe() + " is not visible");
             case EXPECT_TEXT -> expect(() -> PlaywrightAssertions.assertThat(element).containsText(value),
