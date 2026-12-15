@@ -148,7 +148,7 @@ class ChatModelCorpusTest {
                     case "build", "ask" -> outcome = "missed";
                     case "own" -> {
                         ChatCommand command = ChatCommand.read(one.sentence());
-                        boolean refused = !(command instanceof ChatCommand.Talk) && Conversation.refusal(state, command) != null;
+                        boolean refused = !(command instanceof ChatCommand.Talk) && CommandCheck.refusal(state, command) != null;
                         saidBack = refused ? "" : ChatCorpusTest.shown(command);
                         outcome = scored(one.expected(), refused ? null : saidBack, false);
                     }
@@ -165,9 +165,9 @@ class ChatModelCorpusTest {
                                 read = Optional.empty();
                             }
                         }
-                        Conversation.ReadBack back;
+                        CommandCheck.ReadBack back;
                         try {
-                            back = read.map(command -> Conversation.readBack(state, command, one.sentence())).orElse(null);
+                            back = read.map(command -> CommandCheck.readBack(state, command, one.sentence())).orElse(null);
                         } catch (JTestsException refused) {
                             // the chat says why it cannot (step 2 is the login…): no edit said back
                             back = null;

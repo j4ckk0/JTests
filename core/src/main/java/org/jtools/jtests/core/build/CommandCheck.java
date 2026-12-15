@@ -1,0 +1,179 @@
+package org.jtools.jtests.core.build;
+
+/*-
+ * #%L
+ * JTests core
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.Said;
+import org.jtools.jtests.core.build.ChatEntry.Kind;
+import org.jtools.jtests.core.plan.PlanStep;
+import org.jtools.jtests.core.plan.TestPlan;
+import org.jtools.jtests.core.step.ValueReplacement;
+
+/**
+ * An edit of the steps checked against the test as it is, nothing changed: the steps it names there, or why it cannot
+ * be done, and the line that says it back for a yes. Steps are numbered as the chat numbers them.
+ */
+final class CommandCheck {
+
+    private CommandCheck() {}
+
+    /** "step 3", "steps 3 to 5": the test's own steps. */
+    static Said range(BuildState state) {
+        int first = state.firstStepNumber();
+        return state.steps().size() == 1 ? ChatCommand.named(List.of(first))
+                : Said.count("steps.named", state.steps().size(), Said.of("numbers.range", first, first + state.steps().size() - 1));
+    }
+
+    /**
+     * What the chat says of an edit read: {@code proposed}, the edit said back for a yes, null when refused; whether
+     * it is doubted; the line itself.
+     */
+    record ReadBack(ChatCommand proposed, boolean doubted, Kind kind, Said said) {}
+
+    /** The conversation's line, when it proposes an edit the model read in that sentence, on the test as it is: nothing changed. */
+    static ReadBack readBack(BuildState state, ChatCommand read, String sentence) {
+        ChatCommand command = withoutWhatCannotBeDone(state, read);
+        if (command == null) {
+            return new ReadBack(null, false, Kind.PROBLEM, Said.of("chat.readNoneDoable", read.said(),
+                    refusal(state, ((ChatCommand.Several) read).edits().getFirst()), ChatCommand.Unclear.HELP));
+        }
+        Said refused = refusal(state, command);
+        if (refused != null) return new ReadBack(null, false, Kind.PROBLEM, Said.of("chat.readButRefused", command.said(), refused, ChatCommand.Unclear.HELP));
+        List<Integer> named = command instanceof ChatCommand.ReplaceValue ? List.of() : new ArrayList<>(named(state, command));
+        if (command instanceof ChatCommand.Insert insert && insert.number() != ChatCommand.Insert.START) named.add(insert.number());
+        // another kind of edit than the verb asks first: the steps' words then say nothing more
+        Said doubt = EditKind.doubt(sentence, command);
+        if (doubt.isEmpty()) doubt = StepWords.placeDoubt(sentence, state.steps(), state.firstStepNumber(), command);
+        if (doubt.isEmpty()) doubt = StepWords.doubt(sentence, state.steps(), state.firstStepNumber(), named);
+        Said touched = touched(state, command);
+        Said readBack = touched == null ? Said.of("chat.read", command.said()) : Said.of("chat.readTouching", command.said(), touched);
+        return new ReadBack(command, !doubt.isEmpty(), Kind.INFO, doubt.isEmpty() ? Said.sentences(readBack, Said.of("chat.doIt"))
+                : Said.sentences(readBack, doubt, Said.of("chat.doIt")));
+    }
+
+    /**
+     * Several edits without those that cannot be done — a check of a step that is a check itself —: what is left, one
+     * edit alone when one is; null when none is. Any other edit as it is.
+     */
+    private static ChatCommand withoutWhatCannotBeDone(BuildState state, ChatCommand command) {
+        if (!(command instanceof ChatCommand.Several several)) return command;
+        List<ChatCommand> left = several.edits().stream().filter(edit -> refusal(state, edit) == null).toList();
+        return left.isEmpty() ? null : left.size() == 1 ? left.getFirst() : new ChatCommand.Several(left);
+    }
+
+    /** The step a check or a change is of. */
+    static int stepOf(ChatCommand edit) {
+        return switch (edit) {
+            case ChatCommand.Expect expect -> expect.number();
+            case ChatCommand.Change change -> change.number();
+            default -> throw new IllegalArgumentException(String.valueOf(edit));
+        };
+    }
+
+    /** The numbers of the steps that type, choose or check that value, or say it. */
+    private static List<Integer> stepsWith(BuildState state, String value) {
+        List<Integer> numbers = new ArrayList<>();
+        for (int i = 0; i < state.steps().size(); i++) {
+            PlanStep step = state.steps().get(i);
+            boolean changes = !ValueReplacement.replaced(step.action(), value, value + "\u0000").equals(step.action())
+                    || step.expected() != null && !ValueReplacement.replaced(step.expected(), value, value + "\u0000").equals(step.expected());
+            if (changes) numbers.add(state.firstStepNumber() + i);
+        }
+        return numbers;
+    }
+
+    /** Why that edit cannot be done on the test as it is, the steps it names all there, said after “but”: null when it can. */
+    static Said refusal(BuildState state, ChatCommand command) {
+        return refusal(state, command, false);
+    }
+
+    /** The same, said as a sentence of its own when {@code alone}. */
+    static Said refusal(BuildState state, ChatCommand command, boolean alone) {
+        return switch (command) {
+            case ChatCommand.DropCheck drop when drop.numbers().stream().allMatch(number -> step(state, number).expected() == null) ->
+                    Said.count(alone ? "refusalStart.noCheckToDrop" : "refusal.noCheckToDrop", drop.numbers().size());
+            case ChatCommand.Expect expect when step(state, expect.number()).action().action().isCheck() ->
+                    Said.of(alone ? "refusalStart.isCheck" : "refusal.isCheck", expect.number());
+            case ChatCommand.Move move when move.numbers().size() > 1 && move.numbers().contains(move.target()) ->
+                    Said.of(alone ? "refusalStart.targetMoved" : "refusal.targetMoved", move.target());
+            case ChatCommand.ReplaceValue replace when stepsWith(state, replace.from()).isEmpty() ->
+                    Said.of(alone ? "refusalStart.valueNotFound" : "refusal.valueNotFound", replace.from());
+            default -> null;
+        };
+    }
+
+    /** "step 3: Open the cart; step 4: Check the cart": the steps an edit touches, null for one that adds a step. */
+    private static Said touched(BuildState state, ChatCommand command) {
+        List<Integer> numbers = named(state, command);
+        if (numbers.isEmpty()) return null;
+        Set<Integer> checked = new HashSet<>();
+        if (command instanceof ChatCommand.Expect expect) checked.add(expect.number());
+        if (command instanceof ChatCommand.Several several) {
+            several.edits().stream().filter(ChatCommand.Expect.class::isInstance).forEach(edit -> checked.add(((ChatCommand.Expect) edit).number()));
+        }
+        return Said.joined("; ", numbers.stream().map(number -> {
+            PlanStep step = step(state, number);
+            String caption = step.action().caption().replaceAll("[.\\s]+$", "");
+            return checked.contains(number) && step.expected() != null
+                    ? Said.of("chat.touchedStepCheck", number, caption, step.expected().caption().replaceAll("[.\\s]+$", ""))
+                    : Said.of("chat.touchedStep", number, caption);
+        }).toList());
+    }
+
+    /** The numbers of the steps an edit touches: none for one that only adds a step. */
+    private static List<Integer> named(BuildState state, ChatCommand command) {
+        return switch (command) {
+            case ChatCommand.Remove remove -> remove.numbers();
+            case ChatCommand.DropCheck drop -> drop.numbers();
+            case ChatCommand.Duplicate duplicate -> duplicate.numbers();
+            case ChatCommand.Move move -> move.numbers();
+            case ChatCommand.MoveToEdge move -> move.numbers();
+            case ChatCommand.Swap swap -> List.of(swap.first(), swap.second());
+            case ChatCommand.Rename rename -> List.of(rename.number());
+            case ChatCommand.Change change -> List.of(change.number());
+            case ChatCommand.Expect expect -> List.of(expect.number());
+            case ChatCommand.ReplaceValue replace -> stepsWith(state, replace.from());
+            case ChatCommand.Several several -> several.edits().stream().map(CommandCheck::stepOf).toList();
+            default -> List.of();
+        };
+    }
+
+    private static PlanStep step(BuildState state, int number) {
+        return state.steps().get(indexOf(state, number));
+    }
+
+    /** The index, in the test's steps, of the step the user numbered; refused for the login and for a step there is not. */
+    static int indexOf(BuildState state, int number) {
+        if (number == TestPlan.OPEN_STEP) throw new JTestsException(Said.of("chat.stepOneOpens"));
+        if (state.login() != null && number == TestPlan.LOGIN_STEP) throw new JTestsException(Said.of("chat.stepIsLogin", number));
+        int index = number - state.firstStepNumber();
+        if (index < 0 || index >= state.steps().size()) {
+            throw new JTestsException(state.steps().isEmpty() ? Said.of("chat.noStepYet")
+                    : Said.of("chat.noSuchStep", number, range(state)));
+        }
+        return index;
+    }
+}
