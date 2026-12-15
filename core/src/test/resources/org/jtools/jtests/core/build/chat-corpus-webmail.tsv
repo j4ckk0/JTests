@@ -1,0 +1,131 @@
+# What users say to the chat about a webmail's test: the chat corpus' third file (ChatCorpusTest); its fields as in
+# chat-corpus.tsv. Said to: 1 Open the site; 2 Log in; 3 Open the inbox; 4 Open the email "Lunch on Friday" from Bob;
+# 5 Write the reply "See you there"; 6 Send the reply (clicks "Send"; its check: "Message sent"); 7 Log out.
+# Its held-out half (w…) was written by an agent that never saw the code, during round 3 of 15 Dec 2026: its counts
+# measure that round; its failures are read once the next round starts.
+w001	held	ok	en	get rid of step 7	remove 7	remove by number
+w002	held	ok	en	remove steps 4 through 6 please	remove 4,5,6	range with through
+w003	held	ok	en	can you get rid of the 3rd step?	remove 3	ordinal, list's own count
+w004	held	ok	en	take out the last two steps	removeLast 2 | remove 6,7	last K, same result
+w005	held	ok	en	drop everything after step 4	removeAfter 4 | remove 5,6,7	tail, same result
+w006	held	ok	en	remove the logout step	remove 7	named by its words, said back
+w007	held	ok	en	remvoe step 4	remove 4 | edit	typo in the verb
+w008	held	ok	en	remove the reply step	edit	reply names both 5 and 6
+w009	held	ok	en	ok so put step 7 before step 6	move 7 before 6	filler, put as move
+w010	held	ok	en	can you move steps 3 and 4 after step 5?	move 3,4 after 5	question form move
+w011	held	ok	en	switch steps 5 and 6	swap 5 6	switch used on steps
+w012	held	ok	en	move the login step to the very beginning	moveToStart 2 | edit	named by words, to start
+w013	held	ok	en	move the third step to the end	moveToEnd 3	ordinal, said back
+w014	held	ok	en	swap the second step with the last one	edit | swap 2 7	last one needs the model
+w015	held	ok	en	after step 4: scroll down to the reply box	insert 4 after: scroll down to the reply box	insert after
+w016	held	ok	en	add a step before step 6: attach the file report.pdf	insert 6 before: attach the file report.pdf	add a step before
+w017	held	ok	en	at the very start, clear the cookies	insertStart: * | ask	start without a colon
+w018	held	ok	en	between steps 3 and 4: check that the inbox isn't empty	insert 3 after: * | insert 4 before: * | edit	between two steps
+w019	held	ok	en	change step 5: type Sounds good instead	change 5: * | edit	change with instead
+w020	held	ok	en	rename step 4 to Open Bob's lunch email	rename 4: Open Bob's lunch email | rename 4: *	rename with to
+w021	held	gap	en	make step 3 say Go to the inbox	rename 3: * | change 3: * | edit	caption or action unclear
+w022	held	ok	en	step 6 should check: the email appears in the Sent folder	expect 6: the email appears in the Sent folder	a step's check
+w023	held	ok	en	at step 3, check that there are 5 unread emails	expect 3: *	check at a step
+w024	held	ok	en	remove the check from step six	dropCheck 6	drop check, number in words
+w025	held	ok	en	stop checking for Message sent	dropCheck 6 | edit	only step 6 has that check
+w026	held	gap	en	swap Bob for Carol in every step	replace Bob -> Carol	value everywhere, swap X for Y
+w027	held	ok	en	change "See you there" to "Count me in" everywhere	replace See you there -> Count me in	value everywhere
+w028	held	gap	en	the reply should say Thanks Bob instead	edit | change 5: * | replace See you there -> Thanks Bob	the typed text changed
+w029	held	ok	en	duplicate step five	duplicate 5	duplicate, word number
+w030	held	ok	en	repeat the send step	duplicate 6	named by words
+w031	held	ok	en	open the email from Alice instead of Bob	ask	change or new step
+w032	held	ok	en	put the reply at the end	ask | edit	page or step list
+w033	held	ok	en	first, open the Drafts folder	build | ask	first may mean at the start
+w034	held	ok	en	list the steps	show	look
+w035	held	ok	en	what does step six do?	explain 6	explain
+w036	held	gap	en	what's the check on step 6?	explain 6 | show	a step's check asked
+w037	held	ok	en	I'll log in myself	loginByHand	login by hand
+w038	held	ok	en	yep	yes	yes
+w039	held	ok	en	sure, go ahead	yes	yes
+w040	held	gap	en	nah, keep it the way it was	no	no with a reason
+w041	held	gap	en	oops, revert the last change	undo	undo in words
+w042	held	ok	en	redo it	redo	redo
+w043	held	ok	en	delete Bob's email	build	page action, delete an email
+w044	held	ok	en	move the Lunch on Friday email to the Archive folder	build	page action, move an email
+w045	held	ok	en	tick the checkbox next to Bob's message	build	page action, checkbox
+w046	held	ok	en	click Undo in the banner to bring the email back	build	page action, Undo link
+w047	held	ok	en	switch over to the Drafts tab	build	page action, switch folder
+w048	held	ok	en	erase what's in the reply box	build	page action, erase text
+w049	held	ok	en	replace the text in the subject field with Lunch plans	build	page action, replace subject
+w050	held	ok	en	copy the sender's email address	build	page action, copy
+w051	held	ok	en	forward the email to Carol	build	page action, forward
+w052	held	ok	en	archive the message	build	page action, archive
+w053	held	ok	en	check the Remember me box on the login page	build	page action, check a box
+w054	held	ok	en	drop the email into the Trash	build	page action, drag to trash
+w055	held	ok	en	keep the draft and close the reply window	build	page action, keep draft
+w056	held	ok	en	change the language to French in the settings	build	page action, change a setting
+w057	held	ok	en	remove the attachment from the reply	build	page action, remove attachment
+w058	held	ok	en	check that the inbox shows 4 emails	build	a check with no step named
+w059	held	ok	en	repeat the search with invoice	build	page action, search again
+w060	held	ok	en	hi there	talk	greeting
+w061	held	gap	en	thanks a lot, that's great	talk	thanks
+w062	held	gap	en	what can you do for me?	talk	what it can do
+w063	held	decide	en	what's the weather like in Paris?	decide	off-topic
+w064	held	ok	fr	supprimer les etapes 2 et 3	remove 2,3	infinitive, no accents
+w065	held	gap	fr	vire les étapes de 4 à 6 stp	remove 4,5,6	familiar, range
+w066	held	ok	fr	efface les deux dernieres etapes	removeLast 2 | remove 6,7	last K, no accents
+w067	held	gap	fr	supprime tout ce qui vient après l'étape cinq	removeAfter 5 | remove 6,7	tail, number in words
+w068	held	ok	fr	supprime la deuxième étape	remove 2	ordinal, said back
+w069	held	ok	fr	enlevez l'étape de déconnexion	remove 7 | edit	vous, named by words in French
+w070	held	ok	fr	supprime l'étape de la réponse	edit	réponse names both 5 and 6
+w071	held	ok	fr	déplace l'étape 7 avant la 6	move 7 before 6	move before
+w072	held	ok	fr	mettre les étapes 5 et 6 après l'étape 2	move 5,6 after 2	infinitive move
+w073	held	gap	fr	déplace la troisième étape avant la première	move 3 before 1 | moveToStart 3	ordinals, same result
+w074	held	ok	fr	inverse les etapes 3 et 4	swap 3 4	swap, no accents
+w075	held	ok	fr	mets l'étape 3 au début	moveToStart 3	to the start
+w076	held	gap	fr	alors l'étape 1 à la fin	moveToEnd 1 | edit	filler, verbless
+w077	held	ok	fr	échange la première et la dernière étape	edit | swap 1 7	last needs the model
+w078	held	ok	fr	après l'étape 4 : clique sur Répondre	insert 4 after: clique sur Répondre	insert after
+w079	held	ok	fr	avant l'etape 6: ajoute Alice en copie	insert 6 before: ajoute Alice en copie	insert before, no accent
+w080	held	ok	fr	tout au début : ferme la bannière de bienvenue	insertStart: ferme la bannière de bienvenue	insert at start
+w081	held	ok	fr	modifie l'étape 5 : écrire « Avec plaisir » à la place	change 5: * | edit	change a step
+w082	held	ok	fr	renomme l'étape 3 : Ouvrir la boîte de réception	rename 3: Ouvrir la boîte de réception	rename
+w083	held	ok	fr	l'étape 4 doit vérifier : l'objet est Lunch on Friday	expect 4: l'objet est Lunch on Friday	a step's check
+w084	held	ok	fr	à l'étape 3, vérifie qu'il y a 5 mails non lus	expect 3: *	check at a step
+w085	held	ok	fr	l'étape d'envoi doit vérifier que le mail est dans Envoyés	expect 6: * | edit	named by words in French
+w086	held	ok	fr	enlève la vérification de l'étape 6	dropCheck 6	drop check
+w087	held	ok	fr	ne vérifie plus que le message est envoyé	dropCheck 6 | edit	only step 6 has that check
+w088	held	ok	fr	remplace Bob par Carole partout	replace Bob -> Carole	value everywhere
+w089	held	ok	fr	mets « À vendredi » au lieu de « See you there » partout	replace See you there -> À vendredi	value everywhere, au lieu de
+w090	held	ok	fr	duplique l'étape 5	duplicate 5	duplicate
+w091	held	ok	fr	refais les etapes 5 et 6 une deuxième fois	duplicate 5,6 | edit	repeat two steps
+w092	held	ok	fr	ouvre le mail de Carole au lieu de celui de Bob	ask	change or new step
+w093	held	ok	fr	mets la réponse après la déconnexion	edit | ask	reply moved after logout
+w094	held	ok	fr	d'abord, va dans les spams	build | ask	d'abord may mean at the start
+w095	held	ok	fr	qu'est-ce qu'il y a dans le test pour l'instant	show	look, no question mark
+w096	held	ok	fr	que fait l'étape 4 ?	explain 4	explain
+w097	held	ok	fr	elle sert à quoi l'étape 6	explain 6	familiar explain
+w098	held	ok	fr	je me connecterai à la main	loginByHand	login by hand
+w099	held	ok	fr	oui	yes	yes
+w100	held	ok	fr	ouais vas-y	yes	familiar yes
+w101	held	ok	fr	non	no	no
+w102	held	ok	fr	non, garde-la	no	no with a reason
+w103	held	ok	fr	annule la dernière modif stp	undo	undo in words
+w104	held	ok	fr	rétablis	redo	redo
+w105	held	ok	fr	supprimer le message de Bob	build	page action, delete an email
+w106	held	ok	fr	range le mail de Bob dans Archives	build	page action, move an email
+w107	held	ok	fr	coche la case du premier mail	build	page action, checkbox
+w108	held	ok	fr	passe au mail suivant	build	page action, next email
+w109	held	ok	fr	clique sur Annuler pour récupérer le mail supprimé	build	page action, Undo link
+w110	held	ok	fr	efface le brouillon	build	page action, erase draft
+w111	held	ok	fr	remplace l'objet par Re: déjeuner	build	page action, replace subject
+w112	held	ok	fr	copie l'adresse de Bob	build	page action, copy
+w113	held	ok	fr	transfère le mail à Alice	build	page action, forward
+w114	held	ok	fr	archive le message	build	page action, archive
+w115	held	ok	fr	vide la corbeille	build	page action
+w116	held	ok	fr	change la langue en français dans les paramètres	build	page action, change a setting
+w117	held	ok	fr	vérifie que la boîte de réception affiche 3 mails	build	a check with no step named
+w118	held	ok	fr	décoche Se souvenir de moi	build	page action, uncheck
+w119	held	ok	fr	garde le brouillon et ferme la fenêtre	build	page action, keep draft
+w120	held	ok	fr	enleve la piece jointe	build	page action, remove attachment
+w121	held	ok	fr	va dans le dossier Envoyés	build	page action, switch folder
+w122	held	ok	fr	glisse le mail de Bob dans la corbeille	build	page action, drag to trash
+w123	held	ok	fr	salut	talk	greeting
+w124	held	ok	fr	merci beaucoup !	talk	thanks
+w125	held	ok	fr	tu sais faire quoi ?	talk	what it can do
+w126	held	decide	fr	il fait beau aujourd'hui	decide	off-topic

@@ -156,10 +156,14 @@ public final class Conversation {
         if (state.testName().isEmpty()) throw new JTestsException(Said.of("chat.chooseTest"));
         refuseItself.accept(state.url());
         if (working) return enqueue(command, message);
+        // "what does the borrow step check?": the step its words name explained, else the list shown
+        if (command instanceof ChatCommand.Unclear unclear) {
+            command = StepNumbering.question(unclear.message(), state.steps(), state.firstStepNumber()).orElse(command);
+        }
         taking = new Enqueued(command, message, null, chosen);
         // a change said back waits for its answer: any other message drops it — a question about the steps does not
         Proposal waiting = proposed;
-        boolean question = command instanceof ChatCommand.ShowSteps || command instanceof ChatCommand.Explain;
+        boolean question = command instanceof ChatCommand.ShowSteps || command instanceof ChatCommand.Explain || command instanceof ChatCommand.Talk;
         if (!question) proposed = null;
         Choice choice = choosing;
         if (!question) choosing = null;
@@ -214,6 +218,10 @@ public final class Conversation {
             case ChatCommand.ShowSteps show -> {
                 session.addToChat(Kind.USER, message);
                 yield session.addToChat(Kind.INFO, stepsShown(state));
+            }
+            case ChatCommand.Talk talk -> {
+                session.addToChat(Kind.USER, message);
+                yield session.addToChat(Kind.INFO, talk.answer());
             }
             case ChatCommand.Explain explain -> {
                 session.addToChat(Kind.USER, message);
@@ -410,6 +418,13 @@ public final class Conversation {
         /** "first of all, …", "tout d'abord, …": the test's start, or a way of speaking — never a bare "first", "d'abord", too common. */
         private static final java.util.regex.Pattern FIRST_OF_ALL = java.util.regex.Pattern.compile("(?U)^(?:first\\s+of\\s+all|first\\s+thing|before\\s+anything(?:\\s+else)?"
                 + "|tout\\s+d'abord|avant\\s+tout)(?!\\p{L})");
+        /** Something put before or after something else — "put the search before the login" —: what, and next to what. */
+        private static final java.util.regex.Pattern NEXT_TO = java.util.regex.Pattern.compile("(?U)^(?:move|put|place|mets|mettre|mettez|d[ée]plac\\w*|plac\\w*)\\s+"
+                + "(?!(?:to|on|onto|into|in|at|through|down|up|back|vers|dans|sur|en)(?!\\p{L}))((?:(?!(?<!\\p{L})(?:in|into|on|onto|to|dans|sur|au|aux|[àa])(?!\\p{L}))[^\\n,;:])+?)\\s+(?:right\\s+|just\\s+|juste\\s+)?"
+                + "(?:before|after|avant|apr[eè]s)\\s+([^,.;:!?\\n]+)");
+        /** Something done again — "do the search twice", "fais la recherche deux fois" —: what. */
+        private static final java.util.regex.Pattern AGAIN = java.util.regex.Pattern.compile("(?U)^(?:do|redo|fais|faites|faire|refais|refaites|refaire)\\s+"
+                + "([^\\n,;:]+?)\\s+(?:again|twice|two\\s+times|once\\s+more|deux\\s+fois|encore(?:\\s+une\\s+fois)?|une\\s+(?:deuxi[eè]me|seconde|autre)\\s+fois)[.!?]*$");
         /** What a sentence would be done after: "after opening my loans, …", to the comma — never the login, step 2. */
         private static final java.util.regex.Pattern AFTER_DOING = java.util.regex.Pattern.compile("(?U)^(?:after|before|apr[eè]s|avant)\\s+"
                 + "(?!(?:logging|signing)\\s+(?:in|on)(?!\\p{L})|s'[eê]tre\\s+connect|(?:d')?avoir\\s+connect)(\\p{L}+ing(?!\\p{L})[^,.;:\\n]*"
@@ -422,14 +437,19 @@ public final class Conversation {
         /**
          * Whether a sentence read as steps to add may be a change of the steps it has: something moved to an edge
          * of the test, a step's own words after "instead of", a check not wanted — "don't check the sent folder", which
-         * may be a box left unticked too — or a step done after — "after opening my loans, …" — whose words are those
+         * may be a box left unticked too —, something put before or after a step or done again — "put the search
+         * before the login", "do the search twice" — or a step done after — "after opening my loans, …" — whose words are those
          * of a step of the test. Never on a test with no step of its own yet, nor for several
          * steps asked at once.
          */
         static boolean mayBeAChange(String sentence, List<org.jtools.jtests.core.plan.PlanStep> steps) {
             if (steps.isEmpty() || ChatCommand.stepsAsked(sentence).size() > 1) return false;
-            String lower = sentence.strip().toLowerCase(java.util.Locale.ROOT).replace('’', '\'');
+            String lower = ChatCommand.polite(sentence).toLowerCase(java.util.Locale.ROOT).replace('’', '\'');
             if (TO_AN_EDGE.matcher(lower).find() || FIRST_OF_ALL.matcher(lower).find()) return true;
+            java.util.regex.Matcher nextTo = NEXT_TO.matcher(lower);
+            if (nextTo.find() && (StepWords.namesAStep(nextTo.group(1), steps, 1) || StepWords.namesAStep(nextTo.group(2), steps, 1))) return true;
+            java.util.regex.Matcher again = AGAIN.matcher(lower);
+            if (again.find() && StepWords.namesAStep(again.group(1), steps, 1)) return true;
             java.util.regex.Matcher instead = INSTEAD.matcher(lower);
             if (instead.find() && StepWords.namesAStep(instead.group(1), steps, 1)) return true;
             java.util.regex.Matcher noCheck = DONT_CHECK.matcher(lower);

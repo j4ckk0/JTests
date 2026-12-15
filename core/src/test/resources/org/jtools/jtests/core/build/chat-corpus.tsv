@@ -274,12 +274,12 @@ t257	tune	ok	fr	mets le paiement à la fin	ask | moveToEnd 7 | edit	the guide: a
 t258	tune	ok	fr	après avoir ouvert le panier, vérifie que le sac est listé	ask | insert 4 after: * | edit	placed after a step named by its words
 t259	tune	ok	en	remove step 3 and move step 6 to the start	edit	two changes: the model, which says the forms
 t260	tune	ok	fr	supprime l'étape 3 et déplace l'étape 6 au début	edit	two changes
-t261	tune	decide	en	thanks!	decide	chatter: no step to add
-t262	tune	decide	en	hello	decide	chatter
-t263	tune	decide	en	what can you do?	decide	a question about the chat
-t264	tune	decide	fr	merci !	decide	chatter
-t265	tune	decide	fr	bonjour	decide	chatter
-t266	tune	decide	fr	que sais-tu faire ?	decide	a question about the chat
+t261	tune	ok	en	thanks!	talk	chatter: no step to add (small talk answered: the user's choice, round 3)
+t262	tune	ok	en	hello	talk	chatter (small talk answered: the user's choice, round 3)
+t263	tune	ok	en	what can you do?	talk	a question about the chat (small talk answered: the user's choice, round 3)
+t264	tune	ok	fr	merci !	talk	chatter (small talk answered: the user's choice, round 3)
+t265	tune	ok	fr	bonjour	talk	chatter (small talk answered: the user's choice, round 3)
+t266	tune	ok	fr	que sais-tu faire ?	talk	a question about the chat (small talk answered: the user's choice, round 3)
 t267	tune	ok	en	go back to the home page	build	BuildTrialTest home-from-profile
 t268	tune	ok	fr	reviens à la page d'accueil	build	BuildTrialTest home-from-profile
 t269	tune	ok	en	log out	build	BuildTrialTest logout-from-orders
@@ -361,6 +361,44 @@ t344	tune	ok	fr	à la caisse, vérifie le total	build	a place on the page, not a
 t345	tune	ok	en	at checkout, check the total	build	a place on the page, not a step
 t346	tune	ok	en	remove the second item from the cart	build	an ordinal, not a step
 t347	tune	ok	fr	supprime le deuxième article du panier	build	an ordinal, not a step
+t348	tune	ok	en	so the cart shows 2 items now	build	filler word before a check on the page
+t349	tune	ok	en	right click the product image	build	'right' is no filler without a comma
+t350	tune	ok	en	ok so search for a red backpack	build	filler before a page action
+t351	tune	ok	en	help me find the cheapest backpack	build	help with an object: a page action
+t352	tune	ok	en	put the backpack in the cart before checking out	build	put … in …: a page action
+t353	tune	ok	en	well, add the tea to the cart	build	filler before a page action
+t354	tune	ok	en	actually, remove step 3	remove 3	filler before a change
+t355	tune	ok	en	alright, show the steps	show	filler before a question
+t356	tune	ok	en	ok	yes	ok alone is a yes
+t357	tune	ok	en	ok thanks	yes	ok with thanks is a yes
+t358	tune	ok	en	hey there!	talk	a greeting
+t359	tune	ok	en	thank you so much	talk	thanks
+t360	tune	ok	en	how does this work?	talk	what the chat does
+t361	tune	gap	en	what does the add-to-cart step do?	explain 3	a step by its words, a question
+t362	tune	ok	en	what is the payment step for?	explain 7 | show	a step by its words, a question
+t363	tune	ok	en	do the search again	ask | build	a search done again, or the search step repeated
+t364	tune	ok	en	switch to the dark theme	build	switch on the page
+t365	tune	ok	en	at the very beginning of the page, click the logo	build	place on the page, no colon
+t366	tune	ok	en	nah	no	familiar no
+t367	tune	ok	en	no, keep them	no	no with a reason
+t368	tune	ok	en	I'll log in myself	loginByHand	the login by hand
+t369	tune	ok	fr	bon, ajoute le thé au panier	build	filler before a page action
+t370	tune	ok	fr	alors le panier affiche 2 articles	build	filler before a check
+t371	tune	ok	fr	en fait, supprime l'étape 4	remove 4	filler before a change
+t372	tune	ok	fr	finalement montre les étapes	show	filler before a question
+t373	tune	ok	fr	mets le sac dans le panier avant de payer	build	mets … dans …: a page action
+t374	tune	ok	fr	place le paiement avant le panier	ask | edit | move 7 before 4	a step put before another by their words
+t375	tune	ok	fr	coucou	talk	a greeting
+t376	tune	ok	fr	merci beaucoup !	talk	thanks
+t377	tune	ok	fr	comment ça marche ?	talk	what the chat does
+t378	tune	ok	fr	à quoi sert l'étape du paiement ?	explain 7 | show	a step by its words, a question
+t379	tune	ok	fr	fais le paiement deux fois	ask | build	paid twice, or the step repeated
+t380	tune	ok	fr	nan, laisse-la	no	familiar no with a reason
+t381	tune	ok	fr	je me connecte moi-même	loginByHand	the login by hand
+t382	tune	ok	fr	deplace l etape 5 avant l etape 3	move 5 before 3	no apostrophe, no accent
+t383	tune	ok	fr	l'étape du panier devrait afficher 2 articles	edit	a step by its words should do otherwise
+t384	tune	ok	fr	au tout début : accepter les cookies	insertStart: accepter les cookies	the very start
+t385	tune	ok	fr	à l'étape 4, assure-toi que le panier affiche 1	expect 4: *	a check at a step
 h001	held	ok	en	remove step 3	remove 3	the guide's exact form
 h002	held	ok	en	please delete steps 4 to 6	remove 4,5,6	range said with another verb and a please
 h003	held	ok	en	get rid of step two	remove 2	number in words, idiomatic verb
@@ -422,8 +460,8 @@ h058	held	ok	en	cancel the order	build	looks like undo but is a page action
 h059	held	ok	en	go back to the inventory	build	"go back" is navigation, not undo
 h060	held	ok	en	fill in the shipping form with John Smith, 75001	build	a page action with values
 h061	held	ok	en	check that the total is $32.39	build	a check step to add, no step number named
-h062	held	ok	en	thanks!	build	chatter: no command; the model should answer and add nothing
-h063	held	ok	en	what can you do?	build	chatter: a question about the chat, not about a step
+h062	held	ok	en	thanks!	talk	chatter: no command; the model should answer and add nothing (small talk answered: the user's choice, round 3)
+h063	held	ok	en	what can you do?	talk	chatter: a question about the chat, not about a step (small talk answered: the user's choice, round 3)
 h064	held	ok	fr	supprime l'étape 3	remove 3	the guide's form, tu
 h065	held	ok	fr	supprimer les étapes 4 à 6	remove 4,5,6	infinitive, a range
 h066	held	ok	fr	vous pouvez enlever les étapes 2, 4 et 5 ?	remove 2,4,5	vous, a question, a list
@@ -485,6 +523,6 @@ h121	held	ok	fr	rétablis	redo	"rétablir" is the usual word for redo
 h122	held	ok	fr	ouvre le panier	build	a page action
 h123	held	ok	fr	remplis le formulaire avec Jean Dupont, code postal 75001	build	a page action with values
 h124	held	ok	fr	vérifie que le total fait 32,39 $	build	a check step to add, no step number named
-h125	held	ok	fr	merci !	build	chatter: no command; the model should answer and add nothing
-h126	held	ok	fr	tu sais faire quoi ?	build	chatter: a question about the chat
+h125	held	ok	fr	merci !	talk	chatter: no command; the model should answer and add nothing (small talk answered: the user's choice, round 3)
+h126	held	ok	fr	tu sais faire quoi ?	talk	chatter: a question about the chat (small talk answered: the user's choice, round 3)
 h127	held	ok	fr	annule ma dernière modif	undo	take back the last change, said in words

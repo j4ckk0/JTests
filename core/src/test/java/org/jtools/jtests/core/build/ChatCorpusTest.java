@@ -55,7 +55,21 @@ class ChatCorpusTest {
 
     /** The corpora: a shop's test, its steps 2 to 7, no login; a library's, its steps 3 to 7 after the login. */
     static List<Corpus> corpora() throws Exception {
-        return List.of(new Corpus("shop", "chat-corpus.tsv", StepWordsTest.shop(), 2), new Corpus("library", "chat-corpus-library.tsv", library(), 3));
+        return List.of(new Corpus("shop", "chat-corpus.tsv", StepWordsTest.shop(), 2), new Corpus("library", "chat-corpus-library.tsv", library(), 3),
+                new Corpus("webmail", "chat-corpus-webmail.tsv", webmail(), 3));
+    }
+
+    /** A webmail's steps 3 to 7: open the inbox, Bob's email, the reply written, sent (checked), log out. */
+    static List<PlanStep> webmail() throws Exception {
+        return List.of(
+                StepWordsTest.step(StepWordsTest.click("link", "Inbox", "Open the inbox"), null),
+                StepWordsTest.step(StepWordsTest.click("link", "Lunch on Friday", "Open the email Lunch on Friday from Bob"), null),
+                StepWordsTest.step("{\"action\":\"fill\",\"target\":{\"by\":\"role\",\"role\":\"textbox\",\"name\":\"Reply\"},\"value\":\"See you there\","
+                        + "\"caption\":\"Write the reply See you there\"}", null),
+                StepWordsTest.step(StepWordsTest.click("button", "Send", "Send the reply"),
+                        "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"Message sent\"},"
+                        + "\"value\":\"Message sent\",\"caption\":\"Message sent\"}"),
+                StepWordsTest.step(StepWordsTest.click("button", "Log out", "Log out"), null));
     }
 
     /** A library's steps 3 to 7: search for Dune, open it, borrow it (checked), open the loans, log out. */
@@ -116,7 +130,7 @@ class ChatCorpusTest {
             assertTrue(List.of("ok", "gap", "decide", "new").contains(one.status()), one.id());
             assertTrue(List.of("en", "fr").contains(one.lang()), one.id());
             for (String expected : one.expected()) {
-                assertTrue(expected.matches("build|ask|edit|decide|yes|no|undo|redo|show|loginByHand|explain \\d+|removeLast \\d+|removeAfter \\d+"
+                assertTrue(expected.matches("build|ask|edit|decide|talk|yes|no|undo|redo|show|loginByHand|explain \\d+|removeLast \\d+|removeAfter \\d+"
                         + "|(?:remove|dropCheck|duplicate|moveToStart|moveToEnd) \\d+(?:,\\d+)*|move \\d+(?:,\\d+)* (?:before|after) \\d+|swap \\d+ \\d+"
                         + "|(?:insert \\d+ (?:before|after)|insertStart|expect \\d+|rename \\d+|change \\d+): .+|replace .+ -> .+"), one.id() + ": " + expected);
             }
@@ -143,6 +157,8 @@ class ChatCorpusTest {
         ChatCommand read = ChatCommand.read(sentence);
         return switch (read) {
             case ChatCommand.Build build -> new Outcome(Conversation.Choice.mayBeAChange(build.request(), steps) ? "ask" : "build", "", "");
+            case ChatCommand.Unclear unclear when StepNumbering.question(sentence, steps, first).isPresent() ->
+                new Outcome("words", shown(StepNumbering.question(sentence, steps, first).get()), "");
             case ChatCommand.Unclear unclear -> {
                 StepNumbering.Numbering numbering = StepNumbering.numbering(sentence, steps, first);
                 Optional<ChatCommand> own = StepNumbering.readNumbered(numbering.text());
@@ -194,6 +210,7 @@ class ChatCorpusTest {
             case ChatCommand.Duplicate duplicate -> "duplicate " + listed(duplicate.numbers());
             case ChatCommand.ReplaceValue replace -> "replace " + replace.from() + " -> " + replace.to();
             case ChatCommand.ShowSteps show -> "show";
+            case ChatCommand.Talk talk -> "talk";
             case ChatCommand.Explain explain -> "explain " + explain.number();
             case ChatCommand.LoginByHand login -> "loginByHand";
             case ChatCommand.Rename rename -> "rename " + rename.number() + ": " + rename.caption();

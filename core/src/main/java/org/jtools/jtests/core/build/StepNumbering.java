@@ -179,6 +179,18 @@ final class StepNumbering {
     }
 
     /**
+     * The answer to a question about a step named by its words (ChatCommand.ABOUT_A_STEP): what it does when the words
+     * name one step, else the steps shown; empty for any other sentence.
+     */
+    static Optional<ChatCommand> question(String sentence, List<PlanStep> steps, int first) {
+        String lower = sentence.strip().toLowerCase(Locale.ROOT).replace('’', '\'');
+        if (!ChatCommand.ABOUT_A_STEP.matcher(lower.replaceAll("[\\s.!?]+$", "")).matches()) return Optional.empty();
+        String numbered = numbering(sentence, steps, first).text();
+        return Optional.of(numbered.isEmpty() || !(ChatCommand.read(numbered) instanceof ChatCommand.Explain explain) ? new ChatCommand.ShowSteps()
+                : explain);
+    }
+
+    /**
      * The indexes of every step that has a word of each name these words join by "and": "the checkout and the payment"
      * finds the checkout's steps and the payment's; empty when a name finds none, which is no reading of them.
      */

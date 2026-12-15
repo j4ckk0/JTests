@@ -46,10 +46,13 @@ them, with nothing else to install.
   step named by its place (*the second step*, *la troisième étape*) is the list's, said back for a yes, as you may count
   your own steps only. A sentence about a step's number that is no form of the chat's (*step 6 should come before step
   4*, *I don't need step 3 anymore*), or whose verb is misspelt (*remvoe step 3*), goes to the model as a change, never
-  as steps to add; *first of all, …* is asked about. Measured on a corpus of sentences in English and French, each with
-  where it should go (`ChatCorpusTest`): of 127 written by an agent that never saw the code, 88 went where they should
-  before, 99 after a first round of fixes; a second set of 120, written after the second round for another test, gets 98
-  — the rest mostly sentences still taken as steps to add, the next round's work.
+  as steps to add; *first of all, …*, *put the search before the login*, *do the search twice* are asked about; *ok so
+  …*, *bon alors …*, *actually, …* are read past; *what does the borrow step check?* is answered; *hello*, *thanks!*,
+  *what can you do?* get a short answer and add nothing. Measured on a corpus of sentences in English and French, each
+  with where it should go (`ChatCorpusTest`): of 127 written by an agent that never saw the code, 88 went where they
+  should before, 99 after a first round of fixes; a second set of 120, written after the second round for a library's
+  test, got 98, and after a third round, all but one, off-topic; a third set of 126, for a webmail, written during that round, gets 112 —
+  the chat reading by itself none wrong, the rest mostly sentences still taken as steps to add.
 - On JToolsFramework 1.8.0.
 
 ## 1.4.0
