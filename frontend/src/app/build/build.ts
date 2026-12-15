@@ -80,6 +80,8 @@ export class Build {
     return this.tests().some((test) => test.name === state.testName) ? '' : state.testName;
   });
   protected readonly busy = computed(() => !!this.state()?.working);
+  /** The user shows the test what to do in the window: their actions come in as steps. */
+  protected readonly showing = computed(() => !!this.state()?.showing);
   protected readonly demo = computed(() => this.state()?.demo ?? null);
   /** Each step's result in the test's last run, by step number. */
   protected readonly marks = computed(() => {
@@ -132,7 +134,7 @@ export class Build {
     // while JTests builds the test, or plays its demo, the state is read again: the conversation and the list grow
     effect((onCleanup) => {
       const state = this.state();
-      if (!state?.working && !state?.demo?.playing) return;
+      if (!state?.working && !state?.demo?.playing && !state?.showing) return;
       const timer = setTimeout(() => this.api.buildState().subscribe((now) => this.show(now)), 700);
       onCleanup(() => clearTimeout(timer));
     });
@@ -313,6 +315,16 @@ export class Build {
   }
 
   // Demo, in a browser window
+
+  /** "Let me show you": the site opened in a window, each action there a step of the test. */
+  protected startShowing(): void {
+    this.stepCall(this.api.startShowing());
+  }
+
+  /** "Done": the showing over, the test played again to see its steps work. */
+  protected doneShowing(): void {
+    this.stepCall(this.api.doneShowing());
+  }
 
   protected startDemo(): void {
     this.chatCall('build.openingDemo', this.api.startDemo(this.playPause()));

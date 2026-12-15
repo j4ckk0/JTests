@@ -56,6 +56,8 @@ export interface BuildState {
   chat: ChatEntry[];
   /** JTests is building the test: the state is read again until it is done. */
   working: boolean;
+  /** The user shows the test what to do in the window, each action a step: the state is read again until "done". */
+  showing: boolean;
 }
 
 /** A saved test's plan, as its detail view edits it. */
@@ -619,6 +621,16 @@ export class ApiService {
   /** The test's login done by hand from now on: the test pauses there for a person to log in. */
   loginByHand(): Observable<BuildState> {
     return this.http.post<BuildState>('api/chat/steps/login-by-hand', {});
+  }
+
+  /** "Let me show you": the site in a window, where the test's last step leaves it, each action there a step. */
+  startShowing(): Observable<BuildState> {
+    return this.http.post<BuildState>('api/chat/show', {});
+  }
+
+  /** "Done": the showing over, the test played again. */
+  doneShowing(): Observable<BuildState> {
+    return this.http.post<BuildState>('api/chat/show/done', {});
   }
 
   /** Stops JTests' work after the step under way. */

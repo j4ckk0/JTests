@@ -1,0 +1,190 @@
+package org.jtools.jtests.browser;
+
+/*-
+ * #%L
+ * JTests browser
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.jtools.framework.support.Json;
+import org.jtools.jtests.core.port.Browser.Shown;
+import org.jtools.jtests.core.step.Target;
+
+/**
+ * What the user does in the window while showing the test what to do: a script every page of the window runs, which
+ * tells {@link #BINDING} each action as facts — the element's possible targets, what was typed or chosen —, read here
+ * as a {@link Shown}, only the targets that find that element alone, as the page was then. The page records only while its tab is marked showing ({@link #MARK}, in its sessionStorage: a
+ * page loaded on the same site keeps it); the script, once installed in the window, cannot be taken off. A password
+ * field's value never leaves the page. Alt+click is a check, never done on the page.
+ */
+final class ShowingRecorder {
+
+    /** The function the page calls with each action, as JSON. */
+    static final String BINDING = "jtestsShown";
+    /** The tab's mark that it is recording. */
+    static final String MARK = "jtests-showing";
+
+    /** Marks the tab as recording, and installs the script on the page already open. */
+    static final String START = "() => { try { sessionStorage.setItem('" + MARK + "', '1'); } catch (none) {} }";
+    static final String STOP = "() => { try { sessionStorage.removeItem('" + MARK + "'); } catch (none) {} }";
+
+    static final String SCRIPT = """
+            (() => {
+              if (window.__jtestsShowing) return;
+              window.__jtestsShowing = true;
+              const recording = () => { try { return sessionStorage.getItem('%s') === '1'; } catch (none) { return false; } };
+              const tidy = (text) => (text || '').replace(/\\s+/g, ' ').trim().slice(0, 80);
+              const interactive = 'a[href], button, input, select, textarea, summary, [role=button], [role=link], [role=checkbox], [role=radio], '
+                + '[role=tab], [role=menuitem], [role=option], [role=switch], [contenteditable=true]';
+              const labelOf = (e) => tidy(e.labels && e.labels.length ? e.labels[0].innerText : '');
+              const nameOf = (e) => {
+                const shown = e.tagName === 'INPUT' && ['submit', 'button', 'reset'].includes(e.type) ? e.value : '';
+                return tidy(e.getAttribute('aria-label') || labelOf(e) || (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.tagName) ? '' : e.innerText)
+                  || shown || e.getAttribute('placeholder') || e.getAttribute('title') || e.getAttribute('alt') || '');
+              };
+              const roleOf = (e) => {
+                if (e.getAttribute('role')) return e.getAttribute('role');
+                switch (e.tagName) {
+                  case 'A': return 'link';
+                  case 'BUTTON': return 'button';
+                  case 'SELECT': return 'combobox';
+                  case 'TEXTAREA': return 'textbox';
+                  case 'INPUT': return ({checkbox: 'checkbox', radio: 'radio', submit: 'button', button: 'button', reset: 'button',
+                    search: 'searchbox', number: 'spinbutton', range: 'slider'})[e.type] || 'textbox';
+                  case 'H1': case 'H2': case 'H3': case 'H4': case 'H5': case 'H6': return 'heading';
+                  case 'IMG': return 'img';
+                  default: return '';
+                }
+              };
+              const alone = (css) => { try { return document.querySelectorAll(css).length === 1; } catch (bad) { return false; } };
+              const cssOf = (e) => {
+                const tag = e.tagName.toLowerCase();
+                if (e.id && alone('#' + CSS.escape(e.id))) return '#' + CSS.escape(e.id);
+                for (const attribute of ['data-test', 'data-testid', 'data-test-id', 'data-qa', 'name']) {
+                  const value = e.getAttribute(attribute);
+                  if (!value) continue;
+                  const css = tag + '[' + attribute + '="' + value.replace(/"/g, '\\\\"') + '"]';
+                  if (alone(css)) return css;
+                }
+                return '';
+              };
+              // whether one element alone passes: told now, as the page is — once a link is followed, it is no longer there to count
+              const candidates = interactive + ', p, span, div, li, td, th, dt, dd, h1, h2, h3, h4, h5, h6, label, img, strong, em, b';
+              const onlyOne = (test) => {
+                let found = 0;
+                for (const other of document.querySelectorAll(candidates)) if (test(other) && ++found > 1) return false;
+                return found === 1;
+              };
+              const ownText = (x) => { const text = tidy(x.innerText); return text && ![...x.children].some((child) => tidy(child.innerText) === text) ? text : ''; };
+              const facts = (e) => {
+                const role = roleOf(e), name = nameOf(e), label = labelOf(e), placeholder = tidy(e.getAttribute('placeholder'));
+                const testId = tidy(e.getAttribute('data-testid'));
+                const text = ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.tagName) ? '' : ownText(e) || tidy(e.innerText);
+                return {
+                  role: role, name: name && onlyOne((x) => roleOf(x) === role && nameOf(x) === name) ? name : '',
+                  label: label && onlyOne((x) => labelOf(x) === label) ? label : '',
+                  placeholder: placeholder && onlyOne((x) => x.getAttribute('placeholder') === e.getAttribute('placeholder')) ? placeholder : '',
+                  testId: testId && onlyOne((x) => x.getAttribute('data-testid') === e.getAttribute('data-testid')) ? testId : '',
+                  text: text && onlyOne((x) => ownText(x) === text) ? text : '',
+                  css: cssOf(e)
+                };
+              };
+              const send = (kind, e, value) => {
+                try { window.%s(JSON.stringify(Object.assign({kind: kind, value: value === undefined ? '' : value}, facts(e)))); } catch (gone) {}
+              };
+              const field = (e) => e && (e.tagName === 'TEXTAREA' || e.isContentEditable
+                || (e.tagName === 'INPUT' && !['submit', 'button', 'reset', 'image', 'checkbox', 'radio', 'file', 'hidden'].includes(e.type)));
+              // a field's value, once: when it is left, or Enter pressed in it — never a password's
+              const filled = (e) => {
+                const value = e.isContentEditable ? e.innerText : e.value;
+                if (e.__jtestsValue === value) return;
+                e.__jtestsValue = value;
+                if (e.type === 'password') send('secret', e, '');
+                else send('fill', e, value);
+              };
+              document.addEventListener('click', (event) => {
+                if (!recording()) return;
+                const at = event.target instanceof Element ? event.target : event.target.parentElement;
+                if (!at) return;
+                if (event.altKey) {
+                  // a check: what is there, never done on the page
+                  event.preventDefault();
+                  event.stopImmediatePropagation();
+                  const checked = at.closest(interactive) || at;
+                  send('check', checked, tidy(checked.innerText || checked.value || ''));
+                  return;
+                }
+                const label = at.closest('label');
+                // a label's click goes to its field: a box ticked says so itself, a field is only focused
+                if (label && label.control) return;
+                const element = at.closest(interactive);
+                if (element && (field(element) || element.tagName === 'SELECT' || element.tagName === 'OPTION')) return;
+                if (element && element.tagName === 'INPUT' && ['checkbox', 'radio'].includes(element.type)) return;
+                send('click', element || at);
+              }, true);
+              document.addEventListener('change', (event) => {
+                if (!recording()) return;
+                const e = event.target;
+                if (!(e instanceof Element)) return;
+                if (e.tagName === 'SELECT') send('select', e, tidy(e.selectedOptions.length ? e.selectedOptions[0].label : e.value));
+                else if (e.tagName === 'INPUT' && ['checkbox', 'radio'].includes(e.type)) send(e.checked ? 'tick' : 'untick', e);
+                else if (field(e)) filled(e);
+              }, true);
+              document.addEventListener('keydown', (event) => {
+                if (!recording() || event.key !== 'Enter') return;
+                const e = event.target;
+                if (!(e instanceof Element) || !field(e) || e.tagName === 'TEXTAREA' || e.isContentEditable) return;
+                filled(e);
+                if (e.type !== 'password') send('press', e, 'Enter');
+              }, true);
+              document.addEventListener('focusout', (event) => {
+                if (recording() && event.target instanceof Element && event.target.isContentEditable) filled(event.target);
+              }, true);
+            })();
+            """.formatted(MARK, BINDING);
+
+    private static final Set<String> ROLES = Set.of("link", "button", "checkbox", "radio", "tab", "menuitem", "option", "switch", "textbox",
+            "searchbox", "combobox", "spinbutton", "slider", "heading", "img");
+
+    private ShowingRecorder() {}
+
+    /** An action as the page told it: its kind, and every target that may find its element, best first. */
+    static Shown read(String json) {
+        Map<?, ?> said = (Map<?, ?>) Json.parse(json);
+        Shown.Kind kind = Shown.Kind.valueOf(text(said, "kind").toUpperCase(java.util.Locale.ROOT));
+        List<Target> targets = new ArrayList<>();
+        String role = text(said, "role"), name = text(said, "name");
+        if (ROLES.contains(role) && !name.isEmpty()) targets.add(Target.role(role, name));
+        if (!text(said, "label").isEmpty()) targets.add(Target.of(Target.Kind.LABEL, text(said, "label")));
+        if (!text(said, "placeholder").isEmpty()) targets.add(Target.of(Target.Kind.PLACEHOLDER, text(said, "placeholder")));
+        if (!text(said, "testId").isEmpty()) targets.add(Target.of(Target.Kind.TEST_ID, text(said, "testId")));
+        if (!text(said, "text").isEmpty() && !role.equals("textbox")) targets.add(Target.of(Target.Kind.TEXT, text(said, "text")));
+        if (!text(said, "css").isEmpty()) targets.add(Target.of(Target.Kind.CSS, text(said, "css")));
+        // a password's value is never kept, whatever the page sent
+        return new Shown(kind, targets, kind == Shown.Kind.SECRET ? "" : text(said, "value"));
+    }
+
+    private static String text(Map<?, ?> said, String key) {
+        Object value = said.get(key);
+        return value == null ? "" : String.valueOf(value);
+    }
+}

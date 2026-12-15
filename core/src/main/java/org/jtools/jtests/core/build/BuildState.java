@@ -31,13 +31,15 @@ import org.jtools.jtests.core.step.BrowserStep;
  * the connection; the test it works on — its name, what was asked, its login first when it has one, then its steps
  * numbered from {@code firstStepNumber}, each with its expected result —; the demo, when one is under way; the
  * conversation, and whether the builder is at work. {@code ready} when the browser is where the test's last step left
- * it, so the model can go on; {@code windowShown} when the browser has a window the user sees. The builder's step
+ * it, so the model can go on; {@code windowShown} when the browser has a window the user sees; {@code showing} while
+ * the user shows the test what to do there, each action a step ("Let me show you"). The builder's step
  * loop does not steer by it: the step on offer, and what came of it, are the {@link StepOutcome}s the session
  * returns. Never the credentials.
  */
 public record BuildState(String siteId, Connection connection, String url, Said said, String testName, String request,
                          TestLogin login, List<PlanStep> steps, int firstStepNumber, int checks, String testSource, boolean ready,
-                         DemoState demo, boolean windowShown, List<ChatEntry> chat, boolean working) {
+                         DemoState demo, boolean windowShown, List<ChatEntry> chat, boolean working,
+                         boolean showing) {
 
     /**
      * The test's login, its step 2 after opening the site: the steps that fill the login form (with the placeholders, never the login), or a

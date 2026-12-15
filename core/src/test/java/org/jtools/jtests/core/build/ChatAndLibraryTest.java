@@ -37,6 +37,7 @@ import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.plan.PlanEdit;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
+import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.LanguageModel.ModelException;
 import org.jtools.jtests.core.port.ModelRequest;
@@ -47,6 +48,7 @@ import org.jtools.jtests.core.sitemap.SiteMap;
 import org.jtools.jtests.core.sitemap.SiteMapMarkdown;
 import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.StepAction;
+import org.jtools.jtests.core.step.Target;
 import org.jtools.jtests.core.workbench.Site;
 import org.jtools.jtests.core.workbench.Workbench;
 import org.jtools.jtests.core.workbench.Workspace;
@@ -208,6 +210,62 @@ class ChatAndLibraryTest {
         }
         // both steps open the orders: the words name none alone, the list is shown
         assertEquals(shown, lines(jtests.chat("what does the orders step do?")).getLast());
+    }
+
+    @Test
+    void makesWhatTheUserShowsStepsSavedAtOnceAndUndoneAsOne(@TempDir Path folder) throws Exception {
+        java.util.concurrent.atomic.AtomicReference<java.util.function.Consumer<Browser.Shown>> listener = new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicBoolean stopped = new java.util.concurrent.atomic.AtomicBoolean();
+        BuildSessionTest.FakeBrowser browser = new BuildSessionTest.FakeBrowser() {
+            @Override
+            public boolean hasWindow() { return true; }
+
+            @Override
+            public void startShowing(java.util.function.Consumer<Browser.Shown> shown) { listener.set(shown); }
+
+            @Override
+            public void stopShowing() { stopped.set(true); }
+
+            @Override
+            public int count(Target target) { return target.text().equals("More") ? 2 : 1; }
+        };
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        JTests jtests = new JTests(visible -> browser, settings -> CLICK_ORDERS, ModelSettingsStore.inMemory(), workbench);
+        jtests.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+        jtests.createTest(site.id(), "OpenOrders");
+        jtests.chat("Open the orders");
+        assertEquals(1, awaitEnd(jtests).steps().size());
+
+        jtests.chat("let me show you");
+        BuildState showing = awaitEnd(jtests);
+        assertTrue(showing.showing(), String.valueOf(lines(showing)));
+        listener.get().accept(new Browser.Shown(Browser.Shown.Kind.CLICK, List.of(Target.role("link", "Invoices")), ""));
+        listener.get().accept(new Browser.Shown(Browser.Shown.Kind.FILL, List.of(Target.of(Target.Kind.LABEL, "Search")), "Dune"));
+        listener.get().accept(new Browser.Shown(Browser.Shown.Kind.SECRET, List.of(Target.of(Target.Kind.LABEL, "Password")), ""));
+        listener.get().accept(new Browser.Shown(Browser.Shown.Kind.CLICK, List.of(Target.of(Target.Kind.TEXT, "More")), ""));
+        listener.get().accept(new Browser.Shown(Browser.Shown.Kind.CHECK, List.of(Target.of(Target.Kind.TEXT, "3 invoices")), "3 invoices"));
+        assertEquals(List.of("Open the orders", "Click “Invoices”", "Type “Dune” in “Search”", "Check “3 invoices” is shown"), captions(jtests.state()));
+        assertEquals(4, workbench.library().plan(site.id(), "OpenOrders").steps().size(), "each step saved as it was shown");
+        List<String> said = lines(jtests.state());
+        assertTrue(said.contains("INFO " + Said.of("chat.showingNoPassword").english()), String.valueOf(said));
+        assertTrue(said.stream().anyMatch(line -> line.startsWith("PROBLEM Not recorded: nothing tells that element apart")), String.valueOf(said));
+        assertTrue(said.contains("DONE Step 3: Click “Invoices”."), String.valueOf(said));
+
+        // the window is the user's: no other order meanwhile
+        assertEquals("INFO " + Said.of("chat.showingSayDone").english(), lines(jtests.chat("remove step 2")).getLast());
+        assertEquals(4, jtests.state().steps().size());
+
+        jtests.chat("done");
+        BuildState done = awaitEnd(jtests);
+        assertFalse(done.showing());
+        assertTrue(stopped.get(), "the page no longer records");
+        assertTrue(lines(done).contains("DONE 3 steps shown."), String.valueOf(lines(done)));
+        assertEquals("DONE " + Said.of("builder.testStillWorks").english(), lines(done).getLast(), "played again, as the test will run");
+        assertEquals("INFO " + Said.of("chat.notShowing").english(), lines(jtests.chat("done")).getLast());
+
+        jtests.chat("undo");
+        assertEquals(List.of("Open the orders"), captions(awaitEnd(jtests)), "one undo takes the whole showing back");
     }
 
     @Test

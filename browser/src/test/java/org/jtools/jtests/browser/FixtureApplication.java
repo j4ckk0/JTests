@@ -96,6 +96,17 @@ public final class FixtureApplication implements AutoCloseable {
             } else {
                 page(exchange, "Login", loginForm("Wrong login or password."));
             }
+        } else if (path.equals("/showing")) {
+            // linked from nowhere, so that the site map never sees it, and open without a login: what "Let me show you" records
+            page(exchange, "Showing", """
+                    <h1>Showing</h1>
+                    <label for="city">City</label> <input id="city" name="city">
+                    <label for="secret">Secret</label> <input id="secret" type="password">
+                    <label><input type="checkbox" id="news"> Send me news</label>
+                    <label for="size">Size</label> <select id="size"><option>Small</option><option>Large</option></select>
+                    <p id="total">Total: 12 euros</p>
+                    <button type="button" onclick="document.getElementById('total').textContent = 'Saved'">Save</button>
+                    <a href="/showing?again">Next page</a>""");
         } else if (!loggedIn) {
             page(exchange, "Login", loginForm(""));
         } else if (path.equals("/orders") && exchange.getRequestMethod().equals("POST")) {

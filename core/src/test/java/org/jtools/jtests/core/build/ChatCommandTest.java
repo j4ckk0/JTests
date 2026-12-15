@@ -312,11 +312,28 @@ class ChatCommandTest {
                 new ChatCommand.Move(List.of(5, 6, 7), 2, false), new ChatCommand.MoveToEdge(List.of(6), true),
                 new ChatCommand.MoveToEdge(List.of(2, 4), false), new ChatCommand.Swap(3, 4), new ChatCommand.Insert(3, false, "click the cart"),
                 new ChatCommand.Insert(5, true, "check the cart"), new ChatCommand.Insert(ChatCommand.Insert.START, true, "accept the cookies"),
-                new ChatCommand.Change(2, "Click the cart icon instead"), new ChatCommand.Build("Add the backpack"))) {
+                new ChatCommand.Change(2, "Click the cart icon instead"), new ChatCommand.Build("Add the backpack"),
+                new ChatCommand.ShowYou(), new ChatCommand.DoneShowing())) {
             assertEquals(command, ChatCommand.read(command.said().english()), "read back as it was: " + command.said());
             String french = command.said().in(java.util.Locale.FRENCH);
             assertEquals(command, ChatCommand.read(french), "read back as it was, in French: " + french);
         }
+    }
+
+    @Test
+    void readsTheUserShowingWhatToDo() {
+        for (String show : List.of("let me show you", "Let me show you how", "I'll show you", "watch me", "je vais te montrer", "je vous montre",
+                "laisse-moi te montrer", "ok, let me show you")) {
+            assertEquals(new ChatCommand.ShowYou(), ChatCommand.read(show), show);
+        }
+        for (String done : List.of("done", "Done!", "I'm done", "that's it", "c'est fini", "j'ai fini", "terminé", "ok done")) {
+            assertEquals(new ChatCommand.DoneShowing(), ChatCommand.read(done), done);
+        }
+        // the page's own showing, and the list's
+        assertEquals(new ChatCommand.ShowSteps(), ChatCommand.read("show me the steps"));
+        assertEquals(new ChatCommand.Build("show the cart"), ChatCommand.read("show the cart"));
+        assertEquals(new ChatCommand.Build("let me show you the cart"), ChatCommand.read("let me show you the cart"));
+        assertEquals(new ChatCommand.Yes(), ChatCommand.read("c'est bon"), "still a yes");
     }
 
     @Test

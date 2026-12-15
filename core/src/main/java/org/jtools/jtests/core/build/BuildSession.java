@@ -25,6 +25,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
 
@@ -65,6 +66,8 @@ public final class BuildSession {
     /** The longest pause before each step of a demo played to its end. */
     public static final Duration MAX_PLAY_PAUSE = Duration.ofSeconds(10);
     private static final Logger LOG = Logger.getLogger(BuildSession.class.getName());
+    /** While the user shows the test what to do in the window ({@link #startShowing}). */
+    private volatile boolean showing;
 
     /** A test to save, and the site it was made on — both read at once, under the lock. */
     public record TestToSave(String siteId, TestPlan test) {}
@@ -197,6 +200,7 @@ public final class BuildSession {
     public BuildState loadTest(String siteId, TestPlan plan) {
         synchronized (lock) {
             refuseWhileWorking();
+            endShowing();
             demo.end();
             draft.load(siteId, plan);
             ready = false;
@@ -281,7 +285,7 @@ public final class BuildSession {
         BuildState last = state;
         return new BuildState(last.siteId(), last.connection(), last.url(), last.said(), last.testName(), last.request(), last.login(),
                 last.steps(), last.firstStepNumber(), last.checks(), last.testSource(), last.ready(), last.demo(), last.windowShown(),
-                chat.entries(), conversationBusy());
+                chat.entries(), conversationBusy(), showing);
     }
 
     /** What the model works on now: one step of what the message asks. */
@@ -578,10 +582,95 @@ public final class BuildSession {
         }
     }
 
+    /** Whether the user shows the test what to do in the window: their actions become its steps. */
+    boolean isShowing() { return showing; }
+
+    /**
+     * Starts showing: the browser taken where the test's last step leaves it, in a window the user acts in — the site
+     * opened anew there, logged in, every step played; a new test begun there, as its first request would be —, then
+     * each thing the user does there told to {@code shown}, on the browser's thread. Refused when the program opens no
+     * window ({@code --headless}), or the login waits for the user.
+     */
+    BuildState startShowing(Credentials siteLogin, Consumer<Browser.Shown> shown) {
+        synchronized (lock) {
+            demo.end();
+            if (!draft.hasSteps() && !draft.plan().hasLogin()) {
+                String name = draft.testName(), siteId = draft.siteId();
+                URI address = draft.url();
+                openSite(siteId, address, siteLogin, true);
+                if (site.connection() == Connection.LOGIN_BY_HAND) {
+                    draft.begin(name, siteId, "", site.url(), site.origin(), List.of(), false, null);
+                    throw new JTestsException(Said.of("show.logInFirst"));
+                }
+                try {
+                    startHere(name, siteId, "", siteLogin);
+                } catch (BrowserException failure) {
+                    throw site.failure(failure);
+                }
+            } else if (!ready || !site.isShown()) {
+                goToTheLastStep(siteLogin, true);
+            }
+            if (site.connection() == Connection.LOGIN_BY_HAND) throw new JTestsException(Said.of("show.logInFirst"));
+            Browser browser = site.browser();
+            if (!browser.hasWindow()) throw new JTestsException(Said.of("show.noWindow"));
+            try {
+                browser.bringToFront();
+                browser.startShowing(shown);
+            } catch (BrowserException failure) {
+                throw site.failure(failure);
+            }
+            showing = true;
+            return publish();
+        }
+    }
+
+    /**
+     * A thing the user did in the window, the test's step after its last: its number. Refused — nothing added — when
+     * no target finds its element alone, or it is no step ({@link ShownSteps}).
+     */
+    int addShown(Browser.Shown shown) {
+        synchronized (lock) {
+            if (!showing) throw new JTestsException(Said.of("show.notShowing"));
+            Browser browser = site.browser();
+            BrowserStep step = ShownSteps.step(shown, target -> {
+                try {
+                    return browser.count(target);
+                } catch (BrowserException gone) {
+                    return 0;
+                }
+            }, site::scrub, draft.origin());
+            draft.append(List.of(PlanStep.of(step)));
+            // the browser is where the step leaves it: the user did it there
+            ready = true;
+            publish();
+            return draft.plan().firstStepNumber() + draft.plan().steps().size() - 1;
+        }
+    }
+
+    /** Stops showing: the window stays, the steps shown with it. */
+    BuildState stopShowing() {
+        synchronized (lock) {
+            endShowing();
+            return publish();
+        }
+    }
+
+    /** No longer told what the user does: another test, the site forgotten, the window closed. */
+    private void endShowing() {
+        if (!showing) return;
+        showing = false;
+        try {
+            site.browser().stopShowing();
+        } catch (JTestsException gone) {
+            // the browser is closed: nothing records there
+        }
+    }
+
     /** Works on no test. */
     public BuildState clearTest() {
         synchronized (lock) {
             refuseWhileWorking();
+            endShowing();
             beginTheChatAgain();
             demo.end();
             site.clearHighlightQuietly();
@@ -922,11 +1011,16 @@ public final class BuildSession {
      * test does, then its steps played. A login by hand waits for the user, in a window.
      */
     private void goToTheLastStep(Credentials siteLogin) {
+        goToTheLastStep(siteLogin, false);
+    }
+
+    /** {@code inAWindow}: the site opened anew in a window the user sees, for them to show what comes next. */
+    private void goToTheLastStep(Credentials siteLogin, boolean inAWindow) {
         TestPlan plan = draft.plan();
         if (!plan.loginSteps().isEmpty() && siteLogin.isEmpty()) {
             throw new LoginMissingException(Said.of("session.needsLogin"));
         }
-        openSite(draft.siteId(), plan.url(), plan.loginSteps().isEmpty() ? Credentials.none() : siteLogin, plan.loginByHand());
+        openSite(draft.siteId(), plan.url(), plan.loginSteps().isEmpty() ? Credentials.none() : siteLogin, plan.loginByHand() || inAWindow);
         if (plan.loginByHand()) site.askLoginByHand();
         if (site.connection() == Connection.LOGIN_BY_HAND) {
             afterLogin = AfterLogin.PLAY_THE_STEPS;
@@ -992,6 +1086,7 @@ public final class BuildSession {
 
     /** The site forgotten: the browser closed, the login and the connection gone; the test stays, its browser to go back to. */
     private void forgetSite() {
+        endShowing();
         demo.end();
         site.forget();
         ready = false;
@@ -1007,7 +1102,7 @@ public final class BuildSession {
         URI address = draft.hasTest() ? draft.url() : site.url();
         state = new BuildState(draft.hasTest() ? draft.siteId() : site.siteId(), site.connection(), address == null ? "" : address.toString(), message,
                 draft.testName(), draft.request(), login, test.steps(), test.firstStepNumber(), test.checks(), source, ready,
-                demo.state(), site.isShown(), chat.entries(), conversationBusy());
+                demo.state(), site.isShown(), chat.entries(), conversationBusy(), showing);
         return state;
     }
 }

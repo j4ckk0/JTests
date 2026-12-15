@@ -38,6 +38,7 @@ const STATE: BuildState = {
     { kind: 'done', text: 'Step 3 added: Open the orders' },
   ],
   working: false,
+  showing: false,
 };
 
 const ORDER_TEA: SavedTest = { name: 'OrderTea', request: 'Order tea', created: '', checks: 1, writtenByHand: false, lastStatus: '', lastRunAt: '', hasPlan: true, editedByHand: false, demoable: true };
@@ -177,6 +178,24 @@ describe('Build', () => {
     button(page, 'Log in by hand instead')?.click();
     expect(http.expectOne('api/chat/steps/login-by-hand').request.body).toEqual({});
     confirmed.mockRestore();
+  });
+
+  it('lets the user show what to do, reads the steps as they come, and ends it with Done', async () => {
+    const { page, http, fixture } = await shown(STATE);
+    button(page, 'Let me show you')?.click();
+    http.expectOne('api/chat/show').flush({ ...STATE, showing: true });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(button(page, 'Let me show you')).toBeUndefined();
+    expect(button(page, 'Demo')?.disabled).toBe(true);
+    // read again while the user shows: their actions come in as steps
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    http.expectOne('api/chat').flush({ ...STATE, showing: true, chat: [...STATE.chat, { kind: 'done', text: 'Step 5: Click “Save”.' }] });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page.querySelector('.conversation')?.textContent).toContain('Step 5: Click “Save”.');
+    button(page, 'Done')?.click();
+    expect(http.expectOne('api/chat/show/done').request.body).toEqual({});
   });
 
   it('plays the demo in a window from the Demo button, and selects nothing while it is on', async () => {

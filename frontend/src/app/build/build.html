@@ -103,7 +103,13 @@
     <section class="panel actions-box" [attr.aria-label]="'build.actionsBox' | t">
       <div class="row actions-head">
         <h2 class="grow">{{ 'build.actionsHeading' | t }}</h2>
-        <button type="button" class="secondary" (click)="startDemo()" [disabled]="!!call.busy() || busy() || !working() || !state()?.steps?.length"
+        @if (showing()) {
+          <button type="button" (click)="doneShowing()" [disabled]="!!call.busy()" [title]="'build.showDoneTitle' | t">{{ 'build.showDone' | t }}</button>
+        } @else {
+          <button type="button" class="secondary" (click)="startShowing()" [disabled]="!!call.busy() || busy() || !working() || !!demo()"
+            [title]="'build.showTitle' | t">{{ 'build.show' | t }}</button>
+        }
+        <button type="button" class="secondary" (click)="startDemo()" [disabled]="!!call.busy() || busy() || showing() || !working() || !state()?.steps?.length"
           [title]="'build.demoTitle' | t">{{ 'build.demo' | t }}</button>
         <button type="button" (click)="runTest()" [disabled]="!!call.busy() || busy() || running() || !(working() ? state()?.steps?.length : withoutPlan())"
           [title]="'build.testTitle' | t">{{ 'build.test' | t }}</button>

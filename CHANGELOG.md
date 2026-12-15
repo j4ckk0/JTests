@@ -37,6 +37,10 @@ them, with nothing else to install.
   such (*montre-moi les étapes*, *affiche les étapes du test* too). Still in English: the steps' captions, which the
   model writes; the action and element a step names (*click link "Orders"*); the browser's own words when a step fails;
   the other views' messages from the server.
+- **Let me show you**: a button in Build, or *let me show you* / *je vais te montrer* in the chat, opens the site in a
+  window where the test's last step leaves it, and each thing you do there — a click, a field filled, a choice, a box
+  ticked — becomes the test's next step, saved at once; Alt+click a text to check it is shown. Passwords are never
+  recorded. *Done* plays the test again out of sight to see the steps work; one *undo* takes the whole showing back.
 - **The chat reads more of the ways people say a change**: French verbs said to *tu*, to *vous* or in the infinitive
   alike (*enlevez*, *mettez*, *effacer*), more verbs (*erase*, *efface*, *retire*, *vire*, *place*, *permute*), *yes* in
   a few words (*yes, do it*, *oui vas-y*), *no* with a reason (*no, leave it as it was*), *undo* in words (*take that

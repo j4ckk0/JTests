@@ -238,6 +238,18 @@ public sealed interface ChatCommand {
         public Said said() { return Said.asIs(message); }
     }
 
+    /** "Let me show you": the user shows in the window what the test does next, each action a step of it. */
+    record ShowYou() implements ChatCommand {
+        @Override
+        public Said said() { return Said.of("command.showYou"); }
+    }
+
+    /** "Done": the user has shown what the test does; the test is then played to see its steps work. */
+    record DoneShowing() implements ChatCommand {
+        @Override
+        public Said said() { return Said.of("command.doneShowing"); }
+    }
+
     /** The test's login done by hand from now on: the test pauses there for a person to log in. */
     record LoginByHand() implements ChatCommand {
         @Override
@@ -359,6 +371,15 @@ public sealed interface ChatCommand {
     Pattern WHAT_I_DO = Pattern.compile("(?U)(?:what\\s+can\\s+you\\s+do(?:\\s+for\\s+me)?|what\\s+do\\s+you\\s+do|how\\s+does\\s+(?:this|it)\\s+work|how\\s+do\\s+i\\s+use\\s+(?:this|you|it)"
             + "|help|help\\s+me|aide|aide-moi|que\\s+(?:sais|peux)-tu\\s+faire(?:\\s+pour\\s+moi)?|que\\s+(?:savez|pouvez)-vous\\s+faire|qu'est-ce\\s+que\\s+tu\\s+(?:sais|peux)\\s+faire"
             + "|qu'est-ce\\s+que\\s+vous\\s+(?:savez|pouvez)\\s+faire|tu\\s+(?:sais|peux)\\s+faire\\s+quoi|comment\\s+[çc]a\\s+marche|comment\\s+[çc]a\\s+fonctionne)");
+    /** "let me show you", "je vais te montrer": the user's actions in the window become the test's steps. */
+    Pattern SHOW_YOU = Pattern.compile("(?U)(?:let\\s+me\\s+show\\s+you|i'?ll\\s+show\\s+you|i\\s+will\\s+show\\s+you|i'll\\s+do\\s+it|let\\s+me\\s+do\\s+it|watch\\s+me"
+            + "|let\\s+me\\s+show\\s+(?:it|how)|show\\s+you\\s+how|je\\s+(?:vais\\s+)?(?:te|vous)\\s+(?:le\\s+)?montrer|je\\s+(?:te|vous)\\s+(?:le\\s+)?montre"
+            + "|laisse-moi\\s+(?:te\\s+)?(?:le\\s+)?montrer|laissez-moi\\s+(?:vous\\s+)?(?:le\\s+)?montrer|regarde[sz]?(?:-moi)?\\s+faire|je\\s+le\\s+fais)"
+            + "(?:\\s+(?:how|what\\s+to\\s+do|comment|quoi\\s+faire|ce\\s+qu'il\\s+faut\\s+faire))?");
+    /** "done", "c'est fini": the showing is over. */
+    Pattern DONE_SHOWING = Pattern.compile("(?U)(?:done|i'm\\s+done|i\\s+am\\s+done|that's\\s+it|that's\\s+all|finished|i've\\s+finished|i\\s+have\\s+finished"
+            + "|stop\\s+(?:showing|recording)|c'est\\s+fini|fini|termin[ée]e?|j'ai\\s+fini|j'ai\\s+termin[ée]|c'est\\s+tout|voil[àa]"
+            + "|arr[eê]te\\s+(?:d'enregistrer|l'enregistrement))");
     /** How a change of the steps starts: what the model is never asked. */
     Pattern EDIT_VERB = Pattern.compile("(?U)^(?:remove|delete|drop|get\\s+rid\\s+of|take\\s+out|move|put|rename|call|describe|change|replace|modify|swap|exchange|reorder|undo|redo|insert|ins[eè]r\\w*"
             + "|duplicate|repeat|copy|dupliqu\\w*|r[ée]p[eèé]t\\w*|copi\\w*|supprim\\w*|enl[eè]v\\w*|d[ée]plac\\w*|mets|mettre|mettez|renomm\\w*|modifi\\w*|rempla\\w*|[ée]chang\\w*"
@@ -591,6 +612,8 @@ public sealed interface ChatCommand {
         if (WHAT_I_DO.matcher(talk).matches()) return new Talk(said, Said.of("chat.whatIDo"));
         String asked = inFigures(polite(said));
         String lower = lowered(asked);
+        if (SHOW_YOU.matcher(lower).matches()) return new ShowYou();
+        if (DONE_SHOWING.matcher(lower).matches()) return new DoneShowing();
         if (YES.matcher(lower).matches()) return new Yes();
         if (NO.matcher(lower).matches()) return new No();
         if (LOGIN_BY_HAND.matcher(lower).matches()) return new LoginByHand();

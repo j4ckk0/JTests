@@ -225,6 +225,52 @@ public interface Browser extends AutoCloseable {
         return snapshot().url();
     }
 
+    /** Whether the browser has a window the user sees and acts in: none when launched out of sight, or always so ({@code --headless}). */
+    default boolean hasWindow() { return false; }
+
+    /**
+     * What the user did in the browser's window while they show the test what to do ("Let me show you"), as the page
+     * saw it: facts only — the element's possible targets, best first, and what was typed or chosen —, which JTests
+     * turns into a step, checked as a model's would be. A password field's value is never sent: {@link Kind#SECRET}.
+     */
+    record Shown(Kind kind, List<Target> targets, String value) {
+
+        public enum Kind {
+            /** A click on an element, or on a text. */
+            CLICK,
+            /** A field's value typed, once the field is left or Enter pressed. */
+            FILL,
+            /** A list's option chosen: its label. */
+            SELECT,
+            TICK,
+            UNTICK,
+            /** A key pressed in a field: Enter. */
+            PRESS,
+            /** Alt+click: what the test should check is there — its text, when it has one. */
+            CHECK,
+            /** Something typed in a password field: never recorded, nor sent. */
+            SECRET,
+            /** The window was closed: nothing more is shown. */
+            CLOSED
+        }
+
+        public Shown {
+            targets = List.copyOf(targets);
+        }
+    }
+
+    /**
+     * Starts telling {@code shown} what the user does in the window, on a thread of the browser's — never its owner's,
+     * so {@code shown} may ask the browser ({@link #count}). The page's own actions are not told apart from the user's:
+     * nothing else may drive the browser meanwhile.
+     */
+    default void startShowing(java.util.function.Consumer<Shown> shown) throws BrowserException {
+        throw new BrowserException("This browser records nothing.");
+    }
+
+    /** Stops telling what the user does. */
+    default void stopShowing() {}
+
     @Override
     void close();
 

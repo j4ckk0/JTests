@@ -60,6 +60,19 @@ It works in three modes, from one page, **Build**:
   undone as one; checks alone are all found in one play of the test, as a check never changes the page. When it
   reads no change it can do — edits of different kinds at once, something none of them does — the chat says the
   forms JTests reads. *Stop* stops at once. Each step is saved as it is added.
+
+  **Let me show you** (the button beside *Demo*, or *let me show you*, *je vais te montrer* in the chat) lets you do
+  it yourself instead: the site opens in a browser window, where the test's last step leaves it — logged in, every
+  step played —, and each thing you do there becomes the test's next step, saved at once: a click, a field filled
+  (once you leave it or press Enter), a choice in a list, a box ticked. **Alt+click** a text to check it is shown: it
+  becomes a check step, and the page does nothing. Passwords are never recorded: the test logs in with the site's
+  login, given in *Sites*. An element nothing tells apart on the page is not recorded: the chat says so, and you may
+  say it in words. While you show, the chat takes only *done* and questions about the steps. **Done** (or *done*, *c'est
+  fini*) ends it: the test is played again out of sight, as it will run, to see the steps you showed work there too;
+  *undo* then takes the whole showing back at once. Only the window's tab is followed: a popup, a frame, the address
+  bar or *Back* are not recorded. The captions it writes are in English (*Click “Save”*): rename a step to say it
+  otherwise. Some Linux desktops take Alt+click to move a window: if yours does, give that to another key in its
+  settings.
 - **Demo**: plays the test in a browser window from its start, at once, 4 s before each step: the login typed, a
   pointer going to each element, each step highlighted with its explanation, then done and its expected result
   checked. **Pause**, then **Next**, goes one step at a time; **Play all** goes on. It is a way to show a person how to
@@ -164,7 +177,7 @@ New* nor *Delete*: a run starts from *Run*, and *Stop* ends one under way.
 
 | View | What you do there |
 |---|---|
-| **Build** | 1. The site: its login for the session, *Open the site* in a new tab, its map (*Analyse the site*). 2. The test: chosen, or created. 3. The chat: what the test should do, a step per line, or a change of its steps; JTests says what it does, and *Stop* stops it. 4. The actions: select one to edit, move, change or delete it; *Demo* and *Test*. |
+| **Build** | 1. The site: its login for the session, *Open the site* in a new tab, its map (*Analyse the site*). 2. The test: chosen, or created. 3. The chat: what the test should do, a step per line, or a change of its steps; JTests says what it does, and *Stop* stops it. 4. The actions: select one to edit, move, change or delete it; *Let me show you*, *Demo* and *Test*. |
 | **Tests** | The site's tests, each with its last result; *+ New test* (built in Build). Check some to *Run* them, *Make a suite of them*, *Export…* or *Delete* them; *Import tests…* (as *File ▸ Import tests…*). The test chosen beside the list: *Run*, *Open in Build*, *Export…*, *Delete*; the suites that run it; its plan to edit (reorder, explain, delete a step, drop an expected result); its Java source, with Copy and Download. |
 | **Suites** | The suites; *+ New suite* (a name, which the server checks as it is typed — a Java class —, a title, tests picked and ordered). The suite chosen beside the list: *Run*, *Export…* (its tests with it), *Delete*; its title and tests, *Save*; its JUnit class. |
 | **Runs** | The runs, newest first, each with its result. The run chosen beside the list, live: each step's result as it ends, a failure's message, trace and screenshot, the output, the bug report (Markdown); *Stop* while under way. |

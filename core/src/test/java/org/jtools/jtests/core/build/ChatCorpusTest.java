@@ -130,7 +130,7 @@ class ChatCorpusTest {
             assertTrue(List.of("ok", "gap", "decide", "new").contains(one.status()), one.id());
             assertTrue(List.of("en", "fr").contains(one.lang()), one.id());
             for (String expected : one.expected()) {
-                assertTrue(expected.matches("build|ask|edit|decide|talk|yes|no|undo|redo|show|loginByHand|explain \\d+|removeLast \\d+|removeAfter \\d+"
+                assertTrue(expected.matches("build|ask|edit|decide|talk|showYou|done|yes|no|undo|redo|show|loginByHand|explain \\d+|removeLast \\d+|removeAfter \\d+"
                         + "|(?:remove|dropCheck|duplicate|moveToStart|moveToEnd) \\d+(?:,\\d+)*|move \\d+(?:,\\d+)* (?:before|after) \\d+|swap \\d+ \\d+"
                         + "|(?:insert \\d+ (?:before|after)|insertStart|expect \\d+|rename \\d+|change \\d+): .+|replace .+ -> .+"), one.id() + ": " + expected);
             }
@@ -211,6 +211,8 @@ class ChatCorpusTest {
             case ChatCommand.ReplaceValue replace -> "replace " + replace.from() + " -> " + replace.to();
             case ChatCommand.ShowSteps show -> "show";
             case ChatCommand.Talk talk -> "talk";
+            case ChatCommand.ShowYou show -> "showYou";
+            case ChatCommand.DoneShowing done -> "done";
             case ChatCommand.Explain explain -> "explain " + explain.number();
             case ChatCommand.LoginByHand login -> "loginByHand";
             case ChatCommand.Rename rename -> "rename " + rename.number() + ": " + rename.caption();

@@ -87,6 +87,8 @@ public final class Conversation {
      * never read again from its words, which may not read back as it (several edits) —; null when none waits.
      */
     private volatile Enqueued waitingForLogin;
+    /** The test before the user began showing what it does: one undo takes the whole showing back. */
+    private volatile TestPlan beforeShowing;
     /** The order being taken, with its words: what waits for the login when the builder stops for want of it. */
     private volatile Enqueued taking;
     /** A change JTests read with the model and said back, and the test as it was then: done on a yes; null when none waits. */
@@ -164,6 +166,12 @@ public final class Conversation {
         if (state.testName().isEmpty()) throw new JTestsException(Said.of("chat.chooseTest"));
         refuseItself.accept(state.url());
         if (working) return enqueue(command, message);
+        // while the user shows what to do, the window is theirs: only "done" and questions about the steps are taken
+        if (session.isShowing() && !(command instanceof ChatCommand.DoneShowing || command instanceof ChatCommand.ShowSteps
+                || command instanceof ChatCommand.Explain || command instanceof ChatCommand.ShowYou)) {
+            session.addToChat(Kind.USER, message);
+            return session.addToChat(Kind.INFO, Said.of("chat.showingSayDone"));
+        }
         // "what does the borrow step check?": the step its words name explained, else the list shown
         if (command instanceof ChatCommand.Unclear unclear) {
             command = StepNumbering.question(unclear.message(), state.steps(), state.firstStepNumber()).orElse(command);
@@ -190,6 +198,12 @@ public final class Conversation {
         TestPlan before = session.planNow();
         BuildState done = switch (command) {
             case ChatCommand.Undo undo -> undo(message);
+            case ChatCommand.ShowYou show when session.isShowing() -> {
+                session.addToChat(Kind.USER, message);
+                yield session.addToChat(Kind.INFO, Said.of("chat.alreadyShowing"));
+            }
+            case ChatCommand.ShowYou show -> startShowing(message, before);
+            case ChatCommand.DoneShowing over -> doneShowing(message);
             case ChatCommand.Redo redo -> redo(message);
             case ChatCommand.Build build when !chosen && Choice.mayBeAChange(build.request(), state.steps()) -> {
                 choosing = new Choice(build.request(), before);
@@ -756,6 +770,95 @@ public final class Conversation {
             }
         });
         return session.state();
+    }
+
+    /**
+     * "Let me show you": on the builder's thread, the site opened in a window where the test's last step leaves it,
+     * then each thing the user does there a step of the test, saved at once ({@link #shown}). The test {@code before}
+     * is kept for "done", which keeps the whole showing as one order to undo.
+     */
+    private BuildState startShowing(Said message, TestPlan before) {
+        StoppableWork now = new StoppableWork(STOPPED);
+        session.handToTheBuilder(message, () -> {
+            working = true;
+            job = now;
+            waitingForLogin = null;
+        });
+        Credentials login = siteLogin();
+        Thread.ofVirtual().name("test-builder").start(() -> {
+            try {
+                session.addToChat(Kind.INFO, Said.of("chat.showingOpens"));
+                session.startShowing(login, this::shown);
+                beforeShowing = before;
+                session.addToChat(Kind.INFO, Said.of("chat.showing"));
+            } catch (LoginMissingException missing) {
+                waitingForLogin = new Enqueued(new ChatCommand.ShowYou(), message, null);
+                session.addToChat(Kind.PROBLEM, missing.said());
+            } catch (JTestsException refused) {
+                session.addToChat(Kind.of(refused), refused.said());
+            } catch (RuntimeException unexpected) {
+                LOG.log(Level.WARNING, "showing did not start", unexpected);
+                session.addToChat(Kind.PROBLEM, Said.of("chat.wentWrong", String.valueOf(unexpected.getMessage())));
+            } finally {
+                draining = true;
+                working = false;
+                try {
+                    takeTheEnqueued();
+                } finally {
+                    draining = false;
+                    session.publishAgain();
+                }
+            }
+        });
+        return session.state();
+    }
+
+    /**
+     * A thing the user did in the window, told on the browser's thread: a step of the test, at its end, saved at once
+     * and said in the chat; a password typed is never kept; the window closed ends the showing as "done" would.
+     */
+    private void shown(org.jtools.jtests.core.port.Browser.Shown action) {
+        if (!session.isShowing()) return;
+        switch (action.kind()) {
+            case CLOSED -> {
+                session.addToChat(Kind.PROBLEM, Said.of("chat.showingWindowClosed"));
+                try {
+                    take(new ChatCommand.DoneShowing());
+                } catch (JTestsException refused) {
+                    session.addToChat(Kind.of(refused), refused.said());
+                }
+            }
+            case SECRET -> session.addToChat(Kind.INFO, Said.of("chat.showingNoPassword"));
+            default -> {
+                try {
+                    int number = session.addShown(action);
+                    keep.accept(session.testToSave());
+                    session.addToChat(Kind.DONE, Said.of("chat.shownStep", number, session.state().steps().getLast().action().caption()));
+                } catch (JTestsException refused) {
+                    session.addToChat(Kind.PROBLEM, refused.said());
+                }
+            }
+        }
+    }
+
+    /**
+     * "Done": the showing over, then the whole test played to see the steps shown work out of the window, as the
+     * test will run — one order with the showing, which one undo takes back.
+     */
+    private BuildState doneShowing(Said message) {
+        if (!session.isShowing()) {
+            session.addToChat(Kind.USER, message);
+            return session.addToChat(Kind.INFO, Said.of("chat.notShowing"));
+        }
+        session.stopShowing();
+        TestPlan before = beforeShowing == null ? session.planNow() : beforeShowing;
+        beforeShowing = null;
+        int shown = session.state().steps().size() - before.steps().size();
+        if (shown <= 0) {
+            session.addToChat(Kind.USER, message);
+            return session.addToChat(Kind.INFO, Said.of("chat.nothingShown"));
+        }
+        return runBuilder(message, builder -> builder.playShown(shown, siteLogin()), before);
     }
 
     /** A message enqueued: what it asks, and the words the chat shows for it. */

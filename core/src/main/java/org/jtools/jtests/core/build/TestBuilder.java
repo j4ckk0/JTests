@@ -251,6 +251,21 @@ final class TestBuilder {
     }
 
     /**
+     * The steps the user showed in the window said, then the whole test played out of sight, as it will run, to see
+     * they work there too: a target the page proposed may find nothing once played anew.
+     */
+    void playShown(int count, Credentials siteLogin) {
+        say(Kind.DONE, Said.count("builder.shown", count, count));
+        try {
+            say(Kind.INFO, Said.of("builder.playingTest"));
+            stoppable(() -> session.playToTheEnd(siteLogin));
+            say(Kind.DONE, Said.of("builder.testStillWorks"));
+        } catch (JTestsException broken) {
+            problemOrStopped(broken);
+        }
+    }
+
+    /**
      * A value replaced in every step that types it, chooses it or checks it, then the test played to see its steps
      * still work: the page may answer otherwise to the new value.
      */

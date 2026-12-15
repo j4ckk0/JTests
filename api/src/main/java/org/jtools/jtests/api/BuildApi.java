@@ -71,6 +71,9 @@ final class BuildApi {
     static final String STEP_MOVE = WebServer.API + "/chat/steps/move";
     static final String STEP_RENAME = WebServer.API + "/chat/steps/rename";
     static final String STEP_LOGIN_BY_HAND = WebServer.API + "/chat/steps/login-by-hand";
+    /** "Let me show you", and "done": the user's actions in the window become steps. */
+    static final String SHOW = WebServer.API + "/chat/show";
+    static final String SHOW_DONE = WebServer.API + "/chat/show/done";
     static final String STOP = WebServer.API + "/chat/stop";
     static final String LAST_RUN = WebServer.API + "/chat/run";
     static final String DEMO = WebServer.API + "/chat/demo";
@@ -114,6 +117,8 @@ final class BuildApi {
                     return application.chat(new ChatCommand.Rename(number(body, "number"), text(body, "caption")));
                 }))
                 .post(STEP_LOGIN_BY_HAND, chat(ex -> application.chat(new ChatCommand.LoginByHand())))
+                .post(SHOW, chat(ex -> application.chat(new ChatCommand.ShowYou())))
+                .post(SHOW_DONE, chat(ex -> application.chat(new ChatCommand.DoneShowing())))
                 .post(STOP, chat(ex -> application.stopWork()))
                 .get(LAST_RUN, ex -> {
                     Map<String, Object> out = Json.obj();
@@ -186,6 +191,7 @@ final class BuildApi {
         out.put("windowShown", state.windowShown());
         out.put("chat", state.chat().stream().map(entry -> Map.of("kind", entry.kind().jsonName(), "text", entry.said().in(language))).toList());
         out.put("working", state.working());
+        out.put("showing", state.showing());
         return out;
     }
 

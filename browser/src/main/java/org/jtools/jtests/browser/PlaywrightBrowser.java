@@ -85,6 +85,16 @@ public final class PlaywrightBrowser implements Browser {
     /** How many cancelled writes are kept until they are asked for. */
     private static final int MAX_REFUSED = 50;
 
+    /** Whether the browser has a window the user sees: launched visible, and not always out of sight. */
+    private boolean windowed;
+    /** While the user shows the test what to do: the actions the page tells, on its owner's thread, taken on another. */
+    private volatile boolean showing;
+    private final java.util.concurrent.LinkedBlockingQueue<String> shownQueue = new java.util.concurrent.LinkedBlockingQueue<>();
+    /** The recorder's script and its binding, once in the window: they cannot be taken off. */
+    private boolean recorderInstalled;
+    /** How long the owner waits for the page's events at a time while showing: the other calls go between. */
+    private static final double SHOWING_PUMP_MS = 100;
+
     private PlaywrightBrowser() {}
 
     /**
@@ -143,6 +153,7 @@ public final class PlaywrightBrowser implements Browser {
                         : new com.microsoft.playwright.Browser.NewContextOptions().setViewportSize(null)).setServiceWorkers(serviceWorkers));
                 opened.page = context.newPage();
                 opened.page.setDefaultTimeout(TIMEOUT_MS);
+                opened.windowed = !headless;
                 return null;
             });
         } catch (BrowserException failure) {
@@ -291,7 +302,88 @@ public final class PlaywrightBrowser implements Browser {
     }
 
     @Override
+    public boolean hasWindow() { return windowed; }
+
+    @Override
+    public void startShowing(java.util.function.Consumer<Shown> shown) throws BrowserException {
+        if (showing) return;
+        onOwner(() -> {
+            if (!recorderInstalled) {
+                BrowserContext context = page.context();
+                // the page's actions, handed on as they come: Playwright tells them on this thread, which must not wait
+                context.exposeBinding(ShowingRecorder.BINDING, (source, args) -> {
+                    if (showing && source.page() == page && args.length == 1) shownQueue.add(String.valueOf(args[0]));
+                    return null;
+                });
+                context.addInitScript(ShowingRecorder.SCRIPT);
+                page.onClose(closed -> {
+                    if (showing) shownQueue.add("{\"kind\":\"closed\"}");
+                });
+                recorderInstalled = true;
+            }
+            page.evaluate(ShowingRecorder.START);
+            page.evaluate(ShowingRecorder.SCRIPT);
+            return null;
+        });
+        shownQueue.clear();
+        showing = true;
+        Thread.ofVirtual().name("jtests-shown").start(() -> {
+            while (showing || !shownQueue.isEmpty()) {
+                try {
+                    String said = shownQueue.poll(200, java.util.concurrent.TimeUnit.MILLISECONDS);
+                    if (said == null) continue;
+                    Shown action = ShowingRecorder.read(said);
+                    if (action.kind() == Shown.Kind.CLOSED) showing = false;
+                    shown.accept(action);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    return;
+                } catch (RuntimeException unreadable) {
+                    LOG.warning(() -> "an action shown not read: " + unreadable.getMessage());
+                }
+            }
+        });
+        owner.submit(this::pumpShown);
+    }
+
+    /**
+     * While showing, the owner waits for the page's events a moment at a time — Playwright tells them only to a thread
+     * inside one of its calls —, then gives its turn to the other calls, and waits again.
+     */
+    private void pumpShown() {
+        if (!showing) return;
+        try {
+            page.waitForTimeout(SHOWING_PUMP_MS);
+        } catch (PlaywrightException gone) {
+            // the window closed, or the browser: the page said so, or nothing more will come
+            if (page.isClosed()) shownQueue.add("{\"kind\":\"closed\"}");
+            showing = false;
+            return;
+        }
+        try {
+            if (showing) owner.submit(this::pumpShown);
+        } catch (java.util.concurrent.RejectedExecutionException closed) {
+            showing = false;
+        }
+    }
+
+    @Override
+    public void stopShowing() {
+        if (!showing) return;
+        showing = false;
+        try {
+            onOwner(() -> {
+                if (!page.isClosed()) page.evaluate(ShowingRecorder.STOP);
+                return null;
+            });
+        } catch (BrowserException gone) {
+            // the window is closed: nothing records there
+        }
+    }
+
+    @Override
     public void close() {
+        showing = false;
         try {
             onOwner(() -> {
                 if (playwright != null) playwright.close();   // its browsers and pages with it
@@ -498,6 +590,14 @@ public final class PlaywrightBrowser implements Browser {
         java.util.regex.Matcher inner = java.util.regex.Pattern.compile("message='([^\\n']+)").matcher(message);
         if (message.startsWith("Error {") && inner.find()) return inner.group(1).strip();
         return message.lines().filter(line -> !line.isBlank()).findFirst().orElse(message).strip();
+    }
+
+    /** For the tests: something done on the page as a person would, on the browser's thread — an Alt+click. */
+    void onPage(java.util.function.Consumer<Page> act) throws BrowserException {
+        onOwner(() -> {
+            act.accept(page);
+            return null;
+        });
     }
 
     /** The target as PlaywrightTestWriter writes it in the test: exact names, its placeholders filled with the session's login. */

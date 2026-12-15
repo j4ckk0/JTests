@@ -424,6 +424,18 @@ t407	tune	ok	fr	l'étape suivante devrait ouvrir le panier	build	the step to add
 t408	tune	ok	fr	supprime les articles de 4 à 6	build	items on the page, not steps
 t409	tune	ok	fr	supprime les étapes de 4 à 6	remove 4,5,6	steps by a range with de
 t410	tune	ok	en	delete steps from 4 to 6	remove 4,5,6	steps by a range with from
+t411	tune	ok	en	let me show you	showYou	the user shows what to do
+t412	tune	ok	en	watch me	showYou	the user shows what to do
+t413	tune	ok	en	I'm done	done	the showing over
+t414	tune	ok	en	show me the steps	show	the list, not a showing
+t415	tune	ok	en	show the cart	build	the page's own
+t416	tune	ok	en	let me show you the cart	build	a page action, said oddly
+t417	tune	ok	fr	je vais te montrer	showYou	the user shows what to do
+t418	tune	ok	fr	laissez-moi vous montrer	showYou	the user shows what to do
+t419	tune	ok	fr	c'est fini	done	the showing over
+t420	tune	ok	fr	terminé	done	the showing over
+t421	tune	ok	fr	c'est bon	yes	still a yes
+t422	tune	ok	fr	montre-moi le panier	build	the page's own
 h001	held	ok	en	remove step 3	remove 3	the guide's exact form
 h002	held	ok	en	please delete steps 4 to 6	remove 4,5,6	range said with another verb and a please
 h003	held	ok	en	get rid of step two	remove 2	number in words, idiomatic verb
