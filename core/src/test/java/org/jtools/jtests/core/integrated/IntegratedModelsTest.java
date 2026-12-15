@@ -48,7 +48,7 @@ class IntegratedModelsTest {
     private Path distribution() throws Exception {
         Path llm = Files.createDirectories(temp.resolve("jtests-1.2.0/llm"));
         Path server = Files.writeString(llm.resolve(IntegratedModels.serverName()), "#!/bin/sh\n");
-        ModelImport.makeExecutable(server);
+        ModelFiles.makeExecutable(server);
         Files.write(llm.resolve("model.gguf"), TestPacks.MODEL);
         Files.writeString(llm.resolve("model-LICENSE"), "Apache License 2.0");
         // and a pack unpacked there by hand: its models/
@@ -81,7 +81,7 @@ class IntegratedModelsTest {
 
         // a pack's llama.cpp in the data folder runs them all
         Path server = Files.writeString(data.resolve(IntegratedModels.serverName()), "#!/bin/sh\n");
-        ModelImport.makeExecutable(server);
+        ModelFiles.makeExecutable(server);
         assertEquals(server, models.server().orElseThrow());
         JTestsException gone = assertThrows(JTestsException.class, () -> models.resolve("Z.gguf"));
         assertTrue(gone.getMessage().contains("not there any more"));

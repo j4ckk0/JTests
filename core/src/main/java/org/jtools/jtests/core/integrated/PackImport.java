@@ -92,7 +92,7 @@ final class PackImport {
 
     /** Unpacks, checks and installs the pack: its manifest, once it is in place. */
     ModelPack run() throws IOException {
-        ModelImport.deleteTree(staging);   // what an import cut short by the program's end left
+        ModelFiles.deleteTree(staging);   // what an import cut short by the program's end left
         Files.createDirectories(staging);
         try {
             if (release != null) checkReleaseSum();
@@ -110,7 +110,7 @@ final class PackImport {
             install();
             return manifest;
         } finally {
-            ModelImport.deleteTree(staging);
+            ModelFiles.deleteTree(staging);
         }
     }
 
@@ -124,35 +124,35 @@ final class PackImport {
                 if (folders.add(path)) Files.createDirectories(staging.resolve(path));
             }
             case LINK -> {
-                if (manifest != null && !manifest.links().containsKey(path)) throw ArchiveIn.refused("it holds " + path + ", which its manifest does not name.");
-                if (links.put(path, entry.linkTarget()) != null) throw ArchiveIn.refused("it holds " + path + " twice.");
+                if (manifest != null && !manifest.links().containsKey(path)) throw ModelPack.refused("it holds " + path + ", which its manifest does not name.");
+                if (links.put(path, entry.linkTarget()) != null) throw ModelPack.refused("it holds " + path + " twice.");
             }
             case FILE -> {
                 if (path.equals(ModelPack.MANIFEST)) {
                     readManifest(content);
                     return;
                 }
-                if (manifest != null && !manifest.files().containsKey(path)) throw ArchiveIn.refused("it holds " + path + ", which its manifest does not name.");
-                if (sums.containsKey(path)) throw ArchiveIn.refused("it holds " + path + " twice.");
+                if (manifest != null && !manifest.files().containsKey(path)) throw ModelPack.refused("it holds " + path + ", which its manifest does not name.");
+                if (sums.containsKey(path)) throw ModelPack.refused("it holds " + path + " twice.");
                 Path target = staging.resolve(path);
                 Files.createDirectories(target.getParent());
-                MessageDigest digest = ModelImport.sha256();
+                MessageDigest digest = ModelFiles.sha256();
                 try (OutputStream out = Files.newOutputStream(target)) {
                     job.copy(content, out, digest, "", 0);
                 }
-                sums.put(path, ModelImport.hex(digest));
-                if (entry.executable()) ModelImport.makeExecutable(target);
+                sums.put(path, ModelFiles.hex(digest));
+                if (entry.executable()) ModelFiles.makeExecutable(target);
             }
         }
     }
 
     /** The release's archive, whole, against the SHA-256 its release publishes: anything else is refused before it is unpacked. */
     private void checkReleaseSum() throws IOException {
-        MessageDigest digest = ModelImport.sha256();
+        MessageDigest digest = ModelFiles.sha256();
         try (InputStream in = Files.newInputStream(archive)) {
             job.copy(in, OutputStream.nullOutputStream(), digest, "Checking " + archive.getFileName(), Files.size(archive));
         }
-        if (!ModelImport.hex(digest).equals(release.sha256())) {
+        if (!ModelFiles.hex(digest).equals(release.sha256())) {
             throw new JTestsException(archive.getFileName() + " is not llama.cpp's " + release.build()
                     + " archive as its release publishes it: its SHA-256 differs. It is damaged or was changed: download it again from "
                     + release.page() + ".");
@@ -173,10 +173,10 @@ final class PackImport {
         switch (entry.type()) {
             case FOLDER -> { }
             case LINK -> {
-                if (links.put(name, entry.linkTarget()) != null) throw ArchiveIn.refused("it holds " + name + " twice.");
+                if (links.put(name, entry.linkTarget()) != null) throw ModelPack.refused("it holds " + name + " twice.");
             }
             case FILE -> {
-                if (sums.containsKey(name)) throw ArchiveIn.refused("it holds " + name + " twice.");
+                if (sums.containsKey(name)) throw ModelPack.refused("it holds " + name + " twice.");
                 unpack(name, content, entry.executable());
             }
         }
@@ -186,12 +186,12 @@ final class PackImport {
     private void unpack(String path, InputStream content, boolean executable) throws IOException {
         Path target = staging.resolve(path);
         Files.createDirectories(target.getParent());
-        MessageDigest digest = ModelImport.sha256();
+        MessageDigest digest = ModelFiles.sha256();
         try (OutputStream out = Files.newOutputStream(target)) {
             job.copy(content, out, digest, "", 0);
         }
-        sums.put(path, ModelImport.hex(digest));
-        if (executable) ModelImport.makeExecutable(target);
+        sums.put(path, ModelFiles.hex(digest));
+        if (executable) ModelFiles.makeExecutable(target);
     }
 
     /**
@@ -199,7 +199,7 @@ final class PackImport {
      * added beside them — llama.cpp's own replacing any the archive held —, then read back as any manifest is checked.
      */
     private void writeReleaseManifest() throws IOException {
-        if (!sums.containsKey(release.server())) throw ArchiveIn.refused("it holds no " + release.server() + ", llama.cpp's server.");
+        if (!sums.containsKey(release.server())) throw ModelPack.refused("it holds no " + release.server() + ", llama.cpp's server.");
         List<String> licences = new ArrayList<>();
         for (String licence : release.licences()) {
             try (InputStream text = LlamaCppRelease.licence(licence)) {
@@ -216,17 +216,17 @@ final class PackImport {
 
     /** The manifest, read and checked as soon as it comes: a pack for another platform is refused before its gigabytes. */
     private void readManifest(InputStream content) throws IOException {
-        if (manifest != null) throw ArchiveIn.refused("it holds two manifests.");
+        if (manifest != null) throw ModelPack.refused("it holds two manifests.");
         byte[] bytes = content.readNBytes(MAX_MANIFEST + 1);
-        if (bytes.length > MAX_MANIFEST) throw ArchiveIn.refused("its " + ModelPack.MANIFEST + " is larger than a manifest can be.");
+        if (bytes.length > MAX_MANIFEST) throw ModelPack.refused("its " + ModelPack.MANIFEST + " is larger than a manifest can be.");
         manifestText = new String(bytes, StandardCharsets.UTF_8);
         manifest = ModelPack.read(manifestText);
         manifest.checkPlatform(Platform.current().orElse(null));
         for (String path : sums.keySet()) {
-            if (!manifest.files().containsKey(path)) throw ArchiveIn.refused("it holds " + path + ", which its manifest does not name.");
+            if (!manifest.files().containsKey(path)) throw ModelPack.refused("it holds " + path + ", which its manifest does not name.");
         }
         for (String path : links.keySet()) {
-            if (!manifest.links().containsKey(path)) throw ArchiveIn.refused("it holds " + path + ", which its manifest does not name.");
+            if (!manifest.links().containsKey(path)) throw ModelPack.refused("it holds " + path + ", which its manifest does not name.");
         }
     }
 
@@ -234,7 +234,7 @@ final class PackImport {
     private static String inPack(String entryPath) {
         String path = entryPath.startsWith("./") ? entryPath.substring(2) : entryPath;
         if (path.equals("llm") || path.equals(ROOT)) return null;
-        if (!path.startsWith(ROOT)) throw ArchiveIn.refused("it holds " + entryPath + ", outside its llm/ folder.");
+        if (!path.startsWith(ROOT)) throw ModelPack.refused("it holds " + entryPath + ", outside its llm/ folder.");
         path = path.substring(ROOT.length());
         if (path.endsWith("/")) path = path.substring(0, path.length() - 1);
         ModelPack.checkPath(path);
@@ -244,17 +244,17 @@ final class PackImport {
     /** The pack as unpacked, against its manifest: every file with its sum, no other, its links, its model a GGUF. */
     private void check() {
         job.progress("Checking the files", 0, 0);
-        if (manifest == null) throw ArchiveIn.refused("it holds no llm/" + ModelPack.MANIFEST + ", the manifest of a JTests model pack.");
+        if (manifest == null) throw ModelPack.refused("it holds no llm/" + ModelPack.MANIFEST + ", the manifest of a JTests model pack.");
         for (Map.Entry<String, String> file : manifest.files().entrySet()) {
             String sum = sums.get(file.getKey());
-            if (sum == null) throw ArchiveIn.refused(file.getKey() + ", which its manifest names, is missing.");
+            if (sum == null) throw ModelPack.refused(file.getKey() + ", which its manifest names, is missing.");
             if (!sum.equals(file.getValue())) {
-                throw ArchiveIn.refused(file.getKey() + " is not the file its manifest names: its SHA-256 differs. The pack is damaged or was "
+                throw ModelPack.refused(file.getKey() + " is not the file its manifest names: its SHA-256 differs. The pack is damaged or was "
                         + "changed: download it again.");
             }
         }
-        if (!links.equals(manifest.links())) throw ArchiveIn.refused("its symbolic links are not those its manifest names.");
-        if (manifest.model() != null && !ModelImport.isGguf(staging.resolve(manifest.model().file()))) throw ArchiveIn.refused("its model, " + manifest.model().file() + ", is not a GGUF model.");
+        if (!links.equals(manifest.links())) throw ModelPack.refused("its symbolic links are not those its manifest names.");
+        if (manifest.model() != null && !ModelFiles.isGguf(staging.resolve(manifest.model().file()))) throw ModelPack.refused("its model, " + manifest.model().file() + ", is not a GGUF model.");
     }
 
     /**
@@ -269,7 +269,7 @@ final class PackImport {
         Path folder = models.folder();
         Path aside = folder.resolve(REPLACED);
         models.change(() -> {
-            ModelImport.deleteTree(aside);   // what an install cut short by the program's end left
+            ModelFiles.deleteTree(aside);   // what an install cut short by the program's end left
             Set<String> replaced = new LinkedHashSet<>();
             models.installedPack().ifPresent(before -> replaced.addAll(before.llamaCppPaths()));
             replaced.add(ModelPack.MANIFEST);
@@ -296,14 +296,14 @@ final class PackImport {
                     Files.createSymbolicLink(folder.resolve(link.getKey()), Path.of(link.getValue()));
                 }
                 // the server runs once imported, whatever mode the archive gave it
-                ModelImport.makeExecutable(folder.resolve(manifest.llamaCpp().server()));
+                ModelFiles.makeExecutable(folder.resolve(manifest.llamaCpp().server()));
                 placed.add(ModelPack.MANIFEST);
                 Files.writeString(folder.resolve(ModelPack.MANIFEST), manifestText, StandardCharsets.UTF_8);
             } catch (IOException | RuntimeException failed) {
                 putBack(folder, aside, placed, movedAside);
                 throw failed;
             }
-            ModelImport.deleteTree(aside);
+            ModelFiles.deleteTree(aside);
         });
     }
 
@@ -324,7 +324,7 @@ final class PackImport {
             }
         }
         try {
-            ModelImport.deleteTree(aside);
+            ModelFiles.deleteTree(aside);
         } catch (IOException stuck) {
             LOG.log(Level.WARNING, "the folder " + aside + " could not be removed", stuck);
         }

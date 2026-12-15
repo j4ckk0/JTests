@@ -81,7 +81,7 @@ final class ArchiveIn {
             readTar(tar, reader);
         } catch (ZipException | EOFException notGzip) {
             // GZIPInputStream says "Not in GZIP format", or the file ends before its end
-            throw refused("it is not a tar.gz archive, or it is cut short (" + notGzip.getMessage() + ").");
+            throw ModelPack.refused("it is not a tar.gz archive, or it is cut short (" + notGzip.getMessage() + ").");
         }
     }
 
@@ -101,7 +101,7 @@ final class ArchiveIn {
                 readZipEntry(zip, entry, reader, done, total, progress);
             }
         } catch (ZipException notZip) {
-            throw refused("it is not a zip archive, or it is damaged (" + notZip.getMessage() + ").");
+            throw ModelPack.refused("it is not a zip archive, or it is damaged (" + notZip.getMessage() + ").");
         }
     }
 
@@ -159,7 +159,7 @@ final class ArchiveIn {
                     skip(in, padded(size));
                     reader.entry(new Entry(path, Type.LINK, 0, false, link), InputStream.nullInputStream());
                 }
-                default -> throw refused("it holds " + path + ", which is neither a file, a folder nor a symbolic link (tar type '" + type + "').");
+                default -> throw ModelPack.refused("it holds " + path + ", which is neither a file, a folder nor a symbolic link (tar type '" + type + "').");
             }
         }
     }
@@ -167,7 +167,7 @@ final class ArchiveIn {
     private static boolean readBlock(InputStream in, byte[] block) throws IOException {
         int read = in.readNBytes(block, 0, BLOCK);
         if (read == 0) return false;
-        if (read < BLOCK) throw refused("it ends in the middle of a header.");
+        if (read < BLOCK) throw ModelPack.refused("it ends in the middle of a header.");
         return true;
     }
 
@@ -180,7 +180,7 @@ final class ArchiveIn {
     private static void checkSum(byte[] header) {
         long sum = 0;
         for (int i = 0; i < BLOCK; i++) sum += i >= 148 && i < 156 ? ' ' : header[i] & 0xff;
-        if (sum != number(header, 148, 8)) throw refused("it is not a tar archive, or it is damaged (a header's checksum is wrong).");
+        if (sum != number(header, 148, 8)) throw ModelPack.refused("it is not a tar archive, or it is damaged (a header's checksum is wrong).");
     }
 
     /** The entry's name, its ustar prefix before it. */
@@ -205,7 +205,7 @@ final class ArchiveIn {
                 if (value > 0) break;
                 continue;
             }
-            if (b < '0' || b > '7') throw refused("it is not a tar archive, or it is damaged (a header's number is not one).");
+            if (b < '0' || b > '7') throw ModelPack.refused("it is not a tar archive, or it is damaged (a header's number is not one).");
             value = value * 8 + (b - '0');
         }
         return value;
@@ -225,9 +225,9 @@ final class ArchiveIn {
 
     /** A header's content: the names of a pax or GNU header, never large. */
     private static byte[] content(InputStream in, long size) throws IOException {
-        if (size > MAX_HEADER) throw refused("one of its headers is larger than a tar's names can be.");
+        if (size > MAX_HEADER) throw ModelPack.refused("one of its headers is larger than a tar's names can be.");
         byte[] bytes = in.readNBytes((int) size);
-        if (bytes.length < size) throw refused("it ends in the middle of a header.");
+        if (bytes.length < size) throw ModelPack.refused("it ends in the middle of a header.");
         skip(in, padded(size) - size);
         return bytes;
     }
@@ -243,9 +243,9 @@ final class ArchiveIn {
             try {
                 length = Integer.parseInt(new String(bytes, at, space - at, StandardCharsets.US_ASCII));
             } catch (NumberFormatException notALength) {
-                throw refused("one of its pax headers is malformed.");
+                throw ModelPack.refused("one of its pax headers is malformed.");
             }
-            if (length <= space - at || at + length > bytes.length) throw refused("one of its pax headers is malformed.");
+            if (length <= space - at || at + length > bytes.length) throw ModelPack.refused("one of its pax headers is malformed.");
             String record = new String(bytes, space + 1, at + length - space - 2, StandardCharsets.UTF_8);
             int equals = record.indexOf('=');
             if (equals > 0) records.put(record.substring(0, equals), record.substring(equals + 1));
@@ -260,7 +260,7 @@ final class ArchiveIn {
             if (value < 0) throw new NumberFormatException(size);
             return value;
         } catch (NumberFormatException notASize) {
-            throw refused("one of its pax headers gives a size that is not one.");
+            throw ModelPack.refused("one of its pax headers gives a size that is not one.");
         }
     }
 
@@ -271,15 +271,11 @@ final class ArchiveIn {
         while (left > 0) {
             long skipped = in.skip(left);
             if (skipped <= 0) {
-                if (in.read() < 0) throw refused("it ends in the middle of an entry.");
+                if (in.read() < 0) throw ModelPack.refused("it ends in the middle of an entry.");
                 skipped = 1;
             }
             left -= skipped;
         }
-    }
-
-    static JTestsException refused(String why) {
-        return new JTestsException("This is not a model pack JTests can import: " + why);
     }
 
     /** A file's content within the tar: its size, then the end — never the next header. */
@@ -295,7 +291,7 @@ final class ArchiveIn {
         public int read() throws IOException {
             if (left <= 0) return -1;
             int b = super.read();
-            if (b < 0) throw refused("it ends in the middle of a file.");
+            if (b < 0) throw ModelPack.refused("it ends in the middle of a file.");
             left--;
             return b;
         }
@@ -304,7 +300,7 @@ final class ArchiveIn {
         public int read(byte[] buffer, int offset, int length) throws IOException {
             if (left <= 0) return -1;
             int read = super.read(buffer, offset, (int) Math.min(length, left));
-            if (read < 0) throw refused("it ends in the middle of a file.");
+            if (read < 0) throw ModelPack.refused("it ends in the middle of a file.");
             left -= read;
             return read;
         }

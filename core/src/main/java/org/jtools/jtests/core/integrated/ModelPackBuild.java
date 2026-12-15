@@ -134,12 +134,12 @@ public final class ModelPackBuild {
     }
 
     static String sha256(Path file) throws IOException {
-        MessageDigest digest = ModelImport.sha256();
+        MessageDigest digest = ModelFiles.sha256();
         try (InputStream in = Files.newInputStream(file)) {
             byte[] buffer = new byte[1 << 20];
             int read;
             while ((read = in.read(buffer)) >= 0) digest.update(buffer, 0, read);
         }
-        return ModelImport.hex(digest);
+        return ModelFiles.hex(digest);
     }
 }

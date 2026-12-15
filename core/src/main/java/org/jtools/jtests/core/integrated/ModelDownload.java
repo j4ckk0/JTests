@@ -104,7 +104,7 @@ final class ModelDownload {
                         + ": try again later.");
             }
             long total = size > 0 ? size : response.headers().firstValueAsLong("Content-Length").orElse(0);
-            MessageDigest digest = ModelImport.sha256();
+            MessageDigest digest = ModelFiles.sha256();
             try (OutputStream out = Files.newOutputStream(target)) {
                 job.copy(in, out, digest, step, total);
             } catch (ModelImport.Cancelled cancelled) {
@@ -112,7 +112,7 @@ final class ModelDownload {
             } catch (IOException cut) {
                 throw new JTestsException("The download of " + target.getFileName() + " was cut (" + why(cut) + "): try again.");
             }
-            if (!ModelImport.hex(digest).equals(sha256)) {
+            if (!ModelFiles.hex(digest).equals(sha256)) {
                 Files.deleteIfExists(target);
                 throw new JTestsException(target.getFileName() + ", as " + address.getHost() + " serves it now, is not the file JTests was "
                         + "tried with: its SHA-256 differs. JTests takes no other.");

@@ -23,20 +23,15 @@ package org.jtools.jtests.core.integrated;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import java.util.stream.Stream;
 
 import org.jtools.jtests.core.JTestsException;
 
@@ -95,7 +90,6 @@ public final class ModelImport {
     }
 
     /** A GGUF model's first four bytes. */
-    private static final byte[] GGUF_MAGIC = {'G', 'G', 'U', 'F'};
     /** What is kept free on the disk beyond what an import writes. */
     private static final long SPARE = 64L << 20;
     private static final int CHUNK = 1 << 20;
@@ -183,7 +177,7 @@ public final class ModelImport {
         Path folder = models.folder().resolve(DOWNLOADING);
         boolean llamaCppInstalled = false;
         try {
-            deleteTree(folder);   // what a download cut short by the program's end left
+            ModelFiles.deleteTree(folder);   // what a download cut short by the program's end left
             Files.createDirectories(folder);
             ModelDownload fetching = new ModelDownload(this);
             Path licence = folder.resolve("LICENSE");
@@ -198,7 +192,7 @@ public final class ModelImport {
             Path gguf = folder.resolve(model.file());
             fetching.fetch(model.url(), gguf, model.sha256(), "Downloading " + model.file(), model.size());
             checkCancelled();
-            if (!isGguf(gguf)) throw new JTestsException(model.file() + " is not a GGUF model: its file does not begin with \"GGUF\".");
+            if (!ModelFiles.isGguf(gguf)) throw new JTestsException(model.file() + " is not a GGUF model: its file does not begin with \"GGUF\".");
             progress("Installing", 0, 0);
             Path target = models.modelsFolder().resolve(model.file());
             models.change(() -> {
@@ -220,7 +214,7 @@ public final class ModelImport {
             state = state.ended(Status.FAILED, "The download failed: " + why + ". Is there room enough on the disk?", "");
         } finally {
             try {
-                deleteTree(folder);
+                ModelFiles.deleteTree(folder);
             } catch (IOException stuck) {
                 LOG.log(Level.WARNING, "the folder " + folder + " could not be removed", stuck);
             }
@@ -261,7 +255,7 @@ public final class ModelImport {
 
     /** Copies a GGUF model into {@code models/}, as a {@code .part} file renamed once complete. Its name, there. */
     private String copyGguf(Path file) throws IOException {
-        String name = modelName(file.getFileName().toString());
+        String name = ModelFiles.modelName(file.getFileName().toString());
         Path folder = models.modelsFolder();
         Files.createDirectories(folder);
         Path part = folder.resolve("." + name + ".part");
@@ -309,48 +303,13 @@ public final class ModelImport {
         if (now.status() == Status.RUNNING) state = now.at(step, done, total);
     }
 
-    /** A new SHA-256 digest, to compute a file's sum. */
-    static MessageDigest sha256() {
-        try {
-            return MessageDigest.getInstance("SHA-256");
-        } catch (NoSuchAlgorithmException none) {
-            throw new IllegalStateException("every JDK has SHA-256", none);
-        }
-    }
-
-    static String hex(MessageDigest digest) { return HexFormat.of().formatHex(digest.digest()); }
-
-    /** Whether a file begins as a GGUF model does: "GGUF". */
-    static boolean isGguf(Path file) {
-        try (InputStream in = Files.newInputStream(file)) {
-            return java.util.Arrays.equals(in.readNBytes(GGUF_MAGIC.length), GGUF_MAGIC);
-        } catch (IOException unreadable) {
-            return false;
-        }
-    }
-
-    /** Marks a file executable for everyone who may read it, where the file system has modes: llama.cpp's server and libraries. */
-    static void makeExecutable(Path file) throws IOException {
-        if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
-            Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rwxr-xr-x"));
-        }
-    }
-
-    /** Removes a folder and all it holds; nothing when it is not there. */
-    static void deleteTree(Path folder) throws IOException {
-        if (!Files.exists(folder, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return;
-        try (Stream<Path> all = Files.walk(folder)) {
-            for (Path path : all.sorted(java.util.Comparator.reverseOrder()).toList()) Files.deleteIfExists(path);
-        }
-    }
-
     /** A GGUF model of the user's: llama.cpp to run it, and the file one — "GGUF" first —, not one imported already. */
     private void checkGguf(Path file) {
         if (models.server().isEmpty()) {
             String archive = LlamaCppRelease.forThisPlatform().map(LlamaCppRelease::archive).orElse("llama.cpp's release archive");
             throw new JTestsException("A GGUF model runs on llama.cpp: import " + archive + " first, then this model.");
         }
-        if (!isGguf(file)) throw new JTestsException(file.getFileName() + " is not a GGUF model: its file does not begin with \"GGUF\".");
+        if (!ModelFiles.isGguf(file)) throw new JTestsException(file.getFileName() + " is not a GGUF model: its file does not begin with \"GGUF\".");
         try {
             Path folder = models.modelsFolder();
             if (Files.isDirectory(folder) && file.toRealPath().startsWith(folder.toRealPath())) {
@@ -368,7 +327,7 @@ public final class ModelImport {
             long free = Files.getFileStore(models.folder()).getUsableSpace();
             if (free < size + SPARE) {
                 throw new JTestsException("There is not room enough on the disk of " + models.folder() + ": the import needs "
-                        + gigabytes(size + SPARE) + ", " + gigabytes(free) + " are free.");
+                        + ModelFiles.gigabytes(size + SPARE) + ", " + ModelFiles.gigabytes(free) + " are free.");
             }
         } catch (IOException unknown) {
             throw new JTestsException(models.folder() + " cannot be written: " + unknown.getMessage());
@@ -401,13 +360,4 @@ public final class ModelImport {
         }
     }
 
-    /** A model's name in {@code models/}: its file's, every character a file system might read otherwise replaced. */
-    static String modelName(String fileName) {
-        String stem = fileName.substring(0, fileName.length() - IntegratedModels.GGUF.length()).replaceAll("[^A-Za-z0-9._+-]", "_");
-        while (stem.startsWith(".")) stem = stem.substring(1);
-        if (stem.isEmpty()) stem = "model";
-        return stem + IntegratedModels.GGUF;
-    }
-
-    static String gigabytes(long bytes) { return String.format(Locale.ROOT, "%.1f GB", bytes / 1e9); }
 }

@@ -243,7 +243,10 @@ public record ModelPack(String jtests, String platform, Model model, LlamaCpp ll
         return out;
     }
 
-    private static JTestsException refused(String why) { return ArchiveIn.refused(why); }
+    /** A file that is no model pack, or not one JTests can import: why, for the person. */
+    static JTestsException refused(String why) {
+        return new JTestsException("This is not a model pack JTests can import: " + why);
+    }
 
     /** JSON with each object's fields and each list's items on lines of their own, indented. */
     private static void pretty(StringBuilder out, Object value, String indent) {

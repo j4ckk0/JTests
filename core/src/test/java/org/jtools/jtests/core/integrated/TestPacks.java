@@ -66,7 +66,7 @@ final class TestPacks {
         Files.createDirectories(folder.resolve("models"));
         Path server = folder.resolve(platform.equals("windows") ? "llama-server.exe" : "llama-server");
         Files.writeString(server, "#!/bin/sh\necho llama-server\n");
-        ModelImport.makeExecutable(server);
+        ModelFiles.makeExecutable(server);
         Files.writeString(folder.resolve("libllama.so.0.4.0"), "a library");
         if (links) {
             Files.createSymbolicLink(folder.resolve("libllama.so.0"), Path.of("libllama.so.0.4.0"));
@@ -165,9 +165,9 @@ final class TestPacks {
     }
 
     static String sha256(byte[] bytes) {
-        java.security.MessageDigest digest = ModelImport.sha256();
+        java.security.MessageDigest digest = ModelFiles.sha256();
         digest.update(bytes);
-        return ModelImport.hex(digest);
+        return ModelFiles.hex(digest);
     }
 
     private static byte[] paxRecord(String key, String value) {
