@@ -50,7 +50,7 @@ public final class ImportableFiles {
     public record Folder(String name, String path) {}
 
     /** A file JTests can import: its name, whole path, size and kind. */
-    public record Item(String name, String path, long size, ModelImport.Kind kind) {}
+    public record Item(String name, String path, long size, ModelInstall.Kind kind) {}
 
     /** The most a folder shows of each: enough for a downloads folder. */
     static final int MAX = 500;
@@ -69,7 +69,7 @@ public final class ImportableFiles {
                 if (Files.isDirectory(entry)) {
                     if (folders.size() < MAX) folders.add(new Folder(name, entry.toString()));
                 } else if (files.size() < MAX && Files.isRegularFile(entry)) {
-                    ModelImport.Kind kind = ModelImport.Kind.of(name);
+                    ModelInstall.Kind kind = ModelInstall.Kind.of(name);
                     if (kind != null) files.add(new Item(name, entry.toString(), size(entry), kind));
                 }
             }

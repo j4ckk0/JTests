@@ -119,8 +119,8 @@ class ModelDownloadTest {
         models.importer().llamaCppSource = release -> base + "/llama/" + release.archive();
     }
 
-    private ModelImport.State downloading(String file) throws InterruptedException {
-        assertEquals(ModelImport.Status.RUNNING, models.startDownload(file).status());
+    private ModelInstall.State downloading(String file) throws InterruptedException {
+        assertEquals(ModelInstall.Status.RUNNING, models.startDownload(file).status());
         return TestPacks.ended(models);
     }
 
@@ -129,22 +129,22 @@ class ModelDownloadTest {
         offers(TestPacks.sha256(TestPacks.MODEL));
         servesLlamaCpp();
         assertEquals(pinned.size() > 0 ? models.importer().releases.getFirst().size() : 0, models.llamaCppToDownload());
-        ModelImport.State state = downloading(TestPacks.MODEL_FILE);
-        assertEquals(ModelImport.Status.DONE, state.status(), state.message());
+        ModelInstall.State state = downloading(TestPacks.MODEL_FILE);
+        assertEquals(ModelInstall.Status.DONE, state.status(), state.message());
         assertEquals("Downloaded Tiny (Tiny-Q8_0.gguf) and llama.cpp b10896, with their licences, from their authors. Use it: it is listed under "
                 + "The integrated model.", state.message());
-        assertEquals(ModelImport.Kind.DOWNLOAD, state.kind());
+        assertEquals(ModelInstall.Kind.DOWNLOAD, state.kind());
         assertTrue(java.util.Arrays.equals(TestPacks.MODEL, Files.readAllBytes(data.resolve("models/" + TestPacks.MODEL_FILE))));
         assertEquals("Apache License 2.0, Tiny", Files.readString(data.resolve("models/Tiny-Q8_0-LICENSE")));
         assertTrue(models.runnable());
         assertEquals(data.resolve("models/Tiny-Q8_0-LICENSE"), models.resolve(TestPacks.MODEL_FILE).licence());
-        assertFalse(Files.exists(data.resolve(ModelImport.DOWNLOADING)), "the download's folder goes");
+        assertFalse(Files.exists(data.resolve(ModelInstall.DOWNLOADING)), "the download's folder goes");
         assertEquals(List.of("/Qwen/Tiny/resolve/rev/LICENSE", "/llama/" + pinned.archive(), "/Qwen/Tiny/resolve/rev/" + TestPacks.MODEL_FILE, "/cdn/tiny"),
                 asked, "the redirect followed, as Hugging Face's to its CDN");
 
         assertEquals(0, models.llamaCppToDownload(), "llama.cpp's build is there now");
         asked.clear();
-        assertEquals(ModelImport.Status.DONE, downloading(TestPacks.MODEL_FILE).status());
+        assertEquals(ModelInstall.Status.DONE, downloading(TestPacks.MODEL_FILE).status());
         assertFalse(asked.contains("/llama/" + pinned.archive()), "llama.cpp is not downloaded again: " + asked);
     }
 
@@ -152,12 +152,12 @@ class ModelDownloadTest {
     void refusesAModelWhoseSumIsNotTheOneJTestsWasTriedWithAndKeepsNothingOfIt() throws Exception {
         offers("0".repeat(64));
         servesLlamaCpp();
-        ModelImport.State state = downloading(TestPacks.MODEL_FILE);
-        assertEquals(ModelImport.Status.FAILED, state.status());
+        ModelInstall.State state = downloading(TestPacks.MODEL_FILE);
+        assertEquals(ModelInstall.Status.FAILED, state.status());
         assertEquals(TestPacks.MODEL_FILE + ", as 127.0.0.1 serves it now, is not the file JTests was tried with: its SHA-256 differs. JTests takes no other.",
                 state.message());
         assertFalse(Files.exists(data.resolve("models/" + TestPacks.MODEL_FILE)));
-        assertFalse(Files.exists(data.resolve(ModelImport.DOWNLOADING)));
+        assertFalse(Files.exists(data.resolve(ModelInstall.DOWNLOADING)));
     }
 
     @Test
@@ -165,8 +165,8 @@ class ModelDownloadTest {
         offers(TestPacks.sha256(TestPacks.MODEL));
         servesLlamaCpp();
         served.remove("/Qwen/Tiny/resolve/rev/LICENSE");
-        ModelImport.State state = downloading(TestPacks.MODEL_FILE);
-        assertEquals(ModelImport.Status.FAILED, state.status());
+        ModelInstall.State state = downloading(TestPacks.MODEL_FILE);
+        assertEquals(ModelInstall.Status.FAILED, state.status());
         assertEquals("127.0.0.1 answered 404 for LICENSE: try again later.", state.message());
         assertFalse(Files.exists(data.resolve(pinned.server())), "nothing installed before the licence came");
     }
@@ -190,11 +190,11 @@ class ModelDownloadTest {
         assertTrue(held.await(10, TimeUnit.SECONDS));
         models.cancelImport();
         release.countDown();
-        ModelImport.State state = TestPacks.ended(models);
-        assertEquals(ModelImport.Status.CANCELLED, state.status());
+        ModelInstall.State state = TestPacks.ended(models);
+        assertEquals(ModelInstall.Status.CANCELLED, state.status());
         assertEquals("Download cancelled: llama.cpp is installed, the model was not kept.", state.message());
         assertFalse(Files.exists(data.resolve("models/" + TestPacks.MODEL_FILE)));
-        assertFalse(Files.exists(data.resolve(ModelImport.DOWNLOADING)));
+        assertFalse(Files.exists(data.resolve(ModelInstall.DOWNLOADING)));
     }
 
     @Test

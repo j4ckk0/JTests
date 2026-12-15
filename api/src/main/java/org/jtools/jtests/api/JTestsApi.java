@@ -33,7 +33,7 @@ import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.ModelChoice;
 import org.jtools.jtests.core.integrated.ImportableFiles;
 import org.jtools.jtests.core.integrated.IntegratedModels;
-import org.jtools.jtests.core.integrated.ModelImport;
+import org.jtools.jtests.core.integrated.ModelInstall;
 import org.jtools.jtests.core.port.ModelSettings;
 
 /**
@@ -147,7 +147,7 @@ public final class JTestsApi {
         return out;
     }
 
-    static Map<String, Object> importState(ModelImport.State state) {
+    static Map<String, Object> importState(ModelInstall.State state) {
         Map<String, Object> out = Json.obj();
         out.put("status", state.status().jsonName());
         out.put("file", state.file());

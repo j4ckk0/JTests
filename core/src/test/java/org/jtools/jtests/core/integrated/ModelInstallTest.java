@@ -50,7 +50,7 @@ import org.junit.jupiter.api.io.TempDir;
  * licences — or refused, nothing of it left —; a GGUF model of the user's, checked to be one, copied beside, once a
  * pack brought llama.cpp; an import cancelled half way.
  */
-class ModelImportTest {
+class ModelInstallTest {
 
     @TempDir
     Path temp;
@@ -65,8 +65,8 @@ class ModelImportTest {
         models.whenChanging(serverStops::incrementAndGet);
     }
 
-    private ModelImport.State importing(Path file) throws InterruptedException {
-        assertEquals(ModelImport.Status.RUNNING, models.startImport(file.toString()).status());
+    private ModelInstall.State importing(Path file) throws InterruptedException {
+        assertEquals(ModelInstall.Status.RUNNING, models.startImport(file.toString()).status());
         return TestPacks.ended(models);
     }
 
@@ -86,8 +86,8 @@ class ModelImportTest {
 
     @Test
     void unpacksAPackIntoTheDataFolderWithItsLicences() throws Exception {
-        ModelImport.State state = importing(TestPacks.pack(temp.resolve("stage"), temp.resolve("tiny.tar.gz")));
-        assertEquals(ModelImport.Status.DONE, state.status(), state.message());
+        ModelInstall.State state = importing(TestPacks.pack(temp.resolve("stage"), temp.resolve("tiny.tar.gz")));
+        assertEquals(ModelInstall.Status.DONE, state.status(), state.message());
         assertEquals("Tiny-Q8_0.gguf", state.model());
         assertTrue(state.message().contains("Tiny") && state.message().contains("b10896"), state.message());
 
@@ -109,8 +109,8 @@ class ModelImportTest {
     void importsAZipPackToo() throws Exception {
         Path stage = TestPacks.stage(temp.resolve("stage"), TestPacks.here(), false);
         Path zip = TestPacks.zip(TestPacks.entries(stage, TestPacks.manifest(stage, TestPacks.here()).json()), temp.resolve("tiny.zip"));
-        ModelImport.State state = importing(zip);
-        assertEquals(ModelImport.Status.DONE, state.status(), state.message());
+        ModelInstall.State state = importing(zip);
+        assertEquals(ModelInstall.Status.DONE, state.status(), state.message());
         assertTrue(Files.isRegularFile(data.resolve("models/Tiny-Q8_0.gguf")));
         assertTrue(Files.isExecutable(data.resolve(IntegratedModels.serverName())), "the server runs, whatever a zip says of modes");
     }
@@ -121,9 +121,9 @@ class ModelImportTest {
         Files.writeString(data.resolve("models/Mine.gguf"), "GGUF mine");
         Path stage = TestPacks.stage(temp.resolve("stage-2"), TestPacks.here(), true);
         Files.delete(stage.resolve("libllama.so"));
-        ModelImport.State state = importing(TestPacks.tarGz(TestPacks.entries(stage, TestPacks.manifest(stage, TestPacks.here()).json()),
+        ModelInstall.State state = importing(TestPacks.tarGz(TestPacks.entries(stage, TestPacks.manifest(stage, TestPacks.here()).json()),
                 temp.resolve("tiny-2.tar.gz")));
-        assertEquals(ModelImport.Status.DONE, state.status(), state.message());
+        assertEquals(ModelInstall.Status.DONE, state.status(), state.message());
         assertFalse(Files.exists(data.resolve("libllama.so"), java.nio.file.LinkOption.NOFOLLOW_LINKS), "the old pack's llama.cpp went");
         assertTrue(Files.exists(data.resolve("models/Mine.gguf")), "the models stay");
     }
@@ -145,8 +145,8 @@ class ModelImportTest {
         Files.setPosixFilePermissions(modelsFolder, PosixFilePermissions.fromString("r-xr-xr-x"));
         try {
             assumeTrue(!Files.isWritable(modelsFolder), "a folder this user cannot write: not root");
-            ModelImport.State state = importing(second);
-            assertEquals(ModelImport.Status.FAILED, state.status(), state.message());
+            ModelInstall.State state = importing(second);
+            assertEquals(ModelInstall.Status.FAILED, state.status(), state.message());
             assertTrue(state.message().contains("models/Tiny-Q8_0"), "the model's move failed, after llama.cpp's: " + state.message());
         } finally {
             Files.setPosixFilePermissions(modelsFolder, PosixFilePermissions.fromString("rwxr-xr-x"));
@@ -161,8 +161,8 @@ class ModelImportTest {
     void refusesAPackForAnotherPlatformBeforeUnpackingIt() throws Exception {
         Map<String, Object> entries = entries(TestPacks.elsewhere());
         // the manifest first, as a zip reads it: the import stops there
-        ModelImport.State state = importing(TestPacks.zip(entries, temp.resolve("other.zip")));
-        assertEquals(ModelImport.Status.FAILED, state.status());
+        ModelInstall.State state = importing(TestPacks.zip(entries, temp.resolve("other.zip")));
+        assertEquals(ModelInstall.Status.FAILED, state.status());
         assertTrue(state.message().startsWith("This model pack is for "), state.message());
         assertEquals(List.of(), dataFiles(), "nothing of it left");
     }
@@ -171,8 +171,8 @@ class ModelImportTest {
     void refusesAFileTheManifestNamesThatIsMissing() throws Exception {
         Map<String, Object> entries = entries(TestPacks.here());
         entries.remove("llm/LICENSE");
-        ModelImport.State state = importing(TestPacks.tarGz(entries, temp.resolve("missing.tar.gz")));
-        assertEquals(ModelImport.Status.FAILED, state.status());
+        ModelInstall.State state = importing(TestPacks.tarGz(entries, temp.resolve("missing.tar.gz")));
+        assertEquals(ModelInstall.Status.FAILED, state.status());
         assertEquals("This is not a model pack JTests can import: LICENSE, which its manifest names, is missing.", state.message());
         assertEquals(List.of(), dataFiles());
     }
@@ -181,8 +181,8 @@ class ModelImportTest {
     void refusesAFileWhoseShaDiffers() throws Exception {
         Map<String, Object> entries = entries(TestPacks.here());
         entries.put("llm/models/" + TestPacks.MODEL_FILE, "GGUF other weights".getBytes(StandardCharsets.UTF_8));
-        ModelImport.State state = importing(TestPacks.tarGz(entries, temp.resolve("changed.tar.gz")));
-        assertEquals(ModelImport.Status.FAILED, state.status());
+        ModelInstall.State state = importing(TestPacks.tarGz(entries, temp.resolve("changed.tar.gz")));
+        assertEquals(ModelInstall.Status.FAILED, state.status());
         assertTrue(state.message().contains("models/Tiny-Q8_0.gguf is not the file its manifest names: its SHA-256 differs"), state.message());
         assertEquals(List.of(), dataFiles());
     }
@@ -200,7 +200,7 @@ class ModelImportTest {
 
         Map<String, Object> link = entries(TestPacks.here());
         link.put("llm/libllama.so", new TestPacks.Link("../../etc/passwd"));
-        assertEquals(ModelImport.Status.FAILED, importing(TestPacks.tarGz(link, temp.resolve("link.tar.gz"))).status());
+        assertEquals(ModelInstall.Status.FAILED, importing(TestPacks.tarGz(link, temp.resolve("link.tar.gz"))).status());
         assertEquals(List.of(), dataFiles());
     }
 
@@ -228,14 +228,14 @@ class ModelImportTest {
         JTestsException refused = assertThrows(JTestsException.class, () -> models.startImport(notGguf.toString()));
         assertEquals("fake.gguf is not a GGUF model: its file does not begin with \"GGUF\".", refused.getMessage());
 
-        ModelImport.State state = importing(gguf);
-        assertEquals(ModelImport.Status.DONE, state.status(), state.message());
+        ModelInstall.State state = importing(gguf);
+        assertEquals(ModelInstall.Status.DONE, state.status(), state.message());
         assertEquals("My_Model.Q4.gguf", state.model());
         assertTrue(state.message().contains("whose licence allows your use"), state.message());
         IntegratedModel mine = models.resolve("My_Model.Q4.gguf");
         assertNull(mine.licence(), "a file of the user's own comes with no licence of JTests'");
         Path sameName = Files.write(Files.createDirectories(temp.resolve("mine")).resolve(TestPacks.MODEL_FILE), "GGUF my own".getBytes(StandardCharsets.US_ASCII));
-        assertEquals(ModelImport.Status.DONE, importing(sameName).status());
+        assertEquals(ModelInstall.Status.DONE, importing(sameName).status());
         assertNull(models.resolve(TestPacks.MODEL_FILE).licence(), "the pack's licence went with the pack's model it replaced");
         assertFalse(Files.list(data.resolve("models")).anyMatch(file -> file.getFileName().toString().endsWith(".part")));
         JTestsException twice = assertThrows(JTestsException.class, () -> models.startImport(mine.file().toString()));
@@ -259,13 +259,13 @@ class ModelImportTest {
         };
         models.startImport(gguf.toString());
         assertTrue(reached.await(10, TimeUnit.SECONDS));
-        assertEquals(ModelImport.Status.RUNNING, models.importState().status());
+        assertEquals(ModelInstall.Status.RUNNING, models.importState().status());
         assertTrue(models.importState().done() > 0 && models.importState().total() == big.length, models.importState().toString());
         JTestsException busy = assertThrows(JTestsException.class, () -> models.startImport(gguf.toString()));
         assertTrue(busy.getMessage().contains("under way"));
         models.cancelImport();
         release.countDown();
-        assertEquals(ModelImport.Status.CANCELLED, TestPacks.ended(models).status());
+        assertEquals(ModelInstall.Status.CANCELLED, TestPacks.ended(models).status());
         assertEquals(List.of("Tiny-Q8_0-LICENSE", "Tiny-Q8_0.gguf"), Files.list(data.resolve("models")).map(file -> file.getFileName().toString()).sorted().toList());
     }
 }

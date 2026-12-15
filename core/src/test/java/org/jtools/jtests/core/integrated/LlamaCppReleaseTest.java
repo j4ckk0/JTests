@@ -73,8 +73,8 @@ class LlamaCppReleaseTest {
     void readsAnArchivesNameAsARelease() {
         assertTrue(LlamaCppRelease.isArchiveName("llama-b10896-bin-ubuntu-x64.tar.gz"));
         assertTrue(LlamaCppRelease.isArchiveName("llama-b10896-bin-win-cpu-x64.zip"));
-        assertEquals(ModelImport.Kind.PACK, ModelImport.Kind.of("jtests-1.2.0-model-qwen3-1.7b-linux.tar.gz"));
-        assertEquals(ModelImport.Kind.LLAMA_CPP, ModelImport.Kind.of("llama-b9999-bin-macos-arm64.tar.gz"), "refused once named, saying which to take");
+        assertEquals(ModelInstall.Kind.PACK, ModelInstall.Kind.of("jtests-1.2.0-model-qwen3-1.7b-linux.tar.gz"));
+        assertEquals(ModelInstall.Kind.LLAMA_CPP, ModelInstall.Kind.of("llama-b9999-bin-macos-arm64.tar.gz"), "refused once named, saying which to take");
     }
 
     @Test

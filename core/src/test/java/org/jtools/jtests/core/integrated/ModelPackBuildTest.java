@@ -71,8 +71,8 @@ class ModelPackBuildTest {
         Path archive = TestPacks.tarGz(TestPacks.entries(linux, Files.readString(linux.resolve(ModelPack.MANIFEST))), temp.resolve("pack.tar.gz"));
         IntegratedModels models = new IntegratedModels(temp.resolve("data/llm"), List.of());
         models.startImport(archive.toString());
-        ModelImport.State state = TestPacks.ended(models);
-        assertEquals(ModelImport.Status.DONE, state.status(), state.message());
+        ModelInstall.State state = TestPacks.ended(models);
+        assertEquals(ModelInstall.Status.DONE, state.status(), state.message());
         assertEquals("Tiny-Q8_0.gguf", models.resolve("").name());
     }
 

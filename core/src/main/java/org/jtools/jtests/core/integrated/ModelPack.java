@@ -36,7 +36,7 @@ import org.jtools.jtests.core.workbench.RunnableParts.Platform;
  * A model pack's manifest, {@value #MANIFEST} at the root of the pack — its {@code llm/} folder, which the import
  * unpacks into JTests' data folder as it is: what the pack is, the platform its llama.cpp was built for, the model it
  * carries and llama.cpp's build, each with its licence, the SHA-256 of every file, and the symbolic links of llama.cpp's
- * Linux libraries. The build writes it ({@link ModelPackBuild}); the import ({@link ModelImport}) reads it as it reads
+ * Linux libraries. The build writes it ({@link ModelPackBuild}); the import ({@link ModelInstall}) reads it as it reads
  * any file it did not write — every path checked before it becomes one, every file against its sum. llama.cpp
  * installed from its own release's archive ({@link LlamaCppRelease}) is written down the same way, as a pack with no
  * model: the next install reads it to know which files to replace.

@@ -67,10 +67,10 @@ final class ModelDownload {
 
     private static final Duration CONNECT = Duration.ofSeconds(30);
 
-    private final ModelImport job;
+    private final ModelInstall job;
     private final HttpClient client;
 
-    ModelDownload(ModelImport job) {
+    ModelDownload(ModelInstall job) {
         this.job = job;
         this.client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(CONNECT).build();
     }
@@ -95,7 +95,7 @@ final class ModelDownload {
             throw new JTestsException(address.getHost() + " cannot be reached (" + why(unreachable) + "): is this computer on the internet?");
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
-            throw new ModelImport.Cancelled();
+            throw new ModelInstall.Cancelled();
         }
         try (InputStream in = response.body()) {
             checkSafe(response.uri());
@@ -107,7 +107,7 @@ final class ModelDownload {
             MessageDigest digest = ModelFiles.sha256();
             try (OutputStream out = Files.newOutputStream(target)) {
                 job.copy(in, out, digest, step, total);
-            } catch (ModelImport.Cancelled cancelled) {
+            } catch (ModelInstall.Cancelled cancelled) {
                 throw cancelled;
             } catch (IOException cut) {
                 throw new JTestsException("The download of " + target.getFileName() + " was cut (" + why(cut) + "): try again.");

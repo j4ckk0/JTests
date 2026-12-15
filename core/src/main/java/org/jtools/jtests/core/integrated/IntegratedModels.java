@@ -39,7 +39,7 @@ import org.jtools.jtests.core.workbench.RunnableParts.Platform;
 /**
  * The integrated models: the language models this JTests runs itself, with llama.cpp's server, nothing leaving the
  * computer. They are found in two places. JTests' data folder, {@code llm/} beside the workspace
- * ({@code ~/.jtests/llm}), is where the user imports them ({@link ModelImport}): llama.cpp's release archive
+ * ({@code ~/.jtests/llm}), is where the user imports them ({@link ModelInstall}): llama.cpp's release archive
  * unpacks there its server, with its licences; a GGUF file goes into its {@code models/}, and runs on it. A model pack
  * unpacks both there. The folder {@code llm/} beside the jar, and the one {@value #FOLDER_PROPERTY} names, are read
  * too: a with-model distribution's {@code model.gguf}, or a pack unpacked there by hand.
@@ -66,7 +66,7 @@ public final class IntegratedModels implements AutoCloseable {
 
     private final Path folder;
     private final List<Path> programFolders;
-    private final ModelImport importer;
+    private final ModelInstall importer;
     /** What stops the integrated model's server before its files are replaced or removed: the program's models give it. */
     private volatile Runnable beforeChange = () -> {};
     /** A removal, and an import's last moves, one at a time. */
@@ -79,7 +79,7 @@ public final class IntegratedModels implements AutoCloseable {
     public IntegratedModels(Path folder, List<Path> programFolders) {
         this.folder = folder.toAbsolutePath();
         this.programFolders = List.copyOf(programFolders);
-        this.importer = new ModelImport(this);
+        this.importer = new ModelInstall(this);
     }
 
     /** The folders a with-model distribution carries its model in: the system property's, then {@code llm/} beside the program's jar. */
@@ -166,7 +166,7 @@ public final class IntegratedModels implements AutoCloseable {
 
     /** Removes an imported model, and its licence; a distribution's own is not JTests' to remove. Its server is stopped first. */
     public void remove(String name) {
-        if (importer.state().status() == ModelImport.Status.RUNNING) throw new JTestsException("An import is under way: wait for it to end, or cancel it.");
+        if (importer.state().status() == ModelInstall.Status.RUNNING) throw new JTestsException("An import is under way: wait for it to end, or cancel it.");
         IntegratedModel model = models().stream().filter(one -> one.name().equals(name)).findFirst()
                 .orElseThrow(() -> new JTestsException("No integrated model is named " + name + "."));
         if (model.carried()) throw new JTestsException(model.name() + " comes with this JTests: it cannot be removed.");
@@ -183,14 +183,14 @@ public final class IntegratedModels implements AutoCloseable {
     /** Sets what stops the integrated model's server, before its files are replaced or removed. */
     public void whenChanging(Runnable stopServer) { beforeChange = stopServer; }
 
-    /** Starts importing that file of this computer, a model pack or a GGUF model, on a thread of its own: {@link ModelImport}. */
-    public ModelImport.State startImport(String path) { return importer.start(path); }
+    /** Starts importing that file of this computer, a model pack or a GGUF model, on a thread of its own: {@link ModelInstall}. */
+    public ModelInstall.State startImport(String path) { return importer.start(path); }
 
     /**
      * Starts downloading that model from its authors, by its file's name, with llama.cpp when it is not here yet, on a
      * thread of its own: {@link ModelDownload}. It is followed and cancelled as an import is.
      */
-    public ModelImport.State startDownload(String file) { return importer.startDownload(file); }
+    public ModelInstall.State startDownload(String file) { return importer.startDownload(file); }
 
     /**
      * A model JTests downloads, as the page offers it: its name, file, size, licence and repository, and what its
@@ -202,7 +202,7 @@ public final class IntegratedModels implements AutoCloseable {
     public List<Offered> downloadable() {
         long llamaCpp = llamaCppToDownload();
         return importer.downloadable.stream().map(model -> new Offered(model.name(), model.file(), model.size(), model.licence(), model.repository(),
-                model.size() + ModelImport.UNPACKED * llamaCpp)).toList();
+                model.size() + ModelInstall.UNPACKED * llamaCpp)).toList();
     }
 
     /** The size of llama.cpp's archive a download would fetch too; 0 when this data folder has its build already, or the platform none. */
@@ -211,16 +211,16 @@ public final class IntegratedModels implements AutoCloseable {
     }
 
     /** The import under way, or the last one: what it does, how far it is, or how it ended. */
-    public ModelImport.State importState() { return importer.state(); }
+    public ModelInstall.State importState() { return importer.state(); }
 
     /** Cancels the import under way: nothing it wrote is kept. */
-    public ModelImport.State cancelImport() { return importer.cancel(); }
+    public ModelInstall.State cancelImport() { return importer.cancel(); }
 
     /** The folders and importable files of a folder of this computer, for the import's chooser. */
     public ImportableFiles.Listing browse(String folder) { return ImportableFiles.list(folder); }
 
     /** The import, for the tests to hold it half way. */
-    ModelImport importer() { return importer; }
+    ModelInstall importer() { return importer; }
 
     /** The program's end: an import under way is cancelled. */
     @Override

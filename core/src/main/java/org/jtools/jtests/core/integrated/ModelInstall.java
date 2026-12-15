@@ -44,7 +44,7 @@ import org.jtools.jtests.core.JTestsException;
  * checked whole, a GGUF copied as a {@code .part} file —; only a program killed while a pack's files move can leave
  * them half moved.
  */
-public final class ModelImport {
+public final class ModelInstall {
 
     /** Where an import is. */
     public enum Status {
@@ -93,7 +93,7 @@ public final class ModelImport {
     /** What is kept free on the disk beyond what an import writes. */
     private static final long SPARE = 64L << 20;
     private static final int CHUNK = 1 << 20;
-    private static final Logger LOG = Logger.getLogger(ModelImport.class.getName());
+    private static final Logger LOG = Logger.getLogger(ModelInstall.class.getName());
 
     private final IntegratedModels models;
     private volatile State state = State.IDLE;
@@ -112,7 +112,7 @@ public final class ModelImport {
     /** Where a download's files are written before they are checked and installed: nothing in it is looked for as a model. */
     static final String DOWNLOADING = ".downloading";
 
-    ModelImport(IntegratedModels models) {
+    ModelInstall(IntegratedModels models) {
         this.models = models;
     }
 

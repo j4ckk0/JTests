@@ -65,7 +65,7 @@ final class PackImport {
     /** The largest manifest read: far more than any pack's. */
     private static final int MAX_MANIFEST = 1 << 20;
 
-    private final ModelImport job;
+    private final ModelInstall job;
     private final IntegratedModels models;
     private final Path archive;
     private final Path staging;
@@ -77,12 +77,12 @@ final class PackImport {
     private final Map<String, String> sums = new TreeMap<>(), links = new TreeMap<>();
     private final Set<String> folders = new HashSet<>();
 
-    PackImport(ModelImport job, IntegratedModels models, Path archive) {
+    PackImport(ModelInstall job, IntegratedModels models, Path archive) {
         this(job, models, archive, null);
     }
 
     /** The import of that release's archive: llama.cpp alone. */
-    PackImport(ModelImport job, IntegratedModels models, Path archive, LlamaCppRelease release) {
+    PackImport(ModelInstall job, IntegratedModels models, Path archive, LlamaCppRelease release) {
         this.job = job;
         this.models = models;
         this.archive = archive;

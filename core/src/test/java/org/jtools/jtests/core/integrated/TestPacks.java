@@ -155,9 +155,9 @@ final class TestPacks {
     }
 
     /** Waits for the import to end, as the page polls it. */
-    static ModelImport.State ended(IntegratedModels models) throws InterruptedException {
+    static ModelInstall.State ended(IntegratedModels models) throws InterruptedException {
         long deadline = System.nanoTime() + Duration.ofSeconds(20).toNanos();
-        while (models.importState().status() == ModelImport.Status.RUNNING) {
+        while (models.importState().status() == ModelInstall.Status.RUNNING) {
             if (System.nanoTime() > deadline) throw new AssertionError("the import did not end: " + models.importState());
             Thread.sleep(20);
         }

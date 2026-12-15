@@ -84,8 +84,8 @@ class LlamaCppImportTest {
                 TestPacks.sha256(Files.readAllBytes(archive)), Files.size(archive), pinned.folder(), pinned.files(), pinned.licences()));
     }
 
-    private ModelImport.State importing(Path file) throws InterruptedException {
-        assertEquals(ModelImport.Status.RUNNING, models.startImport(file.toString()).status());
+    private ModelInstall.State importing(Path file) throws InterruptedException {
+        assertEquals(ModelInstall.Status.RUNNING, models.startImport(file.toString()).status());
         return TestPacks.ended(models);
     }
 
@@ -99,10 +99,10 @@ class LlamaCppImportTest {
     @Test
     void installsItsServerAndWhatItLoadsWithTheLicencesJTestsCarries() throws Exception {
         Path archive = archive(temp.resolve("Downloads"));
-        assertEquals(ModelImport.Kind.LLAMA_CPP, ModelImport.Kind.of(archive.getFileName().toString()));
+        assertEquals(ModelInstall.Kind.LLAMA_CPP, ModelInstall.Kind.of(archive.getFileName().toString()));
         takes(archive);
-        ModelImport.State state = importing(archive);
-        assertEquals(ModelImport.Status.DONE, state.status(), state.message());
+        ModelInstall.State state = importing(archive);
+        assertEquals(ModelInstall.Status.DONE, state.status(), state.message());
         assertEquals("Installed llama.cpp b10896, with its licences. Now import a GGUF model to run on it.", state.message());
 
         List<String> files = dataFiles();
@@ -123,16 +123,16 @@ class LlamaCppImportTest {
 
         // then a GGUF model runs on it
         Path gguf = Files.write(temp.resolve("Downloads/Qwen3-1.7B-Q8_0.gguf"), TestPacks.MODEL);
-        assertEquals(ModelImport.Status.DONE, importing(gguf).status());
+        assertEquals(ModelInstall.Status.DONE, importing(gguf).status());
         assertTrue(models.runnable());
     }
 
     @Test
     void replacesAPacksLlamaCppAndKeepsItsModel() throws Exception {
-        assertEquals(ModelImport.Status.DONE, importing(TestPacks.pack(temp.resolve("stage"), temp.resolve("tiny.tar.gz"))).status());
+        assertEquals(ModelInstall.Status.DONE, importing(TestPacks.pack(temp.resolve("stage"), temp.resolve("tiny.tar.gz"))).status());
         Path archive = archive(temp.resolve("Downloads"));
         takes(archive);
-        assertEquals(ModelImport.Status.DONE, importing(archive).status());
+        assertEquals(ModelInstall.Status.DONE, importing(archive).status());
         List<String> files = dataFiles();
         assertTrue(files.contains("models/" + TestPacks.MODEL_FILE) && files.contains("models/Tiny-Q8_0-LICENSE"), files.toString());
         assertNull(models.installedPack().orElseThrow().model());
@@ -142,8 +142,8 @@ class LlamaCppImportTest {
     @Test
     void refusesAnArchiveThatIsNotTheReleasesItsSumDiffers() throws Exception {
         Path archive = archive(temp.resolve("Downloads"));
-        ModelImport.State state = importing(archive);
-        assertEquals(ModelImport.Status.FAILED, state.status());
+        ModelInstall.State state = importing(archive);
+        assertEquals(ModelInstall.Status.FAILED, state.status());
         assertTrue(state.message().contains("its SHA-256 differs") && state.message().contains(pinned.page()), state.message());
         assertEquals(List.of(), dataFiles().stream().filter(file -> !file.startsWith(".")).toList(), "nothing of it is kept");
     }
@@ -165,8 +165,8 @@ class LlamaCppImportTest {
     void takesFromTheRealArchiveTheFilesThePacksCarried() throws Exception {
         Path real = Path.of(System.getProperty("basedir", "core"), "..", "external", "downloads", pinned.archive()).toAbsolutePath().normalize();
         assumeTrue(Files.isRegularFile(real), "no " + real + ": scripts/linux/setup.sh --model downloads it");
-        ModelImport.State state = importing(real);
-        assertEquals(ModelImport.Status.DONE, state.status(), state.message());
+        ModelInstall.State state = importing(real);
+        assertEquals(ModelInstall.Status.DONE, state.status(), state.message());
         ModelPack installed = models.installedPack().orElseThrow();
         if (pinned.platform().equals("linux")) {
             assertEquals(List.of("libggml-base.so", "libggml-base.so.0", "libggml.so", "libggml.so.0", "libllama-common.so", "libllama-common.so.0",
