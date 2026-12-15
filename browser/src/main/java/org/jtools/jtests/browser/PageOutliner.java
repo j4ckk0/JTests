@@ -64,11 +64,12 @@ final class PageOutliner {
                 return box.width > 0 && box.height > 0 && style.visibility !== 'hidden' && style.display !== 'none';
               };
               const tidy = (text) => (text || '').replace(/\\s+/g, ' ').trim().slice(0, 80);
+              // a field is named by its label, never by what it holds: the name stays as text is typed
               const nameOf = (e) => {
                 const shown = e.tagName === 'INPUT' && ['submit', 'button', 'reset'].includes(e.type) ? e.value : '';
                 const label = e.labels && e.labels.length ? e.labels[0].innerText : '';
                 const image = e.querySelector && e.querySelector('img[alt]');
-                return tidy(e.getAttribute('aria-label') || label || (e.tagName === 'INPUT' ? '' : e.innerText) || shown
+                return tidy(e.getAttribute('aria-label') || label || (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.tagName) || e.isContentEditable ? '' : e.innerText) || shown
                   || e.getAttribute('placeholder') || e.getAttribute('title') || e.getAttribute('alt') || (image ? image.alt : '')
                   || e.getAttribute('data-test') || e.id || '');
               };

@@ -123,6 +123,10 @@ class ShowingRecorderTest {
                     browser.perform(new BrowserStep(step, target, action.value().isEmpty() ? null : action.value(), "again"));
                 }
                 assertTrue(browser.snapshot().url().contains("localhost"), browser.snapshot().url());
+                // a field is listed by its label, never by what it holds
+                browser.open(application.url("/showing"), Credentials.none());
+                String elements = browser.snapshot().elements();
+                assertFalse(elements.contains("\"Dear Bob\""), elements);
             } finally {
                 browser.close();
             }
