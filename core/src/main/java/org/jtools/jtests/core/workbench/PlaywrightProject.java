@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import org.jtools.jtests.core.OneLine;
 import org.jtools.jtests.core.Versions;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.script.PlaywrightSpecWriter;
@@ -140,15 +141,15 @@ final class PlaywrightProject {
     }
 
     private static String readme(Contents contents, String exportedOn) {
-        String name = oneLine(contents.site().name());
+        String name = OneLine.of(contents.site().name());
         StringBuilder specs = new StringBuilder("| Spec | What |\n|---|---|\n");
         for (TestPlan plan : contents.plans()) {
             specs.append("| `").append(TESTS).append(PlaywrightSpecWriter.fileName(plan.className())).append("` | ")
-                    .append(cell(plan.request().isBlank() ? plan.className() : plan.request())).append(" |\n");
+                    .append(OneLine.cell(plan.request().isBlank() ? plan.className() : plan.request())).append(" |\n");
         }
         StringBuilder projects = new StringBuilder();
         for (TestSuite suite : contents.suites()) {
-            projects.append("- `").append(suite.name()).append("`, a suite: ").append(cell(suite.title())).append(" — ")
+            projects.append("- `").append(suite.name()).append("`, a suite: ").append(OneLine.cell(suite.title())).append(" — ")
                     .append(String.join(", ", suite.tests())).append('\n');
         }
         if (!contents.otherTests().isEmpty()) {
@@ -221,7 +222,4 @@ final class PlaywrightProject {
     }
 
     /** A text in a Markdown table's cell: on one line, its bars escaped. */
-    private static String cell(String text) { return oneLine(text).replace("|", "\\|"); }
-
-    private static String oneLine(String text) { return text == null ? "" : text.replaceAll("[\\r\\n\\u2028\\u2029\\u0085]+", " ").strip(); }
 }

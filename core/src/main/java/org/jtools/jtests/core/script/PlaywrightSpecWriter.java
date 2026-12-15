@@ -27,6 +27,7 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.jtools.jtests.core.OneLine;
 import org.jtools.jtests.core.WebAddress;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
@@ -115,7 +116,7 @@ public final class PlaywrightSpecWriter {
         source.append("import { test, expect, type Page } from '@playwright/test';\n\n");
         source.append("/** The site's address: ").append(TestEnvironment.SITE_URL).append(" when it is set, else the address the test was made with. */\n");
         source.append("const SITE_URL = process.env.").append(TestEnvironment.SITE_URL).append("?.trim() || ").append(literal(test.url().toString())).append(";\n\n");
-        source.append("test.describe(").append(literal(test.request().isBlank() ? test.className() : oneLine(test.request()))).append(", () => {\n");
+        source.append("test.describe(").append(literal(test.request().isBlank() ? test.className() : OneLine.of(test.request()))).append(", () => {\n");
         source.append(BODY).append("// one page for every step, in order: a step that does not pass skips the steps after it\n");
         source.append(BODY).append("test.describe.configure({ mode: 'serial' });\n");
         if (test.loginByHand()) {
@@ -144,7 +145,7 @@ public final class PlaywrightSpecWriter {
                 """);
         for (TestStep step : steps) {
             source.append('\n');
-            source.append(BODY).append("test(").append(literal(step.number() + ". " + oneLine(step.caption()))).append(", async () => {\n");
+            source.append(BODY).append("test(").append(literal(step.number() + ". " + OneLine.of(step.caption()))).append(", async () => {\n");
             for (String line : step.lines()) source.append(BODY).append(BODY).append(line).append('\n');
             source.append(BODY).append("});\n");
         }
@@ -274,10 +275,6 @@ public final class PlaywrightSpecWriter {
 
     /** A text on one line of a {@code //} comment: every line terminator TypeScript knows as a space. */
     static String comment(String text) {
-        return oneLine(text);
-    }
-
-    private static String oneLine(String text) {
-        return text.replaceAll("[\\r\\n\\u2028\\u2029\\u0085]+", " ").strip();
+        return OneLine.of(text);
     }
 }

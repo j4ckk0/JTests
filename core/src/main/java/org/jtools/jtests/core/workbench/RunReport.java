@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.jtools.jtests.core.OneLine;
 import org.jtools.jtests.core.port.TestExecutor.TestOutcome;
 import org.jtools.jtests.core.port.TestExecutor.TestResult;
 import org.jtools.jtests.core.plan.TestPlan;
@@ -49,15 +50,15 @@ public final class RunReport {
      */
     public static String markdown(RunRecord run, Site site, Map<String, TestPlan> plans, List<String> screenshots) {
         StringBuilder md = new StringBuilder();
-        md.append("# Test report: ").append(oneLine(run.title())).append("\n\n");
+        md.append("# Test report: ").append(OneLine.of(run.title())).append("\n\n");
         md.append("**Result: ").append(verdict(run)).append("**");
-        if (!run.error().isEmpty()) md.append(": ").append(oneLine(run.error()));
+        if (!run.error().isEmpty()) md.append(": ").append(OneLine.of(run.error()));
         md.append("\n\n");
         md.append("| | |\n|---|---|\n");
-        md.append("| Site | ").append(cell(site.name())).append(" (").append(cell(site.url())).append(") |\n");
-        md.append("| Browser | ").append(cell(run.browser().isEmpty() ? "chromium" : run.browser())).append(" |\n");
-        md.append("| Run | ").append(cell(run.id())).append(", ").append(cell(run.startedAt()))
-                .append(run.endedAt().isEmpty() ? "" : " to " + cell(run.endedAt())).append(" |\n");
+        md.append("| Site | ").append(OneLine.cell(site.name())).append(" (").append(OneLine.cell(site.url())).append(") |\n");
+        md.append("| Browser | ").append(OneLine.cell(run.browser().isEmpty() ? "chromium" : run.browser())).append(" |\n");
+        md.append("| Run | ").append(OneLine.cell(run.id())).append(", ").append(OneLine.cell(run.startedAt()))
+                .append(run.endedAt().isEmpty() ? "" : " to " + OneLine.cell(run.endedAt())).append(" |\n");
         md.append("| Tests | ").append(run.passed()).append(" passed, ").append(run.failed()).append(" failed, ")
                 .append(run.skipped()).append(" not run |\n\n");
         for (String testClass : run.testClasses()) {
@@ -82,12 +83,12 @@ public final class RunReport {
         TestResult failed = results.stream().filter(result -> result.outcome() == TestOutcome.FAILED).findFirst().orElseThrow();
         int number = JUnitTestWriter.stepNumber(failed.testMethod());
         // a step's display name is numbered already: "4. Save it"
-        String name = number > 0 ? oneLine(failed.displayName()).replaceFirst("^" + number + "\\.\\s*", "") : oneLine(failed.displayName());
+        String name = number > 0 ? OneLine.of(failed.displayName()).replaceFirst("^" + number + "\\.\\s*", "") : OneLine.of(failed.displayName());
         md.append("## ").append(testClass).append(": failed").append(number > 0 ? " at step " + number : "").append(": ").append(name).append("\n\n");
         Optional<PlanStep> step = planStep(plan, number);
-        step.map(PlanStep::expected).ifPresent(expected -> md.append("**Expected:** ").append(oneLine(expected.caption()))
+        step.map(PlanStep::expected).ifPresent(expected -> md.append("**Expected:** ").append(OneLine.of(expected.caption()))
                 .append(" (`").append(expected.describe()).append("`)\n\n"));
-        md.append("**What happened:** ").append(failed.message() == null ? "no message" : oneLine(failed.message())).append("\n\n");
+        md.append("**What happened:** ").append(failed.message() == null ? "no message" : OneLine.of(failed.message())).append("\n\n");
         md.append("**Steps to reproduce**\n\n");
         if (plan != null && number > 0) {
             md.append(TestPlan.OPEN_STEP).append(". Open ").append(plan.url()).append('\n');
@@ -95,14 +96,14 @@ public final class RunReport {
             for (int i = 0; i < plan.steps().size() && plan.stepNumber(i) <= number; i++) {
                 int n = plan.stepNumber(i);
                 PlanStep each = plan.steps().get(i);
-                md.append(n).append(". ").append(oneLine(each.action().caption())).append(" (`").append(each.action().describe()).append("`)");
-                if (each.expected() != null) md.append(": expected ").append(oneLine(each.expected().caption()));
+                md.append(n).append(". ").append(OneLine.of(each.action().caption())).append(" (`").append(each.action().describe()).append("`)");
+                if (each.expected() != null) md.append(": expected ").append(OneLine.of(each.expected().caption()));
                 md.append(n == number ? " **← fails here**" : "").append('\n');
             }
         } else {
             for (TestResult result : results) {
                 if (result.outcome() == TestOutcome.SKIPPED || result.outcome() == TestOutcome.ABORTED) break;
-                md.append("- ").append(oneLine(result.displayName())).append(result == failed ? " **← fails here**" : "").append('\n');
+                md.append("- ").append(OneLine.of(result.displayName())).append(result == failed ? " **← fails here**" : "").append('\n');
             }
         }
         md.append('\n');
@@ -131,13 +132,5 @@ public final class RunReport {
             case CANCELLED -> "STOPPED";
             case RUNNING -> "RUNNING";
         };
-    }
-
-    private static String oneLine(String text) {
-        return text == null ? "" : text.replaceAll("[\\r\\n]+", " ").strip();
-    }
-
-    private static String cell(String text) {
-        return oneLine(text).replace("|", "\\|");
     }
 }

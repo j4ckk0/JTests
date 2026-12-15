@@ -31,6 +31,7 @@ import java.util.List;
 import java.util.Properties;
 import java.util.Set;
 
+import org.jtools.jtests.core.OneLine;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.Versions;
 import org.jtools.jtests.core.script.TestEnvironment;
@@ -291,16 +292,16 @@ final class RunnableSuite {
 
     private static String readme(Contents contents, Platform platform, String exportedOn) {
         Site site = contents.site();
-        String name = oneLine(site.name());
+        String name = OneLine.of(site.name());
         boolean windows = platform.isWindows();
         String launcher = windows ? BATCH_LAUNCHER : "./" + SHELL_LAUNCHER;
         StringBuilder classes = new StringBuilder("| Class | What |\n|---|---|\n");
         for (TestSuite suite : contents.project().suites()) {
-            classes.append("| `").append(suite.name()).append("` | a suite: ").append(cell(suite.title())).append(" — ")
+            classes.append("| `").append(suite.name()).append("` | a suite: ").append(OneLine.cell(suite.title())).append(" — ")
                     .append(String.join(", ", suite.tests())).append(" |\n");
         }
         for (SavedTest test : contents.project().tests()) {
-            classes.append("| `").append(test.name()).append("` | ").append(test.writtenByHand() ? "written by hand" : cell(test.request()))
+            classes.append("| `").append(test.name()).append("` | ").append(test.writtenByHand() ? "written by hand" : OneLine.cell(test.request()))
                     .append(test.editedByHand() ? " (edited by hand)" : "").append(" |\n");
         }
         String run = windows ? """
@@ -398,8 +399,4 @@ final class RunnableSuite {
     private static String fileName(Contents contents, Platform platform) {
         return name(contents.site(), contents.project().tests(), contents.project().suites(), platform);
     }
-
-    private static String cell(String text) { return oneLine(text).replace("|", "\\|"); }
-
-    private static String oneLine(String text) { return text == null ? "" : text.replaceAll("[\\r\\n\\u2028\\u2029\\u0085]+", " ").strip(); }
 }

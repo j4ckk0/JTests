@@ -32,6 +32,7 @@ import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
+import org.jtools.jtests.core.OneLine;
 import org.jtools.jtests.core.Versions;
 import org.jtools.jtests.core.script.TestEnvironment;
 import org.jtools.jtests.core.workbench.TestTransfer.Format;
@@ -184,7 +185,7 @@ final class ExportedProject {
                     </plugins>
                   </build>
                 </project>
-                """.formatted(Versions.JTESTS, artifact(contents), xml(oneLine(contents.site().name())),
+                """.formatted(Versions.JTESTS, artifact(contents), xml(OneLine.of(contents.site().name())),
                 contents.release(), Versions.JUNIT, Versions.PLAYWRIGHT, COMPILER_PLUGIN, SUREFIRE_PLUGIN, includes);
     }
 
@@ -222,19 +223,19 @@ final class ExportedProject {
                         events("passed", "skipped", "failed")
                     }
                 }
-                """.formatted(oneLine(contents.site().name()), Versions.JTESTS, Versions.JUNIT, Versions.PLAYWRIGHT, contents.release(), includes);
+                """.formatted(OneLine.of(contents.site().name()), Versions.JTESTS, Versions.JUNIT, Versions.PLAYWRIGHT, contents.release(), includes);
     }
 
     private static String readme(Contents contents, Format build, String exportedOn) {
         boolean maven = build == Format.MAVEN;
-        String name = oneLine(contents.site().name());
+        String name = OneLine.of(contents.site().name());
         StringBuilder classes = new StringBuilder("| Class | What |\n|---|---|\n");
         for (TestSuite suite : contents.suites()) {
-            classes.append("| `").append(suite.name()).append("` | a suite: ").append(cell(suite.title())).append(" — ")
+            classes.append("| `").append(suite.name()).append("` | a suite: ").append(OneLine.cell(suite.title())).append(" — ")
                     .append(String.join(", ", suite.tests())).append(" |\n");
         }
         for (SavedTest test : contents.tests()) {
-            classes.append("| `").append(test.name()).append("` | ").append(test.writtenByHand() ? "written by hand" : cell(test.request()))
+            classes.append("| `").append(test.name()).append("` | ").append(test.writtenByHand() ? "written by hand" : OneLine.cell(test.request()))
                     .append(test.editedByHand() ? " (edited by hand)" : "").append(" |\n");
         }
         String example = contents.classesRun().isEmpty() ? "OrderTea" : contents.classesRun().getLast();
@@ -320,9 +321,6 @@ final class ExportedProject {
     }
 
     /** A text in a Markdown table's cell: on one line, its bars escaped. */
-    private static String cell(String text) { return oneLine(text).replace("|", "\\|"); }
-
-    private static String oneLine(String text) { return text == null ? "" : text.replaceAll("[\\r\\n\\u2028\\u2029\\u0085]+", " ").strip(); }
 
     private static String xml(String text) {
         return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");

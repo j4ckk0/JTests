@@ -27,6 +27,7 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.jtools.jtests.core.OneLine;
 import org.jtools.jtests.core.WebAddress;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
@@ -139,7 +140,7 @@ public final class JUnitTestWriter {
                 import org.opentest4j.TestAbortedException;
 
                 """);
-        source.append("@DisplayName(").append(literal(test.request().isBlank() ? test.className() : oneLine(test.request()))).append(")\n");
+        source.append("@DisplayName(").append(literal(test.request().isBlank() ? test.className() : OneLine.of(test.request()))).append(")\n");
         source.append("@TestInstance(TestInstance.Lifecycle.PER_CLASS)\n");
         source.append("@TestMethodOrder(MethodOrderer.OrderAnnotation.class)\n");
         source.append("class ").append(test.className()).append(" {\n\n");
@@ -176,7 +177,7 @@ public final class JUnitTestWriter {
             source.append('\n');
             source.append("    @Test\n");
             source.append("    @Order(").append(step.number()).append(")\n");
-            source.append("    @DisplayName(").append(literal(step.number() + ". " + oneLine(step.caption()))).append(")\n");
+            source.append("    @DisplayName(").append(literal(step.number() + ". " + OneLine.of(step.caption()))).append(")\n");
             source.append("    void ").append(methodName(step.number())).append("() {\n");
             source.append(BODY).append("step(").append(step.number()).append(", () -> {\n");
             for (String line : step.lines()) source.append(BODY).append("    ").append(line).append('\n');
@@ -338,10 +339,6 @@ public final class JUnitTestWriter {
 
     /** A text on one line of a {@code //} comment: line breaks as spaces, backslashes doubled for javac's unicode escapes. */
     static String comment(String text) {
-        return oneLine(text.replace("\\", "\\\\"));
-    }
-
-    private static String oneLine(String text) {
-        return text.replaceAll("[\\r\\n\\u2028\\u2029\\u0085]+", " ").strip();
+        return OneLine.of(text.replace("\\", "\\\\"));
     }
 }
