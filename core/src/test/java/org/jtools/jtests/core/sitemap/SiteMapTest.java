@@ -211,6 +211,151 @@ class SiteMapTest {
         assertNull(PageKey.of(ORIGIN, "mailto:shop@example.com"));
     }
 
+    /**
+     * A site of forms, no login: a search in every page's header, whose Go leads to the results; behind the home's link,
+     * a report's form whose Add a section shows a sub-form, whose Add a chart shows another, whose Add a note shows a
+     * third, whose Add a tag would show a fourth; its Preview posts. It keeps to reads only when asked; {@code failAfter}
+     * presses, every other one fails, as a page that changed would.
+     */
+    static final class FormsShop implements Browser {
+        final List<String> presses = new ArrayList<>();
+        final List<String> writes = new ArrayList<>();
+        final int failAfter;
+        String path = "/home";
+        final List<String> shown = new ArrayList<>();
+        boolean onlyReads;
+
+        FormsShop(int failAfter) { this.failAfter = failAfter; }
+
+        private static final OutlineForm SEARCH = new OutlineForm("Search", List.of(new OutlineField("textbox \"Query\"", "search", false)), "button \"Go\"", 0,
+                List.of("button \"Go\""));
+        private static final Map<String, OutlineForm> SUB_FORMS = Map.of(
+                "section", new OutlineForm("Section", List.of(new OutlineField("textbox \"Heading\"", "", true)), "button \"Save\"", 2,
+                        List.of("button \"Add a chart\"", "button \"Save\"")),
+                "chart", new OutlineForm("Chart", List.of(new OutlineField("combobox \"Kind\"", "", false)), "button \"Save\"", 3,
+                        List.of("button \"Add a note\"", "button \"Save\"")),
+                "note", new OutlineForm("Note", List.of(new OutlineField("textbox \"Text\"", "", false)), "button \"Save\"", 4,
+                        List.of("button \"Add a tag\"", "button \"Save\"")),
+                "tag", new OutlineForm("Tag", List.of(new OutlineField("textbox \"Tag\"", "", false)), "button \"Save\"", 5, List.of("button \"Save\"")));
+
+        @Override
+        public Login open(URI url, Credentials credentials) { path = url.getPath(); return new Login(true, List.of(), ""); }
+
+        @Override
+        public void openForLoginByHand(URI url, Credentials credentials) {}
+
+        @Override
+        public PageSnapshot snapshot() { return new PageSnapshot("https://forms.example" + path, "", ""); }
+
+        @Override
+        public boolean asksForLogin() { return false; }
+
+        @Override
+        public Login logIn(Credentials credentials) { return new Login(true, List.of(), ""); }
+
+        @Override
+        public PageDom dom() { return new PageDom("", List.of()); }
+
+        @Override
+        public byte[] screenshot() { return new byte[0]; }
+
+        @Override
+        public int count(Target target) { return 1; }
+
+        @Override
+        public void highlight(BrowserStep step, int number) {}
+
+        @Override
+        public void clearHighlight() {}
+
+        @Override
+        public void perform(BrowserStep step) {}
+
+        @Override
+        public void close() {}
+
+        @Override
+        public void onlyRead() { onlyReads = true; }
+
+        @Override
+        public List<String> writesRefused() {
+            List<String> told = List.copyOf(writes);
+            writes.clear();
+            return told;
+        }
+
+        @Override
+        public PageOutline visit(URI url) {
+            path = url.getPath();
+            shown.clear();
+            return outline();
+        }
+
+        @Override
+        public PageOutline outline() {
+            List<OutlineForm> forms = new ArrayList<>(List.of(SEARCH));
+            List<OutlineLink> links = List.of();
+            if (path.equals("/home")) links = List.of(new OutlineLink(0, "New report", "/new", "https://forms.example/new", true));
+            if (path.equals("/new")) {
+                forms.add(new OutlineForm("Report", List.of(new OutlineField("textbox \"Title\"", "", true)), "button \"Publish\"", 1,
+                        List.of("button \"Add a section\"", "button \"Preview\"", "button \"Publish\"")));
+                for (String sub : shown) forms.add(SUB_FORMS.get(sub));
+            }
+            return new PageOutline("https://forms.example" + path, 200, "Forms", List.of(path), List.of(), forms, links, List.of());
+        }
+
+        @Override
+        public PageOutline press(OutlineForm form, List<String> values, String button) throws BrowserException {
+            if (!onlyReads) throw new BrowserException("pressed while it could write");
+            presses.add(path + ": " + button);
+            if (presses.size() > failAfter) throw new BrowserException("The form or its button " + button + " is gone.");
+            switch (button) {
+                case "button \"Go\"" -> {
+                    path = "/results";
+                    shown.clear();
+                }
+                case "button \"Add a section\"" -> shown.add("section");
+                case "button \"Add a chart\"" -> shown.add("chart");
+                case "button \"Add a note\"" -> shown.add("note");
+                case "button \"Add a tag\"" -> shown.add("tag");
+                case "button \"Preview\"" -> writes.add("POST /preview");
+                default -> throw new BrowserException("never pressed: " + button);
+            }
+            return outline();
+        }
+    }
+
+    @Test
+    void pressesTheFormsButtonsFourLevelsDeepEachOnceForTheSiteNeverOneThatSends() throws Exception {
+        FormsShop shop = new FormsShop(Integer.MAX_VALUE);
+        SiteMap map = SiteMapper.map(shop, URI.create("https://forms.example/home"), Credentials.none(), CLOCK, quiet()).map();
+
+        assertEquals(List.of("/home", "/results", "/new"), map.keys(), "the page the search's Go led to, mapped as it showed");
+        assertEquals(List.of("/home: button \"Go\"", "/new: button \"Add a section\"", "/new: button \"Add a chart\"", "/new: button \"Add a note\"",
+                        "/new: button \"Add a section\"", "/new: button \"Add a chart\"", "/new: button \"Add a section\"", "/new: button \"Preview\""),
+                shop.presses, "the search once for the site; each sub-form's button pressed where it showed, then the way back played again; "
+                        + "the note's Add a tag, a fifth level, never; Publish and Save never");
+        SiteMap.Page report = map.page("/new").orElseThrow();
+        assertEquals(List.of("Search", "Report", "Section", "Chart", "Note"), report.forms().stream().map(SiteMap.Form::name).toList());
+        assertEquals("button \"Add a note\"", report.forms().get(4).openedBy());
+        assertEquals(List.of("button \"Preview\" → POST /preview"), report.forms().get(1).writesStopped());
+        assertTrue(map.page("/home").orElseThrow().links().contains(new SiteMap.Link("Go", "/results", "button")));
+    }
+
+    @Test
+    void keepsWhatASubFormShowedWhenItCannotBeShownAgain() throws Exception {
+        // the search, Add a section and Add a chart pressed; every press after fails, as on a page that changed
+        FormsShop shop = new FormsShop(3);
+        SiteMapper.Outcome outcome = SiteMapper.map(shop, URI.create("https://forms.example/home"), Credentials.none(), CLOCK, quiet());
+
+        assertEquals("", outcome.note(), "the analysis goes on");
+        assertEquals(List.of("Search", "Report", "Section", "Chart"), outcome.map().page("/new").orElseThrow().forms().stream().map(SiteMap.Form::name).toList(),
+                "what was shown before is kept");
+        assertEquals(List.of("/home: button \"Go\"", "/new: button \"Add a section\"", "/new: button \"Add a chart\"", "/new: button \"Add a note\"",
+                "/new: button \"Add a section\"", "/new: button \"Add a section\"", "/new: button \"Preview\""), shop.presses,
+                "the chart's way back and the section's each stopped at their first press; the page's own next button tried, the page opened again");
+    }
+
     @Test
     void mapsThePagesByTheirLinksAndChangesNothingOnTheSite() throws Exception {
         FakeShop shop = new FakeShop();

@@ -146,6 +146,8 @@ public final class SiteMapper {
     private Instant deadline;
     /** Whether the browser sends nothing but reads: only then are forms' buttons pressed. */
     private boolean onlyReads;
+    /** The forms' buttons pressed so far, on any page, by the form's name and fields: a search in every page's header is pressed once. */
+    private final Set<String> pressed = new HashSet<>();
 
     private SiteMapper(Browser browser, URI origin, Credentials login, Clock clock, Progress progress) {
         this.browser = browser;
@@ -318,7 +320,7 @@ public final class SiteMapper {
     /** The page with what its forms' buttons showed: sub-forms, and links to the pages they led to. */
     private SiteMap.Page pressed(SiteMap.Page page, PageOutline outline, int depth) throws BrowserException {
         Pressing found = new Pressing(page, outline.url());
-        explore(found, outline, depth, List.of());
+        explore(found, outline, outline.forms(), depth, List.of());
         return page.withForms(found.forms).withLinks(found.links);
     }
 
@@ -327,13 +329,14 @@ public final class SiteMapper {
      * one level deeper; a page it leads to is mapped as it shows then; a write it sends, stopped, is told on its form.
      * After each, the page is opened again and the presses that led there played again.
      */
-    private void explore(Pressing found, PageOutline state, int depth, List<Press> chain) throws BrowserException {
+    private void explore(Pressing found, PageOutline state, List<OutlineForm> toPress, int depth, List<Press> chain) throws BrowserException {
         if (depth >= MAX_DEPTH) return;
-        for (OutlineForm form : state.forms()) {
+        for (OutlineForm form : toPress) {
             if (!FormValues.fillable(form)) continue;
             SiteMap.Form read = reading.form(form);
             for (String button : form.buttons()) {
                 if (!pressable(reading.text(nameOf(button)))) continue;
+                if (!pressed.add(read.name() + read.fields() + button)) continue;
                 if (found.presses >= MAX_PRESSES || progress.stopAsked() || clock.instant().isAfter(deadline)) return;
                 found.presses++;
                 // what the page sent on its own until now is not this button's
@@ -357,10 +360,7 @@ public final class SiteMapper {
                         for (OutlineForm sub : shown) found.shown(reading.form(sub).openedBy(reading.control(button)));
                         List<Press> deeper = new ArrayList<>(chain);
                         deeper.add(new Press(form, button));
-                        if (!shown.isEmpty()) {
-                            explore(found, new PageOutline(after.url(), after.status(), after.title(), after.headings(), after.controls(), shown,
-                                    after.links(), after.openers()), depth + 1, deeper);
-                        }
+                        if (!shown.isEmpty()) explore(found, after, shown, depth + 1, deeper);
                     }
                 }
                 if (!backTo(found.address, chain)) return;
