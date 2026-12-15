@@ -24,9 +24,7 @@ import java.io.FileDescriptor;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
-import java.io.PrintWriter;
 import java.io.Reader;
-import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -39,7 +37,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -55,8 +52,6 @@ import org.jtools.jtests.core.workbench.Site;
 import org.jtools.jtests.core.workbench.Workspace;
 import org.junit.platform.engine.TestExecutionResult;
 import org.junit.platform.engine.discovery.DiscoverySelectors;
-import org.junit.platform.engine.support.descriptor.ClassSource;
-import org.junit.platform.engine.support.descriptor.MethodSource;
 import org.junit.platform.launcher.Launcher;
 import org.junit.platform.launcher.TestExecutionListener;
 import org.junit.platform.launcher.TestIdentifier;
@@ -80,8 +75,6 @@ public final class ConsoleRunner {
     private static final int FIRST_LINE = 200;
     /** The line of a Playwright error that says what happened: {@code message='net::ERR_CONNECTION_REFUSED at …}. */
     private static final Pattern PLAYWRIGHT_MESSAGE = Pattern.compile("^Error \\{\\R\\s*message='([^\\r\\n]*)");
-    /** As much of a failure's trace as the report keeps, as JTests' own runs keep it. */
-    private static final int MAX_TRACE = 6_000;
 
     private ConsoleRunner() {}
 
@@ -199,7 +192,7 @@ public final class ConsoleRunner {
     private static final class Console implements TestExecutionListener {
         private final PrintStream out;
         private final Credentials login;
-        private final Map<String, Long> startedAt = new ConcurrentHashMap<>();
+        private final JUnitResults times = new JUnitResults();
         private final List<TestResult> results = new ArrayList<>();
         private TestPlan plan;
         private String lastClass = "";
@@ -216,7 +209,7 @@ public final class ConsoleRunner {
 
         @Override
         public void executionStarted(TestIdentifier id) {
-            startedAt.put(id.getUniqueId(), System.currentTimeMillis());
+            times.started(id);
         }
 
         @Override
@@ -226,20 +219,15 @@ public final class ConsoleRunner {
 
         @Override
         public synchronized void executionFinished(TestIdentifier id, TestExecutionResult result) {
-            boolean broken = result.getStatus() != TestExecutionResult.Status.SUCCESSFUL;
-            if (!id.isTest() && !broken) return;
-            long duration = System.currentTimeMillis() - startedAt.getOrDefault(id.getUniqueId(), System.currentTimeMillis());
-            TestOutcome outcome = switch (result.getStatus()) {
-                case SUCCESSFUL -> TestOutcome.PASSED;
-                case FAILED -> TestOutcome.FAILED;
-                case ABORTED -> TestOutcome.ABORTED;
-            };
+            if (!JUnitResults.told(id, result)) return;
+            long duration = times.elapsedMs(id);
+            TestOutcome outcome = JUnitResults.outcome(result);
             Throwable error = result.getThrowable().orElse(null);
             tell(id, outcome, duration, error == null ? null : String.valueOf(error.getMessage()), error);
         }
 
         private void tell(TestIdentifier id, TestOutcome outcome, long duration, String message, Throwable error) {
-            String testClass = classOf(id);
+            String testClass = JUnitResults.classOf(id, id.getDisplayName());
             if (!testClass.equals(lastClass)) {
                 lastClass = testClass;
                 out.println();
@@ -253,14 +241,8 @@ public final class ConsoleRunner {
                 // the steps after a failed one say so themselves: "Not run: step 5 did not pass."
                 case ABORTED, SKIPPED -> "– " + name + " — " + (why.isEmpty() ? "not run" : why);
             });
-            String trace = null;
-            if (error != null) {
-                StringWriter text = new StringWriter();
-                error.printStackTrace(new PrintWriter(text));
-                String whole = login.scrub(text.toString());
-                trace = whole.length() > MAX_TRACE ? whole.substring(0, MAX_TRACE) + "\n…" : whole;
-            }
-            String method = id.getSource().orElse(null) instanceof MethodSource source ? source.getMethodName() : "";
+            String trace = error == null ? null : JUnitResults.trace(error, login::scrub);
+            String method = JUnitResults.methodOf(id);
             results.add(new TestResult(testClass, method, name, outcome, duration, message == null ? null : login.scrub(message), trace));
         }
 
@@ -268,15 +250,7 @@ public final class ConsoleRunner {
         private String heading(TestIdentifier id) {
             Optional<TestIdentifier> container = id.isTest() && plan != null ? plan.getParent(id) : Optional.of(id);
             String shown = container.map(TestIdentifier::getDisplayName).orElse("");
-            return shown.isEmpty() || shown.equals(classOf(id)) ? "" : " — " + shown;
+            return shown.isEmpty() || shown.equals(JUnitResults.classOf(id, id.getDisplayName())) ? "" : " — " + shown;
         }
-
-        private static String classOf(TestIdentifier id) {
-            Object source = id.getSource().orElse(null);
-            if (source instanceof MethodSource method) return method.getClassName();
-            if (source instanceof ClassSource type) return type.getClassName();
-            return id.getDisplayName();
-        }
-
     }
 }
