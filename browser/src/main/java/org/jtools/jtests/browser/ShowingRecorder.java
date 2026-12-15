@@ -151,7 +151,9 @@ final class ShowingRecorder {
                   event.preventDefault();
                   event.stopImmediatePropagation();
                   const checked = at.closest(interactive) || at;
-                  send('check', checked, tidy(checked.innerText || checked.value || ''));
+                  // a secret field's value is never sent, not even to check it
+                  if (field(checked) && secret(checked)) send('secret', checked, '');
+                  else send('check', checked, tidy(checked.innerText || checked.value || ''));
                   return;
                 }
                 const label = at.closest('label');

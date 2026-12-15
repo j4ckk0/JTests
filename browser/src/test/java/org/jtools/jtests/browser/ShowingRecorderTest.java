@@ -56,11 +56,14 @@ class ShowingRecorderTest {
                 browser.perform(new BrowserStep(StepAction.SELECT, Target.of(Target.Kind.LABEL, "Size"), "Large", "Choose large"));
                 ((PlaywrightBrowser) browser).onPage(page -> page.getByText("Total: 12 euros")
                         .click(new Locator.ClickOptions().setModifiers(List.of(KeyboardModifier.ALT))));
+                // an Alt+click on the password typed: still no value sent
+                ((PlaywrightBrowser) browser).onPage(page -> page.locator("#secret")
+                        .click(new Locator.ClickOptions().setModifiers(List.of(KeyboardModifier.ALT))));
                 browser.perform(new BrowserStep(StepAction.CLICK, Target.role("button", "Save"), null, "Save"));
                 browser.perform(new BrowserStep(StepAction.CLICK, Target.role("link", "Next page"), null, "Next"));
                 // the next page records too
                 browser.perform(new BrowserStep(StepAction.CLICK, Target.role("button", "Save"), null, "Save again"));
-                awaitCount(shown, 9);
+                awaitCount(shown, 10);
                 browser.stopShowing();
                 browser.perform(new BrowserStep(StepAction.CLICK, Target.role("button", "Save"), null, "Save, not shown"));
                 Thread.sleep(500);
@@ -69,6 +72,7 @@ class ShowingRecorderTest {
                         + " " + one.value()).toList();
                 assertEquals(List.of("FILL textbox \"City\" Lyon", "PRESS textbox \"City\" Enter", "SECRET textbox \"Secret\" ",
                         "TICK checkbox \"Send me news\" ", "SELECT combobox \"Size\" Large", "CHECK text \"Total: 12 euros\" Total: 12 euros",
+                        "SECRET textbox \"Secret\" ",
                         "CLICK button \"Save\" ", "CLICK link \"Next page\" ", "CLICK button \"Save\" "), said);
                 assertFalse(shown.toString().contains("hunter2"), "a password never leaves the page");
                 // the Alt+click was a check only: the page's text is still its own

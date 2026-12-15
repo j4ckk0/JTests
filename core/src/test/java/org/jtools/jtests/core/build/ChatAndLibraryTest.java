@@ -345,12 +345,37 @@ class ChatAndLibraryTest {
         assertTrue(showing.showing(), String.valueOf(lines(showing)));
         assertEquals(opens, browser.opens.get(), "the window the user logged in is the one shown in, not opened again");
         browser.act(Browser.Shown.Kind.FILL, Target.of(Target.Kind.LABEL, "Search"), "Dune");
+        // small talk and a question by a step's words are answered meanwhile
+        assertEquals("INFO " + Said.of("chat.welcome").english(), lines(jtests.chat("thanks")).getLast());
+        assertTrue(lines(jtests.chat("what does the search step do?")).getLast().startsWith("INFO Step 3"), String.valueOf(lines(jtests.state())));
         jtests.chat("c'est fini");
         BuildState done = awaitEnd(jtests);
         assertFalse(done.showing());
         assertTrue(browser.finished.get());
         assertEquals(List.of("Type “Dune” in “Search”"), captions(done), String.valueOf(lines(done)));
+        assertTrue(lines(done).contains("DONE 1 step shown."), "a new test's steps counted and played: " + lines(done));
+        assertEquals("DONE " + Said.of("builder.testStillWorks").english(), lines(done).getLast());
         assertTrue(done.login() != null && done.login().byHand(), "its login done by hand, step 2");
+        jtests.close();
+    }
+
+    @Test
+    void endsAShowingOfNothingQuietlyAndWhenAnotherTestIsCreated(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        ShowingBrowser browser = new ShowingBrowser();
+        JTests jtests = new JTests(visible -> browser, settings -> CLICK_ORDERS, ModelSettingsStore.inMemory(), workbench);
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+        jtests.createTest(site.id(), "OpenOrders");
+        jtests.chat("let me show you");
+        assertTrue(awaitEnd(jtests).showing(), String.valueOf(lines(jtests.state())));
+        jtests.chat("done");
+        BuildState done = awaitEnd(jtests);
+        assertFalse(done.showing());
+        assertEquals("INFO " + Said.of("chat.nothingShown").english(), lines(done).getLast());
+
+        jtests.chat("let me show you");
+        assertTrue(awaitEnd(jtests).showing());
+        assertFalse(jtests.createTest(site.id(), "Another").showing(), "a new test is not shown into");
         jtests.close();
     }
 

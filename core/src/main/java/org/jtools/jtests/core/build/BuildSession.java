@@ -118,6 +118,7 @@ public final class BuildSession {
      */
     public BuildState connect(String siteId, String address, Credentials siteLogin) {
         synchronized (lock) {
+            endShowing();
             demo.end();
             draft.clear();
             openSite(siteId, WebAddress.parse(address), siteLogin, false);
@@ -161,6 +162,7 @@ public final class BuildSession {
     public BuildState newTest(String siteId, String address, String name, String asked, Credentials siteLogin) {
         if (asked == null || asked.isBlank()) throw new JTestsException(Said.of("chat.sayWhat"));
         synchronized (lock) {
+            endShowing();
             demo.end();
             draft.clear();
             URI url = WebAddress.parse(address);
@@ -210,6 +212,7 @@ public final class BuildSession {
     public BuildState createTest(String siteId, String address, String name) {
         synchronized (lock) {
             refuseWhileWorking();
+            endShowing();
             demo.end();
             site.clearHighlightQuietly();
             URI url = WebAddress.parse(address);
@@ -632,7 +635,8 @@ public final class BuildSession {
                 try {
                     return browser.count(target);
                 } catch (BrowserException gone) {
-                    return 0;
+                    // the page cannot be asked: this target is not chosen
+                    return -1;
                 }
             }, site::scrub, draft.origin());
             draft.append(List.of(PlanStep.of(step)));
@@ -664,7 +668,7 @@ public final class BuildSession {
         }
     }
 
-    /** No longer told what the user does: another test loaded, none worked on, or the site forgotten. */
+    /** No longer told what the user does: another test, none worked on, the site opened anew or forgotten. */
     private void endShowing() {
         if (!showing) return;
         showing = false;

@@ -355,7 +355,7 @@ public sealed interface ChatCommand {
             + "|take\\s+(?:that|it|this)\\s+back|revert(?:\\s+(?:that|it|this|(?:the|my)\\s+last\\s+(?:change|edit)))?)\\s*[.!]?");
     Pattern REDO = Pattern.compile("(?:redo|refaire|refais|refaites|r[ée]tablir|r[ée]tablis|r[ée]tablissez)(?:-le|\\s+(?:that|it|this|[çc]a|cela))?\\s*[.!]?");
     /** Small talk the chat answers itself: a greeting, thanks, what it can do. */
-    Pattern GREETING = Pattern.compile("(?U)(?:hi|hello|hey|hiya|good\\s+(?:morning|afternoon|evening)|bonjour|bonsoir|salut|coucou|hello)"
+    Pattern GREETING = Pattern.compile("(?U)(?:hi|hello|hey|hiya|good\\s+(?:morning|afternoon|evening)|bonjour|bonsoir|salut|coucou)"
             + "(?:\\s*,?\\s*(?:there|you|all|everyone|jtests|[àa]\\s+(?:toi|vous)|tout\\s+le\\s+monde|toi))?");
     Pattern THANKS = Pattern.compile("(?U)(?:thanks|thank\\s+you|thx|cheers|merci)"
             + "(?:\\s*,?\\s*(?:a\\s+lot|so\\s+much|very\\s+much|beaucoup|bien|mille\\s+fois|again|encore|!))*"

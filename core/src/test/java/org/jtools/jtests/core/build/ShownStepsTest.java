@@ -63,6 +63,8 @@ class ShownStepsTest {
         Shown twice = new Shown(Shown.Kind.CLICK, List.of(Target.of(Target.Kind.TEXT, "More")), "");
         JTestsException refused = assertThrows(JTestsException.class, () -> step(twice, Map.of("text \"More\"", 2)));
         assertEquals("show.notAlone", refused.said().key());
+        JTestsException nameless = assertThrows(JTestsException.class, () -> step(new Shown(Shown.Kind.CLICK, List.of(), ""), Map.of()));
+        assertEquals("show.noTarget", nameless.said().key());
     }
 
     @Test

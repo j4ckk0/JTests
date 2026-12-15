@@ -84,6 +84,8 @@ public final class Conversation {
     private volatile Enqueued waitingForLogin;
     /** The test before the user began showing what it does: one undo takes the whole showing back. */
     private volatile TestPlan beforeShowing;
+    /** The steps the user has shown since "let me show you": a new test has no plan before them to count from. */
+    private final java.util.concurrent.atomic.AtomicInteger stepsShown = new java.util.concurrent.atomic.AtomicInteger();
     /** The order being taken, with its words: what waits for the login when the builder stops for want of it. */
     private volatile Enqueued taking;
     /** A change JTests read with the model and said back, and the test as it was then: done on a yes; null when none waits. */
@@ -161,15 +163,15 @@ public final class Conversation {
         if (state.testName().isEmpty()) throw new JTestsException(Said.of("chat.chooseTest"));
         refuseItself.accept(state.url());
         if (working) return enqueue(command, message);
-        // while the user shows what to do, the window is theirs: only "done", "let me show you", the list and a step by number
-        if (session.isShowing() && !(command instanceof ChatCommand.DoneShowing || command instanceof ChatCommand.ShowSteps
-                || command instanceof ChatCommand.Explain || command instanceof ChatCommand.ShowYou)) {
-            session.addToChat(Kind.USER, message);
-            return session.addToChat(Kind.INFO, Said.of("chat.showingSayDone"));
-        }
         // "what does the borrow step check?": the step its words name explained, else the list shown
         if (command instanceof ChatCommand.Unclear unclear) {
             command = StepNumbering.question(unclear.message(), state.steps(), state.firstStepNumber()).orElse(command);
+        }
+        // while the user shows what to do, the window is theirs: only "done", "let me show you", questions and small talk
+        if (session.isShowing() && !(command instanceof ChatCommand.DoneShowing || command instanceof ChatCommand.ShowSteps
+                || command instanceof ChatCommand.Explain || command instanceof ChatCommand.Talk || command instanceof ChatCommand.ShowYou)) {
+            session.addToChat(Kind.USER, message);
+            return session.addToChat(Kind.INFO, Said.of("chat.showingSayDone"));
         }
         taking = new Enqueued(command, message, null, chosen);
         // a change said back waits for its answer: any other message drops it — a question about the steps does not
@@ -298,7 +300,8 @@ public final class Conversation {
     private static boolean byTheBuilder(ChatCommand command) {
         return command instanceof ChatCommand.Build || command instanceof ChatCommand.Change || command instanceof ChatCommand.Insert
                 || command instanceof ChatCommand.Expect || command instanceof ChatCommand.Unclear
-                || command instanceof ChatCommand.Duplicate || command instanceof ChatCommand.ReplaceValue || command instanceof ChatCommand.Several;
+                || command instanceof ChatCommand.Duplicate || command instanceof ChatCommand.ReplaceValue || command instanceof ChatCommand.Several
+                || command instanceof ChatCommand.DoneShowing;
     }
 
     /** Those steps removed, in one edit: every one checked first — the login, or a step there is not, refuses them all. */
@@ -781,8 +784,9 @@ public final class Conversation {
             try {
                 session.addToChat(Kind.INFO, Said.of("chat.showingOpens"));
                 // Stop stops the site opening, the steps played; once the showing has begun, Done ends it
-                now.waitFor(() -> session.startShowing(login, this::shown));
                 beforeShowing = before;
+                stepsShown.set(0);
+                now.waitFor(() -> session.startShowing(login, this::shown));
                 session.addToChat(Kind.INFO, Said.of("chat.showing"));
             } catch (LoginMissingException missing) {
                 waitingForLogin = new Enqueued(new ChatCommand.ShowYou(), message, null);
@@ -825,6 +829,7 @@ public final class Conversation {
             default -> {
                 try {
                     int number = session.addShown(action);
+                    stepsShown.incrementAndGet();
                     keep.accept(session.testToSave());
                     session.addToChat(Kind.DONE, Said.of("chat.shownStep", number, session.state().steps().getLast().action().caption()));
                 } catch (JTestsException refused) {
@@ -844,10 +849,10 @@ public final class Conversation {
             return session.addToChat(Kind.INFO, Said.of("chat.notShowing"));
         }
         session.stopShowing();
-        TestPlan before = beforeShowing == null ? session.planNow() : beforeShowing;
+        TestPlan before = beforeShowing;
         beforeShowing = null;
-        int shown = session.state().steps().size() - before.steps().size();
-        if (shown <= 0) {
+        int shown = stepsShown.getAndSet(0);
+        if (shown == 0) {
             session.addToChat(Kind.USER, message);
             return session.addToChat(Kind.INFO, Said.of("chat.nothingShown"));
         }

@@ -60,7 +60,8 @@ final class ShownSteps {
         Target target = null;
         for (int i = 0; i < counts.length && target == null; i++) if (counts[i] == 1) target = shown.targets().get(i);
         for (int i = 0; i < counts.length && target == null; i++) if (counts[i] == 0) target = shown.targets().get(i);
-        if (target == null) throw new JTestsException(Said.of("show.notAlone", described(shown)));
+        if (shown.targets().isEmpty()) throw new JTestsException(Said.of("show.noTarget"));
+        if (target == null) throw new JTestsException(Said.of("show.notAlone", shown.targets().getFirst().describe()));
         String value = scrub.apply(shown.value() == null ? "" : shown.value().strip());
         BrowserStep step = switch (shown.kind()) {
             case CLICK -> new BrowserStep(StepAction.CLICK, target, null, "Click " + named(target));
@@ -88,8 +89,4 @@ final class ShownSteps {
         return target.kind() == Target.Kind.CSS ? "the element " + target.text() : "“" + target.text() + "”";
     }
 
-    /** The element, for a refusal: its first target, or "the element" when the page proposed none. */
-    private static String described(Shown shown) {
-        return shown.targets().isEmpty() ? "?" : shown.targets().getFirst().describe();
-    }
 }
