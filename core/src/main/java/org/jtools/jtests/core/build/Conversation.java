@@ -35,6 +35,7 @@ import java.util.stream.IntStream;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.StoppableWork;
 import org.jtools.jtests.core.build.BuildSession.TestToSave;
 import org.jtools.jtests.core.build.ChatEntry.Kind;
@@ -113,8 +114,8 @@ public final class Conversation {
      * the chat what it does. Every change is saved.
      */
     public BuildState take(String message) {
-        if (message == null || message.isBlank()) throw new JTestsException("Say what the test should do.");
-        return take(ChatCommand.read(message), message);
+        if (message == null || message.isBlank()) throw new JTestsException(Said.of("chat.sayWhat"));
+        return take(ChatCommand.read(message), Said.asIs(message));
     }
 
     /**
@@ -126,7 +127,7 @@ public final class Conversation {
     }
 
     /** What the user asked, and the words the chat shows for it: what they typed, or what they would have typed. */
-    private BuildState take(ChatCommand command, String message) {
+    private BuildState take(ChatCommand command, Said message) {
         return take(command, message, false);
     }
 
@@ -134,11 +135,11 @@ public final class Conversation {
      * {@code chosen}: the user said what the sentence is — a change of the steps, or steps to add —, which the chat is
      * then not to ask again.
      */
-    private BuildState take(ChatCommand command, String message, boolean chosen) {
+    private BuildState take(ChatCommand command, Said message, boolean chosen) {
         BuildState state = session.state();
-        if (state.testName().isEmpty()) throw new JTestsException("Choose a test, or create one, first.");
+        if (state.testName().isEmpty()) throw new JTestsException(Said.of("chat.chooseTest"));
         refuseItself.accept(state.url());
-        if (working) return enqueue(command, message.strip());
+        if (working) return enqueue(command, message);
         taking = new Enqueued(command, message, null, chosen);
         // a change said back waits for its answer: any other message drops it — a question about the steps does not
         Proposal waiting = proposed;
@@ -147,17 +148,16 @@ public final class Conversation {
         Choice choice = choosing;
         if (!question) choosing = null;
         if (choice != null && !question) {
-            Boolean change = Choice.answer(message);
+            Boolean change = Choice.answer(message.english());
             if (change != null) return chosen(choice, change, message);
-            session.addToChat(Kind.INFO, "Your sentence “" + choice.sentence() + "” is dropped: nothing done.");
+            session.addToChat(Kind.INFO, Said.of("chat.sentenceDropped", choice.sentence()));
         }
         if (command instanceof ChatCommand.Yes) return confirm(waiting, message);
         if (command instanceof ChatCommand.No || (waiting != null && command instanceof ChatCommand.Undo)) {
             session.addToChat(Kind.USER, message);
-            return session.addToChat(Kind.INFO, waiting == null ? "Nothing waits for an answer: say what the test should do, or a change of its steps."
-                    : "Nothing changed: the change I read is dropped.");
+            return session.addToChat(Kind.INFO, waiting == null ? Said.of("chat.nothingWaits") : Said.of("chat.changeDropped"));
         }
-        if (waiting != null && !question) session.addToChat(Kind.INFO, "The change I read, “" + waiting.command().said() + "”, is dropped: nothing done.");
+        if (waiting != null && !question) session.addToChat(Kind.INFO, Said.of("chat.readChangeDropped", waiting.command().said()));
         // the test before the order, to undo it: the builder's orders are kept once it has finished, the others at once
         TestPlan before = session.planNow();
         BuildState done = switch (command) {
@@ -166,7 +166,7 @@ public final class Conversation {
             case ChatCommand.Build build when !chosen && Choice.mayBeAChange(build.request(), state.steps()) -> {
                 choosing = new Choice(build.request(), before);
                 session.addToChat(Kind.USER, message);
-                yield session.addToChat(Kind.INFO, "Is that a change of the test's steps, or steps to add after them? Say “change” or “add”.");
+                yield session.addToChat(Kind.INFO, Said.of("chat.changeOrAdd"));
             }
             case ChatCommand.Build build -> build(build.request(), siteLogin(), before);
             case ChatCommand.Change change -> changeStep(message, indexOf(state, change.number()), change.instruction(), siteLogin(), before);
@@ -177,7 +177,7 @@ public final class Conversation {
             case ChatCommand.Expect expect -> {
                 int index = indexOf(state, expect.number());
                 if (state.steps().get(index).action().action().isCheck()) {
-                    throw new JTestsException("Step " + expect.number() + " is a check itself: change it, or insert a check after it.");
+                    throw new JTestsException(Said.of("chat.isACheck", expect.number()));
                 }
                 yield runBuilder(message, builder -> builder.expectAt(index, expect.request(), siteLogin()), before);
             }
@@ -190,22 +190,21 @@ public final class Conversation {
             case ChatCommand.Several several -> {
                 List<TestBuilder.StepEdit> edits = new ArrayList<>();
                 for (ChatCommand edit : several.edits()) {
-                    String refused = refusal(state, edit);
-                    if (refused != null) throw new JTestsException(capitalized(refused));
+                    if (refusal(state, edit) != null) throw new JTestsException(refusal(state, edit, true));
                     edits.add(new TestBuilder.StepEdit(indexOf(state, stepOf(edit)), edit));
                 }
                 yield runBuilder(message, builder -> builder.several(edits, siteLogin()), before);
             }
             case ChatCommand.ShowSteps show -> {
                 session.addToChat(Kind.USER, message);
-                yield session.addToChat(Kind.INFO, session.scrub(stepsShown(state)));
+                yield session.addToChat(Kind.INFO, stepsShown(state));
             }
             case ChatCommand.Explain explain -> {
                 session.addToChat(Kind.USER, message);
-                yield session.addToChat(Kind.INFO, session.scrub(explained(state, explain.number())));
+                yield session.addToChat(Kind.INFO, explained(state, explain.number()));
             }
             // never asked of the model as steps to add: it reads one edit, said back, done on a yes
-            case ChatCommand.Unclear unclear -> runBuilder(message, builder -> builder.translate(message, read -> propose(read, message)), before);
+            case ChatCommand.Unclear unclear -> runBuilder(message, builder -> builder.translate(message.english(), read -> propose(read, message.english())), before);
             case ChatCommand.Yes yes -> throw new IllegalStateException("taken above");
             case ChatCommand.No no -> throw new IllegalStateException("taken above");
             case ChatCommand.LoginByHand byHand -> loginByHand(message);
@@ -214,21 +213,21 @@ public final class Conversation {
                 List<PlanEdit> edits = new ArrayList<>(edits(state));
                 PlanEdit was = edits.get(index);
                 edits.set(index, new PlanEdit(was.from(), rename.caption(), was.keepExpected()));
-                yield editInChat(message, edits, "Step " + rename.number() + " now reads: " + rename.caption());
+                yield editInChat(message, edits, Said.of("chat.renamed", rename.number(), rename.caption()));
             }
             case ChatCommand.Move move -> {
                 List<PlanEdit> all = edits(state);
                 List<PlanEdit> moved = move.numbers().stream().map(number -> all.get(indexOf(state, number))).toList();
                 PlanEdit target = all.get(indexOf(state, move.target()));
                 if (moved.contains(target)) {
-                    if (moved.size() > 1) throw new JTestsException("Step " + move.target() + " is one of the steps moved: move them before or after another step.");
-                    yield editInChat(message, all, "Step " + move.target() + " stays where it is.");
+                    if (moved.size() > 1) throw new JTestsException(Said.of("chat.targetMoved", move.target()));
+                    yield editInChat(message, all, Said.of("chat.stays", move.target()));
                 }
                 List<PlanEdit> edits = new ArrayList<>(all);
                 edits.removeAll(moved);
                 edits.addAll(edits.indexOf(target) + (move.before() ? 0 : 1), moved);
-                yield editInChat(message, edits, capitalized(ChatCommand.described(move.numbers())) + " moved " + (move.before() ? "before" : "after")
-                        + " step " + move.target() + ": the steps are numbered again.");
+                yield editInChat(message, edits, Said.count(move.before() ? "chat.movedBefore" : "chat.movedAfter", move.numbers().size(),
+                        ChatCommand.numbers(move.numbers()), move.target()));
             }
             case ChatCommand.MoveToEdge move -> {
                 List<PlanEdit> all = edits(state);
@@ -236,15 +235,15 @@ public final class Conversation {
                 List<PlanEdit> edits = new ArrayList<>(all);
                 edits.removeAll(moved);
                 edits.addAll(move.start() ? 0 : edits.size(), moved);
-                yield editInChat(message, edits, capitalized(ChatCommand.described(move.numbers())) + " moved to the " + (move.start() ? "start" : "end")
-                        + ": the steps are numbered again.");
+                yield editInChat(message, edits, Said.count(move.start() ? "chat.movedToStart" : "chat.movedToEnd", move.numbers().size(),
+                        ChatCommand.numbers(move.numbers())));
             }
             case ChatCommand.Swap swap -> {
                 int first = indexOf(state, swap.first()), second = indexOf(state, swap.second());
-                if (first == second) throw new JTestsException("Step " + swap.first() + " is swapped with itself: name two steps.");
+                if (first == second) throw new JTestsException(Said.of("chat.swapSelf", swap.first()));
                 List<PlanEdit> edits = new ArrayList<>(edits(state));
                 java.util.Collections.swap(edits, first, second);
-                yield editInChat(message, edits, "Steps " + swap.first() + " and " + swap.second() + " swapped: each is where the other was.");
+                yield editInChat(message, edits, Said.of("chat.swapped", swap.first(), swap.second()));
             }
         };
         // the builder's orders are kept once it has finished; the others now
@@ -262,7 +261,7 @@ public final class Conversation {
     }
 
     /** Those steps removed, in one edit: every one checked first — the login, or a step there is not, refuses them all. */
-    private BuildState removeSteps(BuildState state, String message, List<Integer> numbers) {
+    private BuildState removeSteps(BuildState state, Said message, List<Integer> numbers) {
         List<Integer> indexes = numbers.stream().map(number -> indexOf(state, number)).toList();
         List<PlanEdit> all = edits(state);
         List<PlanEdit> edits = new ArrayList<>(all);
@@ -270,17 +269,15 @@ public final class Conversation {
         String captions = indexes.stream().map(index -> state.steps().get(index).action().caption().replaceAll("[.\\s]+$", ""))
                 .collect(Collectors.joining("; "));
         boolean stepsAfter = indexes.getLast() < all.size() - 1;
-        return editInChat(message, edits, capitalized(ChatCommand.described(numbers)) + " removed: " + captions
-                + (!stepsAfter ? "." : indexes.size() == 1 ? ". The steps after it are numbered one less." : ". The steps after them are numbered again."));
+        return editInChat(message, edits, Said.count(stepsAfter ? "chat.removedRenumbered" : "chat.removed", numbers.size(), ChatCommand.numbers(numbers), captions));
     }
 
     /** The expected results of those steps dropped, in one edit: those that have none are said, and refuse it when none has. */
-    private BuildState dropChecks(BuildState state, String message, List<Integer> numbers) {
+    private BuildState dropChecks(BuildState state, Said message, List<Integer> numbers) {
         List<Integer> indexes = numbers.stream().map(number -> indexOf(state, number)).toList();
         List<Integer> without = numbers.stream().filter(number -> state.steps().get(indexOf(state, number)).expected() == null).toList();
         if (without.size() == numbers.size()) {
-            throw new JTestsException(capitalized(ChatCommand.described(numbers)) + (numbers.size() == 1 ? " has" : " have")
-                    + " no expected result to drop.");
+            throw new JTestsException(Said.count("chat.noResultToDrop", numbers.size(), ChatCommand.numbers(numbers)));
         }
         List<PlanEdit> edits = new ArrayList<>(edits(state));
         for (int index : indexes) {
@@ -290,19 +287,16 @@ public final class Conversation {
         List<Integer> dropped = numbers.stream().filter(number -> !without.contains(number)).toList();
         String droppedChecks = dropped.stream().map(number -> state.steps().get(indexOf(state, number)).expected().caption()
                 .replaceAll("[.\\s]+$", "")).collect(Collectors.joining("; "));
-        return editInChat(message, edits, capitalized(ChatCommand.described(dropped)) + (dropped.size() == 1 ? " no longer checks its result: "
-                : " no longer check their results: ") + droppedChecks + "."
-                + (without.isEmpty() ? "" : " " + capitalized(ChatCommand.described(without)) + " had none."));
+        Said done = Said.count("chat.checksDropped", dropped.size(), ChatCommand.numbers(dropped), droppedChecks);
+        return editInChat(message, edits, without.isEmpty() ? done
+                : Said.sentences(done, Said.count("chat.hadNone", without.size(), ChatCommand.numbers(without))));
     }
 
     /** The numbers of the test's last {@code count} steps: refused when it has fewer. */
     private static List<Integer> lastSteps(BuildState state, int count) {
         int size = state.steps().size();
-        if (size == 0) throw new JTestsException("The test has no step yet.");
-        if (count < 1 || count > size) {
-            throw new JTestsException("The test has " + size + " step" + (size == 1 ? "" : "s") + " of its own, not " + count
-                    + ": they are " + range(state) + ".");
-        }
+        if (size == 0) throw new JTestsException(Said.of("chat.noStepYet"));
+        if (count < 1 || count > size) throw new JTestsException(Said.count("chat.notSoMany", size, count, range(state)));
         int last = state.firstStepNumber() + size - 1;
         return IntStream.rangeClosed(last - count + 1, last).boxed().toList();
     }
@@ -310,9 +304,9 @@ public final class Conversation {
     /** The numbers of the steps after step {@code number}: after opening the site or the login, every step. */
     private static List<Integer> stepsAfter(BuildState state, int number) {
         int first = state.firstStepNumber(), last = first + state.steps().size() - 1;
-        if (state.steps().isEmpty()) throw new JTestsException("The test has no step yet.");
+        if (state.steps().isEmpty()) throw new JTestsException(Said.of("chat.noStepYet"));
         if (number >= first) indexOf(state, number);
-        if (number >= last) throw new JTestsException("There is no step after step " + number + ": it is the last.");
+        if (number >= last) throw new JTestsException(Said.of("chat.noStepAfter", number));
         return IntStream.rangeClosed(Math.max(number + 1, first), last).boxed().toList();
     }
 
@@ -321,7 +315,7 @@ public final class Conversation {
      * them, and the steps after them are played again. At the end, or in a test with no step yet, it is what the test
      * should do next.
      */
-    private BuildState insert(BuildState state, String message, ChatCommand.Insert insert, TestPlan before) {
+    private BuildState insert(BuildState state, Said message, ChatCommand.Insert insert, TestPlan before) {
         if (state.steps().isEmpty()) return runBuilder(message, builder -> builder.build(insert.request(), siteLogin()), before);
         int index;
         if (insert.number() == ChatCommand.Insert.START || (!insert.before() && insert.number() < state.firstStepNumber())) index = 0;
@@ -330,56 +324,54 @@ public final class Conversation {
         return runBuilder(message, builder -> builder.insertSteps(index, insert.request(), siteLogin()), before);
     }
 
-    /** "Steps 5 to 8", from "steps 5 to 8". */
-    private static String capitalized(String text) {
-        return Character.toUpperCase(text.charAt(0)) + text.substring(1);
-    }
-
-    /** "2 to 5", the test's own steps. */
-    private static String range(BuildState state) {
+    /** "step 3", "steps 3 to 5": the test's own steps. */
+    private static Said range(BuildState state) {
         int first = state.firstStepNumber();
-        return state.steps().size() == 1 ? "step " + first : "steps " + first + " to " + (first + state.steps().size() - 1);
+        return state.steps().size() == 1 ? ChatCommand.named(List.of(first))
+                : Said.count("steps.named", state.steps().size(), Said.of("numbers.range", first, first + state.steps().size() - 1));
     }
 
     /** The test's steps, one a line, as the list numbers them: opening the site, the login, then each with its check. */
-    private static String stepsShown(BuildState state) {
-        StringBuilder lines = new StringBuilder("The test's steps:");
+    private static Said stepsShown(BuildState state) {
+        List<Said> lines = new ArrayList<>();
+        lines.add(Said.of("chat.stepsHeading"));
         for (int number = TestPlan.OPEN_STEP; number < state.firstStepNumber() + state.steps().size(); number++) {
-            lines.append('\n').append(number).append(". ").append(oneStep(state, number));
+            lines.add(Said.of("chat.stepLine", number, oneStep(state, number)));
         }
-        if (state.steps().isEmpty()) lines.append("\nNo step of its own yet: say what the test should do.");
-        return lines.toString();
+        if (state.steps().isEmpty()) lines.add(Said.of("chat.noOwnStep"));
+        return Said.joined("\n", lines);
     }
 
     /** What step {@code number} does, and what it checks: refused for a step there is not. */
-    private static String explained(BuildState state, int number) {
-        if (number > TestPlan.OPEN_STEP && number < state.firstStepNumber() || number == TestPlan.OPEN_STEP) {
-            return "Step " + number + " " + Character.toLowerCase(oneStep(state, number).charAt(0)) + oneStep(state, number).substring(1);
+    private static Said explained(BuildState state, int number) {
+        if (number == TestPlan.OPEN_STEP) return Said.of("chat.explainOpen", number, state.url());
+        if (number < state.firstStepNumber()) {
+            return Said.of(state.login() != null && state.login().byHand() ? "chat.explainLoginByHand" : "chat.explainLogin", number);
         }
         indexOf(state, number);
-        return "Step " + number + ": " + oneStep(state, number);
+        return Said.of("chat.explainStep", number, oneStep(state, number));
     }
 
     /** One step as the chat says it: its explanation, what it does on the page, its check. */
-    private static String oneStep(BuildState state, int number) {
-        if (number == TestPlan.OPEN_STEP) return "Opens the site: " + state.url();
+    private static Said oneStep(BuildState state, int number) {
+        if (number == TestPlan.OPEN_STEP) return Said.of("chat.opensSite", state.url());
         if (number < state.firstStepNumber()) {
-            return state.login() != null && state.login().byHand() ? "Logs in by hand: the test pauses there for a person to log in."
-                    : "Logs in with the site's login form.";
+            return Said.of(state.login() != null && state.login().byHand() ? "chat.logsInByHand" : "chat.logsIn");
         }
         org.jtools.jtests.core.plan.PlanStep step = state.steps().get(number - state.firstStepNumber());
-        return step.action().caption().replaceAll("[.\\s]+$", "") + " (" + step.action().describe() + ")"
-                + (step.expected() == null ? "" : "; it checks: " + step.expected().caption().replaceAll("[.\\s]+$", "")
-                + " (" + step.expected().describe() + ")") + ".";
+        String caption = step.action().caption().replaceAll("[.\\s]+$", "");
+        return step.expected() == null ? Said.of("chat.oneStep", caption, step.action().describe())
+                : Said.of("chat.oneStepChecks", caption, step.action().describe(), step.expected().caption().replaceAll("[.\\s]+$", ""),
+                        step.expected().describe());
     }
 
     /** The sentence the user said what it is of: taken as that, while the test is as it was when the chat asked. */
-    private BuildState chosen(Choice choice, boolean change, String message) {
+    private BuildState chosen(Choice choice, boolean change, Said message) {
         if (!choice.plan().equals(session.planNow())) {
             session.addToChat(Kind.USER, message);
-            return session.addToChat(Kind.PROBLEM, "The test changed since I asked: nothing done. Say it again.");
+            return session.addToChat(Kind.PROBLEM, Said.of("chat.changedSinceAsked"));
         }
-        return take(change ? new ChatCommand.Unclear(choice.sentence()) : new ChatCommand.Build(choice.sentence()), choice.sentence(), true);
+        return take(change ? new ChatCommand.Unclear(choice.sentence()) : new ChatCommand.Build(choice.sentence()), Said.asIs(choice.sentence()), true);
     }
 
     /**
@@ -449,24 +441,26 @@ public final class Conversation {
         BuildState state = session.state();
         ChatCommand command = withoutWhatCannotBeDone(state, read);
         if (command == null) {
-            session.addToChat(Kind.PROBLEM, "I read: “" + read.said() + "”, but none of it can be done: "
-                    + refusal(state, ((ChatCommand.Several) read).edits().getFirst()) + " " + ChatCommand.Unclear.HELP);
+            session.addToChat(Kind.PROBLEM, Said.of("chat.readNoneDoable", read.said(),
+                    refusal(state, ((ChatCommand.Several) read).edits().getFirst()), ChatCommand.Unclear.HELP));
             return;
         }
-        String refused = refusal(state, command);
+        Said refused = refusal(state, command);
         if (refused != null) {
-            session.addToChat(Kind.PROBLEM, "I read: “" + command.said() + "”, but " + refused + " " + ChatCommand.Unclear.HELP);
+            session.addToChat(Kind.PROBLEM, Said.of("chat.readButRefused", command.said(), refused, ChatCommand.Unclear.HELP));
             return;
         }
         proposed = new Proposal(command, session.planNow());
         List<Integer> named = command instanceof ChatCommand.ReplaceValue ? List.of() : new ArrayList<>(named(state, command));
         if (command instanceof ChatCommand.Insert insert && insert.number() != ChatCommand.Insert.START) named.add(insert.number());
         // another kind of edit than the verb asks first: the steps' words then say nothing more
-        String doubt = EditKind.doubt(sentence, command);
+        Said doubt = EditKind.doubt(sentence, command);
         if (doubt.isEmpty()) doubt = StepWords.placeDoubt(sentence, state.steps(), state.firstStepNumber(), command);
         if (doubt.isEmpty()) doubt = StepWords.doubt(sentence, state.steps(), state.firstStepNumber(), named);
-        session.addToChat(Kind.INFO, "I read: “" + command.said() + "”" + touched(state, command) + "." + (doubt.isEmpty() ? "" : " " + doubt)
-                + " Do it? Say “yes”, or “no”.");
+        Said touched = touched(state, command);
+        Said readBack = touched == null ? Said.of("chat.read", command.said()) : Said.of("chat.readTouching", command.said(), touched);
+        session.addToChat(Kind.INFO, doubt.isEmpty() ? Said.sentences(readBack, Said.of("chat.doIt"))
+                : Said.sentences(readBack, doubt, Said.of("chat.doIt")));
     }
 
     /**
@@ -500,36 +494,42 @@ public final class Conversation {
         return numbers;
     }
 
-    /** Why that edit cannot be done on the test as it is, the steps it names all there: null when it can. */
-    private static String refusal(BuildState state, ChatCommand command) {
+    /** Why that edit cannot be done on the test as it is, the steps it names all there, said after “but”: null when it can. */
+    private static Said refusal(BuildState state, ChatCommand command) {
+        return refusal(state, command, false);
+    }
+
+    /** The same, said as a sentence of its own when {@code alone}. */
+    private static Said refusal(BuildState state, ChatCommand command, boolean alone) {
         return switch (command) {
             case ChatCommand.DropCheck drop when drop.numbers().stream().allMatch(number -> step(state, number).expected() == null) ->
-                    (drop.numbers().size() == 1 ? "that step has" : "those steps have") + " no check to drop.";
+                    Said.count(alone ? "refusalStart.noCheckToDrop" : "refusal.noCheckToDrop", drop.numbers().size());
             case ChatCommand.Expect expect when step(state, expect.number()).action().action().isCheck() ->
-                    "step " + expect.number() + " is a check itself.";
+                    Said.of(alone ? "refusalStart.isCheck" : "refusal.isCheck", expect.number());
             case ChatCommand.Move move when move.numbers().size() > 1 && move.numbers().contains(move.target()) ->
-                    "step " + move.target() + " is one of the steps moved.";
+                    Said.of(alone ? "refusalStart.targetMoved" : "refusal.targetMoved", move.target());
             case ChatCommand.ReplaceValue replace when stepsWith(state, replace.from()).isEmpty() ->
-                    "no step types, chooses or checks “" + replace.from() + "”.";
+                    Said.of(alone ? "refusalStart.valueNotFound" : "refusal.valueNotFound", replace.from());
             default -> null;
         };
     }
 
-    /** " (Open the cart; Check the cart)": the explanations of the steps an edit touches, empty for one that adds a step. */
-    private static String touched(BuildState state, ChatCommand command) {
+    /** "step 3: Open the cart; step 4: Check the cart": the steps an edit touches, null for one that adds a step. */
+    private static Said touched(BuildState state, ChatCommand command) {
         List<Integer> numbers = named(state, command);
-        if (numbers.isEmpty()) return "";
+        if (numbers.isEmpty()) return null;
         java.util.Set<Integer> checked = new java.util.HashSet<>();
         if (command instanceof ChatCommand.Expect expect) checked.add(expect.number());
         if (command instanceof ChatCommand.Several several) {
             several.edits().stream().filter(ChatCommand.Expect.class::isInstance).forEach(edit -> checked.add(((ChatCommand.Expect) edit).number()));
         }
-        return numbers.stream().map(number -> {
+        return Said.joined("; ", numbers.stream().map(number -> {
             org.jtools.jtests.core.plan.PlanStep step = step(state, number);
-            String replaced = checked.contains(number) && step.expected() != null
-                    ? " — its check “" + step.expected().caption().replaceAll("[.\\s]+$", "") + "” replaced" : "";
-            return "step " + number + ": " + step.action().caption().replaceAll("[.\\s]+$", "") + replaced;
-        }).collect(Collectors.joining("; ", " (", ")"));
+            String caption = step.action().caption().replaceAll("[.\\s]+$", "");
+            return checked.contains(number) && step.expected() != null
+                    ? Said.of("chat.touchedStepCheck", number, caption, step.expected().caption().replaceAll("[.\\s]+$", ""))
+                    : Said.of("chat.touchedStep", number, caption);
+        }).toList());
     }
 
     /** The numbers of the steps an edit touches: none for one that only adds a step. */
@@ -558,46 +558,46 @@ public final class Conversation {
      * The change said back done, as if the user had typed it — its words in the chat, its checks, its undo —, while
      * the test is as it was when it was read; else said again.
      */
-    private BuildState confirm(Proposal waiting, String message) {
+    private BuildState confirm(Proposal waiting, Said message) {
         if (waiting == null) {
             session.addToChat(Kind.USER, message);
-            return session.addToChat(Kind.INFO, "Nothing waits for a yes: say what the test should do, or a change of its steps.");
+            return session.addToChat(Kind.INFO, Said.of("chat.nothingWaitsYes"));
         }
         if (!waiting.plan().equals(session.planNow())) {
             session.addToChat(Kind.USER, message);
-            return session.addToChat(Kind.PROBLEM, "The test changed since I read that: nothing done. Say the change again.");
+            return session.addToChat(Kind.PROBLEM, Said.of("chat.changedSinceRead"));
         }
         return take(waiting.command(), waiting.command().said());
     }
 
     /** The last order that changed the test undone: the test saved, and shown, as it was before it. */
-    private BuildState undo(String message) {
+    private BuildState undo(Said message) {
         session.addToChat(Kind.USER, message);
         Optional<ChangeHistory.Change> last = history.toUndo(session.planNow());
-        if (last.isEmpty()) return session.addToChat(Kind.INFO, "Nothing to undo: the chat changed nothing of this test since it was opened. The order that began a new test is not undone: remove its steps instead.");
-        String refused = restore(last.get().before());
+        if (last.isEmpty()) return session.addToChat(Kind.INFO, Said.of("chat.nothingToUndo"));
+        Said refused = restore(last.get().before());
         if (refused != null) return session.addToChat(Kind.PROBLEM, refused);
         history.undid(last.get());
-        return session.addToChat(Kind.DONE, "Undone: " + last.get().said() + ". Say “redo” to do it again.");
+        return session.addToChat(Kind.DONE, Said.of("chat.undone", last.get().said()));
     }
 
     /** The last order undone done again: the test saved, and shown, as that order had left it. */
-    private BuildState redo(String message) {
+    private BuildState redo(Said message) {
         session.addToChat(Kind.USER, message);
         Optional<ChangeHistory.Change> last = history.toRedo(session.planNow());
-        if (last.isEmpty()) return session.addToChat(Kind.INFO, "Nothing to redo: “redo” does again what “undo” undid, until the test changes otherwise.");
-        String refused = restore(last.get().after());
+        if (last.isEmpty()) return session.addToChat(Kind.INFO, Said.of("chat.nothingToRedo"));
+        Said refused = restore(last.get().after());
         if (refused != null) return session.addToChat(Kind.PROBLEM, refused);
         history.redid(last.get());
-        return session.addToChat(Kind.DONE, "Redone: " + last.get().said() + ".");
+        return session.addToChat(Kind.DONE, Said.of("chat.redone", last.get().said()));
     }
 
     /** The test saved and shown as that plan says: null when done, else why it was refused, the test kept as it was. */
-    private String restore(TestPlan plan) {
+    private Said restore(TestPlan plan) {
         try {
             keep.accept(new TestToSave(session.testSiteId(), plan));
         } catch (JTestsException refused) {
-            return refused.getMessage();
+            return refused.said();
         }
         session.showRestoredPlan(plan);
         return null;
@@ -609,13 +609,13 @@ public final class Conversation {
      */
     public BuildState stop() {
         StoppableWork now = job;
-        if (working && !now.stopAsked()) session.addToChatAtOnce(Kind.INFO, "Stopping…");
+        if (working && !now.stopAsked()) session.addToChatAtOnce(Kind.INFO, Said.of("chat.stopping"));
         now.stop();
         proposed = null;
         choosing = null;
         if (!queued.isEmpty()) {
             queued.clear();
-            session.addToChatAtOnce(Kind.INFO, "Your enqueued messages are dropped.");
+            session.addToChatAtOnce(Kind.INFO, Said.of("chat.enqueuedDropped"));
         }
         return session.withTheChatNow();
     }
@@ -629,17 +629,17 @@ public final class Conversation {
         Enqueued waiting = waitingForLogin;
         waitingForLogin = null;
         if (waiting == null) return;
-        session.addToChat(Kind.INFO, "The login is given: JTests goes on with your message.");
+        session.addToChat(Kind.INFO, Said.of("chat.loginGiven"));
         try {
             take(waiting.command(), waiting.message(), waiting.chosen());
         } catch (JTestsException refused) {
-            session.addToChat(Kind.of(refused), refused.getMessage());
+            session.addToChat(Kind.of(refused), refused.said());
         }
     }
 
     /** Refuses what must wait for the builder: another message's work, a change of test, a demo. */
     void refuseWhileWorking() {
-        if (working) throw new JTestsException("JTests is still working on your last request: wait, or stop it.");
+        if (working) throw new JTestsException(Said.of("chat.stillWorking"));
     }
 
     /** Whether the conversation is at work — the builder on a message, or the enqueued ones being taken: the state says so. */
@@ -658,11 +658,11 @@ public final class Conversation {
 
     /** What the user asked added to the test, on the builder's thread: see {@link TestBuilder#build}. */
     private BuildState build(String request, Credentials siteLogin, TestPlan before) {
-        return runBuilder(request, builder -> builder.build(request, siteLogin), before);
+        return runBuilder(Said.asIs(request), builder -> builder.build(request, siteLogin), before);
     }
 
     /** The test's step of that index changed as the user said, on the builder's thread: see {@link TestBuilder#changeStep}. */
-    private BuildState changeStep(String said, int index, String instruction, Credentials siteLogin, TestPlan before) {
+    private BuildState changeStep(Said said, int index, String instruction, Credentials siteLogin, TestPlan before) {
         return runBuilder(said, builder -> builder.changeStep(index, instruction, siteLogin), before);
     }
 
@@ -672,9 +672,9 @@ public final class Conversation {
      * —, then the messages enqueued meanwhile are taken. A message refused for want of the site's login is kept, to
      * say again once it is given.
      */
-    private BuildState runBuilder(String said, Consumer<TestBuilder> task, TestPlan before) {
+    private BuildState runBuilder(Said said, Consumer<TestBuilder> task, TestPlan before) {
         StoppableWork now = new StoppableWork(STOPPED);
-        Enqueued asked = taking != null && taking.message().equals(said) ? taking : new Enqueued(ChatCommand.read(said), said, null);
+        Enqueued asked = taking != null && taking.message().equals(said) ? taking : new Enqueued(ChatCommand.read(said.english()), said, null);
         session.handToTheBuilder(said, () -> {
             working = true;
             job = now;
@@ -688,7 +688,7 @@ public final class Conversation {
                 waitingForLogin = asked;
             } catch (RuntimeException unexpected) {
                 LOG.log(Level.WARNING, "the builder stopped", unexpected);
-                session.addToChat(Kind.PROBLEM, "Something went wrong: " + unexpected.getMessage());
+                session.addToChat(Kind.PROBLEM, Said.of("chat.wentWrong", String.valueOf(unexpected.getMessage())));
             } finally {
                 history.record(before, session.planNow(), said);
                 draining = true;
@@ -705,9 +705,9 @@ public final class Conversation {
     }
 
     /** A message enqueued: what it asks, and the words the chat shows for it. */
-    private record Enqueued(ChatCommand command, String message, Proposal answering, boolean chosen) {
+    private record Enqueued(ChatCommand command, Said message, Proposal answering, boolean chosen) {
 
-        Enqueued(ChatCommand command, String message, Proposal answering) {
+        Enqueued(ChatCommand command, Said message, Proposal answering) {
             this(command, message, answering, false);
         }
     }
@@ -716,9 +716,9 @@ public final class Conversation {
      * A message sent while the builder works: said in the conversation as enqueued, and taken once it has finished.
      * Never waits for the builder.
      */
-    private BuildState enqueue(ChatCommand command, String message) {
+    private BuildState enqueue(ChatCommand command, Said message) {
         queued.add(new Enqueued(command, message, proposed));
-        return session.addToChatAtOnce(Kind.QUEUED, "Enqueued: " + session.scrub(message));
+        return session.addToChatAtOnce(Kind.QUEUED, Said.of("chat.enqueued", message.scrubbed(session::scrub)));
     }
 
     /** The messages enqueued while the builder worked, taken in order, until one sets it to work again. */
@@ -729,13 +729,13 @@ public final class Conversation {
                 if (answer && next.answering() != proposed) {
                     // sent before the change it would answer was said back: it answers nothing
                     session.addToChat(Kind.USER, next.message());
-                    session.addToChat(Kind.INFO, "That “" + next.message() + "” came before the change I read: nothing done. Read it, then answer.");
+                    session.addToChat(Kind.INFO, Said.of("chat.answerTooEarly", next.message()));
                     continue;
                 }
                 // typed while the builder worked, ahead of what it would answer: taken as it was sent, never asked about
                 take(next.command(), next.message(), true);
             } catch (JTestsException refused) {
-                session.addToChat(Kind.of(refused), refused.getMessage());
+                session.addToChat(Kind.of(refused), refused.said());
             }
             if (working) return;
         }
@@ -745,34 +745,33 @@ public final class Conversation {
      * The test's login done by hand from now on — a site with a captcha, a code by text message —: JTests' login steps
      * dropped, the test pausing there, in a window, for a person to log in.
      */
-    private BuildState loginByHand(String message) {
+    private BuildState loginByHand(Said message) {
         refuseWhileWorking();
         session.addToChat(Kind.USER, message);
         BuildState state = session.state();
-        if (state.steps().isEmpty()) return session.addToChat(Kind.PROBLEM, "The test has no step yet: say first what it should do.");
-        if (state.login() != null && state.login().byHand()) return session.addToChat(Kind.INFO, "The login is already by hand.");
+        if (state.steps().isEmpty()) return session.addToChat(Kind.PROBLEM, Said.of("chat.noStepSayFirst"));
+        if (state.login() != null && state.login().byHand()) return session.addToChat(Kind.INFO, Said.of("chat.alreadyByHand"));
         TestToSave current = session.testToSave();
         TestPlan plan = current.test();
         TestPlan byHand = plan.withLoginByHand();
         try {
             keep.accept(new TestToSave(current.siteId(), byHand));
         } catch (JTestsException refused) {
-            return session.addToChat(Kind.PROBLEM, refused.getMessage());
+            return session.addToChat(Kind.PROBLEM, refused.said());
         }
         session.showEditedPlan(byHand, IntStream.range(0, plan.steps().size()).boxed().toList());
-        return session.addToChat(Kind.DONE, "Step " + TestPlan.LOGIN_STEP + " is now a login by hand: the test pauses there, "
-                + "in a browser window, for a person to log in. Run it with its window shown.");
+        return session.addToChat(Kind.DONE, Said.of("chat.nowByHand", TestPlan.LOGIN_STEP));
     }
 
     /** A simple change the chat asked, done and saved at once, and said in the conversation. */
-    private BuildState editInChat(String message, List<PlanEdit> edits, String done) {
+    private BuildState editInChat(Said message, List<PlanEdit> edits, Said done) {
         refuseWhileWorking();
         session.addToChat(Kind.USER, message);
         try {
             TestPlan saved = edit.apply(session.testToSave(), edits);
             session.showEditedPlan(saved, edits.stream().map(PlanEdit::from).toList());
         } catch (JTestsException refused) {
-            return session.addToChat(Kind.PROBLEM, refused.getMessage());
+            return session.addToChat(Kind.PROBLEM, refused.said());
         }
         return session.addToChat(Kind.DONE, done);
     }
@@ -788,14 +787,12 @@ public final class Conversation {
 
     /** The index, in the test's steps, of the step the user numbered; refused for the login and for a step there is not. */
     private static int indexOf(BuildState state, int number) {
-        if (number == TestPlan.OPEN_STEP) throw new JTestsException("Step 1 opens the site: it stays, at the site's address.");
-        if (state.login() != null && number == TestPlan.LOGIN_STEP) {
-            throw new JTestsException("Step " + number + " is the login: select it to see how it logs in, or say “log in by hand”.");
-        }
+        if (number == TestPlan.OPEN_STEP) throw new JTestsException(Said.of("chat.stepOneOpens"));
+        if (state.login() != null && number == TestPlan.LOGIN_STEP) throw new JTestsException(Said.of("chat.stepIsLogin", number));
         int index = number - state.firstStepNumber();
         if (index < 0 || index >= state.steps().size()) {
-            throw new JTestsException(state.steps().isEmpty() ? "The test has no step yet." : "There is no step " + number + ": the steps are "
-                    + state.firstStepNumber() + " to " + (state.firstStepNumber() + state.steps().size() - 1) + ".");
+            throw new JTestsException(state.steps().isEmpty() ? Said.of("chat.noStepYet")
+                    : Said.of("chat.noSuchStep", number, range(state)));
         }
         return index;
     }

@@ -29,6 +29,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.prompt.SameWords;
 import org.jtools.jtests.core.step.BrowserStep;
@@ -79,11 +80,11 @@ final class StepWords {
      * @param first    the number of the first of them
      * @param named    the numbers of the steps the model read in it
      */
-    static String doubt(String sentence, List<PlanStep> steps, int first, List<Integer> named) {
-        if (named.isEmpty() || sentence.matches("(?s).*\\d.*") || BY_PLACE.matcher(sentence.toLowerCase(Locale.ROOT)).find()) return "";
+    static Said doubt(String sentence, List<PlanStep> steps, int first, List<Integer> named) {
+        if (named.isEmpty() || sentence.matches("(?s).*\\d.*") || BY_PLACE.matcher(sentence.toLowerCase(Locale.ROOT)).find()) return Said.NOTHING;
         int colon = sentence.indexOf(':');
         List<String> asked = words(colon < 0 ? sentence : sentence.substring(0, colon));
-        if (asked.isEmpty()) return "";
+        if (asked.isEmpty()) return Said.NOTHING;
         List<Integer> without = new ArrayList<>();
         List<Integer> others = new ArrayList<>();
         boolean anyHas = false;
@@ -94,14 +95,11 @@ final class StepWords {
             if (named.contains(number) && !has) without.add(number);
             if (!named.contains(number) && has) others.add(number);
         }
-        if (!anyHas || without.isEmpty()) return "";
-        String doubtful = (without.size() == 1 ? "Step " : "Steps ") + joined(without);
-        if (others.isEmpty()) {
-            return doubtful + " (" + captions(steps, first, without) + ") " + (without.size() == 1 ? "has" : "have") + " none of your words.";
-        }
-        return doubtful + (without.size() == 1 ? " has" : " have") + " none of your words, " + (others.size() == 1 ? "step " : "steps ")
-                + joined(others) + " (" + captions(steps, first, others) + ") " + (others.size() == 1 ? "has" : "have")
-                + ": if you meant " + (others.size() == 1 ? "it" : "them") + ", say “no”, then name the steps by their numbers.";
+        if (!anyHas || without.isEmpty()) return Said.NOTHING;
+        if (others.isEmpty()) return Said.count("words.noneOfYours", without.size(), joined(without), captions(steps, first, without));
+        String key = without.size() == 1 ? (others.size() == 1 ? "words.oneElseOne" : "words.oneElseMany")
+                : (others.size() == 1 ? "words.manyElseOne" : "words.manyElseMany");
+        return Said.of(key, joined(without), joined(others), captions(steps, first, others));
     }
 
     /**
@@ -126,28 +124,27 @@ final class StepWords {
      * (Type the guest's name), and I read before it", for a step inserted or moved. The step is the one the words after
      * "before" or "after" name best, alone; empty when the sentence says neither, both, or names no step alone.
      */
-    static String placeDoubt(String sentence, List<PlanStep> steps, int first, ChatCommand read) {
+    static Said placeDoubt(String sentence, List<PlanStep> steps, int first, ChatCommand read) {
         int colon = sentence.indexOf(':');
         String lower = (colon < 0 ? sentence : sentence.substring(0, colon)).toLowerCase(Locale.ROOT);
         Matcher place = PLACE.matcher(lower);
-        if (!place.find()) return "";
+        if (!place.find()) return Said.NOTHING;
         boolean saidBefore = place.group(1).equals("before") || place.group(1).equals("avant");
         String words = place.group(2);
-        if (place.find()) return "";
+        if (place.find()) return Said.NOTHING;
         int named = namedBest(words, steps);
-        if (named < 0) return "";
+        if (named < 0) return Said.NOTHING;
         int number = first + named;
         boolean readBefore;
         switch (read) {
             case ChatCommand.Insert insert when insert.number() == number -> readBefore = insert.before();
-            case ChatCommand.Insert insert when !saidBefore && insert.before() && insert.number() == number + 1 -> { return ""; }
-            case ChatCommand.Insert insert when saidBefore && !insert.before() && insert.number() == number - 1 -> { return ""; }
+            case ChatCommand.Insert insert when !saidBefore && insert.before() && insert.number() == number + 1 -> { return Said.NOTHING; }
+            case ChatCommand.Insert insert when saidBefore && !insert.before() && insert.number() == number - 1 -> { return Said.NOTHING; }
             case ChatCommand.Move move when move.target() == number -> readBefore = move.before();
-            default -> { return ""; }
+            default -> { return Said.NOTHING; }
         }
-        if (readBefore == saidBefore) return "";
-        return "Your sentence says " + (saidBefore ? "before" : "after") + " step " + number + " (" + captions(steps, first, List.of(number))
-                + "), and I read " + (readBefore ? "before" : "after") + " it: if that is not what you meant, say “no”, then say it with the step numbers.";
+        if (readBefore == saidBefore) return Said.NOTHING;
+        return Said.of(saidBefore ? "words.saysBeforeReadAfter" : "words.saysAfterReadBefore", number, captions(steps, first, List.of(number)));
     }
 
     /** The index of the one step that has the most of these words; -1 when none has any, or two have as many. */
@@ -170,10 +167,11 @@ final class StepWords {
     }
 
     /** "3, 4 and 5". */
-    private static String joined(List<Integer> numbers) {
-        String all = numbers.stream().map(String::valueOf).collect(Collectors.joining(", "));
-        int last = all.lastIndexOf(", ");
-        return last < 0 ? all : all.substring(0, last) + " and " + all.substring(last + 2);
+    /** "3", "3 and 5", "3, 4 and 5": every number said, never a range. */
+    private static Said joined(List<Integer> numbers) {
+        if (numbers.size() == 1) return Said.asIs(String.valueOf(numbers.getFirst()));
+        return Said.of("numbers.list", numbers.subList(0, numbers.size() - 1).stream().map(String::valueOf).collect(Collectors.joining(", ")),
+                numbers.getLast());
     }
 
     private static String captions(List<PlanStep> steps, int first, List<Integer> numbers) {

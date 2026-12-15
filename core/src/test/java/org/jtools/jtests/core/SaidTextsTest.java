@@ -45,7 +45,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * JTests' sentences (said.properties, said_fr.properties): the same keys in both languages, each with the same values
- * {0}, {1}…, every key a sentence of core asks for there, and every key there asked for.
+ * {0}, {1}…, every key a sentence of the program asks for there, and every key there asked for.
  */
 class SaidTextsTest {
 
@@ -66,13 +66,18 @@ class SaidTextsTest {
     }
 
     @Test
-    void coreAsksOnlyForKeysTheCatalogueHasAndEveryKeyIsAsked() throws IOException, URISyntaxException {
+    void theProgramAsksOnlyForKeysTheCatalogueHasAndEveryKeyIsAsked() throws IOException, URISyntaxException {
         Map<String, String> english = entries(BUNDLE + ".properties");
         Set<String> areas = english.keySet().stream().map(key -> key.substring(0, key.indexOf('.'))).collect(Collectors.toSet());
         Set<String> asked = new TreeSet<>();
-        Path sources = Path.of(SaidTextsTest.class.getProtectionDomain().getCodeSource().getLocation().toURI())
-                .resolve("../../src/main/java").normalize();
-        try (Stream<Path> files = Files.walk(sources)) {
+        // every module's sources: the browser module says the login's sentences
+        Path project = Path.of(SaidTextsTest.class.getProtectionDomain().getCodeSource().getLocation().toURI()).resolve("../../..").normalize();
+        List<Path> sources;
+        try (Stream<Path> modules = Files.list(project)) {
+            sources = modules.map(module -> module.resolve("src/main/java")).filter(Files::isDirectory).toList();
+        }
+        assertTrue(sources.size() > 1, "the modules' sources are found: " + sources);
+        for (Path source : sources) try (Stream<Path> files = Files.walk(source)) {
             for (Path file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
                 Matcher literal = LITERAL.matcher(Files.readString(file));
                 while (literal.find()) {
@@ -83,7 +88,7 @@ class SaidTextsTest {
         }
         List<String> missing = asked.stream()
                 .filter(key -> !english.containsKey(key) && !english.containsKey(key + ".one")).toList();
-        assertEquals(List.of(), missing, "every key core asks for is in said.properties");
+        assertEquals(List.of(), missing, "every key the program asks for is in said.properties");
         List<String> unused = english.keySet().stream()
                 .filter(key -> !asked.contains(key) && !asked.contains(key.replaceFirst("\\.(one|other)$", ""))).toList();
         assertEquals(List.of(), unused, "every key of said.properties is asked for");

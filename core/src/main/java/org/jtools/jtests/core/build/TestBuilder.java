@@ -79,7 +79,7 @@ final class TestBuilder {
                 state = stoppable(() -> session.askMore(request, siteLogin));
             }
             if (!state.ready()) {
-                say(Kind.PROBLEM, state.message().isEmpty() ? Said.of("builder.notReady") : Said.asIs(state.message()));
+                say(Kind.PROBLEM, state.said().isEmpty() ? Said.of("builder.notReady") : state.said());
                 return;
             }
             if (fresh) say(Kind.DONE, state.login() != null ? Said.of("builder.loggedIn", TestPlan.LOGIN_STEP) : Said.of("builder.siteOpen", TestPlan.OPEN_STEP));
@@ -382,7 +382,7 @@ final class TestBuilder {
                             say(Kind.DONE, Said.of("builder.nowChecks", checked, check.caption()));
                             return true;
                         }
-                        case StepOutcome.NotHeld(String message) -> say(Kind.INFO, Said.asIs(message));
+                        case StepOutcome.NotHeld(Said said) -> say(Kind.INFO, said);
                         case StepOutcome.NoExpected _ -> {
                             return false;
                         }
@@ -460,9 +460,9 @@ final class TestBuilder {
                     fulfilled = summary;
                     return added;
                 }
-                case StepOutcome.NoExpected(String message) -> {
+                case StepOutcome.NoExpected(Said said) -> {
                     // no expected result found: the action stays without one
-                    say(Kind.INFO, Said.asIs(message));
+                    say(Kind.INFO, said);
                     keep.accept(session.testToSave());
                     if (added) return true;
                 }
@@ -504,12 +504,12 @@ final class TestBuilder {
                 keep.accept(session.testToSave());
                 yield true;
             }
-            case StepOutcome.NotHeld(String message) -> {
-                say(Kind.INFO, Said.asIs(message));
+            case StepOutcome.NotHeld(Said said) -> {
+                say(Kind.INFO, said);
                 yield false;
             }
-            case StepOutcome.NoExpected(String message) -> {
-                say(Kind.INFO, Said.asIs(message));
+            case StepOutcome.NoExpected(Said said) -> {
+                say(Kind.INFO, said);
                 keep.accept(session.testToSave());
                 yield true;
             }

@@ -25,9 +25,10 @@ import java.util.List;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.WebAddress;
-import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.port.Browser.BrowserException;
+import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.step.BrowserStep;
 
 /**
@@ -59,7 +60,7 @@ final class SiteConnection {
      * doing it there.
      * A failure leaves the site half open: forget it.
      */
-    String open(String site, URI target, Credentials login, boolean shown) throws BrowserException {
+    Said open(String site, URI target, Credentials login, boolean shown) throws BrowserException {
         closeBrowser();
         siteId = site;
         credentials = login;
@@ -72,15 +73,15 @@ final class SiteConnection {
         loginSteps = done.steps();
         loginByHand = false;
         connection = done.loggedIn() ? Connection.LOGGED_IN : Connection.LOGIN_BY_HAND;
-        if (!done.loggedIn() && !shown) return showForLoginByHand(target, done.message());
-        return done.message();
+        if (!done.loggedIn() && !shown) return showForLoginByHand(target, done.said());
+        return done.said();
     }
 
     /**
      * Opens the site anew in a window for a demo, not logged in — the demo types the login itself, the browser holding
      * {@code login} for its placeholders. A failure leaves the site half open: forget it.
      */
-    String openForDemo(String site, URI target, Credentials login) throws BrowserException {
+    Said openForDemo(String site, URI target, Credentials login) throws BrowserException {
         closeBrowser();
         siteId = site;
         credentials = login;
@@ -92,7 +93,7 @@ final class SiteConnection {
         loginSteps = List.of();
         loginByHand = false;
         connection = Connection.LOGGED_IN;
-        return "";
+        return Said.NOTHING;
     }
 
     /** The user has logged in by hand: the origin is the page's now, and the test will pause there for them. */
@@ -110,28 +111,28 @@ final class SiteConnection {
      * Logs in on the page as it is now, with the site's login given since it was opened: the steps become the test's
      * login, the origin the page's once logged in. A login that does not go through is left to the user, by hand.
      */
-    String logInHere(Credentials login) throws BrowserException {
+    Said logInHere(Credentials login) throws BrowserException {
         Browser.Login done = browser().logIn(login);
         credentials = login;
         if (!done.loggedIn()) {
             connection = Connection.LOGIN_BY_HAND;
-            return shown ? done.message() : showForLoginByHand(URI.create(browser().snapshot().url()), done.message());
+            return shown ? done.said() : showForLoginByHand(URI.create(browser().snapshot().url()), done.said());
         }
         loginSteps = done.steps();
         origin = WebAddress.originOf(URI.create(browser().snapshot().url()));
-        return done.message();
+        return done.said();
     }
 
     /**
      * A login JTests could not do, out of sight: the page opened again at {@code at} in a window, for the user to log
      * in there by hand. The window stays the session's browser — it is the one logged in.
      */
-    private String showForLoginByHand(URI at, String why) throws BrowserException {
+    private Said showForLoginByHand(URI at, Said why) throws BrowserException {
         closeBrowser();
         browser = browsers.launch(true);
         shown = true;
         browser.openForLoginByHand(at, credentials);
-        return "A browser window opened for the login. " + why;
+        return Said.sentences(Said.of("connection.windowForLogin"), why);
     }
 
     /** The login is the user's, by hand in the window: a test whose login is by hand, played again in Build or shown in Demo. */
@@ -161,7 +162,7 @@ final class SiteConnection {
     /** The browser, once connected. */
     Browser browser() {
         Browser open = browser;
-        if (open == null) throw new JTestsException("Connect to the application first.");
+        if (open == null) throw new JTestsException(Said.of("connection.connectFirst"));
         return open;
     }
 
@@ -169,7 +170,7 @@ final class SiteConnection {
     Browser loggedInBrowser() {
         Browser open = browser();
         if (connection == Connection.LOGIN_BY_HAND) {
-            throw new JTestsException("Log in by hand in the browser window first, then say you are logged in.");
+            throw new JTestsException(Said.of("connection.logInByHandFirst"));
         }
         return open;
     }

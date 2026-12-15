@@ -105,6 +105,13 @@ Its TypeScript mirror is `frontend/src/app/api.service.ts`.
    `texts.properties` and `texts_fr.properties` (`{{ 'key' | t }}`, written whole, one per sentence): the specs read
    the English ones (`testing-texts.ts`), and `PageTextsTest` checks that both languages have every key the page asks
    for and that the page shows no English of its own.
+4. **What the chat says** is a `Said` (core): a key of core's `said.properties` and `said_fr.properties`, and its
+   values — numbers, a user's or a model's words as they came (`Said.asIs`), other sentences. A chat line, a
+   `JTestsException`, the state's message keep it as it is, and the API writes it in the page's language at each
+   request (`said.in(exchange.language())`), so the chat's lines change language with the page. Keys are written whole,
+   a count's as `.one` and `.other` (`Said.count`); `SaidTextsTest` checks that both languages have the same keys and
+   values, and that every module asks only for keys there and for each of them. The log, a model's prompt and what it
+   is told of its refused answers stay English (`said.english()`).
 
 **What goes through `JTests`, and what does not.** Anything about Build goes through `JTests`: the chat, the test it
 works on, its browser, its demo, the page it reads — `BuildApi` calls `JTests` only, its state included

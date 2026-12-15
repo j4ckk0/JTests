@@ -27,6 +27,8 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.jtools.jtests.core.Said;
+
 /**
  * A check, with no model, of the kind of edit a model read in a sentence, against the verb the sentence starts with: a
  * small model sometimes reads another kind of edit than the one asked — "copy the steps that save the date" read as a
@@ -68,12 +70,12 @@ final class EditKind {
      * Why the edit read may not be the one asked: "I read a check, while your sentence says “copy”: …"; empty when the
      * sentence starts with no verb known here, or with one that asks for the kind read.
      */
-    static String doubt(String sentence, ChatCommand read) {
+    static Said doubt(String sentence, ChatCommand read) {
         String asked = sentence.strip();
         // accents taken off one for one: the offsets in the plain text are those in the user's own
         String plain = Normalizer.normalize(asked, Normalizer.Form.NFC);
         plain = Normalizer.normalize(plain, Normalizer.Form.NFD).replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT).replace('’', '\'');
-        if (plain.length() != Normalizer.normalize(asked, Normalizer.Form.NFC).length()) return "";
+        if (plain.length() != Normalizer.normalize(asked, Normalizer.Form.NFC).length()) return Said.NOTHING;
         asked = Normalizer.normalize(asked, Normalizer.Form.NFC);
         Matcher polite = ChatCommand.POLITE_START.matcher(plain);
         int from = polite.lookingAt() ? polite.end() : 0;
@@ -81,28 +83,27 @@ final class EditKind {
         for (Verb verb : VERBS) {
             Matcher start = verb.start().matcher(rest);
             if (!start.lookingAt()) continue;
-            if (verb.kinds().contains(read.getClass())) return "";
-            return "I read " + kind(read) + ", while your sentence says “" + asked.substring(from, from + start.end())
-                    + "”: if that is not what you meant, say “no”, then say it with the step numbers.";
+            if (verb.kinds().contains(read.getClass())) return Said.NOTHING;
+            return Said.of("kind.doubt", kind(read), asked.substring(from, from + start.end()));
         }
-        return "";
+        return Said.NOTHING;
     }
 
     /** What an edit is, said in a few words. */
-    static String kind(ChatCommand edit) {
-        return switch (edit) {
-            case ChatCommand.Remove _ -> "steps removed";
-            case ChatCommand.DropCheck _ -> "a check dropped";
-            case ChatCommand.Move _, ChatCommand.MoveToEdge _ -> "steps moved";
-            case ChatCommand.Swap _ -> "two steps swapped";
-            case ChatCommand.Rename _ -> "a step renamed";
-            case ChatCommand.Change _ -> "a step changed";
-            case ChatCommand.Insert _ -> "a step inserted";
-            case ChatCommand.Expect _ -> "a check";
-            case ChatCommand.Duplicate _ -> "steps duplicated";
-            case ChatCommand.ReplaceValue _ -> "a value replaced";
-            case ChatCommand.Several _ -> "several checks or changes";
-            default -> "another edit";
-        };
+    static Said kind(ChatCommand edit) {
+        return Said.of(switch (edit) {
+            case ChatCommand.Remove _ -> "kind.remove";
+            case ChatCommand.DropCheck _ -> "kind.dropCheck";
+            case ChatCommand.Move _, ChatCommand.MoveToEdge _ -> "kind.move";
+            case ChatCommand.Swap _ -> "kind.swap";
+            case ChatCommand.Rename _ -> "kind.rename";
+            case ChatCommand.Change _ -> "kind.change";
+            case ChatCommand.Insert _ -> "kind.insert";
+            case ChatCommand.Expect _ -> "kind.expect";
+            case ChatCommand.Duplicate _ -> "kind.duplicate";
+            case ChatCommand.ReplaceValue _ -> "kind.replaceValue";
+            case ChatCommand.Several _ -> "kind.several";
+            default -> "kind.other";
+        });
     }
 }

@@ -78,7 +78,7 @@ public final class BuildSession {
     private final TestDraft draft = new TestDraft();
     private final ChatLog chat = new ChatLog();
     private final DemoControl demo;
-    private String message = "";
+    private Said message = Said.NOTHING;
     private volatile BuildState state;
     /** Whether the browser is where the test's last step left it: the model can go on from there. */
     private boolean ready;
@@ -133,7 +133,7 @@ public final class BuildSession {
         synchronized (lock) {
             try {
                 site.confirmLoggedIn();
-                message = "Logged in by hand.";
+                message = Said.of("session.loggedInByHand");
                 AfterLogin next = afterLogin;
                 afterLogin = AfterLogin.NOTHING;
                 if (next == AfterLogin.START_THE_TEST) startHere(draft.testName(), draft.siteId(), draft.request(), Credentials.none());
@@ -161,7 +161,7 @@ public final class BuildSession {
      * Nothing is kept until the first step is.
      */
     public BuildState newTest(String siteId, String address, String name, String asked, Credentials siteLogin) {
-        if (asked == null || asked.isBlank()) throw new JTestsException("Say what the test should do.");
+        if (asked == null || asked.isBlank()) throw new JTestsException(Said.of("chat.sayWhat"));
         synchronized (lock) {
             demo.end();
             draft.clear();
@@ -201,7 +201,7 @@ public final class BuildSession {
             draft.load(siteId, plan);
             ready = false;
             afterLogin = AfterLogin.NOTHING;
-            message = "";
+            message = Said.NOTHING;
             beginTheChatAgain();
             return publish();
         }
@@ -217,7 +217,7 @@ public final class BuildSession {
             draft.begin(name, siteId, "", url, WebAddress.originOf(url), List.of(), false, null);
             ready = false;
             afterLogin = AfterLogin.NOTHING;
-            message = "";
+            message = Said.NOTHING;
             beginTheChatAgain();
             return publish();
         }
@@ -241,13 +241,13 @@ public final class BuildSession {
      * without a test; a demo under way ended; then {@code atWork} marks the conversation at work, and the words are
      * said in the chat — the state published says both.
      */
-    BuildState handToTheBuilder(String said, Runnable atWork) {
+    BuildState handToTheBuilder(Said said, Runnable atWork) {
         synchronized (lock) {
             refuseWhileWorking();
-            if (!draft.hasTest()) throw new JTestsException("Choose a test, or create one, first.");
+            if (!draft.hasTest()) throw new JTestsException(Said.of("chat.chooseTest"));
             demo.end();
             atWork.run();
-            chat.add(ChatEntry.Kind.USER, Said.asIs(site.scrub(said)));
+            chat.add(ChatEntry.Kind.USER, said.scrubbed(site::scrub));
             return publish();
         }
     }
@@ -279,7 +279,7 @@ public final class BuildSession {
     /** The state as the last operation left it, with the conversation as it is now: read without the lock. */
     BuildState withTheChatNow() {
         BuildState last = state;
-        return new BuildState(last.siteId(), last.connection(), last.url(), last.message(), last.testName(), last.request(), last.login(),
+        return new BuildState(last.siteId(), last.connection(), last.url(), last.said(), last.testName(), last.request(), last.login(),
                 last.steps(), last.firstStepNumber(), last.checks(), last.testSource(), last.ready(), last.demo(), last.windowShown(),
                 chat.entries(), conversationBusy());
     }
@@ -410,8 +410,7 @@ public final class BuildSession {
             } catch (BrowserException failure) {
                 int number = stepNumber(draft.steps().size());
                 putTheHeldBack(held.subList(played, held.size()));
-                throw new JTestsException("Step " + number + " no longer works on the site: " + site.scrub(failure.getMessage())
-                        + " Change it or delete it, then say again what the test should do.");
+                throw new JTestsException(Said.of("session.noLongerWorks", number, site.scrub(failure.getMessage())));
             } catch (RuntimeException failed) {
                 putTheHeldBack(held.subList(played, held.size()));
                 throw failed;
@@ -434,7 +433,7 @@ public final class BuildSession {
     List<Integer> replaceValue(String from, String to) {
         synchronized (lock) {
             if (!site.scrub(to).equals(to) || to.contains("{{") || from.contains("{{")) {
-                throw new JTestsException("That value stands for the site's login: a test types it from the login, never as a value.");
+                throw new JTestsException(Said.of("session.valueIsLogin"));
             }
             if (draft.isExpecting()) draft.skipExpected();
             draft.dropProposal();
@@ -493,7 +492,7 @@ public final class BuildSession {
         try {
             return org.jtools.jtests.core.step.StepParser.stored(org.jtools.jtests.core.step.StepJson.of(step), draft.origin());
         } catch (InvalidStepException refused) {
-            throw new JTestsException("That value cannot go in a step: " + refused.getMessage());
+            throw new JTestsException(Said.of("session.valueRefused", refused.getMessage()));
         }
     }
 
@@ -551,7 +550,7 @@ public final class BuildSession {
                 if (!refused.add(answer.replaceAll("\\s+", ""))) break;
             }
         }
-        throw new JTestsException("The model gave no edit JTests can check after " + tries + " tries. The last one: " + reason);
+        throw new JTestsException(Said.of("session.noEdit", tries, reason));
     }
 
     /** The steps taken out put back after the one that replaced the first of them. */
@@ -583,7 +582,7 @@ public final class BuildSession {
             draft.clear();
             ready = false;
             afterLogin = AfterLogin.NOTHING;
-            message = "";
+            message = Said.NOTHING;
             return publish();
         }
     }
@@ -594,11 +593,11 @@ public final class BuildSession {
      * works stops it there. A login by hand already done is kept, with the browser: the person is not asked again.
      */
     public BuildState askMore(String more, Credentials siteLogin) {
-        if (more == null || more.isBlank()) throw new JTestsException("Say what the test should do next.");
+        if (more == null || more.isBlank()) throw new JTestsException(Said.of("session.sayNext"));
         synchronized (lock) {
-            if (!draft.hasTest()) throw new JTestsException("Choose a test, or start a new one.");
+            if (!draft.hasTest()) throw new JTestsException(Said.of("session.chooseTest"));
             demo.end();
-            message = "";
+            message = Said.NOTHING;
             if (!keepsTheBrowser()) goToTheLastStep(siteLogin);
             // a login by hand first: the user says it again once logged in
             if (ready) draft.askMore(more.strip());
@@ -614,7 +613,7 @@ public final class BuildSession {
             draft.load(draft.siteId(), plan);
             // only the captions changed: the browser is where it was; otherwise the steps are played again first
             ready = ready && sameSteps;
-            message = "";
+            message = Said.NOTHING;
             return publish();
         }
     }
@@ -629,11 +628,11 @@ public final class BuildSession {
      */
     public StepOutcome.Offer proposeNext() {
         synchronized (lock) {
-            if (!draft.hasTest()) throw new JTestsException("Choose a test, or start a new one.");
-            if (!ready) throw new JTestsException("Say what the test should do next: the steps are played again first.");
+            if (!draft.hasTest()) throw new JTestsException(Said.of("session.chooseTest"));
+            if (!ready) throw new JTestsException(Said.of("session.sayNextPlayed"));
             Browser browser = site.loggedInBrowser();
             LanguageModel model = models.get();
-            message = "";
+            message = Said.NOTHING;
             site.clearHighlightQuietly();
             StepOutcome.Offer offer;
             try {
@@ -650,11 +649,10 @@ public final class BuildSession {
                     }
                     case NextStep.Refused(String lastRefusal) -> {
                         if (!draft.isExpecting()) {
-                            throw new JTestsException("The model gave no step that can be shown after " + StepAsker.ATTEMPTS
-                                    + " tries. The last one: " + lastRefusal);
+                            throw new JTestsException(Said.of("session.noStep", StepAsker.ATTEMPTS, lastRefusal));
                         }
                         // an expected result never holds the test up: the step goes on without one
-                        message = "No expected result found for step " + proposalNumber() + ": it is kept without one.";
+                        message = Said.of("session.noExpectedFound", proposalNumber());
                         draft.skipExpected();
                         yield new StepOutcome.NoExpected(message);
                     }
@@ -678,9 +676,9 @@ public final class BuildSession {
     StepOutcome.Added performAction() {
         synchronized (lock) {
             Browser browser = site.loggedInBrowser();
-            if (draft.proposal() == null) throw new JTestsException("No step on offer: say what the test should do next.");
+            if (draft.proposal() == null) throw new JTestsException(Said.of("session.noStepOnOffer"));
             if (draft.isExpecting()) throw new IllegalStateException("A check is on offer, not an action.");
-            message = "";
+            message = Said.NOTHING;
             Browser.PageSnapshot before;
             try {
                 browser.clearHighlight();
@@ -723,9 +721,9 @@ public final class BuildSession {
     StepOutcome.CheckResult performCheck() {
         synchronized (lock) {
             Browser browser = site.loggedInBrowser();
-            if (draft.proposal() == null) throw new JTestsException("No step on offer: say what the test should do next.");
+            if (draft.proposal() == null) throw new JTestsException(Said.of("session.noStepOnOffer"));
             if (!draft.isExpecting()) throw new IllegalStateException("An action is on offer, not a check.");
-            message = "";
+            message = Said.NOTHING;
             BrowserStep check = draft.proposal();
             int number = stepNumber(draft.steps().size() - 1);
             try {
@@ -734,8 +732,7 @@ public final class BuildSession {
             } catch (BrowserException doesNotHold) {
                 boolean again = draft.expectedFailed("The expected result " + check.describe() + " does not hold on the page: "
                         + site.scrub(doesNotHold.getMessage()) + " Propose another check of what the step changed.");
-                message = again ? "That expected result does not hold on the page: another is asked for."
-                        : "No expected result held for step " + number + ": it is kept without one.";
+                message = again ? Said.of("session.notHeldAgain") : Said.of("session.noExpectedHeld", number);
                 publish();
                 return again ? new StepOutcome.NotHeld(message) : new StepOutcome.NoExpected(message);
             }
@@ -748,10 +745,10 @@ public final class BuildSession {
     /** The last step kept without an expected result: the user's choice, when none the model proposes fits. */
     public BuildState skipExpected() {
         synchronized (lock) {
-            if (!draft.isExpecting()) throw new JTestsException("No step waits for its expected result.");
+            if (!draft.isExpecting()) throw new JTestsException(Said.of("session.noneWaitsExpected"));
             site.clearHighlightQuietly();
             draft.skipExpected();
-            message = "";
+            message = Said.NOTHING;
             return publish();
         }
     }
@@ -759,7 +756,7 @@ public final class BuildSession {
     /** Declines the step on offer: the model is told so, and why, when it is asked for the next one. */
     void rejectProposal(String reason) {
         synchronized (lock) {
-            if (draft.proposal() == null) throw new JTestsException("No step to decline.");
+            if (draft.proposal() == null) throw new JTestsException(Said.of("session.noneToDecline"));
             draft.reject(reason);
             site.clearHighlightQuietly();
             publish();
@@ -774,10 +771,10 @@ public final class BuildSession {
     public BuildState startDemo(Credentials siteLogin) {
         synchronized (lock) {
             refuseWhileWorking();
-            if (!draft.hasSteps()) throw new JTestsException("The test has no step to show yet.");
+            if (!draft.hasSteps()) throw new JTestsException(Said.of("session.nothingToShow"));
             TestPlan plan = draft.plan();
             if (!plan.loginSteps().isEmpty() && siteLogin.isEmpty()) {
-                throw new LoginMissingException("This test logs in: give the site's login in the bar above, then start the demo again.");
+                throw new LoginMissingException(Said.of("session.demoNeedsLogin"));
             }
             draft.dropProposal();
             ready = false;
@@ -857,7 +854,7 @@ public final class BuildSession {
         synchronized (lock) {
             draft.load(draft.siteId(), plan);
             ready = false;
-            message = "";
+            message = Said.NOTHING;
             return publish();
         }
     }
@@ -865,7 +862,7 @@ public final class BuildSession {
     /** The test as it stands, to save, with its site: refused before it has a step. */
     public TestToSave testToSave() {
         synchronized (lock) {
-            if (!draft.hasTest() || !draft.hasSteps()) throw new JTestsException("No step yet: there is nothing to save.");
+            if (!draft.hasTest() || !draft.hasSteps()) throw new JTestsException(Said.of("session.nothingToSave"));
             return new TestToSave(draft.siteId(), draft.plan());
         }
     }
@@ -921,13 +918,13 @@ public final class BuildSession {
     private void goToTheLastStep(Credentials siteLogin) {
         TestPlan plan = draft.plan();
         if (!plan.loginSteps().isEmpty() && siteLogin.isEmpty()) {
-            throw new LoginMissingException("This test logs in: give the site's login in the bar above, and JTests goes on with your message.");
+            throw new LoginMissingException(Said.of("session.needsLogin"));
         }
         openSite(draft.siteId(), plan.url(), plan.loginSteps().isEmpty() ? Credentials.none() : siteLogin, plan.loginByHand());
         if (plan.loginByHand()) site.askLoginByHand();
         if (site.connection() == Connection.LOGIN_BY_HAND) {
             afterLogin = AfterLogin.PLAY_THE_STEPS;
-            message = "Log in by hand in the browser window, then say you are logged in: the test's steps are played from there.";
+            message = Said.of("session.logInByHandToPlay");
             return;
         }
         try {
@@ -957,8 +954,7 @@ public final class BuildSession {
                     learner.after(draft.siteId(), browser, from, statement);
                 }
             } catch (BrowserException failure) {
-                throw new JTestsException("Step " + number + " no longer works on the site: " + site.scrub(failure.getMessage())
-                        + " Change it or delete it, then say again what the test should do.");
+                throw new JTestsException(Said.of("session.noLongerWorks", number, site.scrub(failure.getMessage())));
             }
         }
         ready = true;
@@ -967,15 +963,14 @@ public final class BuildSession {
     /** The login the page asks for, done now and put at the test's start; refused, with what to do, when there is none. */
     private void logInFirst(Credentials siteLogin) throws BrowserException {
         if (siteLogin.isEmpty()) {
-            throw new LoginMissingException("Missing step: the login. This page asks for one: give the site's login in the bar above, "
-                    + "and JTests goes on with your message. The login becomes step " + TestPlan.LOGIN_STEP + ".");
+            throw new LoginMissingException(Said.of("session.missingLogin", TestPlan.LOGIN_STEP));
         }
         message = site.logInHere(siteLogin);
         if (site.connection() == Connection.LOGIN_BY_HAND) {
             publish();
             throw new JTestsException(message);
         }
-        message = "Logged in: the login is step " + TestPlan.LOGIN_STEP + " of the test, after opening the site.";
+        message = Said.of("session.loggedIn", TestPlan.LOGIN_STEP);
         LOG.info(() -> "logged in at the test's start: " + site.origin());
     }
 
@@ -996,7 +991,7 @@ public final class BuildSession {
         ready = false;
         afterLogin = AfterLogin.NOTHING;
         draft.dropProposal();
-        message = "";
+        message = Said.NOTHING;
     }
 
     private BuildState publish() {

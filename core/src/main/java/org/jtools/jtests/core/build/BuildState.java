@@ -22,6 +22,7 @@ package org.jtools.jtests.core.build;
 
 import java.util.List;
 
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.step.BrowserStep;
 
@@ -34,7 +35,7 @@ import org.jtools.jtests.core.step.BrowserStep;
  * loop does not steer by it: the step on offer, and what came of it, are the {@link StepOutcome}s the session
  * returns. Never the credentials.
  */
-public record BuildState(String siteId, Connection connection, String url, String message, String testName, String request,
+public record BuildState(String siteId, Connection connection, String url, Said said, String testName, String request,
                          TestLogin login, List<PlanStep> steps, int firstStepNumber, int checks, String testSource, boolean ready,
                          DemoState demo, boolean windowShown, List<ChatEntry> chat, boolean working) {
 
@@ -48,5 +49,9 @@ public record BuildState(String siteId, Connection connection, String url, Strin
      * The test played step by step: the step Next does — 0 once over —, why it stopped early, and whether its steps
      * are being played one after another.
      */
-    public record DemoState(int currentNumber, boolean over, String failure, boolean playing) {}
+    /** The demo under way; {@code failure} why it stopped at a step, null while none did. */
+    public record DemoState(int currentNumber, boolean over, Said failure, boolean playing) {}
+
+    /** What the session says now, in English: what the log and the tests read. */
+    public String message() { return said.english(); }
 }

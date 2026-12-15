@@ -24,6 +24,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Optional;
 
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.plan.TestPlan;
 
 /**
@@ -39,7 +40,7 @@ final class ChangeHistory {
     static final int MOST = 50;
 
     /** An order that changed the test: its plan before and after, and the words that asked it. */
-    record Change(TestPlan before, TestPlan after, String said) {}
+    record Change(TestPlan before, TestPlan after, Said said) {}
 
     private final Deque<Change> done = new ArrayDeque<>();
     private final Deque<Change> undone = new ArrayDeque<>();
@@ -48,7 +49,7 @@ final class ChangeHistory {
      * An order taken: kept to undo when it changed the test — a refused one, or one that added nothing, did not —, and
      * what was undone before it can no longer be redone. A test begun by this order has nothing to go back to.
      */
-    synchronized void record(TestPlan before, TestPlan after, String said) {
+    synchronized void record(TestPlan before, TestPlan after, Said said) {
         if (before == null || after == null || before.equals(after)) return;
         done.push(new Change(before, after, said));
         while (done.size() > MOST) done.removeLast();

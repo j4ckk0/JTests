@@ -59,62 +59,71 @@ class StepWordsTest {
     @Test
     void doubtsTheNeighbouringStepAndNamesTheOneWithTheUsersWords() throws Exception {
         assertEquals("Step 6 has none of your words, step 7 (Pay) has: if you meant it, say “no”, then name the steps by their numbers.",
-                StepWords.doubt("move the payment step first", shop(), 2, List.of(6)));
+                doubt("move the payment step first", shop(), 2, List.of(6)));
         assertEquals("Steps 5 and 6 (Check the backpack is in the cart; Go to the checkout) have none of your words.",
-                StepWords.doubt("remove the payment step", shop(), 2, List.of(5, 6, 7)), "steps too many are said too");
+                doubt("remove the payment step", shop(), 2, List.of(5, 6, 7)), "steps too many are said too");
         assertEquals("Step 6 (Go to the checkout) has none of your words.",
-                StepWords.doubt("remove the steps about the cart", shop(), 2, List.of(3, 4, 5, 6)));
+                doubt("remove the steps about the cart", shop(), 2, List.of(3, 4, 5, 6)));
         assertEquals("Step 3 has none of your words, step 7 (Pay) has: if you meant it, say “no”, then name the steps by their numbers.",
-                StepWords.doubt("répète l'étape « Pay »", shop(), 2, List.of(3)), "accents and quotes do not hide a step's words");
+                doubt("répète l'étape « Pay »", shop(), 2, List.of(3)), "accents and quotes do not hide a step's words");
     }
 
     @Test
     void readsTheWordsTestsUseMostInFrenchAsInEnglish() throws Exception {
         assertEquals("Step 6 has none of your words, step 7 (Pay) has: if you meant it, say “no”, then name the steps by their numbers.",
-                StepWords.doubt("supprime l'étape du paiement", shop(), 2, List.of(6)));
-        assertEquals("", StepWords.doubt("supprime l'étape du paiement", shop(), 2, List.of(7)));
-        assertEquals("", StepWords.doubt("supprime les étapes du panier", shop(), 2, List.of(3, 4, 5)), "panier: the cart");
+                doubt("supprime l'étape du paiement", shop(), 2, List.of(6)));
+        assertEquals("", doubt("supprime l'étape du paiement", shop(), 2, List.of(7)));
+        assertEquals("", doubt("supprime les étapes du panier", shop(), 2, List.of(3, 4, 5)), "panier: the cart");
         assertEquals("Your sentence says after step 7 (Pay), and I read before it: if that is not what you meant, say “no”, then say it with the step numbers.",
-                StepWords.placeDoubt("déplace l'étape de l'inventaire après le paiement", shop(), 2, new ChatCommand.Move(List.of(2), 7, true)));
+                placeDoubt("déplace l'étape de l'inventaire après le paiement", shop(), 2, new ChatCommand.Move(List.of(2), 7, true)));
         assertEquals(List.of("nombre", "nuits", "night", "nights", "nuit"), StepWords.words("nombre de nuits"), "nom is not nombre");
     }
 
     @Test
     void saysNothingWhenTheStepsHaveTheWordsOrWhenNoStepHasThem() throws Exception {
-        assertEquals("", StepWords.doubt("remove the payment step", shop(), 2, List.of(7)));
-        assertEquals("", StepWords.doubt("move the step that opens the cart before the backpack step", shop(), 2, List.of(4)));
-        assertEquals("", StepWords.doubt("swap the first step with the last one", shop(), 2, List.of(2, 7)), "steps named by their place");
-        assertEquals("", StepWords.doubt("add a check after every step", shop(), 2, List.of(2, 3, 4)));
-        assertEquals("", StepWords.doubt("move the first step after the payment step", shop(), 2, List.of(2)), "a step named by its place");
-        assertEquals("", StepWords.doubt("the last step should click Checkout instead", shop(), 2, List.of(7)));
-        assertEquals("", StepWords.doubt("déplace la deuxième étape après le paiement", shop(), 2, List.of(3)));
-        assertEquals("", StepWords.doubt("supprime l'étape de la livraison", shop(), 2, List.of(6)), "no step has the words");
-        assertEquals("", StepWords.doubt("remove the payment step, step 6", shop(), 2, List.of(6)), "a number the user gave");
-        assertEquals("", StepWords.doubt("rename the payment step: Open the cart", shop(), 2, List.of(7)), "a new name is no step's name");
-        assertEquals("", StepWords.doubt("remove the payment step", shop(), 2, List.of()));
+        assertEquals("", doubt("remove the payment step", shop(), 2, List.of(7)));
+        assertEquals("", doubt("move the step that opens the cart before the backpack step", shop(), 2, List.of(4)));
+        assertEquals("", doubt("swap the first step with the last one", shop(), 2, List.of(2, 7)), "steps named by their place");
+        assertEquals("", doubt("add a check after every step", shop(), 2, List.of(2, 3, 4)));
+        assertEquals("", doubt("move the first step after the payment step", shop(), 2, List.of(2)), "a step named by its place");
+        assertEquals("", doubt("the last step should click Checkout instead", shop(), 2, List.of(7)));
+        assertEquals("", doubt("déplace la deuxième étape après le paiement", shop(), 2, List.of(3)));
+        assertEquals("", doubt("supprime l'étape de la livraison", shop(), 2, List.of(6)), "no step has the words");
+        assertEquals("", doubt("remove the payment step, step 6", shop(), 2, List.of(6)), "a number the user gave");
+        assertEquals("", doubt("rename the payment step: Open the cart", shop(), 2, List.of(7)), "a new name is no step's name");
+        assertEquals("", doubt("remove the payment step", shop(), 2, List.of()));
     }
 
     @Test
     void doubtsAPlaceReadOnTheOtherSideOfTheStepNamed() throws Exception {
         assertEquals("Your sentence says after step 6 (Go to the checkout), and I read before it: if that is not what you meant, "
                 + "say “no”, then say it with the step numbers.",
-                StepWords.placeDoubt("insert a step after the checkout step: check the total", shop(), 2, new ChatCommand.Insert(6, true, "check the total")));
+                placeDoubt("insert a step after the checkout step: check the total", shop(), 2, new ChatCommand.Insert(6, true, "check the total")));
         assertEquals("Your sentence says after step 7 (Pay), and I read before it: if that is not what you meant, say “no”, then say it with the step numbers.",
-                StepWords.placeDoubt("move the inventory step after the payment step", shop(), 2, new ChatCommand.Move(List.of(2), 7, true)));
+                placeDoubt("move the inventory step after the payment step", shop(), 2, new ChatCommand.Move(List.of(2), 7, true)));
         assertEquals("Your sentence says before step 4 (Open the cart), and I read after it: if that is not what you meant, say “no”, then say it with the step numbers.",
-                StepWords.placeDoubt("add a step before opening the cart: check the total", shop(), 2, new ChatCommand.Insert(4, false, "check the total")));
+                placeDoubt("add a step before opening the cart: check the total", shop(), 2, new ChatCommand.Insert(4, false, "check the total")));
     }
 
     @Test
     void saysNothingOfAPlaceReadAsSaidOrOfAStepNamedByNoWordsAlone() throws Exception {
-        assertEquals("", StepWords.placeDoubt("insert a step after the checkout step: check the total", shop(), 2, new ChatCommand.Insert(6, false, "x")));
-        assertEquals("", StepWords.placeDoubt("insert a step after the checkout step: check the total", shop(), 2, new ChatCommand.Insert(7, true, "x")),
+        assertEquals("", placeDoubt("insert a step after the checkout step: check the total", shop(), 2, new ChatCommand.Insert(6, false, "x")));
+        assertEquals("", placeDoubt("insert a step after the checkout step: check the total", shop(), 2, new ChatCommand.Insert(7, true, "x")),
                 "before the next step is after it");
-        assertEquals("", StepWords.placeDoubt("move the inventory step before the payment step", shop(), 2, new ChatCommand.Move(List.of(2), 7, true)));
-        assertEquals("", StepWords.placeDoubt("move the cart step before the backpack step", shop(), 2, new ChatCommand.Move(List.of(4), 5, false)),
+        assertEquals("", placeDoubt("move the inventory step before the payment step", shop(), 2, new ChatCommand.Move(List.of(2), 7, true)));
+        assertEquals("", placeDoubt("move the cart step before the backpack step", shop(), 2, new ChatCommand.Move(List.of(4), 5, false)),
                 "two steps have the backpack: none named alone");
-        assertEquals("", StepWords.placeDoubt("after the checkout step, before the payment step, check the total", shop(), 2,
+        assertEquals("", placeDoubt("after the checkout step, before the payment step, check the total", shop(), 2,
                 new ChatCommand.Insert(6, true, "x")), "both said");
-        assertEquals("", StepWords.placeDoubt("remove the payment step", shop(), 2, new ChatCommand.Remove(List.of(7))));
+        assertEquals("", placeDoubt("remove the payment step", shop(), 2, new ChatCommand.Remove(List.of(7))));
+    }
+
+    /** The doubts as the chat says them in English. */
+    private static String doubt(String sentence, List<PlanStep> steps, int first, List<Integer> named) {
+        return StepWords.doubt(sentence, steps, first, named).english();
+    }
+
+    private static String placeDoubt(String sentence, List<PlanStep> steps, int first, ChatCommand read) {
+        return StepWords.placeDoubt(sentence, steps, first, read).english();
     }
 }

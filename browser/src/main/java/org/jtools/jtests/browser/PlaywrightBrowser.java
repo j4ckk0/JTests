@@ -160,7 +160,7 @@ public final class PlaywrightBrowser implements Browser {
             this.credentials = credentials;
             page.navigate(url.toString());
             page.waitForLoadState();
-            return credentials.isEmpty() ? new Login(true, java.util.List.of(), "Opened, without logging in.")
+            return credentials.isEmpty() ? new Login(true, java.util.List.of(), org.jtools.jtests.core.Said.of("login.openedWithout"))
                     : LoginFormFiller.logIn(page, credentials);
         });
     }

@@ -95,7 +95,7 @@ public final class ModelChoice {
     public synchronized void useModel(ModelSettings chosen) {
         if (chosen.provider() == ModelSettings.Provider.EMBEDDED) {
             if (integrated.server().isEmpty()) {
-                throw new JTestsException("This JTests has no integrated model yet: import llama.cpp, then a GGUF model (File ▸ Import a model…), or choose another.");
+                throw new JTestsException(Said.of("languageModel.noIntegrated"));
             }
             integrated.resolve(chosen.model());
         }
@@ -143,7 +143,7 @@ public final class ModelChoice {
     /** The model to ask now, as chosen at the time of asking: for Build and the sites' maps, never for the API. */
     LanguageModel model() {
         ModelSettings chosen = settings;
-        if (!chosen.isComplete()) throw new JTestsException("Choose a language model first: the integrated one, Ollama on this computer, a server, or Claude.");
+        if (!chosen.isComplete()) throw new JTestsException(Said.of("languageModel.chooseFirst"));
         if (chosen.provider() == ModelSettings.Provider.EMBEDDED) {
             IntegratedModel model = integrated.resolve(chosen.model());
             Path server = integrated.server().orElseThrow(() -> new JTestsException(

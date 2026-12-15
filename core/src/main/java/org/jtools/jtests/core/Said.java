@@ -70,7 +70,13 @@ public record Said(String key, Integer count, String text, List<Object> values) 
 
     /** Sentences said one after the other, a space between them. */
     public static Said sentences(Said... sentences) {
-        return new Said(null, null, "", List.of(sentences));
+        return joined(" ", List.of(sentences));
+    }
+
+    /** Parts said one after the other, that separator between them: "step 2 should check: …; step 4 should check: …". */
+    public static Said joined(String separator, List<Said> parts) {
+        if (parts.isEmpty()) return asIs("");
+        return new Said(null, null, separator, List.copyOf(parts));
     }
 
     /** The sentence in that language: the default's when JTests does not speak it. */
@@ -81,10 +87,17 @@ public record Said(String key, Integer count, String text, List<Object> values) 
     public String in(Texts texts) {
         if (text != null) {
             if (values.isEmpty()) return text;
-            return values.stream().map(value -> shown(value, texts)).collect(Collectors.joining(" "));
+            return values.stream().map(value -> shown(value, texts)).collect(Collectors.joining(text));
         }
         Object[] shown = values.stream().map(value -> shown(value, texts)).toArray();
         return count == null ? texts.t(key, shown) : texts.tn(key, count, shown);
+    }
+
+    /** Says nothing: no text, no key — what a state with no message holds. */
+    public static final Said NOTHING = new Said(null, null, "", List.of());
+
+    public boolean isEmpty() {
+        return key == null && text.isEmpty() && values.isEmpty();
     }
 
     public String english() {
@@ -97,7 +110,8 @@ public record Said(String key, Integer count, String text, List<Object> values) 
         for (Object value : values) {
             clean.add(value instanceof Said said ? said.scrubbed(scrub) : value instanceof String string ? scrub.apply(string) : value);
         }
-        return new Said(key, count, text == null ? null : scrub.apply(text), clean);
+        // a text with values is the separator of parts: JTests' own
+        return new Said(key, count, text == null || !values.isEmpty() ? text : scrub.apply(text), clean);
     }
 
     @Override

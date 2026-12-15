@@ -286,7 +286,7 @@ class BuildSessionTest {
         assertEquals(3, second.demo().currentNumber());
         BuildState stopped = session.demoNext();
         assertTrue(stopped.demo().over());
-        assertTrue(stopped.demo().failure().startsWith("Step 3 was done, but its expected result does not hold"), stopped.demo().failure());
+        assertTrue(stopped.demo().failure().english().startsWith("Step 3 was done, but its expected result does not hold"), String.valueOf(stopped.demo().failure()));
         assertThrows(JTestsException.class, session::demoNext, "nothing more to do");
         assertEquals(null, session.stopDemo().demo());
     }

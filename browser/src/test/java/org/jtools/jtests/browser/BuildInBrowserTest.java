@@ -265,7 +265,7 @@ class BuildInBrowserTest {
         assertEquals(1, started.demo().currentNumber(), "the demo starts at opening the site");
         assertEquals(2, jtests.demoNext().demo().currentNumber(), "then the login, typed as a person would");
         BuildState loggedIn = jtests.demoNext();
-        assertEquals(3, loggedIn.demo().currentNumber(), loggedIn.demo().failure());
+        assertEquals(3, loggedIn.demo().currentNumber(), String.valueOf(loggedIn.demo().failure()));
         assertTrue(jtests.readDom().asText().contains("Welcome"), "logged in by the demo itself");
         assertEquals(4, jtests.demoNext().demo().currentNumber());
         assertEquals(5, jtests.demoNext().demo().currentNumber());

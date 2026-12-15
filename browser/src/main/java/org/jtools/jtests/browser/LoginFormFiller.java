@@ -30,6 +30,7 @@ import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.options.AriaRole;
 
 import org.jtools.jtests.core.Credentials;
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.port.Browser.Login;
 import org.jtools.jtests.core.script.PlaywrightTestWriter;
 import org.jtools.jtests.core.step.BrowserStep;
@@ -90,18 +91,18 @@ final class LoginFormFiller {
             page.locator(PASSWORD_FIELD + ", " + String.join(", ", EXPLICIT_LOGIN_FIELDS)).first()
                     .waitFor(new Locator.WaitForOptions().setTimeout(FORM_WAIT_MS));
         } catch (PlaywrightException none) {
-            return new Login(true, List.of(), "No login form on the page: it is open as it is.");
+            return new Login(true, List.of(), Said.of("login.noForm"));
         }
         Locator username = password.count() > 0 ? usernameBeside(password.first()) : explicitLoginField();
         if (password.count() == 0) {
-            if (username == null) return new Login(true, List.of(), "No login form on the page: it is open as it is.");
+            if (username == null) return new Login(true, List.of(), Said.of("login.noForm"));
             // a login field alone: the password comes on the next page (a two-step login)
             fill(username, BrowserStep.USERNAME, "Type your username.");
             submit(username);
             try {
                 password.first().waitFor(new Locator.WaitForOptions().setTimeout(FIELD_WAIT_MS));
             } catch (PlaywrightException none) {
-                return byHand("No password field came after the login.");
+                return byHand(Said.of("login.noPasswordAfter"));
             }
         } else if (username != null) {
             fill(username, BrowserStep.USERNAME, "Type your username.");
@@ -109,9 +110,9 @@ final class LoginFormFiller {
         Locator passwordField = password.first();
         fill(passwordField, BrowserStep.PASSWORD, "Type your password.");
         submit(passwordField);
-        if (!leftTheLoginForm()) return byHand("The login form is still shown: check the credentials.");
+        if (!leftTheLoginForm()) return byHand(Said.of("login.stillShown"));
         page.waitForLoadState();
-        return new Login(true, List.copyOf(steps), "Logged in.");
+        return new Login(true, List.copyOf(steps), Said.of("login.done"));
     }
 
     /**
@@ -137,8 +138,8 @@ final class LoginFormFiller {
         return false;
     }
 
-    private Login byHand(String why) {
-        return new Login(false, List.copyOf(steps), why + " Log in by hand in the browser window, then say you are logged in.");
+    private Login byHand(Said why) {
+        return new Login(false, List.copyOf(steps), Said.of("login.byHand", why));
     }
 
     private Locator explicitLoginField() {

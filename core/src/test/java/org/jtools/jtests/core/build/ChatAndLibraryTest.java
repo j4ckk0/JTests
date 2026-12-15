@@ -161,11 +161,11 @@ class ChatAndLibraryTest {
         for (ChatCommand command : List.of(new ChatCommand.Rename(2, "Open the list of orders"), new ChatCommand.Move(3, 2, true),
                 new ChatCommand.Move(2, 3, false), new ChatCommand.Remove(3), new ChatCommand.LoginByHand())) {
             int typedBefore = typed.state().chat().size(), clickedBefore = clicked.state().chat().size();
-            BuildState byWords = typed.chat(command.said());
+            BuildState byWords = typed.chat(command.said().english());
             BuildState byButton = clicked.chat(command);
             List<String> said = lines(byButton).subList(clickedBefore, byButton.chat().size());
             assertEquals(lines(byWords).subList(typedBefore, byWords.chat().size()), said, "the same lines in the chat");
-            assertEquals("USER " + command.said(), said.getFirst(), "the words the button stands for");
+            assertEquals("USER " + command.said().english(), said.getFirst(), "the words the button stands for");
             assertEquals(captions(byWords), captions(byButton));
             assertEquals(byWords.login(), byButton.login());
         }

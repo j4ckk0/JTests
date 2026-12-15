@@ -20,6 +20,7 @@ package org.jtools.jtests.core.build;
  * #L%
  */
 
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.step.BrowserStep;
 
@@ -50,7 +51,9 @@ public sealed interface StepOutcome {
     record Finished(String summary) implements Offer {}
 
     /** No expected result found, or none held: the last step is kept without one, as {@code message} says. */
-    record NoExpected(String message) implements Offer, CheckResult {}
+    record NoExpected(Said said) implements Offer, CheckResult {
+        public String message() { return said.english(); }
+    }
 
     /**
      * The action done: it joined the test as step {@code number}, and waits for its expected result; {@code landing}
@@ -63,5 +66,7 @@ public sealed interface StepOutcome {
     record Checked(BrowserStep check, int number) implements CheckResult {}
 
     /** The check did not hold on the page: the model is told why, and asked for another, as {@code message} says. */
-    record NotHeld(String message) implements CheckResult {}
+    record NotHeld(Said said) implements CheckResult {
+        public String message() { return said.english(); }
+    }
 }

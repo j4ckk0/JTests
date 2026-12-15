@@ -24,6 +24,7 @@ import java.net.URI;
 import java.util.List;
 
 import org.jtools.jtests.core.Credentials;
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.Target;
 
@@ -35,7 +36,16 @@ import org.jtools.jtests.core.step.Target;
 public interface Browser extends AutoCloseable {
 
     /** How a login went, and the steps that did it — the generated test repeats them, its credentials from the environment. */
-    record Login(boolean loggedIn, List<BrowserStep> steps, String message) {}
+    record Login(boolean loggedIn, List<BrowserStep> steps, Said said) {
+
+        /** A login said in words JTests did not translate. */
+        public Login(boolean loggedIn, List<BrowserStep> steps, String message) {
+            this(loggedIn, steps, Said.asIs(message));
+        }
+
+        /** What it says, in English. */
+        public String message() { return said.english(); }
+    }
 
     /**
      * What a model reads of the page: its address, title, accessibility tree as Playwright's ARIA snapshot (YAML), and

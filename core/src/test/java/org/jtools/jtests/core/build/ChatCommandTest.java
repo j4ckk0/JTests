@@ -294,14 +294,14 @@ class ChatCommandTest {
     @Test
     void saysEachCommandAsTheUserWouldTypeIt() {
         // the words the chat shows for the page's step buttons: those the page sent before they sent the command itself
-        assertEquals("remove step 3", new ChatCommand.Remove(3).said());
-        assertEquals("move step 4 before step 3", new ChatCommand.Move(4, 3, true).said());
-        assertEquals("move step 3 after step 4", new ChatCommand.Move(3, 4, false).said());
-        assertEquals("rename step 3: Open the list of orders", new ChatCommand.Rename(3, "Open the list of orders").said());
-        assertEquals("log in by hand", new ChatCommand.LoginByHand().said());
-        assertEquals("remove steps 5 to 8", new ChatCommand.Remove(List.of(8, 5, 6, 7)).said());
-        assertEquals("remove steps 5 and 6", new ChatCommand.Remove(List.of(5, 6)).said());
-        assertEquals("remove steps 2, 4 and 7", new ChatCommand.Remove(List.of(2, 4, 7, 4)).said());
+        assertEquals("remove step 3", new ChatCommand.Remove(3).said().english());
+        assertEquals("move step 4 before step 3", new ChatCommand.Move(4, 3, true).said().english());
+        assertEquals("move step 3 after step 4", new ChatCommand.Move(3, 4, false).said().english());
+        assertEquals("rename step 3: Open the list of orders", new ChatCommand.Rename(3, "Open the list of orders").said().english());
+        assertEquals("log in by hand", new ChatCommand.LoginByHand().said().english());
+        assertEquals("remove steps 5 to 8", new ChatCommand.Remove(List.of(8, 5, 6, 7)).said().english());
+        assertEquals("remove steps 5 and 6", new ChatCommand.Remove(List.of(5, 6)).said().english());
+        assertEquals("remove steps 2, 4 and 7", new ChatCommand.Remove(List.of(2, 4, 7, 4)).said().english());
         for (ChatCommand command : List.of(new ChatCommand.Remove(3), new ChatCommand.Remove(List.of(5, 6, 7, 8)),
                 new ChatCommand.Remove(List.of(5, 6)), new ChatCommand.Remove(List.of(2, 4, 7)), new ChatCommand.Move(4, 3, true), new ChatCommand.Move(3, 4, false),
                 new ChatCommand.Rename(3, "Open the list of orders"), new ChatCommand.LoginByHand(), new ChatCommand.Undo(), new ChatCommand.Redo(), new ChatCommand.Yes(), new ChatCommand.No(),
@@ -313,7 +313,9 @@ class ChatCommandTest {
                 new ChatCommand.MoveToEdge(List.of(2, 4), false), new ChatCommand.Swap(3, 4), new ChatCommand.Insert(3, false, "click the cart"),
                 new ChatCommand.Insert(5, true, "check the cart"), new ChatCommand.Insert(ChatCommand.Insert.START, true, "accept the cookies"),
                 new ChatCommand.Change(2, "Click the cart icon instead"), new ChatCommand.Build("Add the backpack"))) {
-            assertEquals(command, ChatCommand.read(command.said()), "read back as it was: " + command.said());
+            assertEquals(command, ChatCommand.read(command.said().english()), "read back as it was: " + command.said());
+            String french = command.said().in(java.util.Locale.FRENCH);
+            assertEquals(command, ChatCommand.read(french), "read back as it was, in French: " + french);
         }
     }
 
@@ -336,11 +338,11 @@ class ChatCommandTest {
     @Test
     void saysChecksThatAllAskTheSameOnce() {
         assertEquals("steps 2 to 4 should each check: what the step did", new ChatCommand.Several(List.of(new ChatCommand.Expect(3, "what the step did"),
-                new ChatCommand.Expect(2, "what the step did"), new ChatCommand.Expect(4, "what the step did"))).said());
+                new ChatCommand.Expect(2, "what the step did"), new ChatCommand.Expect(4, "what the step did"))).said().english());
         assertEquals("step 2 should check: the total; step 4 should check: the receipt", new ChatCommand.Several(List.of(
-                new ChatCommand.Expect(2, "the total"), new ChatCommand.Expect(4, "the receipt"))).said());
+                new ChatCommand.Expect(2, "the total"), new ChatCommand.Expect(4, "the receipt"))).said().english());
         assertEquals("step 2 should check: the total; change step 3: click Next", new ChatCommand.Several(List.of(
-                new ChatCommand.Expect(2, "the total"), new ChatCommand.Change(3, "click Next"))).said());
+                new ChatCommand.Expect(2, "the total"), new ChatCommand.Change(3, "click Next"))).said().english());
     }
 
     @Test

@@ -31,8 +31,11 @@ them, with nothing else to install.
   the form, nor a button that would delete or publish. Once logged in, its browser sends the site nothing but reads
   (GET, HEAD, OPTIONS): anything else a button would send is stopped, and the map says so beside the form. A form
   that asks for a password or a file is left alone.
-- **The page in English and French**: *Settings ▸ Language*, else your browser's language. The chat's sentences and
-  the server's messages are still in English.
+- **The page in English and French**: *Settings ▸ Language*, else your browser's language.
+- **The chat in English and French**: what Build says, reads back and refuses, and the demo's messages, in the page's
+  language — the chat's earlier lines too, once you change it. The commands the French help suggests are all read as
+  such (*montre-moi les étapes*, *affiche les étapes du test* too). Still in English: the steps' captions, which the
+  model writes; the browser's own words when a step fails; the other views' messages from the server.
 - On JToolsFramework 1.8.0.
 
 ## 1.4.0

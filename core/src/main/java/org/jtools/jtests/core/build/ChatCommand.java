@@ -50,12 +50,12 @@ public sealed interface ChatCommand {
      * The sentence the user would type for it, in English: what the conversation shows when a button asked it, so
      * that the chat reads the same either way. {@link #read} reads it back as this command.
      */
-    String said();
+    Said said();
 
     /** What the test should do (next): the model finds the steps. */
     record Build(String request) implements ChatCommand {
         @Override
-        public String said() { return request; }
+        public Said said() { return Said.asIs(request); }
     }
 
     /** Steps removed, by their numbers: in ascending order, each once. */
@@ -71,19 +71,19 @@ public sealed interface ChatCommand {
 
         /** "remove step 5", "remove steps 5 and 7", "remove steps 5 to 8", "remove steps 2, 4 and 7". */
         @Override
-        public String said() { return "remove " + described(numbers); }
+        public Said said() { return Said.of("command.remove", named(numbers)); }
     }
 
     /** The last {@code count} steps removed. */
     record RemoveLast(int count) implements ChatCommand {
         @Override
-        public String said() { return count == 1 ? "remove the last step" : "remove the last " + count + " steps"; }
+        public Said said() { return Said.count("command.removeLast", count); }
     }
 
     /** Every step after step {@code number} removed. */
     record RemoveAfter(int number) implements ChatCommand {
         @Override
-        public String said() { return "remove the steps after step " + number; }
+        public Said said() { return Said.of("command.removeAfter", number); }
     }
 
     /** Steps put just before step {@code target}, or just after it, in their order: in ascending order, each once. */
@@ -98,7 +98,7 @@ public sealed interface ChatCommand {
         public Move(int number, int target, boolean before) { this(List.of(number), target, before); }
 
         @Override
-        public String said() { return "move " + described(numbers) + (before ? " before step " : " after step ") + target; }
+        public Said said() { return Said.of(before ? "command.moveBefore" : "command.moveAfter", named(numbers), target); }
     }
 
     /** Steps put at the start of the test's steps — after its login —, or at their end, in their order. */
@@ -110,13 +110,13 @@ public sealed interface ChatCommand {
         }
 
         @Override
-        public String said() { return "move " + described(numbers) + (start ? " to the start" : " to the end"); }
+        public Said said() { return Said.of(start ? "command.moveToStart" : "command.moveToEnd", named(numbers)); }
     }
 
     /** Two steps, each put where the other was. */
     record Swap(int first, int second) implements ChatCommand {
         @Override
-        public String said() { return "swap steps " + first + " and " + second; }
+        public Said said() { return Said.of("command.swap", first, second); }
     }
 
     /**
@@ -129,8 +129,8 @@ public sealed interface ChatCommand {
         public static final int START = 0;
 
         @Override
-        public String said() {
-            return number == START ? "at the start: " + request : (before ? "before step " : "after step ") + number + ": " + request;
+        public Said said() {
+            return number == START ? Said.of("command.insertAtStart", request) : Said.of(before ? "command.insertBefore" : "command.insertAfter", number, request);
         }
     }
 
@@ -140,7 +140,7 @@ public sealed interface ChatCommand {
      */
     record Expect(int number, String request) implements ChatCommand {
         @Override
-        public String said() { return "step " + number + " should check: " + request; }
+        public Said said() { return Said.of("command.expect", number, request); }
     }
 
     /** The expected results of those steps dropped: they are kept without one. In ascending order, each once. */
@@ -155,7 +155,7 @@ public sealed interface ChatCommand {
         public DropCheck(int number) { this(List.of(number)); }
 
         @Override
-        public String said() { return "drop the check" + (numbers.size() == 1 ? "" : "s") + " of " + described(numbers); }
+        public Said said() { return Said.count("command.dropCheck", numbers.size(), ChatCommand.numbers(numbers)); }
     }
 
     /** Steps done again right after the last of them, in their order, each with its check: in ascending order, each once. */
@@ -167,7 +167,7 @@ public sealed interface ChatCommand {
         }
 
         @Override
-        public String said() { return "duplicate " + described(numbers); }
+        public Said said() { return Said.of("command.duplicate", named(numbers)); }
     }
 
     /**
@@ -181,7 +181,7 @@ public sealed interface ChatCommand {
         }
 
         @Override
-        public String said() { return "replace \"" + from + "\" with \"" + to + "\" everywhere"; }
+        public Said said() { return Said.of("command.replaceValue", from, to); }
     }
 
     /**
@@ -210,68 +210,68 @@ public sealed interface ChatCommand {
          * step did".
          */
         @Override
-        public String said() {
+        public Said said() {
             List<String> asked = edits.stream().map(edit -> edit instanceof Expect expect ? expect.request() : null).distinct().toList();
             if (asked.size() == 1 && asked.getFirst() != null) {
                 List<Integer> numbers = edits.stream().map(edit -> ((Expect) edit).number()).sorted().toList();
-                return described(numbers) + " should each check: " + asked.getFirst();
+                return Said.of("command.eachCheck", named(numbers), asked.getFirst());
             }
-            return edits.stream().map(ChatCommand::said).collect(Collectors.joining("; "));
+            return Said.joined("; ", edits.stream().map(ChatCommand::said).toList());
         }
     }
 
     /** The test's steps said in the chat, as the list shows them: nothing changes. */
     record ShowSteps() implements ChatCommand {
         @Override
-        public String said() { return "show the steps"; }
+        public Said said() { return Said.of("command.showSteps"); }
     }
 
     /** What step {@code number} does, and what it checks, said in the chat: nothing changes. */
     record Explain(int number) implements ChatCommand {
         @Override
-        public String said() { return "what does step " + number + " do?"; }
+        public Said said() { return Said.of("command.explain", number); }
     }
 
     /** The test's login done by hand from now on: the test pauses there for a person to log in. */
     record LoginByHand() implements ChatCommand {
         @Override
-        public String said() { return "log in by hand"; }
+        public Said said() { return Said.of("command.loginByHand"); }
     }
 
     /** Step {@code number} explained otherwise: what it does, for the person. */
     record Rename(int number, String caption) implements ChatCommand {
         @Override
-        public String said() { return "rename step " + number + ": " + caption; }
+        public Said said() { return Said.of("command.rename", number, caption); }
     }
 
     /** Step {@code number} replaced by the action that does what the user says. */
     record Change(int number, String instruction) implements ChatCommand {
         @Override
-        public String said() { return "change step " + number + ": " + instruction; }
+        public Said said() { return Said.of("command.change", number, instruction); }
     }
 
     /** The change JTests said back — a sentence it read with the model — done: "yes", "oui", "do it". */
     record Yes() implements ChatCommand {
         @Override
-        public String said() { return "yes"; }
+        public Said said() { return Said.of("command.yes"); }
     }
 
     /** The change JTests said back dropped: "no", "non", "cancel". */
     record No() implements ChatCommand {
         @Override
-        public String said() { return "no"; }
+        public Said said() { return Said.of("command.no"); }
     }
 
     /** The last order that changed the test undone: its steps, login and words as they were before it. */
     record Undo() implements ChatCommand {
         @Override
-        public String said() { return "undo"; }
+        public Said said() { return Said.of("command.undo"); }
     }
 
     /** The last order undone done again. */
     record Redo() implements ChatCommand {
         @Override
-        public String said() { return "redo"; }
+        public Said said() { return Said.of("command.redo"); }
     }
 
     /**
@@ -287,17 +287,12 @@ public sealed interface ChatCommand {
         public static final Said HELP = Said.of("chat.help");
 
         @Override
-        public String said() { return message; }
+        public Said said() { return Said.asIs(message); }
     }
 
     /** Steps by their numbers, said in the chat's language: "step 5", "steps 5 to 8", "les étapes 2, 4 et 7". */
     static Said named(List<Integer> numbers) {
         return Said.count("steps.named", numbers.size(), numbers(numbers));
-    }
-
-    /** The same, at the start of a sentence: "Step 5", "Les étapes 2, 4 et 7". */
-    static Said namedAtStart(List<Integer> numbers) {
-        return Said.count("steps.Named", numbers.size(), numbers(numbers));
     }
 
     /** Step numbers alone, said in the chat's language: "5", "5 to 8", "2, 4 and 7", "2, 4 et 7". */

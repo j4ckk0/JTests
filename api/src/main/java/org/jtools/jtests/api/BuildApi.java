@@ -166,7 +166,7 @@ final class BuildApi {
         out.put("site", state.siteId());
         out.put("connection", state.connection().jsonName());
         out.put("url", state.url());
-        out.put("message", state.message());
+        out.put("message", state.said().in(language));
         out.put("testName", state.testName());
         out.put("request", state.request());
         Map<String, Object> open = Json.obj();
@@ -182,7 +182,7 @@ final class BuildApi {
         out.put("checks", state.checks());
         out.put("testSource", state.testSource());
         out.put("ready", state.ready());
-        out.put("demo", demo(state.demo()));
+        out.put("demo", demo(state.demo(), language));
         out.put("windowShown", state.windowShown());
         out.put("chat", state.chat().stream().map(entry -> Map.of("kind", entry.kind().jsonName(), "text", entry.said().in(language))).toList());
         out.put("working", state.working());
@@ -190,12 +190,12 @@ final class BuildApi {
     }
 
     /** The demo under way: the step Next does — 0 once over —; null when there is none. */
-    static Map<String, Object> demo(BuildState.DemoState demo) {
+    static Map<String, Object> demo(BuildState.DemoState demo, Locale language) {
         if (demo == null) return null;
         Map<String, Object> out = Json.obj();
         out.put("current", demo.currentNumber());
         out.put("over", demo.over());
-        out.put("failure", demo.failure());
+        out.put("failure", demo.failure() == null ? null : demo.failure().in(language));
         out.put("playing", demo.playing());
         return out;
     }

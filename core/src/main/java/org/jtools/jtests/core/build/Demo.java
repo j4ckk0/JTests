@@ -24,10 +24,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.jtools.jtests.core.Credentials;
-import org.jtools.jtests.core.port.Browser;
-import org.jtools.jtests.core.port.Browser.BrowserException;
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
+import org.jtools.jtests.core.port.Browser.BrowserException;
+import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.StepAction;
 
@@ -52,17 +53,17 @@ final class Demo {
     /** Whether the person was asked to log in by hand, at the step that is that login. */
     private boolean askedByHand;
     /** Why it stopped before its end: a step that could not be done, an expected result that did not hold. */
-    private String failure;
+    private Said failure;
 
     /**
      * Opens the plan's site anew in a browser window, not logged in — the login is a step of the demo, typed with
      * {@code login}, the site's login given this session —, and highlights its first step: opening the site.
      */
-    String open(SiteConnection site, String siteId, TestPlan shown, Credentials login) throws BrowserException {
+    Said open(SiteConnection site, String siteId, TestPlan shown, Credentials login) throws BrowserException {
         site.openForDemo(siteId, shown.url(), login);
         start(shown);
         site.browser().highlight(steps.getFirst().actions().getFirst(), steps.getFirst().number());
-        return "The demo starts at step 1, in the browser window.";
+        return Said.of("demo.starts");
     }
 
     /**
@@ -70,13 +71,13 @@ final class Demo {
      * an expected result that does not hold, ends the demo there. A login by hand waits for the person. The message
      * to show.
      */
-    String next(SiteConnection site) {
+    Said next(SiteConnection site) {
         Shown step = steps.get(next);
         if (step.byHand()) {
             if (!askedByHand) {
                 askedByHand = true;
                 site.askLoginByHand();
-                return "Log in by hand in the browser window, then say you are logged in: the demo goes on from there.";
+                return Said.of("demo.logInByHand");
             }
             site.requireLoggedIn();
             return advanceAndShow(site);
@@ -90,8 +91,8 @@ final class Demo {
                 browser.clearHighlight();
             }
         } catch (BrowserException failure) {
-            fail("Step " + step.number() + " could not be done: " + site.scrub(failure.getMessage()));
-            return "";
+            fail(Said.of("demo.notDone", step.number(), site.scrub(failure.getMessage())));
+            return Said.NOTHING;
         }
         if (step.expected() != null) {
             try {
@@ -99,26 +100,25 @@ final class Demo {
                 browser.show(step.expected());
                 browser.clearHighlight();
             } catch (BrowserException doesNotHold) {
-                fail("Step " + step.number() + " was done, but its expected result does not hold: " + site.scrub(doesNotHold.getMessage()));
-                return "";
+                fail(Said.of("demo.doesNotHold", step.number(), site.scrub(doesNotHold.getMessage())));
+                return Said.NOTHING;
             }
         }
         return advanceAndShow(site);
     }
 
     /** The next step highlighted; the end said when there is none. */
-    private String advanceAndShow(SiteConnection site) {
+    private Said advanceAndShow(SiteConnection site) {
         next++;
-        if (isOver()) return "The demo is over: every step was done.";
+        if (isOver()) return Said.of("demo.over");
         Shown shown = steps.get(next);
-        if (shown.byHand()) return "";
+        if (shown.byHand()) return Said.NOTHING;
         try {
             site.browser().highlight(shown.actions().getFirst(), shown.number());
         } catch (BrowserException failure) {
-            fail("Step " + shown.number() + " cannot be shown: its element is not on the page (" + site.scrub(failure.getMessage())
-                    + "). Change it or delete it.");
+            fail(Said.of("demo.cannotShow", shown.number(), site.scrub(failure.getMessage())));
         }
-        return "";
+        return Said.NOTHING;
     }
 
     /** What the page shows of it, {@code playing} when its steps are played one after another; null when there is no demo. */
@@ -177,5 +177,5 @@ final class Demo {
     /** Over: every step done, or one failed. */
     boolean isOver() { return failure != null || next >= steps.size(); }
 
-    void fail(String why) { failure = why; }
+    void fail(Said why) { failure = why; }
 }

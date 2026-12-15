@@ -27,6 +27,7 @@ import java.util.logging.Logger;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.Browser.BrowserException;
 import org.jtools.jtests.core.step.BrowserStep;
@@ -44,7 +45,7 @@ final class DemoControl {
 
     private final Object lock;
     private final SiteConnection site;
-    private final Consumer<String> message;
+    private final Consumer<Said> message;
     private final Supplier<BuildState> publish;
     private final Demo demo = new Demo();
     private final DemoPlayer player;
@@ -53,7 +54,7 @@ final class DemoControl {
      * The demo of a session whose lock is {@code lock}, on its site: {@code message} sets the message its state shows,
      * {@code publish} publishes that state. Kept apart, so that a play that ends is published once it has stopped.
      */
-    DemoControl(Object lock, SiteConnection site, Consumer<String> message, Supplier<BuildState> publish) {
+    DemoControl(Object lock, SiteConnection site, Consumer<Said> message, Supplier<BuildState> publish) {
         this.lock = lock;
         this.site = site;
         this.message = message;
@@ -79,7 +80,7 @@ final class DemoControl {
      */
     BuildState next() {
         synchronized (lock) {
-            if (!demo.isOn() || demo.isOver()) throw new JTestsException("No demo step to do: start the demo.");
+            if (!demo.isOn() || demo.isOver()) throw new JTestsException(Said.of("demo.noStep"));
             player.stop();
             windowToFront();
             message.accept(demo.next(site));
@@ -93,10 +94,10 @@ final class DemoControl {
      */
     BuildState play(Duration pause) {
         if (pause.isNegative() || pause.compareTo(BuildSession.MAX_PLAY_PAUSE) > 0) {
-            throw new JTestsException("A demo pauses from 0 to " + BuildSession.MAX_PLAY_PAUSE.toSeconds() + " s before each step.");
+            throw new JTestsException(Said.of("demo.pauseRange", BuildSession.MAX_PLAY_PAUSE.toSeconds()));
         }
         synchronized (lock) {
-            if (!demo.isOn() || demo.isOver()) throw new JTestsException("No demo step to do: start the demo.");
+            if (!demo.isOn() || demo.isOver()) throw new JTestsException(Said.of("demo.noStep"));
             site.requireLoggedIn();
             windowToFront();
             if (!player.isPlaying()) player.play(pause, this::playStep, publish::get);
@@ -117,7 +118,7 @@ final class DemoControl {
         synchronized (lock) {
             end();
             site.clearHighlightQuietly();
-            message.accept("");
+            message.accept(Said.NOTHING);
             return publish.get();
         }
     }
@@ -145,7 +146,7 @@ final class DemoControl {
         try {
             message.accept(demo.next(site));
         } catch (JTestsException failure) {
-            message.accept(failure.getMessage());
+            message.accept(failure.said());
             return false;
         }
         if (demo.isOver()) return false;
