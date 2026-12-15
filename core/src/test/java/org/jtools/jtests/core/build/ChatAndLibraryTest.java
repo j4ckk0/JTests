@@ -27,12 +27,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.plan.PlanEdit;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
@@ -166,6 +168,35 @@ class ChatAndLibraryTest {
             assertEquals("Haha ! Super drôle !", laughed.chat().getLast().said().in(java.util.Locale.ENGLISH), "the same laugh on an English page");
             assertEquals(laughed.chat(), jtests.state().chat(), "kept in the state the page reads again");
         }
+    }
+
+    @Test
+    void answersSmallTalkAndAddsNothing(@TempDir Path folder) throws Exception {
+        JTests jtests = withTwoSteps(folder);
+        BuildState before = jtests.state();
+        for (String said : List.of("hello", "Merci !", "what can you do?")) {
+            int lines = jtests.state().chat().size();
+            BuildState answered = jtests.chat(said);
+            assertFalse(answered.working(), "no model asked: " + said);
+            assertEquals(2, answered.chat().size() - lines, said);
+            assertEquals("USER " + said, lines(answered).get(lines), said);
+            assertEquals(before.steps(), answered.steps(), "nothing added: " + said);
+        }
+        assertEquals(Said.of("chat.welcome").english(), jtests.state().chat().get(jtests.state().chat().size() - 3).said().english());
+        assertEquals(Said.of("chat.whatIDo").english(), jtests.state().chat().getLast().said().english());
+    }
+
+    @Test
+    void answersAQuestionAboutAStepNamedByItsWords(@TempDir Path folder) throws Exception {
+        JTests jtests = withTwoSteps(folder);
+        BuildState before = jtests.state();
+        String shown = lines(jtests.chat("show the steps")).getLast();
+        List<String> answers = new ArrayList<>(List.of(shown));
+        for (int number = 2; number <= 3; number++) answers.add(lines(jtests.chat("what does step " + number + " do?")).getLast());
+        BuildState answered = jtests.chat("what does the orders step do?");
+        assertFalse(answered.working(), "no model asked");
+        assertTrue(answers.contains(lines(answered).getLast()), "the step its words name explained, else the list: " + lines(answered).getLast());
+        assertEquals(before.steps(), answered.steps());
     }
 
     @Test
