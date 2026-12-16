@@ -47,16 +47,17 @@ import org.jtools.jtests.core.build.BuildSession;
 import org.jtools.jtests.core.build.BuildState;
 import org.jtools.jtests.core.build.Connection;
 import org.jtools.jtests.core.build.StepOutcome;
+import org.jtools.jtests.core.movie.MovieFormat;
+import org.jtools.jtests.core.plan.PlanStep;
+import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.ModelRequest;
 import org.jtools.jtests.core.prompt.PagePrompt;
-import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.script.JavaNames;
 import org.jtools.jtests.core.sitemap.SiteMap;
 import org.jtools.jtests.core.sitemap.SiteMaps;
 import org.jtools.jtests.core.step.BrowserStep;
-import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 import org.jtools.jtests.core.workbench.Site;
@@ -188,7 +189,7 @@ class BuildInBrowserTest {
     }
 
     @Test
-    void goesOnWithWhatIsAskedNextThenPlaysTheTestAsADemo() throws Exception {
+    void goesOnWithWhatIsAskedNextThenPlaysTheTestAsADemoFilmed(@TempDir Path folder) throws Exception {
         jtests.newTest("fixture", application.url("/home").toString(), JavaNames.fromWords("Open the orders"), "Open the orders", new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD));
         model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"Open the orders\"}");
         jtests.proposeNext();
@@ -207,13 +208,28 @@ class BuildInBrowserTest {
         jtests.performProposal();
         assertEquals(3, jtests.state().steps().size(), "the steps asked for next follow the first ones");
 
-        // its demo, played to its end out of sight: logged in, then every step again
-        jtests.startDemo(new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD));
+        // its demo, played to its end out of sight and filmed: logged in, then every step again
+        jtests.startDemo(new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD), MovieFormat.GIF, folder);
         assertTrue(jtests.playDemo(java.time.Duration.ZERO).demo().playing());
         for (int i = 0; i < 300 && jtests.state().demo().playing(); i++) Thread.sleep(50);
         BuildState.DemoState played = jtests.state().demo();
         assertTrue(played.over() && played.failure() == null, String.valueOf(played));
         assertTrue(jtests.readDom().asText().contains("Order saved: Tea"));
+
+        // its movie, written once the demo is over: a GIF of the steps, left in browser/target/ to be watched
+        for (int i = 0; i < 300 && jtests.state().movie().status() != BuildState.MovieState.Status.WRITTEN
+                && jtests.state().movie().status() != BuildState.MovieState.Status.FAILED; i++) Thread.sleep(50);
+        BuildState.MovieState movie = jtests.state().movie();
+        assertEquals(BuildState.MovieState.Status.WRITTEN, movie.status(), String.valueOf(movie));
+        Path gif = BuildSession.movieFile(folder, movie.fileName());
+        Files.copy(gif, Path.of("browser/target/demo.gif"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        javax.imageio.ImageReader reader = javax.imageio.ImageIO.getImageReadersByFormatName("gif").next();
+        try (javax.imageio.stream.ImageInputStream in = javax.imageio.ImageIO.createImageInputStream(gif.toFile())) {
+            reader.setInput(in);
+            assertTrue(reader.getNumImages(true) > 3, "the steps filmed one after another: " + reader.getNumImages(true) + " frames");
+        } finally {
+            reader.dispose();
+        }
     }
 
     @Test
