@@ -151,21 +151,27 @@ public final class StepWords {
     /** The index of the one step that has the most of these words; -1 when none has any, or two have as many. */
     static int namedBest(String text, List<PlanStep> steps) {
         List<List<String>> asked = wordsEach(text);
-        int best = -1, most = 0;
+        int best = -1, most = 0, mostExact = 0;
         boolean alone = false;
         for (int i = 0; i < steps.size(); i++) {
             List<String> stepWords = words(text(steps.get(i)));
             int shared = (int) asked.stream().filter(one -> shares(one, stepWords)).count();
-            if (shared > most) {
+            // a tie goes to the step with more of the user's own words as they are: "the booking" is the step that
+            // checks "Booking confirmed", not "Open my bookings"
+            List<String> own = wordsEach(text(steps.get(i))).stream().map(List::getFirst).toList();
+            int exact = (int) asked.stream().filter(one -> own.contains(one.getFirst())).count();
+            if (shared > most || shared == most && shared > 0 && exact > mostExact) {
                 best = i;
                 most = shared;
+                mostExact = exact;
                 alone = true;
-            } else if (shared == most && shared > 0) {
+            } else if (shared == most && shared > 0 && exact == mostExact) {
                 alone = false;
             }
         }
         return alone ? best : -1;
     }
+
 
     /** "3", "3 and 5", "3, 4 and 5": every number said, never a range. */
     private static Said joined(List<Integer> numbers) {

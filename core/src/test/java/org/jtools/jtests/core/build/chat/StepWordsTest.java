@@ -118,6 +118,18 @@ public class StepWordsTest {
         assertEquals("", placeDoubt("remove the payment step", shop(), 2, new ChatCommand.Remove(List.of(7))));
     }
 
+    @Test
+    void namesTheStepWithTheUsersOwnWordWhenAnotherSharesOnlyItsStart() throws Exception {
+        List<PlanStep> end = List.of(
+                step(click("button", "Book", "Book the room"),
+                        "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"Booking confirmed\"},\"value\":\"Booking confirmed\",\"caption\":\"Booking confirmed\"}"),
+                step(click("link", "My bookings", "Open my bookings"), null),
+                step(click("button", "Log out", "Log out"), null));
+        assertEquals("Your sentence says after step 6 (Book the room), and I read before it: if that is not what you meant, say “no”, then say it with the step numbers.",
+                placeDoubt("move logging out to right after the booking", end, 6, new ChatCommand.Move(List.of(8), 6, true)));
+        assertEquals("", placeDoubt("move logging out to right after my bookings", end, 6, new ChatCommand.Move(List.of(8), 7, false)));
+    }
+
     /** The doubts as the chat says them in English. */
     private static String doubt(String sentence, List<PlanStep> steps, int first, List<Integer> named) {
         return StepWords.doubt(sentence, steps, first, named).english();
