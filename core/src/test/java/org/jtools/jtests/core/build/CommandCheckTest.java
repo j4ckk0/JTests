@@ -80,4 +80,26 @@ class CommandCheckTest {
                 .said().english().contains("which I did not read"));
         assertFalse(CommandCheck.readBack(shop(), new ChatCommand.Move(List.of(3), 6, true), "put step 3 before step 6").doubted(), "the target is read");
     }
+
+    @Test
+    void refusesAMoveNextToAStepThatIsNotThere() throws Exception {
+        org.jtools.jtests.core.JTestsException refused = org.junit.jupiter.api.Assertions.assertThrows(org.jtools.jtests.core.JTestsException.class,
+                () -> CommandCheck.readBack(shop(), new ChatCommand.Move(List.of(4), 9, false), "move the cart step after step 9"));
+        assertTrue(refused.getMessage().contains("9"), refused.getMessage());
+    }
+
+    @Test
+    void doubtsAStepAddedThatAStepDoesAlreadyAndANameNotSaid() throws Exception {
+        CommandCheck.ReadBack added = CommandCheck.readBack(shop(), new ChatCommand.Insert(3, true, "open the cart"), "the cart should come before the backpack");
+        assertTrue(added.said().english().contains("Step 4 (Open the cart) does that already"), added.said().english());
+        CommandCheck.ReadBack named = CommandCheck.readBack(shop(), new ChatCommand.Rename(4, "Open my basket"), "le titre de l'étape 4 doit être : Ouvrir mon panier");
+        assertTrue(named.said().english().contains("does not say the name “Open my basket”"), named.said().english());
+        assertFalse(CommandCheck.readBack(shop(), new ChatCommand.Rename(4, "Ouvrir mon panier"), "le titre de l'étape 4 doit être : Ouvrir mon panier").doubted());
+    }
+
+    @Test
+    void doubtsACheckDroppedWhenTheSentenceSpeaksOfNoCheck() throws Exception {
+        assertTrue(CommandCheck.readBack(shop(), new ChatCommand.DropCheck(List.of(7)), "can you drop the payment at the end").doubted());
+        assertFalse(CommandCheck.readBack(shop(), new ChatCommand.DropCheck(List.of(7)), "drop the check of the payment step").doubted());
+    }
 }

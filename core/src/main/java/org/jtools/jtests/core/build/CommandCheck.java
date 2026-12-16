@@ -69,6 +69,8 @@ final class CommandCheck {
             return new ReadBack(null, false, Kind.PROBLEM, Said.of("chat.readNoneDoable", read.said(),
                     refusal(state, ((ChatCommand.Several) read).edits().getFirst()), ChatCommand.Unclear.HELP));
         }
+        // "move the servings step after step 9": the step it goes next to looked up as the steps moved are
+        if (command instanceof ChatCommand.Move move) indexOf(state, move.target());
         Said refused = refusal(state, command);
         if (refused != null) return new ReadBack(null, false, Kind.PROBLEM, Said.of("chat.readButRefused", command.said(), refused, ChatCommand.Unclear.HELP));
         List<Integer> named = command instanceof ChatCommand.ReplaceValue ? List.of() : new ArrayList<>(named(state, command));
@@ -77,7 +79,10 @@ final class CommandCheck {
         Said doubt = EditKind.doubt(sentence, command);
         if (doubt.isEmpty()) doubt = StepNumbering.leftOut(sentence, stepsRead(state, command));
         if (doubt.isEmpty()) doubt = StepNumbering.leftOutByWords(sentence, state.steps(), state.firstStepNumber(), stepsRead(state, command));
+        if (doubt.isEmpty()) doubt = StepNumbering.fromTheEnd(sentence, state.steps().size(), state.firstStepNumber(), command, stepsRead(state, command));
         if (doubt.isEmpty()) doubt = QuotedText.lost(sentence, command, state.steps());
+        if (doubt.isEmpty()) doubt = StepWords.nameNotSaid(sentence, command);
+        if (doubt.isEmpty()) doubt = StepWords.repeatsAStep(state.steps(), state.firstStepNumber(), command);
         if (doubt.isEmpty()) doubt = StepWords.placeDoubt(sentence, state.steps(), state.firstStepNumber(), command);
         if (doubt.isEmpty()) doubt = StepWords.doubt(sentence, state.steps(), state.firstStepNumber(), named);
         if (doubt.isEmpty() && state.login() != null) doubt = StepWords.loginDoubt(sentence, TestPlan.LOGIN_STEP, stepsRead(state, command));

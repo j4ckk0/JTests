@@ -61,6 +61,8 @@ public final class EditKind {
     /** A word about a step's name: a rename said so. */
     private static final Pattern NAMING = Pattern.compile("(?<!\\p{L})(?:renam\\w*|relabel\\w*|retitle\\w*|call\\w*|nam\\w*|title\\w*|caption\\w*|label\\w*"
             + "|renomm\\w*|appel\\w*|nomm\\w*|nom|intitul\\w*|libell\\w*|titre\\w*)(?!\\p{L})");
+    /** A word about a check: what a check dropped needs the sentence to say. */
+    private static final Pattern CHECK_SAID = Pattern.compile("(?<!\\p{L})(?:check\\w*|verif\\w*|expect\\w*|assert\\w*|control\\w*)(?!\\p{L})");
     /** Where a sentence's clauses part: a comma, "and", "then", "et", "puis". */
     private static final Pattern CLAUSES = Pattern.compile("\\s*(?:[,;]|\\s(?:and(?:\\s+then)?|then|et(?:\\s+puis)?|puis)\\s)\\s*");
 
@@ -102,6 +104,10 @@ public final class EditKind {
         for (Verb verb : VERBS) {
             Matcher start = verb.start().matcher(rest);
             if (!start.lookingAt()) continue;
+            // "drop the clearing at the end": a step taken out, unless the sentence speaks of a check
+            if (read instanceof ChatCommand.DropCheck && !CHECK_SAID.matcher(plain).find()) {
+                return Said.of("kind.doubt", kind(read), asked.substring(from, from + start.end()));
+            }
             if (verb.kinds().contains(read.getClass())) return Said.NOTHING;
             return Said.of("kind.doubt", kind(read), asked.substring(from, from + start.end()));
         }

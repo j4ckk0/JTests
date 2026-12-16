@@ -178,6 +178,21 @@ public final class StepNumbering {
             spans.add(new int[] {start, end});
             names.add((place.group(1).startsWith("a") && !place.group(1).equals("after") ? "l'étape " : "step ") + (first + named));
         }
+        // the steps named by their place from the end: "the last two steps", "l'avant-dernière étape"
+        Matcher fromTheEnd = NAMED_FROM_THE_END.matcher(lower);
+        int last = first + steps.size() - 1;
+        while (fromTheEnd.find() && !steps.isEmpty()) {
+            int start = fromTheEnd.start(), end = fromTheEnd.end();
+            if (spans.stream().anyMatch(span -> start < span[1] && span[0] < end)) continue;
+            String many = fromTheEnd.group(1) != null ? fromTheEnd.group(1) : fromTheEnd.group(2) != null ? fromTheEnd.group(2) : fromTheEnd.group(3);
+            boolean french = fromTheEnd.group(3) != null || fromTheEnd.group().contains("avant");
+            List<Integer> numbers = new ArrayList<>();
+            int count = many == null ? 0 : List.of("2", "two", "deux").contains(many) ? 2 : 3;
+            for (int number = count == 0 ? last - 1 : last - count + 1; number <= (count == 0 ? last - 1 : last); number++) numbers.add(number);
+            if (numbers.getFirst() < first) continue;
+            spans.add(new int[] {start, end});
+            names.add(french ? enFrancais(numbers) : ChatCommand.described(numbers));
+        }
         if (spans.isEmpty()) return new Numbering(byPlace ? sentence : "", false);
         StringBuilder out = new StringBuilder(head);
         List<Integer> order = new ArrayList<>();
@@ -226,7 +241,8 @@ public final class StepNumbering {
 
     /** "the first step", "la première étape", "l'étape 1re": step 1, as the list numbers it; never a page's, "go to the first step". */
     private static final Pattern FIRST_STEP = Pattern.compile("(?U)(?<!(?:^|\\s)(?:to|at|on|from|[àa]|vers|sur)\\s(?:the\\s|la\\s)?)(?<!\\p{L})"
-            + "(?:first\\s+step|premi[eè]re\\s+[ée]tape)(?!s|\\p{L})");
+            + "(?:first\\s+step|premi[eè]re\\s+[ée]tape|first\\s+(?:and|&)\\s+(?:the\\s+)?last\\s+(?:steps?|ones?)|premi[eè]re\\s+et\\s+(?:la\\s+)?derni[eè]re"
+            + "(?:\\s+[ée]tapes?)?)(?!s|\\p{L})");
     /** "the last step", "la dernière étape": the test's last, whatever its words. */
     private static final Pattern LAST_STEP = Pattern.compile("(?U)(?<!\\p{L})(?:(?:the\\s+)?(?:last|final)\\s+step|(?:la\\s+)?derni[eè]re\\s+[ée]tape|l'[ée]tape\\s+finale)(?!\\p{L})");
 
@@ -270,6 +286,54 @@ public final class StepNumbering {
         if (numbers.size() == 1) return "l'étape " + numbers.getFirst();
         List<String> each = numbers.stream().map(String::valueOf).toList();
         return "les étapes " + String.join(", ", each.subList(0, each.size() - 1)) + " et " + each.getLast();
+    }
+
+    /**
+     * Steps named by their place from the end, as numbering writes them in figures: "the last two steps", "the last two"
+     * at the sentence's end, "les deux dernières étapes", "the one before last", "l'avant-dernière étape"; never "a step
+     * before the last", which is somewhere to put one.
+     */
+    private static final Pattern NAMED_FROM_THE_END = Pattern.compile("(?U)(?<!\\p{L})(?:(?:the\\s+)?(?:last|final)\\s+(two|three|2|3)(?:\\s+(?:steps|ones)|(?=\\s*[.!?]*$))"
+            + "|(?:the\\s+)?(two|three|2|3)\\s+last\\s+(?:steps|ones)"
+            + "|(?:les\\s+)?(deux|trois|2|3)\\s+derni[eè]res(?:\\s+[ée]tapes|(?=\\s*[.!?]*$))"
+            + "|the\\s+(?:one|step)\\s+before\\s+(?:the\\s+)?last(?:\\s+(?:one|step))?|(?:the\\s+)?(?:second[\\s-]+to[\\s-]+last|penultimate)(?:\\s+(?:one|step))?"
+            + "|(?:l'|la\\s+)avant-derni[eè]re(?:\\s+[ée]tape)?)(?!\\p{L})");
+
+    /**
+     * Steps named by their place from the end: "the last two steps", "les deux dernières", "the one before last",
+     * "l'avant-dernière"; group 1 or 2 the count of the last steps, none for the one before the last.
+     */
+    private static final Pattern FROM_THE_END = Pattern.compile("(?U)(?<!\\p{L})(?:(?:the\\s+)?(?:last|final)\\s+(two|three|2|3)(?!\\p{L})|(?:the\\s+)?(two|three|2|3)\\s+last"
+            + "|(?:les\\s+)?(deux|trois|2|3)\\s+derni[eè]res|(?:the\\s+)?(?:one|step)\\s+before\\s+(?:the\\s+)?last|second\\s+to\\s+last|penultimate"
+            + "|(?:l')?avant-derni[eè]re)(?!\\p{L})");
+
+    /**
+     * A doubt when a sentence names steps by their place from the end — "lose the last two steps" — and the edit read
+     * is not of those: a small model counts from the end badly. A removal, a swap, a copy or a check dropped is read of
+     * those steps alone; any other edit at least of them.
+     */
+    public static Said fromTheEnd(String sentence, int count, int first, ChatCommand read, Collection<Integer> stepsRead) {
+        if (count == 0 || stepsRead.isEmpty()) return Said.NOTHING;
+        int colon = sentence.indexOf(':');
+        String lower = (colon < 0 ? sentence : sentence.substring(0, colon)).toLowerCase(Locale.ROOT).replace('’', '\'');
+        Matcher place = FROM_THE_END.matcher(lower);
+        if (!place.find()) return Said.NOTHING;
+        String quoted = sentence.substring(place.start(), place.end()).strip();
+        String said = place.group(1) != null ? place.group(1) : place.group(2) != null ? place.group(2) : place.group(3);
+        int last = first + count - 1;
+        List<Integer> named = new ArrayList<>();
+        if (said == null) {
+            named.add(last - 1);
+        } else {
+            int many = List.of("2", "two", "deux").contains(said) ? 2 : 3;
+            for (int number = last - many + 1; number <= last; number++) named.add(number);
+        }
+        if (named.getFirst() < first) return Said.NOTHING;
+        boolean alone = read instanceof ChatCommand.Remove || read instanceof ChatCommand.RemoveLast || read instanceof ChatCommand.Swap
+                || read instanceof ChatCommand.Duplicate || read instanceof ChatCommand.DropCheck;
+        boolean same = alone && !place.find() ? new java.util.TreeSet<>(stepsRead).equals(new java.util.TreeSet<>(named)) : stepsRead.containsAll(named);
+        if (same) return Said.NOTHING;
+        return Said.count("numbers.fromTheEnd", named.size(), quoted, ChatCommand.numbers(named));
     }
 
     /**

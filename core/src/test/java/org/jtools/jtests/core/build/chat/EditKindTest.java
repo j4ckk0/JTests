@@ -53,7 +53,6 @@ class EditKindTest {
     void saysNothingWhenTheVerbAsksForTheKindReadOrWhenThereIsNoVerbKnown() {
         assertEquals("", doubt("remove the payment step", new ChatCommand.Remove(List.of(7))));
         assertEquals("", doubt("remove the check of the payment step", new ChatCommand.DropCheck(List.of(7))));
-        assertEquals("", doubt("drop the payment step", new ChatCommand.DropCheck(List.of(7))), "drop: a step or its check");
         assertEquals("", doubt("no need to check the loan anymore", new ChatCommand.DropCheck(List.of(5))));
         assertEquals("", doubt("move the payment step first", new ChatCommand.MoveToEdge(List.of(7), true)));
         assertEquals("", doubt("do the borrow step twice", new ChatCommand.Duplicate(List.of(5))));
@@ -91,5 +90,12 @@ class EditKindTest {
         assertTrue(EditKind.doubt("remove step 3 and step 5", new ChatCommand.Remove(List.of(3, 5))).isEmpty(), "one edit of two steps");
         assertTrue(EditKind.doubt("change step 4: remove the coupon and check the total", new ChatCommand.Change(4, "remove the coupon and check the total")).isEmpty(),
                 "after a colon, what the step does");
+    }
+
+    @Test
+    void doubtsACheckDroppedWhenTheSentenceSpeaksOfNone() {
+        assertEquals("I read a check dropped, while your sentence says “drop”: if that is not what you meant, say “no”, then say it with the step numbers.",
+                doubt("drop the payment step", new ChatCommand.DropCheck(List.of(7))));
+        assertEquals("", doubt("drop the payment step's verification", new ChatCommand.DropCheck(List.of(7))));
     }
 }

@@ -153,6 +153,11 @@ public final class StepWords {
             case ChatCommand.Insert insert when insert.number() == number -> readBefore = insert.before();
             case ChatCommand.Insert insert when !saidBefore && insert.before() && insert.number() == number + 1 -> { return Said.NOTHING; }
             case ChatCommand.Insert insert when saidBefore && !insert.before() && insert.number() == number - 1 -> { return Said.NOTHING; }
+            // "avant de vider la liste, ajoute une étape" read before step 6: the place is another step's
+            case ChatCommand.Insert insert when insert.number() != ChatCommand.Insert.START && first <= insert.number() -> {
+                return Said.of(saidBefore ? "words.saysBeforeReadOther" : "words.saysAfterReadOther", number, captions(steps, first, List.of(number)),
+                        insert.number());
+            }
             case ChatCommand.Move move when move.target() == number -> readBefore = move.before();
             // "put the date before the departure station" read before the arrival: the place is another step's
             case ChatCommand.Move move when !move.numbers().contains(number) && !(saidBefore && !move.before() && move.target() == number - 1)
@@ -165,6 +170,35 @@ public final class StepWords {
         }
         if (readBefore == saidBefore) return Said.NOTHING;
         return Said.of(saidBefore ? "words.saysBeforeReadAfter" : "words.saysAfterReadBefore", number, captions(steps, first, List.of(number)));
+    }
+
+    /**
+     * A doubt when a step read as added does what a step of the test does already, in the same words — "the servings
+     * should come before opening the recipe" read as a new "set the servings to 6" —: a move, likely. Empty otherwise.
+     */
+    public static Said repeatsAStep(List<PlanStep> steps, int first, ChatCommand read) {
+        if (!(read instanceof ChatCommand.Insert insert)) return Said.NOTHING;
+        List<String> added = words(insert.request());
+        if (added.isEmpty()) return Said.NOTHING;
+        for (int i = 0; i < steps.size(); i++) {
+            if (words(steps.get(i).action().caption()).equals(added)) {
+                return Said.of("words.insertRepeats", first + i, captions(steps, first, List.of(first + i)));
+            }
+        }
+        return Said.NOTHING;
+    }
+
+    /**
+     * A doubt when a step's new name has none of the sentence's words — a small model translated it, or made it up —:
+     * empty when it has one, or the name is a step's caption already (refused then).
+     */
+    public static Said nameNotSaid(String sentence, ChatCommand read) {
+        if (!(read instanceof ChatCommand.Rename rename)) return Said.NOTHING;
+        // the words as written, never those that stand for them: "Open" stands for "ouvrir", a name translated
+        List<String> name = wordsEach(rename.caption()).stream().map(List::getFirst).toList();
+        List<String> said = wordsEach(sentence).stream().map(List::getFirst).toList();
+        if (name.isEmpty() || name.stream().anyMatch(said::contains)) return Said.NOTHING;
+        return Said.of("words.nameNotSaid", rename.caption());
     }
 
     /** The login named, never as a place: "move the login after step 5", "déplace la connexion", but not "after the login". */

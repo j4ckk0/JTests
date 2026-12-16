@@ -138,7 +138,7 @@ class StepNumberingTest {
     void numbersNoStepsNamedTogetherWhenANameFindsNone() throws Exception {
         assertEquals(new StepNumbering.Numbering("", false), StepNumbering.numbering("remove the steps about the delivery and the payment", shop(), 2),
                 "the delivery finds no step: no reading of the sentence");
-        assertEquals("", StepNumbering.numbered("remove the last two steps", shop(), 2));
+        assertEquals("remove steps 6 and 7", StepNumbering.numbered("remove the last two steps", shop(), 2), "named from the end: numbered");
         assertEquals("", StepNumbering.numbered("remove the two steps", shop(), 2));
         assertEquals("", StepNumbering.numbered("remove the steps after step 5", shop(), 2));
     }
@@ -173,5 +173,37 @@ class StepNumberingTest {
         assertEquals("", StepNumbering.leftOut("first of all, remove step 4", java.util.List.of(4)).english());
         assertEquals("", StepNumbering.leftOut("insert a step that goes back to the first step after step 5", java.util.List.of(5, 6)).english(),
                 "a page's step, gone to");
+    }
+
+    @Test
+    void doubtsTheFirstAndTheLastStepsReadWithoutStepOne() {
+        assertEquals("Your sentence names step 1, which I did not read: if that is not what you meant, say “no”, then say it with the step numbers.",
+                StepNumbering.leftOut("switch the first and the last steps", List.of(2, 8)).english());
+        assertEquals("Your sentence names step 1, which I did not read: if that is not what you meant, say “no”, then say it with the step numbers.",
+                StepNumbering.leftOut("échange la première et la dernière étape", List.of(2, 8)).english());
+    }
+
+    @Test
+    void numbersTheStepsNamedFromTheEnd() throws Exception {
+        List<PlanStep> shop = StepWordsTest.shop();
+        assertEquals("lose steps 6 and 7", StepNumbering.numbering("lose the last two steps", shop, 2).text());
+        assertEquals("exchange steps 6 and 7", StepNumbering.numbering("exchange the last two", shop, 2).text());
+        assertEquals("supprime l'étape 6", StepNumbering.numbering("supprime l'avant-dernière étape", shop, 2).text());
+        assertEquals("échange les étapes 6 et 7", StepNumbering.numbering("échange les deux dernières étapes", shop, 2).text());
+        assertEquals("remove step 6", StepNumbering.numbering("remove the one before last", shop, 2).text());
+        assertEquals("", StepNumbering.numbering("insert a step before the last step: check the total", shop, 2).text(), "somewhere to put one");
+        assertEquals("", StepNumbering.numbering("add the last two items to the cart", shop, 2).text(), "a page's items");
+    }
+
+    @Test
+    void doubtsAReadingOfOtherStepsThanThoseNamedFromTheEnd() {
+        String doubt = "Your sentence says “the last two”, steps 6 and 7 here, and my reading is not those: if that is not what you meant, say “no”, "
+                + "then say it with the step numbers.";
+        assertEquals(doubt, StepNumbering.fromTheEnd("lose the last two steps", 6, 2, new ChatCommand.Remove(List.of(5, 6, 7)), Set.of(5, 6, 7)).english());
+        assertEquals("", StepNumbering.fromTheEnd("lose the last two steps", 6, 2, new ChatCommand.Remove(List.of(6, 7)), Set.of(6, 7)).english());
+        assertFalse(StepNumbering.fromTheEnd("échange les deux dernières étapes", 6, 2, new ChatCommand.Swap(5, 6), Set.of(5, 6)).isEmpty());
+        assertEquals("", StepNumbering.fromTheEnd("move the one before last to the start", 6, 2, new ChatCommand.MoveToEdge(List.of(6), true), Set.of(6)).english());
+        assertEquals("", StepNumbering.fromTheEnd("move step 3 after the last two steps", 6, 2, new ChatCommand.Move(List.of(3), 7, false), Set.of(3, 6, 7)).english(),
+                "a move at least of them");
     }
 }

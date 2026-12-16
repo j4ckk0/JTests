@@ -76,7 +76,9 @@ public final class SameWords {
             List.of("category", "categories", "categorie"),
             List.of("create", "created", "creat", "creation", "cree", "creer"),
             List.of("station", "stations", "gare", "gares"),
-            List.of("choose", "chose", "chosen", "choice", "pick", "picked", "select", "choisi", "choix"));
+            List.of("choose", "chose", "chosen", "choice", "pick", "picked", "select", "choisi", "choix"),
+            List.of("tick", "ticked", "ticking", "coche", "cocher", "coches"),
+            List.of("clear", "cleared", "clearing", "empty", "emptied", "vide", "vider", "videz", "vidage"));
 
     private SameWords() {}
 
