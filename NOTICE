@@ -125,6 +125,16 @@ llama.cpp and Qwen3-1.7B in llm/ beside the program, as JTests 1.2.0's "with mod
 under the same terms.
 
 -------------------------------------------------------------------------------------------------------------------
+Run when the user installed it, not carried
+-------------------------------------------------------------------------------------------------------------------
+
+FFmpeg (https://ffmpeg.org/): a demo's movie as MP4 or WebM is written by the ffmpeg the user installed, found on
+their PATH and run as a separate program, the frames passed on its standard input. JTests carries no FFmpeg and asks
+for no codec: the user's build writes with its own, under its own licence (LGPL or GPL) and the patents of its codecs.
+FFmpeg is a trademark of Fabrice Bellard, originator of the FFmpeg project; JTests is not affiliated with it.
+An animated GIF is written by JTests itself, with the Java runtime's ImageIO.
+
+-------------------------------------------------------------------------------------------------------------------
 Downloaded into external/ on the developer's computer (scripts/linux/setup.sh), not redistributed
 -------------------------------------------------------------------------------------------------------------------
 

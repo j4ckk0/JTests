@@ -106,13 +106,17 @@ holds their licence texts in `licences/`, `jre/legal/` and `node/LICENSE`.
 - **Named by a project you export, not carried**: a Maven or Gradle project names JUnit 5 and Playwright for Java;
   a Playwright Test project names Playwright Test (`@playwright/test`, Apache License 2.0) and the types of
   Node.js (`@types/node`, MIT). Maven, Gradle or npm downloads them; the project's README lists them.
+- **Run if you installed it, not carried**: FFmpeg, to write a demo's movie as MP4 or WebM. JTests runs the
+  `ffmpeg` it finds on your `PATH` as a program of its own, passes it the frames, and carries none; the formats it
+  writes, their codecs, licences and patents are those of your build. Without it, a movie is an animated GIF, which
+  JTests writes itself with the Java runtime's own image classes.
 - **No model is published with JTests**: neither llama.cpp nor Qwen3-1.7B, nor the model packs that carried them.
   Ollama runs the same model; or JTests downloads llama.cpp and the model from their authors when you ask it
   (*File ▸ Download a model…*), or you download them yourself and import them ([language models](doc/MODELS.md)). For that archive, `jtests.jar` carries the licence texts it lacks:
   llama.cpp's, cpp-httplib's and nlohmann/json's (MIT), BoringSSL's (Apache License 2.0), written beside the server.
 
 This is not legal advice: for a commercial distribution, have a lawyer read the terms. Playwright, Claude, Google
-Chrome, Microsoft Edge, Ollama, Qwen, llama.cpp, GitHub, Hugging Face, Node.js, npm, TypeScript, IntelliJ IDEA, Eclipse, Maven, Gradle and the other product names here
+Chrome, Microsoft Edge, FFmpeg, Ollama, Qwen, llama.cpp, GitHub, Hugging Face, Node.js, npm, TypeScript, IntelliJ IDEA, Eclipse, Maven, Gradle and the other product names here
 are trademarks of their respective owners. JTests is not affiliated with, nor endorsed by, any of them.
 
 ## Licence
