@@ -37,7 +37,7 @@ import org.jtools.jtests.core.workbench.TestTransfer.Format;
  * and Playwright for Java at the versions JTests compiles the tests with ({@link Versions}), and a README saying how to
  * run them and the environment they read. It holds no login, and no library: Maven or Gradle downloads them.
  */
-final class ExportedProject {
+final class JavaBuildProject {
 
     /** The Java release the tests JTests writes need: they call String.isBlank and strip, and Path.of. */
     static final int WRITTEN_TESTS_RELEASE = 11;
@@ -65,7 +65,7 @@ final class ExportedProject {
         }
     }
 
-    private ExportedProject() {}
+    private JavaBuildProject() {}
 
     /** The project's files, by their path in it: the build's, the README, the sources. */
     static Map<String, String> files(Contents contents, Format build, String exportedOn) {

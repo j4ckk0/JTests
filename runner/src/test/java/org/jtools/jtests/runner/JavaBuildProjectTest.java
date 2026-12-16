@@ -63,7 +63,7 @@ import com.microsoft.playwright.Playwright;
  * An exported Maven project against what JTests compiles the saved tests with: the versions it names are those of the
  * jars on this classpath — the program's —, and its sources compile for the Java release its pom asks.
  */
-class ExportedProjectTest {
+class JavaBuildProjectTest {
 
     @Test
     void namesTheVersionsOfTheLibrariesJTestsCompilesTheTestsWith() {

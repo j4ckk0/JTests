@@ -56,7 +56,7 @@ import org.jtools.jtests.core.workbench.TransferFile.TransferredTest;
 
 /**
  * A site's tests and suites taken out of JTests, and brought in. Out: a JTests file ({@link TransferFile}), a Maven
- * or Gradle project ({@link ExportedProject}), a Playwright Test project ({@link PlaywrightProject}), or a ready-to-run
+ * or Gradle project ({@link JavaBuildProject}), a Playwright Test project ({@link PlaywrightProject}), or a ready-to-run
  * suite ({@link RunnableSuite}) written to the exports folder. In: a JTests file, once a preview has said what the
  * import would do.
  *
@@ -178,9 +178,9 @@ public final class TestTransfer {
                 return new Export(base + "-" + format.jsonName() + ".zip", "application/zip",
                         ArchiveOut.zipped(projectName(site), PlaywrightProject.files(contents, now.substring(0, 10))));
             }
-            ExportedProject.Contents contents = contents(site, chosen.tests(), chosen.suites());
+            JavaBuildProject.Contents contents = contents(site, chosen.tests(), chosen.suites());
             return new Export(base + "-" + format.jsonName() + ".zip", "application/zip",
-                    ArchiveOut.zipped(ExportedProject.artifact(contents), ExportedProject.files(contents, format, now.substring(0, 10))));
+                    ArchiveOut.zipped(JavaBuildProject.artifact(contents), JavaBuildProject.files(contents, format, now.substring(0, 10))));
         }
     }
 
@@ -296,7 +296,7 @@ public final class TestTransfer {
     }
 
     /** A project's contents: each class's Java as the workspace holds it, and whether JTests wrote each as it writes them now. */
-    private ExportedProject.Contents contents(Site site, List<SavedTest> tests, List<TestSuite> suites) {
+    private JavaBuildProject.Contents contents(Site site, List<SavedTest> tests, List<TestSuite> suites) {
         Map<String, String> sources = new LinkedHashMap<>();
         boolean writtenByJTests = true;
         for (SavedTest test : tests) {
@@ -309,7 +309,7 @@ public final class TestTransfer {
             sources.put(suite.name(), source);
             writtenByJTests &= source.equals(SuiteWriter.write(suite.name(), suite.title(), suite.tests()));
         }
-        return new ExportedProject.Contents(site, tests, suites, sources, writtenByJTests);
+        return new JavaBuildProject.Contents(site, tests, suites, sources, writtenByJTests);
     }
 
     // in

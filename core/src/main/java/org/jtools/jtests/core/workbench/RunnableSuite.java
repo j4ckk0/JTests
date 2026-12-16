@@ -80,9 +80,9 @@ final class RunnableSuite {
     private static final Set<String> RUNTIME_LEFT_OUT = Set.of("lib/src.zip", "jmods");
 
     /** The tests run (the suites, then the tests no suite holds) and every test class among them, a suite's included. */
-    record Contents(ExportedProject.Contents project, List<String> classesRun, List<String> testClasses) {
+    record Contents(JavaBuildProject.Contents project, List<String> classesRun, List<String> testClasses) {
 
-        static Contents of(ExportedProject.Contents project) {
+        static Contents of(JavaBuildProject.Contents project) {
             Set<String> testClasses = new LinkedHashSet<>();
             project.suites().forEach(suite -> testClasses.addAll(suite.tests()));
             project.tests().forEach(test -> testClasses.add(test.name()));
@@ -190,7 +190,7 @@ final class RunnableSuite {
 
     /** The suite's title when one suite is run, else the tests' requests or names. */
     private static String title(Contents contents) {
-        ExportedProject.Contents project = contents.project();
+        JavaBuildProject.Contents project = contents.project();
         if (project.suites().size() == 1 && contents.classesRun().size() == 1) {
             TestSuite suite = project.suites().getFirst();
             return suite.title().isBlank() ? suite.name() : suite.title();

@@ -251,7 +251,7 @@ class TestTransferTest {
         assertTrue(pom.contains("<junit.version>" + Versions.JUNIT + "</junit.version>"), pom);
         assertTrue(pom.contains("<playwright.version>" + Versions.PLAYWRIGHT + "</playwright.version>"), pom);
         assertTrue(pom.contains("<artifactId>junit-platform-suite</artifactId>") && pom.contains("<artifactId>junit-jupiter</artifactId>"), pom);
-        assertTrue(pom.contains("<maven.compiler.release>" + ExportedProject.WRITTEN_TESTS_RELEASE + "</maven.compiler.release>"), pom);
+        assertTrue(pom.contains("<maven.compiler.release>" + JavaBuildProject.WRITTEN_TESTS_RELEASE + "</maven.compiler.release>"), pom);
         assertTrue(pom.contains("<include>**/OrderTea.java</include>"), pom);
         assertEquals(JUnitTestWriter.write(orderTea(STAGING).rebasedOn(URI.create(TESTING))), test, "brought up to date, as before a run");
         assertTrue(test.contains("System.getenv(\"" + TestEnvironment.SITE_URL + "\")"));
