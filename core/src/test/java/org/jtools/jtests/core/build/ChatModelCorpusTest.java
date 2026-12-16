@@ -67,8 +67,8 @@ import org.junit.jupiter.api.io.TempDir;
  * asked several times of a real model, as the product asks it: routed as {@link ChatCorpusTest} does, its steps named
  * by their numbers (StepNumbering), read by {@link BuildSession#readEdit} and said back by
  * {@link CommandCheck#readBack}. Each run is one of: right — the edit expected, said back —; wrong, said back
- * undoubted — a yes would do it —; wrong but doubted; none — no edit said back —; missed — taken as steps to add or
- * asked about. Off by default, it needs a model: {@code -Djtests.corpus.model=qwen2.5:7b}, with
+ * undoubted — a yes would do it —; wrong but doubted; none — no edit said back —; missed — taken as steps to add. A
+ * sentence the chat asks about (a change, or steps to add?) is answered "a change", its route marked {@code ask:}. Off by default, it needs a model: {@code -Djtests.corpus.model=qwen2.5:7b}, with
  * {@code -Djtests.corpus.url} (Ollama's at 127.0.0.1:11434 by default) and {@code -Djtests.corpus.runs} (3). It writes
  * {@code target/chat-model/report.tsv} and asserts nothing: a model's rate is a measure, not a rule.
  */
@@ -142,13 +142,16 @@ class ChatModelCorpusTest {
         for (Case one : cases) {
             Steps test = tests.get(one.test());
             BuildState state = states.get(one.test());
-            ChatCorpusTest.Outcome routed = ChatCorpusTest.outcome(one.sentence(), test.steps(), test.first());
+            ChatCorpusTest.Outcome first = ChatCorpusTest.outcome(one.sentence(), test.steps(), test.first());
+            // "a change, or steps to add?": the user who meant a change says so, and the chat reads it as one it could not
+            boolean askedFirst = first.route().equals("ask");
+            ChatCorpusTest.Outcome routed = askedFirst ? ChatCorpusTest.unclear(one.sentence(), test.steps(), test.first()) : first;
             boolean asked = routed.route().equals("edit");
             for (int run = 1; run <= (asked ? runs : 1); run++) {
                 long start = System.nanoTime();
                 String outcome, saidBack = "";
                 switch (routed.route()) {
-                    case "build", "ask" -> outcome = "missed";
+                    case "build" -> outcome = "missed";
                     case "own" -> {
                         ChatCommand command = ChatCommand.read(one.sentence());
                         boolean refused = !(command instanceof ChatCommand.Talk) && CommandCheck.refusal(state, command) != null;
@@ -180,7 +183,7 @@ class ChatModelCorpusTest {
                     }
                 }
                 double seconds = (System.nanoTime() - start) / 1e9;
-                report.add(String.join("\t", one.id(), one.set(), one.lang(), String.valueOf(run), outcome, routed.route(), saidBack,
+                report.add(String.join("\t", one.id(), one.set(), one.lang(), String.valueOf(run), outcome, (askedFirst ? "ask:" : "") + routed.route(), saidBack,
                         String.join(" | ", one.expected()), one.sentence(), routed.asked(), String.format(java.util.Locale.ROOT, "%.1f", seconds)));
                 int[] count = counts.computeIfAbsent(one.set() + " " + one.lang(), key -> new int[OUTCOMES.size()]);
                 count[OUTCOMES.indexOf(outcome)]++;
@@ -207,6 +210,8 @@ class ChatModelCorpusTest {
     /** Whether an edit said back is one expected: "several: CMD ; CMD" each in order, "several: *" any several. */
     static boolean matches(String expected, String saidBack) {
         if (expected.equals("none")) return false;
+        expected = afterThePrevious(expected);
+        saidBack = afterThePrevious(saidBack);
         if (expected.startsWith("several: ") && saidBack.startsWith("several: ")) {
             String want = expected.substring("several: ".length()), got = saidBack.substring("several: ".length());
             if (want.equals("*")) return true;
@@ -220,6 +225,12 @@ class ChatModelCorpusTest {
         // a value's case aside: "replace backpack -> fleece jacket" is "replace Backpack -> fleece jacket"
         if (expected.startsWith("replace ") && saidBack.startsWith("replace ")) return expected.equalsIgnoreCase(saidBack);
         return ChatCorpusTest.matches(expected, new ChatCorpusTest.Outcome("own", saidBack, ""));
+    }
+
+    /** An insert before a step, said as the same insert after the step before it: "insert 4 before: …" is "insert 3 after: …". */
+    private static String afterThePrevious(String edit) {
+        java.util.regex.Matcher before = java.util.regex.Pattern.compile("^insert (\\d+) before: ").matcher(edit);
+        return before.find() ? "insert " + (Integer.parseInt(before.group(1)) - 1) + " after: " + edit.substring(before.end()) : edit;
     }
 
     /** The corpus' sentences the model reads, with their expected edit; then the hotel's. */

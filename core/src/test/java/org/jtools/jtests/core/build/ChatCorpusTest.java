@@ -162,16 +162,22 @@ class ChatCorpusTest {
         ChatCommand read = ChatCommand.read(sentence);
         return switch (read) {
             case ChatCommand.Build build -> new Outcome(ChangeOrAdd.mayBeAChange(build.request(), steps) ? "ask" : "build", "", "");
-            case ChatCommand.Unclear unclear when StepNumbering.question(sentence, steps, first).isPresent() ->
-                new Outcome("words", shown(StepNumbering.question(sentence, steps, first).get()), "");
-            case ChatCommand.Unclear unclear -> {
-                StepNumbering.Numbering numbering = StepNumbering.numbering(sentence, steps, first);
-                Optional<ChatCommand> own = StepNumbering.readNumbered(numbering.text());
-                if (own.isPresent()) yield new Outcome("words", shown(own.get()), numbering.text());
-                yield new Outcome("edit", "", numbering.text().isEmpty() || numbering.partial() ? sentence : numbering.text());
-            }
+            case ChatCommand.Unclear unclear -> unclear(sentence, steps, first);
             default -> new Outcome("own", shown(read), "");
         };
+    }
+
+    /**
+     * Where the chat sends a sentence it cannot read by itself — or one the user, asked, said is a change: a question
+     * about a step, steps it numbers by their words, else the model.
+     */
+    static Outcome unclear(String sentence, List<PlanStep> steps, int first) {
+        Optional<ChatCommand> question = StepNumbering.question(sentence, steps, first);
+        if (question.isPresent()) return new Outcome("words", shown(question.get()), "");
+        StepNumbering.Numbering numbering = StepNumbering.numbering(sentence, steps, first);
+        Optional<ChatCommand> own = StepNumbering.readNumbered(numbering.text());
+        if (own.isPresent()) return new Outcome("words", shown(own.get()), numbering.text());
+        return new Outcome("edit", "", numbering.text().isEmpty() || numbering.partial() ? sentence : numbering.text());
     }
 
     /** The command the chat reads by itself, null when it reads none. */
