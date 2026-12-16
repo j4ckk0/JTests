@@ -192,8 +192,10 @@ describe('Build', () => {
     confirmed.mockRestore();
   });
 
-  it('lets the user show what to do, reads the steps as they come, and ends it with Done', async () => {
+  it('lets the user show what to do, beside the chat, reads the steps as they come, and ends it with Done', async () => {
     const { page, http, fixture } = await shown(STATE);
+    expect(page.querySelector('.composer')?.textContent).toContain('Let me show you');
+    expect(page.querySelector('.actions-head')?.textContent).not.toContain('Let me show you');
     button(page, 'Let me show you')?.click();
     http.expectOne('api/chat/show').flush({ ...STATE, showing: true });
     await fixture.whenStable();
@@ -208,6 +210,13 @@ describe('Build', () => {
     expect(page.querySelector('.conversation')?.textContent).toContain('Step 5: Click “Save”.');
     button(page, 'Done')?.click();
     expect(http.expectOne('api/chat/show/done').request.body).toEqual({});
+  });
+
+  it('lets the user ask to show what to do while JTests works on a message: taken after it, as a message is', async () => {
+    const { page } = await shown({ ...STATE, working: true });
+    const show = button(page, 'Let me show you');
+    expect(show?.disabled).toBe(false);
+    expect(show?.title).toContain('once it has finished');
   });
 
   it('plays the demo in a window from the Demo button, and selects nothing while it is on', async () => {

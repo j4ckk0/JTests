@@ -88,6 +88,13 @@
             @if (building()) {
               <button type="button" class="secondary" (click)="stopWork()" [title]="'build.stopTitle' | t">{{ 'build.stop' | t }}</button>
             }
+            <!-- beside the chat, ready once a test is chosen: asked while JTests works, it is taken after, as a message is -->
+            @if (showing()) {
+              <button type="button" (click)="doneShowing()" [disabled]="!!call.busy()" [title]="'build.showDoneTitle' | t">{{ 'build.showDone' | t }}</button>
+            } @else {
+              <button type="button" class="secondary" (click)="startShowing()" [disabled]="!!call.busy() || !onChosenTest() || !!demo()"
+                [title]="(building() ? 'build.showLater' : 'build.showTitle') | t">{{ 'build.show' | t }}</button>
+            }
           </div>
         </form>
         @if (!modelState.current()?.ready) {
@@ -103,12 +110,6 @@
     <section class="panel actions-box" [attr.aria-label]="'build.actionsBox' | t">
       <div class="row actions-head">
         <h2 class="grow">{{ 'build.actionsHeading' | t }}</h2>
-        @if (showing()) {
-          <button type="button" (click)="doneShowing()" [disabled]="!!call.busy()" [title]="'build.showDoneTitle' | t">{{ 'build.showDone' | t }}</button>
-        } @else {
-          <button type="button" class="secondary" (click)="startShowing()" [disabled]="!!call.busy() || building() || !onChosenTest() || !!demo()"
-            [title]="'build.showTitle' | t">{{ 'build.show' | t }}</button>
-        }
         <button type="button" class="secondary" (click)="startDemo()" [disabled]="!!call.busy() || building() || showing() || !onChosenTest() || !state()?.steps?.length"
           [title]="'build.demoTitle' | t">{{ 'build.demo' | t }}</button>
         <button type="button" class="secondary" (click)="askMovie()" [disabled]="!!call.busy() || building() || showing() || !onChosenTest() || !state()?.steps?.length || !!demo()"

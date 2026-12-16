@@ -61,7 +61,7 @@ It works in three modes, from one page, **Build**:
   reads no change it can do — edits of different kinds at once, something none of them does — the chat says the
   forms JTests reads. *Stop* stops at once. Each step is saved as it is added.
 
-  **Let me show you** (the button beside *Demo*, or *let me show you*, *je vais te montrer* in the chat) lets you do
+  **Let me show you** (the button beside the chat's *Send*, usable even while JTests works — it is then taken after —, or *let me show you*, *je vais te montrer* in the chat) lets you do
   it yourself instead: the site opens in a browser window, where the test's last step leaves it — logged in, every
   step played —, and each thing you do there becomes the test's next step, saved at once: a click, a field filled
   (once you leave it or press Enter), a choice in a list, a box ticked. **Alt+click** a text to check it is shown: it
@@ -189,7 +189,7 @@ New* nor *Delete*: a run starts from *Run*, and *Stop* ends one under way.
 
 | View | What you do there |
 |---|---|
-| **Build** | 1. The site: its login for the session, *Open the site* in a new tab, its map (*Analyse the site*). 2. The test: chosen, or created. 3. The chat: what the test should do, a step per line, or a change of its steps; JTests says what it does, and *Stop* stops it. 4. The actions: select one to edit, move, change or delete it; *Let me show you*, *Demo* and *Test*. |
+| **Build** | 1. The site: its login for the session, *Open the site* in a new tab, its map (*Analyse the site*). 2. The test: chosen, or created. 3. The chat: what the test should do, a step per line, or a change of its steps; JTests says what it does, and *Stop* stops it; *Let me show you* beside *Send*. 4. The actions: select one to edit, move, change or delete it; *Demo*, *Movie* and *Test*. |
 | **Tests** | The site's tests, each with its last result; *+ New test* (built in Build). Check some to *Run* them, *Make a suite of them*, *Export…* or *Delete* them; *Import tests…* (as *File ▸ Import tests…*). The test chosen beside the list: *Run*, *Open in Build*, *Export…*, *Delete*; the suites that run it; its plan to edit (reorder, explain, delete a step, drop an expected result); its Java source, with Copy and Download. |
 | **Suites** | The suites; *+ New suite* (a name, which the server checks as it is typed — a Java class —, a title, tests picked and ordered). The suite chosen beside the list: *Run*, *Export…* (its tests with it), *Delete*; its title and tests, *Save*; its JUnit class. |
 | **Runs** | The runs, newest first, each with its result. The run chosen beside the list, live: each step's result as it ends, a failure's message, trace and screenshot, the output, the bug report (Markdown); *Stop* while under way. |
