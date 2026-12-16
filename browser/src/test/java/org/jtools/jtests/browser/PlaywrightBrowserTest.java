@@ -34,5 +34,7 @@ class PlaywrightBrowserTest {
                 "Error {\n  message='Not a checkbox or radio button\nCall log:\n  - waiting for locator'\n  name='Error'\n}")));
         assertEquals("Timeout 15000ms exceeded.", PlaywrightBrowser.readable(new PlaywrightException(
                 "Timeout 15000ms exceeded.\nCall log:\n  - waiting for getByText(\"Save\")")));
+        assertEquals("Element is not visible: locator('#cart')", PlaywrightBrowser.readable(new PlaywrightException(
+                "Error {\n  message='Element is not visible: locator('#cart')\n  name='Error'\n}")), "not cut at a quote");
     }
 }

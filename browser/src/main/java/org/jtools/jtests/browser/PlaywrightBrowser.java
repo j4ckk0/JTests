@@ -42,6 +42,7 @@ import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.ServiceWorkerPolicy;
 
 import org.jtools.jtests.core.Credentials;
+import org.jtools.jtests.core.FailureSummary;
 import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.port.Browsers;
 import org.jtools.jtests.core.script.JUnitTestWriter;
@@ -627,15 +628,9 @@ public final class PlaywrightBrowser implements Browser {
         }
     }
 
-    /**
-     * A failure in a sentence: the first line of its message — Playwright's own, when it wraps it as
-     * {@code Error { message='…' }} — for a person, not the call log under it.
-     */
+    /** A failure in a sentence, for a person, not the call log under it ({@link FailureSummary#what}). */
     static String readable(Throwable failure) {
-        String message = failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage();
-        java.util.regex.Matcher inner = java.util.regex.Pattern.compile("message='([^\\n']+)").matcher(message);
-        if (message.startsWith("Error {") && inner.find()) return inner.group(1).strip();
-        return message.lines().filter(line -> !line.isBlank()).findFirst().orElse(message).strip();
+        return failure.getMessage() == null ? failure.getClass().getSimpleName() : FailureSummary.what(failure.getMessage());
     }
 
     /** For the tests: something done on the page as a person would, on the browser's thread — an Alt+click. */
