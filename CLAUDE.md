@@ -22,7 +22,7 @@ business; an Angular page is its view only. It serves `http://127.0.0.1:8096/`, 
 | `api/` | `JTestsApi.java` (`endpoints(server, application)`; `TEXTS`: the page's words, `texts.properties` and `texts_fr.properties`, keys shown `{{ 'key' \| t }}`, checked by `PageTextsTest`), `BuildApi` (Build, routes `/api/chat/*`), `WorkbenchApi` (sites, tests, suites, their export and import, runs) |
 | `frontend/` Angular, signals, standalone, zoneless | `src/app/api.service.ts` (TS mirror of the API), `app.ts`, `app.routes.ts`, ; `@jtools/web` is unpacked in `target/jtools-web` |
 | `frontend/src/app/` | the views `build/`, `tests/`, `suites/`, `runs/`, `sites/`, `model/` — Tests, Suites, Sites and Runs each a list (`ListDetail`, `ListPanel`) beside the item chosen, a child route (`/tests/:name`, `/suites/:name`, `/sites/:id`, `/runs/:id`; `new` for a creation); `transfer/` (File ▸ Export tests… and Import tests…: their dialogs); `shared/` (work bar, code view, `Dialog`, `DialogsService`: the dialog open over the page, `DeleteButton`: Delete asked again in the page, `NameField`: a new name the server checks, `CallStatus`); `site-selection.service.ts`, `model-state.service.ts` |
-| `app/` | `Launcher.java` (a `WebApp` with the API's endpoints; `--browser`, `--headless`, `--workspace`), `ProgramFiles` (what a ready-to-run suite carries of the program) |
+| `app/` | `Launcher.java` (a `WebApp` with the API's endpoints; `--browser`, `--headless`, `--workspace`), `Commands` (`run`, `demo`, `movie` from the terminal, without the page), `ProgramFiles` (what a ready-to-run suite carries of the program) |
 
 ## Commands
 

@@ -31,6 +31,11 @@ them, with nothing else to install.
   the form, nor a button that would delete or publish. Once logged in, its browser sends the site nothing but reads
   (GET, HEAD, OPTIONS): anything else a button would send is stopped, and the map says so beside the form. A form
   that asks for a password or a file is left alone.
+- **Tests, demos and movies from the terminal**: `./jtests.sh run SITE TEST|SUITE... [--watch]` runs saved tests or
+  a suite and lists each one's result; `demo SITE TEST` plays a test's demo in a browser window; `movie SITE TEST
+  [--format gif|mp4|webm] [--out FILE] [--headless]` films it into the exports folder. The exit status says how it
+  went (0 passed, 1 failed or stopped at a step, 2 a wrong command line, 3 it could not run). A site's login comes
+  from `JTESTS_USERNAME` and `JTESTS_PASSWORD`, else is asked in the terminal, and is never kept.
 - **The page in English and French**: *Settings ▸ Language*, else your browser's language.
 - **The chat in English and French**: what Build says, reads back and refuses, and the demo's messages, in the page's
   language — the chat's earlier lines too, once you change it. The commands the French help suggests are all read as

@@ -356,6 +356,29 @@ this JTests or another), and import the file into it: the tests go to the new ad
 | `--lang en\|fr` | the language of JTests' console and log (the page's: *Settings ▸ Language*) |
 | `--host H` | the address it answers on — see [Your data](#your-data) before changing it |
 
+### Tests, demos and movies from the terminal
+
+Three commands do what Tests' Run button, Build's Demo and its movie do, without the page. They work on the tests
+JTests keeps in the workspace, and end with an exit status a script can read: 0 passed or done, 1 a test failed or
+the demo stopped at a step, 2 a wrong command line, 3 it could not run.
+
+```
+./jtests.sh run SITE TEST|SUITE... [--watch]
+./jtests.sh demo SITE TEST [--pause SECONDS]
+./jtests.sh movie SITE TEST [--format gif|mp4|webm] [--out FILE] [--pause SECONDS] [--headless]
+```
+
+- **`run`** runs saved tests, or one suite, of a site, each test's result listed, then the run's report folder.
+  `--watch` shows the browser and slows it down, as Tests' Watch does.
+- **`demo`** plays a test's demo in a browser window, a pause before each step (2 seconds by default).
+- **`movie`** films a test's demo and writes the movie into the exports folder: a GIF by default; MP4 and WebM need
+  FFmpeg, as in Build (*Movie…*). `--out` copies it to a file or a folder. With `--headless`, no window opens.
+
+`SITE` is a site's name or id, as the Sites view shows it, and `TEST` a test's name. `--workspace` and `--browser`
+work as above. When a test logs in, the site's login is read from `JTESTS_USERNAME` and `JTESTS_PASSWORD`, as a
+ready-to-run suite reads it; without them, it is asked in the terminal, the password unseen. It is never kept.
+On Windows, use `jtests.bat`: `JTests.exe` has no console. `./jtests.sh run --help` shows the commands.
+
 ## How it works
 
 ```

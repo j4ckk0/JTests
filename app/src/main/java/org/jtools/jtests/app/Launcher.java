@@ -59,6 +59,11 @@ public final class Launcher {
     private Launcher() {}
 
     public static void main(String[] args) {
+        // "jtests run …", "jtests demo …", "jtests movie …": done from the terminal, without the page
+        if (Commands.named(args).isPresent()) {
+            System.exit(command(args));
+            return;
+        }
         AtomicReference<JTests> application = new AtomicReference<>();
         WebApp.named(JTests.NAME).id("jtests").defaultPort(DEFAULT_PORT)
                 .option("--browser", "NAME", "the browser guides and tests run in: chrome or msedge (this computer's; by default Chrome, else Edge), or chromium (a project's own)",
@@ -79,6 +84,34 @@ public final class Launcher {
     }
 
     private static final ModelProviders MODELS = new ModelProviders();
+
+    /** A command of the terminal ({@link Commands}) run with the program wired as for its page: its exit status. */
+    private static int command(String[] args) {
+        Commands.Asked command;
+        try {
+            command = Commands.read(args);
+            if (command.browser() != null) asked = PlaywrightBrowser.Channel.named(command.browser());
+        } catch (Commands.Help help) {
+            System.out.print(Commands.USAGE_TEXT);
+            return Commands.OK;
+        } catch (IllegalArgumentException wrong) {
+            System.err.println(wrong.getMessage());
+            System.err.print(Commands.USAGE_TEXT);
+            return Commands.USAGE;
+        }
+        headless = command.headless();
+        workspace = command.workspace();
+        // the program's own messages are the log's, kept off a terminal that shows the command's
+        java.util.logging.Logger.getLogger("").setLevel(java.util.logging.Level.WARNING);
+        JTests application = application();
+        Thread closing = Thread.ofPlatform().unstarted(() -> {
+            stopQuietly(application::close);
+            stopQuietly(MODELS::close);
+        });
+        // Ctrl+C: the browser and a run under way closed all the same
+        Runtime.getRuntime().addShutdownHook(closing);
+        return new Commands(System.out, System.getenv(), System.console()).run(command, application);
+    }
 
     private static void stopQuietly(Runnable stop) {
         try {
