@@ -139,6 +139,7 @@ class ChatModelCorpusTest {
         List<String> report = new ArrayList<>();
         report.add(String.join("\t", "id", "set", "lang", "run", "outcome", "route", "said back", "expected", "sentence", "asked", "seconds"));
         Map<String, int[]> counts = new TreeMap<>();
+        int timeouts = 0;
         for (Case one : cases) {
             Steps test = tests.get(one.test());
             BuildState state = states.get(one.test());
@@ -171,6 +172,10 @@ class ChatModelCorpusTest {
                                         test.first() + test.steps().size() - 1);
                             } catch (JTestsException noEdit) {
                                 read = Optional.empty();
+                            } catch (LanguageModel.ModelException timedOut) {
+                                // the product says the model did not answer: no edit read, and the pass goes on
+                                read = Optional.empty();
+                                timeouts++;
                             }
                         }
                         CommandCheck.ReadBack back;
@@ -192,6 +197,7 @@ class ChatModelCorpusTest {
                 count[OUTCOMES.indexOf(outcome)]++;
             }
         }
+        System.out.println("model timeouts, counted as none: " + timeouts);
         Path written = Path.of(ChatModelCorpusTest.class.getProtectionDomain().getCodeSource().getLocation().toURI()).getParent()
                 .resolve("chat-model").resolve("report.tsv");
         Files.createDirectories(written.getParent());
