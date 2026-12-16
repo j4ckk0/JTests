@@ -75,6 +75,7 @@ final class CommandCheck {
         // another kind of edit than the verb asks first: the steps' words then say nothing more
         Said doubt = EditKind.doubt(sentence, command);
         if (doubt.isEmpty()) doubt = StepNumbering.leftOut(sentence, stepsRead(state, command));
+        if (doubt.isEmpty()) doubt = StepNumbering.leftOutByWords(sentence, state.steps(), state.firstStepNumber(), stepsRead(state, command));
         if (doubt.isEmpty()) doubt = QuotedText.lost(sentence, command, state.steps());
         if (doubt.isEmpty()) doubt = StepWords.placeDoubt(sentence, state.steps(), state.firstStepNumber(), command);
         if (doubt.isEmpty()) doubt = StepWords.doubt(sentence, state.steps(), state.firstStepNumber(), named);

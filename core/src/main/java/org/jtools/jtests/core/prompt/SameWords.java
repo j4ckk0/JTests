@@ -74,7 +74,9 @@ public final class SameWords {
             List.of("send", "sent", "envoi", "envoy", "submit", "submitted", "soumet", "soumettre", "soumission"),
             List.of("title", "titre"),
             List.of("category", "categories", "categorie"),
-            List.of("create", "created", "creat", "creation", "cree", "creer"));
+            List.of("create", "created", "creat", "creation", "cree", "creer"),
+            List.of("station", "stations", "gare", "gares"),
+            List.of("choose", "chose", "chosen", "choice", "pick", "picked", "select", "choisi", "choix"));
 
     private SameWords() {}
 

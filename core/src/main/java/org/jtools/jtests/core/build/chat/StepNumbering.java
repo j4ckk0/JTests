@@ -201,6 +201,29 @@ public final class StepNumbering {
         return edit ? Optional.of(read) : Optional.empty();
     }
 
+    /**
+     * A doubt when the steps an edit reads leave out one that the sentence names by its words beside another, "the
+     * departure and the arrival should each check …" read as step 3 alone: each name the words of one step only. None
+     * when the sentence has a number, which {@link #leftOut} weighs.
+     */
+    public static Said leftOutByWords(String sentence, List<PlanStep> steps, int first, Collection<Integer> read) {
+        if (read.isEmpty()) return Said.NOTHING;
+        int colon = sentence.indexOf(':');
+        String before = colon < 0 ? sentence : sentence.substring(0, colon);
+        if (before.matches("(?s).*\\d.*")) return Said.NOTHING;
+        String[] names = before.split("(?iU)\\s+(?:and|et)\\s+");
+        if (names.length < 2) return Said.NOTHING;
+        java.util.TreeSet<Integer> named = new java.util.TreeSet<>();
+        for (String name : names) {
+            int best = StepWords.namedBest(name, steps);
+            if (best < 0) return Said.NOTHING;
+            named.add(first + best);
+        }
+        if (named.size() < 2) return Said.NOTHING;
+        List<Integer> missing = named.stream().filter(number -> !read.contains(number)).toList();
+        return missing.isEmpty() ? Said.NOTHING : Said.count("numbers.leftOut", missing.size(), ChatCommand.numbers(missing));
+    }
+
     /** "the first step", "la première étape", "l'étape 1re": step 1, as the list numbers it; never a page's, "go to the first step". */
     private static final Pattern FIRST_STEP = Pattern.compile("(?U)(?<!(?:^|\\s)(?:to|at|on|from|[àa]|vers|sur)\\s(?:the\\s|la\\s)?)(?<!\\p{L})"
             + "(?:first\\s+step|premi[eè]re\\s+[ée]tape)(?!s|\\p{L})");

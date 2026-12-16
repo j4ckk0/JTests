@@ -155,6 +155,55 @@ public class StepWordsTest {
                 "the new name is no step's");
     }
 
+    /** A train booking's steps 3 to 9, as the round 6 set has them. */
+    private static List<PlanStep> trains() throws Exception {
+        return List.of(
+                step("{\"action\":\"fill\",\"target\":{\"by\":\"role\",\"role\":\"textbox\",\"name\":\"From\"},\"value\":\"Lyon Part-Dieu\","
+                        + "\"caption\":\"Type the departure station Lyon Part-Dieu\"}", null),
+                step("{\"action\":\"fill\",\"target\":{\"by\":\"role\",\"role\":\"textbox\",\"name\":\"To\"},\"value\":\"Paris Gare de Lyon\","
+                        + "\"caption\":\"Type the arrival station Paris Gare de Lyon\"}", null),
+                step("{\"action\":\"select\",\"target\":{\"by\":\"role\",\"role\":\"combobox\",\"name\":\"Date\"},\"value\":\"12 March\","
+                        + "\"caption\":\"Choose the date 12 March\"}", null),
+                step(click("button", "Search", "Search the trains"), null),
+                step(click("button", "08:04", "Choose the 08:04 train"), null),
+                step(click("button", "Pay", "Pay with the saved card"), null),
+                step(click("button", "Log out", "Log out"), null));
+    }
+
+    @Test
+    void doubtsAStepWithFewerOfTheWordsThanAnother() throws Exception {
+        assertEquals("Step 6 has fewer of your words than step 7 (Choose the 08:04 train): if you meant it, say “no”, then name the steps by their numbers.",
+                doubt("get rid of the step where I pick the train", trains(), 3, List.of(6)));
+        assertEquals("", doubt("get rid of the step where I pick the train", trains(), 3, List.of(7)));
+        assertEquals("", doubt("remove the train search", trains(), 3, List.of(6)), "as many words: no doubt");
+    }
+
+    @Test
+    void readsLoggingInAndOutAsTwoThingsAndATimeAsAWord() throws Exception {
+        assertEquals(-1, StepWords.namedBest("the step that logs in", trains()), "the login is not step 9, Log out");
+        assertEquals(6, StepWords.namedBest("the logging out", trains()));
+        assertEquals(4, StepWords.namedBest("the 08:04", trains()));
+        assertEquals(1, StepWords.namedBest("la gare d'arrivée", trains()));
+        assertEquals(4, StepWords.namedBest("le choix du train", trains()));
+    }
+
+    @Test
+    void doubtsAPlaceNextToAnotherStepThanTheOneNamed() throws Exception {
+        assertEquals("Your sentence says before step 3 (Type the departure station Lyon Part-Dieu), and I read a place next to step 4: if that is not what "
+                + "you meant, say “no”, then say it with the step numbers.",
+                placeDoubt("mets la date avant la gare de départ", trains(), 3, new ChatCommand.Move(List.of(5), 4, true)));
+        assertEquals("", placeDoubt("mets la date avant la gare de départ", trains(), 3, new ChatCommand.Move(List.of(5), 3, true)));
+        assertEquals("", placeDoubt("put the date after the departure", trains(), 3, new ChatCommand.Move(List.of(5), 4, true)), "before 4 is after 3");
+    }
+
+    @Test
+    void doubtsAReadingThatLeavesOutAStepNamedBesideAnother() throws Exception {
+        assertEquals("Your sentence names step 4, which I did not read: if that is not what you meant, say “no”, then say it with the step numbers.",
+                StepNumbering.leftOutByWords("le départ et l'arrivée doivent chacun vérifier que leur champ n'est pas vide", trains(), 3, List.of(3)).english());
+        assertEquals("", StepNumbering.leftOutByWords("swap the date and the arrival", trains(), 3, List.of(4, 5)).english());
+        assertEquals("", StepNumbering.leftOutByWords("remove the date", trains(), 3, List.of(5)).english());
+    }
+
     /** The doubts as the chat says them in English. */
     private static String doubt(String sentence, List<PlanStep> steps, int first, List<Integer> named) {
         return StepWords.doubt(sentence, steps, first, named).english();

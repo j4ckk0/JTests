@@ -62,7 +62,11 @@ public final class StepWords {
             "erase", "place", "switch", "make", "verify", "efface", "effacer", "vire", "virer", "placer", "permute", "permuter",
             "intervertis", "refais", "refaire", "verifs");
 
-    private static final Pattern WORD = Pattern.compile("\\p{L}+");
+    /** A word, or a time a step chooses ("08:04"). */
+    private static final Pattern WORD = Pattern.compile("\\p{L}+|\\d{1,2}[:h]\\d{2}");
+    /** Logging in and out, each one word: "logs in" never names the step "Log out". */
+    private static final Pattern LOG_IN = Pattern.compile("(?<!\\p{L})(?:log(?:s|ged|ging)?|sign(?:s|ed|ing)?)\\s+(?:in|on)(?!\\p{L})");
+    private static final Pattern LOG_OUT = Pattern.compile("(?<!\\p{L})(?:log(?:s|ged|ging)?|sign(?:s|ed|ing)?)\\s+(?:out|off)(?!\\p{L})");
     /** A step named by its place, which the model reads from the list, not from the step's words. */
     static final Pattern BY_PLACE = Pattern.compile("(?U)(?<!\\p{L})(?:first|second|third|fourth|fifth|last|next|previous"
             + "|premi[eè]re?s?|deuxi[eè]mes?|seconde?s?|troisi[eè]mes?|quatri[eè]mes?|cinqui[eè]mes?|derni[eè]re?s?|suivante?s?|pr[ée]c[ée]dente?s?)"
@@ -95,6 +99,14 @@ public final class StepWords {
             anyHas |= has;
             if (named.contains(number) && !has) without.add(number);
             if (!named.contains(number) && has) others.add(number);
+        }
+        if (anyHas && without.isEmpty() && named.size() == 1 && named.getFirst() >= first && named.getFirst() < first + steps.size()) {
+            // "the step where I pick the train" read as "Search the trains": another step has more of the words
+            String words = colon < 0 ? sentence : sentence.substring(0, colon);
+            int best = namedBest(words, steps);
+            if (best >= 0 && first + best != named.getFirst() && shared(words, steps.get(best)) > shared(words, steps.get(named.getFirst() - first))) {
+                return Said.of("words.fewerThan", named.getFirst(), first + best, captions(steps, first, List.of(first + best)));
+            }
         }
         if (!anyHas || without.isEmpty()) return Said.NOTHING;
         if (others.isEmpty()) return Said.count("words.noneOfYours", without.size(), joined(without), captions(steps, first, without));
@@ -142,6 +154,13 @@ public final class StepWords {
             case ChatCommand.Insert insert when !saidBefore && insert.before() && insert.number() == number + 1 -> { return Said.NOTHING; }
             case ChatCommand.Insert insert when saidBefore && !insert.before() && insert.number() == number - 1 -> { return Said.NOTHING; }
             case ChatCommand.Move move when move.target() == number -> readBefore = move.before();
+            // "put the date before the departure station" read before the arrival: the place is another step's
+            case ChatCommand.Move move when !move.numbers().contains(number) && !(saidBefore && !move.before() && move.target() == number - 1)
+                    && !(!saidBefore && move.before() && move.target() == number + 1) && first <= move.target() ->
+            {
+                return Said.of(saidBefore ? "words.saysBeforeReadOther" : "words.saysAfterReadOther", number, captions(steps, first, List.of(number)),
+                        move.target());
+            }
             default -> { return Said.NOTHING; }
         }
         if (readBefore == saidBefore) return Said.NOTHING;
@@ -150,7 +169,7 @@ public final class StepWords {
 
     /** The login named, never as a place: "move the login after step 5", "déplace la connexion", but not "after the login". */
     private static final Pattern THE_LOGIN = Pattern.compile("(?U)(?<!(?:before|after|avant|apr[eè]s)\\s(?:the\\s|la\\s)?)(?<!\\p{L})"
-            + "(?:log(?:ging)?\\s+in|login|sign(?:ing)?\\s+in|connexion|se\\s+connecter)(?!\\p{L})");
+            + "(?:log(?:s|ging)?\\s+in|login|sign(?:ing)?\\s+in|connexion|se\\s+connecter)(?!\\p{L})");
 
     /**
      * Why an edit read may not be the one meant when the sentence names the login, step {@code login}, and the edit
@@ -179,6 +198,12 @@ public final class StepWords {
         List<String> asked = words(named);
         if (asked.isEmpty() || steps.stream().anyMatch(step -> shares(asked, words(text(step))))) return Said.NOTHING;
         return Said.of("words.noStepHasThem");
+    }
+
+    /** How many of these words a step has. */
+    private static long shared(String text, PlanStep step) {
+        List<String> stepWords = words(text(step));
+        return wordsEach(text).stream().filter(one -> shares(one, stepWords)).count();
     }
 
     /** The index of the one step that has the most of these words; -1 when none has any, or two have as many. */
@@ -237,6 +262,7 @@ public final class StepWords {
     /** Each word of a text that may name a step, with the words that stand for it: what is counted is the user's own. */
     static List<List<String>> wordsEach(String text) {
         String plain = Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT);
+        plain = LOG_OUT.matcher(LOG_IN.matcher(plain).replaceAll("login")).replaceAll("logout");
         List<List<String>> each = new ArrayList<>();
         Matcher word = WORD.matcher(plain);
         while (word.find()) {
@@ -244,6 +270,8 @@ public final class StepWords {
             if (one.length() < 3 || NOT_NAMES.contains(one)) continue;
             List<String> same = new ArrayList<>(List.of(one));
             same.addAll(SameWords.others(one));
+            // "log", which "Log out" begins with too, never stands for the login once it is one word
+            if (one.equals("login")) same.remove("log");
             each.add(same);
         }
         return each;
