@@ -79,10 +79,16 @@ It works in three modes, from one page, **Build**:
   do it.
 - **Movie…**: plays the demo the same way, filmed from its start, then writes it as a movie into the exports folder
   (`<Test>-demo-<date>-<time>.gif`) and gives its link to download. JTests writes a **GIF** itself: it plays
-  everywhere, in 256 colours, as a larger file. **MP4** and **WebM** are offered when FFmpeg is installed on your
-  computer and on its `PATH`: JTests runs it, carries none, and asks for no codec, so the movie is written with your
-  FFmpeg's own, under its terms. The movie shows the pages as the browser shows them — a username where a page shows
-  it, never a password the page masks —: watch it before you share it. A demo is filmed 20 minutes at most.
+  everywhere, in 256 colours, as a larger file. **MP4** and **WebM** need FFmpeg; the dialog says which one is used,
+  the first of: one you chose (**Use an FFmpeg of this computer…**: its program, or the folder that holds it — JTests
+  runs it only once it answers as an FFmpeg does), the one JTests downloaded (**Download FFmpeg**: FFmpeg 9.1, the
+  LGPL build by BtbN that ffmpeg.org's download page links, from GitHub, about 59 MB on Linux and 178 MB on Windows,
+  taken only when its SHA-256 is the one JTests was tried with, its program and licence kept in `~/.jtests/ffmpeg/`),
+  or the one on your `PATH`. **Where to get FFmpeg** opens ffmpeg.org's download page. JTests carries none and asks
+  for no codec, so the movie is written with that FFmpeg's own, under its terms; the build JTests downloads has no
+  H.264 encoder, so its MP4 plays in desktop players and not in web browsers — its WebM plays in both. The movie shows
+  the pages as the browser shows them — a username where a page shows it, never a password the page masks —: watch it
+  before you share it. A demo is filmed 20 minutes at most.
 - **Test**: runs the test as its JUnit class in a JVM of its own, as CI would — quickly, without highlights —, **one
   result per step**. A failure
   leaves a screenshot of the page and a **bug report** in Markdown: passed or not, the failing step, what was
@@ -240,7 +246,7 @@ integrated model*, to *Use it* or *Delete*. [MODELS.md](MODELS.md) says more.
   provider, address, model, never the key — in your Java user preferences (`org/jtools/jtests/model`); its log in
   `~/.jtests/logs/`; the port and its other settings in `jtests.ini` beside the program and in the *Settings* menu;
   the ready-to-run suites you export and the demos' movies in `~/.jtests/exports/` (`exports/` beside the
-  `--workspace` given), never a login; the models you import, with their licences, in `~/.jtests/llm/` (`llm/` beside the `--workspace` given).
+  `--workspace` given), never a login; the models you import, with their licences, in `~/.jtests/llm/` (`llm/` beside the `--workspace` given); the FFmpeg you chose or downloaded for the movies in `~/.jtests/ffmpeg/`.
 - **Nothing is installed** in the site you test, nor in the browser: JTests reads the DOM and does the steps through
   the browser's own debugging connection (Playwright). The only things it adds to a page are a step's highlight and,
   in a demo, a drawn pointer: overlays the clicks go through, the highlight removed before the page is read.

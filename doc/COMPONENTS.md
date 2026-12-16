@@ -97,6 +97,22 @@ A GGUF model the user imports of their own goes into `models/` too, with no lice
 and says to use only a model whose licence allows the use. A 1.2.0 with-model distribution carries the same llama.cpp
 and model in `llm/` beside its jar (`llm/model.gguf`, `llm/model-LICENSE`), and runs it there.
 
+## What a demo's movie may download — FFmpeg
+
+**What it is for.** A demo's movie is written as MP4 or WebM by an FFmpeg, run as a program of its own and passed the
+frames; JTests writes a GIF itself. The distributions carry no FFmpeg. On the user's request (*Movie… ▸ Download
+FFmpeg*), JTests downloads one build, pinned (`FfmpegRelease`): FFmpeg 9.1, the LGPL variant of BtbN's FFmpeg-Builds
+(https://github.com/BtbN/FFmpeg-Builds, linked from ffmpeg.org's download page), release
+`autobuild-2026-11-30-12-45` — a month's last build, which BtbN keeps two years. It takes the archive only when its
+SHA-256 is the one JTests was tried with, and keeps of it, unmodified, in `~/.jtests/ffmpeg/<archive's name>/`:
+
+| File | What | Licence (its text) |
+|---|---|---|
+| `ffmpeg` (`ffmpeg.exe`) | FFmpeg's command-line program, static: it writes MP4 (MPEG-4 Part 2 video, no H.264) and WebM (VP9) | GNU LGPL version 3 (`LICENSE.txt`, the archive's) |
+| `LICENSE.txt` | the build's licence | — |
+
+The archive is a `.tar.xz` on Linux, read with XZ for Java (0BSD, in `jtests.jar`), and a `.zip` on Windows.
+
 ## What a distribution does not carry: a browser
 
 Playwright installs its own Chromium for the project's tests, but that build is Google's **Chrome for Testing**:
