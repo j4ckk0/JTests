@@ -20,14 +20,20 @@ package org.jtools.jtests.core.workbench;
  * #L%
  */
 
+import java.util.List;
+
 /**
  * A test of the workspace: its class name, the request it was made from, when, how many checks it has, and how its
  * last run ended — empty if never run. A test written by hand into the workspace has no request: {@code writtenByHand}.
  * {@code hasPlan}: its plan is kept, which Demo plays; {@code editedByHand}: its file was changed since JTests wrote it
- * from its plan, which then no longer describes it.
+ * from its plan, which then no longer describes it. {@code suites}: the site's suites that run it, by name.
  */
 public record SavedTest(String name, String request, String created, int checks, boolean writtenByHand,
-                        String lastStatus, String lastRunAt, boolean hasPlan, boolean editedByHand) {
+                        String lastStatus, String lastRunAt, boolean hasPlan, boolean editedByHand, List<String> suites) {
+
+    public SavedTest {
+        suites = List.copyOf(suites);
+    }
 
     /**
      * Whether JTests can show and edit it: its plan is kept and still describes its file — the test {@link

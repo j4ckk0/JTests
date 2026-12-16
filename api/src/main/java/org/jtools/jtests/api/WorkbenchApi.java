@@ -285,6 +285,7 @@ final class WorkbenchApi {
         out.put("hasPlan", test.hasPlan());
         out.put("editedByHand", test.editedByHand());
         out.put("demoable", test.demoable());
+        out.put("suites", test.suites());
         return out;
     }
 

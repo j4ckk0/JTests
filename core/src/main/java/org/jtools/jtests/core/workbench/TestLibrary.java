@@ -64,10 +64,11 @@ public final class TestLibrary {
 
     // the tests
 
-    /** The site's tests, each with its last result in the runs listed. */
+    /** The site's tests, each with its last result in the runs listed, and the suites that run it. */
     public List<SavedTest> tests(String siteId) {
         sites.require(siteId);
         List<String> suites = workspace.suiteNames(siteId);
+        List<TestSuite> suitesRead = suites.stream().map(name -> workspace.suite(siteId, name)).toList();
         List<RunRecord> runs = workspace.runs(siteId, Workspace.RUNS_LISTED);
         return workspace.javaClasses(siteId).stream().filter(name -> !suites.contains(name)).map(name -> {
             Optional<TestRecord> record = workspace.testRecord(siteId, name);
@@ -75,7 +76,8 @@ public final class TestLibrary {
             return new SavedTest(name, record.map(TestRecord::request).orElse(""), record.map(TestRecord::created).orElse(""),
                     record.map(TestRecord::checks).orElse(-1), record.isEmpty(),
                     last.map(LastResult::status).orElse(""), last.map(LastResult::at).orElse(""),
-                    record.map(TestRecord::plan).isPresent(), record.map(saved -> editedByHand(siteId, name, saved)).orElse(false));
+                    record.map(TestRecord::plan).isPresent(), record.map(saved -> editedByHand(siteId, name, saved)).orElse(false),
+                    suitesRead.stream().filter(suite -> suite.tests().contains(name)).map(TestSuite::name).toList());
         }).toList();
     }
 

@@ -9,8 +9,8 @@ import { answerSharedState } from '../testing';
 import { ExportDialog } from './export-dialog';
 
 const TESTS: SavedTest[] = [
-  { name: 'OrderTea', request: 'Order tea', created: '', checks: 1, writtenByHand: false, lastStatus: '', lastRunAt: '', hasPlan: true, editedByHand: false, demoable: true },
-  { name: 'Login', request: 'Log in', created: '', checks: 0, writtenByHand: false, lastStatus: '', lastRunAt: '', hasPlan: true, editedByHand: false, demoable: true },
+  { name: 'OrderTea', request: 'Order tea', created: '', checks: 1, writtenByHand: false, lastStatus: '', lastRunAt: '', hasPlan: true, editedByHand: false, demoable: true, suites: [] },
+  { name: 'Login', request: 'Log in', created: '', checks: 0, writtenByHand: false, lastStatus: '', lastRunAt: '', hasPlan: true, editedByHand: false, demoable: true, suites: [] },
 ];
 
 describe('ExportDialog', () => {

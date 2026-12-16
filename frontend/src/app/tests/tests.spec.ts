@@ -12,8 +12,8 @@ import { TestDetail } from './test-detail';
 import { Tests } from './tests';
 
 const TESTS: SavedTest[] = [
-  { name: 'OrderTea', request: 'Order tea', created: '2026-12-06T10:00:00Z', checks: 1, writtenByHand: false, lastStatus: 'passed', lastRunAt: '2026-12-06T10:05:00Z', hasPlan: true, editedByHand: false, demoable: true },
-  { name: 'Login', request: 'Log in', created: '2026-12-06T10:00:00Z', checks: 0, writtenByHand: false, lastStatus: '', lastRunAt: '', hasPlan: false, editedByHand: false, demoable: false },
+  { name: 'OrderTea', request: 'Order tea', created: '2026-12-06T10:00:00Z', checks: 1, writtenByHand: false, lastStatus: 'passed', lastRunAt: '2026-12-06T10:05:00Z', hasPlan: true, editedByHand: false, demoable: true, suites: [] },
+  { name: 'Login', request: 'Log in', created: '2026-12-06T10:00:00Z', checks: 0, writtenByHand: false, lastStatus: '', lastRunAt: '', hasPlan: false, editedByHand: false, demoable: false, suites: [] },
 ];
 
 describe('Tests', () => {

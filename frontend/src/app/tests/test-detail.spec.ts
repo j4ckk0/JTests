@@ -9,7 +9,7 @@ import { TestsState } from './tests-state';
 
 const TEST: SavedTest = {
   name: 'Orders', request: 'Open the orders', created: '2026-12-07T10:00:00Z', checks: 1, writtenByHand: false,
-  lastStatus: '', lastRunAt: '', hasPlan: true, editedByHand: false, demoable: true,
+  lastStatus: '', lastRunAt: '', hasPlan: true, editedByHand: false, demoable: true, suites: [],
 };
 const PLAN: TestPlan = {
   hasLogin: true,
@@ -37,8 +37,7 @@ describe('TestDetail', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     http.expectOne((request) => request.url === 'api/tests/source').flush({ name: 'Orders', source: 'class Orders {}' });
-    http.expectOne((request) => request.url === 'api/tests').flush([TEST]);
-    http.expectOne((request) => request.url === 'api/suites').flush([{ name: 'Smoke', title: 'The smoke tests', tests: ['Orders'] }]);
+    http.expectOne((request) => request.url === 'api/tests').flush([{ ...TEST, suites: ['Smoke'] }]);
     http.expectOne((request) => request.url === 'api/tests/plan').flush(PLAN);
     await fixture.whenStable();
     fixture.detectChanges();

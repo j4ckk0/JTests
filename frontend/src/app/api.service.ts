@@ -245,6 +245,8 @@ export interface SavedTest {
   editedByHand: boolean;
   /** JTests can show and edit it — its plan is kept and still describes its file —: Build works on it, Demo plays it. Otherwise only Test runs it. */
   demoable: boolean;
+  /** The site's suites that run it, by name. */
+  suites: string[];
 }
 
 export interface TestSuite {

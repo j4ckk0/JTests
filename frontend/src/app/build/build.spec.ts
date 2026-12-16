@@ -41,7 +41,7 @@ const STATE: BuildState = {
   showing: false,
 };
 
-const ORDER_TEA: SavedTest = { name: 'OrderTea', request: 'Order tea', created: '', checks: 1, writtenByHand: false, lastStatus: '', lastRunAt: '', hasPlan: true, editedByHand: false, demoable: true };
+const ORDER_TEA: SavedTest = { name: 'OrderTea', request: 'Order tea', created: '', checks: 1, writtenByHand: false, lastStatus: '', lastRunAt: '', hasPlan: true, editedByHand: false, demoable: true, suites: [] };
 
 describe('Build', () => {
   beforeEach(() =>
@@ -267,7 +267,7 @@ describe('Build', () => {
 
   it('runs a test written by hand with Test only: it has no list of actions', async () => {
     const { page, fixture } = await shown({ ...STATE, testName: '', steps: [], login: null, chat: [] },
-      [{ ...ORDER_TEA, name: 'ByHand', writtenByHand: true, hasPlan: false, demoable: false }]);
+      [{ ...ORDER_TEA, name: 'ByHand', writtenByHand: true, hasPlan: false, demoable: false, suites: [] }]);
     TestBed.inject(BuildDraftService).chosen.set('ByHand');
     fixture.detectChanges();
     expect(page.querySelector('.actions-box')?.textContent).toContain('Written by hand');

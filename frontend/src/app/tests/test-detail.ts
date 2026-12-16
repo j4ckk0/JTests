@@ -189,7 +189,7 @@ export class TestDetail {
   /** The site's tests have been read: a test not among them is not the site's. */
   protected readonly loaded = signal(false);
   /** The suites that run it, by name. */
-  protected readonly inSuites = signal<string[]>([]);
+  protected readonly inSuites = computed(() => this.test()?.suites ?? []);
   protected readonly watch = signal(false);
   protected readonly plan = signal<TestPlan | undefined>(undefined);
   protected readonly rows = signal<PlanRow[]>([]);
@@ -226,9 +226,6 @@ export class TestDetail {
           this.test.set(test);
           this.loaded.set(true);
           if (test?.demoable) this.loadPlan();
-        });
-        this.api.suites(site).subscribe((suites) => {
-          if (still()) this.inSuites.set(suites.filter((suite) => suite.tests.includes(name)).map((suite) => suite.name));
         });
       });
     });

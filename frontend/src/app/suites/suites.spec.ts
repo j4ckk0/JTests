@@ -12,7 +12,7 @@ import { Suites } from './suites';
 
 const SMOKE: TestSuite = { name: 'Smoke', title: 'The smoke tests', tests: ['OrderTea'] };
 const TESTS: SavedTest[] = ['OrderTea', 'Login'].map((name) => ({
-  name, request: name, created: '', checks: 1, writtenByHand: false, lastStatus: '', lastRunAt: '', hasPlan: true, editedByHand: false, demoable: true,
+  name, request: name, created: '', checks: 1, writtenByHand: false, lastStatus: '', lastRunAt: '', hasPlan: true, editedByHand: false, demoable: true, suites: [],
 }));
 
 describe('Suites', () => {

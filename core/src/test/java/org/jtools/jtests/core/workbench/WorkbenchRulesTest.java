@@ -278,6 +278,9 @@ class WorkbenchRulesTest {
         assertEquals(List.of("OrderTea"), workbench.library().suites(site.id()).getFirst().tests(), "the suite kept as it was");
         workbench.library().saveSuite(site.id(), "Smoke", "", List.of("OrderCoffee"));
         assertEquals(List.of("OrderCoffee"), workbench.library().suites(site.id()).getFirst().tests(), "saved, it is replaced");
+        Map<String, List<String>> suitesOf = workbench.library().tests(site.id()).stream()
+                .collect(java.util.stream.Collectors.toMap(SavedTest::name, SavedTest::suites));
+        assertEquals(Map.of("OrderCoffee", List.of("Smoke"), "OrderTea", List.of()), suitesOf, "each test knows the suites that run it");
     }
 
     @Test
