@@ -160,7 +160,13 @@ class ChatModelCorpusTest {
                     case "build" -> outcome = one.expected().stream().anyMatch(each -> each.startsWith("insert " + last + " after: ")) ? "right" : "missed";
                     case "own" -> {
                         ChatCommand command = ChatCommand.read(one.sentence());
-                        boolean refused = !(command instanceof ChatCommand.Talk) && CommandCheck.refusal(state, command) != null;
+                        boolean refused;
+                        try {
+                            refused = !(command instanceof ChatCommand.Talk) && CommandCheck.refusal(state, command) != null;
+                        } catch (JTestsException refusal) {
+                            // the chat says why it cannot (step 2 is the login…): refused all the same
+                            refused = true;
+                        }
                         saidBack = refused ? "" : lastSteps(ChatCorpusTest.shown(command), last);
                         outcome = scored(one.expected(), refused ? null : saidBack, false);
                     }
