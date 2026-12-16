@@ -1,4 +1,4 @@
-import { Component, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TextPipe } from '@jtools/web';
 import { ApiService, Run } from '../api.service';
@@ -8,6 +8,7 @@ import { TextCountPipe } from '../shared/text-count';
 import { ViewCall } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
 import { RESULT_STATUS, RUN_STATUS } from '../shared/status-texts';
+import { readEveryWhile } from '../shared/poll';
 
 /**
  * One run: each step's result as it comes, the failures' messages and traces, the screenshot of a page where a step
@@ -145,10 +146,7 @@ export class RunDetail {
         if (site && id) this.load(site, id);
       });
     });
-    const timer = setInterval(() => {
-      if (this.run()?.status === 'running') this.load(this.selection.selectedId(), this.id()!);
-    }, 1000);
-    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    readEveryWhile(() => this.run()?.status === 'running', () => this.load(this.selection.selectedId(), this.id()!), 1000);
   }
 
   protected showReport(id: string): void {

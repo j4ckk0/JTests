@@ -5,6 +5,7 @@ import { TextCountPipe } from './text-count';
 import { ApiService, SiteMapView } from '../api.service';
 import { SiteSelectionService } from '../site-selection.service';
 import { ViewCall, valueOf } from './view-call';
+import { readAgainWhile } from './poll';
 
 /**
  * A site's map in one line: how many pages it knows, or its analysis under way; with Analyse, Stop and See it. A site
@@ -128,12 +129,7 @@ export class SiteMapStatus {
       });
     });
     // while the analysis runs, it is read again every second
-    effect((onCleanup) => {
-      const map = this.map();
-      if (!map?.running) return;
-      const timer = setTimeout(() => this.load(map.site), 1000);
-      onCleanup(() => clearTimeout(timer));
-    });
+    readAgainWhile(() => !!this.map()?.running, () => this.load(this.map()!.site), 1000);
   }
 
   private load(site: string): void {

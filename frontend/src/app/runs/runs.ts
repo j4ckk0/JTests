@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { TextPipe, TextsService } from '@jtools/web';
 import { ApiService, Run } from '../api.service';
@@ -9,6 +9,7 @@ import { TextCountPipe } from '../shared/text-count';
 import { ViewCall } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
 import { RUN_STATUS } from '../shared/status-texts';
+import { readEveryWhile } from '../shared/poll';
 
 /**
  * The site's runs, newest first: the list — what ran, how it went, when —, and beside it the run chosen (its own
@@ -78,10 +79,7 @@ export class Runs {
       });
     });
     // a run under way: its line follows it
-    const timer = setInterval(() => {
-      if (this.runs().some((run) => run.status === 'running')) this.load(this.selection.selectedId());
-    }, 2000);
-    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    readEveryWhile(() => this.runs().some((run) => run.status === 'running'), () => this.load(this.selection.selectedId()), 2000);
   }
 
   private load(site: string): void {

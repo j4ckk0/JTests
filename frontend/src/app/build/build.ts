@@ -11,6 +11,7 @@ import { ViewCall, valueOf } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
 import { BuildDraftService } from './build-draft.service';
 import { BUILD_RUN, OUTCOME } from '../shared/status-texts';
+import { readAgainWhile } from '../shared/poll';
 
 /**
  * Build, on one screen: the web site, its login and its map; the test — chosen, or a new one named —; the
@@ -123,12 +124,14 @@ export class Build {
       if (this.call.error()) untracked(() => this.api.buildState().subscribe((state) => this.show(state)));
     });
     // while JTests builds the test, or plays its demo, the state is read again: the conversation and the list grow
-    effect((onCleanup) => {
-      const state = this.state();
-      if (!state?.working && !state?.demo?.playing && !state?.showing) return;
-      const timer = setTimeout(() => this.api.buildState().subscribe((now) => this.show(now)), 700);
-      onCleanup(() => clearTimeout(timer));
-    });
+    readAgainWhile(
+      () => {
+        const state = this.state();
+        return !!(state?.working || state?.demo?.playing || state?.showing);
+      },
+      () => this.api.buildState().subscribe((now) => this.show(now)),
+      700,
+    );
     // the conversation shows its last line
     effect(() => {
       const lines = this.state()?.chat.length;
@@ -142,12 +145,14 @@ export class Build {
       if (state && this.onChosenTest()) untracked(() => this.loadRun(key));
     });
     // a run under way is followed until it ends
-    effect((onCleanup) => {
-      const run = this.run();
-      if (run?.status !== 'running') return;
-      const timer = setTimeout(() => this.api.run(run.site, run.id).subscribe((now) => this.run.set(now)), 1000);
-      onCleanup(() => clearTimeout(timer));
-    });
+    readAgainWhile(
+      () => this.run()?.status === 'running',
+      () => {
+        const run = this.run()!;
+        this.api.run(run.site, run.id).subscribe((now) => this.run.set(now));
+      },
+      1000,
+    );
     // the new test's name, checked by the server as it is typed
     this.names
       .pipe(debounceTime(250), switchMap((name) => this.api.nameRefusal(this.selection.selectedId(), name)))
