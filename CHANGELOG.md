@@ -57,6 +57,12 @@ them, with nothing else to install.
   should before, 99 after a first round of fixes; a second set of 120, written after the second round for a library's
   test, got 98, and after a third round, all but one, off-topic; a third set of 126, for a webmail, written during that round, gets 112 —
   the chat reading by itself none wrong, the rest mostly sentences still taken as steps to add.
+- **Why a step failed, said the same everywhere**: a run's detail shows Playwright's own message instead of *Error {*,
+  and Build's step marks and the chat no longer cut it at a quote (*Element is not visible: locator('#cart')*).
+- An API key goes to a model's server without your click only when the server is on this computer, now checked by
+  JTests itself, not by its page; a host named like *127.example.com* is no longer taken for this computer, there nor
+  for a download over HTTP.
+- A suite's file broken by hand no longer leaves Build and Tests without the site's tests.
 - On JToolsFramework 1.8.0.
 
 ## 1.4.0
