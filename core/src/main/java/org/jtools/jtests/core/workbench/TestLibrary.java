@@ -68,7 +68,14 @@ public final class TestLibrary {
     public List<SavedTest> tests(String siteId) {
         sites.require(siteId);
         List<String> suites = workspace.suiteNames(siteId);
-        List<TestSuite> suitesRead = suites.stream().map(name -> workspace.suite(siteId, name)).toList();
+        List<TestSuite> suitesRead = suites.stream().map(name -> {
+            try {
+                return workspace.suite(siteId, name);
+            } catch (IllegalArgumentException unreadable) {
+                // a suite's file broken by hand: the tests are listed all the same, as in no suite
+                return new TestSuite(name, "", List.of());
+            }
+        }).toList();
         List<RunRecord> runs = workspace.runs(siteId, Workspace.RUNS_LISTED);
         return workspace.javaClasses(siteId).stream().filter(name -> !suites.contains(name)).map(name -> {
             Optional<TestRecord> record = workspace.testRecord(siteId, name);

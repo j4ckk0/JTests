@@ -281,6 +281,16 @@ class WorkbenchRulesTest {
         Map<String, List<String>> suitesOf = workbench.library().tests(site.id()).stream()
                 .collect(java.util.stream.Collectors.toMap(SavedTest::name, SavedTest::suites));
         assertEquals(Map.of("OrderCoffee", List.of("Smoke"), "OrderTea", List.of()), suitesOf, "each test knows the suites that run it");
+        writeQuietly(folder.resolve("workspace/sites").resolve(site.id()).resolve("suites/Smoke.json"), "{ broken by hand");
+        assertEquals(2, workbench.library().tests(site.id()).size(), "a suite's broken file leaves the tests listed");
+    }
+
+    private static void writeQuietly(Path file, String text) {
+        try {
+            java.nio.file.Files.writeString(file, text);
+        } catch (java.io.IOException failed) {
+            throw new java.io.UncheckedIOException(failed);
+        }
     }
 
     @Test
