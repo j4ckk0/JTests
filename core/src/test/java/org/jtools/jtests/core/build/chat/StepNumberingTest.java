@@ -162,4 +162,16 @@ class StepNumberingTest {
         assertTrue(StepNumbering.leftOut("move the payment step first", Set.of(7)).isEmpty(), "no number at all");
         assertTrue(StepNumbering.leftOut("remove step 3", Set.of()).isEmpty(), "an edit that reads no step");
     }
+
+    @Test
+    void doubtsAReadingThatLeavesOutTheFirstStepTheSentenceSays() {
+        assertEquals("Your sentence names step 1, which I did not read: if that is not what you meant, say “no”, then say it with the step numbers.",
+                StepNumbering.leftOut("enlève la première étape", java.util.List.of(3)).english());
+        assertEquals("Your sentence names step 1, which I did not read: if that is not what you meant, say “no”, then say it with the step numbers.",
+                StepNumbering.leftOut("swap the first step with the last one", java.util.List.of(3, 8)).english());
+        assertEquals("", StepNumbering.leftOut("swap the first step with the last one", java.util.List.of(1, 8)).english());
+        assertEquals("", StepNumbering.leftOut("first of all, remove step 4", java.util.List.of(4)).english());
+        assertEquals("", StepNumbering.leftOut("insert a step that goes back to the first step after step 5", java.util.List.of(5, 6)).english(),
+                "a page's step, gone to");
+    }
 }

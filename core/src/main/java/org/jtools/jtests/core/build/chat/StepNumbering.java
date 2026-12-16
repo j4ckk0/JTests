@@ -201,6 +201,9 @@ public final class StepNumbering {
         return edit ? Optional.of(read) : Optional.empty();
     }
 
+    /** "the first step", "la première étape", "l'étape 1re": step 1, as the list numbers it; never a page's, "go to the first step". */
+    private static final Pattern FIRST_STEP = Pattern.compile("(?U)(?<!(?:^|\\s)(?:to|at|on|from|[àa]|vers|sur)\\s(?:the\\s|la\\s)?)(?<!\\p{L})"
+            + "(?:first\\s+step|premi[eè]re\\s+[ée]tape)(?!s|\\p{L})");
     /** "the last step", "la dernière étape": the test's last, whatever its words. */
     private static final Pattern LAST_STEP = Pattern.compile("(?U)(?<!\\p{L})(?:(?:the\\s+)?(?:last|final)\\s+step|(?:la\\s+)?derni[eè]re\\s+[ée]tape|l'[ée]tape\\s+finale)(?!\\p{L})");
 
@@ -252,7 +255,12 @@ public final class StepNumbering {
      */
     public static Said leftOut(String sentence, Collection<Integer> read) {
         if (read.isEmpty()) return Said.NOTHING;
-        List<Integer> missing = ChatReader.stepsNamed(sentence).stream().filter(number -> !read.contains(number)).toList();
+        List<Integer> named = new ArrayList<>(ChatReader.stepsNamed(sentence));
+        // "the first step" is the list's, step 1, as "the second step" is step 2: left to the model, said back with a doubt
+        int colon = sentence.indexOf(':');
+        String before = (colon < 0 ? sentence : sentence.substring(0, colon)).toLowerCase(Locale.ROOT).replace('’', '\'');
+        if (FIRST_STEP.matcher(before).find() && !named.contains(1)) named.addFirst(1);
+        List<Integer> missing = named.stream().filter(number -> !read.contains(number)).toList();
         return missing.isEmpty() ? Said.NOTHING : Said.count("numbers.leftOut", missing.size(), ChatCommand.numbers(missing));
     }
 }
