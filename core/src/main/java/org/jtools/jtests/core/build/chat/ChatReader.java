@@ -81,7 +81,7 @@ public final class ChatReader {
     private static final int MOST_STEPS = 500;
     /** Words that only ask nicely, around a change of the steps: "please", "s'il te plaît". */
     // (?U): \\b and \\w know the accented letters of French, which Java's ASCII-only ones do not
-    static final Pattern POLITE_START = Pattern.compile("(?U)^(?:please|pls|kindly|could\\s+you|can\\s+you|would\\s+you|will\\s+you|s'il\\s+te\\s+pla[iî]t"
+    static final Pattern POLITE_START = Pattern.compile("(?U)^(?:please|pls|kindly|could\\s+(?:you|u)|can\\s+(?:you|u)|would\\s+(?:you|u)|will\\s+you|s'il\\s+te\\s+pla[iî]t"
             + "|s'il\\s+vous\\s+pla[iî]t|stp|svp|peux-tu|pouvez-vous|pourrais-tu|pourriez-vous|veux-tu|voulez-vous|tu\\s+peux|vous\\s+pouvez|tu\\s+pourrais|vous\\s+pourriez"
             + "|est-ce\\s+que\\s+(?:tu\\s+peux|vous\\s+pouvez)|veuillez|merci\\s+de|oops|oups|whoops|zut|mince|euh|hmm"
             // the words a sentence starts with, saying nothing: "ok so remove step 3", "bon alors", "actually, redo it"
@@ -167,7 +167,7 @@ public final class ChatReader {
             + "|(?:swap|exchange|[ée]chang\\w*|invers\\w*)\\s(?:(?!(?<!\\p{L})(?:then|and\\s+go|puis)(?!\\p{L}))[^\\n])*?(?<!\\p{L})(?:steps?|[ée]tapes?)(?!\\p{L})"
             + "|l'[ée]tape\\s+(?!suivante)(?:[\\p{L}\\d'-]+\\s+){0,4}?(?:doit|devrait|pourrait)(?!\\p{L})"
             + "|(?:no\\s+need\\s+to\\s+check|stop\\s+checking|no\\s+longer\\s+check|(?:don't|dont|do\\s+not)\\s+check\\s+(?:that|whether)"
-            + "|ne\\s+v[ée]rifie[sz]?\\s+(?:plus|pas)|ne\\s+(?:plus|pas)\\s+v[ée]rifier|arr[eê]te[sz]?\\s+de\\s+v[ée]rifier|(?:plus|pas)\\s+besoin\\s+de\\s+v[ée]rifier)(?!\\p{L})"
+            + "|ne\\s+v[ée]rifie[sz]?\\s+(?:plus|pas)(?!\\s+(?:la|les|une|des|ma|mes)\\s+cases?(?!\\p{L}))|ne\\s+(?:plus|pas)\\s+v[ée]rifier|arr[eê]te[sz]?\\s+de\\s+v[ée]rifier|(?:plus|pas)\\s+besoin\\s+de\\s+v[ée]rifier)(?!\\p{L})"
             + "|(?:add|ajoute|ajouter)\\s+(?:(?:a|an|another|one|two|\\d+|une|un|deux)\\s+)?(?:new\\s+|nouvelles?\\s+)?(?:steps?|[ée]tapes?)\\s+"
             + "(?:before|after|between|avant|apr[eè]s|entre)(?!\\p{L})"
             + "|do\\s+(?:[\\p{L}\\d'-]+\\s+){0,4}?steps?\\s+(?:twice|again|two\\s+times)(?!\\p{L})"
