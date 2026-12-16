@@ -46,4 +46,14 @@ class ValueReplacementTest {
                 "{\"action\":\"click\",\"target\":{\"by\":\"text\",\"text\":\"Tea\"},\"caption\":\"Open the tea\"}", origin)).step();
         assertEquals("Tea", ValueReplacement.replaced(click, "Tea", "Coffee").target().text(), "what an action clicks is left as it was");
     }
+
+    @Test
+    void replacesAWordWhateverItsCaseInTheCaseTheTextGivesIt() {
+        assertEquals("Blue Fleece jacket", ValueReplacement.words("Blue Backpack", "backpack", "fleece jacket"));
+        assertEquals("add the fleece jacket", ValueReplacement.words("add the backpack", "backpack", "fleece jacket"), "as typed where the text is");
+        assertEquals("add the fleece jacket", ValueReplacement.words("add the backpack", "Backpack", "Fleece jacket"), "the text's lower case taken on");
+        assertEquals("FLEECE JACKET", ValueReplacement.words("BACKPACK", "backpack", "fleece jacket"));
+        assertEquals("Bob and bob@example.com", ValueReplacement.words("Alice and alice@example.com", "Alice", "Bob"), "an address in lower case stays so");
+        assertEquals("backpacks", ValueReplacement.words("backpacks", "backpack", "x"), "whole words only");
+    }
 }

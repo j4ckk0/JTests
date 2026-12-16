@@ -62,6 +62,8 @@ class CommandCheckTest {
         CommandCheck.ReadBack caption = CommandCheck.readBack(shop(), new ChatCommand.ReplaceValue("Go to the checkout", "Go to the new checkout"), "x");
         assertNull(caption.proposed(), "a caption is not a value a step types, chooses or checks");
         assertNotNull(CommandCheck.readBack(shop(), new ChatCommand.ReplaceValue("Blue Backpack", "Red Backpack"), "x").proposed(), "a check's text");
+        assertNotNull(CommandCheck.readBack(shop(), new ChatCommand.ReplaceValue("backpack", "fleece jacket"), "everywhere it says backpack, put fleece jacket")
+                .proposed(), "the check's Backpack, its case aside");
     }
 
     @Test

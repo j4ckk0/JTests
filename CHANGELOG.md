@@ -120,6 +120,9 @@ them, with nothing else to install.
   three times each, 117 of 216 readings were right, 27 wrong with no doubt and 23 never read as a change before;
   after, 162 of 228 right, 5 wrong with no doubt, 5 never read as a change — read to make the fixes, so no longer a
   measure of new sentences.
+- **A value replaced whatever its case**: *everywhere it says backpack, put fleece jacket* changes the check's *Blue
+  Backpack* into *Blue Fleece jacket*, the case the step's text gives the word carried over; it was refused, as if
+  only captions said it.
 - **Why a step failed, said the same everywhere**: a run's detail shows Playwright's own message instead of *Error {*,
   and Build's step marks and the chat no longer cut it at a quote (*Element is not visible: locator('#cart')*).
 - An API key goes to a model's server without your click only when the server is on this computer, now checked by

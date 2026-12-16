@@ -50,17 +50,39 @@ public final class ValueReplacement {
     /** A stand-in for the login in a step: {{username}}, {{password}}. */
     private static final Pattern STAND_IN = Pattern.compile("\\{\\{[^}]*}}");
 
-    /** The text with every whole word {@code from} — not "1" in "10" — as {@code to}, the stand-ins for the login left whole. */
+    /**
+     * The text with every whole word {@code from} — not "1" in "10" — as {@code to}, its case aside: "backpack" replaces
+     * the "Backpack" of "Blue Backpack". Where the text's case differs from {@code from}'s, {@code to} takes it on —
+     * "Blue Fleece jacket" —; the stand-ins for the login are left whole.
+     */
     public static String words(String text, String from, String to) {
-        Pattern word = Pattern.compile("(?<![\\p{L}\\p{N}])" + Pattern.quote(from) + "(?![\\p{L}\\p{N}])");
-        String replacement = Matcher.quoteReplacement(to);
+        Pattern word = Pattern.compile("(?<![\\p{L}\\p{N}])" + Pattern.quote(from) + "(?![\\p{L}\\p{N}])", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
         StringBuilder out = new StringBuilder();
         Matcher stand = STAND_IN.matcher(text);
         int at = 0;
         while (stand.find()) {
-            out.append(word.matcher(text.substring(at, stand.start())).replaceAll(replacement)).append(stand.group());
+            out.append(replacedIn(text.substring(at, stand.start()), word, from, to)).append(stand.group());
             at = stand.end();
         }
-        return out.append(word.matcher(text.substring(at)).replaceAll(replacement)).toString();
+        return out.append(replacedIn(text.substring(at), word, from, to)).toString();
+    }
+
+    private static String replacedIn(String text, Pattern word, String from, String to) {
+        Matcher found = word.matcher(text);
+        StringBuilder out = new StringBuilder();
+        while (found.find()) found.appendReplacement(out, Matcher.quoteReplacement(inTheCaseOf(found.group(), from, to)));
+        return found.appendTail(out).toString();
+    }
+
+    /** {@code to}, in the case the text gives the word that {@code from} names: as typed where the text is as typed. */
+    private static String inTheCaseOf(String found, String from, String to) {
+        if (found.equals(from) || to.isEmpty()) return to;
+        if (found.length() > 1 && found.equals(found.toUpperCase(java.util.Locale.ROOT)) && !from.equals(from.toUpperCase(java.util.Locale.ROOT))) {
+            return to.toUpperCase(java.util.Locale.ROOT);
+        }
+        boolean upperFound = Character.isUpperCase(found.codePointAt(0)), upperFrom = Character.isUpperCase(from.codePointAt(0));
+        if (upperFound == upperFrom) return to;
+        String first = new String(Character.toChars(to.codePointAt(0)));
+        return (upperFound ? first.toUpperCase(java.util.Locale.ROOT) : first.toLowerCase(java.util.Locale.ROOT)) + to.substring(first.length());
     }
 }
