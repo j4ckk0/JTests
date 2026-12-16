@@ -79,20 +79,11 @@ public final class PlaywrightBrowser implements Browser {
 
     /** Whether the browser has a window the user sees: launched visible, and not always out of sight. */
     private boolean windowed;
-    /** While the user shows the test what to do. */
-    private volatile boolean showing;
-    /** The actions the page tells, put here on the owner's thread and taken by {@link #shownDrain}. */
-    private final java.util.concurrent.LinkedBlockingQueue<String> shownQueue = new java.util.concurrent.LinkedBlockingQueue<>();
-    /** The recorder's script and its binding, once in the window: they cannot be taken off. */
-    private boolean recorderInstalled;
-    /** How long the owner waits for the page's events at a time while showing: the other calls go between. */
-    private static final double SHOWING_PUMP_MS = 100;
-    /** How long Done waits for the last actions told to become steps. */
-    private static final long DRAIN_WAIT_MS = 5_000;
-    /** The page went elsewhere while showing: its origin's mark set at the owner's next turn. */
-    private volatile boolean markAgain;
-    /** The thread that hands the actions told to the consumer. */
-    private volatile Thread shownDrain;
+    /** "Let me show you": what the user does in the window, told as it comes. */
+    private final ShowingRecorder recorder = new ShowingRecorder(owner, () -> page, work -> onOwner(() -> {
+        work.run();
+        return null;
+    }));
 
     private PlaywrightBrowser() {}
 
@@ -305,122 +296,22 @@ public final class PlaywrightBrowser implements Browser {
 
     @Override
     public void startShowing(java.util.function.Consumer<Shown> shown) throws BrowserException {
-        if (showing) return;
-        onOwner(() -> {
-            if (!recorderInstalled) {
-                BrowserContext context = page.context();
-                // the page's actions, handed on as they come: Playwright tells them on this thread, which must not wait
-                context.exposeBinding(ShowingRecorder.BINDING, (source, args) -> {
-                    if (showing && source.page() == page && args.length == 1) shownQueue.add(String.valueOf(args[0]));
-                    return null;
-                });
-                context.addInitScript(ShowingRecorder.SCRIPT);
-                page.onClose(closed -> {
-                    if (showing) shownQueue.add("{\"kind\":\"closed\"}");
-                });
-                // the mark is the origin's: a page of another one is marked once it is there
-                page.onFrameNavigated(frame -> {
-                    if (showing && frame == page.mainFrame()) markAgain = true;
-                });
-                recorderInstalled = true;
-            }
-            page.evaluate(ShowingRecorder.START);
-            page.evaluate(ShowingRecorder.SCRIPT);
-            return null;
-        });
-        shownQueue.clear();
-        showing = true;
-        shownDrain = Thread.ofVirtual().name("jtests-shown").start(() -> {
-            while (showing || !shownQueue.isEmpty()) {
-                try {
-                    String said = shownQueue.poll(200, java.util.concurrent.TimeUnit.MILLISECONDS);
-                    if (said == null) continue;
-                    Shown action = ShowingRecorder.read(said);
-                    if (action.kind() == Shown.Kind.CLOSED) showing = false;
-                    shown.accept(action);
-                } catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
-                    return;
-                } catch (RuntimeException unreadable) {
-                    LOG.warning(() -> "an action shown not read: " + unreadable.getMessage());
-                }
-            }
-        });
-        owner.submit(this::pumpShown);
+        recorder.start(shown);
     }
 
-    /**
-     * While showing, the owner waits for the page's events a moment at a time — Playwright tells them only to a thread
-     * inside one of its calls —, then gives its turn to the other calls, and waits again.
-     */
-    private void pumpShown() {
-        if (!showing) return;
-        if (markAgain) {
-            markAgain = false;
-            try {
-                page.evaluate(ShowingRecorder.START);
-            } catch (PlaywrightException navigating) {
-                // the page still loads: marked at the next turn
-                markAgain = !page.isClosed();
-            }
-        }
-        try {
-            page.waitForTimeout(SHOWING_PUMP_MS);
-        } catch (PlaywrightException gone) {
-            // the window closed, or the browser: the page said so, or nothing more will come
-            if (page.isClosed()) shownQueue.add("{\"kind\":\"closed\"}");
-            showing = false;
-            return;
-        }
-        try {
-            if (showing) owner.submit(this::pumpShown);
-        } catch (java.util.concurrent.RejectedExecutionException closed) {
-            showing = false;
-        }
-    }
-
-    /**
-     * The field the user was typing in told first, then every action told handed to the consumer before this returns
-     * (waited for up to {@link #DRAIN_WAIT_MS}) — unless the consumer itself asks, on the drain's thread.
-     */
     @Override
     public void finishShowing() {
-        if (!showing) return;
-        try {
-            onOwner(() -> {
-                if (!page.isClosed()) page.evaluate(ShowingRecorder.FLUSH);
-                return null;
-            });
-        } catch (BrowserException gone) {
-            // the window is closed: nothing more to tell
-        }
-        stopShowing();
-        Thread drain = shownDrain;
-        if (drain == null || drain == Thread.currentThread()) return;
-        try {
-            drain.join(DRAIN_WAIT_MS);
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-        }
+        recorder.finish();
     }
 
     @Override
     public void stopShowing() {
-        if (!showing) return;
-        showing = false;
-        try {
-            onOwner(() -> {
-                if (!page.isClosed()) page.evaluate(ShowingRecorder.STOP);
-                return null;
-            });
-        } catch (BrowserException gone) {
-            // the window is closed: nothing records there
-        }
+        recorder.stop();
     }
 
     @Override
     public void close() {
-        showing = false;
+        recorder.end();
         try {
             onOwner(() -> {
                 if (playwright != null) playwright.close();   // its browsers and pages with it

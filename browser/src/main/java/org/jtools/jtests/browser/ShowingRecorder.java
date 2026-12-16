@@ -24,8 +24,19 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import java.util.logging.Logger;
 
+import com.microsoft.playwright.BrowserContext;
+import com.microsoft.playwright.Page;
+import com.microsoft.playwright.PlaywrightException;
 import org.jtools.framework.support.Json;
+import org.jtools.jtests.core.port.Browser.BrowserException;
 import org.jtools.jtests.core.port.Browser.Shown;
 import org.jtools.jtests.core.step.Target;
 
@@ -35,9 +46,12 @@ import org.jtools.jtests.core.step.Target;
  * as a {@link Shown}, only the targets that find that element alone, as the page was then. The page records only while
  * its tab is marked showing ({@link #MARK}, in its sessionStorage: a page loaded on the same site keeps it); the
  * script, once installed in the window, cannot be taken off. A password field's value never leaves the page. Alt+click
- * is a check, never done on the page.
+ * is a check, never done on the page. The actions told are queued on the browser's thread, which waits for the page's
+ * events a moment at a time between its other calls, and handed on by a thread of their own.
  */
 final class ShowingRecorder {
+
+    private static final Logger LOG = Logger.getLogger(ShowingRecorder.class.getName());
 
     /** The function the page calls with each action, as JSON. */
     static final String BINDING = "jtestsShown";
@@ -188,7 +202,158 @@ final class ShowingRecorder {
     private static final Set<String> ROLES = Set.of("link", "button", "checkbox", "radio", "tab", "menuitem", "option", "switch", "textbox",
             "searchbox", "combobox", "spinbutton", "slider", "heading", "img");
 
-    private ShowingRecorder() {}
+    /** Runs work on the browser's thread, and waits for it. */
+    @FunctionalInterface
+    interface OnOwner {
+        void run(Runnable work) throws BrowserException;
+    }
+
+    /** How long the owner waits for the page's events at a time while showing: the other calls go between. */
+    private static final double PUMP_MS = 100;
+    /** How long Done waits for the last actions told to become steps. */
+    private static final long DRAIN_WAIT_MS = 5_000;
+
+    /** The browser's thread, which alone may call Playwright, and its page, read there. */
+    private final ExecutorService owner;
+    private final Supplier<Page> page;
+    private final OnOwner onOwner;
+    /** While the user shows the test what to do. */
+    private volatile boolean showing;
+    /** The actions the page tells, put here on the owner's thread and taken by {@link #drain}. */
+    private final LinkedBlockingQueue<String> told = new LinkedBlockingQueue<>();
+    /** The recorder's script and its binding, once in the window: they cannot be taken off. */
+    private boolean installed;
+    /** The page went elsewhere while showing: its origin's mark set at the owner's next turn. */
+    private volatile boolean markAgain;
+    /** The thread that hands the actions told to the consumer. */
+    private volatile Thread drain;
+
+    /** The recorder of the browser whose thread is {@code owner}: {@code page} is read and used there only. */
+    ShowingRecorder(ExecutorService owner, Supplier<Page> page, OnOwner onOwner) {
+        this.owner = owner;
+        this.page = page;
+        this.onOwner = onOwner;
+    }
+
+    /** Starts recording: the script in the page, each action it tells handed to {@code shown} on a thread of its own. */
+    void start(Consumer<Shown> shown) throws BrowserException {
+        if (showing) return;
+        onOwner.run(() -> {
+            Page page = this.page.get();
+            if (!installed) {
+                BrowserContext context = page.context();
+                // the page's actions, handed on as they come: Playwright tells them on this thread, which must not wait
+                context.exposeBinding(BINDING, (source, args) -> {
+                    if (showing && source.page() == page && args.length == 1) told.add(String.valueOf(args[0]));
+                    return null;
+                });
+                context.addInitScript(SCRIPT);
+                page.onClose(closed -> {
+                    if (showing) told.add("{\"kind\":\"closed\"}");
+                });
+                // the mark is the origin's: a page of another one is marked once it is there
+                page.onFrameNavigated(frame -> {
+                    if (showing && frame == page.mainFrame()) markAgain = true;
+                });
+                installed = true;
+            }
+            page.evaluate(START);
+            page.evaluate(SCRIPT);
+        });
+        told.clear();
+        showing = true;
+        drain = Thread.ofVirtual().name("jtests-shown").start(() -> {
+            while (showing || !told.isEmpty()) {
+                try {
+                    String said = told.poll(200, TimeUnit.MILLISECONDS);
+                    if (said == null) continue;
+                    Shown action = read(said);
+                    if (action.kind() == Shown.Kind.CLOSED) showing = false;
+                    shown.accept(action);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    return;
+                } catch (RuntimeException unreadable) {
+                    LOG.warning(() -> "an action shown not read: " + unreadable.getMessage());
+                }
+            }
+        });
+        owner.submit(this::pump);
+    }
+
+    /**
+     * While showing, the owner waits for the page's events a moment at a time — Playwright tells them only to a thread
+     * inside one of its calls —, then gives its turn to the other calls, and waits again.
+     */
+    private void pump() {
+        if (!showing) return;
+        Page page = this.page.get();
+        if (markAgain) {
+            markAgain = false;
+            try {
+                page.evaluate(START);
+            } catch (PlaywrightException navigating) {
+                // the page still loads: marked at the next turn
+                markAgain = !page.isClosed();
+            }
+        }
+        try {
+            page.waitForTimeout(PUMP_MS);
+        } catch (PlaywrightException gone) {
+            // the window closed, or the browser: the page said so, or nothing more will come
+            if (page.isClosed()) told.add("{\"kind\":\"closed\"}");
+            showing = false;
+            return;
+        }
+        try {
+            if (showing) owner.submit(this::pump);
+        } catch (RejectedExecutionException closed) {
+            showing = false;
+        }
+    }
+
+    /**
+     * The field the user was typing in told first, then every action told handed to the consumer before this returns
+     * (waited for up to {@link #DRAIN_WAIT_MS}) — unless the consumer itself asks, on the drain's thread.
+     */
+    void finish() {
+        if (!showing) return;
+        try {
+            onOwner.run(() -> {
+                Page page = this.page.get();
+                if (!page.isClosed()) page.evaluate(FLUSH);
+            });
+        } catch (BrowserException gone) {
+            // the window is closed: nothing more to tell
+        }
+        stop();
+        Thread draining = drain;
+        if (draining == null || draining == Thread.currentThread()) return;
+        try {
+            draining.join(DRAIN_WAIT_MS);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /** Stops recording at once; the window stays as it is. */
+    void stop() {
+        if (!showing) return;
+        showing = false;
+        try {
+            onOwner.run(() -> {
+                Page page = this.page.get();
+                if (!page.isClosed()) page.evaluate(STOP);
+            });
+        } catch (BrowserException gone) {
+            // the window is closed: nothing records there
+        }
+    }
+
+    /** The browser closing: nothing more is recorded. */
+    void end() {
+        showing = false;
+    }
 
     /** An action as the page told it: its kind, and every target that may find its element, best first. */
     static Shown read(String json) {
