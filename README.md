@@ -120,7 +120,7 @@ holds their licence texts in `licences/`, `jre/legal/` and `node/LICENSE`.
   llama.cpp's, cpp-httplib's and nlohmann/json's (MIT), BoringSSL's (Apache License 2.0), written beside the server.
 
 This is not legal advice: for a commercial distribution, have a lawyer read the terms. Playwright, Claude, Google
-Chrome, Microsoft Edge, FFmpeg, Ollama, Qwen, llama.cpp, GitHub, Hugging Face, Node.js, npm, TypeScript, IntelliJ IDEA, Eclipse, Maven, Gradle and the other product names here
+Chrome, Microsoft Edge, FFmpeg, VLC, Ollama, Qwen, llama.cpp, GitHub, Hugging Face, Node.js, npm, TypeScript, IntelliJ IDEA, Eclipse, Maven, Gradle and the other product names here
 are trademarks of their respective owners. JTests is not affiliated with, nor endorsed by, any of them.
 
 ## Licence

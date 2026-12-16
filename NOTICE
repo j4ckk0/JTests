@@ -145,6 +145,7 @@ LICENSE.txt — in its data folder (~/.jtests/ffmpeg/). FFmpeg's source: https:/
 release names the commit it was built from. This build has no H.264 encoder (no x264): its MP4 holds MPEG-4 Part 2
 video, which players such as VLC play and web browsers do not; its WebM holds VP9.
 FFmpeg is a trademark of Fabrice Bellard, originator of the FFmpeg project; JTests is not affiliated with it.
+VLC is a trademark of VideoLAN, named only as a player that plays the MP4; JTests is not affiliated with it.
 An animated GIF is written by JTests itself, with the Java runtime's ImageIO.
 
 -------------------------------------------------------------------------------------------------------------------
