@@ -39,5 +39,8 @@ class ModelChoiceTest {
         assertFalse(ModelChoice.mayAskUnasked(new ModelSettings(Provider.CLAUDE, "", "", "sk-ant-key")));
         assertFalse(ModelChoice.mayAskUnasked(new ModelSettings(Provider.OLLAMA, "", "", "")), "no address yet");
         assertFalse(ModelChoice.mayAskUnasked(new ModelSettings(Provider.OLLAMA, "not an address at all", "", "")));
+        assertFalse(ModelChoice.mayAskUnasked(new ModelSettings(Provider.OPENAI_COMPATIBLE, "http://127.example.com:11434", "", "key")),
+                "a name that starts like a loopback address is another computer's");
+        assertTrue(ModelChoice.mayAskUnasked(new ModelSettings(Provider.OLLAMA, "http://127.1.2.3:11434", "", "")));
     }
 }
