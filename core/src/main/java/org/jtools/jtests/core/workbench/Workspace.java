@@ -90,6 +90,12 @@ public final class Workspace {
         return parent == null ? root.resolve("llm") : parent.resolve("llm");
     }
 
+    /** The folder of the FFmpeg chosen or downloaded for the demos' movies, beside the workspace too: {@code ~/.jtests/ffmpeg}. */
+    public Path ffmpegFolder() {
+        Path parent = root.getParent();
+        return parent == null ? root.resolve("ffmpeg") : parent.resolve("ffmpeg");
+    }
+
     // the sites
 
     public List<Site> sites() {

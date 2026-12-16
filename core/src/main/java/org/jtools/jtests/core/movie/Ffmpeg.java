@@ -40,9 +40,10 @@ import java.util.concurrent.TimeUnit;
 import javax.imageio.ImageIO;
 
 /**
- * The FFmpeg the user installed, found on their PATH — never one of Playwright's, nor carried by JTests —, run as a
- * program of its own to write a film as MP4 or WebM. JTests asks for no codec: the user's build writes each container
- * with its own default, under its own licence and patents. The frames go to its standard input, ten a second.
+ * An FFmpeg of the user's — the one they chose, the one JTests downloaded on their request ({@link FfmpegChoice}), or
+ * the one of their PATH; never one of Playwright's, nor carried by JTests —, run as a program of its own to write a
+ * film as MP4 or WebM. JTests asks for no codec: the build writes each container with its own default, under its own
+ * licence and patents. The frames go to its standard input, ten a second.
  */
 public final class Ffmpeg {
     /** Frames a second written: a demo's pointer moves smoothly enough, and a still page costs little. */
@@ -75,6 +76,25 @@ public final class Ffmpeg {
     }
 
     public Path program() { return program; }
+
+    /** What the program says it is, its first line: {@code ffmpeg version 9.1 …}; refused when it is no FFmpeg. */
+    String version() throws IOException {
+        String first = ask("-version").lines().findFirst().orElse("").strip();
+        if (!first.startsWith("ffmpeg version ")) throw new IOException(program + " does not answer as an FFmpeg does.");
+        return first;
+    }
+
+    /**
+     * Whether its MP4 holds H.264, which web browsers play: FFmpeg writes it so with x264 only, else MPEG-4 Part 2,
+     * which desktop players play and browsers do not.
+     */
+    public boolean writesH264() {
+        try {
+            return names(ask("-encoders"), "V").contains("libx264");
+        } catch (IOException notAnswered) {
+            return false;
+        }
+    }
 
     /** What this build writes of MP4 and WebM: none when it does not answer. */
     public Set<MovieFormat> formats() {

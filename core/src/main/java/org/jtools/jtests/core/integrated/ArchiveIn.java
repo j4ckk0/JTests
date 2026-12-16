@@ -44,25 +44,25 @@ import java.util.zip.ZipFile;
  * (Linux), its files, folders and symbolic links — llama.cpp's Linux libraries are a file and the links that name it
  * by its soname —, with the long names and sizes of POSIX (pax) and GNU headers; or a zip (Windows). Anything else a
  * tar may hold, a hard link or a device, is refused: a pack holds none. The JDK reads no tar, hence this reader, which
- * knows only what a pack needs.
+ * knows only what a pack needs — and the FFmpeg build JTests downloads, its tar read from its xz ({@code core.movie}).
  */
-final class ArchiveIn {
+public final class ArchiveIn {
 
     /** What an entry is. */
-    enum Type { FILE, FOLDER, LINK }
+    public enum Type { FILE, FOLDER, LINK }
 
     /** An entry: its path as the archive names it, its size, whether a tar's mode makes it executable, and a link's target. */
-    record Entry(String path, Type type, long size, boolean executable, String linkTarget) {}
+    public record Entry(String path, Type type, long size, boolean executable, String linkTarget) {}
 
     /** What is done with each entry; a file's content is read from the stream given, which ends with the file. */
     @FunctionalInterface
-    interface Reader {
+    public interface Reader {
         void entry(Entry entry, InputStream content) throws IOException;
     }
 
     /** How far the reading is: bytes read, of how many — the tar.gz's own bytes, or the zip's files' together. */
     @FunctionalInterface
-    interface Progress {
+    public interface Progress {
         void at(long done, long total);
     }
 
@@ -88,7 +88,7 @@ final class ArchiveIn {
      * Reads every entry of a zip: {@code first} before the others when the zip has it — the manifest, for its checks
      * to come before the gigabytes —, then the others in their order.
      */
-    static void readZip(Path archive, String first, Reader reader, Progress progress) throws IOException {
+    public static void readZip(Path archive, String first, Reader reader, Progress progress) throws IOException {
         try (ZipFile zip = new ZipFile(archive.toFile())) {
             List<? extends ZipEntry> entries = Collections.list(zip.entries());
             long total = entries.stream().mapToLong(entry -> Math.max(0, entry.getSize())).sum();
@@ -117,7 +117,7 @@ final class ArchiveIn {
     }
 
     /** The entries of a tar, header after header, to its two blocks of zeros. */
-    static void readTar(InputStream in, Reader reader) throws IOException {
+    public static void readTar(InputStream in, Reader reader) throws IOException {
         byte[] header = new byte[BLOCK];
         // what a pax or GNU header said of the entry that follows it
         String nextPath = null, nextLink = null;

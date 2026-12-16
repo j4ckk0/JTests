@@ -846,10 +846,13 @@ public final class BuildSession {
      * highlighted. The login is a step of the demo — typed with {@code siteLogin}, the site's login given this session,
      * or done by the user when the test's login is by hand.
      */
-    public BuildState startDemo(Credentials siteLogin) { return startDemo(siteLogin, null, null); }
+    public BuildState startDemo(Credentials siteLogin) { return startDemo(siteLogin, null, Optional.empty(), null); }
 
-    /** {@link #startDemo(Credentials)}, filmed for a movie in {@code movie}'s format written into {@code folder}; null for none. */
-    public BuildState startDemo(Credentials siteLogin, MovieFormat movie, Path folder) {
+    /**
+     * {@link #startDemo(Credentials)}, filmed for a movie in {@code movie}'s format written into {@code folder}, by
+     * {@code ffmpeg} — the FFmpeg in use — unless a GIF; null for none.
+     */
+    public BuildState startDemo(Credentials siteLogin, MovieFormat movie, Optional<Ffmpeg> ffmpeg, Path folder) {
         synchronized (lock) {
             refuseWhileWorking();
             // a demo's actions on the page would be taken as the user's
@@ -860,7 +863,7 @@ public final class BuildSession {
                 throw new LoginMissingException(Said.of("session.demoNeedsLogin"));
             }
             // refused before the window opens: no FFmpeg to write it
-            Optional<Ffmpeg> writer = movie == null ? Optional.empty() : DemoMovie.writerOf(movie);
+            Optional<Ffmpeg> writer = movie == null ? Optional.empty() : DemoMovie.writerOf(movie, ffmpeg);
             draft.dropProposal();
             ready = false;
             afterLogin = AfterLogin.NOTHING;
@@ -889,8 +892,8 @@ public final class BuildSession {
     /** Ends the demo; the browser stays where it is. */
     public BuildState stopDemo() { return demo.stop(); }
 
-    /** What a demo's movie may be written as here: a GIF always, MP4 and WebM when the user's FFmpeg writes them. */
-    public static List<MovieFormat> movieFormats() { return DemoMovie.formats(); }
+    /** What a demo's movie may be written as with that FFmpeg, the one in use: a GIF always, MP4 and WebM when it writes them. */
+    public static List<MovieFormat> movieFormats(Optional<Ffmpeg> ffmpeg) { return DemoMovie.formats(ffmpeg); }
 
     /** A demo's movie written into {@code folder}, by its file's name: refused for any other file. */
     public static Path movieFile(Path folder, String name) { return DemoMovie.file(folder, name); }

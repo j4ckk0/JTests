@@ -112,4 +112,36 @@ class FfmpegTest {
             assertTrue(failure.getMessage().contains("Unknown encoder"), failure.getMessage());
         }
     }
+
+    /**
+     * With a real FFmpeg, when the run names one ({@code -Djtests.ffmpeg=/path/to/ffmpeg}): a film of a minute, a frame
+     * of another size among them, written as MP4 and as WebM, each a file its container's header opens.
+     */
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named = "jtests.ffmpeg", matches = ".+")
+    void writesAFilmWithARealFfmpeg(@TempDir Path folder) throws Exception {
+        Ffmpeg ffmpeg = new Ffmpeg(Path.of(System.getProperty("jtests.ffmpeg")));
+        assertTrue(ffmpeg.version().startsWith("ffmpeg version "));
+        try (Film film = new Film()) {
+            for (int i = 0; i < 600; i++) film.add(frame(i % 2 == 0 ? 0x336699 : 0xffffff, 1_000 + i * 100L));
+            film.add(new org.jtools.jtests.core.port.Browser.Frame(jpeg(65, 47), 61_000));
+            film.end(62_000);
+            for (MovieFormat format : ffmpeg.formats()) {
+                Path out = folder.resolve("demo." + format.extension());
+                long start = System.nanoTime();
+                ffmpeg.write(film, format, out);
+                byte[] head = java.util.Arrays.copyOf(Files.readAllBytes(out), 8);
+                System.out.printf("%s: %d bytes in %d ms%n", format, Files.size(out), (System.nanoTime() - start) / 1_000_000);
+                if (format == MovieFormat.MP4) assertEquals("ftyp", new String(head, 4, 4, java.nio.charset.StandardCharsets.US_ASCII));
+                else assertEquals(0x1A45DFA3, java.nio.ByteBuffer.wrap(head).getInt(), "WebM's EBML header");
+            }
+        }
+    }
+
+    private static byte[] jpeg(int width, int height) throws Exception {
+        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(image, "jpg", out);
+        return out.toByteArray();
+    }
 }

@@ -42,13 +42,13 @@ import org.jtools.jtests.core.Platform;
  * {@link ModelPackBuild}; then the archive, {@code llm/} and all it holds, the model beside — as a tar.gz with a tar's
  * modes and links, or a zip. The tests change its entries to make the packs an import must refuse.
  */
-final class TestPacks {
+public final class TestPacks {
 
     /** A GGUF model of a few bytes: its magic, then anything. */
     static final byte[] MODEL = "GGUF\3\0\0\0a tiny model's weights".getBytes(StandardCharsets.ISO_8859_1);
     static final String MODEL_FILE = "Tiny-Q8_0.gguf";
     /** An entry that is a folder, in the archives' entries. */
-    static final Object FOLDER = new Object();
+    public static final Object FOLDER = new Object();
 
     /** An entry that is a symbolic link to that file beside it. */
     record Link(String target) {}
@@ -56,7 +56,7 @@ final class TestPacks {
     private TestPacks() {}
 
     /** This JTests' platform, as a pack's manifest says it. */
-    static String here() { return Platform.current().orElseThrow().id(); }
+    public static String here() { return Platform.current().orElseThrow().id(); }
 
     /** Another platform than this JTests'. */
     static String elsewhere() { return here().equals("linux") ? "windows" : "linux"; }
@@ -113,36 +113,41 @@ final class TestPacks {
     /** A tar.gz of those entries, in their order: ustar headers, a pax header for the paths {@code pax} names. */
     static Path tarGz(Map<String, Object> entries, Path archive) throws IOException {
         try (OutputStream out = new GZIPOutputStream(Files.newOutputStream(archive))) {
-            for (Map.Entry<String, Object> entry : entries.entrySet()) {
-                String path = entry.getKey();
-                Object value = entry.getValue();
-                if (value == FOLDER) {
-                    header(out, path, 0, '5', "", 0755);
-                } else if (value instanceof Link link) {
-                    header(out, path, 0, '2', link.target(), 0777);
-                } else {
-                    byte[] bytes = (byte[]) value;
-                    boolean executable = path.endsWith("llama-server") || path.contains(".so");
-                    if (path.length() > 90) {
-                        // a long name, as the build's tar writes it: a pax header first, holding the path
-                        byte[] record = paxRecord("path", path);
-                        header(out, "PaxHeaders/x", record.length, 'x', "", 0644);
-                        out.write(record);
-                        out.write(new byte[(512 - record.length % 512) % 512]);
-                        path = "cut";
-                    }
-                    header(out, path, bytes.length, '0', "", executable ? 0755 : 0644);
-                    out.write(bytes);
-                    out.write(new byte[(512 - bytes.length % 512) % 512]);
-                }
-            }
-            out.write(new byte[1024]);
+            tar(entries, out);
         }
         return archive;
     }
 
+    /** A tar of those entries into {@code out}, as {@link #tarGz} writes it: an FFmpeg build's test writes it into an xz. */
+    public static void tar(Map<String, Object> entries, OutputStream out) throws IOException {
+        for (Map.Entry<String, Object> entry : entries.entrySet()) {
+            String path = entry.getKey();
+            Object value = entry.getValue();
+            if (value == FOLDER) {
+                header(out, path, 0, '5', "", 0755);
+            } else if (value instanceof Link link) {
+                header(out, path, 0, '2', link.target(), 0777);
+            } else {
+                byte[] bytes = (byte[]) value;
+                boolean executable = path.endsWith("llama-server") || path.contains(".so");
+                if (path.length() > 90) {
+                    // a long name, as the build's tar writes it: a pax header first, holding the path
+                    byte[] record = paxRecord("path", path);
+                    header(out, "PaxHeaders/x", record.length, 'x', "", 0644);
+                    out.write(record);
+                    out.write(new byte[(512 - record.length % 512) % 512]);
+                    path = "cut";
+                }
+                header(out, path, bytes.length, '0', "", executable ? 0755 : 0644);
+                out.write(bytes);
+                out.write(new byte[(512 - bytes.length % 512) % 512]);
+            }
+        }
+        out.write(new byte[1024]);
+    }
+
     /** A zip of those entries; a link has no place in a zip, and is left out. */
-    static Path zip(Map<String, Object> entries, Path archive) throws IOException {
+    public static Path zip(Map<String, Object> entries, Path archive) throws IOException {
         try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(archive))) {
             for (Map.Entry<String, Object> entry : entries.entrySet()) {
                 if (entry.getValue() instanceof Link) continue;
@@ -164,7 +169,7 @@ final class TestPacks {
         return models.importState();
     }
 
-    static String sha256(byte[] bytes) {
+    public static String sha256(byte[] bytes) {
         java.security.MessageDigest digest = ModelFiles.sha256();
         digest.update(bytes);
         return ModelFiles.hex(digest);

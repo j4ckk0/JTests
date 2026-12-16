@@ -78,17 +78,17 @@ final class DemoMovie {
         this.clock = clock;
     }
 
-    /** The formats a movie may be written as on this computer: a GIF always, MP4 and WebM when the user's FFmpeg writes them. */
-    static List<MovieFormat> formats() {
+    /** The formats a movie may be written as with that FFmpeg, the one in use: a GIF always, MP4 and WebM when it writes them. */
+    static List<MovieFormat> formats(Optional<Ffmpeg> ffmpeg) {
         List<MovieFormat> formats = new ArrayList<>(List.of(MovieFormat.GIF));
-        Ffmpeg.onPath().ifPresent(found -> formats.addAll(found.formats()));
+        ffmpeg.ifPresent(found -> formats.addAll(found.formats()));
         return formats;
     }
 
-    /** The FFmpeg that writes {@code format}; none for a GIF, refused when this computer has none that does. */
-    static Optional<Ffmpeg> writerOf(MovieFormat format) {
+    /** That FFmpeg, the one in use, when it writes {@code format}; none for a GIF, refused when there is none that does. */
+    static Optional<Ffmpeg> writerOf(MovieFormat format, Optional<Ffmpeg> ffmpeg) {
         if (format == MovieFormat.GIF) return Optional.empty();
-        Ffmpeg found = Ffmpeg.onPath().orElseThrow(() -> new JTestsException(Said.of("movie.noFfmpeg", format.extension().toUpperCase())));
+        Ffmpeg found = ffmpeg.orElseThrow(() -> new JTestsException(Said.of("movie.noFfmpeg", format.extension().toUpperCase())));
         if (!found.formats().contains(format)) throw new JTestsException(Said.of("movie.notWritable", format.extension().toUpperCase(), found.program().toString()));
         return Optional.of(found);
     }

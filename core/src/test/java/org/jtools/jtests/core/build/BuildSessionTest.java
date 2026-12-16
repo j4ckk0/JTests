@@ -34,6 +34,7 @@ import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -524,7 +525,7 @@ class BuildSessionTest {
                 List.of(PlanStep.of(open), PlanStep.of(open)));
         session.loadTest("shop", plan);
 
-        BuildState started = session.startDemo(Credentials.none(), MovieFormat.GIF, folder);
+        BuildState started = session.startDemo(Credentials.none(), MovieFormat.GIF, Optional.empty(), folder);
         assertEquals(BuildState.MovieState.Status.FILMING, started.movie().status());
         assertTrue(started.movie().fileName().matches("OpenOrders-demo-\\d{8}-\\d{6}\\.gif"), started.movie().fileName());
         session.playDemo(Duration.ZERO);
@@ -553,7 +554,7 @@ class BuildSessionTest {
         BrowserStep open = new BrowserStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders");
         session.loadTest("shop", new TestPlan("OpenOrders", "Open the orders", URI.create("https://app.example/home"), null, List.of(), false, null,
                 List.of(PlanStep.of(open))));
-        session.startDemo(Credentials.none(), MovieFormat.GIF, folder);
+        session.startDemo(Credentials.none(), MovieFormat.GIF, Optional.empty(), folder);
         filming.get().accept(frame(System.currentTimeMillis()));
         Path frames = java.nio.file.Files.list(Path.of(System.getProperty("java.io.tmpdir")))
                 .filter(each -> each.getFileName().toString().startsWith("jtests-film-"))
@@ -566,17 +567,16 @@ class BuildSessionTest {
     }
 
     @Test
-    void refusesAMovieNoFfmpegOfThisComputerWritesBeforeTheWindowOpens(@TempDir Path folder) {
-        org.junit.jupiter.api.Assumptions.assumeTrue(org.jtools.jtests.core.movie.Ffmpeg.onPath().isEmpty(), "this computer has an FFmpeg");
+    void refusesAMovieNoFfmpegWritesBeforeTheWindowOpens(@TempDir Path folder) {
         FakeBrowser browser = new FakeBrowser();
         BuildSession session = new BuildSession(visible -> browser, () -> answering(CLICK_ORDERS));
         BrowserStep open = new BrowserStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders");
         session.loadTest("shop", new TestPlan("OpenOrders", "Open the orders", URI.create("https://app.example/home"), null, List.of(), false, null,
                 List.of(PlanStep.of(open))));
-        JTestsException refused = assertThrows(JTestsException.class, () -> session.startDemo(Credentials.none(), MovieFormat.MP4, folder));
+        JTestsException refused = assertThrows(JTestsException.class, () -> session.startDemo(Credentials.none(), MovieFormat.MP4, Optional.empty(), folder));
         assertTrue(refused.said().english().contains("FFmpeg"), refused.said().english());
         assertEquals(0, browser.opens.get(), "no window opened");
-        assertEquals(List.of(MovieFormat.GIF), BuildSession.movieFormats());
+        assertEquals(List.of(MovieFormat.GIF), BuildSession.movieFormats(Optional.empty()));
     }
 
     /** A frame of one colour, painted at {@code millis}. */

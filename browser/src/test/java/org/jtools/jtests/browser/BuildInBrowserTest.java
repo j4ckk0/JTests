@@ -209,7 +209,7 @@ class BuildInBrowserTest {
         assertEquals(3, jtests.state().steps().size(), "the steps asked for next follow the first ones");
 
         // its demo, played to its end out of sight and filmed: logged in, then every step again
-        jtests.startDemo(new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD), MovieFormat.GIF, folder);
+        jtests.startDemo(new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD), MovieFormat.GIF, java.util.Optional.empty(), folder);
         assertTrue(jtests.playDemo(java.time.Duration.ZERO).demo().playing());
         for (int i = 0; i < 300 && jtests.state().demo().playing(); i++) Thread.sleep(50);
         BuildState.DemoState played = jtests.state().demo();

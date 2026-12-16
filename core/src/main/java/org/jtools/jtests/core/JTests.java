@@ -34,6 +34,8 @@ import org.jtools.jtests.core.build.BuildState;
 import org.jtools.jtests.core.build.Conversation;
 import org.jtools.jtests.core.build.chat.ChatCommand;
 import org.jtools.jtests.core.integrated.IntegratedModels;
+import org.jtools.jtests.core.movie.Ffmpeg;
+import org.jtools.jtests.core.movie.FfmpegChoice;
 import org.jtools.jtests.core.movie.MovieFormat;
 import org.jtools.jtests.core.plan.PlanEdit;
 import org.jtools.jtests.core.plan.TestPlan;
@@ -66,6 +68,8 @@ public final class JTests {
 
     private final ModelChoice modelChoice;
     private final BuildSession build;
+    /** The FFmpeg that writes the demos' movies as MP4 or WebM: chosen, downloaded, or the PATH's. */
+    private final FfmpegChoice ffmpeg;
     private final Conversation conversation;
     private final Workbench workbench;
     /** The rule that JTests never builds, shows, runs nor maps its own page: the workbench's, which refuses it as a site too. */
@@ -80,6 +84,7 @@ public final class JTests {
         this.modelChoice = new ModelChoice(models, settingsStore, workbench.sites()::isLogin,
                 new IntegratedModels(workbench.workspace().llmFolder(), IntegratedModels.programFolders()));
         this.build = new BuildSession(browsers, modelChoice::model);
+        this.ffmpeg = new FfmpegChoice(workbench.workspace().ffmpegFolder());
         this.conversation = new Conversation(build, this::keepTest, this::editSaved, siteId -> workbench.sites().login(siteId), ownAddress::refuseItself);
         this.siteMaps = new SiteMaps(workbench.workspace(), browsers, modelChoice::model, Clock.systemDefaultZone());
         build.useSiteMaps(new BuildMaps() {
@@ -263,7 +268,7 @@ public final class JTests {
     /** {@link #startDemo(Duration)}, filmed for a movie in {@code movie}'s format; null for none. */
     public BuildState startDemo(Duration pause, MovieFormat movie) {
         ownAddress.refuseItself(build.state().url());
-        BuildState started = build.startDemo(siteLogin(), movie, workbench.workspace().exportsFolder());
+        BuildState started = build.startDemo(siteLogin(), movie, ffmpegInUse(), workbench.workspace().exportsFolder());
         if (started.demo() == null || started.demo().over()) return started;
         return build.playDemo(pause);
     }
@@ -280,8 +285,13 @@ public final class JTests {
     /** Ends the demo; the browser stays where it is. */
     public BuildState stopDemo() { return build.stopDemo(); }
 
-    /** What a demo's movie may be written as here: a GIF always, MP4 and WebM when the user's FFmpeg writes them. */
-    public List<MovieFormat> movieFormats() { return BuildSession.movieFormats(); }
+    /** What a demo's movie may be written as here: a GIF always, MP4 and WebM when the FFmpeg in use writes them. */
+    public List<MovieFormat> movieFormats() { return BuildSession.movieFormats(ffmpegInUse()); }
+
+    /** Which FFmpeg writes the movies, chosen or downloaded on the user's request. */
+    public FfmpegChoice ffmpeg() { return ffmpeg; }
+
+    private Optional<Ffmpeg> ffmpegInUse() { return ffmpeg.inUse().map(FfmpegChoice.InUse::ffmpeg); }
 
     /** A demo's movie written into the exports folder, by its file's name: refused for any other file. */
     public Path movieFile(String name) { return BuildSession.movieFile(workbench.workspace().exportsFolder(), name); }
@@ -325,6 +335,7 @@ public final class JTests {
     /** The program's end: Build's browser closed, a run under way, a site's analysis and a model's import stopped. */
     public void close() {
         modelChoice.integrated().close();
+        ffmpeg.close();
         workbench.close();
         build.close();
         siteMaps.close();
