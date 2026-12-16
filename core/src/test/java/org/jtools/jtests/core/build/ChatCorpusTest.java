@@ -35,6 +35,10 @@ import java.util.Optional;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
+import org.jtools.jtests.core.build.chat.ChatCommand;
+import org.jtools.jtests.core.build.chat.ChatReader;
+import org.jtools.jtests.core.build.chat.StepNumbering;
+import org.jtools.jtests.core.build.chat.StepWordsTest;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.junit.jupiter.api.Test;
 

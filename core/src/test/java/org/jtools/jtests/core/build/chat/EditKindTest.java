@@ -1,4 +1,4 @@
-package org.jtools.jtests.core.build;
+package org.jtools.jtests.core.build.chat;
 
 /*-
  * #%L

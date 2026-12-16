@@ -34,6 +34,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.jtools.jtests.core.build.chat.ChatCommand;
+import org.jtools.jtests.core.build.chat.EditAnswer;
+import org.jtools.jtests.core.build.chat.StepNumbering;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.ModelRequest;
 import org.jtools.jtests.core.prompt.EditPrompt;

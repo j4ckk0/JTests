@@ -1,4 +1,4 @@
-package org.jtools.jtests.core.build;
+package org.jtools.jtests.core.build.chat;
 
 /*-
  * #%L
@@ -36,7 +36,7 @@ import org.jtools.jtests.core.plan.TestPlan;
  * numbers ({@code TestBuilder.translate}). A step is named only by words that name it alone ({@link StepWords}); what
  * follows a colon is never read.
  */
-final class StepNumbering {
+public final class StepNumbering {
 
     private StepNumbering() {
     }
@@ -95,9 +95,9 @@ final class StepNumbering {
     }
 
     /** A sentence {@link #numbered}, and whether some step it names by words was left unnumbered: no step has them alone. */
-    record Numbering(String text, boolean partial) {}
+    public record Numbering(String text, boolean partial) {}
 
-    static Numbering numbering(String said, List<PlanStep> steps, int first) {
+    public static Numbering numbering(String said, List<PlanStep> steps, int first) {
         // a step named by its place, "the second step", is the list's: numbered as such
         String sentence = ChatReader.ordinalsInFigures(said);
         boolean byPlace = !sentence.equals(said);
@@ -189,7 +189,7 @@ final class StepNumbering {
      * The change of the steps the chat reads by itself in a sentence {@link #numbered} rewrote: "remove step 7" from
      * "remove the payment step". Empty when it is not one of the chat's own forms, which the model then reads.
      */
-    static Optional<ChatCommand> readNumbered(String numbered) {
+    public static Optional<ChatCommand> readNumbered(String numbered) {
         if (numbered.isEmpty()) return Optional.empty();
         ChatCommand read = ChatCommand.read(numbered);
         boolean edit = read instanceof ChatCommand.Remove || read instanceof ChatCommand.RemoveLast || read instanceof ChatCommand.RemoveAfter
@@ -203,7 +203,7 @@ final class StepNumbering {
      * The answer to a question about a step named by its words (ChatReader.ABOUT_A_STEP): what it does when the words
      * name one step, else the steps shown; empty for any other sentence.
      */
-    static Optional<ChatCommand> question(String sentence, List<PlanStep> steps, int first) {
+    public static Optional<ChatCommand> question(String sentence, List<PlanStep> steps, int first) {
         // read as ChatCommand reads it: "ok so", "please" and the question mark around it taken off
         String lower = ChatReader.polite(sentence).toLowerCase(Locale.ROOT).replace('’', '\'');
         if (!ChatReader.ABOUT_A_STEP.matcher(lower).matches()) return Optional.empty();

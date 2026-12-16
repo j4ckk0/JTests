@@ -1,4 +1,4 @@
-package org.jtools.jtests.core.build;
+package org.jtools.jtests.core.build.chat;
 
 /*-
  * #%L
@@ -29,38 +29,38 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.jtools.jtests.core.Said;
-import org.jtools.jtests.core.build.ChatCommand.Build;
-import org.jtools.jtests.core.build.ChatCommand.Change;
-import org.jtools.jtests.core.build.ChatCommand.DoneShowing;
-import org.jtools.jtests.core.build.ChatCommand.DropCheck;
-import org.jtools.jtests.core.build.ChatCommand.Duplicate;
-import org.jtools.jtests.core.build.ChatCommand.Expect;
-import org.jtools.jtests.core.build.ChatCommand.Explain;
-import org.jtools.jtests.core.build.ChatCommand.Insert;
-import org.jtools.jtests.core.build.ChatCommand.LoginByHand;
-import org.jtools.jtests.core.build.ChatCommand.Move;
-import org.jtools.jtests.core.build.ChatCommand.MoveToEdge;
-import org.jtools.jtests.core.build.ChatCommand.No;
-import org.jtools.jtests.core.build.ChatCommand.Redo;
-import org.jtools.jtests.core.build.ChatCommand.Remove;
-import org.jtools.jtests.core.build.ChatCommand.RemoveAfter;
-import org.jtools.jtests.core.build.ChatCommand.RemoveLast;
-import org.jtools.jtests.core.build.ChatCommand.Rename;
-import org.jtools.jtests.core.build.ChatCommand.ReplaceValue;
-import org.jtools.jtests.core.build.ChatCommand.ShowSteps;
-import org.jtools.jtests.core.build.ChatCommand.ShowYou;
-import org.jtools.jtests.core.build.ChatCommand.Swap;
-import org.jtools.jtests.core.build.ChatCommand.Talk;
-import org.jtools.jtests.core.build.ChatCommand.Unclear;
-import org.jtools.jtests.core.build.ChatCommand.Undo;
-import org.jtools.jtests.core.build.ChatCommand.Yes;
+import org.jtools.jtests.core.build.chat.ChatCommand.Build;
+import org.jtools.jtests.core.build.chat.ChatCommand.Change;
+import org.jtools.jtests.core.build.chat.ChatCommand.DoneShowing;
+import org.jtools.jtests.core.build.chat.ChatCommand.DropCheck;
+import org.jtools.jtests.core.build.chat.ChatCommand.Duplicate;
+import org.jtools.jtests.core.build.chat.ChatCommand.Expect;
+import org.jtools.jtests.core.build.chat.ChatCommand.Explain;
+import org.jtools.jtests.core.build.chat.ChatCommand.Insert;
+import org.jtools.jtests.core.build.chat.ChatCommand.LoginByHand;
+import org.jtools.jtests.core.build.chat.ChatCommand.Move;
+import org.jtools.jtests.core.build.chat.ChatCommand.MoveToEdge;
+import org.jtools.jtests.core.build.chat.ChatCommand.No;
+import org.jtools.jtests.core.build.chat.ChatCommand.Redo;
+import org.jtools.jtests.core.build.chat.ChatCommand.Remove;
+import org.jtools.jtests.core.build.chat.ChatCommand.RemoveAfter;
+import org.jtools.jtests.core.build.chat.ChatCommand.RemoveLast;
+import org.jtools.jtests.core.build.chat.ChatCommand.Rename;
+import org.jtools.jtests.core.build.chat.ChatCommand.ReplaceValue;
+import org.jtools.jtests.core.build.chat.ChatCommand.ShowSteps;
+import org.jtools.jtests.core.build.chat.ChatCommand.ShowYou;
+import org.jtools.jtests.core.build.chat.ChatCommand.Swap;
+import org.jtools.jtests.core.build.chat.ChatCommand.Talk;
+import org.jtools.jtests.core.build.chat.ChatCommand.Unclear;
+import org.jtools.jtests.core.build.chat.ChatCommand.Undo;
+import org.jtools.jtests.core.build.chat.ChatCommand.Yes;
 
 /**
  * Reads what a message of the chat asks, with no model, in English and French: the patterns of the forms users say a
  * change of the steps, small talk or a question in, and what the test should do otherwise. {@link ChatCommand} is
  * what it reads.
  */
-final class ChatReader {
+public final class ChatReader {
 
     private ChatReader() {}
 
@@ -298,7 +298,7 @@ final class ChatReader {
      * The steps a message asks for, in order: one per line, or per numbered item — "1. log in 2. add the backpack"
      * asks for two —, their numbers and bullets taken off.
      */
-    static List<String> stepsAsked(String message) {
+    public static List<String> stepsAsked(String message) {
         List<String> steps = new ArrayList<>();
         for (String line : message.strip().split("\\R")) {
             String item = line.strip();
@@ -535,7 +535,7 @@ final class ChatReader {
      * The message as the patterns read it: the typographic apostrophes a phone or a French keyboard types — "l’étape"
      * — made straight, one character for one, so that the offsets in the message stay true.
      */
-    static String straightApostrophes(String text) {
+    public static String straightApostrophes(String text) {
         return text.replace('’', '\'').replace('‘', '\'').replace('ʼ', '\'');
     }
 
@@ -584,7 +584,7 @@ final class ChatReader {
      * The message without the words that only ask nicely around it: "please remove step 5, thanks" is "remove step 5",
      * "s'il te plaît, supprime l'étape 5" is "supprime l'étape 5".
      */
-    static String polite(String said) {
+    public static String polite(String said) {
         String asked = said;
         for (Matcher start = POLITE_START.matcher(lowered(asked)); start.lookingAt(); start = POLITE_START.matcher(lowered(asked))) {
             asked = asked.substring(start.end());

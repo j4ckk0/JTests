@@ -23,23 +23,24 @@ package org.jtools.jtests.core.build;
 import java.util.List;
 import java.util.logging.Logger;
 
-import org.jtools.jtests.core.port.Browser;
+import org.jtools.jtests.core.build.chat.StepWords;
+import org.jtools.jtests.core.plan.PlanStep;
+import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.Browser.BrowserException;
-import org.jtools.jtests.core.port.LanguageModel;
+import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.port.LanguageModel.ModelException;
+import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.prompt.PageChanges;
 import org.jtools.jtests.core.prompt.SiteMapPrompt;
 import org.jtools.jtests.core.prompt.StepPrompt;
 import org.jtools.jtests.core.sitemap.PageKey;
 import org.jtools.jtests.core.sitemap.SiteMap;
-import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.BrowserStep;
-import org.jtools.jtests.core.step.Target;
 import org.jtools.jtests.core.step.InvalidStepException;
 import org.jtools.jtests.core.step.NextStep;
-import org.jtools.jtests.core.plan.PlanStep;
-import org.jtools.jtests.core.plan.TestPlan;
+import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.StepParser;
+import org.jtools.jtests.core.step.Target;
 
 /**
  * Asks the model for the test's next step — or, while one is awaited, the last step's expected result — from the

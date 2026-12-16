@@ -1,4 +1,4 @@
-package org.jtools.jtests.core.build;
+package org.jtools.jtests.core.build.chat;
 
 /*-
  * #%L
@@ -35,7 +35,7 @@ import org.jtools.jtests.core.Said;
  * check, "ne vérifie plus la page du livre" (check it no more) read as a check. When the verb asks for a kind the
  * reading is not, the chat says so before the user's yes. A sentence that starts otherwise is not doubted.
  */
-final class EditKind {
+public final class EditKind {
 
     /** A verb a sentence may start with, and the kinds of edit it asks for: the first that matches is the sentence's. */
     private record Verb(Pattern start, Set<Class<? extends ChatCommand>> kinds) {}
@@ -70,7 +70,7 @@ final class EditKind {
      * Why the edit read may not be the one asked: "I read a check, while your sentence says “copy”: …"; empty when the
      * sentence starts with no verb known here, or with one that asks for the kind read.
      */
-    static Said doubt(String sentence, ChatCommand read) {
+    public static Said doubt(String sentence, ChatCommand read) {
         String asked = sentence.strip();
         // accents taken off one for one: the offsets in the plain text are those in the user's own
         String plain = Normalizer.normalize(asked, Normalizer.Form.NFC);

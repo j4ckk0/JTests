@@ -1,4 +1,4 @@
-package org.jtools.jtests.core.build;
+package org.jtools.jtests.core.build.chat;
 
 /*-
  * #%L
@@ -40,7 +40,7 @@ import org.jtools.jtests.core.step.BrowserStep;
  * step has the sentence's words, or the sentence gives numbers or a place ("the first step"). Its reading of words
  * (English and French alike, {@link SameWords}) is {@link StepNumbering}'s too.
  */
-final class StepWords {
+public final class StepWords {
 
     /**
      * The words that name no step: the edits' verbs, the words for steps and places, in English and in French, written
@@ -81,7 +81,7 @@ final class StepWords {
      * @param first    the number of the first of them
      * @param named    the numbers of the steps the model read in it
      */
-    static Said doubt(String sentence, List<PlanStep> steps, int first, List<Integer> named) {
+    public static Said doubt(String sentence, List<PlanStep> steps, int first, List<Integer> named) {
         if (named.isEmpty() || sentence.matches("(?s).*\\d.*") || BY_PLACE.matcher(sentence.toLowerCase(Locale.ROOT)).find()) return Said.NOTHING;
         int colon = sentence.indexOf(':');
         List<String> asked = words(colon < 0 ? sentence : sentence.substring(0, colon));
@@ -107,7 +107,7 @@ final class StepWords {
      * Whether these words name a step of the test: one step has {@code atLeast} of them — or all of them, when there
      * are fewer —, "opening my loans" and "Open my loans".
      */
-    static boolean namesAStep(String text, List<PlanStep> steps, int atLeast) {
+    public static boolean namesAStep(String text, List<PlanStep> steps, int atLeast) {
         List<List<String>> asked = wordsEach(text);
         if (asked.isEmpty()) return false;
         int needed = Math.min(atLeast, asked.size());
@@ -125,7 +125,7 @@ final class StepWords {
      * (Type the guest's name), and I read before it", for a step inserted or moved. The step is the one the words after
      * "before" or "after" name best, alone; empty when the sentence says neither, both, or names no step alone.
      */
-    static Said placeDoubt(String sentence, List<PlanStep> steps, int first, ChatCommand read) {
+    public static Said placeDoubt(String sentence, List<PlanStep> steps, int first, ChatCommand read) {
         int colon = sentence.indexOf(':');
         String lower = (colon < 0 ? sentence : sentence.substring(0, colon)).toLowerCase(Locale.ROOT);
         Matcher place = PLACE.matcher(lower);
@@ -191,7 +191,7 @@ final class StepWords {
     }
 
     /** The words of a text that may name a step: lower case, without accents, three letters or more, then those that stand for each. */
-    static List<String> words(String text) {
+    public static List<String> words(String text) {
         return wordsEach(text).stream().flatMap(List::stream).toList();
     }
 
@@ -211,7 +211,7 @@ final class StepWords {
     }
 
     /** Whether a word of one is a word of the other, or begins it: "pay" and "payment", "borrow" and "borrowing". */
-    static boolean shares(List<String> asked, List<String> stepWords) {
+    public static boolean shares(List<String> asked, List<String> stepWords) {
         return asked.stream().anyMatch(one -> stepWords.stream().anyMatch(other -> one.startsWith(other) || other.startsWith(one)));
     }
 }

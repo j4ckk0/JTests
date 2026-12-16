@@ -1,4 +1,4 @@
-package org.jtools.jtests.core.build;
+package org.jtools.jtests.core.build.chat;
 
 /*-
  * #%L
@@ -35,7 +35,7 @@ import org.jtools.jtests.core.step.StepParser;
  * login —, each field of its kind and length. "none" is no edit. What is read is only said back to the person: it is
  * done once they say yes, through the very checks a typed order goes through.
  */
-final class EditAnswer {
+public final class EditAnswer {
 
     /** The edits a model may answer with, as it is told them. */
     static final Set<String> EDITS = Set.of("remove", "move", "swap", "rename", "change", "insert", "check", "drop_check", "duplicate", "replace_value", "several", "none");
@@ -46,7 +46,7 @@ final class EditAnswer {
     private EditAnswer() {}
 
     /** The edit the answer names, on the test's steps numbered {@code first} to {@code last}: none when it says so. */
-    static Optional<ChatCommand> read(String answer, int first, int last) throws InvalidStepException {
+    public static Optional<ChatCommand> read(String answer, int first, int last) throws InvalidStepException {
         Map<?, ?> json;
         try {
             json = StepParser.jsonObjectIn(answer);

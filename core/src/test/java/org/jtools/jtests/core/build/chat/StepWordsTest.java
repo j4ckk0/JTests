@@ -1,4 +1,4 @@
-package org.jtools.jtests.core.build;
+package org.jtools.jtests.core.build.chat;
 
 /*-
  * #%L
@@ -31,21 +31,21 @@ import org.jtools.jtests.core.step.StepParser;
 import org.junit.jupiter.api.Test;
 
 /** The steps a model read, doubted when one has none of the user's words: the mistakes a trial on real models showed. */
-class StepWordsTest {
+public class StepWordsTest {
 
     private static final URI ORIGIN = URI.create("https://shop.example");
 
-    static PlanStep step(String action, String check) throws Exception {
+    public static PlanStep step(String action, String check) throws Exception {
         return new PlanStep(((NextStep.Proposed) StepParser.parse(action, ORIGIN)).step(),
                 check == null ? null : ((NextStep.Proposed) StepParser.parse(check, ORIGIN)).step());
     }
 
-    static String click(String role, String name, String caption) {
+    public static String click(String role, String name, String caption) {
         return "{\"action\":\"click\",\"target\":{\"by\":\"role\",\"role\":\"" + role + "\",\"name\":\"" + name + "\"},\"caption\":\"" + caption + "\"}";
     }
 
     /** A shop's steps 2 to 7. */
-    static List<PlanStep> shop() throws Exception {
+    public static List<PlanStep> shop() throws Exception {
         return List.of(
                 step(click("link", "Inventory", "Open the inventory"), null),
                 step(click("button", "Add to cart", "Add the backpack to the cart"), null),

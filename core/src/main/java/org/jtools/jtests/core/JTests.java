@@ -30,7 +30,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.jtools.jtests.core.build.BuildMaps;
 import org.jtools.jtests.core.build.BuildSession;
 import org.jtools.jtests.core.build.BuildState;
-import org.jtools.jtests.core.build.ChatCommand;
+import org.jtools.jtests.core.build.chat.ChatCommand;
 import org.jtools.jtests.core.build.Conversation;
 import org.jtools.jtests.core.integrated.IntegratedModels;
 import org.jtools.jtests.core.plan.PlanEdit;

@@ -39,7 +39,7 @@ import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.build.BuildState;
-import org.jtools.jtests.core.build.ChatCommand;
+import org.jtools.jtests.core.build.chat.ChatCommand;
 import org.jtools.jtests.core.build.LoginMissingException;
 import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.prompt.PagePrompt;

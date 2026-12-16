@@ -33,21 +33,23 @@ import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.WebAddress;
+import org.jtools.jtests.core.build.chat.ChatCommand;
+import org.jtools.jtests.core.build.chat.EditAnswer;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
+import org.jtools.jtests.core.port.Browser.BrowserException;
 import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.port.Browsers;
-import org.jtools.jtests.core.port.Browser.BrowserException;
-import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.LanguageModel.ModelException;
+import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.prompt.EditPrompt;
 import org.jtools.jtests.core.prompt.PagePrompt;
 import org.jtools.jtests.core.script.JUnitTestWriter;
-import org.jtools.jtests.core.step.ValueReplacement;
 import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.InvalidStepException;
 import org.jtools.jtests.core.step.NextStep;
 import org.jtools.jtests.core.step.StepAction;
+import org.jtools.jtests.core.step.ValueReplacement;
 
 /**
  * Build: one test at a time, new or loaded, built out of sight step by step ({@link TestBuilder}, steered by the
