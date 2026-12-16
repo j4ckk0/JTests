@@ -79,7 +79,13 @@ public final class JTestsApi {
                     modelChoice.useModel(modelSettings(ex.jsonObject()));
                     return model(modelChoice);
                 })
-                .post(MODELS_AVAILABLE, ex -> Map.of("models", modelChoice.availableModels(modelSettings(ex.jsonObject()))))
+                .post(MODELS_AVAILABLE, ex -> {
+                    Map<String, Object> body = ex.jsonObject();
+                    // the page asking on its own is told to wait for a click when the key would leave this computer
+                    return modelChoice.availableModels(modelSettings(body), Boolean.TRUE.equals(body.get("unasked")))
+                            .<Map<String, Object>>map(models -> Map.of("models", models))
+                            .orElse(Map.of("askFirst", true));
+                })
                 .get(INTEGRATED, ex -> integrated(modelChoice))
                 .post(INTEGRATED_IMPORT, ex -> importState(integrated.startImport(text(ex.jsonObject(), "path"))))
                 .post(INTEGRATED_IMPORT_CANCEL, ex -> importState(integrated.cancelImport()))

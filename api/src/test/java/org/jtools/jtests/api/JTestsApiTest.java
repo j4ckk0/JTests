@@ -124,6 +124,15 @@ class JTestsApiTest {
     }
 
     @Test
+    void listsTheModelsOnItsOwnOnlyFromAServerOnThisComputer() throws Exception {
+        // no model is asked in this test: a request sent would fail it
+        for (String unasked : List.of("{\"provider\":\"claude\",\"apiKey\":\"sk-ant-secret\",\"unasked\":true}",
+                "{\"provider\":\"openai-compatible\",\"url\":\"https://models.example/v1\",\"apiKey\":\"sk-secret\",\"unasked\":true}")) {
+            assertEquals(Map.of("askFirst", true), json(JTestsApi.MODELS_AVAILABLE, unasked), "the key leaves on a click only: " + unasked);
+        }
+    }
+
+    @Test
     void keepsASitesLoginForTheSessionWithoutEverAnsweringIt() throws Exception {
         Map<?, ?> site = (Map<?, ?>) json(WorkbenchApi.SITE_SAVE, "{\"name\":\"My Shop\",\"url\":\"https://shop.example/login\"}");
         assertEquals("my-shop", site.get("id"));

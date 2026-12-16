@@ -17,7 +17,7 @@ describe('ModelView', () => {
     // a model name a password manager filled in, saved before
     http.match('api/model').forEach((request) => request.flush({ ...MODEL, model: 'standard_user' }));
     const asked = http.expectOne('api/model/available');
-    expect(asked.request.body).toEqual({ provider: 'ollama', url: MODEL.url, model: '', apiKey: '' });
+    expect(asked.request.body).toEqual({ provider: 'ollama', url: MODEL.url, model: '', apiKey: '', unasked: true });
     asked.flush({ models: ['llama3.2-vision', 'qwen2.5:7b'] });
     await fixture.whenStable();
     fixture.detectChanges();
@@ -40,8 +40,16 @@ describe('ModelView', () => {
     http.match('api/model').forEach((request) => request.flush({ ...MODEL, provider: 'openai-compatible', url: 'https://models.example/v1' }));
     await fixture.whenStable();
     fixture.detectChanges();
-    http.expectNone('api/model/available');
+    // the page asks on its own; the server, not the page, says the key waits for a click
+    const unasked = http.expectOne('api/model/available');
+    expect(unasked.request.body.unasked).toBe(true);
+    unasked.flush({ askFirst: true });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('button.model-choice').length).toBe(0);
     ([...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find((b) => b.textContent?.trim() === 'list them') as HTMLButtonElement).click();
-    expect(http.expectOne('api/model/available').request.body.url).toBe('https://models.example/v1');
+    const clicked = http.expectOne('api/model/available');
+    expect(clicked.request.body.url).toBe('https://models.example/v1');
+    expect(clicked.request.body.unasked).toBe(false);
   });
 });

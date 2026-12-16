@@ -20,8 +20,10 @@ package org.jtools.jtests.core;
  * #L%
  */
 
+import java.net.URI;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Predicate;
 
 import org.jtools.jtests.core.port.IntegratedModel;
@@ -125,8 +127,25 @@ public final class ModelChoice {
 
     /**
      * The models the provider of these settings serves, to choose from: asked with the key typed, else the one kept for
-     * the same provider at the same address.
+     * the same provider at the same address. {@code unasked}, when the page asks on its own, not the user: then only a
+     * server on this computer is asked — the key goes nowhere else without a click —, and none when it would.
      */
+    public Optional<List<String>> availableModels(ModelSettings asked, boolean unasked) {
+        if (unasked && !mayAskUnasked(asked)) return Optional.empty();
+        return Optional.of(availableModels(asked));
+    }
+
+    /** Whether the page may list a provider's models without the user's click: Ollama or a server on this computer. */
+    static boolean mayAskUnasked(ModelSettings asked) {
+        if (asked.provider() != ModelSettings.Provider.OLLAMA && asked.provider() != ModelSettings.Provider.OPENAI_COMPATIBLE) return false;
+        try {
+            return ThisComputer.isHost(URI.create(asked.url().strip()).getHost());
+        } catch (IllegalArgumentException notAnAddress) {
+            return false;
+        }
+    }
+
+    /** The models the provider of these settings serves, the user having asked. */
     public List<String> availableModels(ModelSettings asked) {
         if ((asked.provider() == ModelSettings.Provider.OLLAMA || asked.provider() == ModelSettings.Provider.OPENAI_COMPATIBLE)
                 && asked.url().isEmpty()) {

@@ -50,7 +50,8 @@ public final class OwnAddress {
         try {
             URI url = WebAddress.parse(address);
             String host = url.getHost() == null ? "" : url.getHost().toLowerCase(Locale.ROOT);
-            boolean here = host.equals("localhost") || host.startsWith("127.") || host.equals("[::1]") || host.equals("::1") || host.equals("0.0.0.0");
+            // 0.0.0.0 reaches this computer too, as a site's address
+            boolean here = ThisComputer.isHost(host) || host.equals("0.0.0.0");
             int addressPort = url.getPort() != -1 ? url.getPort() : "https".equals(url.getScheme()) ? 443 : 80;
             return here && addressPort == own;
         } catch (JTestsException notAnAddress) {

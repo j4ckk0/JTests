@@ -377,9 +377,13 @@ export class ApiService {
     return this.http.post<ModelState>('api/model', choice);
   }
 
-  /** The models a provider serves, asked of it with the key typed, else the one kept: the names to choose from. */
-  availableModels(choice: ModelChoice): Observable<{ models: string[] }> {
-    return this.http.post<{ models: string[] }>('api/model/available', choice);
+  /**
+   * The models a provider serves, asked of it with the key typed, else the one kept: the names to choose from.
+   * `unasked`, when the page asks on its own: the server answers `askFirst` instead when the key would leave this
+   * computer, for that waits for the user's click.
+   */
+  availableModels(choice: ModelChoice, unasked = false): Observable<{ models?: string[]; askFirst?: boolean }> {
+    return this.http.post<{ models?: string[]; askFirst?: boolean }>('api/model/available', { ...choice, unasked });
   }
 
   integratedModels(): Observable<IntegratedModels> {

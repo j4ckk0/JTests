@@ -148,18 +148,19 @@ export class ModelView {
   }
 
   /**
-   * Asks the provider for its models. `onItsOwn`: when the page asks, not the user — then only a server on this
-   * computer: a remote one, and Claude, are sent the key, so they wait for a click.
+   * Asks the provider for its models. `onItsOwn`: when the page asks, not the user — the server then lists them only
+   * from a server on this computer, and answers that the others wait for a click.
    */
   protected listModels(onItsOwn = false): void {
     const provider = this.provider();
     if (provider === 'none' || provider === 'embedded') return;
-    if (onItsOwn && (provider === 'claude' || !onThisComputer(this.url()))) return;
     if (provider !== 'claude' && !this.url().trim()) return;
     this.listing.send(
       'model.asking',
-      this.api.availableModels({ provider, url: this.url(), model: '', apiKey: this.apiKey() }),
-      (answer) => this.available.set(answer.models),
+      this.api.availableModels({ provider, url: this.url(), model: '', apiKey: this.apiKey() }, onItsOwn),
+      (answer) => {
+        if (answer.models) this.available.set(answer.models);
+      },
     );
   }
 
@@ -186,14 +187,5 @@ export class ModelView {
         this.saved.set(true);
       },
     );
-  }
-}
-
-/** Whether an address is this computer's: what the page may ask for its models without a click. */
-function onThisComputer(address: string): boolean {
-  try {
-    return ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(address).hostname);
-  } catch {
-    return false;
   }
 }

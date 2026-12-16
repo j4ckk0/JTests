@@ -34,6 +34,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.function.Function;
 
+import org.jtools.jtests.core.ThisComputer;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.Versions;
 
@@ -123,13 +124,8 @@ final class ModelDownload {
     /** An address JTests downloads from: HTTPS, or a server on this computer — a test's. */
     private static void checkSafe(URI address) {
         if ("https".equals(address.getScheme())) return;
-        if ("http".equals(address.getScheme()) && isLoopback(address.getHost())) return;
+        if ("http".equals(address.getScheme()) && ThisComputer.isHost(address.getHost())) return;
         throw new JTestsException("JTests downloads over HTTPS only, and " + address + " is not.");
-    }
-
-    /** This computer, by its name or a loopback address written out — never looked up. */
-    private static boolean isLoopback(String host) {
-        return host != null && (host.equals("localhost") || host.startsWith("127.") || host.equals("[::1]") || host.equals("::1"));
     }
 
     private static String why(IOException failed) {
