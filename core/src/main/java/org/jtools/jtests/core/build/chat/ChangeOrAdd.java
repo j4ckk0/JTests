@@ -39,7 +39,7 @@ public final class ChangeOrAdd {
             + "|[àa]\\s+la\\s+fin|au\\s+d[ée]but|en\\s+premier|en\\s+dernier)(?!\\p{L})");
     /** What a sentence would replace: the words after "instead of", to the end of the clause. */
     private static final Pattern INSTEAD = Pattern.compile("(?U)(?<!\\p{L})(?:instead\\s+of|rather\\s+than|au\\s+lieu\\s+(?:de|du|des|d')"
-            + "|[àa]\\s+la\\s+place\\s+de)\\s+([^,.;:\\n]+)");
+            + "|[àa]\\s+la\\s+place\\s+de|plut[ôo]t\\s+[^,.;:\\n]+?\\s+que)\\s+([^,.;:\\n]+)");
     /** "don't check the sent folder": a check dropped, or a box left unticked — what it names, to the clause's end. */
     private static final Pattern DONT_CHECK = Pattern.compile("(?U)^(?:don't|dont|do\\s+not)\\s+check\\s+"
             + "(?!that(?!\\p{L})|whether(?!\\p{L}))([^,.;:\\n]+)");

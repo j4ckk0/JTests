@@ -598,3 +598,8 @@ t454	tune	ok	en	switch the currency to euros	build	one thing set on the page, ne
 t455	tune	ok	en	nope, not that one	no	a no that says the change said back is not the one meant (round 5)
 t456	tune	ok	en	at step 4, open the account page instead	change 4: open the account page instead	a step's action replaced at its number (round 5)
 t457	tune	ok	fr	à l’étape 4, vérifie plutôt le total	expect 4: *	a check at a step is no change of its action: its check, as before (round 5)
+t458	tune	ok	fr	tu pourrais ouvrir le panier ?	build	a polite question about the page: steps to add (round 5)
+t459	tune	ok	en	send step 4 to the end	moveToEnd 4	a step sent to an edge (round 5)
+t460	tune	ok	fr	choisis plutôt la livraison express que la standard	build	« plutôt X que Y » about the page, no step named: steps to add (round 5)
+t461	tune	ok	en	steps 3 and 4 should each check: the page loads	several: expect 3: the page loads ; expect 4: the page loads	the chat's own words for several checks, read back (round 5)
+t462	tune	ok	en	send the order to the end of the queue	build	a page's own sending, no step number (round 5)

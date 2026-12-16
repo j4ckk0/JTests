@@ -148,6 +148,39 @@ public final class StepWords {
         return Said.of(saidBefore ? "words.saysBeforeReadAfter" : "words.saysAfterReadBefore", number, captions(steps, first, List.of(number)));
     }
 
+    /** The login named, never as a place: "move the login after step 5", "déplace la connexion", but not "after the login". */
+    private static final Pattern THE_LOGIN = Pattern.compile("(?U)(?<!(?:before|after|avant|apr[eè]s)\\s(?:the\\s|la\\s)?)(?<!\\p{L})"
+            + "(?:log(?:ging)?\\s+in|login|sign(?:ing)?\\s+in|connexion|se\\s+connecter)(?!\\p{L})");
+
+    /**
+     * Why an edit read may not be the one meant when the sentence names the login, step {@code login}, and the edit
+     * reads none of it: a small model takes another step for it. Empty otherwise.
+     */
+    public static Said loginDoubt(String sentence, int login, java.util.Set<Integer> read) {
+        int colon = sentence.indexOf(':');
+        String lower = (colon < 0 ? sentence : sentence.substring(0, colon)).toLowerCase(Locale.ROOT).replace('’', '\'');
+        if (read.isEmpty() || read.contains(login) || !THE_LOGIN.matcher(lower).find()) return Said.NOTHING;
+        return Said.of("words.namesTheLogin", login);
+    }
+
+    /**
+     * Why an edit read may not be the one meant when the sentence names, by its words alone, a step that no step of
+     * the test has — "remove the attachments step" —: the model then picked one. Only for an edit of steps that are
+     * there — taken out, moved, swapped, copied, renamed, its check dropped —, never one whose words are new: a step
+     * added, a check or a change asked. Empty when a number or a place names the steps.
+     */
+    public static Said noneHasThem(String sentence, List<PlanStep> steps, ChatCommand read) {
+        boolean ofStepsThere = read instanceof ChatCommand.Remove || read instanceof ChatCommand.Move || read instanceof ChatCommand.MoveToEdge
+                || read instanceof ChatCommand.Swap || read instanceof ChatCommand.Duplicate || read instanceof ChatCommand.Rename
+                || read instanceof ChatCommand.DropCheck;
+        if (!ofStepsThere || sentence.matches("(?s).*\\d.*") || BY_PLACE.matcher(sentence.toLowerCase(Locale.ROOT)).find()) return Said.NOTHING;
+        int colon = sentence.indexOf(':');
+        String named = (colon < 0 ? sentence : sentence.substring(0, colon)).replaceAll("\"[^\"]*\"|“[^”]*”|«[^»]*»", " ");
+        List<String> asked = words(named);
+        if (asked.isEmpty() || steps.stream().anyMatch(step -> shares(asked, words(text(step))))) return Said.NOTHING;
+        return Said.of("words.noStepHasThem");
+    }
+
     /** The index of the one step that has the most of these words; -1 when none has any, or two have as many. */
     static int namedBest(String text, List<PlanStep> steps) {
         List<List<String>> asked = wordsEach(text);

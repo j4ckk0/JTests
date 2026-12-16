@@ -47,6 +47,7 @@ import org.jtools.jtests.core.build.chat.ChatCommand.RemoveAfter;
 import org.jtools.jtests.core.build.chat.ChatCommand.RemoveLast;
 import org.jtools.jtests.core.build.chat.ChatCommand.Rename;
 import org.jtools.jtests.core.build.chat.ChatCommand.ReplaceValue;
+import org.jtools.jtests.core.build.chat.ChatCommand.Several;
 import org.jtools.jtests.core.build.chat.ChatCommand.ShowSteps;
 import org.jtools.jtests.core.build.chat.ChatCommand.ShowYou;
 import org.jtools.jtests.core.build.chat.ChatCommand.Swap;
@@ -81,7 +82,7 @@ public final class ChatReader {
     /** Words that only ask nicely, around a change of the steps: "please", "s'il te plaît". */
     // (?U): \\b and \\w know the accented letters of French, which Java's ASCII-only ones do not
     static final Pattern POLITE_START = Pattern.compile("(?U)^(?:please|pls|kindly|could\\s+you|can\\s+you|would\\s+you|will\\s+you|s'il\\s+te\\s+pla[iî]t"
-            + "|s'il\\s+vous\\s+pla[iî]t|stp|svp|peux-tu|pouvez-vous|pourrais-tu|pourriez-vous|veux-tu|voulez-vous|tu\\s+peux|vous\\s+pouvez"
+            + "|s'il\\s+vous\\s+pla[iî]t|stp|svp|peux-tu|pouvez-vous|pourrais-tu|pourriez-vous|veux-tu|voulez-vous|tu\\s+peux|vous\\s+pouvez|tu\\s+pourrais|vous\\s+pourriez"
             + "|est-ce\\s+que\\s+(?:tu\\s+peux|vous\\s+pouvez)|veuillez|merci\\s+de|oops|oups|whoops|zut|mince|euh|hmm"
             // the words a sentence starts with, saying nothing: "ok so remove step 3", "bon alors", "actually, redo it"
             + "|ok(?:ay)?|alright|so|well|actually|anyway|bon|alors|finalement|en\\s+fait|bref|ah|oh|right(?=\\s*,)"
@@ -191,7 +192,7 @@ public final class ChatReader {
     /** The step a move goes next to, named again or not: "after step 6", "après la 6". */
     private static final String TARGET = "(?:(?:the\\s+)?(?:step|l'[ée]tape|[ée]tape)|the|la|celle)\\s*(\\d+)";
     private static final Pattern MOVE = Pattern.compile(MOVE_VERB + STEPS + "\\s+(before|after|avant|apr[eè]s)\\s+" + TARGET + "\\s*[.!]?");
-    private static final Pattern MOVE_TO_EDGE = Pattern.compile(MOVE_VERB + STEPS + "\\s+(?:(?:right\\s+|all\\s+the\\s+way\\s+)?(?:to|at)\\s+the\\s+(?:very\\s+)?(start|beginning|top|end|bottom)"
+    private static final Pattern MOVE_TO_EDGE = Pattern.compile("(?:(?:send|bump|envoie|envoies|envoyez|envoyer)\\s+|" + MOVE_VERB + ")" + STEPS + "\\s+(?:(?:right\\s+|all\\s+the\\s+way\\s+)?(?:to|at)\\s+the\\s+(?:very\\s+)?(start|beginning|top|end|bottom)"
             + "|(?:tout\\s+)?(au\\s+d[ée]but|en\\s+premier|[àa]\\s+la\\s+fin|en\\s+dernier)|(first|last))\\s*[.!]?");
     private static final Pattern SWAP = Pattern.compile("(?:swap|exchange|switch|invert|" + fr("[ée]chang") + "|" + fr("invers") + "|" + fr("permut")
             + "|intervertir|intervertis|intervertissez)\\s+"
@@ -273,6 +274,9 @@ public final class ChatReader {
     /** "step 4 should check: …", "l'étape 4 doit vérifier que …". */
     private static final Pattern EXPECT_SHOULD = Pattern.compile(STEP + "\\s+(?:should|must|doit|devrait)\\s+(?:check|verify|expect|show|display|make\\s+sure|ensure|v[ée]rifier"
             + "|attendre|montrer|afficher)(?:\\s+(?:that|que|qu'))?\\s*[:,;—–-]?\\s*(.+)", Pattern.DOTALL);
+    /** "steps 4 and 5 should each check: …", "les étapes 3 et 7 doivent chacune vérifier : …": as the chat says such checks back. */
+    private static final Pattern EXPECT_EACH = Pattern.compile(STEPS + "\\s+(?:should\\s+each|must\\s+each|should\\s+all|doivent\\s+chacune|doivent\\s+toutes)\\s+"
+            + "(?:check|verify|expect|v[ée]rifier)(?:\\s+(?:that|que|qu'))?\\s*[:,;—–-]?\\s*(.+)", Pattern.DOTALL);
     /** "check at step 4: …", "set the check of step 4: …". */
     private static final Pattern EXPECT_AT = Pattern.compile("(?:(?:check|verify|expect|v[ée]rifier?|v[ée]rifiez)\\s+(?:at|on|in|for|after|[àa]|pour|sur)\\s+"
             + "|(?:(?:add|set|change|replace|ajouter?|ajoutez|mets|mettre|changer?|changez|remplacer?|remplacez)\\s+)?" + CHECK_NOUN + ")"
@@ -402,6 +406,13 @@ public final class ChatReader {
         if (noLonger.matches()) {
             List<Integer> numbers = numbers(noLonger.group(1));
             return numbers.isEmpty() ? new Unclear(said) : new DropCheck(numbers);
+        }
+        Matcher each = EXPECT_EACH.matcher(lower);
+        if (each.matches()) {
+            List<Integer> numbers = numbers(each.group(1));
+            String request = asked.substring(each.start(2)).strip();
+            if (numbers.size() == 1) return new Expect(numbers.getFirst(), request);
+            return numbers.isEmpty() ? new Unclear(said) : new Several(numbers.stream().map(number -> (ChatCommand) new Expect(number, request)).toList());
         }
         for (Pattern expect : List.of(EXPECT_SHOULD, EXPECT_AT)) {
             Matcher check = expect.matcher(lower);

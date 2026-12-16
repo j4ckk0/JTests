@@ -130,6 +130,31 @@ public class StepWordsTest {
         assertEquals("", placeDoubt("move logging out to right after my bookings", end, 6, new ChatCommand.Move(List.of(8), 7, false)));
     }
 
+    @Test
+    void doubtsAnEditOfAnotherStepWhenTheSentenceNamesTheLogin() {
+        String doubt = "Your sentence names the login, step 2, and I read other steps: if you meant the login, say “no”: it is not edited here.";
+        assertEquals(doubt, StepWords.loginDoubt("déplace la connexion après l'étape 5", 2, java.util.Set.of(7, 5)).english());
+        assertEquals(doubt, StepWords.loginDoubt("move the login step to the end", 2, java.util.Set.of(8)).english());
+        assertEquals("", StepWords.loginDoubt("move step 7 right after the login", 2, java.util.Set.of(7, 2)).english(), "the login read");
+        assertEquals("", StepWords.loginDoubt("remove the step after the login", 2, java.util.Set.of(3)).english(), "a place next to the login");
+        assertEquals("", StepWords.loginDoubt("supprime l'étape après la connexion", 2, java.util.Set.of(3)).english());
+        assertEquals("", StepWords.loginDoubt("move the log out step first", 2, java.util.Set.of(8)).english(), "logging out is no login");
+    }
+
+    @Test
+    void doubtsAStepTakenOutOrMovedWhenNoStepHasTheWordsThatNamedIt() throws Exception {
+        String doubt = "No step has your words: if that is not the step you meant, say “no”, then name the steps by their numbers.";
+        assertEquals(doubt, StepWords.noneHasThem("supprime l'étape des pièces jointes", shop(), new ChatCommand.Remove(List.of(5))).english());
+        assertEquals(doubt, StepWords.noneHasThem("swap the coupon and the gift wrap", shop(), new ChatCommand.Swap(4, 5)).english());
+        assertEquals("", StepWords.noneHasThem("remove the payment step", shop(), new ChatCommand.Remove(List.of(7))).english());
+        assertEquals("", StepWords.noneHasThem("remove step 5", shop(), new ChatCommand.Remove(List.of(5))).english(), "a number");
+        assertEquals("", StepWords.noneHasThem("remove the last step", shop(), new ChatCommand.Remove(List.of(7))).english(), "a place");
+        assertEquals("", StepWords.noneHasThem("check the coupon after the payment", shop(), new ChatCommand.Expect(7, "the coupon")).english(),
+                "a check asked: its words are new");
+        assertEquals("", StepWords.noneHasThem("rename the payment step: “Apply the coupon”", shop(), new ChatCommand.Rename(7, "Apply the coupon")).english(),
+                "the new name is no step's");
+    }
+
     /** The doubts as the chat says them in English. */
     private static String doubt(String sentence, List<PlanStep> steps, int first, List<Integer> named) {
         return StepWords.doubt(sentence, steps, first, named).english();

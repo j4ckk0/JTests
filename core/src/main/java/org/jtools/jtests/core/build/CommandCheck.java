@@ -78,6 +78,8 @@ final class CommandCheck {
         if (doubt.isEmpty()) doubt = QuotedText.lost(sentence, command, state.steps());
         if (doubt.isEmpty()) doubt = StepWords.placeDoubt(sentence, state.steps(), state.firstStepNumber(), command);
         if (doubt.isEmpty()) doubt = StepWords.doubt(sentence, state.steps(), state.firstStepNumber(), named);
+        if (doubt.isEmpty() && state.login() != null) doubt = StepWords.loginDoubt(sentence, TestPlan.LOGIN_STEP, stepsRead(state, command));
+        if (doubt.isEmpty()) doubt = StepWords.noneHasThem(sentence, state.steps(), command);
         Said touched = touched(state, command);
         Said readBack = touched == null ? Said.of("chat.read", command.said()) : Said.of("chat.readTouching", command.said(), touched);
         return new ReadBack(command, !doubt.isEmpty(), Kind.INFO, doubt.isEmpty() ? Said.sentences(readBack, Said.of("chat.doIt"))
