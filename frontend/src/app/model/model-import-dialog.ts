@@ -4,7 +4,7 @@ import { ApiService, ImportableFolder } from '../api.service';
 import { Dialog } from '../shared/dialog';
 import { DialogsService } from '../shared/dialogs.service';
 import { ViewCall, valueOf } from '../shared/view-call';
-import { ModelImportService } from './model-import.service';
+import { IntegratedModelsService } from './integrated-models.service';
 
 /**
  * File ▸ Import a model…, and Language model's Import a model…: a file of this computer named by its path, typed or
@@ -123,7 +123,7 @@ import { ModelImportService } from './model-import.service';
 export class ModelImportDialog {
   private readonly api = inject(ApiService);
   protected readonly dialogs = inject(DialogsService);
-  protected readonly models = inject(ModelImportService);
+  protected readonly models = inject(IntegratedModelsService);
   protected readonly call = new ViewCall();
   protected readonly browsing = new ViewCall();
   protected readonly value = valueOf;

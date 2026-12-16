@@ -5,7 +5,7 @@ import { ModelStateService } from '../model-state.service';
 import { DeleteButton } from '../shared/delete-button';
 import { DialogsService } from '../shared/dialogs.service';
 import { ViewCall } from '../shared/view-call';
-import { ModelImportService } from './model-import.service';
+import { IntegratedModelsService } from './integrated-models.service';
 
 /**
  * The integrated models: those JTests runs itself with llama.cpp, nothing leaving the computer — imported from a model
@@ -86,7 +86,7 @@ import { ModelImportService } from './model-import.service';
 export class IntegratedModelsPanel {
   private readonly api = inject(ApiService);
   private readonly modelState = inject(ModelStateService);
-  protected readonly models = inject(ModelImportService);
+  protected readonly models = inject(IntegratedModelsService);
   protected readonly dialogs = inject(DialogsService);
   /** The model in use after Use it or Delete here: the view shows it as the provider chosen. */
   readonly changed = output<ModelState>();

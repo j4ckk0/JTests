@@ -4,7 +4,7 @@ import { ApiService } from '../api.service';
 import { Dialog } from '../shared/dialog';
 import { DialogsService } from '../shared/dialogs.service';
 import { ViewCall } from '../shared/view-call';
-import { ModelImportService } from './model-import.service';
+import { IntegratedModelsService } from './integrated-models.service';
 
 /**
  * File ▸ Download a model…, and Language model's Download a model…: what JTests will fetch, from where, under which
@@ -68,7 +68,7 @@ import { ModelImportService } from './model-import.service';
 export class ModelDownloadDialog {
   private readonly api = inject(ApiService);
   protected readonly dialogs = inject(DialogsService);
-  protected readonly models = inject(ModelImportService);
+  protected readonly models = inject(IntegratedModelsService);
   protected readonly call = new ViewCall();
   /** The model offered: the first the server downloads. */
   protected readonly model = computed(() => this.models.list()?.downloadable[0]);

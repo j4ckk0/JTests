@@ -10,7 +10,7 @@ import { ModelStateService } from '../model-state.service';
  * is read again, for the import may have made the integrated model possible.
  */
 @Injectable({ providedIn: 'root' })
-export class ModelImportService implements OnDestroy {
+export class IntegratedModelsService implements OnDestroy {
   private readonly api = inject(ApiService);
   private readonly modelState = inject(ModelStateService);
   private readonly texts = inject(TextsService);
