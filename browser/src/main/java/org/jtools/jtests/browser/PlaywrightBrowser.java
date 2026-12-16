@@ -21,10 +21,8 @@ package org.jtools.jtests.browser;
  */
 
 import java.net.URI;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -60,10 +58,6 @@ public final class PlaywrightBrowser implements Browser {
 
     /** How long Playwright waits for an element or a page before it gives up, in milliseconds. */
     static final double TIMEOUT_MS = 15_000;
-    /** How long a page is waited for to settle before it is read, and how long its tree must stay the same. */
-    private static final double SETTLE_MS = 3_000, STABLE_MS = 300;
-    /** How long a link the site map follows may take to answer its click, and to load what it opens. */
-    private static final double FOLLOW_MS = 3_000;
     private static final Logger LOG = Logger.getLogger(PlaywrightBrowser.class.getName());
 
     private final ExecutorService owner = Executors.newSingleThreadExecutor(task -> {
@@ -80,12 +74,8 @@ public final class PlaywrightBrowser implements Browser {
     private final DemoPointer pointer = new DemoPointer();
     /** How long a demo takes over each letter it types. */
     static final int TYPING_DELAY_MS = 110;
-    /** The requests that only read: the others are cancelled once {@link #onlyRead} is asked. */
-    private static final Set<String> READS = Set.of("GET", "HEAD", "OPTIONS");
-    /** The writes cancelled since {@link #takeRefusedWrites} was last asked: the guard's handler adds to it on Playwright's thread. */
-    private final List<String> refused = new ArrayList<>();
-    /** How many cancelled writes are kept until they are asked for. */
-    private static final int MAX_REFUSED = 50;
+    /** How the site's analysis moves about the page, and the writes it stops. */
+    private final SiteExplorer explorer = new SiteExplorer();
 
     /** Whether the browser has a window the user sees: launched visible, and not always out of sight. */
     private boolean windowed;
@@ -198,7 +188,7 @@ public final class PlaywrightBrowser implements Browser {
     @Override
     public PageSnapshot snapshot() throws BrowserException {
         return onOwner(() -> {
-            String tree = settledAriaTree();
+            String tree = Settling.ariaTree(page);
             return new PageSnapshot(page.url(), page.title(), tree, ElementLister.list(page));
         });
     }
@@ -445,60 +435,22 @@ public final class PlaywrightBrowser implements Browser {
 
     @Override
     public PageOutline visit(URI url) throws BrowserException {
-        return onOwner(() -> {
-            // the address it is at: loaded again — a route of the page (#/cart) would not be, its menus left open
-            com.microsoft.playwright.Response response = url.toString().equals(page.url()) ? page.reload() : page.navigate(url.toString());
-            settledAriaTree();
-            return PageOutliner.read(page, response == null ? 0 : response.status());
-        });
+        return onOwner(() -> explorer.visit(page, url));
     }
 
     @Override
     public PageOutline outline() throws BrowserException {
-        return onOwner(() -> {
-            settledAriaTree();
-            return PageOutliner.read(page, 0);
-        });
+        return onOwner(() -> explorer.outline(page));
     }
 
     @Override
     public String follow(OutlineLink link) throws BrowserException {
-        return onOwner(() -> {
-            // the link the map vetted, found again: never another that took its place
-            java.util.List<OutlineLink> now = PageOutliner.read(page, 0).links();
-            OutlineLink same = link.index() < now.size() && sameLink(now.get(link.index()), link) ? now.get(link.index())
-                    : now.stream().filter(other -> other.visible() && sameLink(other, link)).findFirst().orElse(null);
-            if (same == null) return page.url();
-            page.locator(PageOutliner.LINKS).nth(same.index()).click(new Locator.ClickOptions().setTimeout(FOLLOW_MS));
-            try {
-                page.waitForLoadState(com.microsoft.playwright.options.LoadState.LOAD, new Page.WaitForLoadStateOptions().setTimeout(FOLLOW_MS));
-            } catch (PlaywrightException stillLoading) {
-                // where it is going is what is asked, not that it has arrived
-            }
-            // a script's page changes its address a moment after the click
-            page.waitForTimeout(STABLE_MS);
-            // a link opening another tab: that tab closed, the map stays on its page
-            for (Page other : page.context().pages()) if (other != page) other.close();
-            return page.url();
-        });
+        return onOwner(() -> explorer.follow(page, link));
     }
 
     @Override
     public PageOutline expand(OutlineOpener opener) throws BrowserException {
-        return onOwner(() -> {
-            // the button the map vetted, found again: never another that took its place
-            java.util.List<OutlineOpener> now = PageOutliner.read(page, 0).openers();
-            OutlineOpener same = now.stream().filter(other -> other.index() == opener.index() && other.name().equals(opener.name())).findFirst()
-                    .or(() -> now.stream().filter(other -> other.name().equals(opener.name())).findFirst()).orElse(null);
-            if (same != null) {
-                page.locator(PageOutliner.OPENERS).nth(same.index()).click(new Locator.ClickOptions().setTimeout(FOLLOW_MS));
-                // what it opens is drawn a moment after the click
-                page.waitForTimeout(STABLE_MS);
-                for (Page other : page.context().pages()) if (other != page) other.close();
-            }
-            settledAriaTree();
-            return PageOutliner.read(page, 0);
-        });
+        return onOwner(() -> explorer.expand(page, opener));
     }
 
     @Override
@@ -509,114 +461,19 @@ public final class PlaywrightBrowser implements Browser {
     @Override
     public void onlyRead() throws BrowserException {
         onOwner(() -> {
-            BrowserContext context = page.context();
-            context.route(url -> true, route -> {
-                String method = route.request().method().toUpperCase(Locale.ROOT);
-                if (READS.contains(method)) {
-                    route.resume();
-                    return;
-                }
-                synchronized (refused) {
-                    // a site that posts on its own — its analytics — between two presses: its latest writes are enough
-                    if (refused.size() >= MAX_REFUSED) refused.removeFirst();
-                    refused.add(method + " " + pathOf(route.request().url()));
-                }
-                route.abort("blockedbyclient");
-            });
-            // a WebSocket never connected to the server: what the page sends on it goes nowhere
-            context.routeWebSocket(url -> true, socket -> {});
+            explorer.onlyRead(page);
             return null;
         });
     }
 
     @Override
     public List<String> takeRefusedWrites() {
-        synchronized (refused) {
-            List<String> told = List.copyOf(refused);
-            refused.clear();
-            return told;
-        }
+        return explorer.takeRefusedWrites();
     }
 
     @Override
     public PageOutline press(OutlineForm form, List<String> values, String button) throws BrowserException {
-        return onOwner(() -> {
-            // the form and the button the map read, found again: never others that took their place
-            if (!PageOutliner.mark(page, form, button)) throw new BrowserException("The form or its button " + button + " is gone.");
-            for (int i = 0; i < values.size() && i < form.fields().size(); i++) {
-                if (values.get(i) == null || values.get(i).isEmpty()) continue;
-                fill(page.locator("[" + PageOutliner.MARKED + "=f" + i + "]"), values.get(i));
-            }
-            page.locator("[" + PageOutliner.MARKED + "=b]").click(new Locator.ClickOptions().setTimeout(FOLLOW_MS));
-            try {
-                page.waitForLoadState(com.microsoft.playwright.options.LoadState.LOAD, new Page.WaitForLoadStateOptions().setTimeout(FOLLOW_MS));
-            } catch (PlaywrightException stillLoading) {
-                // what it shows is read once it has settled
-            }
-            page.waitForTimeout(STABLE_MS);
-            for (Page other : page.context().pages()) if (other != page) other.close();
-            try {
-                PageOutliner.unmark(page);
-            } catch (PlaywrightException elsewhere) {
-                // another page now: the marks went with the one pressed
-            }
-            settledAriaTree();
-            return PageOutliner.read(page, 0);
-        });
-    }
-
-    /** A field given a value as a person would: a box checked, a list's first choice picked, a text typed. */
-    private static void fill(Locator field, String value) {
-        try {
-            String kind = (String) field.evaluate("(e) => e.tagName + ' ' + (e.type || '') + ' ' + (e.getAttribute('role') || '')");
-            if (kind.startsWith("SELECT")) {
-                String first = (String) field.evaluate("(e) => { const o = [...e.options].find((o) => o.value && !o.disabled); return o ? o.value : ''; }");
-                if (!first.isEmpty()) field.selectOption(first);
-            } else if (kind.startsWith("INPUT checkbox") || kind.startsWith("INPUT radio")) {
-                field.check(new Locator.CheckOptions().setTimeout(FOLLOW_MS));
-            } else if (kind.matches("\\S+ \\S* ?(checkbox|radio|switch|combobox)")) {
-                field.click(new Locator.ClickOptions().setTimeout(FOLLOW_MS));
-            } else {
-                field.fill(value, new Locator.FillOptions().setTimeout(FOLLOW_MS));
-            }
-        } catch (PlaywrightException notFilled) {
-            // a field that takes no value is left as it is: the button may still be pressed
-        }
-    }
-
-    /** The path of a request's address: its query and route may hold what the page sends. */
-    private static String pathOf(String url) {
-        try {
-            String path = URI.create(url).getPath();
-            return path == null || path.isEmpty() ? "/" : path;
-        } catch (IllegalArgumentException unreadable) {
-            return url.replaceAll("[?#].*", "");
-        }
-    }
-
-    private static boolean sameLink(OutlineLink one, OutlineLink other) {
-        return one.name().equals(other.name()) && one.href().equals(other.href());
-    }
-
-    /**
-     * The page's ARIA tree once it has settled: the network quiet (or 3 s), then the same tree twice in a row (or 3 s more)
-     * — what a page's scripts draw after it has loaded must be in what the model reads.
-     */
-    private String settledAriaTree() {
-        try {
-            page.waitForLoadState(com.microsoft.playwright.options.LoadState.NETWORKIDLE, new Page.WaitForLoadStateOptions().setTimeout(SETTLE_MS));
-        } catch (PlaywrightException stillBusy) {
-            // a page that keeps polling never goes quiet: its tree is compared instead
-        }
-        String tree = page.locator("body").ariaSnapshot();
-        long until = System.currentTimeMillis() + (long) SETTLE_MS;
-        while (System.currentTimeMillis() < until) {
-            page.waitForTimeout(STABLE_MS);
-            String again = page.locator("body").ariaSnapshot();
-            if (again.equals(tree)) return tree;
-            tree = again;
-        }
-        return tree;
+        return onOwner(() -> explorer.press(page, form, values, button));
     }
 
     /** Runs a Playwright assertion; when it does not hold, says so in the words given (the placeholders, never the login). */

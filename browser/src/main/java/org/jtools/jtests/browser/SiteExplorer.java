@@ -1,0 +1,186 @@
+package org.jtools.jtests.browser;
+
+/*-
+ * #%L
+ * JTests browser
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+import com.microsoft.playwright.BrowserContext;
+import com.microsoft.playwright.Locator;
+import com.microsoft.playwright.Page;
+import com.microsoft.playwright.PlaywrightException;
+
+import org.jtools.jtests.core.port.Browser.BrowserException;
+import org.jtools.jtests.core.port.Browser.OutlineForm;
+import org.jtools.jtests.core.port.Browser.OutlineLink;
+import org.jtools.jtests.core.port.Browser.OutlineOpener;
+import org.jtools.jtests.core.port.Browser.PageOutline;
+
+/**
+ * How a site's analysis moves about a page, on the browser's thread: a page visited or read, a link followed, a button
+ * that opens a menu pressed, a form filled and sent — each the one the map vetted, found again —, and the site's
+ * writes stopped while it explores.
+ */
+final class SiteExplorer {
+
+    /** How long a link the site map follows may take to answer its click, and to load what it opens. */
+    private static final double FOLLOW_MS = 3_000;
+    /** The requests that only read: the others are cancelled once {@link #onlyRead} is asked. */
+    private static final Set<String> READS = Set.of("GET", "HEAD", "OPTIONS");
+    /** How many cancelled writes are kept until they are asked for. */
+    private static final int MAX_REFUSED = 50;
+
+    /** The writes cancelled since {@link #takeRefusedWrites} was last asked: the guard's handler adds to it on Playwright's thread. */
+    private final List<String> refused = new ArrayList<>();
+
+    PageOutline visit(Page page, URI url) {
+        // the address it is at: loaded again — a route of the page (#/cart) would not be, its menus left open
+        com.microsoft.playwright.Response response = url.toString().equals(page.url()) ? page.reload() : page.navigate(url.toString());
+        Settling.ariaTree(page);
+        return PageOutliner.read(page, response == null ? 0 : response.status());
+    }
+
+    PageOutline outline(Page page) {
+        Settling.ariaTree(page);
+        return PageOutliner.read(page, 0);
+    }
+
+    String follow(Page page, OutlineLink link) {
+        // the link the map vetted, found again: never another that took its place
+        List<OutlineLink> now = PageOutliner.read(page, 0).links();
+        OutlineLink same = link.index() < now.size() && sameLink(now.get(link.index()), link) ? now.get(link.index())
+                : now.stream().filter(other -> other.visible() && sameLink(other, link)).findFirst().orElse(null);
+        if (same == null) return page.url();
+        page.locator(PageOutliner.LINKS).nth(same.index()).click(new Locator.ClickOptions().setTimeout(FOLLOW_MS));
+        try {
+            page.waitForLoadState(com.microsoft.playwright.options.LoadState.LOAD, new Page.WaitForLoadStateOptions().setTimeout(FOLLOW_MS));
+        } catch (PlaywrightException stillLoading) {
+            // where it is going is what is asked, not that it has arrived
+        }
+        // a script's page changes its address a moment after the click
+        page.waitForTimeout(Settling.STABLE_MS);
+        // a link opening another tab: that tab closed, the map stays on its page
+        for (Page other : page.context().pages()) if (other != page) other.close();
+        return page.url();
+    }
+
+    PageOutline expand(Page page, OutlineOpener opener) {
+        // the button the map vetted, found again: never another that took its place
+        List<OutlineOpener> now = PageOutliner.read(page, 0).openers();
+        OutlineOpener same = now.stream().filter(other -> other.index() == opener.index() && other.name().equals(opener.name())).findFirst()
+                .or(() -> now.stream().filter(other -> other.name().equals(opener.name())).findFirst()).orElse(null);
+        if (same != null) {
+            page.locator(PageOutliner.OPENERS).nth(same.index()).click(new Locator.ClickOptions().setTimeout(FOLLOW_MS));
+            // what it opens is drawn a moment after the click
+            page.waitForTimeout(Settling.STABLE_MS);
+            for (Page other : page.context().pages()) if (other != page) other.close();
+        }
+        Settling.ariaTree(page);
+        return PageOutliner.read(page, 0);
+    }
+
+    void onlyRead(Page page) {
+        BrowserContext context = page.context();
+        context.route(url -> true, route -> {
+            String method = route.request().method().toUpperCase(Locale.ROOT);
+            if (READS.contains(method)) {
+                route.resume();
+                return;
+            }
+            synchronized (refused) {
+                // a site that posts on its own — its analytics — between two presses: its latest writes are enough
+                if (refused.size() >= MAX_REFUSED) refused.removeFirst();
+                refused.add(method + " " + pathOf(route.request().url()));
+            }
+            route.abort("blockedbyclient");
+        });
+        // a WebSocket never connected to the server: what the page sends on it goes nowhere
+        context.routeWebSocket(url -> true, socket -> {});
+    }
+
+    List<String> takeRefusedWrites() {
+        synchronized (refused) {
+            List<String> told = List.copyOf(refused);
+            refused.clear();
+            return told;
+        }
+    }
+
+    PageOutline press(Page page, OutlineForm form, List<String> values, String button) throws BrowserException {
+        // the form and the button the map read, found again: never others that took their place
+        if (!PageOutliner.mark(page, form, button)) throw new BrowserException("The form or its button " + button + " is gone.");
+        for (int i = 0; i < values.size() && i < form.fields().size(); i++) {
+            if (values.get(i) == null || values.get(i).isEmpty()) continue;
+            fill(page.locator("[" + PageOutliner.MARKED + "=f" + i + "]"), values.get(i));
+        }
+        page.locator("[" + PageOutliner.MARKED + "=b]").click(new Locator.ClickOptions().setTimeout(FOLLOW_MS));
+        try {
+            page.waitForLoadState(com.microsoft.playwright.options.LoadState.LOAD, new Page.WaitForLoadStateOptions().setTimeout(FOLLOW_MS));
+        } catch (PlaywrightException stillLoading) {
+            // what it shows is read once it has settled
+        }
+        page.waitForTimeout(Settling.STABLE_MS);
+        for (Page other : page.context().pages()) if (other != page) other.close();
+        try {
+            PageOutliner.unmark(page);
+        } catch (PlaywrightException elsewhere) {
+            // another page now: the marks went with the one pressed
+        }
+        Settling.ariaTree(page);
+        return PageOutliner.read(page, 0);
+    }
+
+    /** A field given a value as a person would: a box checked, a list's first choice picked, a text typed. */
+    private static void fill(Locator field, String value) {
+        try {
+            String kind = (String) field.evaluate("(e) => e.tagName + ' ' + (e.type || '') + ' ' + (e.getAttribute('role') || '')");
+            if (kind.startsWith("SELECT")) {
+                String first = (String) field.evaluate("(e) => { const o = [...e.options].find((o) => o.value && !o.disabled); return o ? o.value : ''; }");
+                if (!first.isEmpty()) field.selectOption(first);
+            } else if (kind.startsWith("INPUT checkbox") || kind.startsWith("INPUT radio")) {
+                field.check(new Locator.CheckOptions().setTimeout(FOLLOW_MS));
+            } else if (kind.matches("\\S+ \\S* ?(checkbox|radio|switch|combobox)")) {
+                field.click(new Locator.ClickOptions().setTimeout(FOLLOW_MS));
+            } else {
+                field.fill(value, new Locator.FillOptions().setTimeout(FOLLOW_MS));
+            }
+        } catch (PlaywrightException notFilled) {
+            // a field that takes no value is left as it is: the button may still be pressed
+        }
+    }
+
+    /** The path of a request's address: its query and route may hold what the page sends. */
+    private static String pathOf(String url) {
+        try {
+            String path = URI.create(url).getPath();
+            return path == null || path.isEmpty() ? "/" : path;
+        } catch (IllegalArgumentException unreadable) {
+            return url.replaceAll("[?#].*", "");
+        }
+    }
+
+    private static boolean sameLink(OutlineLink one, OutlineLink other) {
+        return one.name().equals(other.name()) && one.href().equals(other.href());
+    }
+}
