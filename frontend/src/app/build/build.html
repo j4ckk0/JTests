@@ -111,6 +111,8 @@
         }
         <button type="button" class="secondary" (click)="startDemo()" [disabled]="!!call.busy() || building() || showing() || !onChosenTest() || !state()?.steps?.length"
           [title]="'build.demoTitle' | t">{{ 'build.demo' | t }}</button>
+        <button type="button" class="secondary" (click)="askMovie()" [disabled]="!!call.busy() || building() || showing() || !onChosenTest() || !state()?.steps?.length || !!demo()"
+          [title]="'build.movieTitle' | t">{{ 'build.movie' | t }}</button>
         <button type="button" (click)="runTest()" [disabled]="!!call.busy() || building() || running() || !(onChosenTest() ? state()?.steps?.length : withoutPlan())"
           [title]="'build.testTitle' | t">{{ 'build.test' | t }}</button>
       </div>
@@ -127,6 +129,9 @@
               <span class="warning">{{ 'build.demoHandsOff' | t }}</span>
             }
           </span>
+          @if (state()?.movie?.status === 'filming') {
+            <span class="badge error" role="status">● {{ 'build.movieFilming' | t }}</span>
+          }
           @if (!demo.over) {
             <button type="button" (click)="demoNext()" [disabled]="!!call.busy() || demo.playing || state()?.connection !== 'logged-in'">{{ 'build.next' | t }}</button>
             @if (demo.playing) {
@@ -144,6 +149,55 @@
           }
           <button type="button" class="link" (click)="stopDemo()" [disabled]="!!call.busy()">{{ 'common.close' | t }}</button>
         </div>
+      }
+      @if (state()?.movie; as movie) {
+        @if (movie.status !== 'filming') {
+          <div class="demo-bar movie-bar">
+            <span class="grow" role="status">
+              @switch (movie.status) {
+                @case ('writing') {
+                  {{ 'build.movieWriting' | t }}
+                }
+                @case ('written') {
+                  {{ 'build.movieWritten' | t: movie.fileName : megabytes(movie.size) }}
+                  <a [href]="movieUrl(movie.fileName)" [download]="movie.fileName">{{ 'build.movieDownload' | t }}</a>
+                }
+                @default {
+                  <span class="error">{{ movie.failure }}</span>
+                }
+              }
+              @if (movie.cut) {
+                <span class="warning">{{ 'build.movieCut' | t }}</span>
+              }
+            </span>
+            @if (movie.status !== 'writing') {
+              <button type="button" class="link" (click)="forgetMovie()" [disabled]="!!call.busy()">{{ 'common.close' | t }}</button>
+            }
+          </div>
+        }
+      }
+      @if (movieAsked()) {
+        <app-dialog [title]="'build.movieDialog' | t" (closed)="movieAsked.set(false)">
+          <p class="muted">{{ 'build.movieWhat' | t }}</p>
+          <fieldset class="choices">
+            <legend>{{ 'build.movieFormat' | t }}</legend>
+            @for (one of movieChoices; track one.format) {
+              <label class="inline">
+                <input type="radio" name="movie-format" [value]="one.format" [checked]="movieFormat() === one.format"
+                  [disabled]="!movieFormats().includes(one.format)" (change)="movieFormat.set(one.format)" />
+                <span><strong>{{ one.name | t }}</strong> <span class="muted">{{ one.what | t }}</span></span>
+              </label>
+            }
+          </fieldset>
+          @if (movieFormats().length === 1) {
+            <p class="muted small">{{ 'build.movieNoFfmpeg' | t }}</p>
+          }
+          <p class="warning small">{{ 'build.moviePrivacy' | t }}</p>
+          <div class="row">
+            <span class="grow"></span>
+            <button type="button" (click)="startMovie()">{{ 'build.movieStart' | t }}</button>
+          </div>
+        </app-dialog>
       }
       @if (run(); as run) {
         <div class="test-bar">

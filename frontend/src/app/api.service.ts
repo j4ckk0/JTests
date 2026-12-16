@@ -58,6 +58,19 @@ export interface BuildState {
   working: boolean;
   /** The user shows the test what to do in the window, each action a step: the state is read again until "done". */
   showing: boolean;
+  /** The demo's movie, filmed, being written, written or not: until put away. */
+  movie: MovieState | null;
+}
+
+/** A demo's movie: written into the exports folder once the demo ends, {@link size} bytes; why not, when it could not be. */
+export interface MovieState {
+  status: 'filming' | 'writing' | 'written' | 'failed';
+  format: string;
+  fileName: string;
+  size: number;
+  failure: string | null;
+  /** The demo lasted longer than a movie keeps: it stops there. */
+  cut: boolean;
 }
 
 /** A saved test's plan, as its detail view edits it. */
@@ -653,9 +666,27 @@ export class ApiService {
     return this.http.get<{ run: Run | null }>('api/chat/run');
   }
 
-  /** Plays the test from its start to its end in a browser window, each step highlighted for {@link pauseMs} first. */
-  startDemo(pauseMs: number): Observable<BuildState> {
-    return this.http.post<BuildState>('api/chat/demo', { pauseMs });
+  /**
+   * Plays the test from its start to its end in a browser window, each step highlighted for {@link pauseMs} first;
+   * {@link movie}: filmed, for a movie in that format ("gif", "mp4", "webm") written once it ends.
+   */
+  startDemo(pauseMs: number, movie?: string): Observable<BuildState> {
+    return this.http.post<BuildState>('api/chat/demo', movie ? { pauseMs, movie } : { pauseMs });
+  }
+
+  /** What a demo's movie may be written as on this computer: "gif" always, "mp4" and "webm" when its FFmpeg writes them. */
+  movieFormats(): Observable<string[]> {
+    return this.http.get<string[]>('api/chat/movie/formats');
+  }
+
+  /** Where a demo's movie written into the exports folder is downloaded from. */
+  movieUrl(fileName: string): string {
+    return 'api/chat/movie?name=' + encodeURIComponent(fileName);
+  }
+
+  /** The movie's line put away; its file stays in the exports folder. */
+  forgetMovie(): Observable<BuildState> {
+    return this.http.post<BuildState>('api/chat/movie/forget', {});
   }
 
   /** Does the step shown and checks its expected result, then shows the next. */

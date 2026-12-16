@@ -39,6 +39,7 @@ const STATE: BuildState = {
   ],
   working: false,
   showing: false,
+  movie: null,
 };
 
 const ORDER_TEA: SavedTest = { name: 'OrderTea', request: 'Order tea', created: '', checks: 1, writtenByHand: false, lastStatus: '', lastRunAt: '', hasPlan: true, editedByHand: false, demoable: true, suites: [] };
@@ -213,6 +214,34 @@ describe('Build', () => {
     expect(page.querySelector('.actions > li.selected')).toBeNull();
     button(page, 'Play all')?.click();
     expect(http.expectOne('api/chat/demo/play').request.body).toEqual({ pauseMs: 4000 });
+  });
+
+  it('films the demo in the format this computer writes, then offers its movie to download', async () => {
+    const { page, http, fixture } = await shown(STATE);
+    button(page, 'Movie…')?.click();
+    http.expectOne('api/chat/movie/formats').flush(['gif']);
+    fixture.detectChanges();
+    const dialog = page.querySelector('app-dialog') as HTMLElement;
+    expect(dialog.textContent).toContain('MP4 and WebM need FFmpeg');
+    expect(dialog.textContent).toContain('never a password the page masks');
+    const radios = [...dialog.querySelectorAll<HTMLInputElement>('input[type=radio]')];
+    expect(radios.map((radio) => [radio.value, radio.checked, radio.disabled])).toEqual([['gif', true, false], ['mp4', false, true], ['webm', false, true]]);
+    button(dialog, 'Play and film')?.click();
+    const started = http.expectOne('api/chat/demo');
+    expect(started.request.body).toEqual({ pauseMs: 4000, movie: 'gif' });
+    const demo = { current: 3, over: false, failure: null, playing: true };
+    started.flush({ ...STATE, demo, movie: { status: 'filming', format: 'gif', fileName: 'OrderTea-demo-20261216-101500.gif', size: 0, failure: null, cut: false } });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page.querySelector('app-dialog')).toBeNull();
+    expect(page.querySelector('.demo-bar .badge')?.textContent).toContain('Filming');
+    fixture.componentInstance['show']({ ...STATE, movie: { status: 'written', format: 'gif', fileName: 'OrderTea-demo-20261216-101500.gif', size: 2_400_000, failure: null, cut: false } });
+    fixture.detectChanges();
+    const link = page.querySelector('.movie-bar a') as HTMLAnchorElement;
+    expect(page.querySelector('.movie-bar')?.textContent).toContain('Movie written: OrderTea-demo-20261216-101500.gif (2.4 MB)');
+    expect(link.getAttribute('href')).toBe('api/chat/movie?name=OrderTea-demo-20261216-101500.gif');
+    button(page.querySelector('.movie-bar') as HTMLElement, 'Close')?.click();
+    expect(http.expectOne('api/chat/movie/forget').request.method).toBe('POST');
   });
 
   it('runs the test and marks each action with its result', async () => {

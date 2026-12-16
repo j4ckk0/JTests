@@ -5,6 +5,7 @@ import { Observable, Subject, debounceTime, switchMap } from 'rxjs';
 import { ApiService, BuildState, Run, SavedTest, TestResult } from '../api.service';
 import { ModelStateService } from '../model-state.service';
 import { DeleteButton } from '../shared/delete-button';
+import { Dialog } from '../shared/dialog';
 import { DialogsService } from '../shared/dialogs.service';
 import { SiteMapStatus } from '../shared/site-map-status';
 import { ViewCall, valueOf } from '../shared/view-call';
@@ -21,7 +22,7 @@ import { readAgainWhile } from '../shared/poll';
  */
 @Component({
   selector: 'app-build',
-  imports: [RouterLink, SiteMapStatus, DeleteButton, TextPipe],
+  imports: [RouterLink, SiteMapStatus, DeleteButton, Dialog, TextPipe],
   templateUrl: './build.html',
   styleUrl: './build.css',
 })
@@ -127,7 +128,8 @@ export class Build {
     readAgainWhile(
       () => {
         const state = this.state();
-        return !!(state?.working || state?.demo?.playing || state?.showing);
+        // a movie being written, too: its link comes once it is
+        return !!(state?.working || state?.demo?.playing || state?.showing || state?.movie?.status === 'writing');
       },
       () => this.api.buildState().subscribe((now) => this.show(now)),
       700,
@@ -322,6 +324,44 @@ export class Build {
 
   protected startDemo(): void {
     this.chatCall('build.openingDemo', this.api.startDemo(this.playPause()));
+  }
+
+  // Demo as a movie
+
+  /** The movie's dialog open, and the formats this computer writes: a GIF always. */
+  protected readonly movieAsked = signal(false);
+  protected readonly movieFormats = signal<string[]>(['gif']);
+  protected readonly movieFormat = signal('gif');
+  protected readonly movieChoices = [
+    { format: 'gif', name: 'build.movie.gif', what: 'build.movie.gifWhat' },
+    { format: 'mp4', name: 'build.movie.mp4', what: 'build.movie.mp4What' },
+    { format: 'webm', name: 'build.movie.webm', what: 'build.movie.webmWhat' },
+  ];
+
+  protected askMovie(): void {
+    this.movieAsked.set(true);
+    this.api.movieFormats().subscribe((formats) => {
+      this.movieFormats.set(formats);
+      if (!formats.includes(this.movieFormat())) this.movieFormat.set('gif');
+    });
+  }
+
+  /** The demo played and filmed from its start, its movie written once it ends. */
+  protected startMovie(): void {
+    this.movieAsked.set(false);
+    this.chatCall('build.openingDemo', this.api.startDemo(this.playPause(), this.movieFormat()));
+  }
+
+  protected forgetMovie(): void {
+    this.chatCall('common.working', this.api.forgetMovie());
+  }
+
+  protected movieUrl(fileName: string): string {
+    return this.api.movieUrl(fileName);
+  }
+
+  protected megabytes(bytes: number): string {
+    return (bytes / 1_000_000).toFixed(1);
   }
 
   protected demoNext(): void {
