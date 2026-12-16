@@ -1,0 +1,109 @@
+# Changes said to a recipe site's test (round 7 held-out set, written from the user guide only)
+# The test (a recipe site, English captions, no login step): 1 Open the site; 2 Search for "lasagne" (types it in the search box); 3 Open the recipe "Vegetable lasagne"; 4 Set the servings to 6; 5 Add the ingredients to the shopping list (check "9 items added"); 6 Open the shopping list; 7 Tick "Tomatoes" on the list; 8 Clear the list (check "Your list is empty")
+# Step 1 (opening the site) is not the test's own: changing, moving or removing it is none. Steps 2 to 8 are the test's own; only steps 5 and 8 have a check.
+# A step named by its place is the list's (user guide): "the first step" is step 1, the opening, so a change of it is none; "the second step" is step 2.
+# Commands, step numbers as before the change, lists in full and ascending without spaces: remove 7 | remove 5,6,7 | removeLast 1 | removeAfter 6 | move 7 before 4 | move 3 after 6 | moveToStart 7 | moveToEnd 3 | swap 4 5 | rename 7: TEXT | replace OLD -> NEW | change 4: * | expect 7: * | dropCheck 5 | insert 6 before: * | insert 4 after: * | insertStart: * | duplicate 4 | several: A ; B | show | explain 4 | undo | redo | yes | no | loginByHand | none
+# TEXT is literal for rename and replace; * is any text. Several steps moved, repeated or with their checks dropped take a list too (move 6,7,8 after 3; duplicate 5,6,7; dropCheck 5,8).
+# Equivalent forms are given as alternatives separated by " | " (moveToEnd 3 | move 3 after 8; swap 4 5 | swap 5 4). "ambiguous" in why marks a sentence with two meanings, each reading listed; "guide silent" marks an answer the user guide does not settle, written as a user would expect it.
+# expected, what edit should be read: the command it stands for; none when no change can be done (step 1, a step past the last, a check the step does not have).
+# Columns: id, lang, sentence, expected, why
+q001	en	get rid of the step that ticks the tomatoes	remove 7	"the step that" names step 7 alone
+q002	en	the search step isn't needed, take it out	remove 2	step 2 by its words
+q003	en	I don't want the servings step anymore	remove 4	step 4 by its words
+q004	en	remove everything to do with the list	remove 5,6,7,8	every step with "list": 5 to 8
+q005	en	lose the last two steps	removeLast 2 | remove 7,8 | removeAfter 6	the last two
+q006	en	cut the test off once the shopping list is opened	removeAfter 6 | remove 7,8 | removeLast 2	everything after step 6
+q007	en	can you drop the clearing at the end	remove 8 | removeLast 1	step 8 named by its words; "drop" here takes the step out, not only its check
+q008	en	the servings should come before opening the recipe	move 4 before 3 | move 3 after 4 | swap 3 4 | swap 4 3 | move 4 after 2 | move 3 before 5	adjacent steps, every form the same order
+q009	en	the tomatoes step should come right after the servings	move 7 after 4 | move 7 before 5	a move by words
+q010	en	put the search last	moveToEnd 2 | move 2 after 8	a move to the end by words
+q011	en	make clearing the list the very first thing the test does	moveToStart 8 | move 8 before 2 | move 8 after 1	the start of the test's own steps, after the opening
+q012	en	pls swap the search and opening the recipe	swap 2 3 | swap 3 2	a swap by words
+q013	en	the servings and the ingredients steps are the wrong way round	swap 4 5 | swap 5 4 | move 4 after 5 | move 5 before 4 | move 4 before 6 | move 5 after 3	adjacent, swapped
+q014	en	exchange the last two steps	swap 7 8 | swap 8 7 | move 8 before 7 | move 7 after 8 | move 8 after 6 | moveToEnd 7	places of the list
+q015	en	switch the first and the last steps	none	"first" read as the list's step 1, the opening: cannot move
+q016	en	the search should look for "cannelloni" instead	change 2: * | replace lasagne -> cannelloni	ambiguous; same effect: only step 2 types the value, step 3's click is left as it was (guide)
+q017	en	set the servings step to 2 people instead of 6	change 4: *	a change of step 4
+q018	en	the tomatoes step should tick Onions instead	change 7: *	a change of step 7
+q019	en	call the tomatoes step "Tick the tomatoes"	rename 7: Tick the tomatoes	a rename by words
+q020	en	teh caption of step 4 should read Choose six servings	rename 4: Choose six servings	typo; a rename
+q021	en	make the servings step also check that the quantities doubled	expect 4: *	a check given to step 4
+q022	en	the search step should make sure results show up	expect 2: *	a check given to step 2
+q023	en	after opening the list, make sure it has 9 items	expect 6: * | insert 6 after: * | insert 7 before: *	ambiguous: step 6's own check, or a check step after it
+q024	en	we don't need to verify that 9 items were added	dropCheck 5	a check no longer wanted (guide)
+q025	en	stop checking that the list is empty at the end	dropCheck 8	step 8's check dropped
+q026	en	forget about the checks, I just want the actions	dropCheck 5,8 | several: dropCheck 5 ; dropCheck 8	every check: steps 5 and 8
+q027	en	add a step before ticking the tomatoes: sort the list by aisle	insert 7 before: * | insert 6 after: *	an insertion named by words
+q028	en	right after the search, sort the results by rating	insert 2 after: * | insert 3 before: *	an insertion after step 2
+q029	en	between the servings and the ingredients, switch the units to metric	insert 4 after: * | insert 5 before: *	an insertion between steps 4 and 5
+q030	en	start the test by accepting the cookies	insertStart: * | insert 1 after: * | insert 2 before: *	an insertion at the start
+q031	en	do the tomatoes step twice	duplicate 7	a repeat by words
+q032	en	repeat the servings step	duplicate 4	a repeat by words
+q033	en	do the list part again: opening it and ticking tomatoes	duplicate 6,7	steps 6 and 7 repeated
+q034	en	I'd rather it was risotto than lasagne in every step	replace lasagne -> risotto	a value replaced everywhere
+q035	en	the second step should search for soup	change 2: *	a place is the list's: step 2
+q036	en	the penultimate step can go	remove 7	a place: step 7
+q037	en	could you remove the third step please	remove 3	a place: step 3, polite
+q038	en	the first step is useless, delete it	none	"first" read as the list's step 1, the opening: refused
+q039	en	change opening the site so it goes to the French version	none	step 1 is not the test's own
+q040	en	rename the step that opens the site: Open the home page	none	step 1 is not the test's own
+q041	en	remove steps 10 and 11	none	past the test's last step
+q042	en	move the servings step after step 9	none	step 9 does not exist
+q043	en	remove the tomatoes step and swap the servings and ingredients	several: remove 7 ; swap 4 5 | several: remove 7 ; swap 5 4 | none	ambiguous; guide says both: edits of different kinds at once are refused with the forms; the notation reads them as several
+q044	en	steps 4 and 6 should each check that the title shows the recipe's name	several: expect 4: * ; expect 6: *	checks one per step, said back together (guide)
+q045	en	make steps 6 and 7 each check that the list is still shown	several: expect 6: * ; expect 7: *	checks one per step
+q046	en	take out the shopping list step	remove 6 | remove 5	ambiguous: "shopping list" is in steps 5 and 6
+q047	en	the step where you open the recipe, move it to just before clearing the list	move 3 before 8 | move 3 after 7	a move by words
+q048	en	the ingredients step should add only the vegetables	change 5: *	a change of step 5
+q049	en	drop the check on the servings	none	guide silent: step 4 has no check, nothing to drop
+q050	en	remove the steps about the lasagne	remove 2,3	"lasagne" is in steps 2 and 3
+q051	fr	supprime l'étape qui coche les tomates	remove 7	step 7 by its words
+q052	fr	on n'a plus besoin de l'étape de recherche	remove 2	step 2 by its words
+q053	fr	vire l'étape des portions	remove 4	"portions" for "servings", familiar register
+q054	fr	supprime les étapes sur la liste de courses	remove 5,6,7,8 | remove 5,6	ambiguous: the whole list part (5 to 8) or only the steps saying "shopping list" (5 and 6)
+q055	fr	supprimer les deux dernières	removeLast 2 | remove 7,8 | removeAfter 6	infinitive, the last two
+q056	fr	arrête le test après l'ajout des ingrédients	removeAfter 5 | remove 6,7,8 | removeLast 3	everything after step 5
+q057	fr	bon alors enleve la derniere etape, celle qui vide la liste	removeLast 1 | remove 8	filler, accents missing
+q058	fr	les portions doivent être réglées avant d'ouvrir la recette	move 4 before 3 | move 3 after 4 | swap 3 4 | swap 4 3 | move 4 after 2 | move 3 before 5	adjacent steps
+q059	fr	place l'ouverture de la liste juste après la recherche	move 6 after 2 | move 6 before 3	a move by words
+q060	fr	l'étape des tomates doit passer en premier	moveToStart 7 | move 7 before 2 | move 7 after 1	first of the test's own steps, after the opening
+q061	fr	fais passer la recette en dernier	moveToEnd 3 | move 3 after 8	to the end
+q062	fr	tu peux inverser la recherche et l'ouverture de la recette stp ?	swap 2 3 | swap 3 2	polite, a swap by words
+q063	fr	échange les deux dernières étapes	swap 7 8 | swap 8 7 | move 8 before 7 | move 7 after 8 | move 8 after 6 | moveToEnd 7	places of the list
+q064	fr	les étapes 4 et 5 sont dans le mauvais ordre	swap 4 5 | swap 5 4 | move 4 after 5 | move 5 before 4 | move 4 before 6 | move 5 after 3	adjacent, swapped
+q065	fr	échange la première et la dernière étape	none	"première" read as the list's step 1, the opening
+q066	fr	la recherche devrait chercher « tartiflette » à la place	change 2: * | replace lasagne -> tartiflette	ambiguous; same effect: only step 2 types the value
+q067	fr	l'étape des portions doit mettre 4 au lieu de 6	change 4: *	a change of step 4
+q068	fr	l'étape des tomates devrait plutôt cocher les oignons	change 7: *	a change of step 7, about the English caption
+q069	fr	appelle l'étape 7 « Cocher les tomates »	rename 7: Cocher les tomates	a rename
+q070	fr	le titre de l'étape des ingrédients doit être : Ajouter à la liste	rename 5: Ajouter à la liste	a rename by words
+q071	fr	l'étape des portions doit aussi vérifier que les quantités ont changé	expect 4: *	a check given to step 4
+q072	fr	fais vérifier à l'ouverture de la liste qu'il y a 9 articles	expect 6: *	a check given to step 6
+q073	fr	plus besoin de vérifier les 9 articles ajoutés	dropCheck 5	a check no longer wanted
+q074	fr	pas la peine de vérifier que la liste est vide à la fin	dropCheck 8	step 8's check dropped
+q075	fr	enlève toutes les vérifications	dropCheck 5,8 | several: dropCheck 5 ; dropCheck 8	every check: steps 5 and 8
+q076	fr	avant de vider la liste, ajoute une étape : imprime-la	insert 8 before: * | insert 7 after: *	an insertion named by words
+q077	fr	juste après la recherche, trie les résultats par note	insert 2 after: * | insert 3 before: *	an insertion after step 2
+q078	fr	entre les portions et les ingrédients, passe en unités métriques	insert 4 after: * | insert 5 before: *	an insertion between 4 and 5
+q079	fr	commence le test par accepter les cookies	insertStart: * | insert 1 after: * | insert 2 before: *	an insertion at the start
+q080	fr	fais l'étape des tomates deux fois	duplicate 7	a repeat by words
+q081	fr	répète l'ouverture de la liste et l'étape des tomates	duplicate 6,7	steps 6 and 7 repeated
+q082	fr	je préfère du risotto à la place des lasagnes dans toutes les étapes	replace lasagne -> risotto	a value replaced everywhere
+q083	fr	la deuxième étape doit chercher « soupe »	change 2: *	a place: step 2
+q084	fr	l'avant-dernière étape ne sert à rien	remove 7	a place: step 7
+q085	fr	pourriez-vous supprimer la cinquième étape ?	remove 5	a place: step 5, to vous
+q086	fr	la première étape ne sert à rien, vire-la	none	"première" read as the list's step 1, the opening: refused
+q087	fr	l'ouverture du site doit aller sur la version anglaise	none	step 1 is not the test's own
+q088	fr	renomme l'étape qui ouvre le site : Ouvrir l'accueil	none	step 1 is not the test's own
+q089	fr	supprime les étapes 9 et 10	none	past the test's last step
+q090	fr	déplace l'étape des portions après l'étape 12	none	step 12 does not exist
+q091	fr	enlève l'étape des tomates et inverse les portions et les ingrédients	several: remove 7 ; swap 4 5 | several: remove 7 ; swap 5 4 | none	ambiguous; guide says both: different kinds at once are refused with the forms; the notation reads them as several
+q092	fr	les étapes 4 et 6 doivent chacune vérifier que le titre de la recette est affiché	several: expect 4: * ; expect 6: *	checks one per step
+q093	fr	les étapes 6 et 7 doivent vérifier que la liste est toujours affichée	several: expect 6: * ; expect 7: *	checks one per step
+q094	fr	supprime l'étape de la liste de courses	remove 5 | remove 6	ambiguous: "liste de courses" in steps 5 and 6
+q095	fr	l'étape où on ouvre la recette, mets-la juste avant de vider la liste	move 3 before 8 | move 3 after 7	a move by words
+q096	fr	l'étape des ingrédients ne doit ajouter que les légumes	change 5: *	a change of step 5
+q097	fr	ne vérifie plus la recette	none	guide silent: step 3 has no check, nothing to drop
+q098	fr	supprime les étapes sur les lasagnes	remove 2,3	steps 2 and 3 have "lasagne"
+q099	fr	après avoir ouvert la liste, assure-toi qu'elle contient 9 articles	expect 6: * | insert 6 after: * | insert 7 before: *	ambiguous: step 6's own check, or a check step after it
+q100	fr	euh en fait remets les portions juste après l'ouverture de la liste	move 4 after 6 | move 4 before 7	fillers, a move by words

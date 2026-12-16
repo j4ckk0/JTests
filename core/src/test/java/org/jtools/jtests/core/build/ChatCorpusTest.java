@@ -62,7 +62,26 @@ class ChatCorpusTest {
     static List<Corpus> corpora() throws Exception {
         return List.of(new Corpus("shop", "chat-corpus.tsv", StepWordsTest.shop(), 2), new Corpus("library", "chat-corpus-library.tsv", library(), 3),
                 new Corpus("webmail", "chat-corpus-webmail.tsv", webmail(), 3), new Corpus("helpdesk", "chat-corpus-helpdesk.tsv", helpdesk(), 3),
-                new Corpus("trains", "chat-corpus-trains.tsv", trains(), 3));
+                new Corpus("trains", "chat-corpus-trains.tsv", trains(), 3), new Corpus("recipes", "chat-corpus-recipes.tsv", recipes(), 2));
+    }
+
+    /** A recipe site's steps 2 to 8, no login: the search, the recipe, 6 servings, the shopping list filled (checked), opened, tomatoes ticked, cleared (checked). */
+    static List<PlanStep> recipes() throws Exception {
+        return List.of(
+                StepWordsTest.step("{\"action\":\"fill\",\"target\":{\"by\":\"role\",\"role\":\"searchbox\",\"name\":\"Search recipes\"},\"value\":\"lasagne\","
+                        + "\"caption\":\"Search for lasagne\"}", null),
+                StepWordsTest.step(StepWordsTest.click("link", "Vegetable lasagne", "Open the recipe Vegetable lasagne"), null),
+                StepWordsTest.step("{\"action\":\"fill\",\"target\":{\"by\":\"role\",\"role\":\"spinbutton\",\"name\":\"Servings\"},\"value\":\"6\","
+                        + "\"caption\":\"Set the servings to 6\"}", null),
+                StepWordsTest.step(StepWordsTest.click("button", "Add to shopping list", "Add the ingredients to the shopping list"),
+                        "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"9 items added\"},"
+                        + "\"value\":\"9 items added\",\"caption\":\"9 items added\"}"),
+                StepWordsTest.step(StepWordsTest.click("link", "Shopping list", "Open the shopping list"), null),
+                StepWordsTest.step("{\"action\":\"tick\",\"target\":{\"by\":\"role\",\"role\":\"checkbox\",\"name\":\"Tomatoes\"},"
+                        + "\"caption\":\"Tick Tomatoes on the list\"}", null),
+                StepWordsTest.step(StepWordsTest.click("button", "Clear the list", "Clear the list"),
+                        "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"Your list is empty\"},"
+                        + "\"value\":\"Your list is empty\",\"caption\":\"Your list is empty\"}"));
     }
 
     /** A train booking's steps 3 to 9: from, to, the date, the search (checked), the 08:04 train, paid (checked), log out. */
