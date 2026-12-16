@@ -1,4 +1,6 @@
 # Everything said in Build's chat to a recipe site's test (round 7 held-out set, written from the user guide only)
+# Measured before any change of round 7: English 55 of 60, French 54 of 60 went where they should. Read and fixed on in
+# round 7: spent, no longer a held-out measure.
 # The test (a recipe site, English captions, no login step): 1 Open the site; 2 Search for "lasagne" (types it in the search box); 3 Open the recipe "Vegetable lasagne"; 4 Set the servings to 6; 5 Add the ingredients to the shopping list (check "9 items added"); 6 Open the shopping list; 7 Tick "Tomatoes" on the list; 8 Clear the list (check "Your list is empty")
 # Step 1 (opening the site) is not the test's own: changing, moving or removing it is none. Steps 2 to 8 are the test's own; only steps 5 and 8 have a check.
 # A step named by its place is the list's (user guide): "the first step" is step 1, the opening, so a change of it is none; "the second step" is step 2.

@@ -100,6 +100,21 @@ them, with nothing else to install.
   before, 115 after; of its 100 changes, read by qwen2.5:7b three times each, 117 of 200 readings were right, 16 wrong
   with no doubt and 29 never read as a change before; after, 181 of 248 right, 5 wrong with no doubt, 4 never read as
   a change — read to make the fixes, so no longer a measure of new sentences.
+- **Steps named from the end, and changes said in still other ways**: *the last two steps*, *les deux dernières
+  étapes*, *the one before last*, *l'avant-dernière étape* are numbered by the chat itself before it reads the
+  sentence, so *lose the last two steps* and *échange les deux dernières étapes* are no longer the model's to count;
+  *would you mind swapping …*, *the title of step 5 should be: …*, *make steps 6 and 7 each check that …*, *les étapes
+  4 et 6 doivent vérifier : …*, *start the test by …* are read too. Asked about instead of added as steps: *I don't
+  want the servings step anymore*, *we don't need to verify that …*, *forget about the checks*, *right after the
+  search, …*, *the two steps are the wrong way round*, *stop the test after …*, *fais passer … en dernier*, *fais
+  l'étape … deux fois*. Said back with a doubt: a check dropped when the sentence speaks of no check (*drop the
+  clearing at the end*), a new step that does what a step does already (a move, likely), a new name the sentence
+  never says (the model translated it), *the first and the last steps* read without step 1; a move next to a step
+  past the last is refused. Measured on a seventh set, a recipe site's test with no login, written from the user guide
+  alone: of its 120 sentences, 109 went where they should before, 115 after; of its 100 changes, read by qwen2.5:7b
+  three times each, 117 of 216 readings were right, 27 wrong with no doubt and 23 never read as a change before;
+  after, 162 of 228 right, 5 wrong with no doubt, 5 never read as a change — read to make the fixes, so no longer a
+  measure of new sentences.
 - **Why a step failed, said the same everywhere**: a run's detail shows Playwright's own message instead of *Error {*,
   and Build's step marks and the chat no longer cut it at a quote (*Element is not visible: locator('#cart')*).
 - An API key goes to a model's server without your click only when the server is on this computer, now checked by
