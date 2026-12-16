@@ -1,4 +1,6 @@
 # Everything said in Build's chat to a train booking's test (round 6 held-out set, written from the user guide only)
+# Measured before any change of round 6: English 56 of 60, French 55 of 60 went where they should. Read and fixed on in
+# round 6: spent, no longer a held-out measure.
 # The test: 1 Open the site; 2 Log in; 3 Type the departure station "Lyon Part-Dieu"; 4 Type the arrival station "Paris Gare de Lyon"; 5 Choose the date "12 March"; 6 Search the trains (check "3 trains found"); 7 Choose the 08:04 train; 8 Pay with the saved card (check "Booking confirmed"); 9 Log out.
 # Steps 1 and 2 (opening the site, the login) are not the test's own: changing, moving or removing them, or a check on step 2, is none.
 # Step numbers are those before the change; lists of steps are written in full, ascending, no spaces (5,6,7). Alternatives are separated by " | "; equivalent forms are listed as alternatives.

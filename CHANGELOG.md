@@ -89,6 +89,17 @@ them, with nothing else to install.
   114 after; of its 100 changes, read by qwen2.5:7b three times each, 130 of 152 readings were right and 8 wrong with
   no doubt before, 129 of 146 right and 3 wrong after — read to make the fixes, so no longer a measure of new
   sentences.
+- **A change said in yet other ways**: *the date step isn't needed*, *l'avant-dernière ne sert à rien*, *the search
+  doesn't have to verify anything*, *make sure the train choice checks …*, *the date step, can you remove it*, *remove
+  everything from the train choice onwards*, *…, not Lyon Part-Dieu*, *… as the departure instead*, *between the
+  departure and the arrival, …* are asked about instead of being added as steps; *cut the last three steps* is read as
+  *remove …* is. What the model reads is checked more: a rename to the name the step has, and a value replaced that
+  only a caption says, are refused; a reading is doubted when another step has more of the sentence's words, when it
+  puts a step next to another than the one named, or leaves out one of two steps named together. Measured on a sixth
+  set, a train booking's test written from the user guide alone: of its 120 sentences, 111 went where they should
+  before, 115 after; of its 100 changes, read by qwen2.5:7b three times each, 117 of 200 readings were right, 16 wrong
+  with no doubt and 29 never read as a change before; after, 181 of 248 right, 5 wrong with no doubt, 4 never read as
+  a change — read to make the fixes, so no longer a measure of new sentences.
 - **Why a step failed, said the same everywhere**: a run's detail shows Playwright's own message instead of *Error {*,
   and Build's step marks and the chat no longer cut it at a quote (*Element is not visible: locator('#cart')*).
 - An API key goes to a model's server without your click only when the server is on this computer, now checked by
