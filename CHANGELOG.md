@@ -79,6 +79,16 @@ them, with nothing else to install.
   sentences never reached the model, and of the 112 readings that did, 76 were right and 24 wrong with no doubt. After
   this round's fixes, once each on that same set — read to make them, so no longer a measure of new sentences: 6 still
   become steps, 63 are read right, 15 doubted, 15 wrong with no doubt, 6 of those the right edit in other words.
+- **More said in other words**: *hello, what can you do?*, *nope, not that one*, *I'd rather log in myself, there's a
+  captcha*, *why is there a step 5?*, *l'étape 1 sert à quoi ?*, *explain the last step*, *c'est quoi les étapes ?*,
+  *at step 7, open All tickets instead*, *tu pourrais enlever l'étape 3 ?*, *envoie l'étape 4 à la fin*, *steps 4 and 5
+  should each check: …* are read by the chat itself; a step's words in French find its English (*titre*, *catégorie*,
+  *envoi*, *création*). An edit the model reads is said back with a doubt when the sentence names the login and the
+  edit reads other steps, or names by words no step has the steps it takes out, moves or swaps. Measured on a fifth
+  set, a helpdesk's test written from the user guide alone: of its 120 sentences, 93 went where they should before,
+  114 after; of its 100 changes, read by qwen2.5:7b three times each, 130 of 152 readings were right and 8 wrong with
+  no doubt before, 129 of 146 right and 3 wrong after — read to make the fixes, so no longer a measure of new
+  sentences.
 - **Why a step failed, said the same everywhere**: a run's detail shows Playwright's own message instead of *Error {*,
   and Build's step marks and the chat no longer cut it at a quote (*Element is not visible: locator('#cart')*).
 - An API key goes to a model's server without your click only when the server is on this computer, now checked by
