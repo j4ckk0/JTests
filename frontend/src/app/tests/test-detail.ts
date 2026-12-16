@@ -10,8 +10,8 @@ import { DialogsService } from '../shared/dialogs.service';
 import { LocalTime } from '../shared/local-time';
 import { ViewCall, valueOf } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
-import { OUTCOME } from './test-outcome';
 import { TestsState } from './tests-state';
+import { OUTCOME } from '../shared/status-texts';
 
 /** A step of the plan as the user edits it: which saved step it is, its explanation, whether it keeps its expected result. */
 interface PlanRow {

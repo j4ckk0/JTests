@@ -7,15 +7,7 @@ import { LocalTime } from '../shared/local-time';
 import { TextCountPipe } from '../shared/text-count';
 import { ViewCall } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
-import { RUN_STATUS } from './runs';
-
-/** A test's or a step's result as the page shows it: the runner's code, each with its text's key. */
-const RESULT_STATUS: Record<string, string> = {
-  passed: 'runs.result.passed',
-  failed: 'runs.result.failed',
-  aborted: 'runs.result.notRun',
-  skipped: 'runs.result.notRun',
-};
+import { RESULT_STATUS, RUN_STATUS } from '../shared/status-texts';
 
 /**
  * One run: each step's result as it comes, the failures' messages and traces, the screenshot of a page where a step

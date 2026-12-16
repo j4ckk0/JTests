@@ -10,8 +10,8 @@ import { ListPanel } from '../shared/list-panel';
 import { TextCountPipe } from '../shared/text-count';
 import { ViewCall } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
-import { OUTCOME } from './test-outcome';
 import { TestsState } from './tests-state';
+import { OUTCOME } from '../shared/status-texts';
 
 /**
  * The site's tests: the list — each test's request and last result —, + New test (built in Build), and beside it

@@ -1,23 +1,14 @@
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { TextPipe, TextsService } from '@jtools/web';
-import { ApiService, Run, RunStatus } from '../api.service';
+import { ApiService, Run } from '../api.service';
 import { ListDetail } from '../shared/list-detail';
 import { ListPanel } from '../shared/list-panel';
 import { LocalTime } from '../shared/local-time';
 import { TextCountPipe } from '../shared/text-count';
 import { ViewCall } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
-
-/** A run's status as the page shows it: the server's code, each with its text's key. */
-export const RUN_STATUS: Record<RunStatus, string> = {
-  running: 'runs.status.running',
-  passed: 'runs.status.passed',
-  failed: 'runs.status.failed',
-  cancelled: 'runs.status.cancelled',
-  skipped: 'runs.status.skipped',
-  error: 'runs.status.error',
-};
+import { RUN_STATUS } from '../shared/status-texts';
 
 /**
  * The site's runs, newest first: the list — what ran, how it went, when —, and beside it the run chosen (its own

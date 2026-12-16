@@ -2,25 +2,15 @@ import { Component, ElementRef, computed, effect, inject, signal, untracked, vie
 import { RouterLink } from '@angular/router';
 import { TextPipe, TextsService } from '@jtools/web';
 import { Observable, Subject, debounceTime, switchMap } from 'rxjs';
-import { ApiService, BuildState, Run, RunStatus, SavedTest } from '../api.service';
+import { ApiService, BuildState, Run, SavedTest } from '../api.service';
 import { ModelStateService } from '../model-state.service';
 import { DeleteButton } from '../shared/delete-button';
 import { DialogsService } from '../shared/dialogs.service';
 import { SiteMapStatus } from '../shared/site-map-status';
 import { ViewCall, valueOf } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
-import { OUTCOME } from '../tests/test-outcome';
 import { BuildDraftService } from './build-draft.service';
-
-/** A run's status, as the test bar says it: its text's key. */
-const RUN: Record<RunStatus, string> = {
-  running: 'build.run.running',
-  passed: 'build.run.passed',
-  failed: 'build.run.failed',
-  cancelled: 'build.run.cancelled',
-  skipped: 'build.run.skipped',
-  error: 'build.run.error',
-};
+import { BUILD_RUN, OUTCOME } from '../shared/status-texts';
 
 /**
  * Build, on one screen: the web site, its login and its map; the test — chosen, or a new one named —; the
@@ -40,7 +30,7 @@ export class Build {
   private readonly api = inject(ApiService);
   private readonly texts = inject(TextsService);
   protected readonly call = new ViewCall();
-  protected readonly RUN: Record<string, string | undefined> = RUN;
+  protected readonly RUN: Record<string, string | undefined> = BUILD_RUN;
   protected readonly OUTCOME = OUTCOME;
   protected readonly value = valueOf;
   private readonly draft = inject(BuildDraftService);
