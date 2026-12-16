@@ -21,6 +21,8 @@ package org.jtools.jtests.core.build.chat;
  */
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.util.List;
 
@@ -71,5 +73,23 @@ class EditKindTest {
 
     private static String kind(ChatCommand edit) {
         return EditKind.kind(edit).english();
+    }
+
+    @Test
+    void doubtsARenameOfASentenceThatSpeaksOfNoName() {
+        assertEquals("I read a step renamed, while your sentence speaks of no name: if that is not what you meant, say “no”, then say it with the step numbers.",
+                EditKind.doubt("the hotel step should open Hôtel Carlton instead", new ChatCommand.Rename(5, "Open the hotel Carlton")).english());
+        assertTrue(EditKind.doubt("relabel the dates step as \"Pick the dates\"", new ChatCommand.Rename(4, "Pick the dates")).isEmpty());
+        assertTrue(EditKind.doubt("appelle l'étape de réservation « Réserver »", new ChatCommand.Rename(6, "Réserver")).isEmpty());
+    }
+
+    @Test
+    void doubtsOneEditReadOfSeveralAsked() {
+        assertEquals("Your sentence asks for several changes, and I read only one: if you meant them all, say “no”, then say them one by one.",
+                EditKind.doubt("move the search to the end and add a step that closes the popup", new ChatCommand.MoveToEdge(List.of(3), false)).english());
+        assertFalse(EditKind.doubt("déplace la recherche à la fin et ajoute une étape qui ferme la popup", new ChatCommand.MoveToEdge(List.of(3), false)).isEmpty());
+        assertTrue(EditKind.doubt("remove step 3 and step 5", new ChatCommand.Remove(List.of(3, 5))).isEmpty(), "one edit of two steps");
+        assertTrue(EditKind.doubt("change step 4: remove the coupon and check the total", new ChatCommand.Change(4, "remove the coupon and check the total")).isEmpty(),
+                "after a colon, what the step does");
     }
 }

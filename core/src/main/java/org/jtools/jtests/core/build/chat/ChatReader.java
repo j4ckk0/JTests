@@ -417,16 +417,16 @@ public final class ChatReader {
         Matcher swap = SWAP.matcher(lower);
         if (swap.matches()) return new Swap(Integer.parseInt(swap.group(1)), Integer.parseInt(swap.group(2)));
         Matcher atStart = INSERT_AT_START.matcher(lower);
-        if (atStart.matches()) return new Insert(Insert.START, true, asked.substring(atStart.start(1)).strip());
+        if (atStart.matches()) return new Insert(Insert.START, true, request(asked.substring(atStart.start(1))));
         Matcher between = INSERT_BETWEEN.matcher(lower);
         if (between.matches()) {
             int first = Integer.parseInt(between.group(1)), second = Integer.parseInt(between.group(2));
-            return Math.abs(second - first) == 1 ? new Insert(Math.min(first, second), false, asked.substring(between.start(3)).strip()) : new Unclear(said);
+            return Math.abs(second - first) == 1 ? new Insert(Math.min(first, second), false, request(asked.substring(between.start(3)))) : new Unclear(said);
         }
         Matcher insert = INSERT.matcher(lower);
         if (insert.matches()) {
             boolean before = insert.group(1).equals("before") || insert.group(1).equals("avant");
-            return new Insert(Integer.parseInt(insert.group(2)), before, asked.substring(insert.start(3)).strip());
+            return new Insert(Integer.parseInt(insert.group(2)), before, request(asked.substring(insert.start(3))));
         }
         Matcher rename = RENAME.matcher(lower);
         if (rename.matches()) return new Rename(Integer.parseInt(rename.group(1)), unquoted(asked.substring(rename.start(2)).strip()));
@@ -537,6 +537,11 @@ public final class ChatReader {
         TreeSet<Integer> numbers = new TreeSet<>();
         while (named.find()) numbers.addAll(numbers(named.group(1)));
         return List.copyOf(numbers);
+    }
+
+    /** What a step inserted should do, without the words that join it to the sentence: "that accepts the banner" is "accepts the banner". */
+    private static String request(String text) {
+        return text.strip().replaceFirst("(?iU)^(?:that|which|to|so\\s+that|qui|pour|afin\\s+de)\\s+", "");
     }
 
     /** A caption without the quotes around it: “Open the cart”, « Voir le panier ». */

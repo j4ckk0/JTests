@@ -58,6 +58,23 @@ public final class EditKind {
                     // "check the total after the cart step": a check of that step, or a step of its own that checks
                     ChatCommand.Expect.class, ChatCommand.Several.class, ChatCommand.Insert.class));
 
+    /** A word about a step's name: a rename said so. */
+    private static final Pattern NAMING = Pattern.compile("(?<!\\p{L})(?:renam\\w*|relabel\\w*|retitle\\w*|call\\w*|nam\\w*|title\\w*|caption\\w*|label\\w*"
+            + "|renomm\\w*|appel\\w*|nomm\\w*|nom|intitul\\w*|libell\\w*|titre\\w*)(?!\\p{L})");
+    /** Where a sentence's clauses part: a comma, "and", "then", "et", "puis". */
+    private static final Pattern CLAUSES = Pattern.compile("\\s*(?:[,;]|\\s(?:and(?:\\s+then)?|then|et(?:\\s+puis)?|puis)\\s)\\s*");
+
+    /** How many of a sentence's clauses, before any colon, start with a verb that edits the steps. */
+    private static int editsAsked(String plain) {
+        int colon = plain.indexOf(':');
+        int asked = 0;
+        for (String clause : CLAUSES.split(colon < 0 ? plain : plain.substring(0, colon))) {
+            String start = clause.strip();
+            if (VERBS.stream().anyMatch(verb -> verb.start().matcher(start).lookingAt())) asked++;
+        }
+        return asked;
+    }
+
     @SafeVarargs
     private static Verb verb(String start, Class<? extends ChatCommand>... kinds) {
         return new Verb(Pattern.compile("^(?:" + start + ")(?!\\p{L})"), Set.of(kinds));
@@ -80,6 +97,8 @@ public final class EditKind {
         Matcher polite = ChatReader.POLITE_START.matcher(plain);
         int from = polite.lookingAt() ? polite.end() : 0;
         String rest = plain.substring(from);
+        if (read instanceof ChatCommand.Rename && !NAMING.matcher(plain).find()) return Said.of("kind.noName", kind(read));
+        if (!(read instanceof ChatCommand.Several) && editsAsked(rest) > 1) return Said.of("kind.oneOfSeveral");
         for (Verb verb : VERBS) {
             Matcher start = verb.start().matcher(rest);
             if (!start.lookingAt()) continue;
