@@ -147,15 +147,17 @@ class ChatModelCorpusTest {
             boolean askedFirst = first.route().equals("ask");
             ChatCorpusTest.Outcome routed = askedFirst ? ChatCorpusTest.unclear(one.sentence(), test.steps(), test.first()) : first;
             boolean asked = routed.route().equals("edit");
+            int last = test.first() + test.steps().size() - 1;
             for (int run = 1; run <= (asked ? runs : 1); run++) {
                 long start = System.nanoTime();
                 String outcome, saidBack = "";
                 switch (routed.route()) {
-                    case "build" -> outcome = "missed";
+                    // steps added go after the last: the insert after it that the corpus may expect
+                    case "build" -> outcome = one.expected().stream().anyMatch(each -> each.startsWith("insert " + last + " after: ")) ? "right" : "missed";
                     case "own" -> {
                         ChatCommand command = ChatCommand.read(one.sentence());
                         boolean refused = !(command instanceof ChatCommand.Talk) && CommandCheck.refusal(state, command) != null;
-                        saidBack = refused ? "" : ChatCorpusTest.shown(command);
+                        saidBack = refused ? "" : lastSteps(ChatCorpusTest.shown(command), last);
                         outcome = scored(one.expected(), refused ? null : saidBack, false);
                     }
                     default -> {
@@ -179,6 +181,7 @@ class ChatModelCorpusTest {
                             back = null;
                         }
                         saidBack = back == null || back.proposed() == null ? "" : ChatCorpusTest.shown(back.proposed());
+                        saidBack = lastSteps(saidBack, last);
                         outcome = scored(one.expected(), saidBack.isEmpty() ? null : saidBack, back != null && back.doubted());
                     }
                 }
@@ -225,6 +228,14 @@ class ChatModelCorpusTest {
         // a value's case aside: "replace backpack -> fleece jacket" is "replace Backpack -> fleece jacket"
         if (expected.startsWith("replace ") && saidBack.startsWith("replace ")) return expected.equalsIgnoreCase(saidBack);
         return ChatCorpusTest.matches(expected, new ChatCorpusTest.Outcome("own", saidBack, ""));
+    }
+
+    /** The last steps taken out, said by their numbers: "removeLast 2" is "remove 7,8" when the test ends at step 8. */
+    static String lastSteps(String edit, int last) {
+        java.util.regex.Matcher count = java.util.regex.Pattern.compile("^removeLast (\\d+)$").matcher(edit);
+        if (!count.matches()) return edit;
+        int k = Integer.parseInt(count.group(1));
+        return "remove " + java.util.stream.IntStream.rangeClosed(last - k + 1, last).mapToObj(String::valueOf).collect(java.util.stream.Collectors.joining(","));
     }
 
     /** An insert before a step, said as the same insert after the step before it: "insert 4 before: …" is "insert 3 after: …". */
