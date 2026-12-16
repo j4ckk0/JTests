@@ -59,6 +59,8 @@ public final class JTests {
 
     /** The application's name, as the page and the console show it. */
     public static final String NAME = "JTests";
+    /** The pause before each step of a demo played to its end, when none is asked for. */
+    public static final Duration DEFAULT_PLAY_PAUSE = Duration.ofSeconds(2);
 
     private final ModelChoice modelChoice;
     private final BuildSession build;
@@ -273,8 +275,16 @@ public final class JTests {
     /** The DOM of the page Build's browser shows, scrubbed of the credentials. */
     public Browser.PageDom readDom() { return build.readDom(); }
 
-    /** The model's analysis of the page Build's browser shows, seen as a screenshot or as its DOM; {@code question} may be empty. */
-    public String analysePage(String question, PagePrompt.View view) { return build.analysePage(question, view); }
+    /**
+     * The model's analysis of the page Build's browser shows, seen as a screenshot or as its DOM, with the question it
+     * was asked: the user's, or the default one when {@code question} is empty.
+     */
+    public PageAnalysis analysePage(String question, PagePrompt.View view) {
+        return new PageAnalysis(PagePrompt.asked(question), build.analysePage(question, view));
+    }
+
+    /** A page analysed: the question the model was asked, and its answer. */
+    public record PageAnalysis(String question, String answer) {}
 
     /** The test's last run, when it ran the test as it is now; read from the state, never waiting for a model. */
     public Optional<RunRecord> lastRun() {

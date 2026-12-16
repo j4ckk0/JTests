@@ -133,6 +133,12 @@ public final class SiteMaps {
         return Analysis.ended(0, stoppedShort, SiteMapper.stoppedAtTheLogin(stoppedShort));
     }
 
+    /** How the site's last analysis ended: told by the one under way or run this session, else by its map's file. */
+    public String lastNote(String siteId) {
+        Analysis analysis = analysis(siteId);
+        return analysis.running() || !analysis.note().isEmpty() ? analysis.note() : read(siteId).stoppedShort();
+    }
+
     /** Starts mapping the site, logged in with {@code login} when its page asks for one; refused while it maps it already. */
     public void analyse(Site site, Credentials login) {
         if (analyses.getOrDefault(site.id(), Analysis.NONE).running()) throw new JTestsException("JTests is analysing this site already.");

@@ -38,7 +38,6 @@ import org.jtools.framework.server.WebServer;
 import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.JTestsException;
-import org.jtools.jtests.core.build.BuildSession;
 import org.jtools.jtests.core.build.BuildState;
 import org.jtools.jtests.core.build.ChatCommand;
 import org.jtools.jtests.core.build.LoginMissingException;
@@ -131,9 +130,8 @@ final class BuildApi {
                 .get(DOM, ex -> dom(application.readDom()))
                 .post(ANALYSE, ex -> {
                     Map<String, Object> body = ex.jsonObject();
-                    String question = text(body, "question");
-                    return Map.of("question", PagePrompt.asked(question),
-                            "answer", application.analysePage(question, PagePrompt.View.fromJsonName(text(body, "view"))));
+                    JTests.PageAnalysis analysis = application.analysePage(text(body, "question"), PagePrompt.View.fromJsonName(text(body, "view")));
+                    return Map.of("question", analysis.question(), "answer", analysis.answer());
                 });
     }
 
@@ -225,7 +223,7 @@ final class BuildApi {
 
     private static Duration playPause(Exchange ex) throws IOException {
         Object pause = ex.jsonObject().get("pauseMs");
-        if (pause == null) return BuildSession.DEFAULT_PLAY_PAUSE;
+        if (pause == null) return JTests.DEFAULT_PLAY_PAUSE;
         if (pause instanceof Number ms) return Duration.ofMillis(ms.longValue());
         throw new IllegalArgumentException("pauseMs: a number of milliseconds");
     }

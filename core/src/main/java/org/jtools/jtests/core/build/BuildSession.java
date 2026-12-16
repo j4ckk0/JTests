@@ -58,8 +58,6 @@ import org.jtools.jtests.core.step.StepAction;
  */
 public final class BuildSession {
 
-    /** The pause before each step of a demo played to its end, when none is asked for. */
-    public static final Duration DEFAULT_PLAY_PAUSE = Duration.ofSeconds(2);
     /** The longest pause before each step of a demo played to its end. */
     public static final Duration MAX_PLAY_PAUSE = Duration.ofSeconds(10);
     private static final Logger LOG = Logger.getLogger(BuildSession.class.getName());

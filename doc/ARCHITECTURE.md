@@ -126,7 +126,7 @@ Its TypeScript mirror is `frontend/src/app/api.service.ts`.
 
 **What goes through `JTests`, and what does not.** Anything about Build goes through `JTests`: the chat, the test it
 works on, its browser, its demo, the page it reads — `BuildApi` calls `JTests` only, its state included
-(`JTests.state()`). So does an operation that joins parts, or that Build must hear of: a login given (a message
+(`JTests.state()`), and reads core's types only to translate them (a step's number, a view's JSON name). So does an operation that joins parts, or that Build must hear of: a login given (a message
 waiting for it is said again), a test edited or deleted from its page, or replaced by an import (Build may be working on it), a site's
 analysis (given the site's login). A plain read or write of one part is called on that part directly:
 `workbench().sites()`, `library()`, `runs()`, `transfer()` (an export, an import's preview), `siteMaps()`, and `modelChoice()` for the model. Such a part keeps its

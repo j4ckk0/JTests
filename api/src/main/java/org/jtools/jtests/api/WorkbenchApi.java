@@ -267,8 +267,7 @@ final class WorkbenchApi {
         out.put("summary", map.summary());
         out.put("describedBy", map.describedBy());
         out.put("complete", map.complete());
-        // how the last analysis ended: told by the analysis this session, else by the map's file
-        out.put("note", analysis.running() || !analysis.note().isEmpty() ? analysis.note() : map.stoppedShort());
+        out.put("note", maps.lastNote(site.id()));
         out.put("needsLogin", analysis.needsLogin());
         return out;
     }
