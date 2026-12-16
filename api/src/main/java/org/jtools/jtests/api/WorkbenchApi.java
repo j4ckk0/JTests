@@ -38,6 +38,7 @@ import org.jtools.framework.server.Answer;
 import org.jtools.framework.server.Http;
 import org.jtools.framework.server.WebServer;
 import org.jtools.framework.support.Json;
+import org.jtools.jtests.core.FailureSummary;
 import org.jtools.jtests.core.plan.PlanEdit;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.script.JUnitTestWriter;
@@ -391,6 +392,8 @@ final class WorkbenchApi {
                 one.put("status", result.outcome().jsonName());
                 one.put("durationMs", result.durationMs());
                 one.put("message", result.message());
+                one.put("summary", result.message() == null ? null : FailureSummary.what(result.message()));
+                one.put("waitingFor", result.message() == null ? null : FailureSummary.waitingFor(result.message()));
                 one.put("trace", result.trace());
                 return one;
             }).toList());

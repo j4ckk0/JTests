@@ -320,6 +320,10 @@ export interface TestResult {
   status: string;
   durationMs: number;
   message: string | null;
+  /** Why it failed in brief, on one line, as the server sums the message up; null when it has none. */
+  summary: string | null;
+  /** What the browser was waiting for when it failed, as Playwright's call log says it; empty when it says none. */
+  waitingFor: string | null;
   trace: string | null;
 }
 

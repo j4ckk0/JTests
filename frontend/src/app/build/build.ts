@@ -2,7 +2,7 @@ import { Component, ElementRef, computed, effect, inject, signal, untracked, vie
 import { RouterLink } from '@angular/router';
 import { TextPipe, TextsService } from '@jtools/web';
 import { Observable, Subject, debounceTime, switchMap } from 'rxjs';
-import { ApiService, BuildState, Run, SavedTest } from '../api.service';
+import { ApiService, BuildState, Run, SavedTest, TestResult } from '../api.service';
 import { ModelStateService } from '../model-state.service';
 import { DeleteButton } from '../shared/delete-button';
 import { DialogsService } from '../shared/dialogs.service';
@@ -84,7 +84,7 @@ export class Build {
   /** Why each step failed in the test's last run, by step number. */
   protected readonly failures = computed(() => {
     const failures = new Map<number, string>();
-    for (const result of this.run()?.results ?? []) if (result.step && result.message) failures.set(result.step, this.briefly(result.message));
+    for (const result of this.run()?.results ?? []) if (result.step && result.summary) failures.set(result.step, this.briefly(result));
     return failures;
   });
   protected readonly running = computed(() => this.run()?.status === 'running');
@@ -159,11 +159,9 @@ export class Build {
       .subscribe((answer) => this.nameRefusal.set(answer.refusal));
   }
 
-  /** A failure's first words, and what the browser was waiting for: the whole of it is in the run's report. */
-  private briefly(message: string): string {
-    const what = /message='([^'\n]*)/.exec(message)?.[1] ?? message.split('\n')[0];
-    const waiting = /waiting for ([^\n]*)/.exec(message)?.[1];
-    return waiting ? this.texts.t('build.failureWaiting', what.trim(), waiting.trim()) : what.trim();
+  /** A failure in brief, and what the browser was waiting for: the whole of it is in the run's report. */
+  private briefly(result: TestResult): string {
+    return result.waitingFor ? this.texts.t('build.failureWaiting', result.summary!, result.waitingFor) : result.summary!;
   }
 
   private loadTests(site: string): void {

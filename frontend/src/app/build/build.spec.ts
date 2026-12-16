@@ -222,9 +222,9 @@ describe('Build', () => {
     fixture.componentInstance['run'].set({ id: 'r1', site: 'shop', title: 'OrderTea', browser: 'chromium', classes: ['OrderTea'], status: 'failed',
       startedAt: '', endedAt: '', running: '', error: '', passed: 0, failed: 1, skipped: 0, screenshots: [],
       results: [
-        { testClass: 'OrderTea', step: 1, displayName: '1. Open', status: 'passed', durationMs: 1, message: null, trace: null },
-        { testClass: 'OrderTea', step: 2, displayName: '2. Log in', status: 'passed', durationMs: 1, message: null, trace: null },
-        { testClass: 'OrderTea', step: 3, displayName: '3. Open the orders', status: 'failed', durationMs: 1, message: 'no link', trace: null },
+        { testClass: 'OrderTea', step: 1, displayName: '1. Open', status: 'passed', durationMs: 1, message: null, summary: null, waitingFor: null, trace: null },
+        { testClass: 'OrderTea', step: 2, displayName: '2. Log in', status: 'passed', durationMs: 1, message: null, summary: null, waitingFor: null, trace: null },
+        { testClass: 'OrderTea', step: 3, displayName: '3. Open the orders', status: 'failed', durationMs: 1, message: 'no link', summary: 'no link', waitingFor: '', trace: null },
       ] });
     fixture.detectChanges();
     expect([...page.querySelectorAll('.actions .badge')].map((badge) => badge.textContent?.trim())).toEqual(['passed', 'passed', 'failed']);

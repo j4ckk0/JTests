@@ -57,7 +57,7 @@ import { readEveryWhile } from '../shared/poll';
                   }
                   @if (result.message) {
                     <details>
-                      <summary class="error">{{ result.message.split('\\n')[0] }}</summary>
+                      <summary class="error">{{ result.summary }}</summary>
                       <pre class="code">{{ result.trace ?? result.message }}</pre>
                     </details>
                   }

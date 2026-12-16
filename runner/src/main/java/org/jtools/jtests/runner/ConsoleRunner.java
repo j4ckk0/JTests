@@ -37,11 +37,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.jtools.jtests.core.Credentials;
+import org.jtools.jtests.core.FailureSummary;
 import org.jtools.jtests.core.port.TestExecutor.TestOutcome;
 import org.jtools.jtests.core.port.TestExecutor.TestResult;
 import org.jtools.jtests.core.script.TestEnvironment;
@@ -73,8 +73,6 @@ public final class ConsoleRunner {
     /** The report's file, in the reports' folder: its screenshots' links are their names, beside it. */
     static final String REPORT = "report.md";
     private static final int FIRST_LINE = 200;
-    /** The line of a Playwright error that says what happened: {@code message='net::ERR_CONNECTION_REFUSED at …}. */
-    private static final Pattern PLAYWRIGHT_MESSAGE = Pattern.compile("^Error \\{\\R\\s*message='([^\\r\\n]*)");
 
     private ConsoleRunner() {}
 
@@ -166,14 +164,9 @@ public final class ConsoleRunner {
         }
     }
 
-    /**
-     * Why a step did not pass, on one line: a failure's first line — Playwright's own message when it wraps it in
-     * {@code Error { message='…'}, whose first line says nothing —, without the words JUnit puts before an assumption's.
-     */
+    /** Why a step did not pass, on one line ({@link FailureSummary#what}), cut to fit the console. */
     static String why(String message) {
-        Matcher playwright = PLAYWRIGHT_MESSAGE.matcher(message);
-        String line = playwright.find() ? playwright.group(1) : message.strip().lines().findFirst().orElse("");
-        line = line.strip().replaceFirst("^Assumption failed: ", "");
+        String line = FailureSummary.what(message);
         return line.length() > FIRST_LINE ? line.substring(0, FIRST_LINE) + "…" : line;
     }
 

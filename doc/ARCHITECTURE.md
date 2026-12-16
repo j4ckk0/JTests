@@ -92,7 +92,7 @@ what it acts on from fields, never from the server's sentences.
 | `GET /api/tests/export/file?name=` | | `transfer().exportedFile(…)`: that file, streamed from the disk (a handler of its own: hundreds of megabytes), as an attachment; 404 for a name that is not a ready-to-run suite's of the exports folder |
 | `POST /api/tests/import/preview`, `/import` | `{site, file, replace, trustHandWritten}` (`file`: the JTests file's text) | `transfer().preview(…)`, `JTests.importTests(…)` (Build, on a test replaced, works on none): `{fromSite, fromUrl, jtests, exportedAt, handWritten, tests: [{name, request, handWritten, note, exists, action, reason}], suites: [{name, title, tests, exists, action, reason}]}`; `action`: `add`, `replace`, `skip` (with its `reason`) |
 | `GET /api/suites?site=`, `POST /api/suites/save`, `/delete` | `{site, name, title, tests, create}` | `library().suites(…)`, `saveSuite(…)` (the suite of that name replaced), or with `create`, `createSuite(…)` (refused under a name the site has), `deleteSuite(…)` |
-| `GET /api/runs?site=`, `GET /api/runs/one?site=&id=` | | `runs().list(…)`, `find(…)`: `{id, title, status, passed, failed…}`, with `results` and `output` for one run |
+| `GET /api/runs?site=`, `GET /api/runs/one?site=&id=` | | `runs().list(…)`, `find(…)`: `{id, title, status, passed, failed…}`, with `results` (each with its `summary` and `waitingFor`: why it failed, in brief, as `FailureSummary` reads it) and `output` for one run |
 | `POST /api/runs/start`, `/cancel` | `{site, tests, suite, watch}`, `{id}` | `runs().start(…)` (a site that is JTests itself refused), `cancel(…)` |
 | `GET /api/runs/report?site=&id=`, `/screenshot?site=&id=&name=` | | `runs().report(…)`: Markdown; `screenshot(…)`: PNG |
 
