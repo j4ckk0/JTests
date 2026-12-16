@@ -25,6 +25,9 @@ import static org.jtools.jtests.api.ApiBodies.number;
 import static org.jtools.jtests.api.ApiBodies.text;
 
 import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,18 +35,22 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.logging.Logger;
 
+import com.sun.net.httpserver.HttpExchange;
+
 import org.jtools.framework.server.Answer;
 import org.jtools.framework.server.Exchange;
+import org.jtools.framework.server.Http;
 import org.jtools.framework.server.WebServer;
 import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.build.BuildState;
-import org.jtools.jtests.core.build.chat.ChatCommand;
 import org.jtools.jtests.core.build.LoginMissingException;
+import org.jtools.jtests.core.build.chat.ChatCommand;
+import org.jtools.jtests.core.movie.MovieFormat;
+import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.prompt.PagePrompt;
-import org.jtools.jtests.core.plan.TestPlan;
 
 /**
  * Build's endpoints: the test it works on — a saved one chosen, or a new one named —; the conversation, each
@@ -78,6 +85,10 @@ final class BuildApi {
     static final String DEMO_PLAY = WebServer.API + "/chat/demo/play";
     static final String DEMO_PAUSE = WebServer.API + "/chat/demo/pause";
     static final String DEMO_STOP = WebServer.API + "/chat/demo/stop";
+    /** A demo's movie: what it may be written as here, the file once written, the movie's line put away. */
+    static final String MOVIE_FORMATS = WebServer.API + "/chat/movie/formats";
+    static final String MOVIE = WebServer.API + "/chat/movie";
+    static final String MOVIE_FORGET = WebServer.API + "/chat/movie/forget";
     static final String DOM = WebServer.API + "/chat/page/dom";
     static final String ANALYSE = WebServer.API + "/chat/page/analyse";
 
@@ -122,11 +133,15 @@ final class BuildApi {
                     out.put("run", application.lastRun().map(run -> WorkbenchApi.run(run, true)).orElse(null));
                     return out;
                 })
-                .post(DEMO, chat(ex -> application.startDemo(playPause(ex))))
+                // {"movie": "gif"}: filmed from its start, the movie written once it ends
+                .post(DEMO, chat(ex -> application.startDemo(playPause(ex), movie(ex))))
                 .post(DEMO_NEXT, chat(ex -> application.demoNext()))
                 .post(DEMO_PLAY, chat(ex -> application.playDemo(playPause(ex))))
                 .post(DEMO_PAUSE, chat(ex -> application.pauseDemo()))
                 .post(DEMO_STOP, chat(ex -> application.stopDemo()))
+                .get(MOVIE_FORMATS, ex -> application.movieFormats().stream().map(MovieFormat::extension).toList())
+                .handle(MOVIE, ex -> movieFile(ex, application))
+                .post(MOVIE_FORGET, chat(ex -> application.forgetMovie()))
                 .get(DOM, ex -> dom(application.readDom()))
                 .post(ANALYSE, ex -> {
                     Map<String, Object> body = ex.jsonObject();
@@ -188,7 +203,55 @@ final class BuildApi {
         out.put("chat", state.chat().stream().map(entry -> Map.of("kind", entry.kind().jsonName(), "text", entry.said().in(language))).toList());
         out.put("working", state.working());
         out.put("showing", state.showing());
+        out.put("movie", movie(state.movie(), language));
         return out;
+    }
+
+    /** The demo's movie: filming, writing, written ({@code size} bytes) or failed, and why; null when there is none. */
+    static Map<String, Object> movie(BuildState.MovieState movie, Locale language) {
+        if (movie == null) return null;
+        Map<String, Object> out = Json.obj();
+        out.put("status", movie.status().name().toLowerCase(Locale.ROOT));
+        out.put("format", movie.format());
+        out.put("fileName", movie.fileName());
+        out.put("size", movie.size());
+        out.put("failure", movie.failure() == null ? null : movie.failure().in(language));
+        out.put("cut", movie.cut());
+        return out;
+    }
+
+    /** A demo's movie downloaded from the exports folder, streamed: a movie may weigh tens of megabytes. */
+    private static void movieFile(HttpExchange ex, JTests application) throws IOException {
+        // the server closes the exchange once the handler returns
+        if (!Http.METHOD_GET.equals(ex.getRequestMethod())) {
+            ex.getResponseHeaders().set("Allow", Http.METHOD_GET);
+            Http.error(ex, 405, "GET only");
+            return;
+        }
+        Path file;
+        try {
+            file = application.movieFile(Http.query(ex, "name"));
+        } catch (JTestsException refused) {
+            Http.error(ex, 404, refused.getMessage());
+            return;
+        }
+        String name = file.getFileName().toString();
+        MovieFormat format = MovieFormat.named(name.substring(name.lastIndexOf('.') + 1));
+        ex.getResponseHeaders().set("Content-Type", format.contentType());
+        ex.getResponseHeaders().set("Content-Disposition", "attachment; filename=\"" + name + "\"");
+        ex.sendResponseHeaders(200, Files.size(file));
+        try (OutputStream out = ex.getResponseBody()) {
+            Files.copy(file, out);
+        }
+    }
+
+    /** The movie a demo is filmed for: "gif", "mp4" or "webm"; null for none. */
+    private static MovieFormat movie(Exchange ex) throws IOException {
+        Object asked = ex.jsonObject().get("movie");
+        if (asked == null) return null;
+        MovieFormat format = asked instanceof String name ? MovieFormat.named(name) : null;
+        if (format == null) throw new IllegalArgumentException("movie: gif, mp4 or webm");
+        return format;
     }
 
     /** The demo under way: the step Next does — 0 once over —; null when there is none. */
