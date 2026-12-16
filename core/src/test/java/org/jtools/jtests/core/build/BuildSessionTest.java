@@ -541,6 +541,31 @@ class BuildSessionTest {
     }
 
     @Test
+    void dropsAFilmUnderWayWithItsFramesWhenTheProgramEnds(@TempDir Path folder) throws Exception {
+        java.util.concurrent.atomic.AtomicReference<java.util.function.Consumer<Browser.Frame>> filming = new java.util.concurrent.atomic.AtomicReference<>();
+        FakeBrowser browser = new FakeBrowser() {
+            @Override
+            public void startFilming(java.util.function.Consumer<Frame> frames) {
+                filming.set(frames);
+            }
+        };
+        BuildSession session = new BuildSession(visible -> browser, () -> answering(CLICK_ORDERS));
+        BrowserStep open = new BrowserStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders");
+        session.loadTest("shop", new TestPlan("OpenOrders", "Open the orders", URI.create("https://app.example/home"), null, List.of(), false, null,
+                List.of(PlanStep.of(open))));
+        session.startDemo(Credentials.none(), MovieFormat.GIF, folder);
+        filming.get().accept(frame(System.currentTimeMillis()));
+        Path frames = java.nio.file.Files.list(Path.of(System.getProperty("java.io.tmpdir")))
+                .filter(each -> each.getFileName().toString().startsWith("jtests-film-"))
+                .max(java.util.Comparator.comparing(each -> each.toFile().lastModified())).orElseThrow();
+        session.close();
+        assertFalse(Files.exists(frames), "the frames, which may show a username, deleted");
+        try (var written = Files.list(folder)) {
+            assertEquals(0, written.count(), "no movie of a film cut short by the program's end");
+        }
+    }
+
+    @Test
     void refusesAMovieNoFfmpegOfThisComputerWritesBeforeTheWindowOpens(@TempDir Path folder) {
         org.junit.jupiter.api.Assumptions.assumeTrue(org.jtools.jtests.core.movie.Ffmpeg.onPath().isEmpty(), "this computer has an FFmpeg");
         FakeBrowser browser = new FakeBrowser();

@@ -66,6 +66,11 @@ final class DemoMovie {
     private Ffmpeg ffmpeg;
     private Path out;
     private BuildState.MovieState state;
+    /** The film being written, and where: deleted, part written and frames, when the program ends before it is. */
+    private volatile Film writing;
+    private volatile Path writingTo;
+    /** How long the program's end waits for a movie being written. */
+    private static final java.time.Duration LAST_WRITE = java.time.Duration.ofSeconds(10);
 
     DemoMovie(Object lock, Supplier<BuildState> publish, Clock clock) {
         this.lock = lock;
@@ -119,20 +124,22 @@ final class DemoMovie {
         film.end(clock.millis());
         Film ended = film;
         MovieFormat written = format;
-        Ffmpeg writing = ffmpeg;
+        Ffmpeg writingWith = ffmpeg;
         Path file = out;
         film = null;
         filmedBy = null;
         state = new BuildState.MovieState(BuildState.MovieState.Status.WRITING, written.extension(), file.getFileName().toString(), 0, null, ended.cut());
-        writer.execute(() -> write(ended, written, writing, file));
+        this.writing = ended;
+        writingTo = file;
+        writer.execute(() -> write(ended, written, writingWith, file));
     }
 
-    private void write(Film ended, MovieFormat written, Ffmpeg writing, Path file) {
+    private void write(Film ended, MovieFormat written, Ffmpeg with, Path file) {
         BuildState.MovieState done;
         try (ended) {
             if (ended.shots().isEmpty()) throw new IOException("the browser painted no frame");
             if (written == MovieFormat.GIF) GifWriter.write(ended, file);
-            else writing.write(ended, written, file);
+            else with.write(ended, written, file);
             done = new BuildState.MovieState(BuildState.MovieState.Status.WRITTEN, written.extension(), file.getFileName().toString(), Files.size(file), null, ended.cut());
             LOG.info(() -> "demo movie written: " + file);
         } catch (IOException | RuntimeException failed) {
@@ -145,10 +152,37 @@ final class DemoMovie {
             done = new BuildState.MovieState(BuildState.MovieState.Status.FAILED, written.extension(), file.getFileName().toString(), 0,
                     Said.of("movie.notWritten", String.valueOf(failed.getMessage())), ended.cut());
         }
+        this.writing = null;
+        writingTo = null;
         synchronized (lock) {
             // a newer film's state is not overwritten by the older movie's
             if (state != null && state.fileName().equals(file.getFileName().toString())) state = done;
             publish.get();
+        }
+    }
+
+    /**
+     * The program's end, without the session's lock: a film under way dropped with its frames — the browser closes —,
+     * a movie being written given {@link #LAST_WRITE} to end, else its part written and its frames deleted.
+     */
+    void close() {
+        Film filming = film;
+        film = null;
+        if (filming != null) filming.close();
+        writer.shutdown();
+        try {
+            if (writer.awaitTermination(LAST_WRITE.toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS)) return;
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
+        writer.shutdownNow();
+        Film left = writing;
+        Path part = writingTo;
+        if (left != null) left.close();
+        try {
+            if (part != null) Files.deleteIfExists(part);
+        } catch (IOException ignored) {
+            // the part written stays in the exports folder
         }
     }
 

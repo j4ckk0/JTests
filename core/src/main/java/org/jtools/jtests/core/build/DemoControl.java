@@ -95,6 +95,9 @@ final class DemoControl {
     /** The movie's line put away, once written or not. */
     void forgetMovie() { movie.forget(); }
 
+    /** The program's end, without the lock: a film under way dropped, a movie being written given a few seconds. */
+    void closeMovie() { movie.close(); }
+
     /**
      * Does the step shown and checks its expected result, then shows the next one; a step that cannot be done, or an
      * expected result that does not hold, ends the demo there, and says why.
