@@ -57,6 +57,12 @@ them, with nothing else to install.
   should before, 99 after a first round of fixes; a second set of 120, written after the second round for a library's
   test, got 98, and after a third round, all but one, off-topic; a third set of 126, for a webmail, written during that round, gets 112 —
   the chat reading by itself none wrong, the rest mostly sentences still taken as steps to add.
+- **A demo as a movie**: *Movie…*, beside *Demo*, plays the demo filmed from its start, then writes it into the
+  exports folder and gives its link to download. JTests writes an animated GIF itself, with the Java runtime alone;
+  MP4 and WebM are offered when FFmpeg is installed on the computer and on its PATH, which JTests runs and never
+  carries, asking for no codec: the movie is written with that FFmpeg's own, under its terms. The frames come from
+  Playwright's screencast, which needs no FFmpeg; a demo is filmed 20 minutes at most. The movie shows the pages as the
+  browser shows them — a username a page shows, never a password it masks —, which the dialog says.
 - **Changes said by a step's words**: a change said of a step by its words or its place — *take out the dates*, *vire
   la réservation*, *swap the dates and the search*, *remonte « mes réservations » tout en haut*, *the search should be
   for Marseille*, *before the booking, add a step …* — is asked about (*a change, or steps to add?*) instead of being

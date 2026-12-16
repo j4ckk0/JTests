@@ -77,6 +77,12 @@ It works in three modes, from one page, **Build**:
   pointer going to each element, each step highlighted with its explanation, then done and its expected result
   checked. **Pause**, then **Next**, goes one step at a time; **Play all** goes on. It is a way to show a person how to
   do it.
+- **Movie…**: plays the demo the same way, filmed from its start, then writes it as a movie into the exports folder
+  (`<Test>-demo-<date>-<time>.gif`) and gives its link to download. JTests writes a **GIF** itself: it plays
+  everywhere, in 256 colours, as a larger file. **MP4** and **WebM** are offered when FFmpeg is installed on your
+  computer and on its `PATH`: JTests runs it, carries none, and asks for no codec, so the movie is written with your
+  FFmpeg's own, under its terms. The movie shows the pages as the browser shows them — a username where a page shows
+  it, never a password the page masks —: watch it before you share it. A demo is filmed 20 minutes at most.
 - **Test**: runs the test as its JUnit class in a JVM of its own, as CI would — quickly, without highlights —, **one
   result per step**. A failure
   leaves a screenshot of the page and a **bug report** in Markdown: passed or not, the failing step, what was
@@ -233,8 +239,8 @@ integrated model*, to *Use it* or *Delete*. [MODELS.md](MODELS.md) says more.
 - **What JTests keeps**: the sites, their maps (`site.md`) and tests in its workspace (below; never a login); your choice of model —
   provider, address, model, never the key — in your Java user preferences (`org/jtools/jtests/model`); its log in
   `~/.jtests/logs/`; the port and its other settings in `jtests.ini` beside the program and in the *Settings* menu;
-  the ready-to-run suites you export in `~/.jtests/exports/` (`exports/` beside the `--workspace` given), never a
-  login; the models you import, with their licences, in `~/.jtests/llm/` (`llm/` beside the `--workspace` given).
+  the ready-to-run suites you export and the demos' movies in `~/.jtests/exports/` (`exports/` beside the
+  `--workspace` given), never a login; the models you import, with their licences, in `~/.jtests/llm/` (`llm/` beside the `--workspace` given).
 - **Nothing is installed** in the site you test, nor in the browser: JTests reads the DOM and does the steps through
   the browser's own debugging connection (Playwright). The only things it adds to a page are a step's highlight and,
   in a demo, a drawn pointer: overlays the clicks go through, the highlight removed before the page is read.
