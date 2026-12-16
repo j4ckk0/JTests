@@ -20,17 +20,11 @@ package org.jtools.jtests.core.workbench;
  * #L%
  */
 
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipOutputStream;
 
 import org.jtools.jtests.core.OneLine;
 import org.jtools.jtests.core.Versions;
@@ -87,26 +81,8 @@ final class ExportedProject {
         return files;
     }
 
-    /** The files in a zip, under one folder: what unzipping gives. */
-    static byte[] zip(String folder, Map<String, String> files) {
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        try (ZipOutputStream zip = new ZipOutputStream(bytes, StandardCharsets.UTF_8)) {
-            for (Map.Entry<String, String> file : files.entrySet()) {
-                zip.putNextEntry(new ZipEntry(folder + "/" + file.getKey()));
-                zip.write(file.getValue().getBytes(StandardCharsets.UTF_8));
-                zip.closeEntry();
-            }
-        } catch (IOException impossible) {
-            throw new UncheckedIOException(impossible);
-        }
-        return bytes.toByteArray();
-    }
-
-    /** The project's name, and its folder's: the site's id, which is a folder name already. */
-    static String artifact(Contents contents) { return artifact(contents.site()); }
-
-    /** The name of a project of the site's tests, and of its folder: the site's id, which is a folder name already. */
-    static String artifact(Site site) { return site.id() + "-tests"; }
+    /** The project's name, and its folder's ({@link TestTransfer#projectName}). */
+    static String artifact(Contents contents) { return TestTransfer.projectName(contents.site()); }
 
     private static String pom(Contents contents) {
         String includes = contents.classesRun().stream().map(name -> "            <include>**/" + name + ".java</include>\n").collect(Collectors.joining());

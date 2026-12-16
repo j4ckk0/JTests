@@ -100,7 +100,7 @@ final class PlaywrightProject {
                     "@types/node": "%s"
                   }
                 }
-                """.formatted(ExportedProject.artifact(contents.site()), Versions.JTESTS, scripts, playwrightTest(), NODE_TYPES);
+                """.formatted(TestTransfer.projectName(contents.site()), Versions.JTESTS, scripts, playwrightTest(), NODE_TYPES);
     }
 
     private static String config(Contents contents) {

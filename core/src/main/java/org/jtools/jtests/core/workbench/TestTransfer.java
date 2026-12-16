@@ -176,11 +176,11 @@ public final class TestTransfer {
             if (format == Format.PLAYWRIGHT) {
                 PlaywrightProject.Contents contents = new PlaywrightProject.Contents(site, chosen.suites(), plans(site, chosen.tests()));
                 return new Export(base + "-" + format.jsonName() + ".zip", "application/zip",
-                        ExportedProject.zip(ExportedProject.artifact(site), PlaywrightProject.files(contents, now.substring(0, 10))));
+                        ArchiveOut.zipped(projectName(site), PlaywrightProject.files(contents, now.substring(0, 10))));
             }
             ExportedProject.Contents contents = contents(site, chosen.tests(), chosen.suites());
             return new Export(base + "-" + format.jsonName() + ".zip", "application/zip",
-                    ExportedProject.zip(ExportedProject.artifact(contents), ExportedProject.files(contents, format, now.substring(0, 10))));
+                    ArchiveOut.zipped(ExportedProject.artifact(contents), ExportedProject.files(contents, format, now.substring(0, 10))));
         }
     }
 
@@ -422,4 +422,7 @@ public final class TestTransfer {
             return Instant.now().toString();
         }
     }
+
+    /** The name of a project of the site's tests, and of its folder: the site's id, which is a folder name already. */
+    static String projectName(Site site) { return site.id() + "-tests"; }
 }
