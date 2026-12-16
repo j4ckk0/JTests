@@ -31,6 +31,7 @@ import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.build.ChatEntry.Kind;
 import org.jtools.jtests.core.build.chat.ChatCommand;
 import org.jtools.jtests.core.build.chat.EditKind;
+import org.jtools.jtests.core.build.chat.QuotedText;
 import org.jtools.jtests.core.build.chat.StepNumbering;
 import org.jtools.jtests.core.build.chat.StepWords;
 import org.jtools.jtests.core.plan.PlanEdit;
@@ -74,6 +75,7 @@ final class CommandCheck {
         // another kind of edit than the verb asks first: the steps' words then say nothing more
         Said doubt = EditKind.doubt(sentence, command);
         if (doubt.isEmpty()) doubt = StepNumbering.leftOut(sentence, stepsRead(state, command));
+        if (doubt.isEmpty()) doubt = QuotedText.lost(sentence, command, state.steps());
         if (doubt.isEmpty()) doubt = StepWords.placeDoubt(sentence, state.steps(), state.firstStepNumber(), command);
         if (doubt.isEmpty()) doubt = StepWords.doubt(sentence, state.steps(), state.firstStepNumber(), named);
         Said touched = touched(state, command);
