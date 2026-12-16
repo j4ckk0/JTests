@@ -50,6 +50,21 @@ class CommandCheckTest {
     }
 
     @Test
+    void refusesARenameToTheNameTheStepHas() throws Exception {
+        CommandCheck.ReadBack back = CommandCheck.readBack(shop(), new ChatCommand.Rename(7, "pay."), "le titre de l'étape du paiement devrait être Payer");
+        assertNull(back.proposed());
+        assertTrue(back.said().english().contains("but step 7 is already named so."), back.said().english());
+        assertNotNull(CommandCheck.readBack(shop(), new ChatCommand.Rename(7, "Payer"), "x").proposed());
+    }
+
+    @Test
+    void refusesAValueReplacedThatOnlyACaptionSays() throws Exception {
+        CommandCheck.ReadBack caption = CommandCheck.readBack(shop(), new ChatCommand.ReplaceValue("Go to the checkout", "Go to the new checkout"), "x");
+        assertNull(caption.proposed(), "a caption is not a value a step types, chooses or checks");
+        assertNotNull(CommandCheck.readBack(shop(), new ChatCommand.ReplaceValue("Blue Backpack", "Red Backpack"), "x").proposed(), "a check's text");
+    }
+
+    @Test
     void offersAMoveThatChangesTheOrder() throws Exception {
         assertNotNull(CommandCheck.readBack(shop(), new ChatCommand.Move(List.of(3), 5, true), "move step 3 before step 5").proposed());
         assertNotNull(CommandCheck.readBack(shop(), new ChatCommand.MoveToEdge(List.of(3), true), "move step 3 to the start").proposed());

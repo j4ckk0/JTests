@@ -38,6 +38,7 @@ import org.jtools.jtests.core.plan.PlanEdit;
 import org.jtools.jtests.core.plan.PlanEdits;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
+import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.ValueReplacement;
 
 /**
@@ -106,16 +107,21 @@ final class CommandCheck {
         };
     }
 
-    /** The numbers of the steps that type, choose or check that value, or say it. */
+    /** The numbers of the steps that type, choose or check that value: never one whose caption alone says it. */
     private static List<Integer> stepsWith(BuildState state, String value) {
         List<Integer> numbers = new ArrayList<>();
         for (int i = 0; i < state.steps().size(); i++) {
             PlanStep step = state.steps().get(i);
-            boolean changes = !ValueReplacement.replaced(step.action(), value, value + "\u0000").equals(step.action())
-                    || step.expected() != null && !ValueReplacement.replaced(step.expected(), value, value + "\u0000").equals(step.expected());
+            boolean changes = holds(step.action(), value) || step.expected() != null && holds(step.expected(), value);
             if (changes) numbers.add(state.firstStepNumber() + i);
         }
         return numbers;
+    }
+
+    /** Whether a step types, chooses or checks that value: what a replacement changes besides its caption. */
+    private static boolean holds(BrowserStep step, String value) {
+        BrowserStep replaced = ValueReplacement.replaced(step, value, value + "\u0000");
+        return !java.util.Objects.equals(replaced.value(), step.value()) || !java.util.Objects.equals(replaced.target(), step.target());
     }
 
     /** Why that edit cannot be done on the test as it is, the steps it names all there, said after “but”: null when it can. */
@@ -136,10 +142,18 @@ final class CommandCheck {
                     Said.count(alone ? "refusalStart.alreadyThere" : "refusal.alreadyThere", move.numbers().size(), ChatCommand.numbers(move.numbers()));
             case ChatCommand.MoveToEdge move when changesNothing(state, move) ->
                     Said.count(alone ? "refusalStart.alreadyThere" : "refusal.alreadyThere", move.numbers().size(), ChatCommand.numbers(move.numbers()));
+            // "rename step 8: Pay with the saved card", its name already: a small model said the caption back
+            case ChatCommand.Rename rename when sameCaption(step(state, rename.number()).action().caption(), rename.caption()) ->
+                    Said.of(alone ? "refusalStart.alreadyNamed" : "refusal.alreadyNamed", rename.number());
             case ChatCommand.ReplaceValue replace when stepsWith(state, replace.from()).isEmpty() ->
                     Said.of(alone ? "refusalStart.valueNotFound" : "refusal.valueNotFound", replace.from());
             default -> null;
         };
+    }
+
+    /** Whether two captions are the same, their case and their end aside. */
+    private static boolean sameCaption(String one, String other) {
+        return one.replaceAll("[.\\s]+$", "").equalsIgnoreCase(other.replaceAll("[.\\s]+$", "").strip());
     }
 
     /** "step 3: Open the cart; step 4: Check the cart": the steps an edit touches, null for one that adds a step. */

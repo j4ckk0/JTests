@@ -613,3 +613,5 @@ t469	tune	ok	en	the coupon field isn't needed, skip it	build	a page's field not 
 t470	tune	ok	en	make sure the page checks the terms box	build	a page's own check, no step named (round 6)
 t471	tune	ok	fr	le paiement n'a rien à vérifier	ask	a step with nothing to check, named by its words (round 6)
 t472	tune	ok	en	type Bob as the name instead	build	instead, with no step's words (round 6)
+t473	tune	ok	en	cut the last 2 steps	removeLast 2	a step taken out by its place, the verb cut (round 6)
+t474	tune	ok	fr	coupe la dernière étape	removeLast 1 | remove 7	couper: retirer (round 6)
