@@ -34,7 +34,9 @@ import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 import javax.imageio.ImageIO;
@@ -53,6 +55,8 @@ public final class Ffmpeg {
     private static final Set<String> WEBM_ENCODERS = Set.of("libvpx", "libvpx-vp9", "libaom-av1", "libsvtav1", "librav1e");
 
     private final Path program;
+    /** The lists programs answered, by program, its file's date and size, and the list asked. */
+    private static final Map<String, String> LISTS = new ConcurrentHashMap<>();
 
     Ffmpeg(Path program) {
         this.program = program;
@@ -86,7 +90,7 @@ public final class Ffmpeg {
 
     /**
      * Whether its MP4 holds H.264, which web browsers play: FFmpeg writes it so with x264 only, else MPEG-4 Part 2,
-     * which desktop players play and browsers do not.
+     * which players such as VLC play and browsers do not.
      */
     public boolean writesH264() {
         try {
@@ -124,21 +128,38 @@ public final class Ffmpeg {
         return names;
     }
 
+    /**
+     * What the program answers to {@code what}, within {@link #ASKED}: written to a file, not read as it comes, so
+     * that a program that never ends is not waited for. Its lists are kept while the program's file is the same — the
+     * dialog reads them again as it follows a download.
+     */
     private String ask(String what) throws IOException {
-        Process process = new ProcessBuilder(program.toString(), "-hide_banner", what).redirectErrorStream(true).start();
-        process.getOutputStream().close();
-        byte[] answer = process.getInputStream().readAllBytes();
-        try {
-            if (!process.waitFor(ASKED.toSeconds(), TimeUnit.SECONDS)) {
-                process.destroyForcibly();
-                throw new IOException("ffmpeg did not answer " + what + " in " + ASKED.toSeconds() + " s.");
-            }
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            process.destroyForcibly();
-            throw new IOException("interrupted");
+        String kept = program + "|" + Files.getLastModifiedTime(program).toMillis() + "|" + Files.size(program) + "|" + what;
+        if (!what.equals("-version")) {
+            String known = LISTS.get(kept);
+            if (known != null) return known;
         }
-        return new String(answer, StandardCharsets.UTF_8);
+        Path said = Files.createTempFile("jtests-ffmpeg-", ".txt");
+        try {
+            Process process = new ProcessBuilder(program.toString(), "-hide_banner", what).redirectErrorStream(true)
+                    .redirectOutput(said.toFile()).start();
+            process.getOutputStream().close();
+            try {
+                if (!process.waitFor(ASKED.toSeconds(), TimeUnit.SECONDS)) {
+                    process.destroyForcibly();
+                    throw new IOException(program + " did not answer " + what + " in " + ASKED.toSeconds() + " s.");
+                }
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                process.destroyForcibly();
+                throw new IOException("interrupted");
+            }
+            String answer = Files.readString(said, StandardCharsets.UTF_8);
+            if (!what.equals("-version") && process.exitValue() == 0) LISTS.put(kept, answer);
+            return answer;
+        } finally {
+            Files.deleteIfExists(said);
+        }
     }
 
     /** A frame's JPEG at the first frame's size: as it is, or fitted to it — FFmpeg's stream keeps one size. */
@@ -164,7 +185,10 @@ public final class Ffmpeg {
                 // the frames as JTests passes them: JPEG pictures one after another, ten a second
                 "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", Integer.toString(FPS), "-i", "-",
                 // even sizes and 4:2:0 colours: what every player of an MP4 or a WebM reads
-                "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-pix_fmt", "yuv420p", "-f", format.extension(), out.toString()));
+                "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-pix_fmt", "yuv420p"));
+        // an MP4 without x264 is MPEG-4 Part 2, whose default bitrate blurs a page's text: its quality asked instead
+        if (format == MovieFormat.MP4 && !writesH264()) command.addAll(List.of("-q:v", "3"));
+        command.addAll(List.of("-f", format.extension(), out.toString()));
         Path said = Files.createTempFile("jtests-ffmpeg-", ".txt");
         try {
             Process process = new ProcessBuilder(command).redirectOutput(ProcessBuilder.Redirect.DISCARD)

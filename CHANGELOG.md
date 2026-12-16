@@ -62,7 +62,7 @@ them, with nothing else to install.
   MP4 and WebM are written by an FFmpeg, which JTests runs and never carries, asking for no codec: the movie is
   written with that FFmpeg's own, under its terms. The FFmpeg used is the one the user chose in the dialog, else the
   one JTests downloaded on their request — FFmpeg 9.1, BtbN's LGPL build, pinned and checked by its SHA-256, its
-  program and licence kept in `~/.jtests/ffmpeg/`; its MP4 has no H.264, for desktop players, its WebM plays in
+  program and licence kept in `~/.jtests/ffmpeg/`; its MP4 has no H.264, for players such as VLC, its WebM plays in
   browsers too —, else the one on the PATH; a link opens ffmpeg.org's download page. The frames come from
   Playwright's screencast, which needs no FFmpeg; a demo is filmed 20 minutes at most. The movie shows the pages as the
   browser shows them — a username a page shows, never a password it masks —, which the dialog says.

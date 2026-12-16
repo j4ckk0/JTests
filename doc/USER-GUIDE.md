@@ -86,7 +86,7 @@ It works in three modes, from one page, **Build**:
   taken only when its SHA-256 is the one JTests was tried with, its program and licence kept in `~/.jtests/ffmpeg/`),
   or the one on your `PATH`. **Where to get FFmpeg** opens ffmpeg.org's download page. JTests carries none and asks
   for no codec, so the movie is written with that FFmpeg's own, under its terms; the build JTests downloads has no
-  H.264 encoder, so its MP4 plays in desktop players and not in web browsers — its WebM plays in both. The movie shows
+  H.264 encoder, so its MP4 plays in players such as VLC and not in web browsers — its WebM plays in both. The movie shows
   the pages as the browser shows them — a username where a page shows it, never a password the page masks —: watch it
   before you share it. A demo is filmed 20 minutes at most.
 - **Test**: runs the test as its JUnit class in a JVM of its own, as CI would — quickly, without highlights —, **one

@@ -102,6 +102,33 @@ class FfmpegTest {
     }
 
     @Test
+    void asksAnMp4WithoutH264ForItsQualityTheTextOfAPageReadable(@TempDir Path folder) throws Exception {
+        for (boolean x264 : List.of(false, true)) {
+            Path build = Files.createDirectories(folder.resolve(x264 ? "x264" : "lgpl"));
+            standIn(build, "' E mp4             MP4'", x264 ? "' V....D libx264   H.264'" : "' V....D mpeg4   MPEG-4 part 2'", false);
+            Ffmpeg ffmpeg = Ffmpeg.in(build.toString()).orElseThrow();
+            assertEquals(x264, ffmpeg.writesH264());
+            try (Film film = new Film()) {
+                film.add(frame(0xff0000, 1_000));
+                film.end(1_000);
+                ffmpeg.write(film, MovieFormat.MP4, build.resolve("demo.mp4"));
+            }
+            List<String> arguments = Files.readAllLines(build.resolve("arguments.txt"));
+            assertEquals(!x264, arguments.contains("-q:v"), "x264's own defaults kept: " + arguments);
+        }
+    }
+
+    @Test
+    void doesNotWaitForAProgramThatNeverAnswers(@TempDir Path folder) throws Exception {
+        Path program = folder.resolve("ffmpeg");
+        Files.writeString(program, "#!/bin/sh\nexec sleep 60\n");
+        Files.setPosixFilePermissions(program, PosixFilePermissions.fromString("rwxr-xr-x"));
+        long start = System.nanoTime();
+        assertThrows(java.io.IOException.class, () -> new Ffmpeg(program).version());
+        assertTrue(System.nanoTime() - start < java.time.Duration.ofSeconds(20).toNanos());
+    }
+
+    @Test
     void saysWhyItCouldNotWrite(@TempDir Path folder) throws Exception {
         standIn(folder, "", "", true);
         Ffmpeg ffmpeg = Ffmpeg.in(folder.toString()).orElseThrow();

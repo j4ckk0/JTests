@@ -96,6 +96,8 @@ public final class FfmpegChoice implements AutoCloseable {
     private final HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(CONNECT).build();
     private volatile Download download = Download.IDLE;
     private volatile boolean cancelAsked;
+    /** The download under way: interrupted on Cancel, a server that stopped sending waited for no longer. */
+    private volatile java.util.concurrent.Future<?> running;
     /** The builds downloaded: the pinned ones, or a test's. */
     volatile List<FfmpegRelease> releases = FfmpegRelease.PINNED;
     /** Where a build's archive is downloaded from: its GitHub release, or a test's server. */
@@ -201,13 +203,17 @@ public final class FfmpegChoice implements AutoCloseable {
         FfmpegRelease release = downloadable().orElseThrow(() -> new JTestsException(Said.of("movie.ffmpegNoBuild", WHERE_TO_GET)));
         cancelAsked = false;
         download = new Download(Status.DOWNLOADING, 0, release.size(), null);
-        worker.execute(() -> run(release));
+        running = worker.submit(() -> run(release));
         return download;
     }
 
-    /** Stops a download under way, between its chunks; what it wrote is deleted. */
+    /** Stops a download under way, at once, even waiting for a server; what it wrote is deleted. */
     public Download cancelDownload() {
-        if (download.running()) cancelAsked = true;
+        if (download.running()) {
+            cancelAsked = true;
+            java.util.concurrent.Future<?> under = running;
+            if (under != null) under.cancel(true);
+        }
         return download;
     }
 
@@ -242,12 +248,11 @@ public final class FfmpegChoice implements AutoCloseable {
             Files.move(unpacked, kept);
             end = new Download(Status.DONE, release.size(), release.size(), null);
             LOG.info(() -> "FFmpeg downloaded: " + kept.resolve(release.program()));
-        } catch (Cancelled cancelled) {
-            end = new Download(Status.CANCELLED, 0, release.size(), null);
-        } catch (JTestsException refused) {
-            end = new Download(Status.FAILED, 0, release.size(), refused.said());
         } catch (IOException | RuntimeException failed) {
-            end = new Download(Status.FAILED, 0, release.size(), Said.of("movie.ffmpegNotDownloaded", why(failed)));
+            // a cancel interrupts a wait for the server too, which ends in an error of its own
+            if (cancelAsked) end = new Download(Status.CANCELLED, 0, release.size(), null);
+            else if (failed instanceof JTestsException refused) end = new Download(Status.FAILED, 0, release.size(), refused.said());
+            else end = new Download(Status.FAILED, 0, release.size(), Said.of("movie.ffmpegNotDownloaded", why(failed)));
         } finally {
             try {
                 delete(work);

@@ -111,8 +111,8 @@ holds their licence texts in `licences/`, `jre/legal/` and `node/LICENSE`.
   downloaded, else the one on your `PATH`. The formats it writes, their codecs, licences and patents are those of
   that build. On your request (*Movie… ▸ Download FFmpeg*), JTests downloads one pinned build from BtbN's
   FFmpeg-Builds on GitHub (FFmpeg 9.1, LGPL v3; its build scripts MIT), checks its SHA-256, and keeps its `ffmpeg`
-  and its licence in `~/.jtests/ffmpeg/`; that build has no H.264 encoder, so its MP4 plays in desktop players, not
-  in web browsers. Without FFmpeg, a movie is an animated GIF, which JTests writes itself with the Java runtime's own
+  and its licence in `~/.jtests/ffmpeg/`; that build has no H.264 encoder, so its MP4 plays in players such as VLC,
+  not in web browsers. Without FFmpeg, a movie is an animated GIF, which JTests writes itself with the Java runtime's own
   image classes.
 - **No model is published with JTests**: neither llama.cpp nor Qwen3-1.7B, nor the model packs that carried them.
   Ollama runs the same model; or JTests downloads llama.cpp and the model from their authors when you ask it

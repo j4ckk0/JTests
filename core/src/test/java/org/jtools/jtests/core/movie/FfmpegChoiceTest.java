@@ -233,9 +233,10 @@ class FfmpegChoiceTest {
         long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
         while (choice.download().done() == 0 && System.nanoTime() < deadline) Thread.sleep(10);
         assertEquals("movie.ffmpegDownloading", assertThrows(JTestsException.class, choice::startDownload).said().key(), "one at a time");
+        // the server sends nothing more: Cancel does not wait for it
         choice.cancelDownload();
-        held.countDown();
         assertEquals(FfmpegChoice.Status.CANCELLED, ended(choice).status());
+        held.countDown();
         try (Stream<Path> left = Files.list(data)) {
             assertEquals(List.of(), left.toList());
         }
