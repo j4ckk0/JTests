@@ -23,11 +23,9 @@ package org.jtools.jtests.runner;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.UnaryOperator;
 
-import org.jtools.framework.support.Json;
 import org.junit.platform.engine.TestExecutionResult;
 import org.junit.platform.engine.discovery.DiscoverySelectors;
 import org.junit.platform.launcher.Launcher;
@@ -39,14 +37,11 @@ import org.junit.platform.launcher.core.LauncherFactory;
 
 /**
  * The main class of a run's own JVM: the classes named on its command line run on the JUnit Platform — a test class
- * by Jupiter, a suite by the suite engine — and each test's start and end are told on standard output as one line
- * {@value #PREFIX} and a JSON object, which {@link JUnitTestExecutor} reads. Exits 1 when a test, or a class's
- * set-up, failed; else 0, skipped and aborted tests included.
+ * by Jupiter, a suite by the suite engine — and each test's start and end are told on standard output, a line each
+ * ({@link ChildReport}), which {@link JUnitTestExecutor} reads. Exits 1 when a test, or a class's set-up, failed; else
+ * 0, skipped and aborted tests included.
  */
 public final class JUnitChildRunner {
-
-    /** What starts a line of the run's reports, among what the tests themselves print. */
-    static final String PREFIX = "@@jtests ";
 
     private JUnitChildRunner() {}
 
@@ -73,12 +68,12 @@ public final class JUnitChildRunner {
         @Override
         public void executionStarted(TestIdentifier id) {
             results.started(id);
-            if (id.isTest()) tell("started", id, null, 0, null);
+            if (id.isTest()) tell(true, id, null, 0, null, null);
         }
 
         @Override
         public void executionSkipped(TestIdentifier id, String reason) {
-            if (id.isTest()) tell("finished", id, "SKIPPED", 0, reason);
+            if (id.isTest()) tell(false, id, "SKIPPED", 0, reason, null);
         }
 
         @Override
@@ -86,29 +81,14 @@ public final class JUnitChildRunner {
             long duration = results.elapsedMs(id);
             if (!JUnitResults.told(id, result)) return;
             if (result.getStatus() == TestExecutionResult.Status.FAILED) failed.set(true);
-            Map<String, Object> event = event("finished", id, JUnitResults.outcome(result).name(), duration, null);
-            result.getThrowable().ifPresent(error -> {
-                event.put("message", String.valueOf(error.getMessage()));
-                event.put("trace", JUnitResults.trace(error, UnaryOperator.identity()));
-            });
-            out.println(PREFIX + Json.write(event));
+            Throwable error = result.getThrowable().orElse(null);
+            tell(false, id, JUnitResults.outcome(result).name(), duration, error == null ? null : String.valueOf(error.getMessage()),
+                    error == null ? null : JUnitResults.trace(error, UnaryOperator.identity()));
         }
 
-        private void tell(String kind, TestIdentifier id, String status, long duration, String message) {
-            Map<String, Object> event = event(kind, id, status, duration, message);
-            out.println(PREFIX + Json.write(event));
-        }
-
-        private static Map<String, Object> event(String kind, TestIdentifier id, String status, long duration, String message) {
-            Map<String, Object> event = Json.obj();
-            event.put("event", kind);
-            event.put("testClass", JUnitResults.classOf(id, ""));
-            event.put("testMethod", JUnitResults.methodOf(id));
-            event.put("displayName", id.getDisplayName());
-            if (status != null) event.put("status", status);
-            event.put("durationMs", duration);
-            if (message != null) event.put("message", message);
-            return event;
+        private void tell(boolean started, TestIdentifier id, String status, long duration, String message, String trace) {
+            out.println(new ChildReport(started, JUnitResults.classOf(id, ""), JUnitResults.methodOf(id), id.getDisplayName(), status,
+                    duration, message, trace).line());
         }
     }
 }

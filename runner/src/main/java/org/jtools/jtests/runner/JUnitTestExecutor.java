@@ -44,7 +44,6 @@ import javax.tools.JavaFileObject;
 import javax.tools.StandardJavaFileManager;
 import javax.tools.ToolProvider;
 
-import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.port.TestExecutor;
 
 /**
@@ -147,19 +146,18 @@ public final class JUnitTestExecutor implements TestExecutor {
 
     /** One line of the child's: a report to the listener as a result, anything else as output. */
     private static void report(String line, Listener listener) {
-        if (!line.startsWith(JUnitChildRunner.PREFIX)) {
+        if (!ChildReport.isReport(line)) {
             listener.output(line);
-        } else if (Json.parse(line.substring(JUnitChildRunner.PREFIX.length())) instanceof Map<?, ?> event) {
-            String testClass = String.valueOf(event.get("testClass")), name = String.valueOf(event.get("displayName"));
-            if ("started".equals(event.get("event"))) {
-                listener.testStarted(testClass, name);
-            } else {
-                String method = event.get("testMethod") instanceof String m ? m : "";
-                listener.testFinished(new TestResult(testClass, method, name, TestOutcome.valueOf(String.valueOf(event.get("status"))),
-                        event.get("durationMs") instanceof Number ms ? ms.longValue() : 0,
-                        (String) event.get("message"), (String) event.get("trace")));
-            }
+            return;
         }
+        ChildReport.read(line).ifPresent(report -> {
+            if (report.started()) {
+                listener.testStarted(report.testClass(), report.displayName());
+            } else {
+                listener.testFinished(new TestResult(report.testClass(), report.testMethod(), report.displayName(),
+                        TestOutcome.valueOf(String.valueOf(report.status())), report.durationMs(), report.message(), report.trace()));
+            }
+        });
     }
 
     private static String describe(Diagnostic<? extends JavaFileObject> diagnostic) {
