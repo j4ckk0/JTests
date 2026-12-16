@@ -156,7 +156,7 @@ class ChatCorpusTest {
         for (Corpus corpus : corpora()) for (Case one : corpus(corpus.resource())) {
             List<PlanStep> steps = corpus.steps();
             Outcome outcome = outcome(one.sentence(), steps, corpus.first());
-            boolean pass = one.expected().stream().anyMatch(expected -> expected.equals("none") ? none(outcome, corpus.first(), corpus.first() + corpus.steps().size() - 1) : matches(expected, outcome));
+            boolean pass = one.expected().stream().anyMatch(expected -> expected.equals("none") ? none(outcome, corpus.steps(), corpus.first()) : matches(expected, outcome));
             ChatCommand read = command(one.sentence(), steps, corpus.first());
             report.add(String.join("\t", one.id(), one.half(), one.status(), one.lang(), pass ? "pass" : "FAIL", outcome.route(), outcome.got(),
                     String.join(" | ", one.expected()), one.sentence(), outcome.asked(),
@@ -245,18 +245,32 @@ class ChatCorpusTest {
 
     /**
      * No edit and no command, as the helpdesk's set says it: small talk, or a change of the steps before the test's own
-     * — the site's opening, its login — or past its last, which the chat refuses.
+     * — the site's opening, its login — or past its last, a step moved next to one past it, or a check dropped from
+     * steps that have none, which the chat refuses.
      */
-    static boolean none(Outcome outcome, int first, int last) {
+    static boolean none(Outcome outcome, List<PlanStep> steps, int first) {
         if (outcome.got().equals("talk")) return true;
-        java.util.regex.Matcher numbers = java.util.regex.Pattern.compile("^\\w+ (\\d+(?:,\\d+)*)").matcher(outcome.got());
-        return numbers.find() && java.util.Arrays.stream(numbers.group(1).split(",")).mapToInt(Integer::parseInt).allMatch(number -> number < first || number > last);
+        int last = first + steps.size() - 1;
+        java.util.regex.Matcher numbers = java.util.regex.Pattern.compile("^(\\w+) (\\d+(?:,\\d+)*)(?: (?:before|after) (\\d+))?").matcher(outcome.got());
+        if (!numbers.find()) return false;
+        List<Integer> named = java.util.Arrays.stream(numbers.group(2).split(",")).map(Integer::parseInt).toList();
+        if (named.stream().allMatch(number -> number < first || number > last)) return true;
+        if (numbers.group(3) != null && Integer.parseInt(numbers.group(3)) > last) return true;
+        return numbers.group(1).equals("dropCheck") && named.stream().allMatch(number -> number >= first && number <= last
+                && steps.get(number - first).expected() == null);
     }
 
     /** Whether an expected outcome is the one the chat came to. */
     static boolean matches(String expected, Outcome outcome) {
         if (List.of("build", "ask", "edit").contains(expected)) return expected.equals(outcome.route());
         if (outcome.got().isEmpty()) return false;
+        // several edits: each in its turn, its text * or the same
+        if (expected.startsWith("several: ") && outcome.got().startsWith("several: ")) {
+            String[] want = expected.substring(9).split(" ; "), got = outcome.got().substring(9).split(" ; ");
+            if (want.length != got.length) return false;
+            for (int i = 0; i < want.length; i++) if (!matches(want[i].strip(), new Outcome(outcome.route(), got[i].strip(), outcome.asked()))) return false;
+            return true;
+        }
         int colon = expected.indexOf(": ");
         if (colon < 0) return expected.equals(outcome.got());
         int gotColon = outcome.got().indexOf(": ");
