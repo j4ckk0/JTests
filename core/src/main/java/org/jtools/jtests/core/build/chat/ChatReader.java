@@ -96,6 +96,8 @@ public final class ChatReader {
     /** Small talk the chat answers itself: a greeting, thanks, what it can do. */
     private static final Pattern GREETING = Pattern.compile("(?U)(?:hi|hello|hey|hiya|good\\s+(?:morning|afternoon|evening)|bonjour|bonsoir|salut|coucou)"
             + "(?:\\s*,?\\s*(?:there|you|all|everyone|jtests|[àa]\\s+(?:toi|vous)|tout\\s+le\\s+monde|toi))?");
+    /** A greeting before what is asked: "hello, …", "salut, …". */
+    private static final Pattern GREETING_FIRST = Pattern.compile("(?U)(?:hi|hello|hey|bonjour|bonsoir|salut|coucou)(?:\\s+(?:there|jtests|toi))?\\s*[,!.]\\s*");
     private static final Pattern THANKS = Pattern.compile("(?U)(?:thanks|thank\\s+you|thx|cheers|merci)"
             + "(?:\\s*,?\\s*(?:a\\s+lot|so\\s+much|very\\s+much|beaucoup|bien|mille\\s+fois|again|encore|!))*"
             + "(?:\\s*[,!.]?\\s*(?:thanks|thank\\s+you|merci)(?:\\s+(?:a\\s+lot|so\\s+much|beaucoup))?)?"
@@ -127,7 +129,9 @@ public final class ChatReader {
     /** "leave it as it was", "laisse comme c'était": what a no may say it wants instead. */
     private static final String AS_IT_WAS = "(?:leave|keep)\\s+(?:it|them|that)(?:\\s+(?:as\\s+it\\s+(?:was|is)|the\\s+way\\s+it\\s+(?:was|is)|as\\s+before|alone|like\\s+that))?|(?:laisse|laissez|garde|gardez)(?:-le|-la|-les)?"
             + "(?:\\s+(?:comme\\s+(?:c'[ée]tait|[çc]a|avant)|tel\\s+quel))?";
-    private static final Pattern NO = Pattern.compile("(?U)" + NO_WORD + "(?:\\s*[,;]?\\s*(?:" + NO_WORD + "|thanks|merci|" + AS_IT_WAS + "))*\\s*[.!]*");
+    /** "not that one", "pas celle-là": the change said back is not the one meant. */
+    private static final String NOT_THAT_ONE = "not\\s+(?:that|this)(?:\\s+one)?|pas\\s+(?:celle|celui|celles|ceux)-(?:l[àa]|ci)";
+    private static final Pattern NO = Pattern.compile("(?U)" + NO_WORD + "(?:\\s*[,;]?\\s*(?:" + NO_WORD + "|thanks|merci|" + NOT_THAT_ONE + "|" + AS_IT_WAS + "))*\\s*[.!]*");
     /**
      * The steps as the object of the edit verb, on the first line: "remove the steps about the cart" — never a page's
      * own steps reached through a preposition or a second action: "move to the next step".
@@ -167,7 +171,13 @@ public final class ChatReader {
             + "(?:before|after|between|avant|apr[eè]s|entre)(?!\\p{L})"
             + "|do\\s+(?:[\\p{L}\\d'-]+\\s+){0,4}?steps?\\s+(?:twice|again|two\\s+times)(?!\\p{L})"
             + "|check\\s+what\\s+(?:[\\p{L}\\d'-]+\\s+){0,5}?steps?\\s+(?:did|does|do)(?!\\p{L})"
-            + "|check\\s+after\\s+(?:[\\p{L}\\d'-]+\\s+){0,4}?steps?(?!\\p{L}))");
+            + "|check\\s+after\\s+(?:[\\p{L}\\d'-]+\\s+){0,4}?steps?(?!\\p{L})"
+            // a step made to do otherwise, named by its words: "make the category step pick Network"
+            + "|(?:make|have|let)\\s+the\\s+(?!(?:next|following|new|previous)(?!\\p{L}))(?:[\\p{L}\\d'-]+\\s+){1,4}?step\\s+(?!(?:check|verify|expect|show)(?!\\p{L}))\\p{L}"
+            // "fais choisir « Réseau » à l'étape de la catégorie"
+            + "|(?:fais|faites|faire)\\s+\\p{L}+[^\\n]*?\\s(?:[àa]|dans|pour)\\s+l'[ée]tape\\s+(?:de|du|des|d'|o[ùu])"
+            // a step slipped in among the others: "glisse une étape avant la déconnexion : …"
+            + "|(?:glisse[rz]?|slip|squeeze)\\s+(?:in\\s+)?(?:une|a|an|another)\\s+(?:autre\\s+)?(?:[ée]tape|step)(?!\\p{L}))");
     /** Every step at once, or a value replaced everywhere: no single edit, never steps to add. */
     private static final Pattern EVERY_STEP = Pattern.compile("(?U)(?<!\\p{L})(?:every|each|all(?:\\s+of)?(?:\\s+the)?|chaque|toutes\\s+les)\\s+(?:steps?|[ée]tapes?)(?!\\p{L})"
             + "|^(?:everywhere|partout)(?!\\p{L})"
@@ -230,24 +240,27 @@ public final class ChatReader {
             + STEPS + "(?:\\s+" + AGAIN + ")?\\s*[.!]?");
     /** "do step 3 twice", "refais l'étape 3 une deuxième fois": the step done again. */
     private static final Pattern DO_AGAIN = Pattern.compile("(?:do|redo|fais|faites|faire|refais|refaites|refaire)\\s+" + STEPS + "\\s+" + AGAIN + "\\s*[.!]?");
-    private static final Pattern SHOW_STEPS = Pattern.compile("(?:(?:show|list|display|give|" + fr("montr") + "|" + fr("affich") + "|" + fr("list") + "|" + fr("donn")
+    private static final Pattern SHOW_STEPS = Pattern.compile("(?:(?:where\\s+are\\s+we(?:\\s+at)?|on\\s+en\\s+est\\s+o[ùu])\\s*[,?]?\\s*)?(?:(?:show|list|display|give|" + fr("montr") + "|" + fr("affich") + "|" + fr("list") + "|" + fr("donn")
             + ")(?:\\s*-?\\s*(?:me|moi|nous))?\\s+(?:all\\s+)?"
             + "(?:the\\s+|les\\s+|toutes\\s+les\\s+)?(?:steps|[ée]tapes)(?:\\s+(?:of\\s+the\\s+test|du\\s+test))?"
-            + "|what\\s+are\\s+the\\s+steps|quelles\\s+sont\\s+les\\s+[ée]tapes|what's\\s+in\\s+the\\s+test|what\\s+is\\s+in\\s+the\\s+test"
+            + "|what\\s+are\\s+the\\s+steps|quelles\\s+sont\\s+les\\s+[ée]tapes|c'est\\s+quoi\\s+les\\s+[ée]tapes|what's\\s+in\\s+the\\s+test|what\\s+is\\s+in\\s+the\\s+test"
             + "|qu'y\\s+a-t-il\\s+dans\\s+le\\s+test|qu'est-ce\\s+qu'il\\s+y\\s+a\\s+dans\\s+le\\s+test)"
             + "(?:\\s+(?:so\\s+far|for\\s+now|now|jusqu'ici|pour\\s+l'instant|pour\\s+le\\s+moment|maintenant))?\\s*[.!]?");
-    private static final Pattern EXPLAIN = Pattern.compile("(?:what\\s+does|what\\s+is|what's|explain|describe|que\\s+fait|qu'est-ce\\s+que\\s+fait|" + fr("expliqu")
+    private static final Pattern EXPLAIN = Pattern.compile("(?:(?:what\\s+does|what\\s+is|what's|explain|describe|que\\s+fait|qu'est-ce\\s+que\\s+fait|" + fr("expliqu") + "(?:-moi|-nous)?"
+            + "|why\\s+(?:is\\s+there|do\\s+we\\s+have|do\\s+you\\s+have|have\\s+you\\s+put)(?:\\s+a)?|pourquoi\\s+(?:il\\s+y\\s+a|y\\s+a-t-il)(?:\\s+une)?"
             + "|d[ée]cris|c'est\\s+quoi|[àa]\\s+quoi\\s+sert|(?:elle|il)\\s+sert\\s+[àa]\\s+quoi|(?:elle|il)\\s+fait\\s+quoi"
             // "what's the check on step 6?", "quelle est la vérification de l'étape 6 ?"
             + "|(?:what's|what\\s+is|what\\s+are)\\s+(?:the\\s+)?(?:checks?|expected\\s+results?)\\s+(?:on|of|for|at|in)"
-            + "|quelle\\s+est\\s+la\\s+v[ée]rification\\s+(?:de|[àa])|que\\s+v[ée]rifie)\\s+" + STEP
-            + "(?:\\s+(?:do|for|check|verify|v[ée]rifie))?\\s*[.!]?");
+            + "|quelle\\s+est\\s+la\\s+v[ée]rification\\s+(?:de|[àa])|que\\s+v[ée]rifie|qu'est-ce\\s+que\\s+v[ée]rifie)\\s+" + STEP
+            + "(?:\\s+(?:do|for|check|verify|v[ée]rifie))?"
+            // "l'étape 1 sert à quoi ?", "step 5 is for what?"
+            + "|" + STEP + "\\s+(?:sert\\s+[àa]\\s+quoi|fait\\s+quoi|v[ée]rifie\\s+quoi|is\\s+for\\s+what|does\\s+what|checks\\s+what))\\s*[.!]?");
     /**
      * A question about a step named by its words, not its number: "what does the borrow step check?", "à quoi sert
      * l'étape de l'emprunt ?" — answered once the words name one step (StepNumbering.question), else with the list.
      */
-    static final Pattern ABOUT_A_STEP = Pattern.compile("(?U)(?:what\\s+does|what\\s+is|what's|explain|describe|que\\s+fait|qu'est-ce\\s+que\\s+fait|" + fr("expliqu")
-            + "|d[ée]cris|c'est\\s+quoi|[àa]\\s+quoi\\s+sert|que\\s+v[ée]rifie)\\s+(?:[^\\d\\n:]{0,60}?(?<!\\p{L}))?(?:step|l'[ée]tape|[ée]tape)(?!s|\\p{L})"
+    static final Pattern ABOUT_A_STEP = Pattern.compile("(?U)(?:what\\s+does|what\\s+is|what's|explain|describe|que\\s+fait|qu'est-ce\\s+que\\s+fait|" + fr("expliqu") + "(?:-moi|-nous)?"
+            + "|d[ée]cris|c'est\\s+quoi|[àa]\\s+quoi\\s+sert|que\\s+v[ée]rifie|qu'est-ce\\s+que\\s+v[ée]rifie)\\s+(?:[^\\d\\n:]{0,60}?(?<!\\p{L}))?(?:step|l'[ée]tape|[ée]tape)(?!s|\\p{L})"
             + "[^\\d\\n:]{0,40}");
     /** What a step's expected result is called: "the check of step 4", "la vérification de l'étape 4". */
     private static final String CHECK_NOUN = "(?:the\\s+|a\\s+|la\\s+|les\\s+|une\\s+|le\\s+|l'|un\\s+)?(?:checks?|expected\\s+results?|expectations?|v[ée]rifications?|v[ée]rifs?"
@@ -269,11 +282,17 @@ public final class ChatReader {
             + "(?:check|verify|expect|show|make\\s+sure|ensure|confirm|assure-toi|assurez-vous|" + fr("v[ée]rifi") + ")(?:\\s+(?:that|que|qu'))?\\s*[:,;—–-]?\\s*(.+)",
             Pattern.DOTALL);
     private static final Pattern LOGIN_BY_HAND = Pattern.compile("(?:(?:(?:i'll|i\\s+will|let\\s+me|i\\s+want\\s+to|i'd\\s+rather)\\s+)?(?:log\\s*in|login|sign\\s*in)|connexion|se\\s+connecter"
-            + "|connecte-toi|connectez-vous|je\\s+(?:vais\\s+)?me\\s+connecter(?:ai|ais)?|je\\s+me\\s+connecte)\\s+(?:by\\s+hand|manually|[àa]\\s+la\\s+main|manuellement|manuelle"
-            + "|(?:by\\s+)?myself|on\\s+my\\s+own|(?:par\\s+)?moi[-\\s]m[eê]me|tout\\s+seul|toute\\s+seule)\\s*(?:instead)?\\s*[.!]?");
+            + "|connecte-toi|connectez-vous|je\\s+(?:vais\\s+)?me\\s+connecter(?:ai|ais)?|je\\s+me\\s+connecte|laisse[sz]?-moi\\s+me\\s+connecter)\\s+(?:by\\s+hand|manually|[àa]\\s+la\\s+main|manuellement|manuelle"
+            + "|(?:by\\s+)?myself|on\\s+my\\s+own|(?:par\\s+)?moi[-\\s]m[eê]me|tout\\s+seul|toute\\s+seule)\\s*(?:instead)?"
+            // why: "there's a captcha", "il y a un captcha"
+            + "(?:\\s*[,;:—–-]\\s*(?:there's|there\\s+is|it\\s+has|it's|because|as|since|il\\s+y\\s+a|parce\\s+qu|car|c'est)(?!\\p{L})[^\\n]*)?\\s*[.!]?");
     private static final Pattern RENAME = Pattern.compile("(?:rename|describe|" + fr("renomm") + "|d[ée]crire|d[ée]cris)\\s+" + STEP + "\\s*(?:as\\s+|to\\s+|comme\\s+|en\\s+)?[:,;-]?\\s*(.+)",
             Pattern.DOTALL);
     private static final Pattern CHANGE = Pattern.compile("(?:change|replace|modify|modifier?|modifiez|remplacer?|remplacez)\\s+" + STEP + "\\s*[:,;-]?\\s*(.+)",
+            Pattern.DOTALL);
+    /** "at step 7, open All tickets instead", "à l'étape 7, ouvre plutôt « Tous les tickets »": the step does another thing. */
+    private static final Pattern CHANGE_AT = Pattern.compile("(?:at|in|on|for|[àa]|dans|pour)\\s+" + STEP + "\\s*[:,;—–-]\\s*"
+            + "((?:(?!(?:check|verify|expect|v[ée]rifi)\\w*(?!\\p{L}))[^\\n])*(?<!\\p{L})(?:instead|rather|plut[ôo]t|[àa]\\s+la\\s+place)(?!\\p{L})[^\\n]*)",
             Pattern.DOTALL);
 
     /** Numbers said in words, up to twenty, in English and French: what a step reference may say instead of figures. */
@@ -342,7 +361,10 @@ public final class ChatReader {
         String talk = lowered(said).replaceAll("[\\s.!?,;:)(]+$", "").replaceAll("^[\\s(]+", "");
         if (GREETING.matcher(talk).matches()) return new Talk(said, Said.of("chat.hello"));
         if (THANKS.matcher(talk).matches()) return new Talk(said, Said.of("chat.welcome"));
-        if (WHAT_I_DO.matcher(talk).matches()) return new Talk(said, Said.of("chat.whatIDo"));
+        // "hello, what can you do?": the question answered, the greeting with it
+        Matcher greeted = GREETING_FIRST.matcher(talk);
+        String asking = greeted.lookingAt() ? talk.substring(greeted.end()) : talk;
+        if (WHAT_I_DO.matcher(asking).matches()) return new Talk(said, Said.of("chat.whatIDo"));
         if (RUN_THE_TEST.matcher(polite(talk)).matches()) return new Talk(said, Said.of("chat.howToRun"));
         String asked = inFigures(polite(said));
         String lower = lowered(asked);
@@ -359,7 +381,7 @@ public final class ChatReader {
         if (replace.matches()) return replaced(asked, replace, 1, 2);
         if (SHOW_STEPS.matcher(lower).matches()) return new ShowSteps();
         Matcher explain = EXPLAIN.matcher(lower);
-        if (explain.matches()) return new Explain(Integer.parseInt(explain.group(1)));
+        if (explain.matches()) return new Explain(Integer.parseInt(explain.group(1) != null ? explain.group(1) : explain.group(2)));
         if (ABOUT_A_STEP.matcher(lower).matches()) return new Unclear(said);
         Matcher duplicate = DUPLICATE.matcher(lower);
         if (duplicate.matches()) {
@@ -385,6 +407,8 @@ public final class ChatReader {
             Matcher check = expect.matcher(lower);
             if (check.matches()) return new Expect(Integer.parseInt(check.group(1)), asked.substring(check.start(2)).strip());
         }
+        Matcher changeAt = CHANGE_AT.matcher(lower);
+        if (changeAt.matches()) return new Change(Integer.parseInt(changeAt.group(1)), asked.substring(changeAt.start(2)).strip());
         Matcher made = EXPECT_MADE.matcher(lower);
         if (made.matches()) {
             return new Expect(Integer.parseInt(made.group(1) != null ? made.group(1) : made.group(2)), asked.substring(made.start(3)).strip());

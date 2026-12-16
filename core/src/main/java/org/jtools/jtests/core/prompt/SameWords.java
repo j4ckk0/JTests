@@ -71,7 +71,10 @@ public final class SameWords {
             List.of("address", "adresse"),
             List.of("email", "mail", "courriel"),
             List.of("report", "rapport"),
-            List.of("send", "sent", "envoi", "envoy"));
+            List.of("send", "sent", "envoi", "envoy", "submit", "submitted", "soumet", "soumettre", "soumission"),
+            List.of("title", "titre"),
+            List.of("category", "categories", "categorie"),
+            List.of("create", "created", "creat", "creation", "cree", "creer"));
 
     private SameWords() {}
 

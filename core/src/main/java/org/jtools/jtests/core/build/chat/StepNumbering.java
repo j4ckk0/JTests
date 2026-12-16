@@ -201,6 +201,9 @@ public final class StepNumbering {
         return edit ? Optional.of(read) : Optional.empty();
     }
 
+    /** "the last step", "la dernière étape": the test's last, whatever its words. */
+    private static final Pattern LAST_STEP = Pattern.compile("(?U)(?<!\\p{L})(?:(?:the\\s+)?(?:last|final)\\s+step|(?:la\\s+)?derni[eè]re\\s+[ée]tape|l'[ée]tape\\s+finale)(?!\\p{L})");
+
     /**
      * The answer to a question about a step named by its words (ChatReader.ABOUT_A_STEP): what it does when the words
      * name one step, else the steps shown; empty for any other sentence.
@@ -209,6 +212,8 @@ public final class StepNumbering {
         // read as ChatCommand reads it: "ok so", "please" and the question mark around it taken off
         String lower = ChatReader.polite(sentence).toLowerCase(Locale.ROOT).replace('’', '\'');
         if (!ChatReader.ABOUT_A_STEP.matcher(lower).matches()) return Optional.empty();
+        // "explain the last step", "explique-moi la dernière étape"
+        if (LAST_STEP.matcher(lower).find() && !steps.isEmpty()) return Optional.of(new ChatCommand.Explain(first + steps.size() - 1));
         String numbered = numbering(sentence, steps, first).text();
         return Optional.of(numbered.isEmpty() || !(ChatCommand.read(numbered) instanceof ChatCommand.Explain explain) ? new ChatCommand.ShowSteps()
                 : explain);

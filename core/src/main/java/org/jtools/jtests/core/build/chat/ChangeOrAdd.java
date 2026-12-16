@@ -83,6 +83,8 @@ public final class ChangeOrAdd {
             + "|[àa]\\s+la\\s+fin|au\\s+d[ée]but|en\\s+premier|en\\s+dernier|(?:to\\s+)?(?:right\\s+|just\\s+|juste\\s+)?(?:before|after|avant|apr[eè]s)\\s+(.+))[\\s.!?]*$");
     /** Two steps swapped: "swap the dates and the search", "inverse la recherche et les dates". */
     private static final Pattern SWAPPING = Pattern.compile("(?U)^(?:swap|switch|flip|exchange|invert|inverse[rz]?|permute[rz]?|[ée]change[rz]?)\\s+(.+)$");
+    /** Two things named together: what a swap needs. */
+    private static final Pattern TWO_THINGS = Pattern.compile("(?U)(?<!\\p{L})(?:and|with|et|avec)(?!\\p{L})");
     /** A step given another name: "relabel the dates step as …", "appelle l'étape de réservation …". */
     private static final Pattern RENAMING = Pattern.compile("(?U)^(?:rename|relabel|retitle|call|renomme[rz]?|appelle[rz]?|change\\s+le\\s+libell[ée]\\s+de)\\s+(.+)$");
     /** What a step should do: "the search should be for Marseille", "l'étape où on clique sur Book doit cliquer …". */
@@ -153,7 +155,8 @@ public final class ChangeOrAdd {
         if (moving.matches() && !A_PLACE_TO_GO.matcher(moving.group(1)).find() && (STEP_WORD.matcher(moving.group(1)).find() || names(moving.group(1), steps))
                 && (moving.group(2) == null || names(moving.group(2), steps))) return true;
         Matcher swapping = SWAPPING.matcher(lower);
-        if (swapping.matches() && names(swapping.group(1), steps)) return true;
+        // two things swapped — "swap the dates and the search" —, never one set: "switch the filter to Open"
+        if (swapping.matches() && TWO_THINGS.matcher(swapping.group(1)).find() && names(swapping.group(1), steps)) return true;
         Matcher renaming = RENAMING.matcher(lower);
         if (renaming.matches() && (STEP_WORD.matcher(renaming.group(1)).find() || names(QUOTED.matcher(renaming.group(1)).replaceAll(" "), steps))) return true;
         Matcher should = SHOULD.matcher(lower);

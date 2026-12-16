@@ -590,3 +590,11 @@ t446	tune	ok	en	then the page should show the total	build	wrong direction: what 
 t447	tune	ok	en	move the slider to the end	ask	no step's words, but a move to an edge is asked about, as before round 4
 t448	tune	ok	fr	déplace le curseur à la fin	ask	no step's words, but a move to an edge is asked about, as before round 4
 t449	tune	ok	en	put the backpack in the cart before paying	build	wrong direction: a thing put in a place on the page (round 4)
+t450	tune	ok	en	hi, open the inventory	build	a greeting before steps to add: the steps, not small talk (round 5)
+t451	tune	ok	fr	salut, ouvre l'inventaire	build	une salutation avant des étapes : les étapes (round 5)
+t452	tune	ok	en	let the next step load	build	the page's next step, never a test's step made to do otherwise (round 5)
+t453	tune	ok	fr	fais défiler jusqu'à l'étape de paiement	build	le défilement de la page jusqu'à son étape, pas une étape du test changée (round 5)
+t454	tune	ok	en	switch the currency to euros	build	one thing set on the page, never two steps swapped (round 5)
+t455	tune	ok	en	nope, not that one	no	a no that says the change said back is not the one meant (round 5)
+t456	tune	ok	en	at step 4, open the account page instead	change 4: open the account page instead	a step's action replaced at its number (round 5)
+t457	tune	ok	fr	à l’étape 4, vérifie plutôt le total	expect 4: *	a check at a step is no change of its action: its check, as before (round 5)
