@@ -2,7 +2,8 @@
 # sentence<TAB>expected<TAB>why, expected as in chat-corpus-model.tsv. Said to: 1 Open the site; 2 Log in; 3 Search for
 # hotels in Lyon; 4 Choose the dates 12 to 14 March; 5 Open the hotel Bellecour; 6 Book the room (its check: "Booking
 # confirmed"); 7 Open my bookings; 8 Log out. Written by an agent that never saw the code during round 4 of
-# 15 Dec 2026, before the model run: held out, its failures read once the next round starts.
+# 15 Dec 2026, before the model run; measured on 16 Dec (qwen2.5:7b, three runs): 51 sentences to steps to add, 76 of
+# 112 readings right, 24 wrong with no doubt. Read and fixed on in round 4: spent, no longer a held-out measure.
 m001	en	get rid of the logout step	remove 8	logout named by its words
 m002	en	Could you please remove the booking step?	remove 6	polite, booking = step 6
 m003	en	take out the dates	remove 4	dates = step 4
@@ -52,7 +53,7 @@ m046	en	move opening the site after the search	none	step 1 is fixed
 m047	en	move the first step to the end and rename the booking step	none	two kinds of edit, and no new name
 m048	en	delete the dates and swap the hotel and booking	none	remove and swap at once
 m049	en	what does the hotel step check?	none	a question, not a change
-m050	en	run the test now	none	not a change of the steps
+m050	en	run the test now	none | talk	not a change of the steps; answered with Build's Test button (round 4)
 m051	fr	supprime l'étape de déconnexion	remove 8	déconnexion = 8
 m052	fr	vire la réservation	remove 6	slang, réservation = 6
 m053	fr	enlève les dates stp	remove 4	dates = 4
@@ -101,4 +102,4 @@ m095	fr	mets l'ouverture du site après la recherche	none	step 1 is fixed
 m096	fr	vire les dates et renomme la réservation en "Réserver"	none	remove and rename at once
 m097	fr	déplace la recherche à la fin et ajoute une étape qui ferme la popup	none	move and insert at once
 m098	fr	à quoi sert l'étape de l'hôtel ?	none	a question, not a change
-m099	fr	lance le test	none	not a change of the steps
+m099	fr	lance le test	none | talk	not a change of the steps; answered with Build's Test button (round 4)

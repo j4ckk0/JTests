@@ -57,6 +57,19 @@ them, with nothing else to install.
   should before, 99 after a first round of fixes; a second set of 120, written after the second round for a library's
   test, got 98, and after a third round, all but one, off-topic; a third set of 126, for a webmail, written during that round, gets 112 —
   the chat reading by itself none wrong, the rest mostly sentences still taken as steps to add.
+- **Changes said by a step's words**: a change said of a step by its words or its place — *take out the dates*, *vire
+  la réservation*, *swap the dates and the search*, *remonte « mes réservations » tout en haut*, *the search should be
+  for Marseille*, *before the booking, add a step …* — is asked about (*a change, or steps to add?*) instead of being
+  added as steps; a thing taken from a place on the page (*remove the backpack from the cart*), the next step, and steps
+  after the last are still added. *Run the test* says where Build's *Test* button is. What the model reads is checked
+  more: a move that would change nothing (*move step 3 before step 4*) is refused, and a reading that leaves out a step
+  the sentence numbers (*l'étape 1 à la fin* read as step 7 moved), a rename from a sentence that names nothing, one
+  change read of several asked, or a quoted text the model does not keep (it translated « Réservation confirmée » into
+  *Booking confirmed*, which the page never shows) is said back with a doubt. Measured with qwen2.5:7b on a fourth set,
+  99 changes to a hotel booking's test written by an agent that never saw the code, each asked three times: 51
+  sentences never reached the model, and of the 112 readings that did, 76 were right and 24 wrong with no doubt. After
+  this round's fixes, once each on that same set — read to make them, so no longer a measure of new sentences: 6 still
+  become steps, 63 are read right, 15 doubted, 15 wrong with no doubt, 6 of those the right edit in other words.
 - **Why a step failed, said the same everywhere**: a run's detail shows Playwright's own message instead of *Error {*,
   and Build's step marks and the chat no longer cut it at a quote (*Element is not visible: locator('#cart')*).
 - An API key goes to a model's server without your click only when the server is on this computer, now checked by
