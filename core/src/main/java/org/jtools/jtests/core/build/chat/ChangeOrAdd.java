@@ -57,6 +57,47 @@ public final class ChangeOrAdd {
     private static final Pattern AFTER_DOING = Pattern.compile("(?U)^(?:after|before|apr[eè]s|avant)\\s+"
             + "(?!(?:logging|signing)\\s+(?:in|on)(?!\\p{L})|s'[eê]tre\\s+connect|(?:d')?avoir\\s+connect)(\\p{L}+ing(?!\\p{L})[^,.;:\\n]*"
             + "|(?:avoir|d'avoir)\\s+[^,.;:\\n]+)");
+    /** Words a user starts with, saying nothing: "uh,", "ok so", "euh…", "alors". */
+    private static final Pattern FILLER = Pattern.compile("(?U)^[\\s,.…!]*(?:(?:uh|um|er|euh|ok|okay|so|alors|bon|like|hmm)(?!\\p{L})[\\s,.…!]*)*");
+    /** A step by its place, without its number: "the one before last", "l'avant-dernière", "the last two", "la dernière étape". */
+    private static final Pattern PLACE = Pattern.compile("(?U)(?<!\\p{L})(?:(?:the\\s+)?one\\s+before\\s+(?:the\\s+)?last|second\\s+to\\s+last|penultimate"
+            + "|(?:the\\s+)?last\\s+(?:one|two|three|step)|(?:the\\s+)?first\\s+one|l'avant-derni[eè]re|(?:les\\s+)?(?:deux|trois)\\s+derni[eè]res"
+            + "|la\\s+derni[eè]re(?:\\s+[ée]tape)?)(?!\\p{L})");
+    /** Where a thing is put on a page: "in the cart", "into the Trash", "dans ma liste". */
+    private static final Pattern A_PLACE_TO_GO = Pattern.compile("(?U)(?<!\\p{L})(?:into|onto|in|on|dans|sur|vers)(?!\\p{L})");
+    /** Where a thing is taken from or put in on a page: "from the cart", "du panier", "into the Trash", "dans ma liste". */
+    private static final Pattern A_PLACE_ON_THE_PAGE = Pattern.compile("(?U)(?<!\\p{L})(?:from|into|onto|out\\s+of|off|in|on|dans|du|des|sur|vers"
+            + "|de\\s+(?:la|l'|ma|mon|mes|ses|son|sa|ta|ton|tes))(?!\\p{L})");
+    /** The word "step" itself: a step, whatever else the words say. */
+    private static final Pattern STEP_WORD = Pattern.compile("(?U)(?<!\\p{L})(?:steps?|[ée]tapes?|v[ée]rif\\w*|checks?)(?!\\p{L})");
+    /** A text in quotes: a new value, never a step's words. */
+    private static final Pattern QUOTED = Pattern.compile("\"[^\"]*\"|“[^”]*”|«[^»]*»");
+    /** Steps taken out: "take out the dates", "vire la réservation", "dégage l'avant-dernière". */
+    private static final Pattern REMOVING = Pattern.compile("(?U)^(?:remove|delete|drop|take\\s+out|scrap|lose|get\\s+rid\\s+of|cut|enl[eè]ve[rz]?|enlevez"
+            + "|supprime[rz]?|vire[rz]?|d[ée]gage[rz]?|retire[rz]?)\\s+(.+)$");
+    /** Steps no longer wanted: "the dates can go", "on n'a plus besoin de la recherche". */
+    private static final Pattern NOT_WANTED = Pattern.compile("(?U)^(.+?)\\s+(?:can|could|may)\\s+go$|(?:plus|pas)\\s+besoin\\s+(?:de\\s+|d'|du\\s+|des\\s+)(.+)$");
+    /** A step moved to an edge, or before or after another: "send the search to the end", "remonte « mes réservations » tout en haut". */
+    private static final Pattern MOVING = Pattern.compile("(?U)^(?:move|put|send|bump|place|d[ée]place[rz]?|mets|mettez|mettre|passe[rz]?|remonte[rz]?|descend(?:s|ez|re)?)\\s+"
+            + "(.+?)\\s+(?:(?:up\\s+)?(?:to\\s+)?(?:the\\s+)?(?:very\\s+)?(?:top|end|start|beginning|first|last)|tout\\s+en\\s+haut|tout\\s+[àa]\\s+la\\s+fin"
+            + "|[àa]\\s+la\\s+fin|au\\s+d[ée]but|en\\s+premier|en\\s+dernier|(?:to\\s+)?(?:right\\s+|just\\s+|juste\\s+)?(?:before|after|avant|apr[eè]s)\\s+(.+))[\\s.!?]*$");
+    /** Two steps swapped: "swap the dates and the search", "inverse la recherche et les dates". */
+    private static final Pattern SWAPPING = Pattern.compile("(?U)^(?:swap|switch|flip|exchange|invert|inverse[rz]?|permute[rz]?|[ée]change[rz]?)\\s+(.+)$");
+    /** A step given another name: "relabel the dates step as …", "appelle l'étape de réservation …". */
+    private static final Pattern RENAMING = Pattern.compile("(?U)^(?:rename|relabel|retitle|call|renomme[rz]?|appelle[rz]?|change\\s+le\\s+libell[ée]\\s+de)\\s+(.+)$");
+    /** What a step should do: "the search should be for Marseille", "l'étape où on clique sur Book doit cliquer …". */
+    private static final Pattern SHOULD = Pattern.compile("(?U)^(.+?)\\s+(?:should|must|has\\s+to|doit|devrait|doivent)\\s+");
+    /** The next step, to add: never one of the test's. */
+    private static final Pattern NEXT = Pattern.compile("(?U)(?<!\\p{L})(?:next|then|suivante?|prochaine?|ensuite)(?!\\p{L})");
+    /** A step changed: "change the dates to 20 to 22 April", "change les dates : du 5 au 7 avril". */
+    private static final Pattern CHANGING = Pattern.compile("(?U)^(?:change|modify|edit|change[rz]?|modifie[rz]?)\\s+(.+?)(?:\\s+(?:to|into|so\\s+that|en|pour)\\s+.+|\\s*:.*)?$");
+    /** A step added among the test's: "before the booking, add a step …", "insert … between the dates and the hotel". */
+    private static final Pattern INSERTING = Pattern.compile("(?U)(?:^|,\\s*)(?:add|insert|put\\s+in|r?ajoute[rz]?|ins[eè]re[rz]?)(?!\\p{L})");
+    private static final Pattern NEXT_TO_A_STEP = Pattern.compile("(?U)(?<!\\p{L})(?:before|after|between|avant|apr[eè]s|entre)\\s+([^,.;:\\n]+?)(?=\\s+(?:that|which|to|qui|pour|une\\s+[ée]tape)(?!\\p{L})|[,.;:\\n]|$)");
+    /** "after", "après": what follows is put after a step. */
+    private static final Pattern AFTER = Pattern.compile("(?U)(?:after|apr[eè]s)(?!\\p{L})");
+    /** The login named: step 2, never one of the test's own. */
+    private static final Pattern LOGIN = Pattern.compile("(?U)(?<!\\p{L})(?:log(?:ging)?\\s+in|sign(?:ing)?\\s+in|login|connexion|connect\\w*)(?!\\p{L})");
     private static final Pattern CHANGE = Pattern.compile("(?U)(?:change|a\\s+change|change\\s+(?:it|them|the\\s+steps)"
             + "|edit|modify|changer|modifier|modifie|une\\s+modification)\\s*[.!]*");
     private static final Pattern ADD = Pattern.compile("(?U)(?:add|add\\s+(?:it|them|steps|new\\s+steps)|new\\s+steps?"
@@ -81,7 +122,10 @@ public final class ChangeOrAdd {
         Matcher noCheck = DONT_CHECK.matcher(lower);
         if (noCheck.find() && StepWords.namesAStep(noCheck.group(1), steps, 2)) return true;
         Matcher after = AFTER_DOING.matcher(lower);
-        return after.find() && StepWords.namesAStep(after.group(1), steps, 2);
+        // after the last step: where adding steps puts them already
+        if (after.find() && StepWords.namesAStep(after.group(1), steps, 2)
+                && !(AFTER.matcher(after.group()).lookingAt() && StepWords.namedBest(after.group(1), steps) == steps.size() - 1)) return true;
+        return editsAStep(lower, steps);
     }
 
     /** True for a change, false for steps to add, null for any other answer. */
@@ -90,6 +134,52 @@ public final class ChangeOrAdd {
         if (CHANGE.matcher(lower).matches()) return true;
         if (ADD.matcher(lower).matches()) return false;
         return null;
+    }
+
+    /**
+     * Whether a sentence edits a step it names by its words or its place, as each kind of edit says it: taken out, moved
+     * to an edge or next to another, swapped, renamed, changed, said what it should do, or a step put before, after or
+     * between steps — never a thing taken from a place on the page ("remove the backpack from the cart"), the next step,
+     * nor a step put after the last, which adding steps does already.
+     */
+    private static boolean editsAStep(String said, List<PlanStep> steps) {
+        String lower = FILLER.matcher(ChatReader.polite(FILLER.matcher(said).replaceFirst(""))).replaceFirst("").strip();
+        Matcher removing = REMOVING.matcher(lower);
+        if (removing.matches() && (STEP_WORD.matcher(removing.group(1)).find()
+                || !A_PLACE_ON_THE_PAGE.matcher(removing.group(1)).find() && names(removing.group(1), steps))) return true;
+        Matcher notWanted = NOT_WANTED.matcher(lower);
+        if (notWanted.find() && names(notWanted.group(1) != null ? notWanted.group(1).replaceAll("[\"“”«»]", " ") : notWanted.group(2), steps)) return true;
+        Matcher moving = MOVING.matcher(lower);
+        if (moving.matches() && !A_PLACE_TO_GO.matcher(moving.group(1)).find() && (STEP_WORD.matcher(moving.group(1)).find() || names(moving.group(1), steps))
+                && (moving.group(2) == null || names(moving.group(2), steps))) return true;
+        Matcher swapping = SWAPPING.matcher(lower);
+        if (swapping.matches() && names(swapping.group(1), steps)) return true;
+        Matcher renaming = RENAMING.matcher(lower);
+        if (renaming.matches() && (STEP_WORD.matcher(renaming.group(1)).find() || names(QUOTED.matcher(renaming.group(1)).replaceAll(" "), steps))) return true;
+        Matcher should = SHOULD.matcher(lower);
+        if (should.find() && !NEXT.matcher(should.group(1)).find() && (STEP_WORD.matcher(should.group(1)).find() || names(should.group(1), steps))) return true;
+        Matcher changing = CHANGING.matcher(lower);
+        if (changing.matches() && names(changing.group(1), steps)) return true;
+        boolean inserting = INSERTING.matcher(lower).find();
+        if (inserting || lower.startsWith("before") || lower.startsWith("after") || lower.startsWith("avant") || lower.startsWith("apr")) {
+            Matcher nextTo = NEXT_TO_A_STEP.matcher(QUOTED.matcher(lower).replaceAll(" "));
+            while (nextTo.find()) {
+                String place = nextTo.group(1);
+                if (LOGIN.matcher(place).find() || !names(place, steps)) continue;
+                // "after opening the menu, …": a thing done, which AFTER_DOING weighs on two of a step's words
+                if (!inserting && place.matches("(?U)^\\p{L}+ing(?!\\p{L}).*")) continue;
+                // after the last step: where adding steps puts them already
+                if (AFTER.matcher(nextTo.group()).lookingAt() && StepWords.namedBest(place, steps) == steps.size() - 1) continue;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether words name one of the steps: by their own words — a step's name in quotes too —, or by their place. */
+    private static boolean names(String words, List<PlanStep> steps) {
+        String plain = words.replaceAll("[\"“”«»]", " ");
+        return PLACE.matcher(plain).find() || StepWords.namesAStep(plain, steps, 1);
     }
 
     private ChangeOrAdd() {}

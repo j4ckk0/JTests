@@ -54,6 +54,13 @@ class ChangeOrAddTest {
         assertTrue(ChangeOrAdd.mayBeAChange("mets la recherche à la fin", library()), "an edit verb, in French on English steps");
         assertTrue(ChangeOrAdd.mayBeAChange("après avoir ouvert mes prêts, vérifie que Dune est listé", library()), "French words for the step's");
         assertTrue(ChangeOrAdd.mayBeAChange("don't check my loans", library()), "a check dropped, or a box left unticked");
+        assertTrue(ChangeOrAdd.mayBeAChange("take out the search", library()), "a step taken out by its words");
+        assertTrue(ChangeOrAdd.mayBeAChange("euh... tu peux virer la recherche ?", library()), "after a filler and a polite start, French");
+        assertTrue(ChangeOrAdd.mayBeAChange("drop the one before last", library()), "a step by its place");
+        assertTrue(ChangeOrAdd.mayBeAChange("swap the search and my loans", library()));
+        assertTrue(ChangeOrAdd.mayBeAChange("remonte « mes prêts » tout en haut", library()), "a step's name in quotes");
+        assertTrue(ChangeOrAdd.mayBeAChange("the search should look for Foundation", library()), "what a step should do");
+        assertTrue(ChangeOrAdd.mayBeAChange("before my loans, add a step that opens the news", library()));
     }
 
     @Test
@@ -63,6 +70,10 @@ class ChangeOrAddTest {
         assertFalse(ChangeOrAdd.mayBeAChange("look for Foundation instead of Dune", List.of()), "no step yet");
         assertFalse(ChangeOrAdd.mayBeAChange("after logging in, open my loans", library()), "a step after the login, not after a step");
         assertFalse(ChangeOrAdd.mayBeAChange("after opening the menu, click Settings", library()), "one word of a step only");
+        assertFalse(ChangeOrAdd.mayBeAChange("remove Dune from my loans", library()), "a thing taken from a place on the page");
+        assertFalse(ChangeOrAdd.mayBeAChange("put Dune in my loans before the search", library()), "a thing put in a place on the page");
+        assertFalse(ChangeOrAdd.mayBeAChange("after logging out, open the home page", library()), "after the last step: steps added there");
+        assertFalse(ChangeOrAdd.mayBeAChange("the next step should open my loans", library()), "the next step, to add");
         assertFalse(ChangeOrAdd.mayBeAChange("scroll to the bottom of the page", library()));
         assertFalse(ChangeOrAdd.mayBeAChange("don't check the newsletter box", library()), "no step's words: a box left unticked");
         assertFalse(ChangeOrAdd.mayBeAChange("move to the top of the page", library()), "the page moved, not a step");

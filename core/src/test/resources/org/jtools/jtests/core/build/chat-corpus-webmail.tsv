@@ -45,7 +45,7 @@ w039	held	ok	en	sure, go ahead	yes	yes
 w040	held	ok	en	nah, keep it the way it was	no	no with a reason
 w041	held	ok	en	oops, revert the last change	undo	undo in words
 w042	held	ok	en	redo it	redo	redo
-w043	held	ok	en	delete Bob's email	build	page action, delete an email
+w043	held	ok	en	delete Bob's email	build | ask	page action, delete an email; ask accepted (round 4): step 4 opens the email from Bob, both words its
 w044	held	ok	en	move the Lunch on Friday email to the Archive folder	build	page action, move an email
 w045	held	ok	en	tick the checkbox next to Bob's message	build	page action, checkbox
 w046	held	ok	en	click Undo in the banner to bring the email back	build	page action, Undo link
@@ -107,7 +107,7 @@ w101	held	ok	fr	non	no	no
 w102	held	ok	fr	non, garde-la	no	no with a reason
 w103	held	ok	fr	annule la dernière modif stp	undo	undo in words
 w104	held	ok	fr	rétablis	redo	redo
-w105	held	ok	fr	supprimer le message de Bob	build	page action, delete an email
+w105	held	ok	fr	supprimer le message de Bob	build | ask	page action, delete an email; ask accepted (round 4): step 4 opens the email from Bob
 w106	held	ok	fr	range le mail de Bob dans Archives	build	page action, move an email
 w107	held	ok	fr	coche la case du premier mail	build	page action, checkbox
 w108	held	ok	fr	passe au mail suivant	build	page action, next email

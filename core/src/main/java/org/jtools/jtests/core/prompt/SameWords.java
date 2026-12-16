@@ -49,6 +49,7 @@ public final class SameWords {
             List.of("order", "orders", "commande", "commander"),
             List.of("book", "books", "livre", "livres"),
             List.of("borrow", "emprunt"),
+            List.of("booking", "bookings", "reserv"),
             List.of("loan", "loans", "pret", "prets"),
             List.of("save", "saved", "enregistr", "sauvegard"),
             List.of("confirm", "confirmation"),

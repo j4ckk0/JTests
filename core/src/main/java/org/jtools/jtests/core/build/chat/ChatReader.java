@@ -103,6 +103,9 @@ public final class ChatReader {
     private static final Pattern WHAT_I_DO = Pattern.compile("(?U)(?:what\\s+can\\s+you\\s+do(?:\\s+for\\s+me)?|what\\s+do\\s+you\\s+do|how\\s+does\\s+(?:this|it)\\s+work|how\\s+do\\s+i\\s+use\\s+(?:this|you|it)"
             + "|help|help\\s+me|aide|aide-moi|que\\s+(?:sais|peux)-tu\\s+faire(?:\\s+pour\\s+moi)?|que\\s+(?:savez|pouvez)-vous\\s+faire|qu'est-ce\\s+que\\s+tu\\s+(?:sais|peux)\\s+faire"
             + "|qu'est-ce\\s+que\\s+vous\\s+(?:savez|pouvez)\\s+faire|tu\\s+(?:sais|peux)\\s+faire\\s+quoi|comment\\s+[çc]a\\s+marche|comment\\s+[çc]a\\s+fonctionne)");
+    /** "run the test", "lance le test": the test is run with Build's Test button, never with a step that says so. */
+    private static final Pattern RUN_THE_TEST = Pattern.compile("(?U)(?:run|launch|execute|start)\\s+(?:the|my|this)\\s+(?:whole\\s+)?test(?:\\s+now)?"
+            + "|(?:lance|lancer|lancez|ex[ée]cute|ex[ée]cuter|ex[ée]cutez|d[ée]marre|d[ée]marrer|d[ée]marrez)\\s+(?:le|mon|ce)\\s+test(?:\\s+maintenant)?");
     /** "let me show you", "je vais te montrer": the user's actions in the window become the test's steps. */
     private static final Pattern SHOW_YOU = Pattern.compile("(?U)(?:let\\s+me\\s+show\\s+you|i'?ll\\s+show\\s+you|i\\s+will\\s+show\\s+you|i'll\\s+do\\s+it|let\\s+me\\s+do\\s+it|watch\\s+me"
             + "|let\\s+me\\s+show\\s+(?:it|how)|show\\s+you\\s+how|je\\s+(?:vais\\s+)?(?:te|vous)\\s+(?:le\\s+)?montrer|je\\s+(?:te|vous)\\s+(?:le\\s+)?montre"
@@ -340,6 +343,7 @@ public final class ChatReader {
         if (GREETING.matcher(talk).matches()) return new Talk(said, Said.of("chat.hello"));
         if (THANKS.matcher(talk).matches()) return new Talk(said, Said.of("chat.welcome"));
         if (WHAT_I_DO.matcher(talk).matches()) return new Talk(said, Said.of("chat.whatIDo"));
+        if (RUN_THE_TEST.matcher(polite(talk)).matches()) return new Talk(said, Said.of("chat.howToRun"));
         String asked = inFigures(polite(said));
         String lower = lowered(asked);
         if (SHOW_YOU.matcher(lower).matches()) return new ShowYou();
