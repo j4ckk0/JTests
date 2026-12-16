@@ -137,7 +137,7 @@ class ChatCorpusTest {
         for (Corpus corpus : corpora()) for (Case one : corpus(corpus.resource())) {
             List<PlanStep> steps = corpus.steps();
             Outcome outcome = outcome(one.sentence(), steps, corpus.first());
-            boolean pass = one.expected().stream().anyMatch(expected -> expected.equals("none") ? none(outcome, corpus.first()) : matches(expected, outcome));
+            boolean pass = one.expected().stream().anyMatch(expected -> expected.equals("none") ? none(outcome, corpus.first(), corpus.first() + corpus.steps().size() - 1) : matches(expected, outcome));
             ChatCommand read = command(one.sentence(), steps, corpus.first());
             report.add(String.join("\t", one.id(), one.half(), one.status(), one.lang(), pass ? "pass" : "FAIL", outcome.route(), outcome.got(),
                     String.join(" | ", one.expected()), one.sentence(), outcome.asked(),
@@ -226,12 +226,12 @@ class ChatCorpusTest {
 
     /**
      * No edit and no command, as the helpdesk's set says it: small talk, or a change of the steps before the test's own
-     * — the site's opening, its login —, which the chat refuses.
+     * — the site's opening, its login — or past its last, which the chat refuses.
      */
-    static boolean none(Outcome outcome, int first) {
+    static boolean none(Outcome outcome, int first, int last) {
         if (outcome.got().equals("talk")) return true;
         java.util.regex.Matcher numbers = java.util.regex.Pattern.compile("^\\w+ (\\d+(?:,\\d+)*)").matcher(outcome.got());
-        return numbers.find() && java.util.Arrays.stream(numbers.group(1).split(",")).mapToInt(Integer::parseInt).allMatch(number -> number < first);
+        return numbers.find() && java.util.Arrays.stream(numbers.group(1).split(",")).mapToInt(Integer::parseInt).allMatch(number -> number < first || number > last);
     }
 
     /** Whether an expected outcome is the one the chat came to. */
