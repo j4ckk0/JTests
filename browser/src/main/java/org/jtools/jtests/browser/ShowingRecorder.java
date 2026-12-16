@@ -41,13 +41,10 @@ import org.jtools.jtests.core.port.Browser.Shown;
 import org.jtools.jtests.core.step.Target;
 
 /**
- * What the user does in the window while showing the test what to do: a script every page of the window runs, which
- * tells {@link #BINDING} each action as facts — the element's possible targets, what was typed or chosen —, read here
- * as a {@link Shown}, only the targets that find that element alone, as the page was then. The page records only while
- * its tab is marked showing ({@link #MARK}, in its sessionStorage: a page loaded on the same site keeps it); the
- * script, once installed in the window, cannot be taken off. A password field's value never leaves the page. Alt+click
- * is a check, never done on the page. The actions told are queued on the browser's thread, which waits for the page's
- * events a moment at a time between its other calls, and handed on by a thread of their own.
+ * What the user does in the window while showing the test what to do: a script in every page tells {@link #BINDING} each
+ * action as facts, read here as a {@link Shown} with the targets that find its element alone. A page records while its
+ * tab is marked ({@link #MARK}, sessionStorage); a password's value never leaves it; Alt+click is a check, never done.
+ * The browser's thread queues the actions between its other calls, and a thread of their own hands them on.
  */
 final class ShowingRecorder {
 
