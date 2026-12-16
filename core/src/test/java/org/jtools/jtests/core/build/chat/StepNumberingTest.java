@@ -21,9 +21,12 @@ package org.jtools.jtests.core.build.chat;
  */
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.net.URI;
 import java.util.List;
+import java.util.Set;
 
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.step.NextStep;
@@ -138,5 +141,25 @@ class StepNumberingTest {
         assertEquals("", StepNumbering.numbered("remove the last two steps", shop(), 2));
         assertEquals("", StepNumbering.numbered("remove the two steps", shop(), 2));
         assertEquals("", StepNumbering.numbered("remove the steps after step 5", shop(), 2));
+    }
+
+    @Test
+    void doubtsAnEditThatLeavesOutAStepTheSentenceNumbers() {
+        assertEquals("Your sentence names step 1, which I did not read: if that is not what you meant, say “no”, then say it with the step numbers.",
+                StepNumbering.leftOut("alors l'étape 1 à la fin", Set.of(7)).english());
+        assertFalse(StepNumbering.leftOut("swap the second step with the last one", Set.of(4, 7)).isEmpty(), "a step by its place");
+        assertFalse(StepNumbering.leftOut("déplace la troisième étape à la fin", Set.of(7)).isEmpty());
+        assertFalse(StepNumbering.leftOut("move step three to the end", Set.of(7)).isEmpty(), "a number in words");
+    }
+
+    @Test
+    void doesNotDoubtAnEditThatReadsTheStepsNamed() {
+        assertTrue(StepNumbering.leftOut("swap step three and step 5", Set.of(3, 5)).isEmpty());
+        assertTrue(StepNumbering.leftOut("remove steps 3 to 5", Set.of(3, 4, 5)).isEmpty());
+        assertTrue(StepNumbering.leftOut("supprime l'étape 3", Set.of(3)).isEmpty());
+        assertTrue(StepNumbering.leftOut("change step 4: add 2 items as in step 6", Set.of(4)).isEmpty(), "after a colon, new words");
+        assertTrue(StepNumbering.leftOut("check that the cart shows 2 items", Set.of(4)).isEmpty(), "a number, but no step's");
+        assertTrue(StepNumbering.leftOut("move the payment step first", Set.of(7)).isEmpty(), "no number at all");
+        assertTrue(StepNumbering.leftOut("remove step 3", Set.of()).isEmpty(), "an edit that reads no step");
     }
 }

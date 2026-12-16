@@ -1,0 +1,68 @@
+package org.jtools.jtests.core.build;
+
+/*-
+ * #%L
+ * JTests core
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+
+import org.jtools.jtests.core.Said;
+import org.jtools.jtests.core.build.chat.ChatCommand;
+import org.jtools.jtests.core.build.chat.StepWordsTest;
+import org.junit.jupiter.api.Test;
+
+class CommandCheckTest {
+
+    /** The shop's test as the chat holds it: steps 2 to 7, no login. */
+    private static BuildState shop() throws Exception {
+        return new BuildState("shop", null, "", Said.NOTHING, "ShopTest", "", null, StepWordsTest.shop(), 2, 1, "", true, null, false, List.of(), false, false);
+    }
+
+    @Test
+    void refusesAMoveThatLeavesTheStepsAsTheyAre() throws Exception {
+        CommandCheck.ReadBack back = CommandCheck.readBack(shop(), new ChatCommand.Move(List.of(3), 4, true), "step 3 can go");
+        assertNull(back.proposed(), "a yes would do nothing");
+        assertTrue(back.said().english().contains("but step 3 is already there."), back.said().english());
+        assertNull(CommandCheck.readBack(shop(), new ChatCommand.Move(List.of(5), 4, false), "x").proposed(), "after the step before it");
+        assertNull(CommandCheck.readBack(shop(), new ChatCommand.MoveToEdge(List.of(7), false), "x").proposed(), "the last to the end");
+        assertNull(CommandCheck.readBack(shop(), new ChatCommand.MoveToEdge(List.of(2, 3), true), "x").proposed(), "the first two to the start");
+    }
+
+    @Test
+    void offersAMoveThatChangesTheOrder() throws Exception {
+        assertNotNull(CommandCheck.readBack(shop(), new ChatCommand.Move(List.of(3), 5, true), "move step 3 before step 5").proposed());
+        assertNotNull(CommandCheck.readBack(shop(), new ChatCommand.MoveToEdge(List.of(3), true), "move step 3 to the start").proposed());
+    }
+
+    @Test
+    void doubtsAStepNumberedThatTheEditLeavesOut() throws Exception {
+        CommandCheck.ReadBack back = CommandCheck.readBack(shop(), new ChatCommand.MoveToEdge(List.of(6), false), "move step 3 to the end");
+        assertTrue(back.doubted(), back.said().english());
+        assertFalse(CommandCheck.readBack(shop(), new ChatCommand.MoveToEdge(List.of(3), false), "move step 3 to the end").doubted());
+        // after step 3 is before step 4: the step it goes next to is read too
+        assertFalse(CommandCheck.readBack(shop(), new ChatCommand.Insert(4, true, "open the first result"), "add a step after 3 that opens the first result")
+                .said().english().contains("which I did not read"));
+        assertFalse(CommandCheck.readBack(shop(), new ChatCommand.Move(List.of(3), 6, true), "put step 3 before step 6").doubted(), "the target is read");
+    }
+}

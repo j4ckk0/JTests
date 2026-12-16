@@ -284,6 +284,8 @@ public final class ChatReader {
     /** The numbers of a step reference: "steps five to seven" — \\b would see no word start in "étapes". */
     private static final Pattern STEP_NUMBER_WORDS = Pattern.compile("(?<![\\p{L}\\d])(?:steps?|[ée]tapes?)\\s+((?:\\d+|" + NUMBER_WORD + ")(?:\\s*(?:,|and|et|&|to|through|thru|-|–|à)\\s*"
             + "(?:\\d+|" + NUMBER_WORD + "))*)");
+    /** A step reference in figures: "step 3", "l'étape 3", "steps 3 to 5". */
+    private static final Pattern STEP_FIGURES = Pattern.compile("(?U)(?<![\\p{L}\\d])(?:steps?|[ée]tapes?)\\s+(\\d+(?:\\s*(?:,|and|et|&|to|through|thru|-|–|à)\\s*\\d+)*)");
     /** How many of the first or last steps: "the last two steps", "les deux dernières étapes". */
     private static final Pattern COUNT_WORDS = Pattern.compile("(?<![\\p{L}\\d])(?:(?:last|first|derni[eè]res|premi[eè]res)\\s+(" + NUMBER_WORD + ")|(" + NUMBER_WORD
             + ")\\s+(?:last|first|derni[eè]res|premi[eè]res))\\s+(?:steps|[ée]tapes)(?![\\p{L}\\d])");
@@ -519,6 +521,19 @@ public final class ChatReader {
     /** After "before" or "after", an ordinal alone: "before the second", "après la troisième". */
     private static final Pattern BARE_ORDINAL = Pattern.compile("(?U)(?<!\\p{L})(before|after|avant|apr[eè]s)\\s+(?:the\\s+|la\\s+)?(?:(" + String.join("|", ORDINALS.subList(2, 21).reversed())
             + ")(?:\\s+one)?|(" + String.join("|", ORDINAUX.subList(2, 21).reversed()) + ")[eè]me|(seconde?))(?!\\s*(?:step|[ée]tape)|\\p{L})");
+
+    /**
+     * The steps a sentence names by their numbers — in figures, in words, or by their place, "the second step" —, before
+     * any colon: what follows one is new words.
+     */
+    static List<Integer> stepsNamed(String sentence) {
+        String figures = ordinalsInFigures(inFigures(sentence));
+        int colon = figures.indexOf(':');
+        Matcher named = STEP_FIGURES.matcher(lowered(colon < 0 ? figures : figures.substring(0, colon)));
+        TreeSet<Integer> numbers = new TreeSet<>();
+        while (named.find()) numbers.addAll(numbers(named.group(1)));
+        return List.copyOf(numbers);
+    }
 
     /** A caption without the quotes around it: “Open the cart”, « Voir le panier ». */
     private static String unquoted(String text) {

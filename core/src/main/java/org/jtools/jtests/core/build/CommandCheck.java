@@ -24,13 +24,17 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.build.ChatEntry.Kind;
 import org.jtools.jtests.core.build.chat.ChatCommand;
 import org.jtools.jtests.core.build.chat.EditKind;
+import org.jtools.jtests.core.build.chat.StepNumbering;
 import org.jtools.jtests.core.build.chat.StepWords;
+import org.jtools.jtests.core.plan.PlanEdit;
+import org.jtools.jtests.core.plan.PlanEdits;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.step.ValueReplacement;
@@ -69,6 +73,7 @@ final class CommandCheck {
         if (command instanceof ChatCommand.Insert insert && insert.number() != ChatCommand.Insert.START) named.add(insert.number());
         // another kind of edit than the verb asks first: the steps' words then say nothing more
         Said doubt = EditKind.doubt(sentence, command);
+        if (doubt.isEmpty()) doubt = StepNumbering.leftOut(sentence, stepsRead(state, command));
         if (doubt.isEmpty()) doubt = StepWords.placeDoubt(sentence, state.steps(), state.firstStepNumber(), command);
         if (doubt.isEmpty()) doubt = StepWords.doubt(sentence, state.steps(), state.firstStepNumber(), named);
         Said touched = touched(state, command);
@@ -122,6 +127,10 @@ final class CommandCheck {
                     Said.of(alone ? "refusalStart.isCheck" : "refusal.isCheck", expect.number());
             case ChatCommand.Move move when move.numbers().size() > 1 && move.numbers().contains(move.target()) ->
                     Said.of(alone ? "refusalStart.targetMoved" : "refusal.targetMoved", move.target());
+            case ChatCommand.Move move when changesNothing(state, move) ->
+                    Said.count(alone ? "refusalStart.alreadyThere" : "refusal.alreadyThere", move.numbers().size(), ChatCommand.numbers(move.numbers()));
+            case ChatCommand.MoveToEdge move when changesNothing(state, move) ->
+                    Said.count(alone ? "refusalStart.alreadyThere" : "refusal.alreadyThere", move.numbers().size(), ChatCommand.numbers(move.numbers()));
             case ChatCommand.ReplaceValue replace when stepsWith(state, replace.from()).isEmpty() ->
                     Said.of(alone ? "refusalStart.valueNotFound" : "refusal.valueNotFound", replace.from());
             default -> null;
@@ -169,6 +178,47 @@ final class CommandCheck {
     }
 
     /** The index, in the test's steps, of the step the user numbered; refused for the login and for a step there is not. */
+    /**
+     * Whether a move leaves the steps as they are — "move step 3 before step 4" — : a model reading the steps' order
+     * may answer one, and a yes would then do nothing. A step out of the test is said by the range check, not here.
+     */
+    private static boolean changesNothing(BuildState state, ChatCommand command) {
+        List<PlanEdit> all = new ArrayList<>();
+        for (int i = 0; i < state.steps().size(); i++) all.add(new PlanEdit(i, "", false));
+        try {
+            return switch (command) {
+                case ChatCommand.Move move -> {
+                    List<PlanEdit> moved = move.numbers().stream().map(number -> all.get(indexOf(state, number))).toList();
+                    PlanEdit target = all.get(indexOf(state, move.target()));
+                    yield moved.contains(target) ? moved.size() == 1 : PlanEdits.moved(all, moved, target, move.before()).equals(all);
+                }
+                case ChatCommand.MoveToEdge move ->
+                        PlanEdits.movedToEdge(all, move.numbers().stream().map(number -> all.get(indexOf(state, number))).toList(), move.start()).equals(all);
+                default -> false;
+            };
+        } catch (JTestsException outOfTheTest) {
+            return false;
+        }
+    }
+
+    /** The steps an edit reads: those it acts on, where it puts them, and either side of where it inserts. */
+    private static Set<Integer> stepsRead(BuildState state, ChatCommand command) {
+        Set<Integer> read = new TreeSet<>();
+        switch (command) {
+            case ChatCommand.Several several -> several.edits().forEach(edit -> read.addAll(stepsRead(state, edit)));
+            case ChatCommand.Move move -> {
+                read.addAll(move.numbers());
+                read.add(move.target());
+            }
+            case ChatCommand.Insert insert when insert.number() != ChatCommand.Insert.START -> {
+                read.add(insert.number());
+                read.add(insert.before() ? insert.number() - 1 : insert.number() + 1);
+            }
+            default -> read.addAll(named(state, command));
+        }
+        return read;
+    }
+
     static int indexOf(BuildState state, int number) {
         if (number == TestPlan.OPEN_STEP) throw new JTestsException(Said.of("chat.stepOneOpens"));
         if (state.login() != null && number == TestPlan.LOGIN_STEP) throw new JTestsException(Said.of("chat.stepIsLogin", number));

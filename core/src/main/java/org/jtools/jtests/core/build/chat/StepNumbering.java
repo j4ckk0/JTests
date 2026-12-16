@@ -21,12 +21,14 @@ package org.jtools.jtests.core.build.chat;
  */
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
 
@@ -237,5 +239,15 @@ public final class StepNumbering {
         if (numbers.size() == 1) return "l'étape " + numbers.getFirst();
         List<String> each = numbers.stream().map(String::valueOf).toList();
         return "les étapes " + String.join(", ", each.subList(0, each.size() - 1)) + " et " + each.getLast();
+    }
+
+    /**
+     * A doubt when the steps an edit reads leave out a step the sentence names by its number — "l'étape 1 à la fin" read
+     * as step 7 moved —: none when it names none, or the edit reads none.
+     */
+    public static Said leftOut(String sentence, Collection<Integer> read) {
+        if (read.isEmpty()) return Said.NOTHING;
+        List<Integer> missing = ChatReader.stepsNamed(sentence).stream().filter(number -> !read.contains(number)).toList();
+        return missing.isEmpty() ? Said.NOTHING : Said.count("numbers.leftOut", missing.size(), ChatCommand.numbers(missing));
     }
 }
