@@ -21,11 +21,19 @@ package org.jtools.jtests.browser;
  */
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayInputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+import javax.imageio.ImageIO;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.port.Browser;
@@ -34,7 +42,7 @@ import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 import org.junit.jupiter.api.Test;
 
-/** The highlight drawn on the page and taken off it; its screenshot is left in browser/target/ to be looked at. */
+/** The highlight drawn on the page and taken off it, and filmed; its screenshot is left in browser/target/ to be looked at. */
 class StepHighlighterTest {
 
     @Test
@@ -50,6 +58,29 @@ class StepHighlighterTest {
             browser.clearHighlight();
             assertFalse(Arrays.equals(before, highlighted), "the highlight shows");
             assertArrayEquals(before, browser.screenshot(), "and goes");
+        }
+    }
+
+    @Test
+    void filmsThePageWithItsHighlightWhileAskedToAndNoLonger() throws Exception {
+        List<Browser.Frame> frames = new CopyOnWriteArrayList<>();
+        try (FixtureApplication application = new FixtureApplication();
+             Browser browser = PlaywrightBrowser.launcher(PlaywrightInstallation.find(), true).launch(false)) {
+            browser.open(application.url("/home"), new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD));
+            browser.snapshot();
+            browser.startFilming(frames::add);
+            browser.highlight(new BrowserStep(StepAction.CLICK, Target.role("link", "Orders"), null, "Open the orders to create a new one"), 1);
+            browser.snapshot();
+            browser.stopFilming();
+            int filmed = frames.size();
+            assertTrue(filmed > 0, "the highlight drawn is filmed");
+            Browser.Frame last = frames.getLast();
+            assertTrue(last.millis() > System.currentTimeMillis() - 60_000, "painted now, in milliseconds since the epoch");
+            assertNotNull(ImageIO.read(new ByteArrayInputStream(last.jpeg())), "a JPEG");
+            browser.clearHighlight();
+            browser.snapshot();
+            assertEquals(filmed, frames.size(), "nothing once stopped");
+            browser.stopFilming();
         }
     }
 }

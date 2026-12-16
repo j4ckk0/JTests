@@ -35,6 +35,7 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.PlaywrightException;
+import com.microsoft.playwright.Screencast;
 import com.microsoft.playwright.assertions.PlaywrightAssertions;
 import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.ServiceWorkerPolicy;
@@ -68,12 +69,16 @@ public final class PlaywrightBrowser implements Browser {
     private Playwright playwright;
     private com.microsoft.playwright.Browser browser;
     private Page page;
+    /** The page whose frames are handed while a demo is filmed; null when none is. */
+    private Page filmed;
     /** The session's login: a target's text may hold its placeholders, as the scrubbed page showed them to the model. */
     private Credentials credentials = Credentials.none();
     /** The pointer a demo shows: where it stopped, for the next step's glide. */
     private final DemoPointer pointer = new DemoPointer();
     /** How long a demo takes over each letter it types. */
     static final int TYPING_DELAY_MS = 110;
+    /** A filmed frame's JPEG quality: text stays sharp, a frame of a page about a hundred kilobytes. */
+    static final int FILM_QUALITY = 85;
     /** How the site's analysis moves about the page, and the writes it stops. */
     private final SiteExplorer explorer = new SiteExplorer();
 
@@ -307,6 +312,40 @@ public final class PlaywrightBrowser implements Browser {
     @Override
     public void stopShowing() {
         recorder.stop();
+    }
+
+    @Override
+    public void startFilming(java.util.function.Consumer<Frame> frames) throws BrowserException {
+        onOwner(() -> {
+            stopFilmingOnOwner();
+            page.screencast().start(new Screencast.StartOptions().setQuality(FILM_QUALITY)
+                    .setOnFrame(frame -> frames.accept(new Frame(frame.data(), Math.round(frame.timestamp())))));
+            filmed = page;
+            return null;
+        });
+    }
+
+    @Override
+    public void stopFilming() {
+        try {
+            onOwner(() -> {
+                stopFilmingOnOwner();
+                return null;
+            });
+        } catch (BrowserException gone) {
+            // the browser closed: its page films no more
+        }
+    }
+
+    /** The page filmed no longer: the one filming, even once another page is the browser's. */
+    private void stopFilmingOnOwner() {
+        if (filmed == null) return;
+        try {
+            filmed.screencast().stop();
+        } catch (PlaywrightException closed) {
+            // the page closed: nothing films it
+        }
+        filmed = null;
     }
 
     @Override
