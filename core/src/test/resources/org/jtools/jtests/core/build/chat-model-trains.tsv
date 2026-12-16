@@ -1,0 +1,106 @@
+# Changes said to a train booking's test (round 6 held-out set, written from the user guide only)
+# The test: 1 Open the site; 2 Log in; 3 Type the departure station "Lyon Part-Dieu"; 4 Type the arrival station "Paris Gare de Lyon"; 5 Choose the date "12 March"; 6 Search the trains (check "3 trains found"); 7 Choose the 08:04 train; 8 Pay with the saved card (check "Booking confirmed"); 9 Log out.
+# Steps 1 and 2 (opening the site, the login) are not the test's own: changing, moving or removing them, or a check on step 2, is none.
+# Step numbers are those before the change; lists of steps are written in full, ascending, no spaces (5,6,7). Alternatives are separated by " | "; equivalent forms are listed as alternatives.
+# TEXT is literal for rename and replace, * (any text) for insert, expect and change. Rows marked ambiguous list every acceptable reading.
+# Columns: id, lang, sentence, expected, why.
+e001	en	get rid of the step where I pick the train	remove 7	step named by what it does
+e002	en	the date step isn't needed, delete it	remove 5	step named by its words, pronoun
+e003	en	drop the logout at the end	remove 9 | removeLast 1	logout named by its word
+e004	en	remove the arrival and the date steps	remove 4,5	two steps named by words
+e005	en	remove everything from the train choice onwards	remove 7,8,9 | removeAfter 6	from a named step to the end
+e006	en	cut the last three steps	removeLast 3 | remove 7,8,9 | removeAfter 6	count from the end
+e007	en	put the date before the departure station	move 5 before 3 | moveToStart 5	move by words; before step 3 is the test's own start
+e008	en	rename "Log out" to "Sign out"	rename 9: Sign out	step named by its quoted caption
+e009	en	move the logout so it happens right after the search	move 9 after 6	move by words
+e010	en	put the arrival station first	move 4 before 3 | moveToStart 4 | swap 3 4 | swap 4 3	first of the test's own steps; all four give the same order
+e011	en	do the payment last, after logging out	move 8 after 9 | moveToEnd 8 | swap 8 9 | swap 9 8	equivalent forms
+e012	en	swap the departure and arrival steps	swap 3 4 | swap 4 3	swap by words
+e013	en	the date and the arrival should trade places	swap 4 5 | swap 5 4	swap in other words
+e014	en	swap the first step with the last one	none	a place is the list's: step 1 opens the site, refused
+e015	en	type Marseille Saint-Charles as the departure instead	change 3: * | replace Lyon Part-Dieu -> Marseille Saint-Charles	ambiguous: a change of step 3 or the value replaced; same result
+e016	en	the date step should pick 20 March	change 5: * | replace 12 March -> 20 March	ambiguous: a change of step 5 or the value replaced
+e017	en	replace Paris Gare de Lyon with Paris Bercy in every step	replace Paris Gare de Lyon -> Paris Bercy	value replaced without quotes
+e018	en	we're going from Grenoble now, not Lyon Part-Dieu	replace Lyon Part-Dieu -> Grenoble | change 3: *	ambiguous: value replaced or step 3 changed
+e019	en	call the train choice "Pick the morning train"	rename 7: Pick the morning train	rename in other words
+e020	en	the payment step's caption should read Pay by card	rename 8: Pay by card	rename named by caption
+e021	en	make sure the train choice checks that the 08:04 train is selected	expect 7: *	a check on a named step
+e022	en	the date step should also verify that 12 March is shown	expect 5: *	a check on a named step
+e023	en	I'd like the arrival step to confirm the field says Paris Gare de Lyon	expect 4: *	a check, polite
+e024	en	no need to check the number of trains anymore	dropCheck 6	a check no longer wanted
+e025	en	stop checking that the booking is confirmed	dropCheck 8	a check no longer wanted, other words
+e026	en	the search doesn't have to verify anything	dropCheck 6	a check no longer wanted
+e027	en	add a step before paying: choose a window seat	insert 8 before: *	insert before a named step
+e028	en	right after the search, add a check that the 08:04 train is listed	insert 6 after: *	a check step of its own after a named step
+e029	en	after choosing the train, add: add a bike to the booking	insert 7 after: *	insert after a named step
+e030	en	before the date, open the calendar	insert 5 before: *	insert before a named step
+e031	en	between the departure and the arrival, click the swap arrow	insert 3 after: * | insert 4 before: *	between two named steps
+e032	en	do the date twice	duplicate 5	duplicate in other words
+e033	en	copy the search step	duplicate 6	copy is a duplicate
+e034	en	the search should click Find trains instead	change 6: *	a step should press something else
+e035	en	the payment should use a new card instead of the saved one	change 8: *	a step changed in words
+e036	en	choose the 09:12 train instead of the 08:04	change 7: * | replace 08:04 -> 09:12	ambiguous: step 7 changed, or the value replaced (what it clicks may stay)
+e037	en	steps 3 to 5 should each check that their field is filled	several: expect 3: * ; expect 4: * ; expect 5: *	several checks, one per step
+e038	en	the departure and arrival steps should each check their field isn't empty	several: expect 3: * ; expect 4: *	several checks on named steps
+e039	en	remove the checks of the search and the payment	dropCheck 6,8 | several: dropCheck 6 ; dropCheck 8	two checks dropped
+e040	en	remove the stations' steps	remove 3,4	steps named together
+e041	en	remove the step that logs in	none	the login is not the test's own
+e042	en	move the login after the date	none	the login is not the test's own
+e043	en	the opening step should go to /trains instead	none	step 1 is not the test's own
+e044	en	drop the departure step and swap the date and the arrival	several: remove 3 ; swap 4 5 | several: remove 3 ; swap 5 4 | none	ambiguous: two kinds at once, which the guide says the chat does not do
+e045	en	the one before last isn't needed	remove 8	place from the end
+e046	en	move the third step to the end	moveToEnd 3 | move 3 after 9	place: the list's step 3
+e047	en	ok so the date step, can you remove it please	remove 5	filler, polite, pronoun
+e048	en	the trian choice should check the price is 54 €	expect 7: *	typo in train
+e049	en	put the search at the very end	moveToEnd 6 | move 6 after 9	read as a move (the chat may ask first)
+e050	en	the step where I type where I'm going should come before the one where I type where I leave from	move 4 before 3 | moveToStart 4 | swap 3 4 | swap 4 3	steps described, not named
+e051	fr	vire l'étape où je choisis le train	remove 7	familiar verb, step described
+e052	fr	on n'a pas besoin de l'étape de la date, supprime-la	remove 5	named by words, pronoun
+e053	fr	enlève la déconnexion à la fin	remove 9 | removeLast 1	logout in French
+e054	fr	supprimez l'arrivée et la date	remove 4,5	two steps by words, vous
+e055	fr	supprime tout à partir du choix du train	remove 7,8,9 | removeAfter 6	from a named step to the end
+e056	fr	coupe les trois dernières étapes	removeLast 3 | remove 7,8,9 | removeAfter 6	count from the end
+e057	fr	mets la date avant la gare de départ	move 5 before 3 | moveToStart 5	move by words
+e058	fr	déplace la déconnexion juste après la recherche	move 9 after 6	move by words
+e059	fr	je voudrais saisir l'arrivée en premier	move 4 before 3 | moveToStart 4 | swap 3 4 | swap 4 3	first of the test's own steps
+e060	fr	paie en dernier, après la déconnexion	move 8 after 9 | moveToEnd 8 | swap 8 9 | swap 9 8	equivalent forms
+e061	fr	intervertis le départ et l'arrivée	swap 3 4 | swap 4 3	swap by words
+e062	fr	la date et l'arrivée doivent échanger leur place	swap 4 5 | swap 5 4	swap in other words
+e063	fr	échange la première étape avec la dernière	none	a place is the list's: step 1 opens the site, refused
+e064	fr	le départ doit être Marseille Saint-Charles maintenant	change 3: * | replace Lyon Part-Dieu -> Marseille Saint-Charles	ambiguous: a change of step 3 or the value replaced
+e065	fr	l'étape de la date doit choisir le 20 mars	change 5: * | replace 12 March -> 20 March | replace 12 March -> 20 mars	ambiguous: a change of step 5 or the value replaced, in either language
+e066	fr	remplace Paris Gare de Lyon par Paris Bercy dans toutes les étapes	replace Paris Gare de Lyon -> Paris Bercy	value replaced, no quotes
+e067	fr	on part de Grenoble maintenant, plus de Lyon Part-Dieu	replace Lyon Part-Dieu -> Grenoble | change 3: *	ambiguous: value replaced or step 3 changed
+e068	fr	appelle l'étape du choix du train « Choisir le train du matin »	rename 7: Choisir le train du matin	rename in other words
+e069	fr	le titre de l'étape du paiement devrait être Payer par carte	rename 8: Payer par carte	rename by caption
+e070	fr	assure-toi que le choix du train vérifie que le train de 08:04 est sélectionné	expect 7: *	a check on a named step
+e071	fr	l'étape de la date doit aussi vérifier que le 12 mars est affiché	expect 5: *	a check on a named step
+e072	fr	j'aimerais que l'étape d'arrivée confirme que le champ contient Paris Gare de Lyon	expect 4: *	a check, polite
+e073	fr	plus besoin de vérifier le nombre de trains	dropCheck 6	a check no longer wanted
+e074	fr	arrête de vérifier que la réservation est confirmée	dropCheck 8	a check no longer wanted
+e075	fr	la recherche n'a rien à vérifier	dropCheck 6	a check no longer wanted
+e076	fr	ajoute une étape avant le paiement : choisir une place côté fenêtre	insert 8 before: *	insert before a named step
+e077	fr	juste après la recherche, ajoute une vérification que le train de 08:04 est listé	insert 6 after: *	a check step after a named step
+e078	fr	après le choix du train, ajouter : ajouter un vélo à la réservation	insert 7 after: *	insert after, infinitive
+e079	fr	avant la date, ouvre le calendrier	insert 5 before: *	insert before a named step
+e080	fr	entre le départ et l'arrivée, clique sur la flèche d'inversion	insert 3 after: * | insert 4 before: *	between two named steps
+e081	fr	fais la date deux fois	duplicate 5	duplicate in other words
+e082	fr	copie l'étape de recherche	duplicate 6	copy is a duplicate
+e083	fr	la recherche devrait cliquer sur Trouver des trains à la place	change 6: *	a step should press something else
+e084	fr	le paiement doit utiliser une nouvelle carte au lieu de la carte enregistrée	change 8: *	a step changed in words
+e085	fr	prends le train de 09:12 au lieu de celui de 08:04	change 7: * | replace 08:04 -> 09:12	ambiguous: step 7 changed, or the value replaced
+e086	fr	les étapes 3 à 5 doivent chacune vérifier que leur champ est rempli	several: expect 3: * ; expect 4: * ; expect 5: *	several checks, one per step
+e087	fr	le départ et l'arrivée doivent chacun vérifier que leur champ n'est pas vide	several: expect 3: * ; expect 4: *	several checks on named steps
+e088	fr	enlève les vérifications de la recherche et du paiement	dropCheck 6,8 | several: dropCheck 6 ; dropCheck 8	two checks dropped
+e089	fr	supprime les étapes des gares	remove 3,4	steps named together, gare for station
+e090	fr	supprime l'étape de connexion	none	the login is not the test's own
+e091	fr	déplace la connexion après la date	none	the login is not the test's own
+e092	fr	l'ouverture du site doit aller sur /trains à la place	none	step 1 is not the test's own
+e093	fr	supprime le départ et inverse la date et l'arrivée	several: remove 3 ; swap 4 5 | several: remove 3 ; swap 5 4 | none	ambiguous: two kinds at once, which the guide says the chat does not do
+e094	fr	l'avant-dernière ne sert à rien	remove 8	place from the end
+e095	fr	mets la troisième étape à la fin	moveToEnd 3 | move 3 after 9	place: the list's step 3
+e096	fr	bon, l'étape de la date, tu peux l'enlever s'il te plaît	remove 5	filler, polite, pronoun
+e097	fr	le choix du trian doit verifier que le prix est 54 €	expect 7: *	typo, missing accent
+e098	fr	mettez la recherche tout à la fin	moveToEnd 6 | move 6 after 9	read as a move (the chat may ask first)
+e099	fr	l'étape « Log out » doit passer avant « Pay with the saved card »	move 9 before 8 | swap 8 9 | swap 9 8	French sentence naming English captions
+e100	fr	renommer l'étape Choose the 08:04 train en Choisir le train de 8 h 04	rename 7: Choisir le train de 8 h 04	infinitive, English caption unquoted

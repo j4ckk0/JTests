@@ -61,7 +61,27 @@ class ChatCorpusTest {
     /** The corpora: a shop's test, its steps 2 to 7, no login; a library's, its steps 3 to 7 after the login. */
     static List<Corpus> corpora() throws Exception {
         return List.of(new Corpus("shop", "chat-corpus.tsv", StepWordsTest.shop(), 2), new Corpus("library", "chat-corpus-library.tsv", library(), 3),
-                new Corpus("webmail", "chat-corpus-webmail.tsv", webmail(), 3), new Corpus("helpdesk", "chat-corpus-helpdesk.tsv", helpdesk(), 3));
+                new Corpus("webmail", "chat-corpus-webmail.tsv", webmail(), 3), new Corpus("helpdesk", "chat-corpus-helpdesk.tsv", helpdesk(), 3),
+                new Corpus("trains", "chat-corpus-trains.tsv", trains(), 3));
+    }
+
+    /** A train booking's steps 3 to 9: from, to, the date, the search (checked), the 08:04 train, paid (checked), log out. */
+    static List<PlanStep> trains() throws Exception {
+        return List.of(
+                StepWordsTest.step("{\"action\":\"fill\",\"target\":{\"by\":\"role\",\"role\":\"textbox\",\"name\":\"From\"},\"value\":\"Lyon Part-Dieu\","
+                        + "\"caption\":\"Type the departure station Lyon Part-Dieu\"}", null),
+                StepWordsTest.step("{\"action\":\"fill\",\"target\":{\"by\":\"role\",\"role\":\"textbox\",\"name\":\"To\"},\"value\":\"Paris Gare de Lyon\","
+                        + "\"caption\":\"Type the arrival station Paris Gare de Lyon\"}", null),
+                StepWordsTest.step("{\"action\":\"select\",\"target\":{\"by\":\"role\",\"role\":\"combobox\",\"name\":\"Date\"},\"value\":\"12 March\","
+                        + "\"caption\":\"Choose the date 12 March\"}", null),
+                StepWordsTest.step(StepWordsTest.click("button", "Search", "Search the trains"),
+                        "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"3 trains found\"},"
+                        + "\"value\":\"3 trains found\",\"caption\":\"3 trains found\"}"),
+                StepWordsTest.step(StepWordsTest.click("button", "08:04", "Choose the 08:04 train"), null),
+                StepWordsTest.step(StepWordsTest.click("button", "Pay", "Pay with the saved card"),
+                        "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"Booking confirmed\"},"
+                        + "\"value\":\"Booking confirmed\",\"caption\":\"Booking confirmed\"}"),
+                StepWordsTest.step(StepWordsTest.click("button", "Log out", "Log out"), null));
     }
 
     /** A helpdesk's steps 3 to 8: a new ticket, its title, its category, submitted (checked), my tickets, log out. */

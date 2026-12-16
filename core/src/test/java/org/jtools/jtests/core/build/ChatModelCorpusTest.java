@@ -118,6 +118,7 @@ class ChatModelCorpusTest {
         tests.put("webmail", new Steps(ChatCorpusTest.webmail(), 3));
         tests.put("hotel", new Steps(hotel(), 3));
         tests.put("helpdesk", new Steps(ChatCorpusTest.helpdesk(), 3));
+        tests.put("trains", new Steps(ChatCorpusTest.trains(), 3));
         // -Djtests.corpus.sets=helpdesk: those tests' sentences only, a round's held-out set measured alone
         List<String> sets = List.of(System.getProperty("jtests.corpus.sets", "").split(",")).stream().filter(set -> !set.isBlank()).toList();
         List<Case> cases = cases().stream().filter(one -> sets.isEmpty() || sets.contains(one.test())).toList();
@@ -265,7 +266,7 @@ class ChatModelCorpusTest {
     static List<Case> cases() throws Exception {
         Map<String, String[]> sentences = new LinkedHashMap<>();
         for (String[] file : new String[][] {{"chat-corpus.tsv", "shop"}, {"chat-corpus-library.tsv", "library"}, {"chat-corpus-webmail.tsv", "webmail"},
-                {"chat-corpus-helpdesk.tsv", "helpdesk"}}) {
+                {"chat-corpus-helpdesk.tsv", "helpdesk"}, {"chat-corpus-trains.tsv", "trains"}}) {
             for (String line : lines(file[0])) {
                 String[] fields = line.split("\t", -1);
                 sentences.put(fields[0], new String[] {fields[3], fields[4], file[1]});
@@ -285,6 +286,10 @@ class ChatModelCorpusTest {
         for (String line : lines("chat-model-helpdesk.tsv")) {
             String[] fields = line.split("\t", -1);
             cases.add(new Case(fields[0], "helpdesk", fields[1], fields[2], List.of(fields[3].split(" \\| ")), fields[4], "helpdesk"));
+        }
+        for (String line : lines("chat-model-trains.tsv")) {
+            String[] fields = line.split("\t", -1);
+            cases.add(new Case(fields[0], "trains", fields[1], fields[2], List.of(fields[3].split(" \\| ")), fields[4], "trains"));
         }
         return cases;
     }

@@ -1,0 +1,126 @@
+# Everything said in Build's chat to a train booking's test (round 6 held-out set, written from the user guide only)
+# The test: 1 Open the site; 2 Log in; 3 Type the departure station "Lyon Part-Dieu"; 4 Type the arrival station "Paris Gare de Lyon"; 5 Choose the date "12 March"; 6 Search the trains (check "3 trains found"); 7 Choose the 08:04 train; 8 Pay with the saved card (check "Booking confirmed"); 9 Log out.
+# Steps 1 and 2 (opening the site, the login) are not the test's own: changing, moving or removing them, or a check on step 2, is none.
+# Step numbers are those before the change; lists of steps are written in full, ascending, no spaces (5,6,7). Alternatives are separated by " | "; equivalent forms are listed as alternatives.
+# TEXT is literal for rename and replace, * (any text) for insert, expect and change. Rows marked ambiguous list every acceptable reading.
+# build: steps to add; ask: the chat should ask whether it is a change or steps to add; edit: a change the model must read; none: no edit and no command (small talk, refusals).
+r001	held	new	en	please remove step 7	remove 7	canonical form with a please, guide welcomes it
+r002	held	new	en	could you delete steps 5 to 7?	remove 5,6,7	range in figures, polite question form the guide lists
+r003	held	new	en	remove step five	remove 5	step number in words, read up to twenty
+r004	held	new	en	get rid of the last step	removeLast 1 | remove 9	last step by place; other verb than remove
+r005	held	new	en	remove the last two steps	removeLast 2 | remove 8,9	guide example form, count in words
+r006	held	new	en	ok so remove everything after step 6	removeAfter 6 | remove 7,8,9	filler before the guide's form
+r007	held	new	en	move step 7 before step 4	move 7 before 4	canonical move
+r008	held	new	en	move step 3 to the end	moveToEnd 3 | move 3 after 9	to the end form
+r009	held	new	en	swap steps 4 and 5	swap 4 5 | swap 5 4	canonical swap
+r010	held	new	en	swap step three and step four please	swap 3 4 | swap 4 3	numbers in words, please at the end
+r011	held	new	en	after step 6: check that the 08:04 train is listed	insert 6 after: *	a check of its own after a step, guide form
+r012	held	new	en	before step 8: tick the seat reservation box	insert 8 before: *	insert before, guide form
+r013	held	new	en	change step 5: pick 14 March instead	change 5: *	change form with its colon
+r014	held	new	en	rename step 7: Choose the 8:04 train	rename 7: Choose the 8:04 train	rename form; the new caption holds a colon
+r015	held	new	en	use "Marseille Saint-Charles" instead of "Lyon Part-Dieu" everywhere	replace Lyon Part-Dieu -> Marseille Saint-Charles	quoted values with everywhere, guide form; old -> new
+r016	held	new	en	step 7 should check: the price shows 54 €	expect 7: *	a check on a step without one
+r017	held	new	en	drop the check of step 6	dropCheck 6	guide form, step 6 has a check
+r018	held	new	en	duplicate step 4	duplicate 4	guide form
+r019	held	new	en	show me the steps	show	look: nothing changes
+r020	held	new	en	what does step 6 do?	explain 6	question about a step
+r021	held	new	en	what does the payment step check?	explain 8	question naming the step by its words, guide form
+r022	held	new	en	undo	undo	take back
+r023	held	new	en	redo that	redo	redo with a pronoun
+r024	held	new	en	yes	yes	answer to a said-back change
+r025	held	new	en	nope	no	informal no
+r026	held	new	en	log in by hand	loginByHand	guide form
+r027	held	new	en	hi there	none	small talk, short answer
+r028	held	new	en	every typing step should check the field kept what was typed	edit | several: expect 3: * ; expect 4: *	several checks, one per step (steps 3 and 4 type); model-read
+r029	held	new	en	what can you do?	none	the guide says it gets a short answer
+r030	held	new	en	remove step 12	none	out of range, the test has 9 steps
+r031	held	new	en	remove step 2	none	step 2 is the login, not the test's own
+r032	held	new	en	move step 1 after step 5	none	step 1 opens the site: not the test's own
+r033	held	new	en	step 2 should check: the user's name is shown	none	a check on step 2 is refused
+r034	held	new	en	remove the second step	none	a place is the list's: step 2, the login
+r035	held	new	en	remove the third step	remove 3	a place is the list's: step 3, said back for a yes first
+r036	held	new	en	delete the one before last	remove 8 | edit	by place from the end; guide silent on this wording, a user expects step 8
+r037	held	new	en	remove the payment step	remove 8	a step named alone by its words is read by JTests as its number
+r038	held	new	en	move the date step after the search	move 5 after 6 | swap 5 6 | swap 6 5 | edit	both steps named by words; moving 5 after 6 is the swap
+r039	held	new	en	the search step should press Find trains instead	edit | change 6: *	the guide's model-read kind: a step should press something else
+r040	held	new	en	remove the steps about the stations	remove 3,4 | edit	steps named together: every step with the word (3 and 4 say station)
+r041	held	new	en	no need to check the booking confirmation anymore	edit | dropCheck 8	a check no longer wanted is read as dropping step 8's check
+r042	held	new	en	don't check the return trip box	ask | build	ambiguous: guide asks about 'don't check X' first; may mean leave a box unticked
+r043	held	new	en	type Marseille instead of Lyon Part-Dieu	ask	X instead of Y without everywhere: change or add, asked first
+r044	held	new	en	change the class to first class	build | ask	ambiguous: no step about the class, so a page action, though the verb is change
+r045	held	new	en	remove the bike from the booking	build | ask	ambiguous: no step about a bike, so a page action, though the verb is remove
+r046	held	new	en	swap departure and arrival on the page	build	on the page: the site's own swap button, a step to add
+r047	held	new	en	put step 6 at the start	moveToStart 6 | move 6 before 3	to the start; the test's own start is before step 3
+r048	held	new	en	then choose the 10:30 train, after that check the price is 62 €	build	steps to add with then and after that
+r049	held	new	en	add 2 adults and 1 child as passengers	build	a page action
+r050	held	new	en	check that the page says "Booking confirmed"	build	a check to add, no step named
+r051	held	new	en	open My trips, then check the booking is there	build	two steps to add with then
+r052	held	new	en	at the start: accept the cookies	insertStart: * | insert 3 before: *	guide form; the test's own start is before step 3
+r053	held	new	en	repeat steps 3 to 5	duplicate 3,4,5	guide form for a repeated range
+r054	held	new	en	could u remov step 9 pls	remove 9 | removeLast 1	typos and shorthand
+r055	held	new	en	drop the checks of steps 6 to 8	dropCheck 6,8 | dropCheck 6,7,8	guide form; step 7 has no check, guide silent on whether it is listed
+r056	held	new	en	move steps 5 to 7 after step 8	move 5,6,7 after 8	range moved, guide form
+r057	held	new	en	swap departure and arrival	ask | swap 3 4 | swap 4 3 | build	ambiguous: the steps 3 and 4, or the site's swap button
+r058	held	new	en	add a step before logging out: download the e-ticket	edit | insert 9 before: *	the guide's model-read example kind; step named by words after before
+r059	held	new	en	drop the check of step 7	none | dropCheck 7	step 7 has no check; guide silent, a user expects to be told so
+r060	held	new	en	remove step 7 and swap steps 4 and 5	edit | none | several: remove 7 ; swap 4 5	ambiguous: edits of different kinds at once, which the guide says the chat does not do; several if it does
+r061	held	new	fr	supprime l'étape 7	remove 7	canonical, tu
+r062	held	new	fr	tu peux supprimer les étapes 5, 6 et 7 ?	remove 5,6,7	list, polite question with tu
+r063	held	new	fr	supprimer l'étape cinq	remove 5	infinitive, number in words
+r064	held	new	fr	enlève la dernière étape stp	removeLast 1 | remove 9	last step by place, stp
+r065	held	new	fr	supprimez les deux dernières étapes	removeLast 2 | remove 8,9	vous, count in words
+r066	held	new	fr	bon alors, supprime tout après l'étape 6	removeAfter 6 | remove 7,8,9	filler, everything after
+r067	held	new	fr	déplace l'étape 7 avant l'étape 4	move 7 before 4	canonical move
+r068	held	new	fr	mets l'étape 3 à la fin	moveToEnd 3 | move 3 after 9	to the end, step named by number so no doubt
+r069	held	new	fr	échange les étapes 4 et 5	swap 4 5 | swap 5 4	canonical swap
+r070	held	new	fr	inverse l'étape trois et l'étape quatre	swap 3 4 | swap 4 3	other verb, numbers in words
+r071	held	new	fr	après l'étape 6 : vérifier que le train de 08:04 est proposé	insert 6 after: *	a check of its own after a step
+r072	held	new	fr	avant l'étape 8 : cocher la case de réservation de place	insert 8 before: *	insert before
+r073	held	new	fr	modifie l'étape 5 : choisir le 14 mars à la place	change 5: *	change form
+r074	held	new	fr	renomme l'étape 7 : Choisir le train de 8 h 04	rename 7: Choisir le train de 8 h 04	rename to a French caption
+r075	held	new	fr	remplace « Lyon Part-Dieu » par « Marseille Saint-Charles » partout	replace Lyon Part-Dieu -> Marseille Saint-Charles	guide form with French quotes
+r076	held	new	fr	l'étape 7 doit vérifier : le prix affiché est 54 €	expect 7: *	a check on a step
+r077	held	new	fr	enlève la vérification de l'étape 6	dropCheck 6	drop a check, other verb
+r078	held	new	fr	duplique l'étape 4	duplicate 4	duplicate
+r079	held	new	fr	affiche les étapes	show	look
+r080	held	new	fr	que fait l'étape 6 ?	explain 6	question about a step
+r081	held	new	fr	qu'est-ce que vérifie l'étape du paiement ?	explain 8	question naming the step in French, its caption says Pay
+r082	held	new	fr	annule	undo	take back
+r083	held	new	fr	refais	redo	redo
+r084	held	new	fr	oui	yes	answer to a said-back change
+r085	held	new	fr	non	no	answer to a said-back change
+r086	held	new	fr	je vais me connecter à la main	loginByHand	log in by hand in other words; guide silent on the wording
+r087	held	new	fr	bonjour	none	small talk
+r088	held	new	fr	merci beaucoup !	none	small talk
+r089	held	new	fr	supprime l'étape 15	none	out of range
+r090	held	new	fr	supprimez l'étape 2	none	step 2 is the login
+r091	held	new	fr	déplace l'étape 1 après l'étape 4	none	step 1 opens the site
+r092	held	new	fr	supprime la deuxième étape	none	a place is the list's: step 2, the login
+r093	held	new	fr	supprime la troisième étape	remove 3	a place is the list's: step 3, said back first
+r094	held	new	fr	supprime l'avant-dernière étape	remove 8 | edit	place from the end; guide silent, a user expects 8
+r095	held	new	fr	supprime l'étape du paiement	remove 8	guide example: named alone, matched in French to Pay
+r096	held	new	fr	mets l'étape de la date après la recherche	move 5 after 6 | swap 5 6 | swap 6 5 | edit	both steps named by words in French about English captions
+r097	held	new	fr	l'étape de recherche devrait cliquer sur Rechercher des trains plutôt	edit | change 6: *	a step should press something else: model-read kind
+r098	held	new	fr	enlève les étapes des gares	remove 3,4 | edit	steps named together; gare for the captions' station
+r099	held	new	fr	plus besoin de vérifier la confirmation de réservation	edit | dropCheck 8	a check no longer wanted
+r100	held	new	fr	ne vérifie pas la case retour	ask | build	ambiguous: may mean leave the box unticked; guide asks first
+r101	held	new	fr	tape Marseille au lieu de Lyon Part-Dieu	ask	X instead of Y without partout: asked first
+r102	held	new	fr	mets la recherche tout à la fin	ask	guide example kind: a move or a search to add, asked first
+r103	held	new	fr	passe en première classe	build	a page action, no class step
+r104	held	new	fr	enlève le vélo de la réservation	build | ask	ambiguous: no bike step, so a page action, though the verb is remove
+r105	held	new	fr	inverse départ et arrivée sur la page	build	the site's swap button
+r106	held	new	fr	ensuite choisis le train de 10h30, puis vérifie que le prix est 62 €	build	steps to add with ensuite, puis
+r107	held	new	fr	mets l'étape 6 au début	moveToStart 6 | move 6 before 3	to the start; not the at-the-start insert form, no colon
+r108	held	new	fr	vérifie que la page affiche « Réservation confirmée »	build	a check to add, no step named
+r109	held	new	fr	au début : accepter les cookies	insertStart: * | insert 3 before: *	at the start form
+r110	held	new	fr	répète les étapes 3 à 5	duplicate 3,4,5	repeat a range
+r111	held	new	fr	suprime l'etape 9 stp	remove 9 | removeLast 1	typos and missing accent
+r112	held	new	fr	pourriez-vous déplacer les étapes 5 à 7 après l'étape 8 ?	move 5,6,7 after 8	vous, polite
+r113	held	new	fr	inverse départ et arrivée	ask | swap 3 4 | swap 4 3 | build	ambiguous: steps 3 and 4, or the site's swap button
+r114	held	new	fr	ajoute une étape avant la déconnexion : télécharger le billet	edit | insert 9 before: *	step named by words after avant
+r115	held	new	fr	enlève la vérif de l'étape 7	none | dropCheck 7	step 7 has no check; guide silent
+r116	held	new	fr	supprime la première étape	none	a place is the list's: step 1 opens the site, refused
+r117	held	new	fr	euh, explique l'étape 4	explain 4	filler, explain
+r118	held	new	fr	ok	yes	ok is a yes
+r119	held	new	fr	renomme l'étape « Pay with the saved card » en « Payer avec la carte enregistrée »	rename 8: Payer avec la carte enregistrée | edit	French sentence naming the English caption
+r120	held	new	fr	vous pouvez ajouter une vérification à l'étape 4 : le champ d'arrivée est bien rempli	expect 4: * | insert 4 after: * | edit	ambiguous: a check on step 4, or a check step of its own after it; vous
