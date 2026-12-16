@@ -68,4 +68,44 @@ class GifWriterTest {
         assertEquals(List.of(50, 150, 200), delays, "half a second; the green frame, shown 5 ms, left to the blue; the last held 2 s");
         assertTrue(loops);
     }
+
+    @Test
+    void writesOfEachFrameOnlyWhatChanged(@TempDir Path folder) throws Exception {
+        Path gif = folder.resolve("demo.gif");
+        try (Film film = new Film()) {
+            film.add(frame(0xffffff, 1_000));
+            film.add(squared(1_500));
+            film.add(squared(2_000));
+            film.end(2_000);
+            GifWriter.write(film, gif);
+        }
+        ImageReader reader = ImageIO.getImageReadersByFormatName("gif").next();
+        try (ImageInputStream in = ImageIO.createImageInputStream(gif.toFile())) {
+            reader.setInput(in);
+            assertEquals(3, reader.getNumImages(true));
+            assertEquals(List.of(0, 0, 64, 48), place(reader, 0), "the first frame whole");
+            List<Integer> square = place(reader, 1);
+            assertTrue(square.get(0) >= 16 && square.get(1) >= 16 && square.get(2) <= 20 && square.get(3) <= 20, "the square alone: " + square);
+            assertEquals(List.of(0, 0, 1, 1), place(reader, 2), "nothing changed: one pixel, the same");
+        } finally {
+            reader.dispose();
+        }
+    }
+
+    /** The frame of a white page with a black square of 16 pixels at (24, 16), painted at {@code millis}. */
+    private static org.jtools.jtests.core.port.Browser.Frame squared(long millis) throws Exception {
+        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(64, 48, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        for (int x = 0; x < 64; x++) for (int y = 0; y < 48; y++) image.setRGB(x, y, x >= 24 && x < 40 && y >= 16 && y < 32 ? 0 : 0xffffff);
+        java.io.ByteArrayOutputStream jpeg = new java.io.ByteArrayOutputStream();
+        ImageIO.write(image, "jpg", jpeg);
+        return new org.jtools.jtests.core.port.Browser.Frame(jpeg.toByteArray(), millis);
+    }
+
+    /** Where a frame of the GIF is drawn: left, top, width, height. */
+    private static List<Integer> place(ImageReader reader, int index) throws Exception {
+        IIOMetadataNode descriptor = (IIOMetadataNode) ((IIOMetadataNode) reader.getImageMetadata(index).getAsTree("javax_imageio_gif_image_1.0"))
+                .getElementsByTagName("ImageDescriptor").item(0);
+        return List.of(Integer.parseInt(descriptor.getAttribute("imageLeftPosition")), Integer.parseInt(descriptor.getAttribute("imageTopPosition")),
+                Integer.parseInt(descriptor.getAttribute("imageWidth")), Integer.parseInt(descriptor.getAttribute("imageHeight")));
+    }
 }

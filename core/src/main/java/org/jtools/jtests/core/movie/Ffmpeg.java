@@ -21,6 +21,7 @@ package org.jtools.jtests.core.movie;
  */
 
 import java.io.BufferedOutputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -35,6 +36,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+
+import javax.imageio.ImageIO;
 
 /**
  * The FFmpeg the user installed, found on their PATH — never one of Playwright's, nor carried by JTests —, run as a
@@ -118,6 +121,14 @@ public final class Ffmpeg {
         return new String(answer, StandardCharsets.UTF_8);
     }
 
+    /** A frame's JPEG at the first frame's size: as it is, or fitted to it — FFmpeg's stream keeps one size. */
+    private static byte[] atFilmSize(Film.Shot shot, Film.Shot first) throws IOException {
+        if (shot.width() == first.width() && shot.height() == first.height()) return Files.readAllBytes(shot.jpeg());
+        ByteArrayOutputStream fitted = new ByteArrayOutputStream();
+        if (!ImageIO.write(Film.fitted(shot, first.width(), first.height()), "jpg", fitted)) throw new IOException("no JPEG writer");
+        return fitted.toByteArray();
+    }
+
     /**
      * Writes the film as {@code format} to {@code out}: its frames, ten a second, each shown until the next was
      * painted. What FFmpeg says of a failure is in the exception.
@@ -146,7 +157,7 @@ public final class Ffmpeg {
                     long at = start + frame * 1000 / FPS;
                     int before = shown;
                     while (shown + 1 < shots.size() && shots.get(shown + 1).millis() <= at) shown++;
-                    if (shown != before) picture = Files.readAllBytes(shots.get(shown).jpeg());
+                    if (shown != before) picture = atFilmSize(shots.get(shown), shots.getFirst());
                     frameStream.write(picture);
                 }
             } catch (IOException stoppedReading) {

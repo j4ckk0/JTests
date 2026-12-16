@@ -20,7 +20,9 @@ package org.jtools.jtests.core.movie;
  * #L%
  */
 
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import java.io.OutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -37,7 +39,8 @@ import javax.imageio.stream.ImageOutputStream;
 
 /**
  * A film as an animated GIF, written with the Java runtime's ImageIO alone: each frame shown until the next was
- * painted, the last until the film's end, the whole played again and again. A GIF has 256 colours a frame: a page's
+ * painted, the last until the film's end, the whole played again and again. Each frame holds only what changed since
+ * the one before — a pointer moving is a few hundred pixels, not the page. A GIF has 256 colours a frame: a page's
  * gradients show bands.
  */
 public final class GifWriter {
@@ -54,11 +57,13 @@ public final class GifWriter {
         long ended = film.ended();
         if (shots.isEmpty() || ended < 0) throw new IOException("The film has no frame, or has not ended.");
         long start = shots.getFirst().millis();
+        int width = shots.getFirst().width(), height = shots.getFirst().height();
         ImageWriter writer = ImageIO.getImageWritersByFormatName("gif").next();
-        try (ImageOutputStream stream = ImageIO.createImageOutputStream(Files.newOutputStream(out))) {
+        try (OutputStream file = Files.newOutputStream(out); ImageOutputStream stream = ImageIO.createImageOutputStream(file)) {
             writer.setOutput(stream);
             writer.prepareWriteSequence(null);
-            boolean first = true;
+            // what the GIF shows so far: each frame draws over it only what changed
+            int[] shown = null;
             // in hundredths from the film's start, each frame's own: rounding does not add up over a long film
             long shownUntil = 0;
             for (int i = 0; i < shots.size(); i++) {
@@ -66,12 +71,14 @@ public final class GifWriter {
                 long delay = next - shownUntil;
                 // too short to be shown: the next frame takes its time
                 if (delay < SHORTEST_CS && i + 1 < shots.size()) continue;
-                BufferedImage image = ImageIO.read(shots.get(i).jpeg().toFile());
-                if (image == null) throw new IOException("A frame of the film is no picture: " + shots.get(i).jpeg());
+                BufferedImage image = Film.fitted(shots.get(i), width, height);
+                int[] pixels = image.getRGB(0, 0, width, height, null, 0, width);
+                Rectangle changed = shown == null ? new Rectangle(width, height) : changed(shown, pixels, width, height);
+                BufferedImage part = copy(image, changed);
                 for (long left = Math.max(delay, SHORTEST_CS); left > 0; left -= LONGEST_CS) {
-                    writer.writeToSequence(new IIOImage(image, null, metadata(writer, image, (int) Math.min(left, LONGEST_CS), first)), null);
-                    first = false;
+                    writer.writeToSequence(new IIOImage(part, null, metadata(writer, part, (int) Math.min(left, LONGEST_CS), changed, shown == null)), null);
                 }
+                shown = pixels;
                 shownUntil = next;
             }
             writer.endWriteSequence();
@@ -80,12 +87,47 @@ public final class GifWriter {
         }
     }
 
-    /** A frame's metadata: shown {@code delay} hundredths of a second; the first also says the GIF loops forever. */
-    private static IIOMetadata metadata(ImageWriter writer, BufferedImage image, int delay, boolean first) throws IOException {
+    /** The smallest rectangle holding every pixel that differs; one pixel, the same, when none does. */
+    static Rectangle changed(int[] before, int[] after, int width, int height) {
+        int top = -1, bottom = -1, left = width, right = -1;
+        for (int y = 0; y < height; y++) {
+            int row = y * width;
+            int first = -1, last = -1;
+            for (int x = 0; x < width; x++) {
+                if (before[row + x] != after[row + x]) {
+                    if (first < 0) first = x;
+                    last = x;
+                }
+            }
+            if (first < 0) continue;
+            if (top < 0) top = y;
+            bottom = y;
+            left = Math.min(left, first);
+            right = Math.max(right, last);
+        }
+        return top < 0 ? new Rectangle(0, 0, 1, 1) : new Rectangle(left, top, right - left + 1, bottom - top + 1);
+    }
+
+    /** That part of a picture, as a picture of its own. */
+    private static BufferedImage copy(BufferedImage image, Rectangle part) {
+        BufferedImage copy = new BufferedImage(part.width, part.height, BufferedImage.TYPE_INT_RGB);
+        copy.setRGB(0, 0, part.width, part.height, image.getRGB(part.x, part.y, part.width, part.height, null, 0, part.width), 0, part.width);
+        return copy;
+    }
+
+
+    /**
+     * A frame's metadata: drawn at {@code where} over what is shown, left there, and shown {@code delay} hundredths of
+     * a second; the first also says the GIF loops forever.
+     */
+    private static IIOMetadata metadata(ImageWriter writer, BufferedImage image, int delay, Rectangle where, boolean first) throws IOException {
         ImageWriteParam param = writer.getDefaultWriteParam();
         IIOMetadata metadata = writer.getDefaultImageMetadata(ImageTypeSpecifier.createFromRenderedImage(image), param);
         String format = metadata.getNativeMetadataFormatName();
         IIOMetadataNode root = (IIOMetadataNode) metadata.getAsTree(format);
+        IIOMetadataNode descriptor = (IIOMetadataNode) root.getElementsByTagName("ImageDescriptor").item(0);
+        descriptor.setAttribute("imageLeftPosition", Integer.toString(where.x));
+        descriptor.setAttribute("imageTopPosition", Integer.toString(where.y));
         IIOMetadataNode control = new IIOMetadataNode("GraphicControlExtension");
         control.setAttribute("disposalMethod", "none");
         control.setAttribute("userInputFlag", "FALSE");

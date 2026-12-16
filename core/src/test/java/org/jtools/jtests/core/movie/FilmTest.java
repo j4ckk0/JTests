@@ -76,4 +76,32 @@ class FilmTest {
             assertEquals(Film.LONGEST.toMillis(), film.ended(), "ended at its longest");
         }
     }
+
+    @Test
+    void keepsTenFramesASecondAtMostEachTheNewestOfItsTime() throws Exception {
+        try (Film film = new Film()) {
+            film.add(frame(0xff0000, 1_000));
+            film.add(frame(0x00ff00, 1_200));
+            film.add(frame(0x0000ff, 1_230));
+            film.add(frame(0xffffff, 1_260));
+            film.add(frame(0x000000, 1_310));
+            List<Film.Shot> shots = film.shots();
+            assertEquals(List.of(1_000L, 1_200L, 1_310L), shots.stream().map(Film.Shot::millis).toList());
+            int rgb = ImageIO.read(shots.get(1).jpeg().toFile()).getRGB(5, 5);
+            assertTrue((rgb >> 16 & 0xff) > 200 && (rgb >> 8 & 0xff) > 200 && (rgb & 0xff) > 200, "the newest of its 100 ms: white");
+        }
+    }
+
+    @Test
+    void fitsAFrameOfAnotherSizeToTheFilms() throws Exception {
+        try (Film film = new Film()) {
+            film.add(frame(0xff0000, 1_000));
+            Film.Shot shot = film.shots().getFirst();
+            assertEquals(List.of(64, 48), List.of(shot.width(), shot.height()));
+            java.awt.image.BufferedImage fitted = Film.fitted(shot, 128, 128);
+            assertEquals(List.of(128, 128), List.of(fitted.getWidth(), fitted.getHeight()));
+            assertEquals(0, fitted.getRGB(64, 5) & 0xffffff, "scaled to fit, centred on black");
+            assertTrue((fitted.getRGB(64, 64) >> 16 & 0xff) > 200, "the picture in the middle");
+        }
+    }
 }
