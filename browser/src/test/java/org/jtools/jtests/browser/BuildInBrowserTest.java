@@ -217,7 +217,7 @@ class BuildInBrowserTest {
         assertTrue(jtests.readDom().asText().contains("Order saved: Tea"));
 
         // its movie, written once the demo is over: a GIF of the steps, left in browser/target/ to be watched
-        for (int i = 0; i < 300 && jtests.state().movie().status() != BuildState.MovieState.Status.WRITTEN
+        for (int i = 0; i < 600 && jtests.state().movie().status() != BuildState.MovieState.Status.WRITTEN
                 && jtests.state().movie().status() != BuildState.MovieState.Status.FAILED; i++) Thread.sleep(50);
         BuildState.MovieState movie = jtests.state().movie();
         assertEquals(BuildState.MovieState.Status.WRITTEN, movie.status(), String.valueOf(movie));
@@ -226,7 +226,14 @@ class BuildInBrowserTest {
         javax.imageio.ImageReader reader = javax.imageio.ImageIO.getImageReadersByFormatName("gif").next();
         try (javax.imageio.stream.ImageInputStream in = javax.imageio.ImageIO.createImageInputStream(gif.toFile())) {
             reader.setInput(in);
-            assertTrue(reader.getNumImages(true) > 3, "the steps filmed one after another: " + reader.getNumImages(true) + " frames");
+            int count = reader.getNumImages(true);
+            assertTrue(count > 3, "the steps filmed one after another: " + count + " frames");
+            int hundredths = 0;
+            for (int i = 0; i < count; i++) {
+                javax.imageio.metadata.IIOMetadataNode root = (javax.imageio.metadata.IIOMetadataNode) reader.getImageMetadata(i).getAsTree("javax_imageio_gif_image_1.0");
+                hundredths += Integer.parseInt(((javax.imageio.metadata.IIOMetadataNode) root.getElementsByTagName("GraphicControlExtension").item(0)).getAttribute("delayTime"));
+            }
+            assertTrue(count <= hundredths / 10 + 2, "ten frames a second at most: " + count + " in " + hundredths / 100.0 + " s");
         } finally {
             reader.dispose();
         }

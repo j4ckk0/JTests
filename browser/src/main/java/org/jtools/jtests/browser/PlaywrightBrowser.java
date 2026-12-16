@@ -38,6 +38,7 @@ import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.Screencast;
 import com.microsoft.playwright.assertions.PlaywrightAssertions;
 import com.microsoft.playwright.options.AriaRole;
+import com.microsoft.playwright.options.ScreenshotType;
 import com.microsoft.playwright.options.ServiceWorkerPolicy;
 
 import org.jtools.jtests.core.Credentials;
@@ -69,8 +70,9 @@ public final class PlaywrightBrowser implements Browser {
     private Playwright playwright;
     private com.microsoft.playwright.Browser browser;
     private Page page;
-    /** The page whose frames are handed while a demo is filmed; null when none is. */
+    /** The page whose frames are handed while a demo is filmed, and to what; null when none is. */
     private Page filmed;
+    private java.util.function.Consumer<Frame> filmedTo;
     /** The session's login: a target's text may hold its placeholders, as the scrubbed page showed them to the model. */
     private Credentials credentials = Credentials.none();
     /** The pointer a demo shows: where it stopped, for the next step's glide. */
@@ -321,6 +323,7 @@ public final class PlaywrightBrowser implements Browser {
             page.screencast().start(new Screencast.StartOptions().setQuality(FILM_QUALITY)
                     .setOnFrame(frame -> frames.accept(new Frame(frame.data(), Math.round(frame.timestamp())))));
             filmed = page;
+            filmedTo = frames;
             return null;
         });
     }
@@ -337,15 +340,25 @@ public final class PlaywrightBrowser implements Browser {
         }
     }
 
-    /** The page filmed no longer: the one filming, even once another page is the browser's. */
+    /**
+     * The page filmed no longer: the one filming, even once another page is the browser's. Its last picture taken
+     * first: what it painted since it was last asked something is never handed — the demo's end, its last step done.
+     */
     private void stopFilmingOnOwner() {
         if (filmed == null) return;
+        try {
+            byte[] last = filmed.screenshot(new Page.ScreenshotOptions().setType(ScreenshotType.JPEG).setQuality(FILM_QUALITY));
+            filmedTo.accept(new Frame(last, System.currentTimeMillis()));
+        } catch (PlaywrightException closed) {
+            // the page closed: the film ends with the last frame painted
+        }
         try {
             filmed.screencast().stop();
         } catch (PlaywrightException closed) {
             // the page closed: nothing films it
         }
         filmed = null;
+        filmedTo = null;
     }
 
     @Override

@@ -23,9 +23,9 @@ package org.jtools.jtests.browser;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -62,7 +62,7 @@ class StepHighlighterTest {
     }
 
     @Test
-    void filmsThePageWithItsHighlightWhileAskedToAndNoLonger() throws Exception {
+    void filmsThePageWithItsHighlightThenEndsOnThePageAsItIsLeft() throws Exception {
         List<Browser.Frame> frames = new CopyOnWriteArrayList<>();
         try (FixtureApplication application = new FixtureApplication();
              Browser browser = PlaywrightBrowser.launcher(PlaywrightInstallation.find(), true).launch(false)) {
@@ -71,16 +71,33 @@ class StepHighlighterTest {
             browser.startFilming(frames::add);
             browser.highlight(new BrowserStep(StepAction.CLICK, Target.role("link", "Orders"), null, "Open the orders to create a new one"), 1);
             browser.snapshot();
+            assertTrue(frames.stream().anyMatch(frame -> highlighted(frame) > 100), "the highlight drawn is filmed");
+            browser.clearHighlight();
             browser.stopFilming();
             int filmed = frames.size();
-            assertTrue(filmed > 0, "the highlight drawn is filmed");
             Browser.Frame last = frames.getLast();
+            assertEquals(0, highlighted(last), "the film ends on the page as it was left: the highlight taken off");
             assertTrue(last.millis() > System.currentTimeMillis() - 60_000, "painted now, in milliseconds since the epoch");
-            assertNotNull(ImageIO.read(new ByteArrayInputStream(last.jpeg())), "a JPEG");
-            browser.clearHighlight();
             browser.snapshot();
             assertEquals(filmed, frames.size(), "nothing once stopped");
             browser.stopFilming();
+        }
+    }
+
+    /** How many pixels of a frame have the highlight's orange. */
+    private static int highlighted(Browser.Frame frame) {
+        try {
+            BufferedImage picture = ImageIO.read(new ByteArrayInputStream(frame.jpeg()));
+            int orange = 0;
+            for (int x = 0; x < picture.getWidth(); x++) {
+                for (int y = 0; y < picture.getHeight(); y++) {
+                    int rgb = picture.getRGB(x, y);
+                    if (Math.abs((rgb >> 16 & 0xff) - 0xe8) < 24 && Math.abs((rgb >> 8 & 0xff) - 0x59) < 24 && Math.abs((rgb & 0xff) - 0x0c) < 24) orange++;
+                }
+            }
+            return orange;
+        } catch (java.io.IOException unreadable) {
+            throw new java.io.UncheckedIOException(unreadable);
         }
     }
 }
