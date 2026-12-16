@@ -16,6 +16,11 @@
       <groupId>org.jtools.framework</groupId>
       <artifactId>jtools-support</artifactId>
     </dependency>
+    <!-- reads the .tar.xz of the FFmpeg build JTests downloads on the user's request (core/movie) -->
+    <dependency>
+      <groupId>org.tukaani</groupId>
+      <artifactId>xz</artifactId>
+    </dependency>
   </dependencies>
 
   <build>

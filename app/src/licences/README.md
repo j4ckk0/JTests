@@ -12,6 +12,8 @@ which carries the same:
 - `jtests-frontend/static/licences/3rdpartylicenses.txt`: the page's libraries — Angular, RxJS, tslib.
 - `standardwebhooks/LICENSE`: Standard Webhooks' MIT licence, which its jar does not carry — taken from its source,
   https://github.com/standard-webhooks/standard-webhooks/blob/main/libraries/java/LICENSE.
+- `xz/COPYING`: XZ for Java's BSD Zero Clause licence, which its jar does not carry — taken from its source at
+  1.12, https://github.com/tukaani-project/xz-java/blob/v1.12/COPYING.
 
 Beside them: `jre/legal/` (the Java runtime's) and `node/LICENSE` (Node.js and what it embeds). A distribution carries
 no language model: a model pack, downloaded apart and imported into JTests' data folder (`~/.jtests/llm`), carries its

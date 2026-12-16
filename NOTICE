@@ -50,6 +50,8 @@ Their dependencies, from Maven Central:
                                                                        LICENSE of github.com/standard-webhooks/
                                                                        standard-webhooks
   SLF4J API 2.0.16 (org.slf4j)                                         MIT License
+  XZ for Java 1.12 (org.tukaani:xz) — https://tukaani.org/xz/java.html  BSD Zero Clause License (0BSD): reads the
+                                                                       FFmpeg build's .tar.xz JTests downloads
 
 What those artifacts carry inside them, each with its licence file in licences/:
   jackson-core: FastDoubleParser and fast_float (MIT) — META-INF/FastDoubleParser-LICENSE, thirdparty-LICENSE
@@ -125,12 +127,23 @@ llama.cpp and Qwen3-1.7B in llm/ beside the program, as JTests 1.2.0's "with mod
 under the same terms.
 
 -------------------------------------------------------------------------------------------------------------------
-Run when the user installed it, not carried
+Run when the user installed it, or downloaded on their request; not carried
 -------------------------------------------------------------------------------------------------------------------
 
-FFmpeg (https://ffmpeg.org/): a demo's movie as MP4 or WebM is written by the ffmpeg the user installed, found on
-their PATH and run as a separate program, the frames passed on its standard input. JTests carries no FFmpeg and asks
-for no codec: the user's build writes with its own, under its own licence (LGPL or GPL) and the patents of its codecs.
+FFmpeg (https://ffmpeg.org/): a demo's movie as MP4 or WebM is written by an ffmpeg run as a separate program, the
+frames passed on its standard input: the one the user chose (Movie... > Use an FFmpeg of this computer), else the one
+JTests downloaded on the user's request, else the one found on their PATH. JTests carries no FFmpeg and asks for no
+codec: each build writes with its own, under its own licence (LGPL or GPL) and the patents of its codecs.
+On the user's request (Movie... > Download FFmpeg), JTests downloads one build, from where it is published: BtbN's
+FFmpeg-Builds (https://github.com/BtbN/FFmpeg-Builds, which ffmpeg.org's download page links; its build scripts MIT
+License), release autobuild-2026-11-30-12-45, FFmpeg 9.1, LGPL variant — ffmpeg-n9.1-7-gb19b76de55-linux64-lgpl-9.1.tar.xz
+(SHA-256 bf268ec74d429d326b1aabcce78012d463f383ada0a2d1c438f9343a753cb1d6) or
+ffmpeg-n9.1-7-gb19b76de55-win64-lgpl-9.1.zip (SHA-256
+b6542fbb6d391bab3c52f77210e2403b3804b90241c3099f8497d8f4ca772536). It takes the archive only when its SHA-256 is that
+one, and keeps of it, unmodified, the ffmpeg program and its licence — GNU Lesser General Public License version 3:
+LICENSE.txt — in its data folder (~/.jtests/ffmpeg/). FFmpeg's source: https://ffmpeg.org/download.html; BtbN's
+release names the commit it was built from. This build has no H.264 encoder (no x264): its MP4 holds MPEG-4 Part 2
+video, which desktop players play and web browsers do not; its WebM holds VP9.
 FFmpeg is a trademark of Fabrice Bellard, originator of the FFmpeg project; JTests is not affiliated with it.
 An animated GIF is written by JTests itself, with the Java runtime's ImageIO.
 

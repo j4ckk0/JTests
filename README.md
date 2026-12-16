@@ -98,7 +98,7 @@ All of it, in detail: [the user guide](doc/USER-GUIDE.md#your-data).
 holds their licence texts in `licences/`, `jre/legal/` and `node/LICENSE`.
 
 - **In `jtests.jar`**: JToolsFramework, Playwright for Java, Anthropic's Java SDK and their dependencies (Apache
-  License 2.0 or MIT); the page's Angular (MIT), RxJS (Apache License 2.0) and tslib (0BSD); JUnit 5, to compile and
+  License 2.0 or MIT); XZ for Java (0BSD), which reads the FFmpeg archive JTests downloads; the page's Angular (MIT), RxJS (Apache License 2.0) and tslib (0BSD); JUnit 5, to compile and
   run the saved tests (Eclipse Public License 2.0, carried unmodified, its source at
   https://github.com/junit-team/junit5).
 - **Beside it**: a Java runtime (Eclipse Temurin, GPL v2 with the "Classpath" exception) and Node.js (MIT).
@@ -106,10 +106,14 @@ holds their licence texts in `licences/`, `jre/legal/` and `node/LICENSE`.
 - **Named by a project you export, not carried**: a Maven or Gradle project names JUnit 5 and Playwright for Java;
   a Playwright Test project names Playwright Test (`@playwright/test`, Apache License 2.0) and the types of
   Node.js (`@types/node`, MIT). Maven, Gradle or npm downloads them; the project's README lists them.
-- **Run if you installed it, not carried**: FFmpeg, to write a demo's movie as MP4 or WebM. JTests runs the
-  `ffmpeg` it finds on your `PATH` as a program of its own, passes it the frames, and carries none; the formats it
-  writes, their codecs, licences and patents are those of your build. Without it, a movie is an animated GIF, which
-  JTests writes itself with the Java runtime's own image classes.
+- **Run if you installed it, or downloaded when you ask; not carried**: FFmpeg, to write a demo's movie as MP4 or
+  WebM. JTests runs an `ffmpeg` as a program of its own and passes it the frames: the one you chose, else the one it
+  downloaded, else the one on your `PATH`. The formats it writes, their codecs, licences and patents are those of
+  that build. On your request (*Movie… ▸ Download FFmpeg*), JTests downloads one pinned build from BtbN's
+  FFmpeg-Builds on GitHub (FFmpeg 9.1, LGPL v3; its build scripts MIT), checks its SHA-256, and keeps its `ffmpeg`
+  and its licence in `~/.jtests/ffmpeg/`; that build has no H.264 encoder, so its MP4 plays in desktop players, not
+  in web browsers. Without FFmpeg, a movie is an animated GIF, which JTests writes itself with the Java runtime's own
+  image classes.
 - **No model is published with JTests**: neither llama.cpp nor Qwen3-1.7B, nor the model packs that carried them.
   Ollama runs the same model; or JTests downloads llama.cpp and the model from their authors when you ask it
   (*File ▸ Download a model…*), or you download them yourself and import them ([language models](doc/MODELS.md)). For that archive, `jtests.jar` carries the licence texts it lacks:
