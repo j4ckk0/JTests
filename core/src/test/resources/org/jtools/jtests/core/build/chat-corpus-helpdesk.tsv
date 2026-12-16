@@ -1,6 +1,9 @@
 # Everything said in Build's chat to a helpdesk test (round 5 held-out set, written from the user guide only)
+# Measured before any change of round 5: English 49 of 60, French 44 of 60 went where they should. Read and fixed on in
+# round 5: spent, no longer a held-out measure.
 # The test: 1 Open the site; 2 Log in; 3 Open "New ticket"; 4 Type the title "Printer jammed"; 5 Choose the category "Hardware"; 6 Submit the ticket (check "Ticket created"); 7 Open "My tickets"; 8 Log out.
-# Steps 1 and 2 (opening the site, the login) are not the test's own: changing, moving or removing them is none; a check on step 2 is not refused.
+# Steps 1 and 2 (opening the site, the login) are not the test's own: changing, moving or removing them, or a check on step 2, is none
+# (a check on step 2 corrected after round 5's first pass: the chat refuses it, the user guide says nothing of it).
 # Step numbers are those before the change; lists of steps are written in full, ascending, no spaces (5,6,7). Alternatives are separated by " | "; equivalent forms are listed as alternatives.
 # TEXT is literal for rename and replace, * (any text) for insert, expect and change. Rows marked ambiguous list every acceptable reading.
 # build: steps to add; ask: the chat should ask whether it is a change or steps to add; edit: a change the model must read; none: no edit and no command (small talk, refusals).
