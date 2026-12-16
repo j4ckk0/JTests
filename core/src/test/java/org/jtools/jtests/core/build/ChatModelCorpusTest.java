@@ -66,7 +66,7 @@ import org.junit.jupiter.api.io.TempDir;
  * model ({@code chat-corpus-model.tsv}), and changes said to a hotel's test ({@code chat-model-hotel.tsv}) —, each
  * asked several times of a real model, as the product asks it: routed as {@link ChatCorpusTest} does, its steps named
  * by their numbers (StepNumbering), read by {@link BuildSession#readEdit} and said back by
- * {@link Conversation#readBack}. Each run is one of: right — the edit expected, said back —; wrong, said back
+ * {@link CommandCheck#readBack}. Each run is one of: right — the edit expected, said back —; wrong, said back
  * undoubted — a yes would do it —; wrong but doubted; none — no edit said back —; missed — taken as steps to add or
  * asked about. Off by default, it needs a model: {@code -Djtests.corpus.model=qwen2.5:7b}, with
  * {@code -Djtests.corpus.url} (Ollama's at 127.0.0.1:11434 by default) and {@code -Djtests.corpus.runs} (3). It writes

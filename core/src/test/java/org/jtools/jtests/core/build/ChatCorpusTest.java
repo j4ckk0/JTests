@@ -35,6 +35,7 @@ import java.util.Optional;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
+import org.jtools.jtests.core.build.chat.ChangeOrAdd;
 import org.jtools.jtests.core.build.chat.ChatCommand;
 import org.jtools.jtests.core.build.chat.ChatReader;
 import org.jtools.jtests.core.build.chat.StepNumbering;
@@ -160,7 +161,7 @@ class ChatCorpusTest {
     static Outcome outcome(String sentence, List<PlanStep> steps, int first) {
         ChatCommand read = ChatCommand.read(sentence);
         return switch (read) {
-            case ChatCommand.Build build -> new Outcome(Conversation.Choice.mayBeAChange(build.request(), steps) ? "ask" : "build", "", "");
+            case ChatCommand.Build build -> new Outcome(ChangeOrAdd.mayBeAChange(build.request(), steps) ? "ask" : "build", "", "");
             case ChatCommand.Unclear unclear when StepNumbering.question(sentence, steps, first).isPresent() ->
                 new Outcome("words", shown(StepNumbering.question(sentence, steps, first).get()), "");
             case ChatCommand.Unclear unclear -> {

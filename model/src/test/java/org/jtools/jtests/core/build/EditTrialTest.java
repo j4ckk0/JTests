@@ -34,6 +34,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.jtools.jtests.core.build.chat.ChangeOrAdd;
 import org.jtools.jtests.core.build.chat.ChatCommand;
 import org.jtools.jtests.core.build.chat.EditAnswer;
 import org.jtools.jtests.core.build.chat.StepNumbering;
@@ -99,7 +100,7 @@ class EditTrialTest {
             int right = 0;
             for (EditTrialSets.Case each : trial.cases()) {
                 ChatCommand routed = ChatCommand.read(each.sentence());
-                if (routed instanceof ChatCommand.Build && Conversation.Choice.mayBeAChange(each.sentence(), trial.planSteps())) {
+                if (routed instanceof ChatCommand.Build && ChangeOrAdd.mayBeAChange(each.sentence(), trial.planSteps())) {
                     // the chat asks whether it is a change or steps to add: the person says which
                     if (run == 1) {
                         askedFirst++;
