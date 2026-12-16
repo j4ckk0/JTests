@@ -1,0 +1,179 @@
+package org.jtools.jtests.core.movie;
+
+/*-
+ * #%L
+ * JTests core
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import java.io.BufferedOutputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * The FFmpeg the user installed, found on their PATH — never one of Playwright's, nor carried by JTests —, run as a
+ * program of its own to write a film as MP4 or WebM. JTests asks for no codec: the user's build writes each container
+ * with its own default, under its own licence and patents. The frames go to its standard input, ten a second.
+ */
+public final class Ffmpeg {
+    /** Frames a second written: a demo's pointer moves smoothly enough, and a still page costs little. */
+    static final int FPS = 10;
+    private static final Duration ASKED = Duration.ofSeconds(15);
+    /** WebM holds VP8, VP9 or AV1: a build without any of their encoders cannot write it. */
+    private static final Set<String> WEBM_ENCODERS = Set.of("libvpx", "libvpx-vp9", "libaom-av1", "libsvtav1", "librav1e");
+
+    private final Path program;
+
+    Ffmpeg(Path program) {
+        this.program = program;
+    }
+
+    /** The ffmpeg of the user's PATH; empty when there is none. */
+    public static Optional<Ffmpeg> onPath() {
+        return in(System.getenv("PATH"));
+    }
+
+    /** The first ffmpeg of that PATH, folders separated as the system separates them. */
+    static Optional<Ffmpeg> in(String path) {
+        if (path == null) return Optional.empty();
+        String name = System.getProperty("os.name", "").startsWith("Windows") ? "ffmpeg.exe" : "ffmpeg";
+        for (String folder : path.split(File.pathSeparator)) {
+            if (folder.isBlank()) continue;
+            Path candidate = Path.of(folder.strip()).resolve(name);
+            if (Files.isRegularFile(candidate) && Files.isExecutable(candidate)) return Optional.of(new Ffmpeg(candidate));
+        }
+        return Optional.empty();
+    }
+
+    public Path program() { return program; }
+
+    /** What this build writes of MP4 and WebM: none when it does not answer. */
+    public Set<MovieFormat> formats() {
+        Set<MovieFormat> formats = EnumSet.noneOf(MovieFormat.class);
+        try {
+            Set<String> muxers = names(ask("-muxers"), "E");
+            Set<String> encoders = names(ask("-encoders"), "V");
+            if (muxers.contains("mp4")) formats.add(MovieFormat.MP4);
+            if (muxers.contains("webm") && encoders.stream().anyMatch(WEBM_ENCODERS::contains)) formats.add(MovieFormat.WEBM);
+        } catch (IOException notAnswered) {
+            return Set.of();
+        }
+        return formats;
+    }
+
+    /**
+     * The names a list of FFmpeg's gives, of the lines whose flags hold {@code flag}: " E mp4  MP4 (MPEG-4 Part 14)",
+     * " V....D libx264  …"; a line may name several, "matroska,webm".
+     */
+    static Set<String> names(String listed, String flag) {
+        Set<String> names = new HashSet<>();
+        for (String line : listed.split("\\R")) {
+            String[] words = line.strip().split("\\s+");
+            if (words.length < 2 || !words[0].matches("[A-Za-z.]{1,8}") || !words[0].contains(flag) || !words[1].matches("[\\w.,-]+")) continue;
+            names.addAll(List.of(words[1].split(",")));
+        }
+        return names;
+    }
+
+    private String ask(String what) throws IOException {
+        Process process = new ProcessBuilder(program.toString(), "-hide_banner", what).redirectErrorStream(true).start();
+        process.getOutputStream().close();
+        byte[] answer = process.getInputStream().readAllBytes();
+        try {
+            if (!process.waitFor(ASKED.toSeconds(), TimeUnit.SECONDS)) {
+                process.destroyForcibly();
+                throw new IOException("ffmpeg did not answer " + what + " in " + ASKED.toSeconds() + " s.");
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            process.destroyForcibly();
+            throw new IOException("interrupted");
+        }
+        return new String(answer, StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Writes the film as {@code format} to {@code out}: its frames, ten a second, each shown until the next was
+     * painted. What FFmpeg says of a failure is in the exception.
+     */
+    public void write(Film film, MovieFormat format, Path out) throws IOException {
+        if (format == MovieFormat.GIF) throw new IllegalArgumentException("JTests writes a GIF itself.");
+        List<Film.Shot> shots = film.shots();
+        long ended = film.ended();
+        if (shots.isEmpty() || ended < 0) throw new IOException("The film has no frame, or has not ended.");
+        long start = shots.getFirst().millis();
+        long frames = Math.max(1, (ended - start) * FPS / 1000);
+        List<String> command = new ArrayList<>(List.of(program.toString(), "-hide_banner", "-loglevel", "error", "-y",
+                // the frames as JTests passes them: JPEG pictures one after another, ten a second
+                "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", Integer.toString(FPS), "-i", "-",
+                // even sizes and 4:2:0 colours: what every player of an MP4 or a WebM reads
+                "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-pix_fmt", "yuv420p", "-f", format.extension(), out.toString()));
+        Path said = Files.createTempFile("jtests-ffmpeg-", ".txt");
+        try {
+            Process process = new ProcessBuilder(command).redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(said.toFile()).start();
+            IOException broken = null;
+            try (OutputStream frameStream = new BufferedOutputStream(process.getOutputStream(), 1 << 16)) {
+                int shown = 0;
+                byte[] picture = Files.readAllBytes(shots.getFirst().jpeg());
+                for (long frame = 0; frame < frames; frame++) {
+                    long at = start + frame * 1000 / FPS;
+                    int before = shown;
+                    while (shown + 1 < shots.size() && shots.get(shown + 1).millis() <= at) shown++;
+                    if (shown != before) picture = Files.readAllBytes(shots.get(shown).jpeg());
+                    frameStream.write(picture);
+                }
+            } catch (IOException stoppedReading) {
+                // ffmpeg stopped reading: what it said says why
+                broken = stoppedReading;
+            }
+            int exit;
+            try {
+                Duration longest = Duration.ofMinutes(5).plusMillis(2 * (ended - start));
+                if (!process.waitFor(longest.toMillis(), TimeUnit.MILLISECONDS)) {
+                    process.destroyForcibly();
+                    throw new IOException("ffmpeg did not finish the movie in " + longest.toMinutes() + " min.");
+                }
+                exit = process.exitValue();
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                process.destroyForcibly();
+                throw new IOException("interrupted");
+            }
+            if (exit != 0 || broken != null) {
+                List<String> lines = Files.readAllLines(said, StandardCharsets.UTF_8);
+                String last = String.join(" ", lines.subList(Math.max(0, lines.size() - 3), lines.size())).strip();
+                throw new IOException("ffmpeg could not write the movie (exit " + (broken != null && exit == 0 ? "on a broken pipe" : exit) + ")"
+                        + (last.isEmpty() ? "." : ": " + last), broken);
+            }
+        } finally {
+            Files.deleteIfExists(said);
+        }
+    }
+}

@@ -279,6 +279,20 @@ public interface Browser extends AutoCloseable {
     /** Stops telling what the user does. */
     default void stopShowing() {}
 
+    /** A picture of the page as the browser painted it: a JPEG, and when, in milliseconds since the epoch. */
+    record Frame(byte[] jpeg, long millis) {}
+
+    /**
+     * Starts handing {@code frames} each picture of the page the browser paints: its demo filmed. A page that does not
+     * change paints none, and none is handed while the browser is asked nothing: each frame says when it was painted.
+     */
+    default void startFilming(java.util.function.Consumer<Frame> frames) throws BrowserException {
+        throw new BrowserException("This browser films nothing.");
+    }
+
+    /** Stops filming; nothing once stopped, or never started. */
+    default void stopFilming() {}
+
     @Override
     void close();
 
