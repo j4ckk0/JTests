@@ -189,8 +189,53 @@
               </label>
             }
           </fieldset>
-          @if (movieFormats().length === 1) {
-            <p class="muted small">{{ 'build.movieNoFfmpeg' | t }}</p>
+          @if (ffmpeg(); as ff) {
+            <section class="ffmpeg" [attr.aria-label]="'build.ffmpeg.title' | t">
+              @if (ff.inUse; as used) {
+                <p class="small">{{ FFMPEG_SOURCE[used.source] | t: used.program }}</p>
+                @if (!used.h264 && ff.formats.includes('mp4')) {
+                  <p class="muted small">{{ 'build.ffmpeg.noH264' | t }}</p>
+                }
+              } @else {
+                <p class="muted small">{{ 'build.ffmpeg.none' | t }}</p>
+              }
+              @switch (ff.download.status) {
+                @case ('downloading') {
+                  <p class="small" role="status">
+                    {{ 'build.ffmpeg.downloading' | t: megabytes(ff.download.done) : megabytes(ff.download.total) }}
+                    <button type="button" class="link" (click)="cancelFfmpegDownload()">{{ 'build.ffmpeg.cancel' | t }}</button>
+                  </p>
+                }
+                @case ('unpacking') {
+                  <p class="small" role="status">{{ 'build.ffmpeg.unpacking' | t }}</p>
+                }
+                @case ('failed') {
+                  <p class="error small" role="alert">{{ ff.download.failure }}</p>
+                }
+              }
+              <div class="row wrap">
+                @if (ff.downloadSize !== null && ff.inUse?.source !== 'downloaded') {
+                  <button type="button" class="secondary" (click)="downloadFfmpeg()" [disabled]="ffmpegDownloading() || !!ffmpegCall.busy()"
+                    [title]="'build.ffmpeg.downloadTitle' | t">{{ 'build.ffmpeg.download' | t: megabytes(ff.downloadSize) }}</button>
+                }
+                <a [href]="ff.whereToGet" target="_blank" rel="noopener noreferrer">{{ 'build.ffmpeg.whereToGet' | t }}</a>
+                <button type="button" class="link" (click)="ffmpegPathAsked.set(true)">{{ 'build.ffmpeg.choose' | t }}</button>
+                @if (ff.chosen) {
+                  <button type="button" class="link" (click)="chooseFfmpeg('')" [disabled]="!!ffmpegCall.busy()">{{ 'build.ffmpeg.forget' | t }}</button>
+                }
+              </div>
+              @if (ffmpegPathAsked()) {
+                <form class="row" (submit)="$event.preventDefault(); chooseFfmpeg(ffmpegPath())">
+                  <input type="text" class="grow" [value]="ffmpegPath()" (input)="ffmpegPath.set(value($event))"
+                    [attr.aria-label]="'build.ffmpeg.pathLabel' | t" [placeholder]="'build.ffmpeg.pathLabel' | t" />
+                  <button type="submit" [disabled]="!ffmpegPath().trim() || !!ffmpegCall.busy()">{{ 'build.ffmpeg.use' | t }}</button>
+                </form>
+              }
+              @if (ff.downloadSize !== null && ff.inUse?.source !== 'downloaded') {
+                <p class="muted small">{{ 'build.ffmpeg.from' | t }} <a [href]="ff.buildPage" target="_blank" rel="noopener noreferrer">{{ ff.buildPage }}</a></p>
+              }
+              <app-call-status [call]="ffmpegCall" />
+            </section>
           }
           <p class="warning small">{{ 'build.moviePrivacy' | t }}</p>
           <div class="row">

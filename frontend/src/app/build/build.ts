@@ -2,8 +2,9 @@ import { Component, ElementRef, computed, effect, inject, signal, untracked, vie
 import { RouterLink } from '@angular/router';
 import { TextPipe, TextsService } from '@jtools/web';
 import { Observable, Subject, debounceTime, switchMap } from 'rxjs';
-import { ApiService, BuildState, Run, SavedTest, TestResult } from '../api.service';
+import { ApiService, BuildState, FfmpegState, Run, SavedTest, TestResult } from '../api.service';
 import { ModelStateService } from '../model-state.service';
+import { CallStatus } from '../shared/call-status';
 import { DeleteButton } from '../shared/delete-button';
 import { Dialog } from '../shared/dialog';
 import { DialogsService } from '../shared/dialogs.service';
@@ -22,7 +23,7 @@ import { readAgainWhile } from '../shared/poll';
  */
 @Component({
   selector: 'app-build',
-  imports: [RouterLink, SiteMapStatus, DeleteButton, Dialog, TextPipe],
+  imports: [RouterLink, SiteMapStatus, DeleteButton, Dialog, TextPipe, CallStatus],
   templateUrl: './build.html',
   styleUrl: './build.css',
 })
@@ -146,6 +147,12 @@ export class Build {
       const key = `${state?.testName}|${state?.testSource}`;
       if (state && this.onChosenTest()) untracked(() => this.loadRun(key));
     });
+    // FFmpeg's download, followed while the movie's dialog is open
+    readAgainWhile(
+      () => this.movieAsked() && this.ffmpegDownloading(),
+      () => this.api.ffmpeg().subscribe((ffmpeg) => this.showFfmpeg(ffmpeg)),
+      700,
+    );
     // a run under way is followed until it ends
     readAgainWhile(
       () => this.run()?.status === 'running',
@@ -328,10 +335,22 @@ export class Build {
 
   // Demo as a movie
 
-  /** The movie's dialog open, and the formats this computer writes: a GIF always. */
+  /** The movie's dialog open, the FFmpeg that writes MP4 and WebM, and the formats it lets a movie be written as: a GIF always. */
   protected readonly movieAsked = signal(false);
-  protected readonly movieFormats = signal<string[]>(['gif']);
+  protected readonly ffmpeg = signal<FfmpegState | null>(null);
+  protected readonly movieFormats = computed(() => this.ffmpeg()?.formats ?? ['gif']);
   protected readonly movieFormat = signal('gif');
+  /** The FFmpeg's calls, said in the dialog. */
+  protected readonly ffmpegCall = new ViewCall();
+  /** The field of an FFmpeg of this computer's, open, and its path. */
+  protected readonly ffmpegPathAsked = signal(false);
+  protected readonly ffmpegPath = signal('');
+  protected readonly ffmpegDownloading = computed(() => ['downloading', 'unpacking'].includes(this.ffmpeg()?.download.status ?? ''));
+  protected readonly FFMPEG_SOURCE: Record<string, string> = {
+    chosen: 'build.ffmpeg.chosen',
+    downloaded: 'build.ffmpeg.downloaded',
+    path: 'build.ffmpeg.path',
+  };
   protected readonly movieChoices = [
     { format: 'gif', name: 'build.movie.gif', what: 'build.movie.gifWhat' },
     { format: 'mp4', name: 'build.movie.mp4', what: 'build.movie.mp4What' },
@@ -340,9 +359,30 @@ export class Build {
 
   protected askMovie(): void {
     this.movieAsked.set(true);
-    this.api.movieFormats().subscribe((formats) => {
-      this.movieFormats.set(formats);
-      if (!formats.includes(this.movieFormat())) this.movieFormat.set('gif');
+    this.ffmpegPathAsked.set(false);
+    this.ffmpegCall.error.set(undefined);
+    this.api.ffmpeg().subscribe((ffmpeg) => this.showFfmpeg(ffmpeg));
+  }
+
+  /** The FFmpeg as it is now; a format it no longer writes goes back to GIF. */
+  private showFfmpeg(ffmpeg: FfmpegState): void {
+    this.ffmpeg.set(ffmpeg);
+    if (!ffmpeg.formats.includes(this.movieFormat())) this.movieFormat.set('gif');
+  }
+
+  protected downloadFfmpeg(): void {
+    this.ffmpegCall.send('build.ffmpeg.starting', this.api.downloadFfmpeg(), (ffmpeg) => this.showFfmpeg(ffmpeg));
+  }
+
+  protected cancelFfmpegDownload(): void {
+    this.ffmpegCall.send('common.working', this.api.cancelFfmpegDownload(), (ffmpeg) => this.showFfmpeg(ffmpeg));
+  }
+
+  /** The FFmpeg at the path given, once it answered as an FFmpeg does; "" goes back to the downloaded or the PATH's. */
+  protected chooseFfmpeg(path: string): void {
+    this.ffmpegCall.send('build.ffmpeg.checking', this.api.chooseFfmpeg(path), (ffmpeg) => {
+      this.showFfmpeg(ffmpeg);
+      this.ffmpegPathAsked.set(false);
     });
   }
 

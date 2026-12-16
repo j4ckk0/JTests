@@ -73,6 +73,32 @@ export interface MovieState {
   cut: boolean;
 }
 
+/**
+ * The FFmpeg that writes a demo's movie as MP4 or WebM, and what a movie may be written as: the FFmpeg in use — the
+ * first of the one chosen, the one JTests downloaded, the PATH's —, the one chosen, the build JTests downloads here and
+ * its download.
+ */
+export interface FfmpegState {
+  /** None when this computer has no FFmpeg; {@link h264}: its MP4 holds H.264, which web browsers play. */
+  inUse: { source: 'chosen' | 'downloaded' | 'path'; program: string; h264: boolean } | null;
+  /** "gif" always, "mp4" and "webm" when the FFmpeg in use writes them. */
+  formats: string[];
+  /** The program chosen, even gone since. */
+  chosen: string | null;
+  /** The size in bytes of the build JTests downloads here; null on a system it has none for. */
+  downloadSize: number | null;
+  download: {
+    status: 'idle' | 'downloading' | 'unpacking' | 'done' | 'failed' | 'cancelled';
+    done: number;
+    total: number;
+    failure: string | null;
+  };
+  /** The page of the build JTests downloads. */
+  buildPage: string;
+  /** FFmpeg's download page, which names builds for each system. */
+  whereToGet: string;
+}
+
 /** A saved test's plan, as its detail view edits it. */
 export interface TestPlan {
   hasLogin: boolean;
@@ -674,9 +700,23 @@ export class ApiService {
     return this.http.post<BuildState>('api/chat/demo', movie ? { pauseMs, movie } : { pauseMs });
   }
 
-  /** What a demo's movie may be written as on this computer: "gif" always, "mp4" and "webm" when its FFmpeg writes them. */
-  movieFormats(): Observable<string[]> {
-    return this.http.get<string[]>('api/chat/movie/formats');
+  /** The FFmpeg that writes the movies, and what a movie may be written as: "gif" always, "mp4" and "webm" when it writes them. */
+  ffmpeg(): Observable<FfmpegState> {
+    return this.http.get<FfmpegState>('api/chat/movie/ffmpeg');
+  }
+
+  /** Uses the FFmpeg at that path — its program, or the folder holding it —; "" goes back to the downloaded or the PATH's. */
+  chooseFfmpeg(path: string): Observable<FfmpegState> {
+    return this.http.post<FfmpegState>('api/chat/movie/ffmpeg/choose', { path });
+  }
+
+  /** Starts downloading the FFmpeg build JTests downloads: read again until it ends. */
+  downloadFfmpeg(): Observable<FfmpegState> {
+    return this.http.post<FfmpegState>('api/chat/movie/ffmpeg/download', {});
+  }
+
+  cancelFfmpegDownload(): Observable<FfmpegState> {
+    return this.http.post<FfmpegState>('api/chat/movie/ffmpeg/download/cancel', {});
   }
 
   /** Where a demo's movie written into the exports folder is downloaded from. */

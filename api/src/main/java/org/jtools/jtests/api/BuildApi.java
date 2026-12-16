@@ -47,6 +47,8 @@ import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.build.BuildState;
 import org.jtools.jtests.core.build.LoginMissingException;
 import org.jtools.jtests.core.build.chat.ChatCommand;
+import org.jtools.jtests.core.movie.FfmpegChoice;
+import org.jtools.jtests.core.movie.FfmpegRelease;
 import org.jtools.jtests.core.movie.MovieFormat;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.Browser;
@@ -85,10 +87,17 @@ final class BuildApi {
     static final String DEMO_PLAY = WebServer.API + "/chat/demo/play";
     static final String DEMO_PAUSE = WebServer.API + "/chat/demo/pause";
     static final String DEMO_STOP = WebServer.API + "/chat/demo/stop";
-    /** A demo's movie: what it may be written as here, the file once written, the movie's line put away. */
-    static final String MOVIE_FORMATS = WebServer.API + "/chat/movie/formats";
+    /** A demo's movie: the file once written, the movie's line put away. */
     static final String MOVIE = WebServer.API + "/chat/movie";
     static final String MOVIE_FORGET = WebServer.API + "/chat/movie/forget";
+    /**
+     * The FFmpeg that writes a movie as MP4 or WebM, and the formats it may be written as: the FFmpeg in use, the one
+     * chosen, the build JTests downloads and its download.
+     */
+    static final String MOVIE_FFMPEG = WebServer.API + "/chat/movie/ffmpeg";
+    static final String MOVIE_FFMPEG_CHOOSE = WebServer.API + "/chat/movie/ffmpeg/choose";
+    static final String MOVIE_FFMPEG_DOWNLOAD = WebServer.API + "/chat/movie/ffmpeg/download";
+    static final String MOVIE_FFMPEG_CANCEL = WebServer.API + "/chat/movie/ffmpeg/download/cancel";
     static final String DOM = WebServer.API + "/chat/page/dom";
     static final String ANALYSE = WebServer.API + "/chat/page/analyse";
 
@@ -139,7 +148,11 @@ final class BuildApi {
                 .post(DEMO_PLAY, chat(ex -> application.playDemo(playPause(ex))))
                 .post(DEMO_PAUSE, chat(ex -> application.pauseDemo()))
                 .post(DEMO_STOP, chat(ex -> application.stopDemo()))
-                .get(MOVIE_FORMATS, ex -> application.movieFormats().stream().map(MovieFormat::extension).toList())
+                .get(MOVIE_FFMPEG, ffmpeg(ex -> {}, application))
+                // {"path": "/opt/ffmpeg/bin"}: its program or the folder holding it; "" goes back to the downloaded or the PATH's
+                .post(MOVIE_FFMPEG_CHOOSE, ffmpeg(ex -> application.ffmpeg().choose(text(ex.jsonObject(), "path")), application))
+                .post(MOVIE_FFMPEG_DOWNLOAD, ffmpeg(ex -> application.ffmpeg().startDownload(), application))
+                .post(MOVIE_FFMPEG_CANCEL, ffmpeg(ex -> application.ffmpeg().cancelDownload(), application))
                 .handle(MOVIE, ex -> movieFile(ex, application))
                 .post(MOVIE_FORGET, chat(ex -> application.forgetMovie()))
                 .get(DOM, ex -> dom(application.readDom()))
@@ -174,6 +187,57 @@ final class BuildApi {
                 return Answer.json(409, out);
             }
         };
+    }
+
+    /** What a call on the FFmpeg does, before its state is answered. */
+    @FunctionalInterface
+    private interface FfmpegCall {
+        void call(Exchange ex) throws Exception;
+    }
+
+    /** The endpoint of a call on the FFmpeg: its state after it; a refusal of JTests' a 409 {@code {"error"}}, in the page's language. */
+    private static WebServer.Endpoint ffmpeg(FfmpegCall call, JTests application) {
+        return ex -> {
+            try {
+                call.call(ex);
+                return ffmpeg(application, ex.language());
+            } catch (JTestsException refused) {
+                LOG.info(() -> ex.getRequestMethod() + " " + ex.getRequestURI().getPath() + " refused: " + refused.getMessage());
+                Map<String, Object> out = Json.obj();
+                out.put("error", refused.said().in(ex.language()));
+                return Answer.json(409, out);
+            }
+        };
+    }
+
+    /**
+     * The FFmpeg as the page shows it: the one in use — {@code source} chosen, downloaded or path, its program, whether
+     * its MP4 holds H.264, which browsers play —, the formats it lets a movie be written as, the program chosen, the
+     * build JTests downloads here (its size; none on another platform) and its download, and where to get one.
+     */
+    static Map<String, Object> ffmpeg(JTests application, Locale language) {
+        FfmpegChoice choice = application.ffmpeg();
+        Map<String, Object> out = Json.obj();
+        out.put("inUse", choice.inUse().map(inUse -> {
+            Map<String, Object> used = Json.obj();
+            used.put("source", inUse.source().name().toLowerCase(Locale.ROOT));
+            used.put("program", inUse.ffmpeg().program().toString());
+            used.put("h264", inUse.ffmpeg().writesH264());
+            return used;
+        }).orElse(null));
+        out.put("formats", application.movieFormats().stream().map(MovieFormat::extension).toList());
+        out.put("chosen", choice.chosen().map(Path::toString).orElse(null));
+        out.put("downloadSize", choice.downloadable().map(FfmpegRelease::size).orElse(null));
+        FfmpegChoice.Download download = choice.download();
+        Map<String, Object> downloading = Json.obj();
+        downloading.put("status", download.status().name().toLowerCase(Locale.ROOT));
+        downloading.put("done", download.done());
+        downloading.put("total", download.total());
+        downloading.put("failure", download.failure() == null ? null : download.failure().in(language));
+        out.put("download", downloading);
+        out.put("buildPage", FfmpegRelease.page());
+        out.put("whereToGet", FfmpegChoice.WHERE_TO_GET);
+        return out;
     }
 
     /** The Build state, its chat's lines written in that language. */
