@@ -34,7 +34,7 @@ export const RUN_STATUS: Record<RunStatus, string> = {
       <app-list-detail>
         <app-list-panel list [title]="'runs.title' | t" [filterLabel]="'runs.filter' | t" [filterable]="runs().length > 8" [(filter)]="filter">
           <ul class="items">
-            @for (run of shown(); track run.id) {
+            @for (run of filtered(); track run.id) {
               <li>
                 <a class="item" [routerLink]="['/runs', run.id]" routerLinkActive="chosen">
                   <span class="item-name">{{ run.title }}</span>
@@ -70,7 +70,7 @@ export class Runs {
   protected readonly status = RUN_STATUS;
   protected readonly runs = signal<Run[]>([]);
   protected readonly filter = signal('');
-  protected readonly shown = computed(() => {
+  protected readonly filtered = computed(() => {
     const words = this.filter().toLowerCase();
     return this.runs().filter((run) => !words || (run.title + ' ' + run.status + ' ' + this.texts.t(RUN_STATUS[run.status])).toLowerCase().includes(words));
   });

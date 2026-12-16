@@ -69,7 +69,7 @@ export class Build {
     return !!test && !test.demoable;
   });
   /** The test the server works on, when it is the one chosen. */
-  protected readonly working = computed(() => {
+  protected readonly onChosenTest = computed(() => {
     const state = this.state();
     return !!state && !!state.testName && state.testName === this.chosen() && state.site === this.selection.selectedId();
   });
@@ -79,7 +79,8 @@ export class Build {
     if (!state?.testName || state.site !== this.selection.selectedId()) return '';
     return this.tests().some((test) => test.name === state.testName) ? '' : state.testName;
   });
-  protected readonly busy = computed(() => !!this.state()?.working);
+  /** The builder works on a message, or on those sent meanwhile: what changes the test waits. */
+  protected readonly building = computed(() => !!this.state()?.working);
   /** The user shows the test what to do in the window: their actions come in as steps. */
   protected readonly showing = computed(() => !!this.state()?.showing);
   protected readonly demo = computed(() => this.state()?.demo ?? null);
@@ -148,7 +149,7 @@ export class Build {
     effect(() => {
       const state = this.state();
       const key = `${state?.testName}|${state?.testSource}`;
-      if (state && this.working()) untracked(() => this.loadRun(key));
+      if (state && this.onChosenTest()) untracked(() => this.loadRun(key));
     });
     // a run under way is followed until it ends
     effect((onCleanup) => {

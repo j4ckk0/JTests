@@ -20,7 +20,7 @@ import { SiteSelectionService } from '../site-selection.service';
       <app-list-panel list [title]="'sites.title' | t" [newLabel]="'sites.new' | t" [filterLabel]="'sites.filter' | t" [filterable]="selection.sites().length > 8" [(filter)]="filter"
                       (create)="create()">
         <ul class="items">
-          @for (site of shown(); track site.id) {
+          @for (site of filtered(); track site.id) {
             <li>
               <a class="item" [routerLink]="['/sites', site.id]" routerLinkActive="chosen">
                 <span class="item-name">{{ site.name }}</span>
@@ -48,7 +48,7 @@ export class Sites {
   private readonly router = inject(Router);
   protected readonly filter = signal('');
   protected readonly folder = signal('');
-  protected readonly shown = computed(() => {
+  protected readonly filtered = computed(() => {
     const words = this.filter().toLowerCase();
     return this.selection.sites().filter((site) => !words || (site.name + ' ' + site.url).toLowerCase().includes(words));
   });

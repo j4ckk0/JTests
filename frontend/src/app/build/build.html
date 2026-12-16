@@ -6,7 +6,7 @@
       <section class="panel site-box" [attr.aria-label]="'build.siteBox' | t">
         <h2>{{ 'build.siteHeading' | t }}</h2>
         <div class="row">
-          <select class="grow" (change)="selection.select(value($event))" [attr.aria-label]="'build.siteBox' | t" [disabled]="busy()">
+          <select class="grow" (change)="selection.select(value($event))" [attr.aria-label]="'build.siteBox' | t" [disabled]="building()">
             @for (site of selection.sites(); track site.id) {
               <option [value]="site.id" [selected]="site.id === selection.selectedId()">{{ site.name }} — {{ site.url }}</option>
             }
@@ -25,7 +25,7 @@
       <section class="panel test-box" [attr.aria-label]="'build.testBox' | t">
         <h2>{{ 'build.testHeading' | t }}</h2>
         <div class="row">
-          <select class="grow" (change)="choose(value($event))" [attr.aria-label]="'build.testBox' | t" [disabled]="busy()">
+          <select class="grow" (change)="choose(value($event))" [attr.aria-label]="'build.testBox' | t" [disabled]="building()">
             <option value="" [selected]="!chosen()">{{ 'build.chooseTest' | t }}</option>
             @if (unsaved()) {
               <option [value]="unsaved()" [selected]="unsaved() === chosen()">{{ 'build.unsavedTest' | t: unsaved() }}</option>
@@ -34,13 +34,13 @@
               <option [value]="test.name" [selected]="test.name === chosen()">{{ test.writtenByHand ? ('build.byHandTest' | t: test.name) : test.name }}</option>
             }
           </select>
-          <app-delete-button [what]="'delete.test' | t: chosen()" [consequence]="'build.deleteConsequence' | t" [disabled]="!!call.busy() || busy() || !chosenTest()" (confirmed)="deleteTest()" />
+          <app-delete-button [what]="'delete.test' | t: chosen()" [consequence]="'build.deleteConsequence' | t" [disabled]="!!call.busy() || building() || !chosenTest()" (confirmed)="deleteTest()" />
         </div>
         <form class="new-test" (submit)="$event.preventDefault(); create()">
           <span class="muted">{{ 'build.orNew' | t }}</span>
           <input [value]="newName()" (input)="typeName(value($event))" [class.invalid]="!!nameRefusal()" placeholder="AddTheBackpack"
-            [attr.aria-label]="'build.newNameLabel' | t" [disabled]="busy()" />
-          <button type="submit" [disabled]="!!call.busy() || busy() || !newName().trim() || !!nameRefusal()">{{ 'build.create' | t }}</button>
+            [attr.aria-label]="'build.newNameLabel' | t" [disabled]="building()" />
+          <button type="submit" [disabled]="!!call.busy() || building() || !newName().trim() || !!nameRefusal()">{{ 'build.create' | t }}</button>
         </form>
         @if (nameRefusal(); as refusal) {
           <p class="field-error" role="alert">{{ refusal }}</p>
@@ -52,7 +52,7 @@
       <section class="panel chat-box" [attr.aria-label]="'build.chatBox' | t">
         <h2>{{ 'build.chatHeading' | t }}</h2>
         <ol class="conversation" #conversation aria-live="polite">
-          @if (working()) {
+          @if (onChosenTest()) {
             @for (line of state()!.chat; track $index) {
               <li class="line" [class]="line.kind">{{ line.text }}
                 @if (line.kind === 'login-needed') {
@@ -61,7 +61,7 @@
               </li>
             }
           }
-          @if (busy()) {
+          @if (building()) {
             <li class="line working" role="status"><span class="spinner" aria-hidden="true"></span> {{ 'build.working' | t }}</li>
           }
         </ol>
@@ -80,12 +80,12 @@
         }
         <form class="composer" (submit)="$event.preventDefault(); send()">
           <textarea #composer rows="2" [value]="message()" (input)="message.set(value($event))" (keydown.enter)="$event.preventDefault(); send()"
-            [disabled]="!working()" [attr.aria-label]="'build.message' | t"
+            [disabled]="!onChosenTest()" [attr.aria-label]="'build.message' | t"
             [placeholder]="(state()?.steps?.length ? 'build.messageNext' : 'build.messageFirst') | t"></textarea>
           <div class="composer-buttons">
-            <button type="submit" [disabled]="!!call.busy() || !working() || !message().trim() || !modelState.current()?.ready"
-              [title]="(busy() ? 'build.sendLater' : 'build.sendNow') | t">{{ 'build.send' | t }}</button>
-            @if (busy()) {
+            <button type="submit" [disabled]="!!call.busy() || !onChosenTest() || !message().trim() || !modelState.current()?.ready"
+              [title]="(building() ? 'build.sendLater' : 'build.sendNow') | t">{{ 'build.send' | t }}</button>
+            @if (building()) {
               <button type="button" class="secondary" (click)="stopWork()" [title]="'build.stopTitle' | t">{{ 'build.stop' | t }}</button>
             }
           </div>
@@ -106,12 +106,12 @@
         @if (showing()) {
           <button type="button" (click)="doneShowing()" [disabled]="!!call.busy()" [title]="'build.showDoneTitle' | t">{{ 'build.showDone' | t }}</button>
         } @else {
-          <button type="button" class="secondary" (click)="startShowing()" [disabled]="!!call.busy() || busy() || !working() || !!demo()"
+          <button type="button" class="secondary" (click)="startShowing()" [disabled]="!!call.busy() || building() || !onChosenTest() || !!demo()"
             [title]="'build.showTitle' | t">{{ 'build.show' | t }}</button>
         }
-        <button type="button" class="secondary" (click)="startDemo()" [disabled]="!!call.busy() || busy() || showing() || !working() || !state()?.steps?.length"
+        <button type="button" class="secondary" (click)="startDemo()" [disabled]="!!call.busy() || building() || showing() || !onChosenTest() || !state()?.steps?.length"
           [title]="'build.demoTitle' | t">{{ 'build.demo' | t }}</button>
-        <button type="button" (click)="runTest()" [disabled]="!!call.busy() || busy() || running() || !(working() ? state()?.steps?.length : withoutPlan())"
+        <button type="button" (click)="runTest()" [disabled]="!!call.busy() || building() || running() || !(onChosenTest() ? state()?.steps?.length : withoutPlan())"
           [title]="'build.testTitle' | t">{{ 'build.test' | t }}</button>
       </div>
 
@@ -156,7 +156,7 @@
         </div>
       }
 
-      @if (working() && state(); as state) {
+      @if (onChosenTest() && state(); as state) {
         <ol class="actions">
           <li class="action" [class.selectable]="selectable()" [class.selected]="selected() === state.open.number"
             [class.current]="demo()?.current === state.open.number" [attr.tabindex]="selectable() ? 0 : null"
@@ -194,7 +194,7 @@
                       <code>{{ part.shown }}</code>
                     }
                     <div class="step-tools">
-                      <button type="button" class="secondary" (click)="loginByHand()" [disabled]="!!call.busy() || busy()"
+                      <button type="button" class="secondary" (click)="loginByHand()" [disabled]="!!call.busy() || building()"
                         [title]="'build.byHandWhy' | t">{{ 'build.byHandInstead' | t }}</button>
                     </div>
                   }
@@ -223,18 +223,18 @@
               }
               @if (selected() === step.number && selectable()) {
                 <div class="step-tools" (click)="$event.stopPropagation()">
-                  <button type="button" class="secondary" (click)="renameSelected(step.number, step.caption)" [disabled]="!!call.busy() || busy()" [title]="'build.editTitle' | t">{{ 'build.edit' | t }}</button>
-                  <button type="button" class="secondary" (click)="moveSelected(step.number, true)" [disabled]="!!call.busy() || busy() || first" [title]="'build.upTitle' | t">↑</button>
-                  <button type="button" class="secondary" (click)="moveSelected(step.number, false)" [disabled]="!!call.busy() || busy() || last" [title]="'build.downTitle' | t">↓</button>
-                  <button type="button" class="secondary" (click)="changeSelected(step.number)" [disabled]="!!call.busy() || busy()" [title]="'build.changeTitle' | t">{{ 'build.change' | t }}</button>
-                  <button type="button" class="danger" (click)="deleting.set(step.number)" [disabled]="!!call.busy() || busy()" [title]="'build.deleteTitle' | t">{{ 'delete.label' | t }}</button>
+                  <button type="button" class="secondary" (click)="renameSelected(step.number, step.caption)" [disabled]="!!call.busy() || building()" [title]="'build.editTitle' | t">{{ 'build.edit' | t }}</button>
+                  <button type="button" class="secondary" (click)="moveSelected(step.number, true)" [disabled]="!!call.busy() || building() || first" [title]="'build.upTitle' | t">↑</button>
+                  <button type="button" class="secondary" (click)="moveSelected(step.number, false)" [disabled]="!!call.busy() || building() || last" [title]="'build.downTitle' | t">↓</button>
+                  <button type="button" class="secondary" (click)="changeSelected(step.number)" [disabled]="!!call.busy() || building()" [title]="'build.changeTitle' | t">{{ 'build.change' | t }}</button>
+                  <button type="button" class="danger" (click)="deleting.set(step.number)" [disabled]="!!call.busy() || building()" [title]="'build.deleteTitle' | t">{{ 'delete.label' | t }}</button>
                   @if (deleting() === step.number) {
                     <span class="confirm" role="alert">{{ 'build.deleteStep' | t: step.number }}
-                      <button type="button" class="danger" (click)="removeSelected(step.number)" [disabled]="!!call.busy() || busy()">{{ 'build.deleteYes' | t }}</button>
+                      <button type="button" class="danger" (click)="removeSelected(step.number)" [disabled]="!!call.busy() || building()">{{ 'build.deleteYes' | t }}</button>
                       <button type="button" class="secondary" (click)="deleting.set(null)">{{ 'build.deleteNo' | t }}</button>
                     </span>
                   }
-                  @if (busy()) {
+                  @if (building()) {
                     <span class="muted small">{{ 'build.onceFinished' | t }}</span>
                   }
                 </div>
@@ -242,7 +242,7 @@
             </li>
           }
           @if (!state.steps.length) {
-            <li class="empty muted">{{ (busy() ? 'build.actionsComing' : 'build.noAction') | t }}</li>
+            <li class="empty muted">{{ (building() ? 'build.actionsComing' : 'build.noAction') | t }}</li>
           }
         </ol>
         @if (state.steps.length && !state.checks) {

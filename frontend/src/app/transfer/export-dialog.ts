@@ -35,7 +35,7 @@ const FORMATS: { format: ExportFormat; name: string; what: string }[] = [
             <legend>{{ 'export.suites' | t }}</legend>
             @for (suite of suites(); track suite.name) {
               <label class="inline">
-                <input type="checkbox" [checked]="chosenSuites().includes(suite.name)" (change)="toggleSuite(suite.name, checked($event))" />
+                <input type="checkbox" [checked]="chosenSuites().includes(suite.name)" (change)="toggleSuite(suite.name, ticked($event))" />
                 <span><strong>{{ suite.name }}</strong> <span class="muted">{{ suite.title }} · {{ 'export.testCount' | tn: suite.tests.length }}</span></span>
               </label>
             } @empty {
@@ -46,7 +46,7 @@ const FORMATS: { format: ExportFormat; name: string; what: string }[] = [
             <legend>{{ 'export.tests' | t }}</legend>
             @for (test of tests(); track test.name) {
               <label class="inline">
-                <input type="checkbox" [checked]="chosenTests().includes(test.name)" (change)="toggleTest(test.name, checked($event))" />
+                <input type="checkbox" [checked]="chosenTests().includes(test.name)" (change)="toggleTest(test.name, ticked($event))" />
                 <span><strong>{{ test.name }}</strong> <span class="muted">{{ test.writtenByHand ? ('export.writtenByHand' | t) : test.request }}</span></span>
               </label>
             } @empty {
@@ -132,7 +132,7 @@ export class ExportDialog {
     });
   }
 
-  protected checked(event: Event): boolean {
+  protected ticked(event: Event): boolean {
     return (event.target as HTMLInputElement).checked;
   }
 

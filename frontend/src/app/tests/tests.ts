@@ -30,16 +30,16 @@ import { TestsState } from './tests-state';
       <app-list-detail>
         <app-list-panel list [title]="'tests.title' | t" [newLabel]="'tests.new' | t" [filterLabel]="'tests.filter' | t" [filterable]="state.tests().length > 8" [(filter)]="filter"
                         (create)="newTest()">
-          @if (shown().length > 1) {
+          @if (filtered().length > 1) {
             <label class="inline all">
-              <input type="checkbox" [checked]="allChosen()" (change)="chooseAll(checked($event))" [attr.aria-label]="'tests.chooseAll' | t" /> {{ 'tests.all' | t }}
+              <input type="checkbox" [checked]="allChecked()" (change)="checkAll(ticked($event))" [attr.aria-label]="'tests.chooseAll' | t" /> {{ 'tests.all' | t }}
             </label>
           }
           <ul class="items">
-            @for (test of shown(); track test.name) {
+            @for (test of filtered(); track test.name) {
               <li class="checkable">
-                <input type="checkbox" [attr.aria-label]="'tests.choose' | t: test.name" [checked]="chosen().includes(test.name)"
-                       (change)="choose(test.name, checked($event))" />
+                <input type="checkbox" [attr.aria-label]="'tests.choose' | t: test.name" [checked]="checked().includes(test.name)"
+                       (change)="check(test.name, ticked($event))" />
                 <a class="item" [routerLink]="['/tests', test.name]" routerLinkActive="chosen">
                   <span class="item-name">{{ test.name }}</span>
                   <span class="item-what">{{ test.writtenByHand ? ('tests.byHand' | t) : test.request }}</span>
@@ -50,17 +50,17 @@ import { TestsState } from './tests-state';
               <li class="empty">{{ (state.tests().length ? 'tests.noMatch' : 'tests.none') | t }}</li>
             }
           </ul>
-          @if (chosen().length; as count) {
+          @if (checked().length; as count) {
             <div class="bulk stack-tight" [attr.aria-label]="'tests.chosenLabel' | t">
               <strong>{{ 'tests.chosen' | tn: count }}</strong>
               <div class="row">
                 <button type="button" (click)="runChosen()" [disabled]="!!call.busy()">{{ 'tests.runCount' | tn: count }}</button>
-                <label class="inline"><input type="checkbox" [checked]="watch()" (change)="watch.set(checked($event))" /> {{ 'tests.watch' | t }}</label>
+                <label class="inline"><input type="checkbox" [checked]="watch()" (change)="watch.set(ticked($event))" /> {{ 'tests.watch' | t }}</label>
               </div>
               <div class="row">
                 <button type="button" class="secondary" (click)="makeSuite()">{{ 'tests.makeSuite' | t }}</button>
-                <button type="button" class="secondary" (click)="dialogs.exportTests({ tests: chosen(), suites: [] })">{{ 'tests.export' | t }}</button>
-                <app-delete-button [what]="count === 1 ? ('delete.test' | t: chosen()[0]) : ('tests.deleteMany' | tn: count)"
+                <button type="button" class="secondary" (click)="dialogs.exportTests({ tests: checked(), suites: [] })">{{ 'tests.export' | t }}</button>
+                <app-delete-button [what]="count === 1 ? ('delete.test' | t: checked()[0]) : ('tests.deleteMany' | tn: count)"
                                    [consequence]="(count === 1 ? 'tests.deleteOne' : 'tests.deleteManyConsequence') | t"
                                    [disabled]="!!call.busy()" (confirmed)="deleteChosen()" />
               </div>
@@ -103,10 +103,10 @@ export class Tests {
   protected readonly dialogs = inject(DialogsService);
   protected readonly call = new ViewCall();
   protected readonly OUTCOME = OUTCOME;
-  protected readonly chosen = signal<string[]>([]);
+  protected readonly checked = signal<string[]>([]);
   protected readonly filter = signal('');
   protected readonly watch = signal(false);
-  protected readonly shown = computed(() => {
+  protected readonly filtered = computed(() => {
     const words = this.filter().toLowerCase();
     return this.state.tests().filter((test) => !words || (test.name + ' ' + test.request).toLowerCase().includes(words));
   });
@@ -116,7 +116,7 @@ export class Tests {
     effect(() => {
       const site = this.selection.selectedId();
       untracked(() => {
-        this.chosen.set([]);
+        this.checked.set([]);
         if (site) this.state.load(site);
         // the site changed after the first one: the test shown belongs to the other site
         if (before && site !== before) void this.router.navigate(['/tests']);
@@ -133,25 +133,25 @@ export class Tests {
     });
     // what File ▸ Export tests… starts with: the tests checked, else the test shown
     this.dialogs.followChoice(() => ({
-      tests: this.chosen().length ? this.chosen() : this.state.shown() ? [this.state.shown()!] : [],
+      tests: this.checked().length ? this.checked() : this.state.shown() ? [this.state.shown()!] : [],
       suites: [],
     }));
   }
 
-  protected checked(event: Event): boolean {
+  protected ticked(event: Event): boolean {
     return (event.target as HTMLInputElement).checked;
   }
 
-  protected allChosen(): boolean {
-    return this.shown().length > 0 && this.shown().every((test) => this.chosen().includes(test.name));
+  protected allChecked(): boolean {
+    return this.filtered().length > 0 && this.filtered().every((test) => this.checked().includes(test.name));
   }
 
-  protected choose(name: string, chosen: boolean): void {
-    this.chosen.update((names) => (chosen ? [...names, name] : names.filter((n) => n !== name)));
+  protected check(name: string, checked: boolean): void {
+    this.checked.update((names) => (checked ? [...names, name] : names.filter((n) => n !== name)));
   }
 
-  protected chooseAll(chosen: boolean): void {
-    this.chosen.set(chosen ? this.shown().map((test) => test.name) : []);
+  protected checkAll(checked: boolean): void {
+    this.checked.set(checked ? this.filtered().map((test) => test.name) : []);
   }
 
   /** A test is built in Build, where each step is tried as it is added. */
@@ -161,21 +161,21 @@ export class Tests {
 
   protected runChosen(): void {
     const site = this.selection.selectedId();
-    this.call.send('tests.starting', this.api.startRun(site, this.chosen(), '', this.watch()), (run) =>
+    this.call.send('tests.starting', this.api.startRun(site, this.checked(), '', this.watch()), (run) =>
       void this.router.navigate(['/runs', run.id]),
     );
   }
 
   protected makeSuite(): void {
-    void this.router.navigate(['/suites', 'new'], { queryParams: { tests: this.chosen().join(',') } });
+    void this.router.navigate(['/suites', 'new'], { queryParams: { tests: this.checked().join(',') } });
   }
 
   protected deleteChosen(): void {
-    const names = this.chosen();
+    const names = this.checked();
     const site = this.selection.selectedId();
     const next = (i: number): void => {
       if (i === names.length) {
-        this.chosen.set([]);
+        this.checked.set([]);
         this.state.load(site);
         if (this.state.shown() && names.includes(this.state.shown()!)) void this.router.navigate(['/tests']);
         return;
