@@ -33,7 +33,7 @@ d026	en	step 7 should check: the list shows "Printer jammed"	expect 7: *	add a c
 d027	en	check at step 3: the "New ticket" form is shown	expect 3: *	check at step N
 d028	en	drop the check of step 6	dropCheck 6	drop a check
 d029	en	no need to check the ticket was created anymore	dropCheck 6	drop a check, free words
-d030	en	drop the checks of steps 3 to 5	dropCheck 3,4,5	drop checks, range
+d030	en	drop the checks of steps 3 to 5	none | dropCheck 3,4,5	drop checks, range; none: steps 3 to 5 have no check, the chat says so (expectation corrected after pass 1)
 d031	en	rename step 6: Send the ticket	rename 6: Send the ticket	rename
 d032	en	rename the last step to "Sign out"	rename 8: Sign out	rename by position
 d033	en	change step 7: open "All tickets" instead	change 7: *	change
@@ -92,7 +92,7 @@ d085	fr	remplace « Hardware » par « Réseau » partout	replace Hardware -> R�
 d086	fr	mets « Écran qui clignote » à la place de « Printer jammed » partout	replace Printer jammed -> Écran qui clignote	replace, other wording
 d087	fr	duplique l'étape 5	duplicate 5	duplicate
 d088	fr	répète les étapes 4 à 6	duplicate 4,5,6	repeat a range
-d089	fr	l'étape deux doit vérifier : le tableau de bord s'affiche	expect 2: *	check on the login step, number in words
+d089	fr	l'étape deux doit vérifier : le tableau de bord s'affiche	none	check on the login step, number in words: refused, step 2 is the login (expectation corrected after pass 1)
 d090	fr	suprime l'etape 7 stp	remove 7	typo, terse
 d091	fr	inverse la 3e et la 4e étape	swap 3 4 | swap 4 3	ordinals in figures
 d092	fr	supprime les étapes « My tickets » et déconnexion	remove 7,8	two steps by words

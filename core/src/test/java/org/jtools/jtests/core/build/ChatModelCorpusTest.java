@@ -163,6 +163,8 @@ class ChatModelCorpusTest {
                         boolean refused;
                         try {
                             refused = !(command instanceof ChatCommand.Talk) && CommandCheck.refusal(state, command) != null;
+                            // the steps it names looked up as doing it does: step 1, the login, a step not in the test
+                            if (!refused && !(command instanceof ChatCommand.Talk)) CommandCheck.readBack(state, command, one.sentence());
                         } catch (JTestsException refusal) {
                             // the chat says why it cannot (step 2 is the login…): refused all the same
                             refused = true;
