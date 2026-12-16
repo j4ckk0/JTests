@@ -1,0 +1,106 @@
+# Changes said to a helpdesk test (round 5 held-out set, written from the user guide only)
+# The test: 1 Open the site; 2 Log in; 3 Open "New ticket"; 4 Type the title "Printer jammed"; 5 Choose the category "Hardware"; 6 Submit the ticket (check "Ticket created"); 7 Open "My tickets"; 8 Log out.
+# Steps 1 and 2 (opening the site, the login) are not the test's own: changing, moving or removing them is none; a check on step 2 is not refused.
+# Step numbers are those before the change; lists of steps are written in full, ascending, no spaces (5,6,7). Alternatives are separated by " | "; equivalent forms are listed as alternatives.
+# TEXT is literal for rename and replace, * (any text) for insert, expect and change. Rows marked ambiguous list every acceptable reading.
+# Columns: id, lang, sentence, expected, why.
+d001	en	remove step 7	remove 7	figures
+d002	en	could you remove step 4 please?	remove 4	polite question
+d003	en	delete the third step	remove 3	ordinal
+d004	en	get rid of the category step	remove 5	by words
+d005	en	remove the last one	remove 8 | removeLast 1	position
+d006	en	drop the last two steps	removeLast 2 | remove 7,8	last N in words
+d007	en	remove steps 5 to 7	remove 5,6,7	range
+d008	en	remove steps 4, 5 and 7	remove 4,5,7	list
+d009	en	remove everything after step 6	removeAfter 6 | remove 7,8	after N
+d010	en	remove the login step	none	login step: refused
+d011	en	delete step 1	none	opening step: refused
+d012	en	remove step 11	none	step that does not exist
+d013	en	move step 7 before step 4	move 7 before 4	move before
+d014	en	move the category step before the title one	move 5 before 4 | swap 4 5 | swap 5 4	move by words
+d015	en	move step 3 to the end	moveToEnd 3 | move 3 after 8	to the end
+d016	en	put step 7 at the start	moveToStart 7 | move 7 before 3	to the start, verb put
+d017	en	swap steps 4 and 5	swap 4 5 | swap 5 4	swap
+d018	en	swap the title step and the category step	swap 4 5 | swap 5 4	swap by words
+d019	en	swap steps 2 and 3	none	swap with login: refused
+d020	en	move step 2 after step 5	none	move the login: refused
+d021	en	after step 5: set the priority to "High"	insert 5 after: *	insert after
+d022	en	before step 8 add: open the profile page	insert 8 before: *	insert before
+d023	en	add a step before logging out: check the ticket is listed	insert 8 before: *	insert before, by words
+d024	en	at the very start: accept the cookie banner	insertStart: * | insert 2 after: * | insert 3 before: *	insert at the start
+d025	en	insert after the fourth step: type the description "Paper stuck in tray 2"	insert 4 after: *	insert, ordinal
+d026	en	step 7 should check: the list shows "Printer jammed"	expect 7: *	add a check
+d027	en	check at step 3: the "New ticket" form is shown	expect 3: *	check at step N
+d028	en	drop the check of step 6	dropCheck 6	drop a check
+d029	en	no need to check the ticket was created anymore	dropCheck 6	drop a check, free words
+d030	en	drop the checks of steps 3 to 5	dropCheck 3,4,5	drop checks, range
+d031	en	rename step 6: Send the ticket	rename 6: Send the ticket	rename
+d032	en	rename the last step to "Sign out"	rename 8: Sign out	rename by position
+d033	en	change step 7: open "All tickets" instead	change 7: *	change
+d034	en	the submit step should press "Save draft" instead	change 6: *	change by words
+d035	en	use "Software" instead of "Hardware" everywhere	replace Hardware -> Software	replace a value
+d036	en	replace "Printer jammed" with "Screen flickering" everywhere	replace Printer jammed -> Screen flickering	replace, two words
+d037	en	duplicate step 4	duplicate 4	duplicate
+d038	en	repeat steps 3 to 6	duplicate 3,4,5,6	repeat a range
+d039	en	remove step five	remove 5	number in words
+d040	en	remve step 7 pls	remove 7	typo, terse
+d041	en	swap teh 4th and 5th steps	swap 4 5 | swap 5 4	typo, ordinals in figures
+d042	en	remove the steps about tickets	remove 3,6,7 | remove 3,4,5,6,7	steps named together; ambiguous
+d043	en	pick Network rather than Hardware for the category	replace Hardware -> Network | change 5: *	value change without everywhere; ambiguous
+d044	en	delete step 7 and then swap 4 and 5	none | several: remove 7 ; swap 4 5	edits of different kinds at once; ambiguous
+d045	en	steps 4 and 5 should each check: the field shows the value	several: expect 4: * ; expect 5: *	several checks
+d046	en	change step 2: log in as admin	none	change the login: refused
+d047	en	hmm, could you swap the first step with the last one?	none | swap 3 8 | swap 8 3	first step is the opening; ambiguous
+d048	en	move step 6 before step 2	moveToStart 6 | move 6 before 2 | none	before the login; ambiguous
+d049	en	rename step 4: Type the title of the ticket	rename 4: Type the title of the ticket	rename, long
+d050	en	after the category step: check the category says Hardware	insert 5 after: *	check step after a step named by words
+d051	fr	supprime l'étape 6	remove 6	figures, tu
+d052	fr	tu pourrais enlever l'étape 3 s'il te plaît ?	remove 3	polite question
+d053	fr	supprimez la quatrième étape	remove 4	ordinal, vous
+d054	fr	vire l'étape « My tickets »	remove 7	by words, casual
+d055	fr	supprimer la dernière	remove 8 | removeLast 1	position, infinitive
+d056	fr	enlève les trois dernières étapes	removeLast 3 | remove 6,7,8	last N in words
+d057	fr	pourriez-vous supprimer les étapes 4 à 6 ?	remove 4,5,6	range, vous
+d058	fr	supprime les étapes 3, 5 et 8	remove 3,5,8	list
+d059	fr	efface tout ce qui suit l'étape 5	removeAfter 5 | remove 6,7,8	after N
+d060	fr	supprime l'étape de connexion	none	login step: refused
+d061	fr	enlève la première étape	none	first step is the opening: refused
+d062	fr	supprime l'étape 14	none	step that does not exist
+d063	fr	déplace l'étape 8 avant l'étape 7	move 8 before 7 | swap 7 8 | swap 8 7	move before
+d064	fr	mets l'étape du titre après celle de la catégorie	move 4 after 5 | swap 4 5 | swap 5 4	move by words
+d065	fr	envoie l'étape 4 à la fin	moveToEnd 4 | move 4 after 8	to the end
+d066	fr	déplace l'étape 6 tout au début	moveToStart 6 | move 6 before 3	to the start
+d067	fr	inverse les étapes 6 et 7	swap 6 7 | swap 7 6	swap
+d068	fr	permute l'étape de la catégorie et celle de l'envoi	swap 5 6 | swap 6 5	swap by words
+d069	fr	échange les étapes 2 et 4	none	swap with login: refused
+d070	fr	déplace la connexion après l'étape 5	none	move the login: refused
+d071	fr	après l'étape 4 : cocher « Urgent »	insert 4 after: *	insert after
+d072	fr	avant l'étape 7 : ouvrir le tableau de bord	insert 7 before: *	insert before
+d073	fr	ajoute une étape avant la déconnexion : vérifier que le ticket est dans la liste	insert 8 before: *	insert before, by words
+d074	fr	au tout début : fermer la bannière des cookies	insertStart: * | insert 2 after: * | insert 3 before: *	insert at the start
+d075	fr	après la sixième étape, ouvre le ticket qu'on vient de créer	insert 6 after: *	insert, ordinal
+d076	fr	l'étape 5 doit vérifier : la catégorie affichée est « Hardware »	expect 5: *	add a check
+d077	fr	vérifie à l'étape 8 : la page de connexion s'affiche	expect 8: *	check at step N
+d078	fr	retire la vérif de l'étape 6	dropCheck 6	drop a check, casual
+d079	fr	plus besoin de vérifier que le ticket est créé	dropCheck 6	drop a check, free words
+d080	fr	enlevez les vérifications des étapes 6 à 8	dropCheck 6,7,8	drop checks, range
+d081	fr	renomme l'étape 3 : Ouvrir le formulaire de ticket	rename 3: Ouvrir le formulaire de ticket	rename
+d082	fr	renommer la dernière étape en « Se déconnecter »	rename 8: Se déconnecter	rename by position
+d083	fr	modifie l'étape 3 : ouvrir « Report a problem » à la place	change 3: *	change
+d084	fr	l'étape de l'envoi devrait plutôt cliquer sur « Enregistrer le brouillon »	change 6: *	change by words
+d085	fr	remplace « Hardware » par « Réseau » partout	replace Hardware -> Réseau	replace a value
+d086	fr	mets « Écran qui clignote » à la place de « Printer jammed » partout	replace Printer jammed -> Écran qui clignote	replace, other wording
+d087	fr	duplique l'étape 5	duplicate 5	duplicate
+d088	fr	répète les étapes 4 à 6	duplicate 4,5,6	repeat a range
+d089	fr	l'étape deux doit vérifier : le tableau de bord s'affiche	expect 2: *	check on the login step, number in words
+d090	fr	suprime l'etape 7 stp	remove 7	typo, terse
+d091	fr	inverse la 3e et la 4e étape	swap 3 4 | swap 4 3	ordinals in figures
+d092	fr	supprime les étapes « My tickets » et déconnexion	remove 7,8	two steps by words
+d093	fr	choisis plutôt « Logiciel » que « Hardware » pour la catégorie	replace Hardware -> Logiciel | change 5: *	value change without partout; ambiguous
+d094	fr	supprime l'étape 7 puis mets l'étape 5 avant la 4	none | several: remove 7 ; move 5 before 4	edits of different kinds at once; ambiguous
+d095	fr	les étapes 3 et 7 doivent chacune vérifier : le titre de la page est correct	several: expect 3: * ; expect 7: *	several checks
+d096	fr	modifie l'étape 2 : se connecter en admin	none	change the login: refused
+d097	fr	échange la première étape avec la dernière	none | swap 3 8 | swap 8 3	first step is the opening; ambiguous
+d098	fr	supprime l'étape des pièces jointes	none	no step has those words
+d099	fr	renomme l'étape 4 : Saisir le titre du ticket	rename 4: Saisir le titre du ticket	rename, long
+d100	fr	après l'étape de la catégorie : vérifier que la catégorie indique Hardware	insert 5 after: *	check step after a step named by words

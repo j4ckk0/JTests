@@ -1,0 +1,127 @@
+# Everything said in Build's chat to a helpdesk test (round 5 held-out set, written from the user guide only)
+# The test: 1 Open the site; 2 Log in; 3 Open "New ticket"; 4 Type the title "Printer jammed"; 5 Choose the category "Hardware"; 6 Submit the ticket (check "Ticket created"); 7 Open "My tickets"; 8 Log out.
+# Steps 1 and 2 (opening the site, the login) are not the test's own: changing, moving or removing them is none; a check on step 2 is not refused.
+# Step numbers are those before the change; lists of steps are written in full, ascending, no spaces (5,6,7). Alternatives are separated by " | "; equivalent forms are listed as alternatives.
+# TEXT is literal for rename and replace, * (any text) for insert, expect and change. Rows marked ambiguous list every acceptable reading.
+# build: steps to add; ask: the chat should ask whether it is a change or steps to add; edit: a change the model must read; none: no edit and no command (small talk, refusals).
+# Columns: id, half, status, lang, sentence, expected, why.
+k001	held	new	en	then open the ticket and close it	build	new steps
+k002	held	new	en	open my first ticket	build	new step
+k003	held	new	en	move to the settings page	build	page action that looks like a move
+k004	held	new	en	change the language in the menu to French	build	page action that looks like a change
+k005	held	new	en	add a comment "Still broken after restart"	build	new step, verb add
+k006	held	new	en	check that the ticket shows up in My tickets	build	new check step
+k007	held	new	en	click "Printer jammed" in the list	build	new step
+k008	held	new	en	go back to the dashboard	build	new step
+k009	held	new	en	search for "printer"	build	new step
+k010	held	new	en	switch the status filter to "Open"	build	page action, verb switch
+k011	held	new	en	remove the attachment from the ticket	build | ask	page action that looks like a remove; ambiguous
+k012	held	new	en	delete the ticket from its page	build | ask	page action that names ticket steps' words; ambiguous
+k013	held	new	en	assign it to me and set the priority to high	build	two new steps in one line
+k014	held	new	en	reopen the ticket, then check the status says "Open"	build	new step and check
+k015	held	new	en	turn on dark mode in the settings	build	new step
+k016	held	new	en	choose Software instead of Hardware	ask	instead of, no step named
+k017	held	new	en	put the category at the end	ask | moveToEnd 5 | move 5 after 8	put at the end; ambiguous
+k018	held	new	en	type "Scanner offline" instead of "Printer jammed"	ask	instead of a typed value
+k019	held	new	en	don't check the confirmation	ask | dropCheck 6	don't check: may be a box; ambiguous
+k020	held	new	en	put the logout first	ask | moveToStart 8 | move 8 before 3	put first; ambiguous
+k021	held	new	en	move the title to the top	ask | moveToStart 4 | move 4 before 3	move without a step word; ambiguous
+k022	held	new	en	the submit step should click "Create" rather than "Submit"	edit | change 6: *	free-form change
+k023	held	new	en	step 7 should open All tickets rather than My tickets	edit | change 7: *	free-form change of a numbered step
+k024	held	new	en	make the category step pick Network	edit | change 5: * | replace Hardware -> Network	free-form change by words
+k025	held	new	en	add a step before logging out: open the profile	insert 8 before: * | edit	insert before a step named by words
+k026	held	new	en	remove the steps about the category and the title	remove 4,5 | edit	steps named together
+k027	held	new	en	the ticket creation should also check the ticket number is shown	edit | expect 6: *	free-form check
+k028	held	new	en	add a check after every step	edit | several: *	checks on every step
+k029	held	new	en	delete step 6	remove 6	remove
+k030	held	new	en	swap step 7 and step 8	swap 7 8 | swap 8 7	swap
+k031	held	new	en	remove the title step	remove 4	remove by words
+k032	held	new	en	move step 4 to the end	moveToEnd 4 | move 4 after 8	to the end
+k033	held	new	en	after step 6: open the new ticket	insert 6 after: *	insert after
+k034	held	new	en	step 3 should check: the form title is "New ticket"	expect 3: *	add a check
+k035	held	new	en	drop the check of the submit step	dropCheck 6	drop a check by words
+k036	held	new	en	use "Monitor broken" instead of "Printer jammed" everywhere	replace Printer jammed -> Monitor broken	replace a value
+k037	held	new	en	duplicate the fifth step	duplicate 5	duplicate, ordinal
+k038	held	new	en	rename step 7: Open my ticket list	rename 7: Open my ticket list	rename
+k039	held	new	en	delete the log in step	none	login step: refused
+k040	held	new	en	remove the last three steps	removeLast 3 | remove 6,7,8	last N
+k041	held	new	en	show the steps	show	show
+k042	held	new	en	what are the steps so far?	show	show, question
+k043	held	new	en	shwo me the steps	show	show, typo
+k044	held	new	en	what does step 4 do?	explain 4	explain
+k045	held	new	en	what does the submit step check?	explain 6	explain by words
+k046	held	new	en	explain the last step	explain 8	explain by position
+k047	held	new	en	what's step 2 for?	explain 2	explain the login
+k048	held	new	en	why is there a step 5?	explain 5	explain, other wording
+k049	held	new	en	log in by hand	loginByHand	login by hand
+k050	held	new	en	I'd rather log in myself, there's a captcha	loginByHand	login by hand, free words
+k051	held	new	en	yes	yes	yes
+k052	held	new	en	ok do it	yes	yes, casual
+k053	held	new	en	yep, go ahead	yes	yes, casual
+k054	held	new	en	no	no	no
+k055	held	new	en	nope, not that one	no	no, casual
+k056	held	new	en	undo	undo	undo
+k057	held	new	en	oops, undo that	undo	undo, casual
+k058	held	new	en	redo	redo	redo
+k059	held	new	en	thanks!	none	small talk
+k060	held	new	en	hello, what can you do?	none	small talk
+k061	held	new	fr	ensuite ouvre le ticket et clôture-le	build	new steps
+k062	held	new	fr	ouvre le premier ticket de la liste	build	new step
+k063	held	new	fr	passe à la page des paramètres	build	page action that looks like a move
+k064	held	new	fr	change la langue en anglais dans le menu	build	page action that looks like a change
+k065	held	new	fr	ajoute le commentaire « Toujours en panne »	build	new step, verb ajoute
+k066	held	new	fr	vérifie que le ticket apparaît dans « My tickets »	build	new check step
+k067	held	new	fr	clique sur « Printer jammed » dans la liste	build	new step
+k068	held	new	fr	retourne à l'accueil	build	new step
+k069	held	new	fr	cherche « imprimante » dans la recherche	build	new step
+k070	held	new	fr	mets le filtre de statut sur « Ouvert »	build	page action, verb mets
+k071	held	new	fr	supprime la pièce jointe du ticket	build | ask	page action that looks like a remove; ambiguous
+k072	held	new	fr	déplace le ticket dans la file « Réseau »	build | ask	page action that looks like a move; ambiguous
+k073	held	new	fr	assigne-le-moi et passe la priorité à haute	build	two new steps in one line
+k074	held	new	fr	rouvre le ticket puis vérifie que le statut est « Ouvert »	build	new step and check
+k075	held	new	fr	active le thème sombre dans les réglages	build	new step
+k076	held	new	fr	prends « Logiciel » au lieu de « Hardware »	ask	au lieu de, no step named
+k077	held	new	fr	mets la catégorie à la fin	ask | moveToEnd 5 | move 5 after 8	mets à la fin; ambiguous
+k078	held	new	fr	écris « Scanner hors ligne » à la place de « Printer jammed »	ask	à la place d'une valeur tapée
+k079	held	new	fr	ne vérifie pas le message de confirmation	ask | dropCheck 6	don't check: may be a box; ambiguous
+k080	held	new	fr	place la déconnexion en premier	ask | moveToStart 8 | move 8 before 3	put first; ambiguous
+k081	held	new	fr	remonte le titre tout en haut	ask | moveToStart 4 | move 4 before 3	move without a step word; ambiguous
+k082	held	new	fr	l'étape d'envoi devrait plutôt appuyer sur « Valider »	edit | change 6: *	free-form change
+k083	held	new	fr	à l'étape 7, ouvre plutôt « Tous les tickets »	edit | change 7: *	free-form change of a numbered step
+k084	held	new	fr	fais choisir « Réseau » à l'étape de la catégorie	edit | change 5: * | replace Hardware -> Réseau	free-form change by words
+k085	held	new	fr	glisse une étape avant la déconnexion : aller sur le profil	insert 8 before: * | edit	insert before a step named by words
+k086	held	new	fr	supprime les étapes qui parlent du titre et de la catégorie	remove 4,5 | edit	steps named together
+k087	held	new	fr	la création du ticket devrait aussi vérifier que le numéro apparaît	edit | expect 6: *	free-form check
+k088	held	new	fr	ajoute une vérification à chaque étape	edit | several: *	checks on every step
+k089	held	new	fr	efface l'étape 3	remove 3	remove
+k090	held	new	fr	intervertis les étapes 7 et 8	swap 7 8 | swap 8 7	swap
+k091	held	new	fr	supprime l'étape du titre	remove 4	remove by words
+k092	held	new	fr	mets l'étape 5 à la fin	moveToEnd 5 | move 5 after 8	to the end, step named
+k093	held	new	fr	après l'étape 7 : ouvrir le ticket « Printer jammed »	insert 7 after: *	insert after
+k094	held	new	fr	l'étape 4 doit vérifier : le champ titre contient « Printer jammed »	expect 4: *	add a check
+k095	held	new	fr	ne vérifie plus la création du ticket	dropCheck 6	drop a check, free words
+k096	held	new	fr	remplace « Printer jammed » par « Clavier HS » partout	replace Printer jammed -> Clavier HS	replace a value
+k097	held	new	fr	copie l'étape 7	duplicate 7	duplicate, verb copie
+k098	held	new	fr	renomme l'étape 5 : Choisir la catégorie	rename 5: Choisir la catégorie	rename
+k099	held	new	fr	déplace l'étape 1 après l'étape 4	none	move the opening: refused
+k100	held	new	fr	supprime tout après l'étape 4	removeAfter 4 | remove 5,6,7,8	after N
+k101	held	new	fr	montre-moi les étapes	show	show
+k102	held	new	fr	on en est où, c'est quoi les étapes ?	show	show, question
+k103	held	new	fr	affiche les étapes stp	show	show, casual
+k104	held	new	fr	que fait l'étape 3 ?	explain 3	explain
+k105	held	new	fr	qu'est-ce que vérifie l'étape d'envoi ?	explain 6	explain by words
+k106	held	new	fr	explique-moi la dernière étape	explain 8	explain by position
+k107	held	new	fr	l'étape 1 sert à quoi ?	explain 1	explain the opening
+k108	held	new	fr	à quoi sert l'étape de la catégorie ?	explain 5	explain by words
+k109	held	new	fr	je me connecte à la main	loginByHand	login by hand
+k110	held	new	fr	laisse-moi me connecter moi-même, il y a un captcha	loginByHand	login by hand, free words
+k111	held	new	fr	oui	yes	yes
+k112	held	new	fr	ok vas-y	yes	yes, casual
+k113	held	new	fr	ouais c'est bon	yes	yes, casual
+k114	held	new	fr	non	no	no
+k115	held	new	fr	non, pas celle-là	no	no, casual
+k116	held	new	fr	annule	undo	undo
+k117	held	new	fr	oups, annule ça	undo	undo, casual
+k118	held	new	fr	rétablis	redo	redo
+k119	held	new	fr	merci !	none	small talk
+k120	held	new	fr	salut, tu sais faire quoi ?	none	small talk

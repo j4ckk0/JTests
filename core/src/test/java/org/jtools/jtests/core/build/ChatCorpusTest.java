@@ -61,7 +61,22 @@ class ChatCorpusTest {
     /** The corpora: a shop's test, its steps 2 to 7, no login; a library's, its steps 3 to 7 after the login. */
     static List<Corpus> corpora() throws Exception {
         return List.of(new Corpus("shop", "chat-corpus.tsv", StepWordsTest.shop(), 2), new Corpus("library", "chat-corpus-library.tsv", library(), 3),
-                new Corpus("webmail", "chat-corpus-webmail.tsv", webmail(), 3));
+                new Corpus("webmail", "chat-corpus-webmail.tsv", webmail(), 3), new Corpus("helpdesk", "chat-corpus-helpdesk.tsv", helpdesk(), 3));
+    }
+
+    /** A helpdesk's steps 3 to 8: a new ticket, its title, its category, submitted (checked), my tickets, log out. */
+    static List<PlanStep> helpdesk() throws Exception {
+        return List.of(
+                StepWordsTest.step(StepWordsTest.click("link", "New ticket", "Open New ticket"), null),
+                StepWordsTest.step("{\"action\":\"fill\",\"target\":{\"by\":\"role\",\"role\":\"textbox\",\"name\":\"Title\"},\"value\":\"Printer jammed\","
+                        + "\"caption\":\"Type the title Printer jammed\"}", null),
+                StepWordsTest.step("{\"action\":\"select\",\"target\":{\"by\":\"role\",\"role\":\"combobox\",\"name\":\"Category\"},\"value\":\"Hardware\","
+                        + "\"caption\":\"Choose the category Hardware\"}", null),
+                StepWordsTest.step(StepWordsTest.click("button", "Submit", "Submit the ticket"),
+                        "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"Ticket created\"},"
+                        + "\"value\":\"Ticket created\",\"caption\":\"Ticket created\"}"),
+                StepWordsTest.step(StepWordsTest.click("link", "My tickets", "Open My tickets"), null),
+                StepWordsTest.step(StepWordsTest.click("button", "Log out", "Log out"), null));
     }
 
     /** A webmail's steps 3 to 7: open the inbox, Bob's email, the reply written, sent (checked), log out. */
@@ -102,7 +117,7 @@ class ChatCorpusTest {
         for (Corpus corpus : corpora()) for (Case one : corpus(corpus.resource())) {
             List<PlanStep> steps = corpus.steps();
             Outcome outcome = outcome(one.sentence(), steps, corpus.first());
-            boolean pass = one.expected().stream().anyMatch(expected -> matches(expected, outcome));
+            boolean pass = one.expected().stream().anyMatch(expected -> expected.equals("none") ? none(outcome, corpus.first()) : matches(expected, outcome));
             ChatCommand read = command(one.sentence(), steps, corpus.first());
             report.add(String.join("\t", one.id(), one.half(), one.status(), one.lang(), pass ? "pass" : "FAIL", outcome.route(), outcome.got(),
                     String.join(" | ", one.expected()), one.sentence(), outcome.asked(),
@@ -135,9 +150,9 @@ class ChatCorpusTest {
             assertTrue(List.of("ok", "gap", "decide", "new").contains(one.status()), one.id());
             assertTrue(List.of("en", "fr").contains(one.lang()), one.id());
             for (String expected : one.expected()) {
-                assertTrue(expected.matches("build|ask|edit|decide|talk|showYou|done|yes|no|undo|redo|show|loginByHand|explain \\d+|removeLast \\d+|removeAfter \\d+"
+                assertTrue(expected.matches("build|ask|edit|decide|talk|none|showYou|done|yes|no|undo|redo|show|loginByHand|explain \\d+|removeLast \\d+|removeAfter \\d+"
                         + "|(?:remove|dropCheck|duplicate|moveToStart|moveToEnd) \\d+(?:,\\d+)*|move \\d+(?:,\\d+)* (?:before|after) \\d+|swap \\d+ \\d+"
-                        + "|(?:insert \\d+ (?:before|after)|insertStart|expect \\d+|rename \\d+|change \\d+): .+|replace .+ -> .+"), one.id() + ": " + expected);
+                        + "|(?:insert \\d+ (?:before|after)|insertStart|expect \\d+|rename \\d+|change \\d+|several): .+|replace .+ -> .+"), one.id() + ": " + expected);
             }
         }
     }
@@ -187,6 +202,16 @@ class ChatCorpusTest {
             return StepNumbering.readNumbered(StepNumbering.numbering(sentence, steps, first).text()).orElse(null);
         }
         return read instanceof ChatCommand.Build ? null : read;
+    }
+
+    /**
+     * No edit and no command, as the helpdesk's set says it: small talk, or a change of the steps before the test's own
+     * — the site's opening, its login —, which the chat refuses.
+     */
+    static boolean none(Outcome outcome, int first) {
+        if (outcome.got().equals("talk")) return true;
+        java.util.regex.Matcher numbers = java.util.regex.Pattern.compile("^\\w+ (\\d+(?:,\\d+)*)").matcher(outcome.got());
+        return numbers.find() && java.util.Arrays.stream(numbers.group(1).split(",")).mapToInt(Integer::parseInt).allMatch(number -> number < first);
     }
 
     /** Whether an expected outcome is the one the chat came to. */
