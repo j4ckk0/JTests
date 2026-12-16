@@ -20,7 +20,10 @@ package org.jtools.jtests.core.build;
  * #L%
  */
 
+import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
@@ -28,6 +31,8 @@ import java.util.logging.Logger;
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.Said;
+import org.jtools.jtests.core.movie.Ffmpeg;
+import org.jtools.jtests.core.movie.MovieFormat;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.Browser.BrowserException;
 import org.jtools.jtests.core.step.BrowserStep;
@@ -49,6 +54,7 @@ final class DemoControl {
     private final Supplier<BuildState> publish;
     private final Demo demo = new Demo();
     private final DemoPlayer player;
+    private final DemoMovie movie;
 
     /**
      * The demo of a session whose lock is {@code lock}, on its site: {@code message} sets the message its state shows,
@@ -60,6 +66,7 @@ final class DemoControl {
         this.message = message;
         this.publish = publish;
         this.player = new DemoPlayer(lock);
+        this.movie = new DemoMovie(lock, publish, Clock.systemDefaultZone());
     }
 
     /**
@@ -75,6 +82,20 @@ final class DemoControl {
     }
 
     /**
+     * The demo just begun filmed, for a movie in {@code format} written into {@code folder} — by {@code ffmpeg}
+     * unless a GIF — once it ends: over, stopped, or another begun.
+     */
+    void film(MovieFormat format, Optional<Ffmpeg> ffmpeg, Path folder) throws BrowserException {
+        movie.start(site.browser(), demo.testName(), format, ffmpeg, folder);
+    }
+
+    /** The demo's movie as the page shows it; null when there is none. */
+    BuildState.MovieState movie() { return movie.state(); }
+
+    /** The movie's line put away, once written or not. */
+    void forgetMovie() { movie.forget(); }
+
+    /**
      * Does the step shown and checks its expected result, then shows the next one; a step that cannot be done, or an
      * expected result that does not hold, ends the demo there, and says why.
      */
@@ -84,6 +105,7 @@ final class DemoControl {
             player.stop();
             windowToFront();
             message.accept(demo.next(site));
+            if (demo.isOver()) movie.finish();
             return publish.get();
         }
     }
@@ -126,6 +148,7 @@ final class DemoControl {
     /** The demo ended, and its play with it: under the session's lock, as another of its operations begins. */
     void end() {
         player.stop();
+        movie.finish();
         demo.stop();
     }
 
@@ -147,9 +170,13 @@ final class DemoControl {
             message.accept(demo.next(site));
         } catch (JTestsException failure) {
             message.accept(failure.said());
+            movie.finish();
             return false;
         }
-        if (demo.isOver()) return false;
+        if (demo.isOver()) {
+            movie.finish();
+            return false;
+        }
         publish.get();
         return true;
     }

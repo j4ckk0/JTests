@@ -28,6 +28,8 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -37,16 +39,18 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.movie.MovieFormat;
+import org.jtools.jtests.core.plan.PlanStep;
+import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.ModelRequest;
 import org.jtools.jtests.core.prompt.PagePrompt;
-import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.step.BrowserStep;
-import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /** Build's rules with a browser and a model of the test's own: no Chromium, no model server. */
 class BuildSessionTest {
@@ -486,5 +490,79 @@ class BuildSessionTest {
         Thread.sleep(400);
         assertEquals(1, session.state().demo().currentNumber());
         assertThrows(JTestsException.class, () -> session.playDemo(BuildSession.MAX_PLAY_PAUSE.plusSeconds(1)));
+    }
+
+    @Test
+    void filmsADemoToItsEndThenWritesItsMovieInTheFolder(@TempDir Path folder) throws Exception {
+        List<String> filming = new java.util.concurrent.CopyOnWriteArrayList<>();
+        FakeBrowser browser = new FakeBrowser() {
+            volatile java.util.function.Consumer<Frame> frames;
+
+            @Override
+            public void startFilming(java.util.function.Consumer<Frame> frames) {
+                filming.add("start");
+                this.frames = frames;
+                frames.accept(frame(System.currentTimeMillis()));
+            }
+
+            @Override
+            public void highlight(BrowserStep step, int number) {
+                super.highlight(step, number);
+                java.util.function.Consumer<Frame> to = frames;
+                if (to != null) to.accept(frame(System.currentTimeMillis()));
+            }
+
+            @Override
+            public void stopFilming() {
+                filming.add("stop");
+                frames = null;
+            }
+        };
+        BuildSession session = new BuildSession(visible -> browser, () -> answering(CLICK_ORDERS));
+        BrowserStep open = new BrowserStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders");
+        TestPlan plan = new TestPlan("OpenOrders", "Open the orders", URI.create("https://app.example/home"), null, List.of(), false, null,
+                List.of(PlanStep.of(open), PlanStep.of(open)));
+        session.loadTest("shop", plan);
+
+        BuildState started = session.startDemo(Credentials.none(), MovieFormat.GIF, folder);
+        assertEquals(BuildState.MovieState.Status.FILMING, started.movie().status());
+        assertTrue(started.movie().fileName().matches("OpenOrders-demo-\\d{8}-\\d{6}\\.gif"), started.movie().fileName());
+        session.playDemo(Duration.ZERO);
+        for (int i = 0; i < 500 && session.state().movie().status() != BuildState.MovieState.Status.WRITTEN; i++) Thread.sleep(10);
+        BuildState.MovieState written = session.state().movie();
+        assertEquals(BuildState.MovieState.Status.WRITTEN, written.status(), String.valueOf(written));
+        assertEquals(List.of("start", "stop"), filming, "filmed from the start to the demo's end, once");
+        Path movie = BuildSession.movieFile(folder, written.fileName());
+        assertEquals(Files.size(movie), written.size());
+        assertTrue(javax.imageio.ImageIO.read(movie.toFile()) != null, "a GIF");
+        assertThrows(JTestsException.class, () -> BuildSession.movieFile(folder, "../secret.gif"), "only a movie's name");
+        assertEquals(null, session.forgetMovie().movie(), "put away; the file stays");
+        assertTrue(Files.exists(movie));
+    }
+
+    @Test
+    void refusesAMovieNoFfmpegOfThisComputerWritesBeforeTheWindowOpens(@TempDir Path folder) {
+        org.junit.jupiter.api.Assumptions.assumeTrue(org.jtools.jtests.core.movie.Ffmpeg.onPath().isEmpty(), "this computer has an FFmpeg");
+        FakeBrowser browser = new FakeBrowser();
+        BuildSession session = new BuildSession(visible -> browser, () -> answering(CLICK_ORDERS));
+        BrowserStep open = new BrowserStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders");
+        session.loadTest("shop", new TestPlan("OpenOrders", "Open the orders", URI.create("https://app.example/home"), null, List.of(), false, null,
+                List.of(PlanStep.of(open))));
+        JTestsException refused = assertThrows(JTestsException.class, () -> session.startDemo(Credentials.none(), MovieFormat.MP4, folder));
+        assertTrue(refused.said().english().contains("FFmpeg"), refused.said().english());
+        assertEquals(0, browser.opens.get(), "no window opened");
+        assertEquals(List.of(MovieFormat.GIF), BuildSession.movieFormats());
+    }
+
+    /** A frame of one colour, painted at {@code millis}. */
+    private static Browser.Frame frame(long millis) {
+        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(32, 24, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.io.ByteArrayOutputStream jpeg = new java.io.ByteArrayOutputStream();
+        try {
+            javax.imageio.ImageIO.write(image, "jpg", jpeg);
+        } catch (java.io.IOException impossible) {
+            throw new java.io.UncheckedIOException(impossible);
+        }
+        return new Browser.Frame(jpeg.toByteArray(), millis);
     }
 }

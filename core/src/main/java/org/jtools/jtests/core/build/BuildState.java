@@ -36,7 +36,7 @@ import org.jtools.jtests.core.step.BrowserStep;
 public record BuildState(String siteId, Connection connection, String url, Said said, String testName, String request,
                          TestLogin login, List<PlanStep> steps, int firstStepNumber, int checks, String testSource, boolean ready,
                          DemoState demo, boolean windowShown, List<ChatEntry> chat, boolean working,
-                         boolean showing) {
+                         boolean showing, MovieState movie) {
 
     /**
      * The test's login, its step 2 after opening the site: the steps that fill the login form (with the placeholders, never the login), or a
@@ -49,6 +49,14 @@ public record BuildState(String siteId, Connection connection, String url, Said 
      * did), and whether its steps are being played one after another.
      */
     public record DemoState(int currentNumber, boolean over, Said failure, boolean playing) {}
+
+    /**
+     * A demo's movie: being filmed, being written, written into the exports folder ({@code size} bytes), or not written,
+     * and why; {@code cut} when the demo lasted longer than a film keeps.
+     */
+    public record MovieState(Status status, String format, String fileName, long size, Said failure, boolean cut) {
+        public enum Status { FILMING, WRITING, WRITTEN, FAILED }
+    }
 
     /** What the session says now, in English: what the log and the tests read. */
     public String message() { return said.english(); }

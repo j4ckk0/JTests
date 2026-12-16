@@ -21,6 +21,7 @@ package org.jtools.jtests.core.build;
  */
 
 import java.net.URI;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
@@ -35,6 +36,8 @@ import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.WebAddress;
 import org.jtools.jtests.core.build.chat.ChatCommand;
 import org.jtools.jtests.core.build.chat.EditAnswer;
+import org.jtools.jtests.core.movie.Ffmpeg;
+import org.jtools.jtests.core.movie.MovieFormat;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.Browser.BrowserException;
@@ -285,7 +288,7 @@ public final class BuildSession {
         BuildState last = state;
         return new BuildState(last.siteId(), last.connection(), last.url(), last.said(), last.testName(), last.request(), last.login(),
                 last.steps(), last.firstStepNumber(), last.checks(), last.testSource(), last.ready(), last.demo(), last.windowShown(),
-                chat.entries(), conversationBusy(), showing);
+                chat.entries(), conversationBusy(), showing, last.movie());
     }
 
     /** What the model works on now: one step of what the message asks. */
@@ -843,7 +846,10 @@ public final class BuildSession {
      * highlighted. The login is a step of the demo — typed with {@code siteLogin}, the site's login given this session,
      * or done by the user when the test's login is by hand.
      */
-    public BuildState startDemo(Credentials siteLogin) {
+    public BuildState startDemo(Credentials siteLogin) { return startDemo(siteLogin, null, null); }
+
+    /** {@link #startDemo(Credentials)}, filmed for a movie in {@code movie}'s format written into {@code folder}; null for none. */
+    public BuildState startDemo(Credentials siteLogin, MovieFormat movie, Path folder) {
         synchronized (lock) {
             refuseWhileWorking();
             // a demo's actions on the page would be taken as the user's
@@ -853,11 +859,14 @@ public final class BuildSession {
             if (!plan.loginSteps().isEmpty() && siteLogin.isEmpty()) {
                 throw new LoginMissingException(Said.of("session.demoNeedsLogin"));
             }
+            // refused before the window opens: no FFmpeg to write it
+            Optional<Ffmpeg> writer = movie == null ? Optional.empty() : DemoMovie.writerOf(movie);
             draft.dropProposal();
             ready = false;
             afterLogin = AfterLogin.NOTHING;
             try {
                 demo.start(draft.siteId(), plan, siteLogin);
+                if (movie != null) demo.film(movie, writer, folder);
             } catch (BrowserException failure) {
                 JTestsException refused = site.failure(failure);
                 forgetSite();
@@ -879,6 +888,20 @@ public final class BuildSession {
 
     /** Ends the demo; the browser stays where it is. */
     public BuildState stopDemo() { return demo.stop(); }
+
+    /** What a demo's movie may be written as here: a GIF always, MP4 and WebM when the user's FFmpeg writes them. */
+    public static List<MovieFormat> movieFormats() { return DemoMovie.formats(); }
+
+    /** A demo's movie written into {@code folder}, by its file's name: refused for any other file. */
+    public static Path movieFile(Path folder, String name) { return DemoMovie.file(folder, name); }
+
+    /** The demo's movie put away from the page, once written or not; the file stays in the exports folder. */
+    public BuildState forgetMovie() {
+        synchronized (lock) {
+            demo.forgetMovie();
+            return publish();
+        }
+    }
 
     /**
      * The page's DOM as the browser holds it now — read through the browser's own connection, nothing installed in
@@ -1084,7 +1107,7 @@ public final class BuildSession {
         URI address = draft.hasTest() ? draft.url() : site.url();
         state = new BuildState(draft.hasTest() ? draft.siteId() : site.siteId(), site.connection(), address == null ? "" : address.toString(), message,
                 draft.testName(), draft.request(), login, test.steps(), test.firstStepNumber(), test.checks(), source, ready,
-                demo.state(), site.isShown(), chat.entries(), conversationBusy(), showing);
+                demo.state(), site.isShown(), chat.entries(), conversationBusy(), showing, demo.movie());
         return state;
     }
 }

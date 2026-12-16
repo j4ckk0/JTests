@@ -175,6 +175,9 @@ final class Demo {
     int currentNumber() { return steps.get(next).number(); }
 
     /** Over: every step done, or one failed. */
+    /** The class name of the test shown. */
+    String testName() { return plan.className(); }
+
     boolean isOver() { return failure != null || next >= steps.size(); }
 
     void fail(Said why) { failure = why; }

@@ -36,7 +36,7 @@ class CommandCheckTest {
 
     /** The shop's test as the chat holds it: steps 2 to 7, no login. */
     private static BuildState shop() throws Exception {
-        return new BuildState("shop", null, "", Said.NOTHING, "ShopTest", "", null, StepWordsTest.shop(), 2, 1, "", true, null, false, List.of(), false, false);
+        return new BuildState("shop", null, "", Said.NOTHING, "ShopTest", "", null, StepWordsTest.shop(), 2, 1, "", true, null, false, List.of(), false, false, null);
     }
 
     @Test

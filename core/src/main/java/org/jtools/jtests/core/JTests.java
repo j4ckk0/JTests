@@ -20,6 +20,7 @@ package org.jtools.jtests.core;
  * #L%
  */
 
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
@@ -30,9 +31,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.jtools.jtests.core.build.BuildMaps;
 import org.jtools.jtests.core.build.BuildSession;
 import org.jtools.jtests.core.build.BuildState;
-import org.jtools.jtests.core.build.chat.ChatCommand;
 import org.jtools.jtests.core.build.Conversation;
+import org.jtools.jtests.core.build.chat.ChatCommand;
 import org.jtools.jtests.core.integrated.IntegratedModels;
+import org.jtools.jtests.core.movie.MovieFormat;
 import org.jtools.jtests.core.plan.PlanEdit;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.Browser;
@@ -252,10 +254,16 @@ public final class JTests {
         return report;
     }
 
-    /** Shows the test Build works on from its start, in a browser window, and plays it to its end, a pause before each step. */
-    public BuildState startDemo(Duration pause) {
+    /**
+     * Shows the test Build works on from its start, in a browser window, and plays it to its end, a pause before each
+     * step; {@code movie}: filmed, for a movie in that format written into the exports folder once it ends — null for none.
+     */
+    public BuildState startDemo(Duration pause) { return startDemo(pause, null); }
+
+    /** {@link #startDemo(Duration)}, filmed for a movie in {@code movie}'s format; null for none. */
+    public BuildState startDemo(Duration pause, MovieFormat movie) {
         ownAddress.refuseItself(build.state().url());
-        BuildState started = build.startDemo(siteLogin());
+        BuildState started = build.startDemo(siteLogin(), movie, workbench.workspace().exportsFolder());
         if (started.demo() == null || started.demo().over()) return started;
         return build.playDemo(pause);
     }
@@ -271,6 +279,15 @@ public final class JTests {
 
     /** Ends the demo; the browser stays where it is. */
     public BuildState stopDemo() { return build.stopDemo(); }
+
+    /** What a demo's movie may be written as here: a GIF always, MP4 and WebM when the user's FFmpeg writes them. */
+    public List<MovieFormat> movieFormats() { return BuildSession.movieFormats(); }
+
+    /** A demo's movie written into the exports folder, by its file's name: refused for any other file. */
+    public Path movieFile(String name) { return BuildSession.movieFile(workbench.workspace().exportsFolder(), name); }
+
+    /** The demo's movie put away from the page; its file stays. */
+    public BuildState forgetMovie() { return build.forgetMovie(); }
 
     /** The DOM of the page Build's browser shows, scrubbed of the credentials. */
     public Browser.PageDom readDom() { return build.readDom(); }
