@@ -275,7 +275,7 @@ describe('Build', () => {
     button(page, 'Movie…')?.click();
     // the dialog shown, its FFmpeg read
     fixture.detectChanges();
-    http.expectOne('api/chat/movie/ffmpeg').flush(NO_FFMPEG);
+    http.expectOne('api/ffmpeg').flush(NO_FFMPEG);
     fixture.detectChanges();
     const dialog = page.querySelector('app-dialog') as HTMLElement;
     expect(dialog.textContent).toContain('MP4 and WebM need FFmpeg');
@@ -305,12 +305,12 @@ describe('Build', () => {
     button(page, 'Movie…')?.click();
     // the dialog shown, its FFmpeg read
     fixture.detectChanges();
-    http.expectOne('api/chat/movie/ffmpeg').flush(NO_FFMPEG);
+    http.expectOne('api/ffmpeg').flush(NO_FFMPEG);
     fixture.detectChanges();
     const dialog = page.querySelector('app-dialog') as HTMLElement;
     expect(dialog.querySelector<HTMLAnchorElement>('a[target=_blank]')?.getAttribute('href')).toBe('https://ffmpeg.org/download.html');
     button(dialog, 'Download FFmpeg (58.7 MB)')?.click();
-    const download = http.expectOne('api/chat/movie/ffmpeg/download');
+    const download = http.expectOne('api/ffmpeg/download');
     expect(download.request.method).toBe('POST');
     download.flush({ ...NO_FFMPEG, download: { status: 'downloading', done: 12_000_000, total: 58_722_972, failure: null } });
     await fixture.whenStable();
@@ -319,13 +319,13 @@ describe('Build', () => {
     // followed for as long as it downloads, not only once
     for (const done of [30_000_000, 45_000_000]) {
       await new Promise((resolve) => setTimeout(resolve, 800));
-      http.expectOne('api/chat/movie/ffmpeg').flush({ ...NO_FFMPEG, download: { status: 'downloading', done, total: 58_722_972, failure: null } });
+      http.expectOne('api/ffmpeg').flush({ ...NO_FFMPEG, download: { status: 'downloading', done, total: 58_722_972, failure: null } });
       await fixture.whenStable();
       fixture.detectChanges();
     }
     expect(dialog.textContent).toContain('Downloading FFmpeg: 45.0 of 58.7 MB…');
     button(dialog, 'Cancel')?.click();
-    http.expectOne('api/chat/movie/ffmpeg/download/cancel').flush({ ...NO_FFMPEG, download: { status: 'done', done: 58_722_972, total: 58_722_972, failure: null },
+    http.expectOne('api/ffmpeg/download/cancel').flush({ ...NO_FFMPEG, download: { status: 'done', done: 58_722_972, total: 58_722_972, failure: null },
       inUse: { source: 'downloaded', program: '/home/me/.jtests/ffmpeg/ffmpeg-n9.1/ffmpeg', h264: false }, formats: ['gif', 'mp4', 'webm'] });
     fixture.detectChanges();
     expect(dialog.textContent).toContain('FFmpeg downloaded by JTests: /home/me/.jtests/ffmpeg/ffmpeg-n9.1/ffmpeg');
@@ -340,7 +340,7 @@ describe('Build', () => {
     button(page, 'Movie…')?.click();
     // the dialog shown, its FFmpeg read
     fixture.detectChanges();
-    http.expectOne('api/chat/movie/ffmpeg').flush(NO_FFMPEG);
+    http.expectOne('api/ffmpeg').flush(NO_FFMPEG);
     fixture.detectChanges();
     const dialog = page.querySelector('app-dialog') as HTMLElement;
     button(dialog, 'Use an FFmpeg of this computer…')?.click();
@@ -350,7 +350,7 @@ describe('Build', () => {
     field.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     button(dialog, 'Use it')?.click();
-    const chosen = http.expectOne('api/chat/movie/ffmpeg/choose');
+    const chosen = http.expectOne('api/ffmpeg/choose');
     expect(chosen.request.body).toEqual({ path: '/opt/tools' });
     chosen.flush({ error: 'No FFmpeg at /opt/tools: give its program (ffmpeg), or the folder that holds it.' }, { status: 409, statusText: 'Conflict' });
     fixture.detectChanges();

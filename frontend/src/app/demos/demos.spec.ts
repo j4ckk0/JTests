@@ -57,7 +57,7 @@ describe('Demos', () => {
 
     await harness.navigateByUrl('/demos/OrderTea-demo-20261216-101500/gif');
     // read by the panel shown with no movie chosen, then by the movie's
-    http.match('api/chat/movie/ffmpeg').forEach((request) => request.flush(FFMPEG));
+    http.match('api/ffmpeg').forEach((request) => request.flush(FFMPEG));
     http.match('api/demos').forEach((request) => request.flush(STATE));
     harness.detectChanges();
     expect(page.querySelector('img.movie')?.getAttribute('src')).toBe('api/demos/file?name=' + GIF.fileName);
@@ -95,7 +95,7 @@ describe('Demos', () => {
     http.expectOne('api/demos').flush({ movies: [], conversion: null, conversions: [] });
     http.expectOne((request) => request.url === 'api/tests').flush([]);
     harness.detectChanges();
-    http.expectOne('api/chat/movie/ffmpeg').flush({ ...FFMPEG, inUse: null, formats: ['gif'] });
+    http.expectOne('api/ffmpeg').flush({ ...FFMPEG, inUse: null, formats: ['gif'] });
     harness.detectChanges();
     const page = harness.routeNativeElement!;
     expect(page.textContent).toContain('No demo filmed yet');

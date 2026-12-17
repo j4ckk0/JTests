@@ -109,20 +109,20 @@ class JTestsApiTest {
 
     @Test
     void saysWhichFfmpegWritesTheMoviesAndRunsNoFileButAnFfmpeg() throws Exception {
-        Map<?, ?> ffmpeg = (Map<?, ?>) json(BuildApi.MOVIE_FFMPEG, null);
+        Map<?, ?> ffmpeg = (Map<?, ?>) json(FfmpegApi.FFMPEG, null);
         assertEquals("https://ffmpeg.org/download.html", ffmpeg.get("whereToGet"));
         assertEquals("idle", ((Map<?, ?>) ffmpeg.get("download")).get("status"));
         assertTrue(ffmpeg.get("buildPage").toString().startsWith("https://github.com/BtbN/FFmpeg-Builds/releases/tag/"));
         Path notFfmpeg = Files.writeString(folder.resolve("notes.txt"), "not a program");
-        HttpResponse<String> refused = send(BuildApi.MOVIE_FFMPEG_CHOOSE, "{\"path\": " + Json.write(notFfmpeg.toString()) + "}");
+        HttpResponse<String> refused = send(FfmpegApi.CHOOSE, "{\"path\": " + Json.write(notFfmpeg.toString()) + "}");
         assertEquals(409, refused.statusCode());
         assertTrue(refused.body().contains("No FFmpeg at"), refused.body());
-        assertEquals(null, ((Map<?, ?>) json(BuildApi.MOVIE_FFMPEG, null)).get("chosen"), "nothing kept of a refusal");
+        assertEquals(null, ((Map<?, ?>) json(FfmpegApi.FFMPEG, null)).get("chosen"), "nothing kept of a refusal");
     }
 
     @Test
     void servesADemosMovieByItsNameOnlyAndSaysTheFormatsWritten() throws Exception {
-        assertTrue(((List<?>) ((Map<?, ?>) json(BuildApi.MOVIE_FFMPEG, null)).get("formats")).contains("gif"), "a GIF always: JTests writes it");
+        assertTrue(((List<?>) ((Map<?, ?>) json(FfmpegApi.FFMPEG, null)).get("formats")).contains("gif"), "a GIF always: JTests writes it");
         Files.createDirectories(folder.resolve("exports"));
         Path movie = Files.write(folder.resolve("exports/SeeOrders-demo-20261216-101500.gif"), new byte[] {'G', 'I', 'F'});
         HttpResponse<byte[]> download = http.send(HttpRequest.newBuilder(URI.create(server.url() + DemosApi.FILE.substring(1)

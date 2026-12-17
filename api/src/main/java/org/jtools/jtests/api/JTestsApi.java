@@ -39,8 +39,9 @@ import org.jtools.jtests.core.port.ModelSettings;
 /**
  * JTests's HTTP API: each endpoint reads the request, asks {@link JTests}, and turns its answer into JSON — a
  * translation and nothing more: a rule found here belongs in core. Build's endpoints are {@link BuildApi}'s, the
- * workbench's {@link WorkbenchApi}'s, the Demos view's {@link DemosApi}'s, the language model's here (a model to
- * import named by its path on this computer, never sent); their TypeScript mirror is frontend/src/app/api.service.ts.
+ * workbench's {@link WorkbenchApi}'s, the Demos view's {@link DemosApi}'s, FFmpeg's {@link FfmpegApi}'s, the language
+ * model's here (a model to import named by its path on this computer, never sent); their TypeScript mirror is
+ * frontend/src/app/api.service.ts.
  * A refusal is {"error"} with 409 (not now) or 400 (malformed). The credentials come in, and never go out; nor does
  * the API key.
  */
@@ -73,6 +74,7 @@ public final class JTestsApi {
         BuildApi.endpoints(server, application);
         WorkbenchApi.endpoints(server, application);
         DemosApi.endpoints(server, application);
+        FfmpegApi.endpoints(server, application);
         ModelChoice modelChoice = application.modelChoice();
         IntegratedModels integrated = modelChoice.integrated();
         return server

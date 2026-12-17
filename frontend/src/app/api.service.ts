@@ -731,21 +731,21 @@ export class ApiService {
 
   /** The FFmpeg that writes the movies, and what a movie may be written as: "gif" always, "mp4" and "webm" when it writes them. */
   ffmpeg(): Observable<FfmpegState> {
-    return this.http.get<FfmpegState>('api/chat/movie/ffmpeg');
+    return this.http.get<FfmpegState>('api/ffmpeg');
   }
 
   /** Uses the FFmpeg at that path — its program, or the folder holding it —; "" goes back to the downloaded or the PATH's. */
   chooseFfmpeg(path: string): Observable<FfmpegState> {
-    return this.http.post<FfmpegState>('api/chat/movie/ffmpeg/choose', { path });
+    return this.http.post<FfmpegState>('api/ffmpeg/choose', { path });
   }
 
   /** Starts downloading the FFmpeg build JTests downloads: read again until it ends. */
   downloadFfmpeg(): Observable<FfmpegState> {
-    return this.http.post<FfmpegState>('api/chat/movie/ffmpeg/download', {});
+    return this.http.post<FfmpegState>('api/ffmpeg/download', {});
   }
 
   cancelFfmpegDownload(): Observable<FfmpegState> {
-    return this.http.post<FfmpegState>('api/chat/movie/ffmpeg/download/cancel', {});
+    return this.http.post<FfmpegState>('api/ffmpeg/download/cancel', {});
   }
 
   /** The demos' movies, the last conversion, what FFmpeg converts to. */
