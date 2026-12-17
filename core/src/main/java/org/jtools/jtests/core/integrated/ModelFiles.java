@@ -26,6 +26,7 @@ import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.Arrays;
 import java.util.Locale;
 
 /** What an integrated model's files need wherever they come from — an import, a download, a pack built: a GGUF recognised, modes, names, sizes. */
@@ -38,7 +39,7 @@ final class ModelFiles {
     /** Whether a file begins as a GGUF model does: "GGUF". */
     static boolean isGguf(Path file) {
         try (InputStream in = Files.newInputStream(file)) {
-            return java.util.Arrays.equals(in.readNBytes(GGUF_MAGIC.length), GGUF_MAGIC);
+            return Arrays.equals(in.readNBytes(GGUF_MAGIC.length), GGUF_MAGIC);
         } catch (IOException unreadable) {
             return false;
         }

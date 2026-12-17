@@ -21,9 +21,11 @@ package org.jtools.jtests.core.step;
  */
 
 import java.net.URI;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.WebAddress;
@@ -53,8 +55,8 @@ public final class StepParser {
     private static final int MAX_TEXT = 500, MAX_VALUE = 2000;
     private static final String DONE = "done";
     /** The closed sets, as the model is told them when it strays: from the enums, so that they never drift. */
-    private static final String ACTIONS = java.util.Arrays.stream(StepAction.values()).map(StepAction::jsonName).collect(java.util.stream.Collectors.joining(", "));
-    private static final String KINDS = java.util.Arrays.stream(Target.Kind.values()).map(Target.Kind::jsonName).collect(java.util.stream.Collectors.joining(", "));
+    private static final String ACTIONS = Arrays.stream(StepAction.values()).map(StepAction::jsonName).collect(Collectors.joining(", "));
+    private static final String KINDS = Arrays.stream(Target.Kind.values()).map(Target.Kind::jsonName).collect(Collectors.joining(", "));
 
     private StepParser() {}
 

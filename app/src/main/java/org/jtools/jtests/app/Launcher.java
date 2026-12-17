@@ -24,6 +24,8 @@ import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import org.jtools.framework.app.WebApp;
 import org.jtools.jtests.api.JTestsApi;
@@ -103,7 +105,7 @@ public final class Launcher {
         headless = command.headless();
         workspace = command.workspace();
         // the program's own messages are the log's, kept off a terminal that shows the command's
-        java.util.logging.Logger.getLogger("").setLevel(java.util.logging.Level.WARNING);
+        Logger.getLogger("").setLevel(Level.WARNING);
         JTests application = application();
         Thread closing = Thread.ofPlatform().unstarted(() -> {
             stopQuietly(application::close);

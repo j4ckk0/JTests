@@ -20,6 +20,7 @@ package org.jtools.jtests.core.build.chat;
  * #L%
  */
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -211,7 +212,7 @@ public sealed interface ChatCommand {
 
         public Several {
             if (edits == null || edits.size() < 2) throw new IllegalArgumentException("several edits, not " + edits);
-            Set<Integer> steps = new java.util.HashSet<>();
+            Set<Integer> steps = new HashSet<>();
             for (ChatCommand edit : edits) {
                 int number = switch (edit) {
                     case Expect expect -> expect.number();

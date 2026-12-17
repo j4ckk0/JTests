@@ -22,6 +22,7 @@ package org.jtools.jtests.browser;
 
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.PlaywrightException;
+import com.microsoft.playwright.options.LoadState;
 
 /** A page waited for until it has settled, before it is read: what its scripts draw after it has loaded included. */
 final class Settling {
@@ -39,7 +40,7 @@ final class Settling {
      */
     static String ariaTree(Page page) {
         try {
-            page.waitForLoadState(com.microsoft.playwright.options.LoadState.NETWORKIDLE, new Page.WaitForLoadStateOptions().setTimeout(SETTLE_MS));
+            page.waitForLoadState(LoadState.NETWORKIDLE, new Page.WaitForLoadStateOptions().setTimeout(SETTLE_MS));
         } catch (PlaywrightException stillBusy) {
             // a page that keeps polling never goes quiet: its tree is compared instead
         }

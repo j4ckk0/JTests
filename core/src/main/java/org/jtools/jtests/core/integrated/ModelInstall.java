@@ -30,6 +30,7 @@ import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -105,7 +106,7 @@ public final class ModelInstall {
     /** The models JTests downloads: those of their authors, or a test's. */
     volatile List<ModelDownload.Downloadable> downloadable = ModelDownload.MODELS;
     /** Where a release's archive is downloaded from: its GitHub release, or a test's server. */
-    volatile java.util.function.Function<LlamaCppRelease, String> llamaCppSource = ModelDownload.fromGitHub();
+    volatile Function<LlamaCppRelease, String> llamaCppSource = ModelDownload.fromGitHub();
 
     /** What llama.cpp's archive takes of the disk as it is downloaded and installed, in archives' sizes: itself, and its server's files unpacked. */
     static final int UNPACKED = 3;

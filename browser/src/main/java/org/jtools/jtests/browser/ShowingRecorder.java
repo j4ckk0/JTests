@@ -22,6 +22,7 @@ package org.jtools.jtests.browser;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
@@ -355,7 +356,7 @@ final class ShowingRecorder {
     /** An action as the page told it: its kind, and every target that may find its element, best first. */
     static Shown read(String json) {
         Map<?, ?> said = (Map<?, ?>) Json.parse(json);
-        Shown.Kind kind = Shown.Kind.valueOf(text(said, "kind").toUpperCase(java.util.Locale.ROOT));
+        Shown.Kind kind = Shown.Kind.valueOf(text(said, "kind").toUpperCase(Locale.ROOT));
         List<Target> targets = new ArrayList<>();
         String role = text(said, "role"), name = text(said, "name");
         if (ROLES.contains(role) && !name.isEmpty()) targets.add(Target.role(role, name));

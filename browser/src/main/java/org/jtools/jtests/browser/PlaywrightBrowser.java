@@ -20,6 +20,8 @@ package org.jtools.jtests.browser;
  * #L%
  */
 
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.net.URI;
 import java.util.List;
 import java.util.Locale;
@@ -27,6 +29,9 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.function.Consumer;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import com.microsoft.playwright.BrowserContext;
@@ -43,6 +48,7 @@ import com.microsoft.playwright.options.ServiceWorkerPolicy;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.FailureSummary;
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.port.Browsers;
 import org.jtools.jtests.core.script.JUnitTestWriter;
@@ -73,7 +79,7 @@ public final class PlaywrightBrowser implements Browser {
     private Page page;
     /** The page whose frames are handed while a demo is filmed, and to what; null when none is. */
     private Page filmed;
-    private java.util.function.Consumer<Frame> filmedTo;
+    private Consumer<Frame> filmedTo;
     /** The session's login: a target's text may hold its placeholders, as the scrubbed page showed them to the model. */
     private Credentials credentials = Credentials.none();
     /** The pointer a demo shows: where it stopped, for the next step's glide. */
@@ -169,7 +175,7 @@ public final class PlaywrightBrowser implements Browser {
             this.credentials = credentials;
             page.navigate(url.toString());
             page.waitForLoadState();
-            return credentials.isEmpty() ? new Login(true, java.util.List.of(), org.jtools.jtests.core.Said.of("login.openedWithout"))
+            return credentials.isEmpty() ? new Login(true, List.of(), Said.of("login.openedWithout"))
                     : LoginFormFiller.logIn(page, credentials);
         });
     }
@@ -303,7 +309,7 @@ public final class PlaywrightBrowser implements Browser {
     public boolean hasWindow() { return windowed; }
 
     @Override
-    public void startShowing(java.util.function.Consumer<Shown> shown) throws BrowserException {
+    public void startShowing(Consumer<Shown> shown) throws BrowserException {
         recorder.start(shown);
     }
 
@@ -318,7 +324,7 @@ public final class PlaywrightBrowser implements Browser {
     }
 
     @Override
-    public void startFilming(java.util.function.Consumer<Frame> frames) throws BrowserException {
+    public void startFilming(Consumer<Frame> frames) throws BrowserException {
         onOwner(() -> {
             stopFilmingOnOwner();
             page.screencast().start(new Screencast.StartOptions().setQuality(FILM_QUALITY)
@@ -435,7 +441,7 @@ public final class PlaywrightBrowser implements Browser {
     }
 
     /** For the tests: something done on the page as a person would, on the browser's thread — an Alt+click. */
-    void onPage(java.util.function.Consumer<Page> act) throws BrowserException {
+    void onPage(Consumer<Page> act) throws BrowserException {
         onOwner(() -> {
             act.accept(page);
             return null;
@@ -465,9 +471,9 @@ public final class PlaywrightBrowser implements Browser {
             return owner.submit(call).get();
         } catch (ExecutionException failed) {
             Throwable cause = failed.getCause();
-            if (LOG.isLoggable(java.util.logging.Level.FINE)) {
-                java.io.StringWriter trace = new java.io.StringWriter();
-                cause.printStackTrace(new java.io.PrintWriter(trace));
+            if (LOG.isLoggable(Level.FINE)) {
+                StringWriter trace = new StringWriter();
+                cause.printStackTrace(new PrintWriter(trace));
                 LOG.fine(credentials.scrub(trace.toString()));
             }
             String message = readable(cause);
@@ -475,7 +481,7 @@ public final class PlaywrightBrowser implements Browser {
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new BrowserException("Interrupted while the browser was working.");
-        } catch (java.util.concurrent.RejectedExecutionException closed) {
+        } catch (RejectedExecutionException closed) {
             throw new BrowserException("The browser is closed: connect again.");
         }
     }

@@ -21,6 +21,7 @@ package org.jtools.jtests.core.step;
  */
 
 import java.util.Locale;
+import java.util.Optional;
 
 /**
  * What one step of a guide does in the page: the closed set a language model may choose from. Anything else it
@@ -75,10 +76,10 @@ public enum StepAction {
     }
 
     /** The action a JSON name names, or empty. */
-    public static java.util.Optional<StepAction> fromJsonName(String name) {
+    public static Optional<StepAction> fromJsonName(String name) {
         for (StepAction action : values()) {
-            if (action.jsonName().equals(name)) return java.util.Optional.of(action);
+            if (action.jsonName().equals(name)) return Optional.of(action);
         }
-        return java.util.Optional.empty();
+        return Optional.empty();
     }
 }

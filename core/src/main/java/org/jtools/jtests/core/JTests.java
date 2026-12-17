@@ -32,6 +32,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.jtools.jtests.core.build.BuildMaps;
 import org.jtools.jtests.core.build.BuildSession;
 import org.jtools.jtests.core.build.BuildState;
+import org.jtools.jtests.core.build.ChatMode;
 import org.jtools.jtests.core.build.Conversation;
 import org.jtools.jtests.core.build.chat.ChatCommand;
 import org.jtools.jtests.core.integrated.IntegratedModels;
@@ -213,7 +214,7 @@ public final class JTests {
     public BuildState chat(String message) { return conversation.take(message); }
 
     /** A message of the chat in the mode the user chose beside it: the test built, or a question answered. */
-    public BuildState chat(String message, org.jtools.jtests.core.build.ChatMode mode) { return conversation.take(message, mode); }
+    public BuildState chat(String message, ChatMode mode) { return conversation.take(message, mode); }
 
     /** A change of the steps a button of the page asks, taken as the message it stands for: see {@link Conversation#take(ChatCommand)}. */
     public BuildState chat(ChatCommand command) { return conversation.take(command); }

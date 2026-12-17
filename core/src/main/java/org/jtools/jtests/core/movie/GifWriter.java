@@ -33,6 +33,7 @@ import javax.imageio.ImageIO;
 import javax.imageio.ImageTypeSpecifier;
 import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
+import javax.imageio.metadata.IIOInvalidTreeException;
 import javax.imageio.metadata.IIOMetadata;
 import javax.imageio.metadata.IIOMetadataNode;
 import javax.imageio.stream.ImageOutputStream;
@@ -147,7 +148,7 @@ public final class GifWriter {
         }
         try {
             metadata.setFromTree(format, root);
-        } catch (javax.imageio.metadata.IIOInvalidTreeException invalid) {
+        } catch (IIOInvalidTreeException invalid) {
             throw new IOException("The GIF frame's metadata was refused: " + invalid.getMessage(), invalid);
         }
         return metadata;

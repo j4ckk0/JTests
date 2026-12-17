@@ -33,6 +33,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -101,7 +102,7 @@ final class PackImport {
             String step = "Unpacking " + archive.getFileName();
             ArchiveIn.Progress progress = (done, total) -> job.progress(step, done, total);
             ArchiveIn.Reader reader = release == null ? this::entry : this::releaseEntry;
-            if (archive.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".zip")) {
+            if (archive.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".zip")) {
                 ArchiveIn.readZip(archive, ROOT + ModelPack.MANIFEST, reader, progress);
             } else {
                 ArchiveIn.readTarGz(archive, reader, progress);

@@ -24,6 +24,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -37,6 +38,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
@@ -226,7 +228,7 @@ public final class EmbeddedModel implements LanguageModel, AutoCloseable {
         List<String> words = said.stream().map(String::strip).filter(line -> !line.isEmpty()).toList();
         if (words.isEmpty()) return "The integrated model stopped as it started (exit " + exit + "): is " + memory;
         String last = String.join(" / ", words.subList(Math.max(0, words.size() - 2), words.size()));
-        boolean aboutMemory = last.toLowerCase(java.util.Locale.ROOT).matches("(?s).*(alloc|memory).*");
+        boolean aboutMemory = last.toLowerCase(Locale.ROOT).matches("(?s).*(alloc|memory).*");
         return "The integrated model stopped as it started (exit " + exit + "), its server saying: " + last
                 + (aboutMemory ? ". Is " + memory : ".");
     }
@@ -281,7 +283,7 @@ public final class EmbeddedModel implements LanguageModel, AutoCloseable {
     }
 
     private static int freePort() throws ModelException {
-        try (ServerSocket socket = new ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress())) {
+        try (ServerSocket socket = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             return socket.getLocalPort();
         } catch (IOException failed) {
             throw new ModelException("No port is free for the integrated model: " + failed.getMessage(), failed);

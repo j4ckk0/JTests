@@ -22,6 +22,7 @@ package org.jtools.jtests.core.workbench;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -41,6 +42,7 @@ import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.FileTrees;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.plan.TestPlan;
+import org.jtools.jtests.core.script.JavaNames;
 import org.jtools.jtests.core.step.InvalidStepException;
 
 /**
@@ -54,7 +56,7 @@ public final class Workspace {
 
     private static final Logger LOG = Logger.getLogger(Workspace.class.getName());
     private static final Pattern SITE_ID = Pattern.compile("[a-z0-9][a-z0-9-]{0,39}");
-    private static final Pattern CLASS_NAME = org.jtools.jtests.core.script.JavaNames.CLASS_NAME;
+    private static final Pattern CLASS_NAME = JavaNames.CLASS_NAME;
     private static final Pattern RUN_ID = Pattern.compile("[0-9]{8}-[0-9]{6}-[a-z0-9]{4}");
     /** How many past runs of a site are listed, and searched for a test's last result. */
     static final int RUNS_LISTED = 30;
@@ -349,7 +351,7 @@ public final class Workspace {
             Files.createDirectories(file.getParent());
             Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
             Files.writeString(temporary, text);
-            Files.move(temporary, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException failed) {
             throw new UncheckedIOException(failed);
         }

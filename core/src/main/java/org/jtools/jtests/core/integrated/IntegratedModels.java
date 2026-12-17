@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -256,7 +257,7 @@ public final class IntegratedModels implements AutoCloseable {
             return files.filter(file -> {
                 String name = file.getFileName().toString();
                 return name.endsWith(GGUF) && !name.startsWith(".") && Files.isRegularFile(file);
-            }).sorted(Comparator.comparing(file -> file.getFileName().toString().toLowerCase(java.util.Locale.ROOT))).map(file -> {
+            }).sorted(Comparator.comparing(file -> file.getFileName().toString().toLowerCase(Locale.ROOT))).map(file -> {
                 Path licence = licenceOf(file);
                 return new IntegratedModel(file.getFileName().toString(), file, size(file), Files.isRegularFile(licence) ? licence : null, carried);
             }).toList();

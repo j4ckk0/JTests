@@ -31,6 +31,8 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.PlaywrightException;
 
+import com.microsoft.playwright.Response;
+import com.microsoft.playwright.options.LoadState;
 import org.jtools.jtests.core.port.Browser.BrowserException;
 import org.jtools.jtests.core.port.Browser.OutlineForm;
 import org.jtools.jtests.core.port.Browser.OutlineLink;
@@ -56,7 +58,7 @@ final class SiteExplorer {
 
     PageOutline visit(Page page, URI url) {
         // the address it is at: loaded again — a route of the page (#/cart) would not be, its menus left open
-        com.microsoft.playwright.Response response = url.toString().equals(page.url()) ? page.reload() : page.navigate(url.toString());
+        Response response = url.toString().equals(page.url()) ? page.reload() : page.navigate(url.toString());
         Settling.ariaTree(page);
         return PageOutliner.read(page, response == null ? 0 : response.status());
     }
@@ -74,7 +76,7 @@ final class SiteExplorer {
         if (same == null) return page.url();
         page.locator(PageOutliner.LINKS).nth(same.index()).click(new Locator.ClickOptions().setTimeout(FOLLOW_MS));
         try {
-            page.waitForLoadState(com.microsoft.playwright.options.LoadState.LOAD, new Page.WaitForLoadStateOptions().setTimeout(FOLLOW_MS));
+            page.waitForLoadState(LoadState.LOAD, new Page.WaitForLoadStateOptions().setTimeout(FOLLOW_MS));
         } catch (PlaywrightException stillLoading) {
             // where it is going is what is asked, not that it has arrived
         }
@@ -136,7 +138,7 @@ final class SiteExplorer {
         }
         page.locator("[" + PageOutliner.MARKED + "=b]").click(new Locator.ClickOptions().setTimeout(FOLLOW_MS));
         try {
-            page.waitForLoadState(com.microsoft.playwright.options.LoadState.LOAD, new Page.WaitForLoadStateOptions().setTimeout(FOLLOW_MS));
+            page.waitForLoadState(LoadState.LOAD, new Page.WaitForLoadStateOptions().setTimeout(FOLLOW_MS));
         } catch (PlaywrightException stillLoading) {
             // what it shows is read once it has settled
         }

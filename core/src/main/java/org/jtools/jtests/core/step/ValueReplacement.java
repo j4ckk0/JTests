@@ -20,6 +20,7 @@ package org.jtools.jtests.core.step;
  * #L%
  */
 
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -77,12 +78,12 @@ public final class ValueReplacement {
     /** {@code to}, in the case the text gives the word that {@code from} names: as typed where the text is as typed. */
     private static String inTheCaseOf(String found, String from, String to) {
         if (found.equals(from) || to.isEmpty()) return to;
-        if (found.length() > 1 && found.equals(found.toUpperCase(java.util.Locale.ROOT)) && !from.equals(from.toUpperCase(java.util.Locale.ROOT))) {
-            return to.toUpperCase(java.util.Locale.ROOT);
+        if (found.length() > 1 && found.equals(found.toUpperCase(Locale.ROOT)) && !from.equals(from.toUpperCase(Locale.ROOT))) {
+            return to.toUpperCase(Locale.ROOT);
         }
         boolean upperFound = Character.isUpperCase(found.codePointAt(0)), upperFrom = Character.isUpperCase(from.codePointAt(0));
         if (upperFound == upperFrom) return to;
         String first = new String(Character.toChars(to.codePointAt(0)));
-        return (upperFound ? first.toUpperCase(java.util.Locale.ROOT) : first.toLowerCase(java.util.Locale.ROOT)) + to.substring(first.length());
+        return (upperFound ? first.toUpperCase(Locale.ROOT) : first.toLowerCase(Locale.ROOT)) + to.substring(first.length());
     }
 }

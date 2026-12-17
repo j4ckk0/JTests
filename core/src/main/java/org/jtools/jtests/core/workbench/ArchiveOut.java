@@ -32,6 +32,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -156,7 +157,7 @@ abstract sealed class ArchiveOut implements Closeable {
                     name = path.substring(split + 1).getBytes(StandardCharsets.UTF_8);
                 } else {
                     pax(path);
-                    name = java.util.Arrays.copyOf(name, 100);
+                    name = Arrays.copyOf(name, 100);
                 }
             }
             byte[] header = new byte[BLOCK];
@@ -166,7 +167,7 @@ abstract sealed class ArchiveOut implements Closeable {
             octal(header, 116, 8, 0);
             octal(header, 124, 12, size);
             octal(header, 136, 12, mtime);
-            java.util.Arrays.fill(header, 148, 156, (byte) ' ');
+            Arrays.fill(header, 148, 156, (byte) ' ');
             header[156] = (byte) type;
             System.arraycopy("ustar\0".getBytes(StandardCharsets.US_ASCII), 0, header, 257, 6);
             header[263] = '0';

@@ -21,10 +21,12 @@ package org.jtools.jtests.core.build.chat;
  */
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 
 import org.jtools.jtests.core.step.InvalidStepException;
 import org.jtools.jtests.core.step.StepParser;
@@ -109,7 +111,7 @@ public final class EditAnswer {
                 }
                 if (list.size() > last - first + 1) throw new InvalidStepException("\"edits\" holds more edits than the test has steps.");
                 List<ChatCommand> edits = new ArrayList<>();
-                Set<Integer> steps = new java.util.HashSet<>();
+                Set<Integer> steps = new HashSet<>();
                 for (Object each : list) {
                     if (!(each instanceof Map<?, ?> one)) throw new InvalidStepException("Each of \"edits\" is an edit object.");
                     ChatCommand read = edit(one, first, last, SEVERAL);
@@ -131,7 +133,7 @@ public final class EditAnswer {
         if (list.size() > last - first + 1) throw new InvalidStepException("\"steps\" names more steps than the test has.");
         List<Integer> numbers = new ArrayList<>();
         for (Object each : list) numbers.add(checked(each, "steps", first, last));
-        return List.copyOf(new java.util.TreeSet<>(numbers));
+        return List.copyOf(new TreeSet<>(numbers));
     }
 
     private static int number(Map<?, ?> json, String field, int first, int last) throws InvalidStepException {

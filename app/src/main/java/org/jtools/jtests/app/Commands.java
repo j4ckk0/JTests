@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import org.jtools.jtests.core.JTests;
@@ -279,7 +280,7 @@ final class Commands {
     }
 
     /** What {@code current} gives once {@code done} says so, asked every few hundred milliseconds. */
-    private static <T> T waitFor(Supplier<T> current, java.util.function.Predicate<T> done) {
+    private static <T> T waitFor(Supplier<T> current, Predicate<T> done) {
         while (true) {
             T now = current.get();
             if (done.test(now)) return now;

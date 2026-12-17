@@ -28,6 +28,7 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -57,7 +58,7 @@ public final class JUnitTestExecutor implements TestExecutor {
     /** The longest a run may take before it is stopped. */
     static final long RUN_TIMEOUT_MINUTES = 30;
     /** How long the output is still read once the run's JVM has ended. */
-    static final java.time.Duration OUTPUT_DRAIN = java.time.Duration.ofSeconds(10);
+    static final Duration OUTPUT_DRAIN = Duration.ofSeconds(10);
     private static final Logger LOG = Logger.getLogger(JUnitTestExecutor.class.getName());
     private static final String JAVA = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("windows") ? "java.exe" : "java";
 

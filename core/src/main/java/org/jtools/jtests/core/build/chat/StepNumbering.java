@@ -25,6 +25,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -253,7 +254,7 @@ public final class StepNumbering {
         if (before.matches("(?s).*\\d.*")) return Said.NOTHING;
         String[] names = before.split("(?iU)\\s+(?:and|et)\\s+");
         if (names.length < 2) return Said.NOTHING;
-        java.util.TreeSet<Integer> named = new java.util.TreeSet<>();
+        TreeSet<Integer> named = new TreeSet<>();
         // a name that fits two steps ("the tickets") is passed over: the other names still say which steps are meant
         int unclear = 0;
         for (String name : names) {
@@ -293,7 +294,7 @@ public final class StepNumbering {
      * finds the checkout's steps and the payment's; empty when a name finds none, which is no reading of them.
      */
     private static List<Integer> namedAll(String text, List<PlanStep> steps) {
-        java.util.TreeSet<Integer> all = new java.util.TreeSet<>();
+        TreeSet<Integer> all = new TreeSet<>();
         for (String name : text.split("(?U)\\s+(?:and|et)\\s+")) {
             List<List<String>> asked = StepWords.wordsEach(name);
             if (asked.isEmpty()) continue;
@@ -358,7 +359,7 @@ public final class StepNumbering {
         if (named.getFirst() < first) return Said.NOTHING;
         boolean alone = read instanceof ChatCommand.Remove || read instanceof ChatCommand.RemoveLast || read instanceof ChatCommand.Swap
                 || read instanceof ChatCommand.Duplicate || read instanceof ChatCommand.DropCheck;
-        boolean same = alone && !place.find() ? new java.util.TreeSet<>(stepsRead).equals(new java.util.TreeSet<>(named)) : stepsRead.containsAll(named);
+        boolean same = alone && !place.find() ? new TreeSet<>(stepsRead).equals(new TreeSet<>(named)) : stepsRead.containsAll(named);
         if (same) return Said.NOTHING;
         return Said.count("numbers.fromTheEnd", named.size(), quoted, ChatCommand.numbers(named));
     }

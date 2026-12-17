@@ -23,12 +23,16 @@ package org.jtools.jtests.core.build;
 import java.net.URI;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
+import java.util.stream.IntStream;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
@@ -52,6 +56,8 @@ import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.InvalidStepException;
 import org.jtools.jtests.core.step.NextStep;
 import org.jtools.jtests.core.step.StepAction;
+import org.jtools.jtests.core.step.StepJson;
+import org.jtools.jtests.core.step.StepParser;
 import org.jtools.jtests.core.step.ValueReplacement;
 
 /**
@@ -496,7 +502,7 @@ public final class BuildSession {
             }
             if (draft.isExpecting()) draft.skipExpected();
             draft.dropProposal();
-            List<Integer> changed = new java.util.ArrayList<>();
+            List<Integer> changed = new ArrayList<>();
             List<PlanStep> steps = draft.steps();
             for (int i = 0; i < steps.size(); i++) {
                 PlanStep step = steps.get(i);
@@ -516,7 +522,7 @@ public final class BuildSession {
     /** A step changed by the user's words, read again as a stored one: the value's length, the caption's. */
     private BrowserStep checkedAgain(BrowserStep step) {
         try {
-            return org.jtools.jtests.core.step.StepParser.stored(org.jtools.jtests.core.step.StepJson.of(step), draft.origin());
+            return StepParser.stored(StepJson.of(step), draft.origin());
         } catch (InvalidStepException refused) {
             throw new JTestsException(Said.of("session.valueRefused", refused.getMessage()));
         }
@@ -565,7 +571,7 @@ public final class BuildSession {
      */
     static Optional<ChatCommand> readEdit(LanguageModel model, String sentence, String steps, int first, int last) throws ModelException {
         String feedback = "", reason = "";
-        java.util.Set<String> refused = new java.util.HashSet<>();
+        Set<String> refused = new HashSet<>();
         int tries = 0;
         for (int attempt = 1; attempt <= StepAsker.ATTEMPTS; attempt++) {
             tries = attempt;
@@ -741,7 +747,7 @@ public final class BuildSession {
     public BuildState showEditedPlan(TestPlan plan, List<Integer> from) {
         synchronized (lock) {
             boolean sameSteps = from.size() == draft.steps().size()
-                    && java.util.stream.IntStream.range(0, from.size()).allMatch(i -> from.get(i) == i);
+                    && IntStream.range(0, from.size()).allMatch(i -> from.get(i) == i);
             draft.load(draft.siteId(), plan);
             // only the captions changed: the browser is where it was; otherwise the steps are played again first
             ready = ready && sameSteps;

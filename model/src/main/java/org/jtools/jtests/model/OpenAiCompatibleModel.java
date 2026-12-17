@@ -30,6 +30,7 @@ import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import org.jtools.framework.support.Json;
@@ -150,7 +151,7 @@ public final class OpenAiCompatibleModel implements LanguageModel {
         if (response.statusCode() == 404) {
             throw new ModelException(name + " has no model \"" + model + "\"" + (ollama ? ": ollama pull " + model + "." : "."));
         }
-        if (withScreenshot && response.statusCode() == 400 && response.body().toLowerCase(java.util.Locale.ROOT).matches("(?s).*(multimodal|image|vision).*")) {
+        if (withScreenshot && response.statusCode() == 400 && response.body().toLowerCase(Locale.ROOT).matches("(?s).*(multimodal|image|vision).*")) {
             throw new ModelException(model + " does not read images: choose a model that does (llama3.2-vision, qwen2.5vl…), or analyse the DOM instead.");
         }
         if (response.statusCode() != 200) {

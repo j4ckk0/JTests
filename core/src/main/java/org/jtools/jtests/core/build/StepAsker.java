@@ -20,7 +20,9 @@ package org.jtools.jtests.core.build;
  * #L%
  */
 
+import java.net.URI;
 import java.util.List;
+import java.util.Set;
 import java.util.logging.Logger;
 
 import org.jtools.jtests.core.build.chat.StepWords;
@@ -60,7 +62,7 @@ final class StepAsker {
      * The verbs of acting on an element, which name none — written without accents, as {@link StepWords} reads words.
      * Not those that are buttons' names too: search, save, send, log out.
      */
-    private static final java.util.Set<String> ACTING = java.util.Set.of("type", "enter", "fill", "click", "press", "tap", "write",
+    private static final Set<String> ACTING = Set.of("type", "enter", "fill", "click", "press", "tap", "write",
             "saisis", "saisir", "tape", "taper", "ecris", "ecrire", "clique", "cliquer", "remplis", "remplir", "appuie", "appuyer");
 
     /** The model's answer, checked, and the page's elements it was asked on: what a doubt of the step reads its names in. */
@@ -168,7 +170,7 @@ final class StepAsker {
         // only a map that reached every page says an address is none: one stopped short, or made without the login, knows some;
         // the test's first page is always one
         if (step.action() == StepAction.NAVIGATE && map.complete()) {
-            java.net.URI root = java.net.URI.create(map.origin());
+            URI root = URI.create(map.origin());
             String key = PageKey.of(root, step.value());
             if (key == null || !map.knows(key) && !key.equals(firstPage.isEmpty() ? null : PageKey.of(root, firstPage))) {
                 List<String> known = map.keys().stream().map(SiteMapPrompt::shown).toList();

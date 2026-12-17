@@ -21,6 +21,7 @@ package org.jtools.jtests.core.integrated;
  */
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -75,8 +76,8 @@ public record ModelPack(String jtests, String platform, Model model, LlamaCpp ll
     public ModelPack {
         Objects.requireNonNull(llamaCpp, "llamaCpp");
         licences = List.copyOf(licences);
-        files = java.util.Collections.unmodifiableMap(new TreeMap<>(files));
-        links = java.util.Collections.unmodifiableMap(new TreeMap<>(links));
+        files = Collections.unmodifiableMap(new TreeMap<>(files));
+        links = Collections.unmodifiableMap(new TreeMap<>(links));
     }
 
     /** The model's file name, as JTests lists it once imported: {@code Qwen3-1.7B-Q8_0.gguf}; empty for llama.cpp alone. */

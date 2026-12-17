@@ -33,8 +33,10 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Matcher;
@@ -147,7 +149,7 @@ public final class MovieFolder implements AutoCloseable {
         Path to = folder.resolve(toName);
         if (Files.exists(to)) throw new JTestsException(Said.of("demos.alreadyThere", toName));
         if (!ffmpeg.conversions().contains(format)) {
-            throw new JTestsException(Said.of("movie.notWritable", format.extension().toUpperCase(java.util.Locale.ROOT), ffmpeg.program().toString()));
+            throw new JTestsException(Said.of("movie.notWritable", format.extension().toUpperCase(Locale.ROOT), ffmpeg.program().toString()));
         }
         conversion = new Conversion(name, toName, Conversion.Status.CONVERTING, null);
         converter.execute(() -> {
@@ -176,7 +178,7 @@ public final class MovieFolder implements AutoCloseable {
         converter.shutdownNow();
         try {
             // the interrupted thread kills FFmpeg and deletes the part: waited for, the program ending at once otherwise
-            converter.awaitTermination(2, java.util.concurrent.TimeUnit.SECONDS);
+            converter.awaitTermination(2, TimeUnit.SECONDS);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
         }

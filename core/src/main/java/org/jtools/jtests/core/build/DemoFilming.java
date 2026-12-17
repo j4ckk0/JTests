@@ -24,12 +24,14 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -66,7 +68,7 @@ final class DemoFilming {
     private volatile Film writing;
     private volatile Path writingTo;
     /** How long the program's end waits for a movie being written. */
-    private static final java.time.Duration LAST_WRITE = java.time.Duration.ofSeconds(10);
+    private static final Duration LAST_WRITE = Duration.ofSeconds(10);
 
     DemoFilming(Object lock, Supplier<BuildState> publish, Clock clock) {
         this.lock = lock;
@@ -169,7 +171,7 @@ final class DemoFilming {
         if (filming != null) filming.close();
         writer.shutdown();
         try {
-            if (writer.awaitTermination(LAST_WRITE.toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS)) return;
+            if (writer.awaitTermination(LAST_WRITE.toMillis(), TimeUnit.MILLISECONDS)) return;
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
         }

@@ -27,6 +27,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.jtools.jtests.core.port.ModelRequest;
 import org.jtools.jtests.core.step.InvalidStepException;
@@ -73,11 +75,11 @@ public final class QuestionPrompt {
             """;
 
     /** The "answer" of a JSON object that does not parse: up to its closing quote, or to the next key. */
-    private static final java.util.regex.Pattern ANSWER_IN_BROKEN_JSON = java.util.regex.Pattern.compile(
+    private static final Pattern ANSWER_IN_BROKEN_JSON = Pattern.compile(
             "(?s)\"answer\"\\s*:\\s*\"(.*?)\"\\s*(?:,\\s*\"(?:source|check)\"|}\\s*$)");
 
     /** The "source" of a JSON object that does not parse. */
-    private static final java.util.regex.Pattern SOURCE_IN_BROKEN_JSON = java.util.regex.Pattern.compile("\"source\"\\s*:\\s*\"(page|map|guide|none)\"");
+    private static final Pattern SOURCE_IN_BROKEN_JSON = Pattern.compile("\"source\"\\s*:\\s*\"(page|map|guide|none)\"");
 
     private static final String GUIDE_RESOURCE = "/org/jtools/jtests/core/guide/USER-GUIDE.md";
     private static volatile List<Passages.Passage> guide;
@@ -99,7 +101,7 @@ public final class QuestionPrompt {
     }
 
     /** Words only French says: "le", "comment", "y a-t-il"; or a letter English has not. */
-    private static final java.util.regex.Pattern FRENCH = java.util.regex.Pattern.compile("(?iU)(?<!\\p{L})(?:le|la|les|des|du|une|est|sont|"
+    private static final Pattern FRENCH = Pattern.compile("(?iU)(?<!\\p{L})(?:le|la|les|des|du|une|est|sont|"
             + "quel(?:le)?s?|comment|pourquoi|combien|o[uù]|qu['’]|que|dans|sur|avec|pour|mes|mon|ma|je|il|y\\s+a-t-il|est-ce)(?!\\p{L})|[éèêàùçœ]");
 
     /** The question with its sources, each in its own fence; a French question asked to be answered in French, which a small model forgets. */
@@ -126,9 +128,9 @@ public final class QuestionPrompt {
             json = StepParser.jsonObjectIn(answer);
         } catch (InvalidStepException notJson) {
             // JSON a small model broke — a quote left unescaped —: its answer's text all the same, never the JSON shown
-            java.util.regex.Matcher said = ANSWER_IN_BROKEN_JSON.matcher(answer);
+            Matcher said = ANSWER_IN_BROKEN_JSON.matcher(answer);
             if (!said.find()) return new Answer(cut(answer.strip(), MOST_ANSWER), Source.UNSAID, "");
-            java.util.regex.Matcher from = SOURCE_IN_BROKEN_JSON.matcher(answer);
+            Matcher from = SOURCE_IN_BROKEN_JSON.matcher(answer);
             // its check left out: a sentence put in the message box is read from JSON whole only
             return new Answer(cut(said.group(1).replace("\\\"", "\"").strip(), MOST_ANSWER),
                     from.find() ? Source.valueOf(from.group(1).toUpperCase(Locale.ROOT)) : Source.UNSAID, "");

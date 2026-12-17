@@ -27,6 +27,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Stream;
@@ -59,14 +60,14 @@ public final class ModelPackBuild {
         String modelUrl = required(externals, "MODEL");
         if (!modelUrl.endsWith("/" + modelFile)) throw new IllegalStateException("externals.conf's MODEL is not " + modelFile + ": " + modelUrl);
         String modelSum = Sha256.of(model);
-        String expected = required(externals, "MODEL_SHA256").toLowerCase(java.util.Locale.ROOT);
+        String expected = required(externals, "MODEL_SHA256").toLowerCase(Locale.ROOT);
         if (!modelSum.equals(expected)) throw new IllegalStateException(model + " is not the model externals.conf names: its SHA-256 is " + modelSum + ", not " + expected);
         String modelSource = modelUrl.contains("/resolve/") ? modelUrl.substring(0, modelUrl.indexOf("/resolve/")) : modelUrl;
         for (int i = 5; i < args.length; i++) {
             String[] platformFolder = args[i].split("=", 2);
             String platform = platformFolder[0];
             Path folder = Path.of(platformFolder[1]);
-            String llamaUrl = required(externals, "LLM_" + platform.toUpperCase(java.util.Locale.ROOT));
+            String llamaUrl = required(externals, "LLM_" + platform.toUpperCase(Locale.ROOT));
             String build = release(llamaUrl);
             ModelPack pack = manifest(folder, args[1], platform, args[2], modelFile, modelSum, build, modelSource,
                     "https://github.com/ggml-org/llama.cpp/releases/tag/" + build);

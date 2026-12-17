@@ -31,11 +31,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -54,7 +56,9 @@ import org.jtools.jtests.core.build.chat.StepNumbering;
 import org.jtools.jtests.core.build.chat.StepWords;
 import org.jtools.jtests.core.plan.PlanEdit;
 import org.jtools.jtests.core.plan.PlanEdits;
+import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
+import org.jtools.jtests.core.port.Browser;
 
 /**
  * The chat's messages about the test worked on, taken in order. A simple change of the steps ("remove step 3") is done
@@ -74,7 +78,7 @@ public final class Conversation {
      * An easter egg: a message that starts with "Jacko a dit" gets a laugh, said as it is in either language, and
      * nothing else — no test needed, no model asked, nothing done, a change read back still waiting for its answer.
      */
-    private static final java.util.regex.Pattern JACKO_SAID = java.util.regex.Pattern.compile("(?isU)\\s*jacko\\s+a\\s+dit(?!\\p{L}).*");
+    private static final Pattern JACKO_SAID = Pattern.compile("(?isU)\\s*jacko\\s+a\\s+dit(?!\\p{L}).*");
     private static final Said LAUGH = Said.asIs("Haha ! Super drôle !");
 
     private final BuildSession session;
@@ -99,7 +103,7 @@ public final class Conversation {
     /** The test before the user began showing what it does: one undo takes the whole showing back. */
     private volatile TestPlan beforeShowing;
     /** The steps the user has shown since "let me show you": a new test has no plan before them to count from. */
-    private final java.util.concurrent.atomic.AtomicInteger stepsShown = new java.util.concurrent.atomic.AtomicInteger();
+    private final AtomicInteger stepsShown = new AtomicInteger();
     /** The order being taken, with its words: what waits for the login when the builder stops for want of it. */
     private volatile Enqueued taking;
     /** A change JTests read with the model and said back, and the test as it was then: done on a yes; null when none waits. */
@@ -435,7 +439,7 @@ public final class Conversation {
         if (number < state.firstStepNumber()) {
             return Said.of(state.login() != null && state.login().byHand() ? "chat.logsInByHand" : "chat.logsIn");
         }
-        org.jtools.jtests.core.plan.PlanStep step = state.steps().get(number - state.firstStepNumber());
+        PlanStep step = state.steps().get(number - state.firstStepNumber());
         String caption = step.action().caption().replaceAll("[.\\s]+$", "");
         return step.expected() == null ? Said.of("chat.oneStep", caption, step.action().describe())
                 : Said.of("chat.oneStepChecks", caption, step.action().describe(), step.expected().caption().replaceAll("[.\\s]+$", ""),
@@ -664,7 +668,7 @@ public final class Conversation {
      * A thing the user did in the window, told on the browser's thread: a step of the test, at its end, saved at once
      * and said in the chat; a password typed is never kept; the window closed ends the showing as "done" would.
      */
-    private void shown(org.jtools.jtests.core.port.Browser.Shown action) {
+    private void shown(Browser.Shown action) {
         if (!session.isShowing()) return;
         switch (action.kind()) {
             case CLOSED -> {

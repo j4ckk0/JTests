@@ -20,6 +20,7 @@ package org.jtools.jtests.core.build.chat;
  * #L%
  */
 
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -557,7 +558,7 @@ public final class ChatReader {
      * change of the steps, never steps to add.
      */
     private static boolean misspeltVerb(String lower) {
-        Matcher first = Pattern.compile("^\\p{L}+").matcher(java.text.Normalizer.normalize(lower, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}+", ""));
+        Matcher first = Pattern.compile("^\\p{L}+").matcher(Normalizer.normalize(lower, Normalizer.Form.NFD).replaceAll("\\p{M}+", ""));
         if (!first.lookingAt() || first.group().length() < 5 || EDIT_VERBS.contains(first.group())) return false;
         return EDIT_VERBS.stream().anyMatch(verb -> oneEditApart(first.group(), verb));
     }

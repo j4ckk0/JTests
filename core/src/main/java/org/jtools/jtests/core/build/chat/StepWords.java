@@ -216,7 +216,7 @@ public final class StepWords {
      * Why an edit read may not be the one meant when the sentence names the login, step {@code login}, and the edit
      * reads none of it: a small model takes another step for it. Empty otherwise.
      */
-    public static Said loginDoubt(String sentence, int login, java.util.Set<Integer> read) {
+    public static Said loginDoubt(String sentence, int login, Set<Integer> read) {
         int colon = sentence.indexOf(':');
         String lower = (colon < 0 ? sentence : sentence.substring(0, colon)).toLowerCase(Locale.ROOT).replace('’', '\'');
         if (read.isEmpty() || read.contains(login) || !THE_LOGIN.matcher(lower).find()) return Said.NOTHING;

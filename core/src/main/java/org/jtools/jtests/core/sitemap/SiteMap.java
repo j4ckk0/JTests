@@ -130,7 +130,7 @@ public record SiteMap(String origin, String analysedAt, String stoppedShort, Lis
         /** This form, with a write one of its buttons sent, which the analysis stopped. */
         public Form withWriteStopped(String write) {
             if (writesStopped.contains(write)) return this;
-            List<String> all = new java.util.ArrayList<>(writesStopped);
+            List<String> all = new ArrayList<>(writesStopped);
             all.add(write);
             return new Form(name, fields, sentBy, openedBy, all);
         }

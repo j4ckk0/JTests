@@ -23,6 +23,7 @@ package org.jtools.jtests.core.build;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -126,7 +127,7 @@ final class CommandCheck {
     /** Whether a step types, chooses or checks that value: what a replacement changes besides its caption. */
     private static boolean holds(BrowserStep step, String value) {
         BrowserStep replaced = ValueReplacement.replaced(step, value, value + "\u0000");
-        return !java.util.Objects.equals(replaced.value(), step.value()) || !java.util.Objects.equals(replaced.target(), step.target());
+        return !Objects.equals(replaced.value(), step.value()) || !Objects.equals(replaced.target(), step.target());
     }
 
     /** Why that edit cannot be done on the test as it is, the steps it names all there, said after “but”: null when it can. */

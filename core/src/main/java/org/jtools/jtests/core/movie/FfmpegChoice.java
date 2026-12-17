@@ -38,6 +38,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
@@ -95,7 +96,7 @@ public final class FfmpegChoice implements AutoCloseable {
     private volatile Download download = Download.IDLE;
     private volatile boolean cancelAsked;
     /** The download under way: interrupted on Cancel, a server that stopped sending waited for no longer. */
-    private volatile java.util.concurrent.Future<?> running;
+    private volatile Future<?> running;
     /** The builds downloaded: the pinned ones, or a test's. */
     volatile List<FfmpegRelease> releases = FfmpegRelease.PINNED;
     /** Where a build's archive is downloaded from: its GitHub release, or a test's server. */
@@ -209,7 +210,7 @@ public final class FfmpegChoice implements AutoCloseable {
     public Download cancelDownload() {
         if (download.running()) {
             cancelAsked = true;
-            java.util.concurrent.Future<?> under = running;
+            Future<?> under = running;
             if (under != null) under.cancel(true);
         }
         return download;

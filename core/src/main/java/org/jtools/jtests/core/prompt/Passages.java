@@ -26,7 +26,9 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 
 /**
@@ -60,19 +62,19 @@ public final class Passages {
      * A French question's words as the English guide says them, by their first letters: the words of JTests' own
      * vocabulary whose French is no near cognate ("données", "data").
      */
-    private static final java.util.Map<String, String> IN_ENGLISH = java.util.Map.ofEntries(java.util.Map.entry("donne", "data"),
-            java.util.Map.entry("envoi", "send"), java.util.Map.entry("envoy", "send"), java.util.Map.entry("enreg", "saved"),
-            java.util.Map.entry("film", "movie"), java.util.Map.entry("films", "movie"), java.util.Map.entry("montr", "show"),
-            java.util.Map.entry("plan", "map"), java.util.Map.entry("etape", "step"), java.util.Map.entry("conne", "login"),
-            java.util.Map.entry("navig", "brows"), java.util.Map.entry("lance", "run"), java.util.Map.entry("execu", "run"),
-            java.util.Map.entry("dossi", "folde"), java.util.Map.entry("espac", "works"), java.util.Map.entry("telec", "downl"),
-            java.util.Map.entry("cle", "key"), java.util.Map.entry("passe", "passw"), java.util.Map.entry("suppr", "delet"),
-            java.util.Map.entry("effac", "delet"), java.util.Map.entry("lien", "link"), java.util.Map.entry("liens", "link"),
-            java.util.Map.entry("bouto", "butto"), java.util.Map.entry("verif", "check"), java.util.Map.entry("rappo", "repor"),
-            java.util.Map.entry("ordin", "compu"), java.util.Map.entry("fenet", "windo"));
+    private static final Map<String, String> IN_ENGLISH = Map.ofEntries(Map.entry("donne", "data"),
+            Map.entry("envoi", "send"), Map.entry("envoy", "send"), Map.entry("enreg", "saved"),
+            Map.entry("film", "movie"), Map.entry("films", "movie"), Map.entry("montr", "show"),
+            Map.entry("plan", "map"), Map.entry("etape", "step"), Map.entry("conne", "login"),
+            Map.entry("navig", "brows"), Map.entry("lance", "run"), Map.entry("execu", "run"),
+            Map.entry("dossi", "folde"), Map.entry("espac", "works"), Map.entry("telec", "downl"),
+            Map.entry("cle", "key"), Map.entry("passe", "passw"), Map.entry("suppr", "delet"),
+            Map.entry("effac", "delet"), Map.entry("lien", "link"), Map.entry("liens", "link"),
+            Map.entry("bouto", "butto"), Map.entry("verif", "check"), Map.entry("rappo", "repor"),
+            Map.entry("ordin", "compu"), Map.entry("fenet", "windo"));
 
     /** The map's lines about the map itself — when it was made, by which model —, which a model takes for the site's. */
-    private static final java.util.regex.Pattern ABOUT_THE_MAP = java.util.regex.Pattern.compile(
+    private static final Pattern ABOUT_THE_MAP = Pattern.compile(
             "Analysed by JTests|Every page its links|Not analysed yet|Purposes and other names written by|\"Analyse the site\" renews");
 
     private Passages() {}

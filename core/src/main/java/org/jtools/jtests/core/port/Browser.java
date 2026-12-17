@@ -22,6 +22,7 @@ package org.jtools.jtests.core.port;
 
 import java.net.URI;
 import java.util.List;
+import java.util.function.Consumer;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.Said;
@@ -265,7 +266,7 @@ public interface Browser extends AutoCloseable {
      * so {@code shown} may ask the browser ({@link #count}). The page's own actions are not told apart from the user's:
      * nothing else may drive the browser meanwhile.
      */
-    default void startShowing(java.util.function.Consumer<Shown> shown) throws BrowserException {
+    default void startShowing(Consumer<Shown> shown) throws BrowserException {
         throw new BrowserException("This browser records nothing.");
     }
 
@@ -286,7 +287,7 @@ public interface Browser extends AutoCloseable {
      * Starts handing {@code frames} each picture of the page the browser paints: its demo filmed. A page that does not
      * change paints none, and none is handed while the browser is asked nothing: each frame says when it was painted.
      */
-    default void startFilming(java.util.function.Consumer<Frame> frames) throws BrowserException {
+    default void startFilming(Consumer<Frame> frames) throws BrowserException {
         throw new BrowserException("This browser films nothing.");
     }
 

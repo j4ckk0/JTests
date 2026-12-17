@@ -24,6 +24,7 @@ import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -98,7 +99,7 @@ public record PlaywrightInstallation(Path node, Path browsers) {
      * an error that names setup, not 700 MB fetched behind the user's back.
      */
     public Map<String, String> environment() {
-        Map<String, String> environment = new java.util.HashMap<>();
+        Map<String, String> environment = new HashMap<>();
         environment.put("PLAYWRIGHT_NODEJS_PATH", node.toAbsolutePath().toString());
         if (browsers != null) environment.put("PLAYWRIGHT_BROWSERS_PATH", browsers.toAbsolutePath().toString());
         environment.put("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1");

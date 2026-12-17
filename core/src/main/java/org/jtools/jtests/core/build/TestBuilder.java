@@ -20,10 +20,13 @@ package org.jtools.jtests.core.build;
  * #L%
  */
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.logging.Logger;
+import java.util.stream.IntStream;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
@@ -47,7 +50,7 @@ import org.jtools.jtests.core.step.BrowserStep;
  */
 final class TestBuilder {
 
-    private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(TestBuilder.class.getName());
+    private static final Logger LOG = Logger.getLogger(TestBuilder.class.getName());
 
     /** What the user can do when the model finds nothing. */
     static final Said STRONGER_MODEL = Said.of("builder.strongerModel");
@@ -240,7 +243,7 @@ final class TestBuilder {
         keep.accept(session.testToSave());
         List<Integer> numbers = indexes.stream().map(index -> first + index).toList();
         int from = first + at, to = from + copies.size() - 1;
-        List<Integer> copied = java.util.stream.IntStream.rangeClosed(from, to).boxed().toList();
+        List<Integer> copied = IntStream.rangeClosed(from, to).boxed().toList();
         boolean renumbered = to < first + session.state().steps().size() - 1;
         say(Kind.DONE, copies.size() == 1
                 ? Said.of(renumbered ? "builder.duplicatedOneRenumbered" : "builder.duplicatedOne", numbers.getFirst(), from)
@@ -332,7 +335,7 @@ final class TestBuilder {
      * Stop, or a step that no longer works, ends them there, the checks found kept.
      */
     private void checksInOnePass(List<StepEdit> edits, Credentials siteLogin) {
-        List<StepEdit> inOrder = edits.stream().sorted(java.util.Comparator.comparingInt(StepEdit::index)).toList();
+        List<StepEdit> inOrder = edits.stream().sorted(Comparator.comparingInt(StepEdit::index)).toList();
         int first = session.state().firstStepNumber();
         List<PlanStep> held;
         StepEdit start = inOrder.getFirst();
