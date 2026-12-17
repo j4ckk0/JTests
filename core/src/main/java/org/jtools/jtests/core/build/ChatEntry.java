@@ -29,7 +29,19 @@ import org.jtools.jtests.core.Said;
  * One line of the conversation ({@link ChatLog}): the user's, or JTests' saying what it does, has done, or could not
  * do — a sentence, written in the language of the page that reads it.
  */
-public record ChatEntry(Kind kind, Said said) {
+public record ChatEntry(Kind kind, Said said, Offer offer) {
+
+    /** A line with nothing offered. */
+    public ChatEntry(Kind kind, Said said) {
+        this(kind, said, null);
+    }
+
+    /**
+     * What the page offers under a line, the user's to take or not: the chat switched to {@code mode}, then
+     * {@code text} sent there ({@code send}: a message taken in the wrong mode, sent again) or put in the message box
+     * to be read before it is sent (a check an answer suggests).
+     */
+    public record Offer(ChatMode mode, String text, boolean send) {}
 
     /** The line in English: what the log and the tests read. */
     public String text() {

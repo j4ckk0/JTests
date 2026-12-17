@@ -27,6 +27,18 @@ export interface ChatEntry {
    */
   kind: 'user' | 'queued' | 'info' | 'done' | 'problem' | 'login-needed';
   text: string;
+  /** What the page offers under the line: the chat switched to that mode, the text sent there (send) or put in the message box. */
+  offer?: ChatOffer;
+}
+
+/** What a message is for: the test built (steps added or changed), or a question answered, nothing changed. */
+export type ChatMode = 'build' | 'ask';
+
+/** A message taken in the wrong mode, to send again in the other one; or a check an answer suggests, to read before it is sent. */
+export interface ChatOffer {
+  mode: ChatMode;
+  text: string;
+  send: boolean;
 }
 
 /** The chat (GET api/chat, and the answer of every chat action): the test it works on, its steps and the conversation. */
@@ -646,9 +658,9 @@ export class ApiService {
     return this.http.get<{ refusal: string | null }>('api/chat/name', { params: { site, name } });
   }
 
-  /** A message of the chat: what the test should do, or a change of its steps. */
-  say(message: string): Observable<BuildState> {
-    return this.http.post<BuildState>('api/chat/say', { message });
+  /** A message of the chat: what the test should do, or a change of its steps (build); or a question (ask). */
+  say(message: string, mode: ChatMode = 'build'): Observable<BuildState> {
+    return this.http.post<BuildState>('api/chat/say', { message, mode });
   }
 
   // the step buttons: each sends the change itself, which the chat shows as the message it stands for

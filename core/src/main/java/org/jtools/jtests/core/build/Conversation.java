@@ -49,6 +49,7 @@ import org.jtools.jtests.core.build.CommandCheck.ReadBack;
 import org.jtools.jtests.core.build.chat.ChatCommand;
 import org.jtools.jtests.core.build.chat.ChangeOrAdd;
 import org.jtools.jtests.core.build.chat.ChatReader;
+import org.jtools.jtests.core.build.chat.Questions;
 import org.jtools.jtests.core.build.chat.StepNumbering;
 import org.jtools.jtests.core.build.chat.StepWords;
 import org.jtools.jtests.core.plan.PlanEdit;
@@ -133,12 +134,35 @@ public final class Conversation {
      * the chat what it does. Every change is saved.
      */
     public BuildState take(String message) {
+        return take(message, ChatMode.BUILD);
+    }
+
+    /**
+     * A message of the chat in the mode the user chose: {@link ChatMode#BUILD} as {@link #take(String)} says; in
+     * {@link ChatMode#ASK}, a question answered, nothing changed — a question about the steps as in Build, any other
+     * one from the page open, the site's map and the user guide —, and a message that asks for a change offered to
+     * Build, never done.
+     */
+    public BuildState take(String message, ChatMode mode) {
         if (message == null || message.isBlank()) throw new JTestsException(Said.of("chat.sayWhat"));
         if (JACKO_SAID.matcher(message).matches()) return answered(message, LAUGH);
         ChatCommand command = ChatCommand.read(message);
         // small talk is answered at once: before a test is chosen, while the builder works
         if (command instanceof ChatCommand.Talk talk) return answered(message, talk.answer());
+        if (mode == ChatMode.ASK) return asked(message, command);
         return take(command, Said.asIs(message));
+    }
+
+    /** A message said in "Ask a question": answered if it is a question, else offered to Build. */
+    private BuildState asked(String message, ChatCommand command) {
+        BuildState state = session.state();
+        if (command instanceof ChatCommand.Unclear unclear) {
+            command = StepNumbering.question(unclear.message(), state.steps(), state.firstStepNumber()).orElse(command);
+        }
+        if (command.effect() == ChatCommand.Effect.QUESTION) return take(command, Said.asIs(message));
+        boolean words = command instanceof ChatCommand.Build || command instanceof ChatCommand.Unclear;
+        if (words && !Questions.isOrder(message)) return take(new ChatCommand.Ask(message), Said.asIs(message));
+        return offered(message, Said.of("ask.order"), new ChatEntry.Offer(ChatMode.BUILD, message, true));
     }
 
     /**
@@ -152,6 +176,16 @@ public final class Conversation {
         }
         session.addToChatAtOnce(Kind.USER, Said.asIs(session.scrub(message)));
         return session.addToChatAtOnce(Kind.INFO, answer);
+    }
+
+    /** A message answered by an offer to take it in the other mode, nothing else done: published as {@link #answered} is. */
+    private BuildState offered(String message, Said answer, ChatEntry.Offer offer) {
+        if (!working) {
+            session.addToChat(Kind.USER, Said.asIs(message));
+            return session.addToChat(Kind.INFO, answer, offer);
+        }
+        session.addToChatAtOnce(Kind.USER, Said.asIs(session.scrub(message)));
+        return session.addToChatAtOnce(Kind.INFO, answer, offer);
     }
 
     /**
@@ -215,6 +249,12 @@ public final class Conversation {
             case ChatCommand.ShowYou show -> startShowing(message, before);
             case ChatCommand.DoneShowing over -> doneShowing(message);
             case ChatCommand.Redo redo -> redo(message);
+            // a question about the site or JTests: never made steps of, offered to "Ask a question"
+            case ChatCommand.Build build when Questions.isQuestion(build.request()) -> {
+                session.addToChat(Kind.USER, message);
+                yield session.addToChat(Kind.INFO, Said.of("ask.inBuild"), new ChatEntry.Offer(ChatMode.ASK, build.request(), true));
+            }
+            case ChatCommand.Ask ask -> ask(message, ask.question());
             case ChatCommand.Build build when !chosen && ChangeOrAdd.mayBeAChange(build.request(), state.steps()) -> {
                 choosing = new Choice(build.request(), before);
                 session.addToChat(Kind.USER, message);
@@ -561,14 +601,19 @@ public final class Conversation {
      */
     private BuildState onTheBuilderThread(Said said, Enqueued asked, Consumer<StoppableWork> work, Runnable afterwards) {
         StoppableWork now = new StoppableWork(STOPPED);
+        return onTheBuilderThread(said, asked, now, true, () -> work.accept(now), afterwards);
+    }
+
+    /** The work of {@link #onTheBuilderThread(Said, Enqueued, Consumer, Runnable)} under {@code now}; a demo ended first when {@code endTheDemo}. */
+    private BuildState onTheBuilderThread(Said said, Enqueued asked, StoppableWork now, boolean endTheDemo, Runnable work, Runnable afterwards) {
         session.handToTheBuilder(said, () -> {
             working = true;
             job = now;
             waitingForLogin = null;
-        });
+        }, endTheDemo);
         Thread.ofVirtual().name("test-builder").start(() -> {
             try {
-                work.accept(now);
+                work.run();
             } catch (LoginMissingException missing) {
                 waitingForLogin = asked;
             } catch (RuntimeException unexpected) {
@@ -660,6 +705,13 @@ public final class Conversation {
             return session.addToChat(Kind.INFO, Said.of("chat.nothingShown"));
         }
         return runBuilder(message, builder -> builder.playShown(shown, siteLogin()), before);
+    }
+
+    /** A question answered on the builder's thread, so that Stop cuts it short and messages sent meanwhile wait: nothing changed, a demo left on. */
+    private BuildState ask(Said message, String question) {
+        Enqueued asked = taking != null && taking.message().equals(message) ? taking : new Enqueued(new ChatCommand.Ask(question), message, null);
+        StoppableWork now = new StoppableWork(STOPPED);
+        return onTheBuilderThread(message, asked, now, false, () -> QuestionAnswerer.answer(session, now, question), () -> {});
     }
 
     /** A message enqueued: what it asks, and the words the chat shows for it. */

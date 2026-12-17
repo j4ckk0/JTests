@@ -1477,7 +1477,7 @@ class ChatAndLibraryTest {
         assertEquals(done.chat().size(), jtests.state().chat().size(), "nothing waits any more: a login given again does nothing");
     }
 
-    private static BuildState awaitEnd(JTests jtests) throws InterruptedException {
+    static BuildState awaitEnd(JTests jtests) throws InterruptedException {
         for (int i = 0; i < 200 && jtests.state().working(); i++) Thread.sleep(20);
         return jtests.state();
     }

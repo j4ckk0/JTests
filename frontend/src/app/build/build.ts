@@ -2,7 +2,7 @@ import { Component, ElementRef, computed, effect, inject, signal, untracked, vie
 import { RouterLink } from '@angular/router';
 import { TextPipe, TextsService } from '@jtools/web';
 import { Observable, Subject, debounceTime, switchMap } from 'rxjs';
-import { ApiService, BuildState, FfmpegState, Run, SavedTest, TestResult } from '../api.service';
+import { ApiService, BuildState, ChatMode, ChatOffer, FfmpegState, Run, SavedTest, TestResult } from '../api.service';
 import { ModelStateService } from '../model-state.service';
 import { CallStatus } from '../shared/call-status';
 import { DeleteButton } from '../shared/delete-button';
@@ -42,6 +42,7 @@ export class Build {
   protected readonly newName = this.draft.newName;
   protected readonly message = this.draft.message;
   protected readonly playPause = this.draft.playPause;
+  protected readonly chatMode = this.draft.chatMode;
 
   protected readonly state = signal<BuildState | undefined>(undefined);
   /** The site's tests, to choose from. */
@@ -303,10 +304,26 @@ export class Build {
   protected send(): void {
     const message = this.message().trim();
     if (!message) return;
-    this.chatCall('common.working', this.api.say(message), (state) => {
+    this.chatCall('common.working', this.api.say(message, this.chatMode()), (state) => {
       this.message.set('');
       if (!state.working) this.loadTests(this.selection.selectedId());
     });
+  }
+
+  /** A line's offer taken: the chat switched to its mode, then its text sent there, or put in the message box to read first. */
+  protected takeOffer(offer: ChatOffer): void {
+    this.chatMode.set(offer.mode);
+    this.message.set(offer.text);
+    if (offer.send) this.send();
+    else this.composer()?.nativeElement.focus();
+  }
+
+  /** Whether Send can be pressed: a question is answered (from the user guide) even with no model chosen. */
+  protected readonly canSend = computed(() => !this.call.busy() && this.onChosenTest() && !!this.message().trim()
+    && (this.chatMode() === 'ask' || !!this.modelState.current()?.ready));
+
+  protected setChatMode(mode: ChatMode): void {
+    this.chatMode.set(mode);
   }
 
   protected stopWork(): void {

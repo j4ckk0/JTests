@@ -48,4 +48,7 @@ public interface BuildMaps {
 
     /** What a step showed of the site, added to its map ({@link SiteMaps#learn}). */
     void learn(String siteId, Credentials login, SiteMaps.Stepped step);
+
+    /** The site's map as its file says it, the user's notes included: what a question in the chat is answered from; empty when it has none. */
+    default String text(String siteId) { return ""; }
 }

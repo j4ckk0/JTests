@@ -100,6 +100,11 @@ public final class JTests {
             public void learn(String siteId, Credentials login, SiteMaps.Stepped step) {
                 site(siteId).ifPresent(site -> siteMaps.learn(site, login, step));
             }
+
+            @Override
+            public String text(String siteId) {
+                return site(siteId).isPresent() ? siteMaps.markdown(siteId) : "";
+            }
         });
     }
 
@@ -201,6 +206,9 @@ public final class JTests {
 
     /** A message of the chat about the test worked on: see {@link Conversation#take(String)}. */
     public BuildState chat(String message) { return conversation.take(message); }
+
+    /** A message of the chat in the mode the user chose beside it: the test built, or a question answered. */
+    public BuildState chat(String message, org.jtools.jtests.core.build.ChatMode mode) { return conversation.take(message, mode); }
 
     /** A change of the steps a button of the page asks, taken as the message it stands for: see {@link Conversation#take(ChatCommand)}. */
     public BuildState chat(ChatCommand command) { return conversation.take(command); }

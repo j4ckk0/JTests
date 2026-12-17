@@ -38,6 +38,7 @@ import java.util.stream.Collectors;
 import org.jtools.jtests.core.build.chat.ChangeOrAdd;
 import org.jtools.jtests.core.build.chat.ChatCommand;
 import org.jtools.jtests.core.build.chat.ChatReader;
+import org.jtools.jtests.core.build.chat.Questions;
 import org.jtools.jtests.core.build.chat.StepNumbering;
 import org.jtools.jtests.core.build.chat.StepWordsTest;
 import org.jtools.jtests.core.plan.PlanStep;
@@ -169,7 +170,7 @@ class ChatCorpusTest {
                 StepWordsTest.step(StepWordsTest.click("button", "Log out", "Log out"), null));
     }
 
-    /** Where a sentence goes: {@code route} own, words (own once its steps are numbered), edit, ask or build. */
+    /** Where a sentence goes: {@code route} own, words (own once its steps are numbered), edit, ask, build or question. */
     record Outcome(String route, String got, String asked) {}
 
     @Test
@@ -214,7 +215,7 @@ class ChatCorpusTest {
             assertTrue(List.of("ok", "gap", "decide", "new").contains(one.status()), one.id());
             assertTrue(List.of("en", "fr").contains(one.lang()), one.id());
             for (String expected : one.expected()) {
-                assertTrue(expected.matches("build|ask|edit|decide|talk|none|showYou|done|yes|no|undo|redo|show|loginByHand|explain \\d+|removeLast \\d+|removeAfter \\d+"
+                assertTrue(expected.matches("build|ask|edit|question|decide|talk|none|showYou|done|yes|no|undo|redo|show|loginByHand|explain \\d+|removeLast \\d+|removeAfter \\d+"
                         + "|(?:remove|dropCheck|duplicate|moveToStart|moveToEnd) \\d+(?:,\\d+)*|move \\d+(?:,\\d+)* (?:before|after) \\d+|swap \\d+ \\d+"
                         + "|(?:insert \\d+ (?:before|after)|insertStart|expect \\d+|rename \\d+|change \\d+|several): .+|replace .+ -> .+"), one.id() + ": " + expected);
             }
@@ -240,6 +241,8 @@ class ChatCorpusTest {
     static Outcome outcome(String sentence, List<PlanStep> steps, int first) {
         ChatCommand read = ChatCommand.read(sentence);
         return switch (read) {
+            // a question about the site or JTests: never built, offered to the chat's Ask a question
+            case ChatCommand.Build build when Questions.isQuestion(build.request()) -> new Outcome("question", "", "");
             case ChatCommand.Build build -> new Outcome(ChangeOrAdd.mayBeAChange(build.request(), steps) ? "ask" : "build", "", "");
             case ChatCommand.Unclear unclear -> unclear(sentence, steps, first);
             default -> new Outcome("own", shown(read), "");
@@ -287,7 +290,7 @@ class ChatCorpusTest {
 
     /** Whether an expected outcome is the one the chat came to. */
     static boolean matches(String expected, Outcome outcome) {
-        if (List.of("build", "ask", "edit").contains(expected)) return expected.equals(outcome.route());
+        if (List.of("build", "ask", "edit", "question").contains(expected)) return expected.equals(outcome.route());
         if (outcome.got().isEmpty()) return false;
         // several edits: each in its turn, its text * or the same
         if (expected.startsWith("several: ") && outcome.got().startsWith("several: ")) {
@@ -325,6 +328,7 @@ class ChatCorpusTest {
             case ChatCommand.ReplaceValue replace -> "replace " + replace.from() + " -> " + replace.to();
             case ChatCommand.ShowSteps show -> "show";
             case ChatCommand.Talk talk -> "talk";
+            case ChatCommand.Ask ask -> "question";
             case ChatCommand.ShowYou show -> "showYou";
             case ChatCommand.DoneShowing done -> "done";
             case ChatCommand.Explain explain -> "explain " + explain.number();

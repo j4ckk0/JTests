@@ -96,7 +96,41 @@ describe('Build', () => {
     box.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     button(page, 'Send')?.click();
-    expect(http.expectOne('api/chat/say').request.body).toEqual({ message: 'Then save it' });
+    expect(http.expectOne('api/chat/say').request.body).toEqual({ message: 'Then save it', mode: 'build' });
+  });
+
+  it('asks a question in Ask a question, which the server answers changing nothing', async () => {
+    const { page, http, fixture } = await shown(STATE);
+    const ask = page.querySelector('.chat-mode input[value="ask"]') as HTMLInputElement;
+    ask.click();
+    fixture.detectChanges();
+    const box = page.querySelector('.composer textarea') as HTMLTextAreaElement;
+    expect(box.placeholder).toContain('Ask about the site');
+    box.value = 'what is on the basket page?';
+    box.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    button(page, 'Send')?.click();
+    expect(http.expectOne('api/chat/say').request.body).toEqual({ message: 'what is on the basket page?', mode: 'ask' });
+  });
+
+  it('sends a message again in the mode a line offers, and puts a check an answer suggests in the message box', async () => {
+    const offered = { ...STATE, chat: [...STATE.chat,
+      { kind: 'info', text: 'That is a question.', offer: { mode: 'ask', text: 'is there a search box?', send: true } },
+      { kind: 'info', text: 'Yes, on the home page.', offer: { mode: 'build', text: 'check that the home page shows a search box', send: false } }] };
+    const { page, http, fixture } = await shown(offered as typeof STATE);
+    button(page, 'Ask it as a question')?.click();
+    fixture.detectChanges();
+    const sent = http.expectOne('api/chat/say');
+    expect(sent.request.body).toEqual({ message: 'is there a search box?', mode: 'ask' });
+    sent.flush(offered);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect((page.querySelector('.chat-mode input[value="ask"]') as HTMLInputElement).checked).toBe(true);
+    button(page, 'Make it a check')?.click();
+    fixture.detectChanges();
+    expect((page.querySelector('.composer textarea') as HTMLTextAreaElement).value).toBe('check that the home page shows a search box');
+    expect((page.querySelector('.chat-mode input[value="build"]') as HTMLInputElement).checked).toBe(true);
+    http.expectNone('api/chat/say');
   });
 
   it('reads the state again while JTests works, and offers to stop it', async () => {

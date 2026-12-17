@@ -58,6 +58,12 @@
                 @if (line.kind === 'login-needed') {
                   <button type="button" class="link" (click)="giveLogin()">{{ 'build.giveLogin' | t }}</button>
                 }
+                @if (line.offer; as offer) {
+                  <!-- a message taken in the wrong mode, sent again in the other one; a check, put in the message box to read first -->
+                  <button type="button" class="link offer" (click)="takeOffer(offer)" [disabled]="!!call.busy()"
+                    [title]="(offer.send ? '' : 'build.offerCheckTitle') | t">
+                    {{ (offer.send ? (offer.mode === 'ask' ? 'build.offerAsk' : 'build.offerBuild') : 'build.offerCheck') | t }}</button>
+                }
               </li>
             }
           }
@@ -78,12 +84,21 @@
             <button type="button" (click)="confirmLoggedIn()" [disabled]="!!call.busy()">{{ 'build.loggedIn' | t }}</button>
           </div>
         }
-        <form class="composer" (submit)="$event.preventDefault(); send()">
-          <textarea #composer rows="2" [value]="message()" (input)="message.set(value($event))" (keydown.enter)="$event.preventDefault(); send()"
+        <form class="composer" (submit)="$event.preventDefault(); canSend() && send()">
+          <!-- what the message is for: the server reads it with the message; a question changes nothing -->
+          <div class="chat-mode" role="radiogroup" [attr.aria-label]="'build.chatMode' | t">
+            <label [title]="'build.modeBuildTitle' | t">
+              <input type="radio" name="chat-mode" value="build" [checked]="chatMode() === 'build'" (change)="setChatMode('build')"
+                [disabled]="!onChosenTest()" /> {{ 'build.modeBuild' | t }}</label>
+            <label [title]="'build.modeAskTitle' | t">
+              <input type="radio" name="chat-mode" value="ask" [checked]="chatMode() === 'ask'" (change)="setChatMode('ask')"
+                [disabled]="!onChosenTest()" /> {{ 'build.modeAsk' | t }}</label>
+          </div>
+          <textarea #composer rows="2" [value]="message()" (input)="message.set(value($event))" (keydown.enter)="$event.preventDefault(); canSend() && send()"
             [disabled]="!onChosenTest()" [attr.aria-label]="'build.message' | t"
-            [placeholder]="(state()?.steps?.length ? 'build.messageNext' : 'build.messageFirst') | t"></textarea>
+            [placeholder]="(chatMode() === 'ask' ? 'build.messageAsk' : state()?.steps?.length ? 'build.messageNext' : 'build.messageFirst') | t"></textarea>
           <div class="composer-buttons">
-            <button type="submit" [disabled]="!!call.busy() || !onChosenTest() || !message().trim() || !modelState.current()?.ready"
+            <button type="submit" [disabled]="!canSend()"
               [title]="(building() ? 'build.sendLater' : 'build.sendNow') | t">{{ 'build.send' | t }}</button>
             @if (building()) {
               <button type="button" class="secondary" (click)="stopWork()" [title]="'build.stopTitle' | t">{{ 'build.stop' | t }}</button>

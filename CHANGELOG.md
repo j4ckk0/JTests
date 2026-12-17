@@ -42,6 +42,14 @@ them, with nothing else to install.
   such (*montre-moi les étapes*, *affiche les étapes du test* too). Still in English: the steps' captions, which the
   model writes; the action and element a step names (*click link "Orders"*); the browser's own words when a step fails;
   the other views' messages from the server.
+- **Ask a question**: above the chat's message box, *Ask a question* beside *Build the test* asks about the site or
+  about JTests and changes nothing — *what is on the basket page?*, *how do I export my tests?*, *comment lancer une
+  suite depuis le terminal ?* The model answers from the page open (its accessibility tree, scrubbed), the site's map
+  and the user guide's passages the question names, and the chat says which one; *Make it a check* puts a check the
+  answer suggests in the message box, to read before it is sent. Without a model, the guide's sections are named. A
+  question typed in *Build the test* is no longer made steps of — the 40 questions written to try it, in English and
+  French, all were before —: *Ask it as a question* is offered; a change typed in *Ask a question* is offered back to
+  *Build the test*.
 - **Let me show you**: a button beside the chat's *Send*, ready as soon as a test is chosen — asked while JTests works,
   it is taken after, as a message is —, or *let me show you* / *je vais te montrer* in the chat, opens the site in a
   window where the test's last step leaves it, and each thing you do there — a click, a field filled, a choice, a box

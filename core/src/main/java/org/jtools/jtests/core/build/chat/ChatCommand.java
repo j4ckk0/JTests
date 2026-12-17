@@ -62,7 +62,7 @@ public sealed interface ChatCommand {
     /** What this command does to the test: one case per command, so that a new one must say. */
     default Effect effect() {
         return switch (this) {
-            case ShowSteps _, Explain _, Talk _ -> Effect.QUESTION;
+            case ShowSteps _, Explain _, Talk _, Ask _ -> Effect.QUESTION;
             case Remove _, RemoveLast _, RemoveAfter _, Move _, MoveToEdge _, Swap _, DropCheck _, LoginByHand _, Rename _ -> Effect.AT_ONCE;
             case Build _, Change _, Insert _, Expect _, Duplicate _, ReplaceValue _, Several _, Unclear _ -> Effect.BY_THE_BUILDER;
             case ShowYou _, DoneShowing _ -> Effect.SHOWING;
@@ -254,6 +254,15 @@ public sealed interface ChatCommand {
     record Talk(String message, Said answer) implements ChatCommand {
         @Override
         public Said said() { return Said.asIs(message); }
+    }
+
+    /**
+     * A question about the site or about JTests, asked in the chat's "Ask a question": answered from the page open, the
+     * site's map and the user guide, nothing changed. Never read from words: the mode the user chose says it.
+     */
+    record Ask(String question) implements ChatCommand {
+        @Override
+        public Said said() { return Said.asIs(question); }
     }
 
     /** "Let me show you": the user shows in the window what the test does next, each action a step of it. */

@@ -1,4 +1,5 @@
 import { Injectable, signal } from '@angular/core';
+import { ChatMode } from '../api.service';
 
 /**
  * What Build holds on the page only — the test chosen, the name of a new one and the message being typed, the
@@ -13,4 +14,6 @@ export class BuildDraftService {
   readonly message = signal('');
   /** The pause before each step of a demo played to its end. */
   readonly playPause = signal(2000);
+  /** What the chat's message is for: the test built, or a question answered. Kept for the session. */
+  readonly chatMode = signal<ChatMode>('build');
 }

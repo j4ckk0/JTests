@@ -238,6 +238,49 @@ public final class BuildSession {
         }
     }
 
+    /** A line of the conversation with what the page offers under it, both scrubbed of the credentials. */
+    BuildState addToChat(ChatEntry.Kind kind, Said said, ChatEntry.Offer offer) {
+        synchronized (lock) {
+            chat.add(new ChatEntry(kind, said.scrubbed(site::scrub), scrubbed(offer)));
+            return publish();
+        }
+    }
+
+    /** {@link #addToChat(ChatEntry.Kind, Said, ChatEntry.Offer)} without the lock, while the builder works: see {@link #addToChatAtOnce(ChatEntry.Kind, Said)}. */
+    BuildState addToChatAtOnce(ChatEntry.Kind kind, Said said, ChatEntry.Offer offer) {
+        chat.add(new ChatEntry(kind, said, scrubbed(offer)));
+        return withTheChatNow();
+    }
+
+    private ChatEntry.Offer scrubbed(ChatEntry.Offer offer) {
+        return offer == null ? null : new ChatEntry.Offer(offer.mode(), site.scrub(offer.text()), offer.send());
+    }
+
+    /**
+     * What a question in the chat is answered from, read under the lock: the page open in the browser — its address
+     * and accessibility tree, scrubbed —, empty when the site is not open or the page cannot be read; and the site's
+     * map, as its file says it.
+     */
+    QuestionSources questionSources() {
+        synchronized (lock) {
+            String map = draft.siteId() == null || draft.siteId().isEmpty() ? "" : learner.maps().text(draft.siteId());
+            if (!site.isOpen()) return new QuestionSources("", "", map);
+            try {
+                Browser.PageSnapshot page = site.browser().snapshot();
+                return new QuestionSources(site.scrub(page.url()), site.scrub(page.ariaTree()), map);
+            } catch (BrowserException unreadable) {
+                LOG.info(() -> "page not read for a question: " + unreadable.getMessage());
+                return new QuestionSources("", "", map);
+            }
+        }
+    }
+
+    /** The page open (its address, its accessibility tree) and the site's map's text; each empty when there is none. */
+    record QuestionSources(String pageAddress, String page, String map) {}
+
+    /** The model chosen: refused, saying why, when none is. */
+    LanguageModel model() { return models.get(); }
+
     /** Words said as they are — the user's, or a sentence not yet translated — as a line of the conversation. */
     public BuildState addToChat(ChatEntry.Kind kind, String text) {
         return addToChat(kind, Said.asIs(text));
@@ -249,10 +292,15 @@ public final class BuildSession {
      * said in the chat — the state published says both.
      */
     BuildState handToTheBuilder(Said said, Runnable atWork) {
+        return handToTheBuilder(said, atWork, true);
+    }
+
+    /** {@link #handToTheBuilder(Said, Runnable)}, a demo under way left as it is unless {@code endTheDemo}: a question does not end it. */
+    BuildState handToTheBuilder(Said said, Runnable atWork, boolean endTheDemo) {
         synchronized (lock) {
             refuseWhileWorking();
             if (!draft.hasTest()) throw new JTestsException(Said.of("chat.chooseTest"));
-            demo.end();
+            if (endTheDemo) demo.end();
             atWork.run();
             chat.add(ChatEntry.Kind.USER, said.scrubbed(site::scrub));
             return publish();

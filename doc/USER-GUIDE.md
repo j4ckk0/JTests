@@ -34,6 +34,18 @@ It works in three modes, from one page, **Build**:
   named by its place — *the second step*, *la troisième étape* — is the list's, step 2 or 3, said back for a *yes*
   first, as you may count your own steps only.
 
+  **Ask a question**, above the message box beside **Build the test**, asks about the site or about JTests and
+  changes nothing: *what is on the basket page?*, *is there a promo code field?*, *how do I export my tests?*,
+  *comment lancer une suite depuis le terminal ?* The model answers from the page open in the browser (its
+  accessibility tree, the site's login taken out), the site's map (*Analyse the site*) and the passages of this guide
+  the question's words name — nothing else —, and the chat says which one it answered from: a small model may answer
+  wrongly, so check it there. An answer about what the site shows may come with **Make it a check**: that check, put
+  in the message box in *Build the test*, to read before you send it. Without a model, the chat names the guide's
+  sections that speak of it. A question asked in *Build the test* — *is there a search box?* — is never made steps
+  of: the chat offers **Ask it as a question**; a change asked in *Ask a question* — *remove step 3*, *click the
+  cart* — is offered back with **Do it in Build the test**. Questions about the steps — *what does step 4 do?* — are
+  answered in either.
+
   *Undo* takes back the last order that changed the test — however many steps it added —, again and
   again, and *redo* does it again; once the test changes on its own page, or another test is opened, there is nothing
   left to undo. A change of the steps JTests cannot read by itself — *remove the steps about the cart*, *swap the
@@ -189,7 +201,7 @@ New* nor *Delete*: a run starts from *Run*, and *Stop* ends one under way.
 
 | View | What you do there |
 |---|---|
-| **Build** | 1. The site: its login for the session, *Open the site* in a new tab, its map (*Analyse the site*). 2. The test: chosen, or created. 3. The chat: what the test should do, a step per line, or a change of its steps; JTests says what it does, and *Stop* stops it; *Let me show you* beside *Send*. 4. The actions: select one to edit, move, change or delete it; *Demo*, *Movie* and *Test*. |
+| **Build** | 1. The site: its login for the session, *Open the site* in a new tab, its map (*Analyse the site*). 2. The test: chosen, or created. 3. The chat: what the test should do, a step per line, or a change of its steps; JTests says what it does, and *Stop* stops it; *Let me show you* beside *Send*; *Build the test* or *Ask a question* above the message box. 4. The actions: select one to edit, move, change or delete it; *Demo*, *Movie* and *Test*. |
 | **Tests** | The site's tests, each with its last result; *+ New test* (built in Build). Check some to *Run* them, *Make a suite of them*, *Export…* or *Delete* them; *Import tests…* (as *File ▸ Import tests…*). The test chosen beside the list: *Run*, *Open in Build*, *Export…*, *Delete*; the suites that run it; its plan to edit (reorder, explain, delete a step, drop an expected result); its Java source, with Copy and Download. |
 | **Suites** | The suites; *+ New suite* (a name, which the server checks as it is typed — a Java class —, a title, tests picked and ordered). The suite chosen beside the list: *Run*, *Export…* (its tests with it), *Delete*; its title and tests, *Save*; its JUnit class. |
 | **Runs** | The runs, newest first, each with its result. The run chosen beside the list, live: each step's result as it ends, a failure's message, trace and screenshot, the output, the bug report (Markdown); *Stop* while under way. |
@@ -240,8 +252,9 @@ integrated model*, to *Use it* or *Delete*. [MODELS.md](MODELS.md) says more.
   anything leaves the browser JTests drives.
 - **What the model is sent**: what you ask; the steps done; the page's title, address and accessibility tree, and the
   elements a step can act on; the part of the site's map that matters, with your notes. To name a site's pages: what
-  its analysis kept of each (address, title, headings, buttons and fields, links). The table above says where it
-  goes. A Claude API key stays in memory only (or is read from `ANTHROPIC_API_KEY`).
+  its analysis kept of each (address, title, headings, buttons and fields, links). For a question asked in *Ask a
+  question*: the question, the page open's address and accessibility tree, the site's map's pages the question names
+  (with your notes), and passages of this guide. The table above says where it goes. A Claude API key stays in memory only (or is read from `ANTHROPIC_API_KEY`).
 - **What JTests keeps**: the sites, their maps (`site.md`) and tests in its workspace (below; never a login); your choice of model —
   provider, address, model, never the key — in your Java user preferences (`org/jtools/jtests/model`); its log in
   `~/.jtests/logs/`; the port and its other settings in `jtests.ini` beside the program and in the *Settings* menu;

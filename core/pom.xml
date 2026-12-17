@@ -40,6 +40,15 @@
           <exclude>org/jtools/jtests/core/versions.properties</exclude>
         </excludes>
       </resource>
+      <!-- the user guide, which the chat's Ask a question answers from: doc/ keeps the one copy -->
+      <resource>
+        <directory>${project.basedir}/../doc</directory>
+        <filtering>false</filtering>
+        <targetPath>org/jtools/jtests/core/guide</targetPath>
+        <includes>
+          <include>USER-GUIDE.md</include>
+        </includes>
+      </resource>
     </resources>
   </build>
 </project>

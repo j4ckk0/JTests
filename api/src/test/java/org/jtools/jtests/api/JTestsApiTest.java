@@ -340,6 +340,19 @@ class JTestsApiTest {
         assertEquals(409, send(WorkbenchApi.TESTS + "?site=..%2Fetc", null).statusCode());
         assertEquals(400, send(JTestsApi.MODEL, "{\"provider\":\"gpt\"}").statusCode());
         assertEquals(400, send(WorkbenchApi.SUITE_SAVE, "{\"site\":\"x\",\"tests\":\"OrderTea\"}").statusCode());
+        assertEquals(400, send(BuildApi.SAY, "{\"message\":\"what is on the basket page?\",\"mode\":\"guess\"}").statusCode(),
+                "a mode is build or ask");
+    }
+
+    @Test
+    void givesAChatLinesOfferWithItsModeAndText() {
+        org.jtools.jtests.core.build.ChatEntry offered = new org.jtools.jtests.core.build.ChatEntry(org.jtools.jtests.core.build.ChatEntry.Kind.INFO,
+                org.jtools.jtests.core.Said.asIs("That is a question."), new org.jtools.jtests.core.build.ChatEntry.Offer(
+                        org.jtools.jtests.core.build.ChatMode.ASK, "is there a search box?", true));
+        assertEquals(Map.of("kind", "info", "text", "That is a question.", "offer", Map.of("mode", "ask", "text", "is there a search box?", "send", true)),
+                BuildApi.chatLine(offered, java.util.Locale.ENGLISH));
+        assertEquals(Map.of("kind", "info", "text", "Done."), BuildApi.chatLine(new org.jtools.jtests.core.build.ChatEntry(
+                org.jtools.jtests.core.build.ChatEntry.Kind.INFO, org.jtools.jtests.core.Said.asIs("Done.")), java.util.Locale.ENGLISH));
     }
 
     /** Parts laid out as a distribution's: what the export carries, with their licences. */

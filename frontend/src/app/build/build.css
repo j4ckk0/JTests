@@ -153,9 +153,28 @@ input.invalid {
 
 .composer {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   align-items: stretch;
   margin-top: 0.6rem;
+}
+
+/* the chat's mode, on a line of its own above the message box */
+.chat-mode {
+  flex-basis: 100%;
+  display: flex;
+  gap: 1.2rem;
+}
+
+.chat-mode label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  cursor: pointer;
+}
+
+.line .offer {
+  margin-left: 0.5rem;
 }
 
 .composer textarea {

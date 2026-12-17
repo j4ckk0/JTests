@@ -38,7 +38,11 @@ final class ChatLog {
     private final List<ChatEntry> entries = new CopyOnWriteArrayList<>();
 
     void add(ChatEntry.Kind kind, Said said) {
-        entries.add(new ChatEntry(kind, said));
+        add(new ChatEntry(kind, said));
+    }
+
+    void add(ChatEntry entry) {
+        entries.add(entry);
         while (entries.size() > MAX_LINES) entries.removeFirst();
     }
 

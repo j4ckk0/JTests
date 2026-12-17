@@ -45,6 +45,8 @@ import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.build.BuildState;
+import org.jtools.jtests.core.build.ChatEntry;
+import org.jtools.jtests.core.build.ChatMode;
 import org.jtools.jtests.core.build.LoginMissingException;
 import org.jtools.jtests.core.build.chat.ChatCommand;
 import org.jtools.jtests.core.movie.FfmpegChoice;
@@ -122,7 +124,10 @@ final class BuildApi {
                     out.put("refusal", application.nameRefusal(ex.query("site", ""), ex.query("name", "")));
                     return out;
                 })
-                .post(SAY, chat(ex -> application.chat(text(ex.jsonObject(), "message"))))
+                .post(SAY, chat(ex -> {
+                    Map<String, Object> body = ex.jsonObject();
+                    return application.chat(text(body, "message"), ChatMode.fromJsonName(text(body, "mode")));
+                }))
                 // the step buttons: the command itself, which the chat shows as the words it stands for
                 .post(STEP_REMOVE, chat(ex -> application.chat(new ChatCommand.Remove(number(ex.jsonObject(), "number")))))
                 .post(STEP_MOVE, chat(ex -> {
@@ -241,6 +246,17 @@ final class BuildApi {
     }
 
     /** The Build state, its chat's lines written in that language. */
+    /**
+     * A line of the chat: its kind and words, and what the page offers under it — the mode to switch to, the text to
+     * send there or to put in the message box — when it offers something.
+     */
+    static Map<String, Object> chatLine(ChatEntry entry, Locale language) {
+        if (entry.offer() == null) return Map.of("kind", entry.kind().jsonName(), "text", entry.said().in(language));
+        ChatEntry.Offer offer = entry.offer();
+        return Map.of("kind", entry.kind().jsonName(), "text", entry.said().in(language),
+                "offer", Map.of("mode", offer.mode().jsonName(), "text", offer.text(), "send", offer.send()));
+    }
+
     static Map<String, Object> state(BuildState state, Locale language) {
         Map<String, Object> out = Json.obj();
         out.put("site", state.siteId());
@@ -264,7 +280,7 @@ final class BuildApi {
         out.put("ready", state.ready());
         out.put("demo", demo(state.demo(), language));
         out.put("windowShown", state.windowShown());
-        out.put("chat", state.chat().stream().map(entry -> Map.of("kind", entry.kind().jsonName(), "text", entry.said().in(language))).toList());
+        out.put("chat", state.chat().stream().map(entry -> chatLine(entry, language)).toList());
         out.put("working", state.working());
         out.put("showing", state.showing());
         out.put("movie", movie(state.movie(), language));
