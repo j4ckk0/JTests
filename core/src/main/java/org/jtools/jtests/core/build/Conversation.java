@@ -210,6 +210,8 @@ public final class Conversation {
         if (state.testName().isEmpty()) throw new JTestsException(Said.of("chat.chooseTest"));
         refuseItself.accept(state.url());
         if (working) return enqueue(command, message);
+        // steps found by the model need one: refused at once, before the site is opened and the test played
+        if (needsTheModel(command)) session.requireModel();
         // "what does the borrow step check?": the step its words name explained, else the list shown
         if (command instanceof ChatCommand.Unclear unclear) {
             command = StepNumbering.question(unclear.message(), state.steps(), state.firstStepNumber()).orElse(command);
@@ -712,6 +714,19 @@ public final class Conversation {
         Enqueued asked = taking != null && taking.message().equals(message) ? taking : new Enqueued(new ChatCommand.Ask(question), message, null);
         StoppableWork now = new StoppableWork(STOPPED);
         return onTheBuilderThread(message, asked, now, false, () -> QuestionAnswerer.answer(session, now, question), () -> {});
+    }
+
+    /**
+     * Whether the command's steps are found by the model: steps to add — not a question, which is offered to Ask —, a
+     * step changed or inserted in words, a check found. A change read in words asks the model only when the chat
+     * cannot read it itself ({@link TestBuilder#translate}); the others need none.
+     */
+    private static boolean needsTheModel(ChatCommand command) {
+        return switch (command) {
+            case ChatCommand.Build build -> !Questions.isQuestion(build.request());
+            case ChatCommand.Change _, ChatCommand.Insert _, ChatCommand.Expect _ -> true;
+            default -> false;
+        };
     }
 
     /** A message enqueued: what it asks, and the words the chat shows for it. */

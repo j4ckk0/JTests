@@ -432,6 +432,13 @@ final class TestBuilder {
             proposed.accept(own.get());
             return;
         }
+        try {
+            session.requireModel();
+        } catch (JTestsException none) {
+            // read by no model: said so, not the forms the chat reads, which this sentence is not one of
+            say(Kind.PROBLEM, none.said());
+            return;
+        }
         say(Kind.INFO, Said.of("builder.readingChange"));
         // numbered in part only, the sentence mixes numbers and words: the model reads it better as it was said
         String asked = numbered.isEmpty() || numbering.partial() ? sentence : numbered;

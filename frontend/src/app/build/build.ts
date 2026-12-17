@@ -318,9 +318,11 @@ export class Build {
     else this.composer()?.nativeElement.focus();
   }
 
-  /** Whether Send can be pressed: a question is answered (from the user guide) even with no model chosen. */
-  protected readonly canSend = computed(() => !this.call.busy() && this.onChosenTest() && !!this.message().trim()
-    && (this.chatMode() === 'ask' || !!this.modelState.current()?.ready));
+  /**
+   * Whether Send can be pressed: with no model chosen too — what the chat reads itself is done ("remove step 3",
+   * "undo"), a question named in the guide; the server says a model is needed where one is.
+   */
+  protected readonly canSend = computed(() => !this.call.busy() && this.onChosenTest() && !!this.message().trim());
 
   protected setChatMode(mode: ChatMode): void {
     this.chatMode.set(mode);

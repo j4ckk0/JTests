@@ -42,6 +42,9 @@ them, with nothing else to install.
   such (*montre-moi les étapes*, *affiche les étapes du test* too). Still in English: the steps' captions, which the
   model writes; the action and element a step names (*click link "Orders"*); the browser's own words when a step fails;
   the other views' messages from the server.
+- **Build without a model**: *Send* works with no model chosen. What the chat reads itself is done (*remove step 3*,
+  *undo*), and with *Let me show you*, the step buttons, *Demo*, *Movie…* and *Test*, a test is made and played
+  without one; steps to add in words are refused at once, saying a model is needed, before the site is opened.
 - **Ask a question**: above the chat's message box, *Ask a question* beside *Build the test* asks about the site or
   about JTests and changes nothing — *what is on the basket page?*, *how do I export my tests?*, *comment lancer une
   suite depuis le terminal ?* The model answers from the page open (its accessibility tree, scrubbed), the site's map

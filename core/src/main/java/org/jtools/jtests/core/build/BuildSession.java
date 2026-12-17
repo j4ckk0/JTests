@@ -282,6 +282,9 @@ public final class BuildSession {
     /** The model chosen: refused, saying why, when none is. */
     LanguageModel model() { return models.get(); }
 
+    /** Refused, saying to choose a model, when none is: before a message that needs one is set to work. */
+    void requireModel() { models.get(); }
+
     /** Words said as they are — the user's, or a sentence not yet translated — as a line of the conversation. */
     public BuildState addToChat(ChatEntry.Kind kind, String text) {
         return addToChat(kind, Said.asIs(text));
