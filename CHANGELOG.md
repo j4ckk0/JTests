@@ -121,6 +121,20 @@ them, with nothing else to install.
   three times each, 117 of 216 readings were right, 27 wrong with no doubt and 23 never read as a change before;
   after, 162 of 228 right, 5 wrong with no doubt, 5 never read as a change — read to make the fixes, so no longer a
   measure of new sentences.
+- **The login and the site's opening named by words, checks named before their step, steps replayed**: *remove the
+  login*, *supprime la connexion*, *the step that opens the site*, *l'ouverture du site* name steps 2 and 1, which the
+  chat refuses to change — *remove the login* was added as a step. Read by the chat itself: *also verify the total at
+  step 8*, *fais vérifier à l'étape 5 que …*, *replay steps 5 and 6*, *rejoue les étapes 5 et 6*, *supprime tout ce
+  qui suit l'étape 6*, *move step 9 right after step 5*, *commence le test en …*, *… dans tout le test*, *let me show
+  you how to do it*, *I'll log in by hand, the site asks for a code*. Asked about instead of added as steps: *we
+  should choose the seats before the number of tickets*, *make the search press Enter instead of clicking*, *the
+  basket step shouldn't check anything*. Said back with a doubt: a check of step 6 read when the sentence adds one
+  after it, and a step named by its words but left out of what was read (*switch the tickets and seats steps* read as
+  steps 5 and 7). Measured on an eighth set, a concert-ticket site's test with a login, written from the user guide
+  alone: of its 120 sentences, 111 went where they should before, 116 after; of its 100 changes, read by qwen2.5:7b
+  three times each, 142 of 204 readings were right, 14 wrong with no doubt and 19 never read as a change before;
+  after, 160 of 208 right, 6 wrong with no doubt, 8 never read as a change — read to make the fixes, so no longer a
+  measure of new sentences.
 - **A value replaced whatever its case**: *everywhere it says backpack, put fleece jacket* changes the check's *Blue
   Backpack* into *Blue Fleece jacket*, the case the step's text gives the word carried over; it was refused, as if
   only captions said it.
