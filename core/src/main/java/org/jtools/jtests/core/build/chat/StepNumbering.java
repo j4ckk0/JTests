@@ -112,7 +112,7 @@ public final class StepNumbering {
 
     public static Numbering numbering(String said, List<PlanStep> steps, int first) {
         // a step named by its place, "the second step", is the list's: numbered as such
-        String sentence = ChatReader.ordinalsInFigures(said);
+        String sentence = SpokenNumbers.ordinalsInFigures(said);
         boolean byPlace = !sentence.equals(said);
         // a check no longer wanted, named by its step's words or its own: the chat's form for dropping it
         Matcher noCheck = NO_CHECK.matcher(sentence.strip().toLowerCase(Locale.ROOT).replace('’', '\''));

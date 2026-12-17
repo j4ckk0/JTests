@@ -180,7 +180,7 @@ class ChatCommandTest {
         assertEquals(new ChatCommand.Build("add two backpacks to the cart"), ChatCommand.read("add two backpacks to the cart"), "no step named");
         assertEquals(new ChatCommand.Build("Click step one of the wizard"), ChatCommand.read("Click step one of the wizard"),
                 "a request is sent as the user said it");
-        assertEquals("remove steps 5, 6", ChatReader.inFigures("remove steps 5, six"), "figures and words mixed");
+        assertEquals("remove steps 5, 6", SpokenNumbers.inFigures("remove steps 5, six"), "figures and words mixed");
     }
 
     @Test

@@ -126,7 +126,7 @@ Its TypeScript mirror is `frontend/src/app/api.service.ts`.
    the chat reads itself — and whether it does (`ok`, `gap`, `decide`). `ChatCorpusTest` reads each with no model, as
    the conversation does, writes every outcome to `core/target/chat-corpus/report.tsv`, and fails when an `ok` case
    breaks or a `gap` case passes. Half of it is held out: written apart from the code, its failures read only once a
-   round of fixes is done. A change to how the chat reads (`ChatReader`, `StepNumbering`, `EditKind`) is measured there
+   round of fixes is done. A change to how the chat reads (`ChatReader`, `SpokenNumbers`, `StepNumbering`, `EditKind`) is measured there
    first, its sentences added.
 
 **What goes through `JTests`, and what does not.** Anything about Build goes through `JTests`: the chat, the test it
