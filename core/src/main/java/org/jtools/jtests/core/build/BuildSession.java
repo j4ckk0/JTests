@@ -254,7 +254,7 @@ public final class BuildSession {
 
     /** {@link #addToChat(ChatEntry.Kind, Said, ChatEntry.Offer)} without the lock, while the builder works: see {@link #addToChatAtOnce(ChatEntry.Kind, Said)}. */
     BuildState addToChatAtOnce(ChatEntry.Kind kind, Said said, ChatEntry.Offer offer) {
-        chat.add(new ChatEntry(kind, said, scrubbed(offer)));
+        chat.add(new ChatEntry(kind, said.scrubbed(site::scrub), scrubbed(offer)));
         return withTheChatNow();
     }
 
@@ -325,12 +325,11 @@ public final class BuildSession {
     }
 
     /**
-     * A line of the conversation added at once, never waiting for the lock the builder may hold: the state as the last
-     * operation left it, with the chat as it is now. The text is written as it is: what the user typed is
-     * {@link #scrub scrubbed} first.
+     * A line of the conversation added at once, scrubbed of the credentials, never waiting for the lock the builder may
+     * hold: the state as the last operation left it, with the chat as it is now.
      */
     BuildState addToChatAtOnce(ChatEntry.Kind kind, Said said) {
-        chat.add(kind, said);
+        chat.add(kind, said.scrubbed(site::scrub));
         return withTheChatNow();
     }
 

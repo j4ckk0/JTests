@@ -178,7 +178,7 @@ public final class Conversation {
             session.addToChat(Kind.USER, Said.asIs(message));
             return session.addToChat(Kind.INFO, answer);
         }
-        session.addToChatAtOnce(Kind.USER, Said.asIs(session.scrub(message)));
+        session.addToChatAtOnce(Kind.USER, Said.asIs(message));
         return session.addToChatAtOnce(Kind.INFO, answer);
     }
 
@@ -188,7 +188,7 @@ public final class Conversation {
             session.addToChat(Kind.USER, Said.asIs(message));
             return session.addToChat(Kind.INFO, answer, offer);
         }
-        session.addToChatAtOnce(Kind.USER, Said.asIs(session.scrub(message)));
+        session.addToChatAtOnce(Kind.USER, Said.asIs(message));
         return session.addToChatAtOnce(Kind.INFO, answer, offer);
     }
 
@@ -342,7 +342,7 @@ public final class Conversation {
         };
         // the builder's orders are kept once it has finished; the others now
         if (effect == ChatCommand.Effect.AT_ONCE) {
-            history.record(before, session.planNow(), message);
+            history.record(before, session.planNow(), message.scrubbed(session::scrub));
         }
         return done;
     }
@@ -598,7 +598,7 @@ public final class Conversation {
         Enqueued asked = taking != null && taking.message().equals(said) ? taking : new Enqueued(ChatCommand.read(said.english()), said, null);
         // the builder says why it stopped, a login missing included
         return onTheBuilderThread(said, asked, now -> task.accept(new TestBuilder(session, now, keep)),
-                () -> history.record(before, session.planNow(), said));
+                () -> history.record(before, session.planNow(), said.scrubbed(session::scrub)));
     }
 
     /**
@@ -747,7 +747,7 @@ public final class Conversation {
      */
     private BuildState enqueue(ChatCommand command, Said message) {
         queued.add(new Enqueued(command, message, proposed));
-        return session.addToChatAtOnce(Kind.QUEUED, Said.of("chat.enqueued", message.scrubbed(session::scrub)));
+        return session.addToChatAtOnce(Kind.QUEUED, Said.of("chat.enqueued", message));
     }
 
     /** The messages enqueued while the builder worked, taken in order, until one sets it to work again. */

@@ -1405,6 +1405,41 @@ class ChatAndLibraryTest {
     }
 
     @Test
+    void aSentenceSaidWhileJTestsWorksIsScrubbedOfTheLogin(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        LanguageModel model = new LanguageModel() {
+            @Override
+            public String answer(ModelRequest request) throws ModelException {
+                try {
+                    release.await(5, java.util.concurrent.TimeUnit.SECONDS);
+                } catch (InterruptedException stopped) {
+                    Thread.currentThread().interrupt();
+                }
+                return CLICK_ORDERS.answer(request);
+            }
+
+            @Override
+            public String describe() { return "fake"; }
+        };
+        JTests jtests = new JTests(visible -> new BuildSessionTest.FakeBrowser(), settings -> model, ModelSettingsStore.inMemory(), workbench);
+        jtests.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+        jtests.createTest(site.id(), "OpenOrders");
+        jtests.giveLogin(site.id(), "someone", "Tr0ub4dor-3");
+        jtests.chat("Open the orders");
+        BuildState queued = jtests.chat("type Tr0ub4dor-3 in the search box");
+        BuildState answered = jtests.chat("undo");
+        release.countDown();
+        awaitEnd(jtests);
+        for (BuildState state : List.of(queued, answered, jtests.state())) {
+            assertTrue(lines(state).stream().noneMatch(line -> line.contains("Tr0ub4dor-3")), String.valueOf(lines(state)));
+        }
+        assertTrue(lines(queued).contains("QUEUED Enqueued: type {{password}} in the search box"), String.valueOf(lines(queued)));
+        jtests.close();
+    }
+
+    @Test
     void neverAsksWhatAnEnqueuedSentenceIsItIsTakenAsSent(@TempDir Path folder) throws Exception {
         Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
         java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);

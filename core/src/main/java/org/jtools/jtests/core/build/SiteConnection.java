@@ -45,7 +45,13 @@ final class SiteConnection {
     private Connection connection = Connection.DISCONNECTED;
     private URI url;
     private URI origin;
+    /** The login the browser was given: none for a test without login steps, which must not log in. */
     private Credentials credentials = Credentials.none();
+    /**
+     * The site's login last given, kept while the site stays the same whatever the browser was given: what every text
+     * is scrubbed of. Volatile: the chat scrubs without the lock.
+     */
+    private volatile Credentials known = Credentials.none();
     private List<BrowserStep> loginSteps = List.of();
     private boolean loginByHand;
     /** Whether the browser has a window the user sees: a demo's, a login by hand's, the user's showing; Build's works out of sight. */
@@ -62,8 +68,7 @@ final class SiteConnection {
      */
     Said open(String site, URI target, Credentials login, boolean shown) throws BrowserException {
         closeBrowser();
-        siteId = site;
-        credentials = login;
+        use(site, login);
         browser = browsers.launch(shown);
         this.shown = shown;
         Browser.Login done = browser.open(target, credentials);
@@ -83,8 +88,7 @@ final class SiteConnection {
      */
     Said openForDemo(String site, URI target, Credentials login) throws BrowserException {
         closeBrowser();
-        siteId = site;
-        credentials = login;
+        use(site, login);
         browser = browsers.launch(true);
         shown = true;
         browser.openForLoginByHand(target, login);
@@ -113,7 +117,7 @@ final class SiteConnection {
      */
     Said logInHere(Credentials login) throws BrowserException {
         Browser.Login done = browser().logIn(login);
-        credentials = login;
+        use(siteId, login);
         if (!done.loggedIn()) {
             connection = Connection.LOGIN_BY_HAND;
             return shown ? done.said() : showForLoginByHand(URI.create(browser().snapshot().url()), done.said());
@@ -144,6 +148,7 @@ final class SiteConnection {
     void forget() {
         closeBrowser();
         credentials = Credentials.none();
+        known = Credentials.none();
         siteId = "";
         connection = Connection.DISCONNECTED;
         url = null;
@@ -211,11 +216,19 @@ final class SiteConnection {
     boolean loginByHand() { return loginByHand; }
 
     /** A text that leaves the browser, without the credentials. */
-    String scrub(String text) { return credentials.scrub(text); }
+    String scrub(String text) { return known.scrub(text); }
 
     /** A browser's or a model's failure, in words for the user, without the credentials. */
     JTestsException failure(Exception failure) {
-        return new JTestsException(credentials.scrub(failure.getMessage()));
+        return new JTestsException(scrub(failure.getMessage()));
+    }
+
+    /** The browser given {@code login} on {@code site}: the site's login known for scrubbing, until another site's. */
+    private void use(String site, Credentials login) {
+        if (!site.equals(siteId)) known = Credentials.none();
+        siteId = site;
+        credentials = login;
+        if (!login.isEmpty()) known = login;
     }
 
     private void closeBrowser() {

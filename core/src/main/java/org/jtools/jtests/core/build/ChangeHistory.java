@@ -39,7 +39,7 @@ final class ChangeHistory {
     /** The most orders kept to undo: the oldest are forgotten first. */
     static final int MOST = 50;
 
-    /** An order that changed the test: its plan before and after, and the words that asked it. */
+    /** An order that changed the test: its plan before and after, and the words that asked it, scrubbed of the login: undo says them once the site may be closed. */
     record Change(TestPlan before, TestPlan after, Said said) {}
 
     private final Deque<Change> done = new ArrayDeque<>();
