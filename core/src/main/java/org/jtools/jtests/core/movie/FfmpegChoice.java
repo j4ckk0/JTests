@@ -39,6 +39,7 @@ import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
@@ -216,11 +217,19 @@ public final class FfmpegChoice implements AutoCloseable {
         return download;
     }
 
-    /** The program's end: a download under way stopped, its files deleted. */
+    /**
+     * The program's end: a download under way stopped, its files deleted by its thread, waited for — the program ending at
+     * once otherwise. What a download killed mid-way leaves, the next one deletes first.
+     */
     @Override
     public void close() {
         cancelAsked = true;
         worker.shutdownNow();
+        try {
+            worker.awaitTermination(2, TimeUnit.SECONDS);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private void run(FfmpegRelease release) {

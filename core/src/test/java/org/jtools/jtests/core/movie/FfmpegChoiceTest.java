@@ -243,6 +243,28 @@ class FfmpegChoiceTest {
     }
 
     @Test
+    void theProgramsEndStopsADownloadAndLeavesNothingOfIt(@TempDir Path data) throws Exception {
+        byte[] bytes = new byte[1 << 18];
+        new java.util.Random(11).nextBytes(bytes);
+        CountDownLatch held = new CountDownLatch(1);
+        FfmpegChoice choice = new FfmpegChoice(data, Optional::empty);
+        String url = serve("ffmpeg-test-linux64-lgpl.tar.xz", bytes, held);
+        choice.releases = List.of(new FfmpegRelease(TestPacks.here(), "ffmpeg-test-linux64-lgpl.tar.xz", TestPacks.sha256(bytes), bytes.length));
+        choice.source = release -> url;
+        choice.startDownload();
+        long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
+        while (choice.download().done() == 0 && System.nanoTime() < deadline) Thread.sleep(10);
+        assertTrue(Files.exists(data.resolve(".downloading")), "a download under way");
+        // the server sends nothing more: close returns once the download's thread has deleted its files
+        choice.close();
+        try (Stream<Path> left = Files.list(data)) {
+            assertEquals(List.of(), left.toList());
+        } finally {
+            held.countDown();
+        }
+    }
+
+    @Test
     void downloadsNothingOverPlainHttpButFromThisComputer(@TempDir Path data) throws Exception {
         FfmpegChoice choice = new FfmpegChoice(data, Optional::empty);
         choice.releases = List.of(new FfmpegRelease(TestPacks.here(), "ffmpeg-test-linux64-lgpl.tar.xz", "", 10));
