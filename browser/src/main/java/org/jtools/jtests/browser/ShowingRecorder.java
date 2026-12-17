@@ -20,6 +20,7 @@ package org.jtools.jtests.browser;
  * #L%
  */
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -208,7 +209,7 @@ final class ShowingRecorder {
 
     /** How long the owner waits for the page's events at a time while showing: the other calls go between. */
     private static final double PUMP_MS = 100;
-    /** How long Done waits for the last actions told to become steps. */
+    /** How long Done waits for the next of the last actions told to become a step: a consumer stuck that long is left. */
     private static final long DRAIN_WAIT_MS = 5_000;
 
     /** The browser's thread, which alone may call Playwright, and its page, read there. */
@@ -225,6 +226,8 @@ final class ShowingRecorder {
     private volatile boolean markAgain;
     /** The thread that hands the actions told to the consumer. */
     private volatile Thread drain;
+    /** How many actions it took from the queue, each made a step or refused: Done goes on waiting while this grows. */
+    private volatile long handed;
 
     /** The recorder of the browser whose thread is {@code owner}: {@code page} is read and used there only. */
     ShowingRecorder(ExecutorService owner, Supplier<Page> page, OnOwner onOwner) {
@@ -268,11 +271,13 @@ final class ShowingRecorder {
                     Shown action = read(said);
                     if (action.kind() == Shown.Kind.CLOSED) showing = false;
                     shown.accept(action);
+                    handed++;
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
                     return;
                 } catch (RuntimeException unreadable) {
                     LOG.warning(() -> "an action shown not read: " + unreadable.getMessage());
+                    handed++;
                 }
             }
         });
@@ -311,8 +316,8 @@ final class ShowingRecorder {
     }
 
     /**
-     * The field the user was typing in told first, then every action told handed to the consumer before this returns
-     * (waited for up to {@link #DRAIN_WAIT_MS}) — unless the consumer itself asks, on the drain's thread.
+     * The field the user was typing in told first, then every action told handed to the consumer before this returns,
+     * however many — unless the consumer itself asks, on the drain's thread, or hands none on for {@link #DRAIN_WAIT_MS}.
      */
     void finish() {
         if (!showing) return;
@@ -328,7 +333,14 @@ final class ShowingRecorder {
         Thread draining = drain;
         if (draining == null || draining == Thread.currentThread()) return;
         try {
-            draining.join(DRAIN_WAIT_MS);
+            while (true) {
+                long before = handed;
+                if (draining.join(Duration.ofMillis(DRAIN_WAIT_MS))) return;
+                if (handed == before) {
+                    LOG.warning(() -> told.size() + " actions shown not made steps: none was in " + DRAIN_WAIT_MS + " ms");
+                    return;
+                }
+            }
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
         }
