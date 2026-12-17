@@ -748,11 +748,6 @@ export class ApiService {
     return this.http.post<FfmpegState>('api/chat/movie/ffmpeg/download/cancel', {});
   }
 
-  /** Where a demo's movie written into the exports folder is downloaded from. */
-  movieUrl(fileName: string): string {
-    return 'api/chat/movie?name=' + encodeURIComponent(fileName);
-  }
-
   /** The demos' movies, the last conversion, what FFmpeg converts to. */
   demos(): Observable<DemosState> {
     return this.http.get<DemosState>('api/demos');
@@ -767,9 +762,9 @@ export class ApiService {
     return this.http.post<DemosState>('api/demos/convert', { name, format });
   }
 
-  /** A movie as the page plays it, in the page. */
-  demoFileUrl(fileName: string): string {
-    return 'api/demos/file?name=' + encodeURIComponent(fileName);
+  /** A demo's movie in the exports folder: played in the page, or downloaded. */
+  demoFileUrl(fileName: string, download = false): string {
+    return 'api/demos/file?name=' + encodeURIComponent(fileName) + (download ? '&download=1' : '');
   }
 
   /** The movie's line put away; its file stays in the exports folder. */

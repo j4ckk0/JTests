@@ -389,7 +389,7 @@ export class Build {
   }
 
   protected movieUrl(fileName: string): string {
-    return this.api.movieUrl(fileName);
+    return this.api.demoFileUrl(fileName, true);
   }
 
   protected readonly megabytes = megabytes;

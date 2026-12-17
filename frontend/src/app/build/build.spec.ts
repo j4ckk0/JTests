@@ -295,7 +295,7 @@ describe('Build', () => {
     fixture.detectChanges();
     const link = page.querySelector('.movie-bar a') as HTMLAnchorElement;
     expect(page.querySelector('.movie-bar')?.textContent).toContain('Movie written: OrderTea-demo-20261216-101500.gif (2.4 MB)');
-    expect(link.getAttribute('href')).toBe('api/chat/movie?name=OrderTea-demo-20261216-101500.gif');
+    expect(link.getAttribute('href')).toBe('api/demos/file?name=OrderTea-demo-20261216-101500.gif&download=1');
     button(page.querySelector('.movie-bar') as HTMLElement, 'Close')?.click();
     expect(http.expectOne('api/chat/movie/forget').request.method).toBe('POST');
   });

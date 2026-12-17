@@ -125,15 +125,15 @@ class JTestsApiTest {
         assertTrue(((List<?>) ((Map<?, ?>) json(BuildApi.MOVIE_FFMPEG, null)).get("formats")).contains("gif"), "a GIF always: JTests writes it");
         Files.createDirectories(folder.resolve("exports"));
         Path movie = Files.write(folder.resolve("exports/SeeOrders-demo-20261216-101500.gif"), new byte[] {'G', 'I', 'F'});
-        HttpResponse<byte[]> download = http.send(HttpRequest.newBuilder(URI.create(server.url() + BuildApi.MOVIE.substring(1)
-                + "?name=SeeOrders-demo-20261216-101500.gif")).build(), HttpResponse.BodyHandlers.ofByteArray());
+        HttpResponse<byte[]> download = http.send(HttpRequest.newBuilder(URI.create(server.url() + DemosApi.FILE.substring(1)
+                + "?name=SeeOrders-demo-20261216-101500.gif&download=1")).build(), HttpResponse.BodyHandlers.ofByteArray());
         assertEquals(200, download.statusCode());
         assertEquals("image/gif", download.headers().firstValue("Content-Type").orElse(""));
         assertEquals("attachment; filename=\"SeeOrders-demo-20261216-101500.gif\"", download.headers().firstValue("Content-Disposition").orElse(""));
         assertTrue(java.util.Arrays.equals(Files.readAllBytes(movie), download.body()));
         Files.writeString(folder.resolve("exports/shop-SeeOrders-linux.tar.gz"), "suite");
         for (String name : List.of("..%2Fworkspace%2Fsites.json", "shop-SeeOrders-linux.tar.gz", "SeeOrders-demo-20261216-101501.gif")) {
-            assertEquals(404, send(BuildApi.MOVIE + "?name=" + name, null).statusCode(), name);
+            assertEquals(404, send(DemosApi.FILE + "?name=" + name, null).statusCode(), name);
         }
         HttpResponse<String> unknown = send(BuildApi.DEMO, "{\"movie\": \"avi\"}");
         assertEquals(400, unknown.statusCode(), unknown.body());

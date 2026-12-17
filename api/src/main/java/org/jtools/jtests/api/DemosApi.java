@@ -47,7 +47,7 @@ final class DemosApi {
     static final String DEMOS = WebServer.API + "/demos";
     static final String DELETE = WebServer.API + "/demos/delete";
     static final String CONVERT = WebServer.API + "/demos/convert";
-    /** A movie as the page plays it: in the page, a part of it at a time as a video element asks. */
+    /** A movie: played in the page, a part of it at a time as a video element asks; downloaded with {@code download=1}. */
     static final String FILE = WebServer.API + "/demos/file";
     private static final Pattern RANGE = Pattern.compile("bytes=(\\d*)-(\\d*)");
 
@@ -97,7 +97,7 @@ final class DemosApi {
         return out;
     }
 
-    /** A movie served to be played: the whole file, or the bytes a range asks — a video element seeks so. */
+    /** A movie served: the whole file, or the bytes a range asks — a video element seeks so —; an attachment when downloaded. */
     private static void served(HttpExchange ex, JTests application) throws IOException {
         if (!Http.METHOD_GET.equals(ex.getRequestMethod())) {
             ex.getResponseHeaders().set("Allow", Http.METHOD_GET);
@@ -114,6 +114,7 @@ final class DemosApi {
         String name = file.getFileName().toString();
         long size = Files.size(file);
         ex.getResponseHeaders().set("Content-Type", MovieFormat.named(name.substring(name.lastIndexOf('.') + 1)).contentType());
+        if (Http.query(ex, "download") != null) ex.getResponseHeaders().set("Content-Disposition", "attachment; filename=\"" + name + "\"");
         ex.getResponseHeaders().set("Accept-Ranges", "bytes");
         long first = 0;
         long last = size - 1;

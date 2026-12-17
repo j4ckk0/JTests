@@ -25,8 +25,6 @@ import static org.jtools.jtests.api.ApiBodies.number;
 import static org.jtools.jtests.api.ApiBodies.text;
 
 import java.io.IOException;
-import java.io.OutputStream;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -35,11 +33,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.logging.Logger;
 
-import com.sun.net.httpserver.HttpExchange;
 
 import org.jtools.framework.server.Answer;
 import org.jtools.framework.server.Exchange;
-import org.jtools.framework.server.Http;
 import org.jtools.framework.server.WebServer;
 import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.JTests;
@@ -90,8 +86,7 @@ final class BuildApi {
     static final String DEMO_PLAY = WebServer.API + "/chat/demo/play";
     static final String DEMO_PAUSE = WebServer.API + "/chat/demo/pause";
     static final String DEMO_STOP = WebServer.API + "/chat/demo/stop";
-    /** A demo's movie: the file once written, the movie's line put away. */
-    static final String MOVIE = WebServer.API + "/chat/movie";
+    /** The movie's line put away; its file is the Demos view's ({@link DemosApi#FILE}). */
     static final String MOVIE_FORGET = WebServer.API + "/chat/movie/forget";
     /**
      * The FFmpeg that writes a movie as MP4 or WebM, and the formats it may be written as: the FFmpeg in use, the one
@@ -159,7 +154,6 @@ final class BuildApi {
                 .post(MOVIE_FFMPEG_CHOOSE, ffmpeg(ex -> application.ffmpeg().choose(text(ex.jsonObject(), "path")), application))
                 .post(MOVIE_FFMPEG_DOWNLOAD, ffmpeg(ex -> application.ffmpeg().startDownload(), application))
                 .post(MOVIE_FFMPEG_CANCEL, ffmpeg(ex -> application.ffmpeg().cancelDownload(), application))
-                .handle(MOVIE, ex -> movieFile(ex, application))
                 .post(MOVIE_FORGET, chat(ex -> application.forgetMovie()))
                 .get(DOM, ex -> dom(application.readDom()))
                 .post(ANALYSE, ex -> {
@@ -299,31 +293,6 @@ final class BuildApi {
         out.put("failure", movie.failure() == null ? null : movie.failure().in(language));
         out.put("cut", movie.cut());
         return out;
-    }
-
-    /** A demo's movie downloaded from the exports folder, streamed: a movie may weigh tens of megabytes. */
-    private static void movieFile(HttpExchange ex, JTests application) throws IOException {
-        // the server closes the exchange once the handler returns
-        if (!Http.METHOD_GET.equals(ex.getRequestMethod())) {
-            ex.getResponseHeaders().set("Allow", Http.METHOD_GET);
-            Http.error(ex, 405, "GET only");
-            return;
-        }
-        Path file;
-        try {
-            file = application.movieFile(Http.query(ex, "name"));
-        } catch (JTestsException refused) {
-            Http.error(ex, 404, refused.getMessage());
-            return;
-        }
-        String name = file.getFileName().toString();
-        MovieFormat format = MovieFormat.named(name.substring(name.lastIndexOf('.') + 1));
-        ex.getResponseHeaders().set("Content-Type", format.contentType());
-        ex.getResponseHeaders().set("Content-Disposition", "attachment; filename=\"" + name + "\"");
-        ex.sendResponseHeaders(200, Files.size(file));
-        try (OutputStream out = ex.getResponseBody()) {
-            Files.copy(file, out);
-        }
     }
 
     /** The movie a demo is filmed for: "gif", "mp4" or "webm"; null for none. */

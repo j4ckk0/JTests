@@ -182,7 +182,7 @@ export class DemoDetail {
   protected readonly link = demoLink;
 
   protected download(name: string): void {
-    downloadFrom(this.api.movieUrl(name), name);
+    downloadFrom(this.api.demoFileUrl(name, true), name);
   }
 
   protected delete(name: string): void {
