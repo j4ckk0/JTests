@@ -269,7 +269,8 @@ public final class BuildSession {
                 Browser.PageSnapshot page = site.browser().snapshot();
                 return new QuestionSources(site.scrub(page.url()), site.scrub(page.ariaTree()), map);
             } catch (BrowserException unreadable) {
-                LOG.info(() -> "page not read for a question: " + unreadable.getMessage());
+                String why = site.scrub(String.valueOf(unreadable.getMessage()));
+                LOG.info(() -> "page not read for a question: " + why);
                 return new QuestionSources("", "", map);
             }
         }

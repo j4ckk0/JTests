@@ -80,6 +80,8 @@ class PassagesTest {
         String map = """
                 # Site map — https://shop.example
 
+                Analysed by JTests on 2026-12-16 07:08.
+                Purposes and other names written by: Ollama qwen3:1.7b
                 About the site: a shop.
 
                 ## Pages
@@ -93,7 +95,7 @@ class PassagesTest {
         List<Passages.Passage> pages = Passages.ofSiteMap(map);
         assertEquals(List.of("", "/", "/cart.html"), pages.stream().map(Passages.Passage::heading).toList());
         List<Passages.Passage> chosen = Passages.chosen("what's on the basket page?", pages, 1, 2_000);
-        assertTrue(chosen.getFirst().text().contains("About the site"), "what the site is, whatever is asked");
+        assertEquals("About the site: a shop.", chosen.getFirst().text(), "what the site is, whatever is asked; never how the map was made");
         assertEquals("/cart.html", chosen.get(1).heading());
     }
 }

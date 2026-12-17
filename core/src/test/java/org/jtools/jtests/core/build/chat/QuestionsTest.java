@@ -32,10 +32,10 @@ class QuestionsTest {
     @Test
     void readsAQuestionAboutTheSiteOrJTestsInEnglishAndFrench() {
         for (String question : List.of("is there a search box on the home page?", "what's on the basket page?", "which links does the menu have?",
-                "how do I export my tests?", "what is Demo for", "ok so where is the logout button?", "tell me about the account page",
+                "how do I export my tests?", "what is Demo for", "ok so where is the logout button?", "tell me about the account page?",
                 "can I export a test as a Playwright spec?", "y a-t-il un champ de recherche ?", "à quoi sert la démo ?",
                 "le site a-t-il un champ pour un code promo ?", "la page est-elle en anglais ?", "bonjour, comment exporter mes tests ?",
-                "est-ce qu'il y a des messages d'erreur sur cette page ?", "décris la page d'accueil")) {
+                "est-ce qu'il y a des messages d'erreur sur cette page ?", "pourquoi la connexion échoue")) {
             assertTrue(Questions.isQuestion(question), question);
             assertFalse(Questions.isOrder(question), question);
         }
@@ -52,5 +52,15 @@ class QuestionsTest {
         assertFalse(Questions.isQuestion("add the backpack?"), "an order said with a doubt");
         assertFalse(Questions.isQuestion("do step 4 again"), "\"do\" as an order, no question mark");
         assertFalse(Questions.isOrder("the basket page"), "neither: Ask a question takes it as a question");
+    }
+
+    @Test
+    void readsAnOrderThatStartsAsAQuestionMayAsNoQuestionWithoutAQuestionMark() {
+        for (String order : List.of("when the cart opens, check the total", "where it says Name, type Alice", "comment on the first post",
+                "describe the problem in the Details field", "quand la page s'ouvre, vérifie le total", "how about removing step 3",
+                "tell me about the account page", "que le total soit 42 €")) {
+            assertFalse(Questions.isQuestion(order), order);
+        }
+        assertFalse(Questions.isOrder("tell me about the account page"), "Ask a question takes it as a question all the same");
     }
 }

@@ -71,6 +71,10 @@ public final class Passages {
             java.util.Map.entry("bouto", "butto"), java.util.Map.entry("verif", "check"), java.util.Map.entry("rappo", "repor"),
             java.util.Map.entry("ordin", "compu"), java.util.Map.entry("fenet", "windo"));
 
+    /** The map's lines about the map itself — when it was made, by which model —, which a model takes for the site's. */
+    private static final java.util.regex.Pattern ABOUT_THE_MAP = java.util.regex.Pattern.compile(
+            "Analysed by JTests|Every page its links|Not analysed yet|Purposes and other names written by|\"Analyse the site\" renews");
+
     private Passages() {}
 
     /**
@@ -109,7 +113,7 @@ public final class Passages {
                 text.setLength(0);
                 // a page under its address; the user's notes under "Notes"
                 heading = line.substring(line.indexOf(' ')).strip();
-            } else if (!line.isBlank()) {
+            } else if (!line.isBlank() && !line.startsWith("# ") && !ABOUT_THE_MAP.matcher(line).lookingAt()) {
                 text.append(line.strip()).append('\n');
             }
         }

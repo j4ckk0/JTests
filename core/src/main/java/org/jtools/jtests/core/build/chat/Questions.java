@@ -37,18 +37,21 @@ public final class Questions {
             + "would\\s+you|will\\s+you|peux-tu|pouvez-vous|pourrais-tu|pourriez-vous|veux-tu|voulez-vous|tu\\s+peux|vous\\s+pouvez|"
             + "tu\\s+pourrais|vous\\s+pourriez|est-ce\\s+que\\s+(?:tu|vous)\\s+(?:peux|pouvez|pourrais|pourriez|veux|voulez)|veuillez|"
             + "merci\\s+de|s'il\\s+te\\s+pla[iî]t|s'il\\s+vous\\s+pla[iî]t)(?![\\p{L}])");
-    /** A question's first words, whatever ends it: "what is Demo for", "comment exporter mes tests". */
-    private static final Pattern ASKING = Pattern.compile("(?U)^(?:what(?:'s|’s)?|which|where(?:'s|’s)?|when|who(?:'s|’s)?|whose|why|"
-            + "how(?:'s|’s)?|(?:[àa]|de|pour)\\s+quoi|qu['’]|que|quoi|quel(?:le)?s?|lequel|laquelle|lesquel(?:le)?s|où|quand|qui|pourquoi|comment|combien|"
-            + "est-ce|y\\s+a-t-il|y-a-t-il|a-t-on|peut-on|dois-je|puis-je)(?![\\p{L}])");
+    /**
+     * A question's first words, which no order starts with, whatever ends it: "what is Demo for", "pourquoi la connexion
+     * échoue". Never "when", "where", "quand", "comment", which start orders too: "when the cart opens, check the total".
+     */
+    private static final Pattern ASKING = Pattern.compile("(?U)^(?:what(?:'s|’s)?|which|who(?:'s|’s)?|whose|why|how(?:'s|’s)?(?!\\s+about)|"
+            + "(?:[àa]|de|pour)\\s+quoi|qu['’]est-ce|quel(?:le)?s?|lequel|laquelle|lesquel(?:le)?s|pourquoi|combien|y\\s+a-t-il|y-a-t-il)(?![\\p{L}])");
+    /** A question's first words when a question mark ends it: "where is the logout?", "comment exporter mes tests ?". */
+    private static final Pattern ASKED = Pattern.compile("(?U)^(?:where(?:'s|’s)?|when|qu['’]|que|quoi|où|quand|qui|comment|est-ce|"
+            + "a-t-on|peut-on|dois-je|puis-je|tell\\s+me|describe|explain|dis-moi|dites-moi|d[ée]cris|d[ée]crivez|explique|expliquez|"
+            + "parle-moi|parlez-moi)(?![\\p{L}])");
     /** A question's first word when a question mark ends it: "is there …?", "does the site …?", "can I …?". */
     private static final Pattern AUXILIARY = Pattern.compile("(?U)^(?:is|are|was|were|isn['’]t|aren['’]t|does|do|did|doesn['’]t|don['’]t|"
             + "has|have|had|can\\s+(?:i|we|one)|could\\s+(?:i|we)|may\\s+i|should\\s+(?:i|we)|shall\\s+(?:i|we)|will\\s+(?:it|the|this|my)|am\\s+i)(?![\\p{L}])");
     /** A French question by inversion: "le site a-t-il …?", "la page est-elle …?", "puis-je …?". */
     private static final Pattern INVERSION = Pattern.compile("(?U)\\p{L}+-(?:t-)?(?:il|elle|ils|elles|on|je|nous|vous)(?![\\p{L}])");
-    /** A request for what something is: "tell me about the basket page", "décris la page d'accueil". */
-    private static final Pattern TELL_ME = Pattern.compile("(?U)^(?:tell\\s+me|describe|explain|dis-moi|dites-moi|d[ée]cris|d[ée]crivez|"
-            + "explique|expliquez|parle-moi|parlez-moi)(?![\\p{L}])");
 
     /** A step's verb, said as an order: "click the basket", "ouvre le panier". */
     private static final Pattern ORDER = Pattern.compile("(?U)^(?:click|tap|press|open|go|navigate|visit|type|enter|fill|write|select|choose|"
@@ -72,14 +75,16 @@ public final class Questions {
     }
 
     /**
-     * Whether the message asks a question rather than for something to be done: it starts as a question does ("what",
-     * "comment", "tell me about"), or a question mark ends it after an auxiliary ("is there …?") or a French inversion
-     * ("le site a-t-il …?"); never a request ("can you …?", "peux-tu …?"), nor an order said with a doubt ("add it?").
+     * Whether the message asks a question rather than for something to be done — strictly, as Build takes it: a
+     * question would be made steps of, an order taken for a question would not be done. It starts with words no order
+     * starts with ("what", "pourquoi"), or a question mark ends it after a question's first words ("where …?",
+     * "comment …?", "tell me about …?"), an auxiliary ("is there …?") or a French inversion ("le site a-t-il …?");
+     * never a request ("can you …?", "peux-tu …?"), nor an order said with a doubt ("add it?").
      */
     public static boolean isQuestion(String message) {
         String said = FILLER.matcher(message.strip().toLowerCase(Locale.ROOT)).replaceFirst("");
         if (said.isEmpty() || REQUEST.matcher(said).lookingAt()) return false;
-        if (ASKING.matcher(said).lookingAt() || TELL_ME.matcher(said).lookingAt()) return true;
-        return said.endsWith("?") && (AUXILIARY.matcher(said).lookingAt() || INVERSION.matcher(said).find());
+        if (ASKING.matcher(said).lookingAt()) return true;
+        return said.endsWith("?") && (ASKED.matcher(said).lookingAt() || AUXILIARY.matcher(said).lookingAt() || INVERSION.matcher(said).find());
     }
 }

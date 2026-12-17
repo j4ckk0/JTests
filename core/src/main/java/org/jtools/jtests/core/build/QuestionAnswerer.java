@@ -70,8 +70,9 @@ final class QuestionAnswerer {
         BuildSession.QuestionSources found = session.questionSources();
         String map = Passages.text(Passages.chosen(asked, Passages.ofSiteMap(found.map()), 1, MOST_MAP));
         int room = Math.max(0, Math.min(model.maxPageChars(), MOST_SOURCES) - map.length() - Passages.text(guide).length());
-        String page = found.page().length() > room ? found.page().substring(0, room) : found.page();
-        ModelRequest request = QuestionPrompt.of(asked, new QuestionPrompt.Sources(found.pageAddress(), page, map, guide));
+        boolean cut = found.page().length() > room;
+        String page = cut ? found.page().substring(0, room) : found.page();
+        ModelRequest request = QuestionPrompt.of(asked, new QuestionPrompt.Sources(found.pageAddress(), page, cut, map, guide));
         String answer;
         try {
             answer = job.waitFor(() -> model.answer(request));
@@ -89,6 +90,7 @@ final class QuestionAnswerer {
             case MAP -> Said.of("ask.fromMap");
             case GUIDE -> guide.isEmpty() ? Said.of("ask.fromGuideAlone") : Said.of("ask.fromGuide", sections(guide));
             case NONE -> found.map().isEmpty() ? Said.of("ask.fromNothingNoMap") : Said.of("ask.fromNothing");
+            case UNSAID -> Said.of("ask.fromUnsaid");
         };
         Said said = Said.sentences(Said.asIs(session.scrub(read.text())), from);
         if (read.check().isEmpty()) session.addToChat(Kind.INFO, said);
