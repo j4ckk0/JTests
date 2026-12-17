@@ -22,6 +22,7 @@ package org.jtools.jtests.core.build;
 
 import java.net.URI;
 import java.util.List;
+import java.util.function.Supplier;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
@@ -52,6 +53,8 @@ final class SiteConnection {
      * is scrubbed of. Volatile: the chat scrubs without the lock.
      */
     private volatile Credentials known = Credentials.none();
+    /** The login given this session for the site worked on, read at each scrub: known before the browser is given it. */
+    private volatile Supplier<Credentials> given = Credentials::none;
     private List<BrowserStep> loginSteps = List.of();
     private boolean loginByHand;
     /** Whether the browser has a window the user sees: a demo's, a login by hand's, the user's showing; Build's works out of sight. */
@@ -215,8 +218,16 @@ final class SiteConnection {
 
     boolean loginByHand() { return loginByHand; }
 
-    /** A text that leaves the browser, without the credentials. */
-    String scrub(String text) { return known.scrub(text); }
+    /** Where the login given for the site worked on is read: what every text is scrubbed of too. */
+    void scrubAlso(Supplier<Credentials> given) { this.given = given; }
+
+    /** A text that leaves the browser, without the credentials: the login given for the site, and the browser's. */
+    String scrub(String text) {
+        Credentials login = given.get(), held = known;
+        String scrubbed = login.scrub(text);
+        boolean same = held.username().equals(login.username()) && held.password().equals(login.password());
+        return same ? scrubbed : held.scrub(scrubbed);
+    }
 
     /** A browser's or a model's failure, in words for the user, without the credentials. */
     JTestsException failure(Exception failure) {

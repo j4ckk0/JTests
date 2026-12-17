@@ -106,6 +106,12 @@ public final class BuildSession {
     /** {@code models} gives the model the user chose, or refuses when there is none. */
     public BuildSession(Browsers browsers, Supplier<LanguageModel> models) {
         this.site = new SiteConnection(browsers);
+        // the login given for the site worked on, read without the lock, as the chat is: known before the site is opened
+        site.scrubAlso(() -> {
+            Conversation talking = conversation;
+            BuildState now = state;
+            return talking == null || now == null ? Credentials.none() : talking.loginOf(now.siteId());
+        });
         this.learner = new MapLearner(site);
         this.models = models;
         this.demo = new DemoControl(lock, site, said -> message = said, this::publish);
@@ -337,15 +343,8 @@ public final class BuildSession {
         return addToChatAtOnce(kind, Said.asIs(text));
     }
 
-    /**
-     * That text with the site's credentials taken out: the login given this session for the test's site — known before
-     * the site is opened —, else the one its browser was given. Read without the lock, as the chat is.
-     */
-    String scrub(String text) {
-        Conversation talking = conversation;
-        Credentials given = talking == null ? Credentials.none() : talking.loginOf(state.siteId());
-        return given.isEmpty() ? site.scrub(text) : given.scrub(text);
-    }
+    /** That text with the site's credentials taken out: see {@link SiteConnection#scrub}. */
+    String scrub(String text) { return site.scrub(text); }
 
     /** The state as the last operation left it, with the conversation as it is now: read without the lock. */
     BuildState withTheChatNow() {

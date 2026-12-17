@@ -1440,6 +1440,45 @@ class ChatAndLibraryTest {
     }
 
     @Test
+    void aPageShowingTheUsernameIsScrubbedBeforeTheModelReadsItInATestWithoutLoginSteps(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+        // a test made before the site's login was given: it has no login steps
+        JTests before = new JTests(visible -> new BuildSessionTest.FakeBrowser(), settings -> CLICK_ORDERS, ModelSettingsStore.inMemory(), workbench);
+        before.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        before.createTest(site.id(), "OpenOrders");
+        before.chat("Open the orders");
+        awaitEnd(before);
+        before.close();
+
+        List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
+        LanguageModel model = new LanguageModel() {
+            @Override
+            public String answer(ModelRequest request) throws ModelException {
+                asked.add(request.system() + "\n" + request.question());
+                return CLICK_ORDERS.answer(request);
+            }
+
+            @Override
+            public String describe() { return "fake"; }
+        };
+        JTests jtests = new JTests(visible -> new BuildSessionTest.FakeBrowser() {
+            @Override
+            public PageSnapshot snapshot() {
+                return new PageSnapshot("https://app.example/home", "Home", "- text \"Welcome, alice.martin\"\n- link \"Orders\"");
+            }
+        }, settings -> model, ModelSettingsStore.inMemory(), workbench);
+        jtests.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        jtests.giveLogin(site.id(), "alice.martin", "Tr0ub4dor-3");
+        jtests.chooseTest(site.id(), "OpenOrders");
+        jtests.chat("Open the orders again");
+        awaitEnd(jtests);
+        assertFalse(asked.isEmpty(), "the model was asked");
+        assertTrue(asked.stream().noneMatch(text -> text.contains("alice.martin")), String.valueOf(asked));
+        jtests.close();
+    }
+
+    @Test
     void neverAsksWhatAnEnqueuedSentenceIsItIsTakenAsSent(@TempDir Path folder) throws Exception {
         Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
         java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);

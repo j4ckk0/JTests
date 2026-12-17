@@ -160,10 +160,11 @@ them, with nothing else to install.
 - An API key goes to a model's server without your click only when the server is on this computer, now checked by
   JTests itself, not by its page; a host named like *127.example.com* is no longer taken for this computer, there nor
   for a download over HTTP.
-- **A site's login stays scrubbed in Build**: once Build had played again a test without login steps, from the next
-  message on the site's username and password were no longer taken out of what the chat says, of the page a model
-  reads, nor of the browser's failures; nor of a sentence said while the site was being opened. They are now, from the
-  moment the login is given; an order's words kept for *undo* are scrubbed when it is taken.
+- **A site's login stays scrubbed in Build**: a test without login steps is played again without the login, and the
+  site's username and password were then no longer taken out of what the chat says, of the page a model reads, nor
+  of the browser's failures — for a test made before its login was given, from its first message —; nor of a sentence
+  said while the site was being opened. They are now, from the moment the login is given; an order's words kept for
+  *undo* are scrubbed when it is taken.
 - A step after one that did not pass reads *not run* in Tests and Build, as in a run's detail; it read *aborted*.
 - *Done*, in *Let me show you*, waits until each thing you did is a step, however many: it gave up after 5 s.
 - JTests ended during FFmpeg's download leaves nothing of it in `~/.jtests/ffmpeg/`; a run opened by its link is found
