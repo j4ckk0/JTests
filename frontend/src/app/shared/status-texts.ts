@@ -5,7 +5,7 @@ import { RunStatus } from '../api.service';
  * shown, as each place words them. A code a map does not know is shown as it is.
  */
 
-/** A test's last result in the Tests view, and a step's in Build: "aborted" said so. */
+/** A test's last result in the Tests view, and a step's in Build: "aborted", a step after one that did not pass, reads "not run". */
 export const OUTCOME: Record<string, string | undefined> = {
   passed: 'tests.outcome.passed',
   failed: 'tests.outcome.failed',
@@ -13,10 +13,7 @@ export const OUTCOME: Record<string, string | undefined> = {
   skipped: 'tests.outcome.skipped',
 };
 
-/**
- * A test's or a step's result in a run's detail: aborted and skipped both read "not run", where the Tests view says
- * "aborted" (OUTCOME).
- */
+/** A test's or a step's result in a run's detail: aborted and skipped both read "not run". */
 export const RESULT_STATUS: Record<string, string> = {
   passed: 'runs.result.passed',
   failed: 'runs.result.failed',
