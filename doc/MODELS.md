@@ -15,6 +15,10 @@ links were checked on 2026-12-13.
 A small model misses elements at times. Analysing the site first (*Analyse the site*) and writing a step per line
 help it the most.
 
+A small model also writes on without stopping at times. Each answer has a length it may take, far beyond what it
+needs: past it, the model is stopped long before the 3-minute limit, and JTests says so: ask again. On a server
+other than Ollama, a model's reasoning, when on, counts in that length.
+
 ## Ollama: a model on your computer, step by step
 
 Ollama runs models on your computer and serves them to JTests. Nothing leaves the computer.

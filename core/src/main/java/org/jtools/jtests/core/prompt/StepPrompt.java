@@ -34,6 +34,9 @@ import org.jtools.jtests.core.step.BrowserStep;
  */
 public final class StepPrompt {
 
+    /** One step or a "done" with its summary: a short JSON object, under a hundred tokens. */
+    static final int ANSWER_TOKENS = 512;
+
     static final String SYSTEM = """
             You guide a person through a web application, one step at a time, in a browser they watch.
             You are given their request, the steps already done, the current page as an ARIA snapshot, and the
@@ -142,6 +145,6 @@ public final class StepPrompt {
         if (!feedback.isEmpty()) {
             question.append("\nYour previous answer was refused: ").append(feedback).append("\nAnswer again.\n");
         }
-        return ModelRequest.text(SYSTEM, question.toString());
+        return ModelRequest.text(SYSTEM, question.toString(), ANSWER_TOKENS);
     }
 }

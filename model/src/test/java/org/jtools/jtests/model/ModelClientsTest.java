@@ -88,6 +88,24 @@ class ModelClientsTest {
     }
 
     @Test
+    void asksForNoLongerAnAnswerThanTheRequestSaysAndRefusesOneCutThere() throws Exception {
+        String url = serve(200, "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"ok\"},\"finish_reason\":\"stop\"}]}");
+        OpenAiCompatibleModel model = new OpenAiCompatibleModel("Ollama", url, "qwen3:1.7b", "", true);
+        assertEquals("ok", model.answer(ModelRequest.text("s", "q", 1_024)));
+        assertEquals(1_024L, ((Number) ((Map<?, ?>) Json.parse(requestBody)).get("max_tokens")).longValue());
+        model.answer(ModelRequest.text("s", "q"));
+        assertEquals((long) ModelRequest.FEW_PARAGRAPHS, ((Number) ((Map<?, ?>) Json.parse(requestBody)).get("max_tokens")).longValue());
+
+        server.stop(0);
+        // what Ollama answers when the cap stops a model that writes on
+        String cut = serve(200, "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"answer\\\": \\\"The menu holds\"},"
+                + "\"finish_reason\":\"length\"}],\"usage\":{\"completion_tokens\":20}}");
+        ModelException stopped = assertThrows(ModelException.class,
+                () -> new OpenAiCompatibleModel("Ollama", cut, "qwen3:1.7b", "", true).answer(ModelRequest.text("s", "q", 20)));
+        assertTrue(stopped.getMessage().startsWith("Ollama was stopped: its answer ran past the 20 tokens it may take."), stopped.getMessage());
+    }
+
+    @Test
     void listsTheModelsAnOpenAiCompatibleServerServes() throws Exception {
         // what Ollama answers on /v1/models
         String url = serve(200, "{\"object\":\"list\",\"data\":[{\"id\":\"qwen2.5:7b\",\"object\":\"model\"},"

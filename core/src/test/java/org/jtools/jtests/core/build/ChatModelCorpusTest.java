@@ -325,6 +325,7 @@ class ChatModelCorpusTest {
             body.put("model", model);
             body.put("stream", false);
             body.put("reasoning_effort", "none");
+            body.put("max_tokens", request.answerTokens());
             body.put("messages", List.of(Map.of("role", "system", "content", request.system()), Map.of("role", "user", "content", request.question())));
             HttpRequest post = HttpRequest.newBuilder(URI.create(url.replaceAll("/+$", "") + "/v1/chat/completions")).timeout(Duration.ofMinutes(3))
                     .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(Json.write(body))).build();
@@ -334,6 +335,7 @@ class ChatModelCorpusTest {
                 if (Json.parse(response.body()) instanceof Map<?, ?> answer && answer.get("choices") instanceof List<?> choices && !choices.isEmpty()
                         && choices.getFirst() instanceof Map<?, ?> choice && choice.get("message") instanceof Map<?, ?> message
                         && message.get("content") instanceof String content) {
+                    if ("length".equals(choice.get("finish_reason"))) throw new ModelException("cut at " + request.answerTokens() + " tokens");
                     return content;
                 }
                 throw new ModelException("not a chat completion: " + response.body());

@@ -45,6 +45,8 @@ public final class PageNamesPrompt {
 
     /** How many pages one question describes: a larger map is asked about in parts. */
     public static final int PAGES_PER_QUESTION = 15;
+    /** Room for the site's sentence and the pages asked about, each with a sentence and its names, several times over. */
+    static final int ANSWER_TOKENS = 3_072;
     static final int MAX_NAMES = 6;
     static final int MAX_NAME = 40;
     static final int MAX_SENTENCE = 160;
@@ -88,7 +90,7 @@ public final class PageNamesPrompt {
             question.append('\n');
         }
         question.append("PAGE DATA>>>\n");
-        return ModelRequest.text(SYSTEM, question.toString());
+        return ModelRequest.text(SYSTEM, question.toString(), ANSWER_TOKENS);
     }
 
     /**

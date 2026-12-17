@@ -81,6 +81,7 @@ public final class OpenAiCompatibleModel implements LanguageModel {
         body.put("stream", false);
         // a thinking model (qwen3…) answers at once with its reasoning off: on a laptop, thinking takes minutes
         if (ollama) body.put("reasoning_effort", "none");
+        body.put("max_tokens", request.answerTokens());
         body.put("messages", List.of(Map.of("role", "system", "content", request.system()), Map.of("role", "user", "content", userContent)));
         HttpRequest.Builder post = HttpRequest.newBuilder(chatUrl).timeout(TIMEOUT)
                 .header("Content-Type", "application/json")
@@ -100,7 +101,7 @@ public final class OpenAiCompatibleModel implements LanguageModel {
             Thread.currentThread().interrupt();
             throw new ModelException("Interrupted while " + name + " was answering.");
         }
-        return contentOf(response, request.hasScreenshot());
+        return contentOf(response, request);
     }
 
     @Override
@@ -141,7 +142,8 @@ public final class OpenAiCompatibleModel implements LanguageModel {
         throw new ModelException(name + " answered something that is not a list of models.");
     }
 
-    private String contentOf(HttpResponse<String> response, boolean withScreenshot) throws ModelException {
+    private String contentOf(HttpResponse<String> response, ModelRequest request) throws ModelException {
+        boolean withScreenshot = request.hasScreenshot();
         Object json;
         try {
             json = Json.parse(response.body());
@@ -160,6 +162,12 @@ public final class OpenAiCompatibleModel implements LanguageModel {
         if (json instanceof Map<?, ?> answer && answer.get("choices") instanceof List<?> choices && !choices.isEmpty()
                 && choices.getFirst() instanceof Map<?, ?> choice && choice.get("message") instanceof Map<?, ?> message
                 && message.get("content") instanceof String content) {
+            // an answer cut at its cap is a model writing on without end: never shown, nor read, as an answer
+            if ("length".equals(choice.get("finish_reason"))) {
+                throw new ModelException(name + " was stopped: its answer ran past the " + request.answerTokens()
+                        + " tokens it may take" + (ollama ? "" : " (a model's reasoning, when on, counts in them)")
+                        + ". A small model sometimes writes on without end: ask again, or choose a larger model.");
+            }
             return content;
         }
         throw new ModelException(name + " answered something that is not a chat completion.");

@@ -3,6 +3,15 @@
 What each version brought, newest first: `scripts/linux/release.sh` publishes a version with its "## <version>"
 section as the notes.
 
+## 1.6.0
+
+- **A model that writes on without stopping is stopped far sooner** than the 3-minute limit: on a laptop's processor
+  alone, after about 45 s for a question or a step. JTests now tells an Ollama, llama.cpp or other OpenAI-compatible
+  server the most each answer may take: a question's answer 512 tokens, a step 512, an edit of the steps 2,048, a
+  page's description 2,048, a site's page names 3,072 — each well above the longest answer it asks for. In *Ask a
+  question*, qwen3:1.7b twice ran on past 2,000 tokens on one question, where its answers take 30 to 240. An answer
+  stopped there is refused with its reason, never shown as an answer.
+
 ## 1.5.0
 
 The integrated model in one step: JTests downloads llama.cpp and Qwen3-1.7B from their authors, checks them, and runs

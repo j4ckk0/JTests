@@ -23,17 +23,31 @@ package org.jtools.jtests.core.port;
 import java.util.Objects;
 
 /**
- * What JTests asks a language model: its instructions, the question, and — for a screenshot's analysis — the page
- * as a PNG image, which only a model that reads images can answer.
+ * What JTests asks a language model: its instructions, the question, — for a screenshot's analysis — the page as a
+ * PNG image, which only a model that reads images can answer, and the most tokens its answer may take. That cap stops
+ * a small model that writes on without end: such an answer is refused long before the time allowed runs out,
+ * instead of holding the chat until then. Each prompt sets it far above the longest answer it asks for.
  */
-public record ModelRequest(String system, String question, byte[] screenshotPng) {
+public record ModelRequest(String system, String question, byte[] screenshotPng, int answerTokens) {
+
+    /** An answer of a few paragraphs: what a request that says no other cap may take. */
+    public static final int FEW_PARAGRAPHS = 2_048;
 
     public ModelRequest {
         Objects.requireNonNull(system, "system");
         Objects.requireNonNull(question, "question");
+        if (answerTokens <= 0) throw new IllegalArgumentException("answerTokens: " + answerTokens);
     }
 
-    public static ModelRequest text(String system, String question) { return new ModelRequest(system, question, null); }
+    public ModelRequest(String system, String question, byte[] screenshotPng) {
+        this(system, question, screenshotPng, FEW_PARAGRAPHS);
+    }
+
+    public static ModelRequest text(String system, String question) { return text(system, question, FEW_PARAGRAPHS); }
+
+    public static ModelRequest text(String system, String question, int answerTokens) {
+        return new ModelRequest(system, question, null, answerTokens);
+    }
 
     public boolean hasScreenshot() { return screenshotPng != null && screenshotPng.length > 0; }
 }

@@ -34,6 +34,9 @@ import org.jtools.jtests.core.port.ModelRequest;
  */
 public final class EditPrompt {
 
+    /** One edit; "several" on a long test names each of its steps: room for some fifty of them. */
+    static final int ANSWER_TOKENS = 2_048;
+
     static final String SYSTEM = """
             You turn a person's sentence about the steps of an automated web test into ONE edit of those steps.
             You are given the test's own steps, each with its number, and the sentence.
@@ -108,7 +111,7 @@ public final class EditPrompt {
             question.append("\n").append(feedback.strip()).append(" Answer again.\n");
         }
         question.append("\nAnswer with the JSON of ONE edit.\n");
-        return ModelRequest.text(SYSTEM, question.toString());
+        return ModelRequest.text(SYSTEM, question.toString(), ANSWER_TOKENS);
     }
 
     /**

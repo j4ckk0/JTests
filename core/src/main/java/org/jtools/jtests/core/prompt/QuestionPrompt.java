@@ -57,6 +57,8 @@ public final class QuestionPrompt {
 
     /** The longest answer shown; the longest check suggested. */
     static final int MOST_ANSWER = 2_000, MOST_CHECK = 300;
+    /** Twice the longest answer seen, and about the 2,000 characters the chat keeps of one. */
+    static final int ANSWER_TOKENS = 512;
 
     static final String SYSTEM = """
             You answer a person's question about the web site they are testing, or about JTests, the program they use \
@@ -118,7 +120,7 @@ public final class QuestionPrompt {
         asked.append("The one page open in the browser now").append(sources.page().isEmpty() ? " (none: the site is not open)"
                 : " (" + sources.pageAddress() + (sources.pageCut() ? "; cut short: it goes on" : "") + "; for a question about this page only)")
                 .append(":\n<<<PAGE\n").append(sources.page()).append("\nPAGE>>>");
-        return ModelRequest.text(SYSTEM, asked.toString());
+        return ModelRequest.text(SYSTEM, asked.toString(), ANSWER_TOKENS);
     }
 
     /** The model's answer read: its JSON, else its whole text as the answer, its source unsaid. */
