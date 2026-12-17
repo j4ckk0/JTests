@@ -183,34 +183,77 @@ public final class Ffmpeg {
         long frames = Math.max(1, (ended - start) * FPS / 1000);
         List<String> command = new ArrayList<>(List.of(program.toString(), "-hide_banner", "-loglevel", "error", "-y",
                 // the frames as JTests passes them: JPEG pictures one after another, ten a second
-                "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", Integer.toString(FPS), "-i", "-",
-                // even sizes and 4:2:0 colours: what every player of an MP4 or a WebM reads
-                "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-pix_fmt", "yuv420p"));
-        // an MP4 without x264 is MPEG-4 Part 2, whose default bitrate blurs a page's text: its quality asked instead
-        if (format == MovieFormat.MP4 && !writesH264()) command.addAll(List.of("-q:v", "3"));
+                "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", Integer.toString(FPS), "-i", "-"));
+        command.addAll(videoOptions(format));
         command.addAll(List.of("-f", format.extension(), out.toString()));
+        run(command, frameStream -> {
+            int shown = 0;
+            byte[] picture = Files.readAllBytes(shots.getFirst().jpeg());
+            for (long frame = 0; frame < frames; frame++) {
+                long at = start + frame * 1000 / FPS;
+                int before = shown;
+                while (shown + 1 < shots.size() && shots.get(shown + 1).millis() <= at) shown++;
+                if (shown != before) picture = atFilmSize(shots.get(shown), shots.getFirst());
+                frameStream.write(picture);
+            }
+        }, Duration.ofMinutes(5).plusMillis(2 * (ended - start)));
+    }
+
+    /** What it writes {@code in}, a movie of any format, as when converting: a GIF too, when it has GIF's encoder. */
+    public Set<MovieFormat> conversions() {
+        Set<MovieFormat> formats = EnumSet.noneOf(MovieFormat.class);
+        formats.addAll(formats());
+        try {
+            if (names(ask("-muxers"), "E").contains("gif") && names(ask("-encoders"), "V").contains("gif")) formats.add(MovieFormat.GIF);
+        } catch (IOException notAnswered) {
+            return Set.of();
+        }
+        return formats;
+    }
+
+    /** Writes the movie {@code in} again as {@code format} to {@code out}: a demo's movie in another format. */
+    public void convert(Path in, MovieFormat format, Path out) throws IOException {
+        List<String> command = new ArrayList<>(List.of(program.toString(), "-hide_banner", "-loglevel", "error", "-y", "-i", in.toString()));
+        // a GIF's 256 colours chosen from the movie's own, and played over and over as JTests' own GIFs are
+        if (format == MovieFormat.GIF) command.addAll(List.of("-vf", "split[a][b];[a]palettegen[p];[b][p]paletteuse", "-loop", "0"));
+        else command.addAll(videoOptions(format));
+        command.addAll(List.of("-f", format.extension(), out.toString()));
+        run(command, null, Duration.ofMinutes(10));
+    }
+
+    /** An MP4's or a WebM's options: what every player reads, and a page's text kept sharp. */
+    private List<String> videoOptions(MovieFormat format) {
+        // even sizes and 4:2:0 colours: what every player of an MP4 or a WebM reads
+        List<String> options = new ArrayList<>(List.of("-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-pix_fmt", "yuv420p"));
+        // an MP4 without x264 is MPEG-4 Part 2, whose default bitrate blurs a page's text: its quality asked instead
+        if (format == MovieFormat.MP4 && !writesH264()) options.addAll(List.of("-q:v", "3"));
+        return options;
+    }
+
+    /** What is written to FFmpeg's standard input. */
+    @FunctionalInterface
+    private interface Input {
+        void writeTo(OutputStream in) throws IOException;
+    }
+
+    /**
+     * Runs FFmpeg with {@code command}, its standard input written by {@code input} — none, closed at once —, for
+     * {@code longest} at most. What FFmpeg says of a failure is in the exception.
+     */
+    private void run(List<String> command, Input input, Duration longest) throws IOException {
         Path said = Files.createTempFile("jtests-ffmpeg-", ".txt");
         try {
             Process process = new ProcessBuilder(command).redirectOutput(ProcessBuilder.Redirect.DISCARD)
                     .redirectError(said.toFile()).start();
             IOException broken = null;
-            try (OutputStream frameStream = new BufferedOutputStream(process.getOutputStream(), 1 << 16)) {
-                int shown = 0;
-                byte[] picture = Files.readAllBytes(shots.getFirst().jpeg());
-                for (long frame = 0; frame < frames; frame++) {
-                    long at = start + frame * 1000 / FPS;
-                    int before = shown;
-                    while (shown + 1 < shots.size() && shots.get(shown + 1).millis() <= at) shown++;
-                    if (shown != before) picture = atFilmSize(shots.get(shown), shots.getFirst());
-                    frameStream.write(picture);
-                }
+            try (OutputStream in = new BufferedOutputStream(process.getOutputStream(), 1 << 16)) {
+                if (input != null) input.writeTo(in);
             } catch (IOException stoppedReading) {
                 // ffmpeg stopped reading: what it said says why
                 broken = stoppedReading;
             }
             int exit;
             try {
-                Duration longest = Duration.ofMinutes(5).plusMillis(2 * (ended - start));
                 if (!process.waitFor(longest.toMillis(), TimeUnit.MILLISECONDS)) {
                     process.destroyForcibly();
                     throw new IOException("ffmpeg did not finish the movie in " + longest.toMinutes() + " min.");

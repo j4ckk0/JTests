@@ -1,5 +1,7 @@
 import { Routes } from '@angular/router';
 import { Build } from './build/build';
+import { DemoDetail } from './demos/demo-detail';
+import { Demos } from './demos/demos';
 import { ModelView } from './model/model-view';
 import { RunDetail } from './runs/run-detail';
 import { Runs } from './runs/runs';
@@ -48,6 +50,16 @@ export const routes: Routes = [
     children: [
       { path: '', component: RunDetail },
       { path: ':id', component: RunDetail },
+    ],
+  },
+  // the demos' movies, and beside it the one chosen, or a new demo ("new")
+  {
+    path: 'demos',
+    component: Demos,
+    title: 'title.demos',
+    children: [
+      { path: '', component: DemoDetail },
+      { path: ':name', component: DemoDetail },
     ],
   },
   // the list, and beside it the site chosen (or "new"), or its map's page

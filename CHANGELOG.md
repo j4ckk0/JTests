@@ -42,6 +42,10 @@ them, with nothing else to install.
   such (*montre-moi les étapes*, *affiche les étapes du test* too). Still in English: the steps' captions, which the
   model writes; the action and element a step names (*click link "Orders"*); the browser's own words when a step fails;
   the other views' messages from the server.
+- **Demos**: a view of the demos' movies, beside Tests, Suites and Runs. Each is played in the page, downloaded,
+  deleted, or converted to GIF, MP4 or WebM by FFmpeg, which is downloaded or chosen there too; *+ New demo* opens a
+  test in Build with *Movie…*. A movie is written under a name of its own until it is whole, so that the list never
+  shows a part.
 - **Build without a model**: *Send* works with no model chosen. What the chat reads itself is done (*remove step 3*,
   *undo*), and with *Let me show you*, the step buttons, *Demo*, *Movie…* and *Test*, a test is made and played
   without one; steps to add in words are refused at once, saying a model is needed, before the site is opened.

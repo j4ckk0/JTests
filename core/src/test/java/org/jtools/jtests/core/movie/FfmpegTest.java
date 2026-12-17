@@ -43,7 +43,7 @@ import org.junit.jupiter.api.io.TempDir;
 class FfmpegTest {
 
     /** An ffmpeg that lists what it is told to, and writes its arguments and the bytes it read; {@code fails}: exits 1. */
-    private static Path standIn(Path folder, String muxers, String encoders, boolean fails) throws Exception {
+    static Path standIn(Path folder, String muxers, String encoders, boolean fails) throws Exception {
         Path program = folder.resolve("ffmpeg");
         Files.writeString(program, """
                 #!/bin/sh
@@ -116,6 +116,23 @@ class FfmpegTest {
             List<String> arguments = Files.readAllLines(build.resolve("arguments.txt"));
             assertEquals(!x264, arguments.contains("-q:v"), "x264's own defaults kept: " + arguments);
         }
+    }
+
+    @Test
+    void convertsAMovieFileToAnotherFormatAGifWithItsOwnColours(@TempDir Path folder) throws Exception {
+        standIn(folder, "' E mp4  MP4' ' E gif  GIF'", "' V....D gif  GIF' ' V....D mpeg4  MPEG-4 part 2'", false);
+        Ffmpeg ffmpeg = Ffmpeg.in(folder.toString()).orElseThrow();
+        assertEquals(Set.of(MovieFormat.MP4, MovieFormat.GIF), ffmpeg.conversions(), "a GIF too, with GIF's encoder");
+        Path in = Files.writeString(folder.resolve("in.mp4"), "mp4");
+        Path out = folder.resolve("out.gif");
+        ffmpeg.convert(in, MovieFormat.GIF, out);
+        assertEquals("movie", Files.readString(out));
+        List<String> arguments = Files.readAllLines(folder.resolve("arguments.txt"));
+        assertEquals(in.toString(), arguments.get(arguments.indexOf("-i") + 1));
+        assertTrue(arguments.get(arguments.indexOf("-vf") + 1).contains("palettegen"), arguments.toString());
+        assertEquals(List.of("-f", "gif", out.toString()), arguments.subList(arguments.size() - 3, arguments.size()));
+        ffmpeg.convert(in, MovieFormat.MP4, folder.resolve("out.mp4"));
+        assertTrue(Files.readAllLines(folder.resolve("arguments.txt")).contains("-q:v"), "an MP4 as a demo's is written");
     }
 
     @Test

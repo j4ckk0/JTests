@@ -71,6 +71,7 @@ public final class JTestsApi {
         application.workbench().ownAddress().servedOn(server::port);
         BuildApi.endpoints(server, application);
         WorkbenchApi.endpoints(server, application);
+        DemosApi.endpoints(server, application);
         ModelChoice modelChoice = application.modelChoice();
         IntegratedModels integrated = modelChoice.integrated();
         return server

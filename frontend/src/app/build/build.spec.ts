@@ -273,6 +273,8 @@ describe('Build', () => {
   it('films the demo in the format this computer writes, then offers its movie to download', async () => {
     const { page, http, fixture } = await shown(STATE);
     button(page, 'Movie…')?.click();
+    // the dialog shown, its FFmpeg read
+    fixture.detectChanges();
     http.expectOne('api/chat/movie/ffmpeg').flush(NO_FFMPEG);
     fixture.detectChanges();
     const dialog = page.querySelector('app-dialog') as HTMLElement;
@@ -301,6 +303,8 @@ describe('Build', () => {
   it('downloads FFmpeg on asking, follows its download, then offers WebM, and says its MP4 is not for browsers', async () => {
     const { page, http, fixture } = await shown(STATE);
     button(page, 'Movie…')?.click();
+    // the dialog shown, its FFmpeg read
+    fixture.detectChanges();
     http.expectOne('api/chat/movie/ffmpeg').flush(NO_FFMPEG);
     fixture.detectChanges();
     const dialog = page.querySelector('app-dialog') as HTMLElement;
@@ -326,6 +330,8 @@ describe('Build', () => {
   it('uses an FFmpeg of this computer, by its path, and says why one is refused', async () => {
     const { page, http, fixture } = await shown(STATE);
     button(page, 'Movie…')?.click();
+    // the dialog shown, its FFmpeg read
+    fixture.detectChanges();
     http.expectOne('api/chat/movie/ffmpeg').flush(NO_FFMPEG);
     fixture.detectChanges();
     const dialog = page.querySelector('app-dialog') as HTMLElement;

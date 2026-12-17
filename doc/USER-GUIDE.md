@@ -90,7 +90,8 @@ It works in three modes, from one page, **Build**:
   checked. **Pause**, then **Next**, goes one step at a time; **Play all** goes on. It is a way to show a person how to
   do it.
 - **Movie…**: plays the demo the same way, filmed from its start, then writes it as a movie into the exports folder
-  (`<Test>-demo-<date>-<time>.gif`) and gives its link to download. JTests writes a **GIF** itself: it plays
+  (`<Test>-demo-<date>-<time>.gif`) and gives its link to download; the **Demos** view lists them, plays, converts
+  and deletes them. JTests writes a **GIF** itself: it plays
   everywhere, in 256 colours, as a larger file. **MP4** and **WebM** need FFmpeg; the dialog says which one is used,
   the first of: one you chose (**Use an FFmpeg of this computer…**: its program, or the folder that holds it — JTests
   runs it only once it answers as an FFmpeg does), the one JTests downloaded (**Download FFmpeg**: FFmpeg 9.1, the
@@ -208,6 +209,7 @@ New* nor *Delete*: a run starts from *Run*, and *Stop* ends one under way.
 | **Tests** | The site's tests, each with its last result; *+ New test* (built in Build). Check some to *Run* them, *Make a suite of them*, *Export…* or *Delete* them; *Import tests…* (as *File ▸ Import tests…*). The test chosen beside the list: *Run*, *Open in Build*, *Export…*, *Delete*; the suites that run it; its plan to edit (reorder, explain, delete a step, drop an expected result); its Java source, with Copy and Download. |
 | **Suites** | The suites; *+ New suite* (a name, which the server checks as it is typed — a Java class —, a title, tests picked and ordered). The suite chosen beside the list: *Run*, *Export…* (its tests with it), *Delete*; its title and tests, *Save*; its JUnit class. |
 | **Runs** | The runs, newest first, each with its result. The run chosen beside the list, live: each step's result as it ends, a failure's message, trace and screenshot, the output, the bug report (Markdown); *Stop* while under way. |
+| **Demos** | The demos' movies in the exports folder, newest first, every site's — those of the site in use marked. The movie chosen beside the list: played in the page (an MP4 without H.264 cannot be, in a web browser: download it, or convert it), *Download*, *Delete*, *Convert to another format* (GIF, MP4 or WebM, written beside it by FFmpeg), and FFmpeg's panel, as in *Movie…*. *+ New demo*: a test of the site, opened in Build with *Movie…*, where the demo is filmed. |
 | **Sites** | The sites, the one in use marked; *+ New site*. The site chosen beside the list: *Use this site*, *Open the site*, *Delete*; its name and address; its login for the session (give, change or forget it); its map — analyse it, and *See it*: the pages and your notes for the model. |
 | **Language model** | An integrated model — *Download a model…* (llama.cpp and Qwen3-1.7B, fetched from their authors) or *Import a model…* (llama.cpp's release archive, then a GGUF model, each downloaded by you, by its path on this computer), then *Use it* or *Delete* —; Ollama (its address and a model); a server (its address, model and key); or Claude (`claude-opus-5-5`, your API key). |
 

@@ -111,6 +111,23 @@ export interface FfmpegState {
   whereToGet: string;
 }
 
+/** A demo's movie written into the exports folder: its test, when its demo began, its format and size in bytes. */
+export interface DemoMovie {
+  fileName: string;
+  test: string;
+  when: string;
+  format: 'gif' | 'mp4' | 'webm';
+  size: number;
+}
+
+/** The Demos view: the movies newest first, the last conversion asked, and what the FFmpeg in use converts to. */
+export interface DemosState {
+  movies: DemoMovie[];
+  conversion: { from: string; to: string; status: 'converting' | 'done' | 'failed'; failure: string | null } | null;
+  /** None without an FFmpeg. */
+  conversions: string[];
+}
+
 /** A saved test's plan, as its detail view edits it. */
 export interface TestPlan {
   hasLogin: boolean;
@@ -734,6 +751,25 @@ export class ApiService {
   /** Where a demo's movie written into the exports folder is downloaded from. */
   movieUrl(fileName: string): string {
     return 'api/chat/movie?name=' + encodeURIComponent(fileName);
+  }
+
+  /** The demos' movies, the last conversion, what FFmpeg converts to. */
+  demos(): Observable<DemosState> {
+    return this.http.get<DemosState>('api/demos');
+  }
+
+  deleteDemo(name: string): Observable<DemosState> {
+    return this.http.post<DemosState>('api/demos/delete', { name });
+  }
+
+  /** Writes a movie again in another format, beside it: read again until its conversion ends. */
+  convertDemo(name: string, format: string): Observable<DemosState> {
+    return this.http.post<DemosState>('api/demos/convert', { name, format });
+  }
+
+  /** A movie as the page plays it, in the page. */
+  demoFileUrl(fileName: string): string {
+    return 'api/demos/file?name=' + encodeURIComponent(fileName);
   }
 
   /** The movie's line put away; its file stays in the exports folder. */

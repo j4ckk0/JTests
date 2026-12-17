@@ -140,6 +140,35 @@ class JTestsApiTest {
     }
 
     @Test
+    void listsPlaysAPartOfAndDeletesTheDemosMovies() throws Exception {
+        Files.createDirectories(folder.resolve("exports"));
+        Files.write(folder.resolve("exports/SeeOrders-demo-20261216-101500.gif"), new byte[] {'G', 'I', 'F', '8', '9', 'a'});
+        Files.writeString(folder.resolve("exports/shop-SeeOrders-linux.tar.gz"), "suite");
+        Map<?, ?> demos = (Map<?, ?>) json(DemosApi.DEMOS, null);
+        List<?> movies = (List<?>) demos.get("movies");
+        assertEquals(1, movies.size(), "the movies only");
+        Map<?, ?> movie = (Map<?, ?>) movies.getFirst();
+        assertEquals("SeeOrders", movie.get("test"));
+        assertEquals("gif", movie.get("format"));
+        assertEquals(6, ((Number) movie.get("size")).intValue());
+        assertEquals(null, demos.get("conversion"));
+
+        HttpResponse<byte[]> part = http.send(HttpRequest.newBuilder(URI.create(server.url() + DemosApi.FILE.substring(1)
+                + "?name=SeeOrders-demo-20261216-101500.gif")).header("Range", "bytes=3-").build(), HttpResponse.BodyHandlers.ofByteArray());
+        assertEquals(206, part.statusCode());
+        assertEquals("bytes 3-5/6", part.headers().firstValue("Content-Range").orElse(""));
+        assertEquals("89a", new String(part.body()));
+        assertEquals(404, send(DemosApi.FILE + "?name=shop-SeeOrders-linux.tar.gz", null).statusCode());
+
+        assertEquals(409, send(DemosApi.CONVERT, "{\"name\": \"SeeOrders-demo-20261216-101500.gif\", \"format\": \"gif\"}").statusCode(),
+                "already a GIF, whatever FFmpeg this computer has");
+        assertEquals(409, send(DemosApi.DELETE, "{\"name\": \"shop-SeeOrders-linux.tar.gz\"}").statusCode(), "a movie only");
+        Map<?, ?> deleted = (Map<?, ?>) json(DemosApi.DELETE, "{\"name\": \"SeeOrders-demo-20261216-101500.gif\"}");
+        assertEquals(List.of(), deleted.get("movies"));
+        assertTrue(Files.exists(folder.resolve("exports/shop-SeeOrders-linux.tar.gz")));
+    }
+
+    @Test
     void answersTheChatDisconnectedAndNoModel() throws Exception {
         assertEquals("disconnected", ((Map<?, ?>) json(BuildApi.STATE, null)).get("connection"));
         assertEquals("none", ((Map<?, ?>) json(JTestsApi.MODEL, null)).get("provider"));

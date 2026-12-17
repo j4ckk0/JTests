@@ -221,7 +221,7 @@ class BuildInBrowserTest {
                 && jtests.state().movie().status() != BuildState.MovieState.Status.FAILED; i++) Thread.sleep(50);
         BuildState.MovieState movie = jtests.state().movie();
         assertEquals(BuildState.MovieState.Status.WRITTEN, movie.status(), String.valueOf(movie));
-        Path gif = BuildSession.movieFile(folder, movie.fileName());
+        Path gif = new org.jtools.jtests.core.movie.DemoMovies(folder).file(movie.fileName());
         Files.copy(gif, Path.of("browser/target/demo.gif"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         javax.imageio.ImageReader reader = javax.imageio.ImageIO.getImageReadersByFormatName("gif").next();
         try (javax.imageio.stream.ImageInputStream in = javax.imageio.ImageIO.createImageInputStream(gif.toFile())) {

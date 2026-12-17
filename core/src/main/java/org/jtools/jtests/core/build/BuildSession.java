@@ -947,13 +947,19 @@ public final class BuildSession {
     /** What a demo's movie may be written as with that FFmpeg, the one in use: a GIF always, MP4 and WebM when it writes them. */
     public static List<MovieFormat> movieFormats(Optional<Ffmpeg> ffmpeg) { return DemoMovie.formats(ffmpeg); }
 
-    /** A demo's movie written into {@code folder}, by its file's name: refused for any other file. */
-    public static Path movieFile(Path folder, String name) { return DemoMovie.file(folder, name); }
 
     /** The demo's movie put away from the page, once written or not; the file stays in the exports folder. */
     public BuildState forgetMovie() {
         synchronized (lock) {
             demo.forgetMovie();
+            return publish();
+        }
+    }
+
+    /** The demo's movie put away from the page when it is that file, deleted since: its link would lead nowhere. */
+    public BuildState forgetMovie(String fileName) {
+        synchronized (lock) {
+            demo.forgetMovie(fileName);
             return publish();
         }
     }

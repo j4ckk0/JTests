@@ -16,4 +16,6 @@ export class BuildDraftService {
   readonly playPause = signal(2000);
   /** What the chat's message is for: the test built, or a question answered. Kept for the session. */
   readonly chatMode = signal<ChatMode>('build');
+  /** Movie… asked from the Demos view: its dialog opened when Build shows the test chosen there. */
+  readonly movieAsked = signal(false);
 }

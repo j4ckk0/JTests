@@ -25,7 +25,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -34,10 +33,10 @@ import java.util.concurrent.Executors;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import java.util.regex.Pattern;
 
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.Said;
+import org.jtools.jtests.core.movie.DemoMovies;
 import org.jtools.jtests.core.movie.Ffmpeg;
 import org.jtools.jtests.core.movie.Film;
 import org.jtools.jtests.core.movie.GifWriter;
@@ -52,9 +51,6 @@ import org.jtools.jtests.core.port.Browser.BrowserException;
  */
 final class DemoMovie {
     private static final Logger LOG = Logger.getLogger(DemoMovie.class.getName());
-    /** A movie's file: the test's class name, "demo", when it began; nothing else is served from the exports folder. */
-    private static final Pattern FILE = Pattern.compile("[A-Za-z][A-Za-z0-9_]{0,63}-demo-\\d{8}-\\d{6}\\.(gif|mp4|webm)");
-    private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
     private final Object lock;
     private final Supplier<BuildState> publish;
@@ -112,7 +108,7 @@ final class DemoMovie {
         filmedBy = browser;
         this.format = format;
         this.ffmpeg = ffmpeg.orElse(null);
-        out = folder.resolve(test + "-demo-" + LocalDateTime.now(clock).format(WHEN) + "." + format.extension());
+        out = folder.resolve(DemoMovies.fileName(test, LocalDateTime.now(clock), format));
         state = new BuildState.MovieState(BuildState.MovieState.Status.FILMING, format.extension(), out.getFileName().toString(), 0, null, false);
         LOG.info(() -> "filming the demo of " + test + " as " + format);
     }
@@ -138,14 +134,16 @@ final class DemoMovie {
         BuildState.MovieState done;
         try (ended) {
             if (ended.shots().isEmpty()) throw new IOException("the browser painted no frame");
-            if (written == MovieFormat.GIF) GifWriter.write(ended, file);
-            else with.write(ended, written, file);
+            Path part = DemoMovies.part(file);
+            if (written == MovieFormat.GIF) GifWriter.write(ended, part);
+            else with.write(ended, written, part);
+            DemoMovies.whole(part, file);
             done = new BuildState.MovieState(BuildState.MovieState.Status.WRITTEN, written.extension(), file.getFileName().toString(), Files.size(file), null, ended.cut());
             LOG.info(() -> "demo movie written: " + file);
         } catch (IOException | RuntimeException failed) {
             LOG.log(Level.WARNING, "the demo's movie could not be written", failed);
             try {
-                Files.deleteIfExists(file);
+                Files.deleteIfExists(DemoMovies.part(file));
             } catch (IOException ignored) {
                 // a part written stays: the exports folder is the user's
             }
@@ -180,7 +178,7 @@ final class DemoMovie {
         Path part = writingTo;
         if (left != null) left.close();
         try {
-            if (part != null) Files.deleteIfExists(part);
+            if (part != null) Files.deleteIfExists(DemoMovies.part(part));
         } catch (IOException ignored) {
             // the part written stays in the exports folder
         }
@@ -194,11 +192,8 @@ final class DemoMovie {
         if (state != null && (state.status() == BuildState.MovieState.Status.WRITTEN || state.status() == BuildState.MovieState.Status.FAILED)) state = null;
     }
 
-    /** A movie written into {@code folder}, by its file's name, to download it: refused for any other name. */
-    static Path file(Path folder, String name) {
-        if (name == null || !FILE.matcher(name).matches()) throw new JTestsException(Said.of("movie.notAMovie", String.valueOf(name)));
-        Path file = folder.resolve(name);
-        if (!Files.isRegularFile(file)) throw new JTestsException(Said.of("movie.notThere", name));
-        return file;
+    /** The movie's line put away when it is that file's, written: the file deleted, its link would lead nowhere. */
+    void forget(String fileName) {
+        if (state != null && state.fileName().equals(fileName)) forget();
     }
 }
