@@ -36,7 +36,7 @@ import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 
 /**
- * Writes a guide's plan as a Playwright Test spec in TypeScript ({@code @playwright/test}): the same test as
+ * Writes a plan Build made as a Playwright Test spec in TypeScript ({@code @playwright/test}): the same test as
  * {@link JUnitTestWriter}'s JUnit class, for a project of its own outside JTests, one serial {@code describe}
  * sharing a page between its tests, one per step. Written by JTests from validated steps — never by a model — every
  * text quoted as a TypeScript literal. Same environment as the Java test ({@link TestEnvironment}): the site's address
@@ -76,7 +76,7 @@ public final class PlaywrightSpecWriter {
             login.add("// with " + TestEnvironment.USERNAME + " and " + TestEnvironment.PASSWORD + " from the environment, then until it is done");
             for (BrowserStep step : test.loginSteps()) login.add(statement(step, test.origin()));
             // a page whose scripts draw its login form shows none for a moment, a refused login's included: the form
-            // must stay gone, as the guide's login waited for it
+            // must stay gone, as the browser's login waited for it
             login.add("await page.waitForTimeout(" + JUnitTestWriter.LOGIN_GONE_FOR_MS + ");");
             login.add("await expect(page.locator(" + literal(JUnitTestWriter.PASSWORD_FIELD) + ")).toHaveCount(0);");
         }

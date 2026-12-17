@@ -39,10 +39,11 @@ import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.step.BrowserStep;
 
 /**
- * Build's builder: a message adds steps after the test's — one step for each thing it asks, one per line or
- * numbered item, each an action found by the model with its expected result —, without asking the user, and said in
- * the conversation as it goes. Each step added is kept at once. It runs on the conversation's builder thread, each
- * step under the session's lock; Stop asks its job to stop, and cuts its wait short.
+ * Build's builder: the work a message asks of the test's steps, said in the conversation as it goes — steps added
+ * after the test's, one for each thing it asks (one per line or numbered item), each an action found by the model with
+ * its expected result; steps inserted, changed, duplicated, or their checks found again. Each step added is kept at
+ * once. It runs on the conversation's builder thread, each step under the session's lock; Stop asks its job to stop,
+ * and cuts its wait short.
  */
 final class TestBuilder {
 

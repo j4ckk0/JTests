@@ -8,9 +8,10 @@ import { ViewCall } from '../shared/view-call';
 import { IntegratedModelsService } from './integrated-models.service';
 
 /**
- * The integrated models: those JTests runs itself with llama.cpp, nothing leaving the computer — imported from a model
- * pack, or a GGUF file of the user's own, or carried beside the program. Each can be chosen, or removed; an import
- * under way shows how far it is, and Import a model… opens its dialog (File ▸ Import a model… too).
+ * The integrated models: those JTests runs itself with llama.cpp, nothing leaving the computer — downloaded from their
+ * authors, imported from a model pack or a GGUF file of the user's own, or carried beside the program. Each can be
+ * chosen, or removed; a download or an import under way shows how far it is, and Download a model… and Import a
+ * model… open their dialogs (File ▸ too).
  */
 @Component({
   selector: 'app-integrated-models',

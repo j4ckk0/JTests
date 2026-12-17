@@ -328,7 +328,7 @@ public final class StepNumbering {
 
     /**
      * Steps named by their place from the end: "the last two steps", "les deux dernières", "the one before last",
-     * "l'avant-dernière"; group 1 or 2 the count of the last steps, none for the one before the last.
+     * "l'avant-dernière"; group 1, 2 or 3 the count of the last steps, none for the one before the last.
      */
     private static final Pattern FROM_THE_END = Pattern.compile("(?U)(?<!\\p{L})(?:(?:the\\s+)?(?:last|final)\\s+(two|three|2|3)(?!\\p{L})|(?:the\\s+)?(two|three|2|3)\\s+last"
             + "|(?:les\\s+)?(deux|trois|2|3)\\s+derni[eè]res|(?:the\\s+)?(?:one|step)\\s+before\\s+(?:the\\s+)?last|second\\s+to\\s+last|penultimate"

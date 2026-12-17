@@ -130,7 +130,7 @@ public final class ChatReader {
     private static final Pattern DONE_SHOWING = Pattern.compile("(?U)(?:done|i'm\\s+done|i\\s+am\\s+done|that's\\s+it|that's\\s+all|finished|i've\\s+finished|i\\s+have\\s+finished"
             + "|stop\\s+(?:showing|recording)|c'est\\s+fini|fini|termin[ée]e?|j'ai\\s+fini|j'ai\\s+termin[ée]|c'est\\s+tout|voil[àa]"
             + "|arr[eê]te\\s+(?:d'enregistrer|l'enregistrement))");
-    /** How a change of the steps starts: what the model is never asked. */
+    /** How a change of the steps starts: never asked of the model as steps to add. */
     private static final Pattern EDIT_VERB = Pattern.compile("(?U)^(?:remove|delete|drop|get\\s+rid\\s+of|take\\s+out|move|put|rename|call|describe|change|replace|modify|swap|exchange|reorder|undo|redo|insert|ins[eè]r\\w*"
             + "|duplicate|repeat|copy|dupliqu\\w*|r[ée]p[eèé]t\\w*|copi\\w*|supprim\\w*|enl[eè]v\\w*|d[ée]plac\\w*|mets|mettre|mettez|renomm\\w*|modifi\\w*|rempla\\w*|[ée]chang\\w*"
             + "|erase|effac\\w*|retir\\w*|vire[rsz]?|place|plac\\w*|switch|permut\\w*|intervert\\w*|invers\\w*|refai\\w*)\\b");

@@ -54,7 +54,8 @@ import org.jtools.jtests.core.step.Target;
  * The browser of Build or of a site's analysis, on Playwright for Java: one Chromium, Chrome or Edge — a window, or
  * out of sight —, one page. Playwright's objects belong to the thread that made them, while the server's requests come
  * on threads of their own; so every call is handed to the one thread this browser owns, and waited for. No trace nor
- * video is recorded: the page holds the user's data.
+ * video is recorded — the page holds the user's data —; frames are taken only while a demo is filmed
+ * ({@link #startFilming}).
  */
 public final class PlaywrightBrowser implements Browser {
 

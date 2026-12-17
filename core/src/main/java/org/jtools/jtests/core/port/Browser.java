@@ -30,7 +30,7 @@ import org.jtools.jtests.core.step.Target;
 
 /**
  * The browser JTests drives — Build's ({@code BuildSession}) and a site's analysis ({@code SiteMapper}) —: the browser
- * module implements it with Playwright. One page, in a window the user watches or out of sight ({@link Launcher});
+ * module implements it with Playwright. One page, in a window the user watches or out of sight ({@link Browsers});
  * every method waits until the browser is done.
  */
 public interface Browser extends AutoCloseable {
@@ -101,7 +101,7 @@ public interface Browser extends AutoCloseable {
     /** The page as the user sees it, a PNG of the viewport. */
     byte[] screenshot() throws BrowserException;
 
-    /** How many elements of the page the target finds: a step is shown only when it finds exactly one. */
+    /** How many elements of the page the target finds: a step is proposed only when it finds exactly one. */
     int count(Target target) throws BrowserException;
 
     /** Draws a frame around the step's element, its caption beside it, numbered; a {@code navigate} shows its caption alone. */

@@ -22,7 +22,10 @@ package org.jtools.jtests.core.movie;
 
 import java.util.Locale;
 
-/** What a demo's movie is written as: an animated GIF JTests writes itself, or MP4 and WebM, which the user's FFmpeg writes. */
+/**
+ * What a demo's movie is written as: an animated GIF JTests writes itself, or MP4 and WebM, which the user's FFmpeg
+ * writes; FFmpeg also converts a movie from one to another.
+ */
 public enum MovieFormat {
     GIF("gif", "image/gif"),
     MP4("mp4", "video/mp4"),

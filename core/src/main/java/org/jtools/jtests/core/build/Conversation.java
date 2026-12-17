@@ -344,7 +344,7 @@ public final class Conversation {
     }
 
 
-    /** Those steps removed, in one edit: every one checked first — the login, or a step there is not, refuses them all. */
+    /** Those steps removed, in one edit: every one checked first — opening the site, the login, or a step there is not, refuses them all. */
     private BuildState removeSteps(BuildState state, Said message, List<Integer> numbers) {
         List<Integer> indexes = numbers.stream().map(number -> indexOf(state, number)).toList();
         List<PlanEdit> all = edits(state);
@@ -462,9 +462,9 @@ public final class Conversation {
 
     /**
      * The edit the model read, said back with the steps it touches, for the user to say yes: refused at once when it
-     * could not be done — the steps checked as the test is now —, and doubted when it is another kind of edit than the
-     * sentence's verb asks (EditKind), on the other side of the step the sentence places it before or after, or
-     * when a step it names has none of the user's words while others have (StepWords). Called on the builder's thread.
+     * could not be done — the steps checked as the test is now —, and doubted when the sentence's own words disagree
+     * with it ({@link CommandCheck#readBack}): another kind of edit than its verb asks, a step it leaves out, a step
+     * named that has none of its words. Called on the builder's thread.
      */
     private void propose(ChatCommand read, String sentence) {
         ReadBack back = readBack(session.state(), read, sentence);

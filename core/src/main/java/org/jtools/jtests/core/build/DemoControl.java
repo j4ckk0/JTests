@@ -98,7 +98,7 @@ final class DemoControl {
     /** The movie's line put away when it is that file's: the file was deleted. */
     void forgetMovie(String fileName) { movie.forget(fileName); }
 
-    /** The program's end, without the lock: a film under way dropped, a movie being written given a few seconds. */
+    /** The program's end, without the lock: a film under way dropped, a movie being written given up to 10 s. */
     void closeMovie() { movie.close(); }
 
     /**

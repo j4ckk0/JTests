@@ -6,8 +6,8 @@ import { ModelStateService } from '../model-state.service';
 import { IntegratedModelsPanel } from './integrated-models';
 
 /**
- * The language model Build asks: none, an integrated one (run on this computer by llama.cpp: imported below, or a
- * with-model distribution's), Ollama, a server, or Claude — whose use sends the pages to Anthropic.
+ * The language model Build asks: none, an integrated one (run on this computer by llama.cpp: downloaded or imported
+ * below, or a with-model distribution's), Ollama, a server, or Claude — whose use sends the pages to Anthropic.
  */
 @Component({
   selector: 'app-model-view',

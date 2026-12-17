@@ -55,11 +55,11 @@ import org.jtools.jtests.core.integrated.ArchiveIn;
 import org.tukaani.xz.XZInputStream;
 
 /**
- * Which FFmpeg writes a demo's movie, first found of: the program the user chose, the build JTests downloaded on
- * their request ({@link FfmpegRelease}), the ffmpeg of their PATH. JTests' data folder for it ({@code ~/.jtests/ffmpeg})
- * keeps the path chosen and the build downloaded — its program and its licence, unmodified, nothing else of the
- * archive. A download is taken only when its SHA-256 is the pinned one, over HTTPS only (a test's server on this
- * computer alone over HTTP), and only once the program it holds answers as an FFmpeg does here.
+ * Which FFmpeg writes and converts the demos' movies, first found of: the program the user chose, the build JTests
+ * downloaded on their request ({@link FfmpegRelease}), the ffmpeg of their PATH. JTests' data folder for it
+ * ({@code ~/.jtests/ffmpeg}) keeps the path chosen and the build downloaded — its program and its licence, unmodified,
+ * nothing else of the archive. A download is taken only when its SHA-256 is the pinned one, over HTTPS only (a test's
+ * server on this computer alone over HTTP), and only once the program it holds answers as an FFmpeg does here.
  */
 public final class FfmpegChoice implements AutoCloseable {
 

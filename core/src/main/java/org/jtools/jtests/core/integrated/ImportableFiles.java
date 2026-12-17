@@ -38,8 +38,8 @@ import org.jtools.jtests.core.JTestsException;
  * The folders and files of this computer, for the import's chooser: a page cannot give a file's path — a browser hides
  * it —, and a model weighs gigabytes, never sent through HTTP; JTests runs here, so it lists the folder the user
  * opens, and the import reads the file chosen from the disk. A folder shows its folders and the files JTests imports —
- * model packs ({@code .tar.gz}, {@code .zip}) and GGUF models —, not hidden ones, nor anything else: names and sizes,
- * never a content.
+ * model packs and llama.cpp's release archive ({@code .tar.gz}, {@code .zip}), and GGUF models —, not hidden ones, nor
+ * anything else: names and sizes, never a content.
  */
 public final class ImportableFiles {
 

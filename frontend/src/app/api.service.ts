@@ -180,7 +180,7 @@ export interface ModelState {
   remote: boolean;
   apiKeySet: boolean;
   ready: boolean;
-  /** Whether the integrated model can run: llama.cpp and a model, imported from a model pack or a with-model distribution's. */
+  /** Whether the integrated model can run: llama.cpp and a model, downloaded, imported, or a with-model distribution's. */
   embedded: boolean;
   /** What the page offers when the user picks Ollama, or Claude. */
   ollamaUrl: string;
@@ -195,7 +195,7 @@ export interface ModelChoice {
   apiKey: string;
 }
 
-/** A model JTests runs itself with llama.cpp: a GGUF file imported into its data folder, or a with-model distribution's. */
+/** A model JTests runs itself with llama.cpp: a GGUF file downloaded or imported into its data folder, or a with-model distribution's. */
 export interface IntegratedModel {
   /** Its file's name: what the choice of the integrated model names. */
   name: string;
@@ -224,7 +224,7 @@ export interface ModelImportState {
 /** What api/model/integrated answers: the models llama.cpp runs here, the one chosen, and the import under way or the last one. */
 export interface IntegratedModels {
   folder: string;
-  /** Whether llama.cpp's server is there: imported, or carried by a with-model distribution. */
+  /** Whether llama.cpp's server is there: downloaded or imported, or carried by a with-model distribution. */
   server: boolean;
   /** llama.cpp's release, when it was imported. */
   llamaCpp: string;
@@ -432,8 +432,8 @@ export interface PageDom {
 }
 
 /**
- * The page's only door to the server's business: one method per endpoint it calls of the API (JTestsApi, BuildApi
- * and WorkbenchApi on the server); the endpoints every program has — api/about, api/settings, api/quit — are
+ * The page's only door to the server's business: one method per endpoint it calls of the API (JTestsApi, BuildApi,
+ * WorkbenchApi and DemosApi on the server); the endpoints every program has — api/about, api/settings, api/quit — are
  * @jtools/web's ProgramApiService. The page decides nothing — it shows what these answer and sends what the user
  * asks. The paths are relative to the page's base href, so the page works under any prefix the server is given.
  */
@@ -464,7 +464,7 @@ export class ApiService {
     return this.http.get<IntegratedModels>('api/model/integrated');
   }
 
-  /** Starts importing a model pack or a GGUF model, named by its path on this computer: the server reads it from the disk. */
+  /** Starts importing a model pack, llama.cpp's release archive or a GGUF model, named by its path on this computer: the server reads it from the disk. */
   importModel(path: string): Observable<ModelImportState> {
     return this.http.post<ModelImportState>('api/model/integrated/import', { path });
   }

@@ -5,9 +5,9 @@ import { ModelStateService } from '../model-state.service';
 
 /**
  * The integrated models as the server last listed them, with the import of a model under way or the last one — for
- * Language model's list and File ▸ Import a model… alike. While an import runs, the list is read every second until
- * it ends, whatever view is shown, a read that fails tried again rather than given up; once it ends, the model chosen
- * is read again, for the import may have made the integrated model possible.
+ * Language model's list and the Download a model… and Import a model… dialogs alike. While an import runs, the list
+ * is read every second until it ends, whatever view is shown, a read that fails tried again rather than given up;
+ * once it ends, the model chosen is read again, for the import may have made the integrated model possible.
  */
 @Injectable({ providedIn: 'root' })
 export class IntegratedModelsService implements OnDestroy {

@@ -45,7 +45,7 @@ public sealed interface ChatCommand {
 
     /** What a command does to the test, which decides how the conversation takes it. */
     enum Effect {
-        /** A question about the steps, or small talk: answered, nothing changed; a change said back still waits. */
+        /** A question — about the steps, the site or JTests —, or small talk: answered, nothing changed; a change said back still waits. */
         QUESTION,
         /** A change done at once, kept for undo at once. */
         AT_ONCE,

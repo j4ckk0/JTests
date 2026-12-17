@@ -174,10 +174,10 @@ final class Demo {
     /** The number the step shown bears: opening the site is step 1, the login, when there is one, step 2. */
     int currentNumber() { return steps.get(next).number(); }
 
-    /** Over: every step done, or one failed. */
     /** The class name of the test shown. */
     String testName() { return plan.className(); }
 
+    /** Over: every step done, or one failed. */
     boolean isOver() { return failure != null || next >= steps.size(); }
 
     void fail(Said why) { failure = why; }

@@ -220,6 +220,4 @@ final class PlaywrightProject {
                 projects, TestEnvironment.SITE_URL, contents.site().url(), TestEnvironment.USERNAME, TestEnvironment.PASSWORD, TestEnvironment.HEADLESS,
                 TestEnvironment.SLOW_MO, TestEnvironment.WATCHED_SLOW_MO, TestEnvironment.CHANNEL, TestEnvironment.CHANNEL, playwrightTest());
     }
-
-    /** A text in a Markdown table's cell: on one line, its bars escaped. */
 }

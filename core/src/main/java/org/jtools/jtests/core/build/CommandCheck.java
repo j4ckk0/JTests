@@ -201,7 +201,6 @@ final class CommandCheck {
         return state.steps().get(indexOf(state, number));
     }
 
-    /** The index, in the test's steps, of the step the user numbered; refused for the login and for a step there is not. */
     /**
      * Whether a move leaves the steps as they are — "move step 3 before step 4" — : a model reading the steps' order
      * may answer one, and a yes would then do nothing. A step out of the test is said by the range check, not here.
@@ -243,6 +242,7 @@ final class CommandCheck {
         return read;
     }
 
+    /** The index, in the test's steps, of the step the user numbered; refused for opening the site, the login, and a step there is not. */
     static int indexOf(BuildState state, int number) {
         if (number == TestPlan.OPEN_STEP) throw new JTestsException(Said.of("chat.stepOneOpens"));
         if (state.login() != null && number == TestPlan.LOGIN_STEP) throw new JTestsException(Said.of("chat.stepIsLogin", number));

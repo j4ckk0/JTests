@@ -153,7 +153,7 @@ public final class StepWords {
         int number = first + named;
         boolean readBefore;
         switch (read) {
-            // "add a check right after the seats are chosen: …" read as a check of that step: the guide's own step after it
+            // "add a check right after the seats are chosen: …" read as a check of that step: the sentence asks for a step of its own after it
             case ChatCommand.Expect expect when !saidBefore && expect.number() == number && ADDED.matcher(lower).find() -> {
                 return Said.of("words.checkAfterReadOn", number, captions(steps, first, List.of(number)));
             }

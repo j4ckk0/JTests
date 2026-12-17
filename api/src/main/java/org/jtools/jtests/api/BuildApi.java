@@ -59,8 +59,9 @@ import org.jtools.jtests.core.prompt.PagePrompt;
 /**
  * Build's endpoints: the test it works on — a saved one chosen, or a new one named —; the conversation, each
  * message a change of the steps or what the test should do, every change saved; the step buttons' changes, each the
- * command itself ({@link ChatCommand}), never a sentence; Demo; the page read or analysed. Each action answers the
- * whole Build state ({@link #state}), which the page reads again while JTests works; its refusals are {@link #chat}'s.
+ * command itself ({@link ChatCommand}), never a sentence; Demo and its movie, with the FFmpeg that writes one; the page
+ * read or analysed. Each of Build's actions answers the whole Build state ({@link #state}), which the page reads again
+ * while JTests works; its refusals are {@link #chat}'s. The FFmpeg's routes answer the FFmpeg's state ({@link #ffmpeg}).
  */
 final class BuildApi {
 
@@ -147,7 +148,7 @@ final class BuildApi {
                     out.put("run", application.lastRun().map(run -> WorkbenchApi.run(run, true)).orElse(null));
                     return out;
                 })
-                // {"movie": "gif"}: filmed from its start, the movie written once it ends
+                // {"pauseMs": 2000, "movie": "gif"}, both optional: the movie filmed from the demo's start, written once it ends
                 .post(DEMO, chat(ex -> application.startDemo(playPause(ex), movie(ex))))
                 .post(DEMO_NEXT, chat(ex -> application.demoNext()))
                 .post(DEMO_PLAY, chat(ex -> application.playDemo(playPause(ex))))
@@ -245,7 +246,6 @@ final class BuildApi {
         return out;
     }
 
-    /** The Build state, its chat's lines written in that language. */
     /**
      * A line of the chat: its kind and words, and what the page offers under it — the mode to switch to, the text to
      * send there or to put in the message box — when it offers something.
@@ -257,6 +257,7 @@ final class BuildApi {
                 "offer", Map.of("mode", offer.mode().jsonName(), "text", offer.text(), "send", offer.send()));
     }
 
+    /** The Build state, its chat's lines written in that language. */
     static Map<String, Object> state(BuildState state, Locale language) {
         Map<String, Object> out = Json.obj();
         out.put("site", state.siteId());

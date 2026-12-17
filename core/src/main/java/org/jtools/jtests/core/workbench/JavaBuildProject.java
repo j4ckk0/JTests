@@ -296,8 +296,6 @@ final class JavaBuildProject {
                 TestEnvironment.CHANNEL, java, maven ? "Maven" : "Gradle", Versions.JUNIT, Versions.PLAYWRIGHT);
     }
 
-    /** A text in a Markdown table's cell: on one line, its bars escaped. */
-
     private static String xml(String text) {
         return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
     }

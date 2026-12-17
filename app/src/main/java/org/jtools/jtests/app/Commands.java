@@ -58,7 +58,7 @@ final class Commands {
     static final List<String> NAMES = List.of("run", "demo", "movie");
 
     static final int OK = 0;
-    /** A test failed, a demo stopped at a step, a movie was not written. */
+    /** A run that did not pass (a test failed or not run), a demo stopped at a step, a movie not written or not copied. */
     static final int FAILED = 1;
     /** The command line is wrong. */
     static final int USAGE = 2;

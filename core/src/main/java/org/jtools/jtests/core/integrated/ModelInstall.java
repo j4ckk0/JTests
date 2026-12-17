@@ -89,7 +89,6 @@ public final class ModelInstall {
         }
     }
 
-    /** A GGUF model's first four bytes. */
     /** What is kept free on the disk beyond what an import writes. */
     private static final long SPARE = 64L << 20;
     private static final int CHUNK = 1 << 20;
@@ -221,7 +220,10 @@ public final class ModelInstall {
         }
     }
 
-    /** Asks the import under way to stop at its next chunk; what it wrote is removed. */
+    /**
+     * Asks the import under way to stop at its next chunk; what it wrote is removed, but a llama.cpp a download
+     * installed already.
+     */
     State cancel() {
         cancelAsked = true;
         return state;

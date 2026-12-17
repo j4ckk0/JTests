@@ -72,9 +72,9 @@ public final class Workspace {
     public Path root() { return root; }
 
     /**
-     * The folder ready-to-run suites are written to: beside the workspace, not in it — {@code ~/.jtests/exports}
-     * beside {@code ~/.jtests/workspace} —, so that a workspace holds the user's tests only, and a trial's
-     * {@code --workspace} keeps its exports beside it.
+     * The folder ready-to-run suites and the demos' movies are written to: beside the workspace, not in it —
+     * {@code ~/.jtests/exports} beside {@code ~/.jtests/workspace} —, so that a workspace holds the user's tests only,
+     * and a trial's {@code --workspace} keeps its exports beside it.
      */
     public Path exportsFolder() {
         Path parent = root.getParent();
@@ -297,7 +297,7 @@ public final class Workspace {
         return LocalDateTime.now().format(RUN_TIME) + "-" + UUID.randomUUID().toString().substring(0, 4);
     }
 
-    /** Removes a site's folder — its runs, builds and map — once it is out of the list. */
+    /** Removes a site's folder — its classes and their records, runs, builds and map — once it is out of the list. */
     public void deleteSiteFolder(String siteId) { deleteTree(site(siteId)); }
 
     /** Removes a folder and what it holds: a build, a site's folder. */

@@ -3,8 +3,8 @@ import { ChatMode } from '../api.service';
 
 /**
  * What Build holds on the page only — the test chosen, the name of a new one and the message being typed, the
- * demo's pace — kept while the user visits the other views, until the page is reloaded; Tests' Open in Build sets the
- * test chosen. The test and the conversation are the server's.
+ * demo's pace — kept while the user visits the other views, until the page is reloaded; Tests' Open in Build and a
+ * new demo in Demos set the test chosen. The test and the conversation are the server's.
  */
 @Injectable({ providedIn: 'root' })
 export class BuildDraftService {

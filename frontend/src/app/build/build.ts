@@ -126,7 +126,8 @@ export class Build {
     effect(() => {
       if (this.call.error()) untracked(() => this.api.buildState().subscribe((state) => this.show(state)));
     });
-    // while JTests builds the test, or plays its demo, the state is read again: the conversation and the list grow
+    // while JTests builds the test, plays its demo or takes the steps the user shows, the state is read again: the
+    // conversation and the list grow
     readAgainWhile(
       () => {
         const state = this.state();
@@ -294,7 +295,7 @@ export class Build {
     });
   }
 
-  /** The message sent: what the test should do, or a change of its steps. */
+  /** The message sent in the chat's mode: what the test should do or a change of its steps, or a question. */
   protected send(): void {
     const message = this.message().trim();
     if (!message) return;
@@ -314,7 +315,7 @@ export class Build {
 
   /**
    * Whether Send can be pressed: with no model chosen too — what the chat reads itself is done ("remove step 3",
-   * "undo"), a question named in the guide; the server says a model is needed where one is.
+   * "undo"), a question is answered by naming the guide's sections; the server says a model is needed where one is.
    */
   protected readonly canSend = computed(() => !this.call.busy() && this.onChosenTest() && !!this.message().trim());
 

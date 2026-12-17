@@ -184,7 +184,10 @@ public final class IntegratedModels implements AutoCloseable {
     /** Sets what stops the integrated model's server, before its files are replaced or removed. */
     public void whenChanging(Runnable stopServer) { beforeChange = stopServer; }
 
-    /** Starts importing that file of this computer, a model pack or a GGUF model, on a thread of its own: {@link ModelInstall}. */
+    /**
+     * Starts importing that file of this computer, a model pack, llama.cpp's release archive or a GGUF model, on a
+     * thread of its own: {@link ModelInstall}.
+     */
     public ModelInstall.State startImport(String path) { return importer.start(path); }
 
     /**
@@ -214,7 +217,7 @@ public final class IntegratedModels implements AutoCloseable {
     /** The import under way, or the last one: what it does, how far it is, or how it ended. */
     public ModelInstall.State importState() { return importer.state(); }
 
-    /** Cancels the import under way: nothing it wrote is kept. */
+    /** Cancels the import under way: nothing it wrote is kept, but a llama.cpp a download installed already. */
     public ModelInstall.State cancelImport() { return importer.cancel(); }
 
     /** The folders and importable files of a folder of this computer, for the import's chooser. */

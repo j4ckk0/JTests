@@ -50,7 +50,7 @@ import org.jtools.jtests.core.Said;
  */
 public final class DemoMovies implements AutoCloseable {
     private static final Logger LOG = Logger.getLogger(DemoMovies.class.getName());
-    /** A movie's file: the test's class name, "demo", when it began; nothing else is served from the exports folder. */
+    /** A movie's file: the test's class name, "demo", when it began; no other file of the exports folder is a movie's. */
     private static final Pattern FILE = Pattern.compile("([A-Za-z][A-Za-z0-9_]{0,63})-demo-(\\d{8}-\\d{6})\\.(gif|mp4|webm)");
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 

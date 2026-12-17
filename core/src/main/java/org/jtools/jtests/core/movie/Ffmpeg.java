@@ -44,8 +44,9 @@ import javax.imageio.ImageIO;
 /**
  * An FFmpeg of the user's — the one they chose, the one JTests downloaded on their request ({@link FfmpegChoice}), or
  * the one of their PATH; never one of Playwright's, nor carried by JTests —, run as a program of its own to write a
- * film as MP4 or WebM. JTests asks for no codec: the build writes each container with its own default, under its own
- * licence and patents. The frames go to its standard input, ten a second.
+ * film as MP4 or WebM, and to convert a movie into another format, GIF included. JTests asks for no codec: the build
+ * writes each container with its own default, under its own licence and patents. A film's frames go to its standard
+ * input, ten a second.
  */
 public final class Ffmpeg {
     /** Frames a second written: a demo's pointer moves smoothly enough, and a still page costs little. */
@@ -199,7 +200,7 @@ public final class Ffmpeg {
         }, Duration.ofMinutes(5).plusMillis(2 * (ended - start)));
     }
 
-    /** What it writes {@code in}, a movie of any format, as when converting: a GIF too, when it has GIF's encoder. */
+    /** The formats it converts a movie into: those of {@link #formats()}, and GIF when it has GIF's muxer and encoder. */
     public Set<MovieFormat> conversions() {
         Set<MovieFormat> formats = EnumSet.noneOf(MovieFormat.class);
         formats.addAll(formats());

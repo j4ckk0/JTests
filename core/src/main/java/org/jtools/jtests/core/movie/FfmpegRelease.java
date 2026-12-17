@@ -31,7 +31,7 @@ import org.jtools.jtests.core.Platform;
  * of a month's last build, which BtbN keeps two years. An archive is taken only when its SHA-256 is this one.
  *
  * @param platform the platform it runs on, as {@link Platform#id()} says it
- * @param archive  the archive's file name, which is also the folder it holds its files in
+ * @param archive  the archive's file name; without its extension, the folder it holds its files in
  * @param sha256   its SHA-256, as GitHub gives it for the release's file
  * @param size     its size in bytes
  */

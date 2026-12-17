@@ -11,7 +11,8 @@ import { FORMAT_NAMES, demoLink, kilobytes, megabytes } from './demo-detail';
 
 /**
  * The demos' movies, newest first — every site's, the exports folder holds them all; those of the site in use marked
- * —, and beside it the movie chosen (its own route, /demos/<file>), or a new demo (/demos/new), filmed in Build.
+ * —, and beside it the movie chosen (its own route, /demos/<name>/<format>), or a new demo (/demos/new), filmed in
+ * Build.
  */
 @Component({
   selector: 'app-demos',

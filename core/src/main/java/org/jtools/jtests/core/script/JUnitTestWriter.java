@@ -36,8 +36,8 @@ import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 
 /**
- * Writes a guide's plan as a JUnit 5 test class for Playwright for Java: a browser opened for the class, then one test
- * per step — opening the site; the login as the guide did it, its form then checked gone; each step's action and its
+ * Writes a plan Build made as a JUnit 5 test class for Playwright for Java: a browser opened for the class, then one test
+ * per step — opening the site; the login as Build did it, its form then checked gone; each step's action and its
  * expected result, the checks as Playwright assertions —, so that a run tells which step did not pass. Written by
  * JTests from validated steps — never by a model — every text quoted as a Java literal. The site's address, its login
  * and how to run come from the environment ({@link TestEnvironment}); targets are found as the browser module finds
@@ -47,7 +47,7 @@ public final class JUnitTestWriter {
 
     /** The field whose absence says the login went through: the browser's login and the test's look for the same. */
     public static final String PASSWORD_FIELD = "input[type=password]:visible";
-    /** How long the login form must stay gone for the login to count as done: as long as the guide's login waits. */
+    /** How long the login form must stay gone for the login to count as done: as long as the browser's login waits. */
     public static final long LOGIN_GONE_FOR_MS = 1_500;
     private static final Pattern PLACEHOLDER = Pattern.compile(Pattern.quote(BrowserStep.USERNAME) + "|" + Pattern.quote(BrowserStep.PASSWORD));
     private static final String BODY = "        ";
@@ -79,7 +79,7 @@ public final class JUnitTestWriter {
             login.add("// with " + TestEnvironment.USERNAME + " and " + TestEnvironment.PASSWORD + " from the environment, then until it is done");
             for (BrowserStep step : test.loginSteps()) login.add(statement(step, test.origin()));
             // a page whose scripts draw its login form shows none for a moment, a refused login's included: the form
-            // must stay gone, as the guide's login waited for it
+            // must stay gone, as the browser's login waited for it
             login.add("page.waitForTimeout(" + LOGIN_GONE_FOR_MS + ");");
             login.add("assertThat(page.locator(" + literal(PASSWORD_FIELD) + ")).hasCount(0);");
         }

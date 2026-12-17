@@ -1035,7 +1035,7 @@ public final class BuildSession {
         }
     }
 
-    /** The program's end: the browser closed at once, never waiting for a model's answer; a movie being written, a few seconds. */
+    /** The program's end: the browser closed at once, never waiting for a model's answer; a movie being written, up to 10 s. */
     public void close() {
         site.closeNow();
         demo.closeMovie();

@@ -272,13 +272,10 @@ public final class JTests {
         return report;
     }
 
-    /**
-     * Shows the test Build works on from its start, in a browser window, and plays it to its end, a pause before each
-     * step; {@code movie}: filmed, for a movie in that format written into the exports folder once it ends — null for none.
-     */
+    /** Shows the test Build works on from its start, in a browser window, and plays it to its end, a pause before each step. */
     public BuildState startDemo(Duration pause) { return startDemo(pause, null); }
 
-    /** {@link #startDemo(Duration)}, filmed for a movie in {@code movie}'s format; null for none. */
+    /** {@link #startDemo(Duration)}, filmed for a movie in {@code movie}'s format, written into the exports folder once it ends; null for none. */
     public BuildState startDemo(Duration pause, MovieFormat movie) {
         ownAddress.refuseItself(build.state().url());
         BuildState started = build.startDemo(siteLogin(), movie, ffmpegInUse(), workbench.workspace().exportsFolder());
@@ -301,7 +298,7 @@ public final class JTests {
     /** What a demo's movie may be written as here: a GIF always, MP4 and WebM when the FFmpeg in use writes them. */
     public List<MovieFormat> movieFormats() { return BuildSession.movieFormats(ffmpegInUse()); }
 
-    /** Which FFmpeg writes the movies, chosen or downloaded on the user's request. */
+    /** Which FFmpeg writes the movies: chosen, downloaded on the user's request, or the PATH's. */
     public FfmpegChoice ffmpeg() { return ffmpeg; }
 
     private Optional<Ffmpeg> ffmpegInUse() { return ffmpeg.inUse().map(FfmpegChoice.InUse::ffmpeg); }
@@ -366,7 +363,10 @@ public final class JTests {
         return siteId.isEmpty() ? Credentials.none() : workbench.sites().login(siteId);
     }
 
-    /** The program's end: Build's browser closed, a run under way, a site's analysis and a model's import stopped. */
+    /**
+     * The program's end: Build's browser closed; a run, a site's analysis, a model's import, an FFmpeg download and a
+     * movie's conversion under way stopped.
+     */
     public void close() {
         modelChoice.integrated().close();
         ffmpeg.close();

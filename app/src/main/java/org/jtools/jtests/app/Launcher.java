@@ -44,7 +44,8 @@ import org.jtools.jtests.runner.JUnitTestExecutor;
  * The program: JToolsFramework's {@link WebApp} — the command line, jtests.ini, the browser, the stop once the last
  * page is closed — serving JTests's API, with Build's browser (Playwright), the language models, the workspace, the
  * test runner and the files a ready-to-run suite carries ({@link ProgramFiles}) wired in. {@code --help} lists the
- * options; {@link PlaywrightInstallation#channel} says which browser guides and tests run in.
+ * options; {@link PlaywrightInstallation#channel} says which browser guides and tests run in. A command's name first
+ * ({@code jtests run}, {@code demo}, {@code movie}) runs that command in the terminal instead ({@link Commands}).
  */
 public final class Launcher {
 
