@@ -915,7 +915,7 @@ public final class BuildSession {
                 throw new LoginMissingException(Said.of("session.demoNeedsLogin"));
             }
             // refused before the window opens: no FFmpeg to write it
-            Optional<Ffmpeg> writer = movie == null ? Optional.empty() : DemoMovie.writerOf(movie, ffmpeg);
+            Optional<Ffmpeg> writer = movie == null ? Optional.empty() : DemoFilming.writerOf(movie, ffmpeg);
             draft.dropProposal();
             ready = false;
             afterLogin = AfterLogin.NOTHING;
@@ -945,7 +945,7 @@ public final class BuildSession {
     public BuildState stopDemo() { return demo.stop(); }
 
     /** What a demo's movie may be written as with that FFmpeg, the one in use: a GIF always, MP4 and WebM when it writes them. */
-    public static List<MovieFormat> movieFormats(Optional<Ffmpeg> ffmpeg) { return DemoMovie.formats(ffmpeg); }
+    public static List<MovieFormat> movieFormats(Optional<Ffmpeg> ffmpeg) { return DemoFilming.formats(ffmpeg); }
 
 
     /** The demo's movie put away from the page, once written or not; the file stays in the exports folder. */

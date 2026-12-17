@@ -35,7 +35,7 @@ import org.jtools.jtests.core.build.BuildState;
 import org.jtools.jtests.core.build.Conversation;
 import org.jtools.jtests.core.build.chat.ChatCommand;
 import org.jtools.jtests.core.integrated.IntegratedModels;
-import org.jtools.jtests.core.movie.DemoMovies;
+import org.jtools.jtests.core.movie.MovieFolder;
 import org.jtools.jtests.core.movie.Ffmpeg;
 import org.jtools.jtests.core.movie.FfmpegChoice;
 import org.jtools.jtests.core.movie.MovieFormat;
@@ -73,7 +73,7 @@ public final class JTests {
     /** The FFmpeg that writes the demos' movies as MP4 or WebM: chosen, downloaded, or the PATH's. */
     private final FfmpegChoice ffmpeg;
     /** The demos' movies in the exports folder: listed, deleted, converted. */
-    private final DemoMovies demos;
+    private final MovieFolder movies;
     private final Conversation conversation;
     private final Workbench workbench;
     /** The rule that JTests never builds, shows, runs nor maps its own page: the workbench's, which refuses it as a site too. */
@@ -89,7 +89,7 @@ public final class JTests {
                 new IntegratedModels(workbench.workspace().llmFolder(), IntegratedModels.programFolders()));
         this.build = new BuildSession(browsers, modelChoice::model);
         this.ffmpeg = new FfmpegChoice(workbench.workspace().ffmpegFolder());
-        this.demos = new DemoMovies(workbench.workspace().exportsFolder());
+        this.movies = new MovieFolder(workbench.workspace().exportsFolder());
         this.conversation = new Conversation(build, this::keepTest, this::editSaved, siteId -> workbench.sites().login(siteId), ownAddress::refuseItself);
         this.siteMaps = new SiteMaps(workbench.workspace(), browsers, modelChoice::model, Clock.systemDefaultZone());
         build.useSiteMaps(new BuildMaps() {
@@ -304,28 +304,28 @@ public final class JTests {
     private Optional<Ffmpeg> ffmpegInUse() { return ffmpeg.inUse().map(FfmpegChoice.InUse::ffmpeg); }
 
     /** A demo's movie written into the exports folder, by its file's name: refused for any other file. */
-    public Path movieFile(String name) { return demos.file(name); }
+    public Path movieFile(String name) { return movies.file(name); }
 
     /** The demos' movies written into the exports folder, newest first. */
-    public List<DemoMovies.Movie> demos() { return demos.list(); }
+    public List<MovieFolder.Movie> movies() { return movies.list(); }
 
     /** Deletes a demo's movie; Build's line for it put away, its link leading nowhere since. */
-    public void deleteDemo(String name) {
-        demos.delete(name);
+    public void deleteMovie(String name) {
+        movies.delete(name);
         build.forgetMovie(name);
     }
 
     /** Writes a demo's movie again in another format, beside it, by the FFmpeg in use: refused without one. */
-    public DemoMovies.Conversion convertDemo(String name, MovieFormat format) {
+    public MovieFolder.Conversion convertMovie(String name, MovieFormat format) {
         Ffmpeg ffmpeg = ffmpegInUse().orElseThrow(() -> new JTestsException(Said.of("demos.noFfmpeg")));
-        return demos.convert(name, format, ffmpeg);
+        return movies.convert(name, format, ffmpeg);
     }
 
     /** The last conversion of a demo's movie, under way or ended; null for none. */
-    public DemoMovies.Conversion demoConversion() { return demos.conversion(); }
+    public MovieFolder.Conversion movieConversion() { return movies.conversion(); }
 
     /** What a demo's movie may be written again as, by the FFmpeg in use: none without one. */
-    public Set<MovieFormat> demoConversions() { return ffmpegInUse().map(Ffmpeg::conversions).orElse(Set.of()); }
+    public Set<MovieFormat> movieConversions() { return ffmpegInUse().map(Ffmpeg::conversions).orElse(Set.of()); }
 
     /** The demo's movie put away from the page; its file stays. */
     public BuildState forgetMovie() { return build.forgetMovie(); }
@@ -370,7 +370,7 @@ public final class JTests {
     public void close() {
         modelChoice.integrated().close();
         ffmpeg.close();
-        demos.close();
+        movies.close();
         workbench.close();
         build.close();
         siteMaps.close();

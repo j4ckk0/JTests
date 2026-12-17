@@ -39,7 +39,7 @@ import org.jtools.framework.server.WebServer;
 import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.JTestsException;
-import org.jtools.jtests.core.movie.DemoMovies;
+import org.jtools.jtests.core.movie.MovieFolder;
 import org.jtools.jtests.core.movie.MovieFormat;
 
 /** The Demos view's routes: the demos' movies written, played in the page, deleted, and converted by FFmpeg. */
@@ -56,12 +56,12 @@ final class DemosApi {
     static void endpoints(WebServer server, JTests application) {
         server.get(DEMOS, ex -> demos(application, ex.language()))
                 .post(DELETE, ex -> {
-                    application.deleteDemo(text(ex.jsonObject(), "name"));
+                    application.deleteMovie(text(ex.jsonObject(), "name"));
                     return demos(application, ex.language());
                 })
                 .post(CONVERT, ex -> {
                     Map<String, Object> body = ex.jsonObject();
-                    application.convertDemo(text(body, "name"), MovieFormat.named(text(body, "format")));
+                    application.convertMovie(text(body, "name"), MovieFormat.named(text(body, "format")));
                     return demos(application, ex.language());
                 })
                 .handle(FILE, ex -> served(ex, application));
@@ -73,7 +73,7 @@ final class DemosApi {
      */
     static Map<String, Object> demos(JTests application, Locale language) {
         Map<String, Object> out = Json.obj();
-        out.put("movies", application.demos().stream().map(movie -> {
+        out.put("movies", application.movies().stream().map(movie -> {
             Map<String, Object> one = Json.obj();
             one.put("fileName", movie.fileName());
             one.put("test", movie.test());
@@ -82,7 +82,7 @@ final class DemosApi {
             one.put("size", movie.size());
             return one;
         }).toList());
-        DemoMovies.Conversion conversion = application.demoConversion();
+        MovieFolder.Conversion conversion = application.movieConversion();
         if (conversion == null) {
             out.put("conversion", null);
         } else {
@@ -93,7 +93,7 @@ final class DemosApi {
             one.put("failure", conversion.failure() == null ? null : conversion.failure().in(language));
             out.put("conversion", one);
         }
-        out.put("conversions", application.demoConversions().stream().sorted().map(MovieFormat::extension).toList());
+        out.put("conversions", application.movieConversions().stream().sorted().map(MovieFormat::extension).toList());
         return out;
     }
 

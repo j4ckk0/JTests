@@ -36,22 +36,22 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
-class DemoMoviesTest {
+class MovieFolderTest {
 
     @Test
     void listsTheMoviesNewestFirstAndDeletesThemOnly(@TempDir Path folder) throws Exception {
-        DemoMovies demos = new DemoMovies(folder.resolve("exports"));
+        MovieFolder demos = new MovieFolder(folder.resolve("exports"));
         assertEquals(List.of(), demos.list(), "no folder yet: none");
         Path exports = Files.createDirectories(folder.resolve("exports"));
-        String older = DemoMovies.fileName("OrderTea", LocalDateTime.of(2026, 12, 10, 9, 0), MovieFormat.GIF);
-        String newer = DemoMovies.fileName("OrderTea", LocalDateTime.of(2026, 12, 11, 9, 0), MovieFormat.MP4);
+        String older = MovieFolder.fileName("OrderTea", LocalDateTime.of(2026, 12, 10, 9, 0), MovieFormat.GIF);
+        String newer = MovieFolder.fileName("OrderTea", LocalDateTime.of(2026, 12, 11, 9, 0), MovieFormat.MP4);
         Files.writeString(exports.resolve(older), "gif");
         Files.writeString(exports.resolve(newer), "mp4 movie");
-        Files.writeString(DemoMovies.part(exports.resolve("Half-demo-20261212-090000.gif")), "being written");
+        Files.writeString(MovieFolder.part(exports.resolve("Half-demo-20261212-090000.gif")), "being written");
         Files.writeString(exports.resolve("Suite-export.zip"), "an export");
 
-        List<DemoMovies.Movie> movies = demos.list();
-        assertEquals(List.of(newer, older), movies.stream().map(DemoMovies.Movie::fileName).toList(), "a part being written and an export are no movies");
+        List<MovieFolder.Movie> movies = demos.list();
+        assertEquals(List.of(newer, older), movies.stream().map(MovieFolder.Movie::fileName).toList(), "a part being written and an export are no movies");
         assertEquals("OrderTea", movies.getFirst().test());
         assertEquals(MovieFormat.MP4, movies.getFirst().format());
         assertEquals(9, movies.getFirst().size());
@@ -71,18 +71,18 @@ class DemoMoviesTest {
         FfmpegTest.standIn(program, "' E webm  WebM' ' E gif  GIF'", "' V....D libvpx-vp9  VP9' ' V....D gif  GIF'", false);
         Ffmpeg ffmpeg = Ffmpeg.in(program.toString()).orElseThrow();
         Path exports = Files.createDirectories(folder.resolve("exports"));
-        String gif = DemoMovies.fileName("OrderTea", LocalDateTime.of(2026, 12, 10, 9, 0), MovieFormat.GIF);
+        String gif = MovieFolder.fileName("OrderTea", LocalDateTime.of(2026, 12, 10, 9, 0), MovieFormat.GIF);
         Files.writeString(exports.resolve(gif), "gif");
-        try (DemoMovies demos = new DemoMovies(exports)) {
+        try (MovieFolder demos = new MovieFolder(exports)) {
             assertEquals("demos.sameFormat", assertThrows(JTestsException.class, () -> demos.convert(gif, MovieFormat.GIF, ffmpeg)).said().key());
             assertEquals("movie.notWritable", assertThrows(JTestsException.class, () -> demos.convert(gif, MovieFormat.MP4, ffmpeg)).said().key());
-            DemoMovies.Conversion started = demos.convert(gif, MovieFormat.WEBM, ffmpeg);
+            MovieFolder.Conversion started = demos.convert(gif, MovieFormat.WEBM, ffmpeg);
             String webm = gif.replace(".gif", ".webm");
             assertEquals(webm, started.to());
-            for (int i = 0; i < 500 && demos.conversion().status() == DemoMovies.Conversion.Status.CONVERTING; i++) Thread.sleep(10);
-            assertEquals(DemoMovies.Conversion.Status.DONE, demos.conversion().status(), String.valueOf(demos.conversion()));
+            for (int i = 0; i < 500 && demos.conversion().status() == MovieFolder.Conversion.Status.CONVERTING; i++) Thread.sleep(10);
+            assertEquals(MovieFolder.Conversion.Status.DONE, demos.conversion().status(), String.valueOf(demos.conversion()));
             assertEquals("movie", Files.readString(exports.resolve(webm)));
-            assertFalse(Files.exists(DemoMovies.part(exports.resolve(webm))), "the part written moved to its name");
+            assertFalse(Files.exists(MovieFolder.part(exports.resolve(webm))), "the part written moved to its name");
             assertEquals(2, demos.list().size());
             assertEquals("demos.alreadyThere", assertThrows(JTestsException.class, () -> demos.convert(gif, MovieFormat.WEBM, ffmpeg)).said().key());
         }
@@ -95,16 +95,16 @@ class DemoMoviesTest {
         FfmpegTest.standIn(program, "' E mp4  MP4'", "' V....D mpeg4  MPEG-4 part 2'", true);
         Ffmpeg ffmpeg = Ffmpeg.in(program.toString()).orElseThrow();
         Path exports = Files.createDirectories(folder.resolve("exports"));
-        String gif = DemoMovies.fileName("OrderTea", LocalDateTime.of(2026, 12, 10, 9, 0), MovieFormat.GIF);
+        String gif = MovieFolder.fileName("OrderTea", LocalDateTime.of(2026, 12, 10, 9, 0), MovieFormat.GIF);
         Files.writeString(exports.resolve(gif), "gif");
-        try (DemoMovies demos = new DemoMovies(exports)) {
+        try (MovieFolder demos = new MovieFolder(exports)) {
             demos.convert(gif, MovieFormat.MP4, ffmpeg);
-            for (int i = 0; i < 500 && demos.conversion().status() == DemoMovies.Conversion.Status.CONVERTING; i++) Thread.sleep(10);
-            DemoMovies.Conversion failed = demos.conversion();
-            assertEquals(DemoMovies.Conversion.Status.FAILED, failed.status());
+            for (int i = 0; i < 500 && demos.conversion().status() == MovieFolder.Conversion.Status.CONVERTING; i++) Thread.sleep(10);
+            MovieFolder.Conversion failed = demos.conversion();
+            assertEquals(MovieFolder.Conversion.Status.FAILED, failed.status());
             assertTrue(failed.failure().english().contains("Unknown encoder"), failed.failure().english());
-            assertEquals(List.of(gif), demos.list().stream().map(DemoMovies.Movie::fileName).toList(), "nothing left of it");
-            assertFalse(Files.exists(DemoMovies.part(exports.resolve(gif.replace(".gif", ".mp4")))));
+            assertEquals(List.of(gif), demos.list().stream().map(MovieFolder.Movie::fileName).toList(), "nothing left of it");
+            assertFalse(Files.exists(MovieFolder.part(exports.resolve(gif.replace(".gif", ".mp4")))));
         }
     }
 }

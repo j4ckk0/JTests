@@ -533,10 +533,10 @@ class BuildSessionTest {
         BuildState.MovieState written = session.state().movie();
         assertEquals(BuildState.MovieState.Status.WRITTEN, written.status(), String.valueOf(written));
         assertEquals(List.of("start", "stop"), filming, "filmed from the start to the demo's end, once");
-        Path movie = new org.jtools.jtests.core.movie.DemoMovies(folder).file(written.fileName());
+        Path movie = new org.jtools.jtests.core.movie.MovieFolder(folder).file(written.fileName());
         assertEquals(Files.size(movie), written.size());
         assertTrue(javax.imageio.ImageIO.read(movie.toFile()) != null, "a GIF");
-        assertThrows(JTestsException.class, () -> new org.jtools.jtests.core.movie.DemoMovies(folder).file("../secret.gif"), "only a movie's name");
+        assertThrows(JTestsException.class, () -> new org.jtools.jtests.core.movie.MovieFolder(folder).file("../secret.gif"), "only a movie's name");
         assertEquals(null, session.forgetMovie().movie(), "put away; the file stays");
         assertTrue(Files.exists(movie));
     }

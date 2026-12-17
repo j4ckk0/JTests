@@ -48,8 +48,8 @@ import org.jtools.jtests.core.Said;
  * user's FFmpeg. Only a file named as a demo's movie is ever read, served or deleted; a movie is written under a name
  * of its own first ({@link #part}), so that a file listed is always whole.
  */
-public final class DemoMovies implements AutoCloseable {
-    private static final Logger LOG = Logger.getLogger(DemoMovies.class.getName());
+public final class MovieFolder implements AutoCloseable {
+    private static final Logger LOG = Logger.getLogger(MovieFolder.class.getName());
     /** A movie's file: the test's class name, "demo", when it began; no other file of the exports folder is a movie's. */
     private static final Pattern FILE = Pattern.compile("([A-Za-z][A-Za-z0-9_]{0,63})-demo-(\\d{8}-\\d{6})\\.(gif|mp4|webm)");
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
@@ -66,7 +66,7 @@ public final class DemoMovies implements AutoCloseable {
     private final ExecutorService converter = Executors.newSingleThreadExecutor(Thread.ofPlatform().name("jtests-convert").daemon().factory());
     private volatile Conversion conversion;
 
-    public DemoMovies(Path folder) {
+    public MovieFolder(Path folder) {
         this.folder = folder;
     }
 

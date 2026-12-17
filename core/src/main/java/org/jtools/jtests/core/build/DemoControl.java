@@ -54,7 +54,7 @@ final class DemoControl {
     private final Supplier<BuildState> publish;
     private final Demo demo = new Demo();
     private final DemoPlayer player;
-    private final DemoMovie movie;
+    private final DemoFilming movie;
 
     /**
      * The demo of a session whose lock is {@code lock}, on its site: {@code message} sets the message its state shows,
@@ -66,7 +66,7 @@ final class DemoControl {
         this.message = message;
         this.publish = publish;
         this.player = new DemoPlayer(lock);
-        this.movie = new DemoMovie(lock, publish, Clock.systemDefaultZone());
+        this.movie = new DemoFilming(lock, publish, Clock.systemDefaultZone());
     }
 
     /**

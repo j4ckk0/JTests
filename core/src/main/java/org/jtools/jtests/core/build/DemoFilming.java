@@ -36,7 +36,7 @@ import java.util.logging.Logger;
 
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.Said;
-import org.jtools.jtests.core.movie.DemoMovies;
+import org.jtools.jtests.core.movie.MovieFolder;
 import org.jtools.jtests.core.movie.Ffmpeg;
 import org.jtools.jtests.core.movie.Film;
 import org.jtools.jtests.core.movie.GifWriter;
@@ -49,8 +49,8 @@ import org.jtools.jtests.core.port.Browser.BrowserException;
  * stopped, or another begun —, the movie is written on a thread of its own, and the state is published once it is.
  * It shares {@link BuildSession}'s lock: its methods are called under it.
  */
-final class DemoMovie {
-    private static final Logger LOG = Logger.getLogger(DemoMovie.class.getName());
+final class DemoFilming {
+    private static final Logger LOG = Logger.getLogger(DemoFilming.class.getName());
 
     private final Object lock;
     private final Supplier<BuildState> publish;
@@ -68,7 +68,7 @@ final class DemoMovie {
     /** How long the program's end waits for a movie being written. */
     private static final java.time.Duration LAST_WRITE = java.time.Duration.ofSeconds(10);
 
-    DemoMovie(Object lock, Supplier<BuildState> publish, Clock clock) {
+    DemoFilming(Object lock, Supplier<BuildState> publish, Clock clock) {
         this.lock = lock;
         this.publish = publish;
         this.clock = clock;
@@ -108,7 +108,7 @@ final class DemoMovie {
         filmedBy = browser;
         this.format = format;
         this.ffmpeg = ffmpeg.orElse(null);
-        out = folder.resolve(DemoMovies.fileName(test, LocalDateTime.now(clock), format));
+        out = folder.resolve(MovieFolder.fileName(test, LocalDateTime.now(clock), format));
         state = new BuildState.MovieState(BuildState.MovieState.Status.FILMING, format.extension(), out.getFileName().toString(), 0, null, false);
         LOG.info(() -> "filming the demo of " + test + " as " + format);
     }
@@ -134,16 +134,16 @@ final class DemoMovie {
         BuildState.MovieState done;
         try (ended) {
             if (ended.shots().isEmpty()) throw new IOException("the browser painted no frame");
-            Path part = DemoMovies.part(file);
+            Path part = MovieFolder.part(file);
             if (written == MovieFormat.GIF) GifWriter.write(ended, part);
             else with.write(ended, written, part);
-            DemoMovies.whole(part, file);
+            MovieFolder.whole(part, file);
             done = new BuildState.MovieState(BuildState.MovieState.Status.WRITTEN, written.extension(), file.getFileName().toString(), Files.size(file), null, ended.cut());
             LOG.info(() -> "demo movie written: " + file);
         } catch (IOException | RuntimeException failed) {
             LOG.log(Level.WARNING, "the demo's movie could not be written", failed);
             try {
-                Files.deleteIfExists(DemoMovies.part(file));
+                Files.deleteIfExists(MovieFolder.part(file));
             } catch (IOException ignored) {
                 // a part written stays: the exports folder is the user's
             }
@@ -178,7 +178,7 @@ final class DemoMovie {
         Path part = writingTo;
         if (left != null) left.close();
         try {
-            if (part != null) Files.deleteIfExists(DemoMovies.part(part));
+            if (part != null) Files.deleteIfExists(MovieFolder.part(part));
         } catch (IOException ignored) {
             // the part written stays in the exports folder
         }
