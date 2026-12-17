@@ -97,6 +97,14 @@ class StepNumberingTest {
     }
 
     @Test
+    void endsAStepsNameWhereTheSentenceSaysItAgain() throws Exception {
+        List<PlanStep> seats = List.of(step(click("button", "Balcony", "Choose the Balcony seats"), null), step(click("button", "Log out", "Log out"), null));
+        assertEquals("fais l'étape 3 deux fois", StepNumbering.numbered("fais l'étape des places deux fois", seats, 3));
+        assertEquals("do step 3 again", StepNumbering.numbered("do the step that chooses the seats again", seats, 3));
+        assertEquals("joue l'étape 3 de nouveau", StepNumbering.numbered("joue l'étape des sièges de nouveau", seats, 3));
+    }
+
+    @Test
     void numbersNoStepThatWordsNameWithOthersOrByItsPlace() throws Exception {
         assertEquals("", StepNumbering.numbered("move the backpack step first", shop(), 2), "two steps have the backpack");
         assertEquals("", StepNumbering.numbered("remove the last step", shop(), 2));

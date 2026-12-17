@@ -63,8 +63,9 @@ public final class StepNumbering {
             + "|supprim\\p{L}*|enl[eè]v\\p{L}*|retir\\p{L}*|effac\\p{L}*|d[ée]plac\\p{L}*|renomm\\p{L}*|modifi\\p{L}*|chang\\p{L}*|vir\\p{L}*)\\s+"
             + "(the\\s+(?:log\\s*-?\\s*in|login|sign\\s*-?\\s*in)|(la\\s+connexion|l['’]\\s?identification))(?=\\s*[.!]?$|\\s+(?:before|after|to|avant|apr[eè]s|[àa]|au|en)(?!\\p{L})|\\s*:)");
 
-    /** Where the words of "the step that…" or "l'étape du…" end: a word that places, joins or goes on, or a mark. */
+    /** Where the words of "the step that…" or "l'étape du…" end: a word that places, joins, goes on or repeats, or a mark. */
     private static final String NAME_END = "(?=\\s+(?:before|after|and|to|with|then|instead|first|last|avant|apr[eè]s|et|au|à|en|puis|par|" + VERB_AFTER + ")(?![\\p{L}])"
+            + "|\\s+(?:twice|again|once\\s+more|(?:deux|trois)\\s+fois|encore|de\\s+nouveau|[àa]\\s+nouveau)(?![\\p{L}])"
             + "|\\s+n['’]|\\s*[,.;:!?]|\\s*$)";
     /** "the payment step", "the sent folder step": one to three words before "step" — never "steps", several. */
     private static final Pattern THE_X_STEP = Pattern.compile("(?U)(?<!\\p{L})the\\s+((?:" + NAME_WORD + "\\s+){1,3})step(?![\\p{L}])");
@@ -75,6 +76,7 @@ public final class StepNumbering {
 
     /** Where the words of several steps end: as a step's name does, but a name joined by "and" goes on. */
     private static final String NAMES_END = "(?=\\s+(?:before|after|to|with|then|instead|first|last|avant|apr[eè]s|au|à|en|puis|par|" + VERB_AFTER + ")(?![\\p{L}])"
+            + "|\\s+(?:twice|again|once\\s+more|(?:deux|trois)\\s+fois|encore|de\\s+nouveau|[àa]\\s+nouveau)(?![\\p{L}])"
             + "|\\s+n['’]|\\s*[,.;:!?]|\\s*$)";
     /** "the steps about the cart", "the steps of the checkout and the payment". */
     private static final Pattern THE_STEPS_ABOUT = Pattern.compile("(?U)(?<!\\p{L})the\\s+steps\\s+(?:about|of|for|with|that|which|on)\\s+(.+?)" + NAMES_END);

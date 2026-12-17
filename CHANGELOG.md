@@ -133,7 +133,7 @@ them, with nothing else to install.
   steps 5 and 7). Measured on an eighth set, a concert-ticket site's test with a login, written from the user guide
   alone: of its 120 sentences, 111 went where they should before, 116 after; of its 100 changes, read by qwen2.5:7b
   three times each, 142 of 204 readings were right, 14 wrong with no doubt and 19 never read as a change before;
-  after, 160 of 208 right, 6 wrong with no doubt, 8 never read as a change — read to make the fixes, so no longer a
+  after, 159 of 206 right, 6 wrong with no doubt, 4 never read as a change — read to make the fixes, so no longer a
   measure of new sentences.
 - **A value replaced whatever its case**: *everywhere it says backpack, put fleece jacket* changes the check's *Blue
   Backpack* into *Blue Fleece jacket*, the case the step's text gives the word carried over; it was refused, as if
