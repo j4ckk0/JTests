@@ -293,6 +293,11 @@ public final class Workspace {
         }
     }
 
+    /** A run the workspace kept, by its id: its file read alone, however many runs came after it. */
+    public Optional<RunRecord> run(String siteId, String runId) {
+        return object(site(siteId).resolve(RUNS).resolve(checked(RUN_ID, runId, "run") + JSON)).map(json -> RunJson.read(siteId, json));
+    }
+
     public static boolean isRunId(String id) { return id != null && RUN_ID.matcher(id).matches(); }
 
     /** A new run's id: when it started, to the second, and four random characters. */
@@ -328,10 +333,6 @@ public final class Workspace {
     }
 
     private static String text(Object value) { return value == null ? "" : String.valueOf(value); }
-
-    private static List<String> texts(Object value) {
-        return value instanceof List<?> list ? list.stream().map(Workspace::text).toList() : List.of();
-    }
 
     private static String checked(Pattern pattern, String name, String what) {
         if (name == null || !pattern.matcher(name).matches()) throw new JTestsException("\"" + name + "\" is not a " + what + " name.");

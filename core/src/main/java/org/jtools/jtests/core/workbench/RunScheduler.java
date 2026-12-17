@@ -106,8 +106,7 @@ public final class RunScheduler {
         TestRun live = current;
         if (live != null && live.id().equals(id) && live.siteId().equals(siteId)) return live.record();
         if (!Workspace.isRunId(id)) throw new JTestsException("\"" + id + "\" is not a run.");
-        return workspace.runs(sites.require(siteId).id(), Workspace.RUNS_LISTED * 10).stream().filter(run -> run.id().equals(id))
-                .findFirst().orElseThrow(() -> new JTestsException("No run " + id + " for this site."));
+        return workspace.run(sites.require(siteId).id(), id).orElseThrow(() -> new JTestsException("No run " + id + " for this site."));
     }
 
     /** The site's runs, the newest first: the one under way, then the kept ones. */

@@ -135,6 +135,8 @@ class WorkspaceTest {
                 List.of(new TestResult("OrderTea", "step02", "2. Order tea", TestOutcome.PASSED, 812, null, null)), List.of("a line"));
         workspace.writeRun(run);
         assertEquals(List.of(run), workspace.runs("shop", 10));
+        assertEquals(Optional.of(run), workspace.run("shop", run.id()), "a run read by its id, from its own file");
+        assertEquals(Optional.empty(), workspace.run("shop", "20991231-235959-zzzz"));
 
         workspace.writeTestRecord("shop", "OrderTea", new TestRecord("Order tea", "2026-12-06T10:00:00Z", 2));
         assertEquals(2, workspace.testRecord("shop", "OrderTea").orElseThrow().checks());
