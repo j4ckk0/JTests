@@ -2,6 +2,7 @@ import { Component, DestroyRef, computed, inject, output, signal } from '@angula
 import { TextPipe } from '@jtools/web';
 import { ApiService, FfmpegState } from '../api.service';
 import { CallStatus } from './call-status';
+import { megabytes } from './file-size';
 import { readAgainWhile } from './poll';
 import { ViewCall, valueOf } from './view-call';
 
@@ -113,7 +114,5 @@ export class FfmpegPanel {
     });
   }
 
-  protected megabytes(bytes: number): string {
-    return (bytes / 1_000_000).toFixed(1);
-  }
+  protected readonly megabytes = megabytes;
 }

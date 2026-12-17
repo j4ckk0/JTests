@@ -7,27 +7,12 @@ import { BuildDraftService } from '../build/build-draft.service';
 import { DeleteButton } from '../shared/delete-button';
 import { downloadFrom } from '../shared/download';
 import { FfmpegPanel } from '../shared/ffmpeg-panel';
+import { FileSizePipe } from '../shared/file-size';
 import { LocalTime } from '../shared/local-time';
 import { ViewCall, valueOf } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
 import { DemosService } from './demos.service';
-
-/** A format's name as the page shows it. */
-export const FORMAT_NAMES: Record<string, string> = { gif: 'GIF', mp4: 'MP4', webm: 'WebM' };
-
-export function megabytes(bytes: number): string {
-  return (bytes / 1_000_000).toFixed(1);
-}
-
-export function kilobytes(bytes: number): string {
-  return Math.max(1, Math.round(bytes / 1000)).toString();
-}
-
-/** A movie's address in the page: its name and format apart, /demos/OrderTea-demo-20261216-101500/gif. */
-export function demoLink(fileName: string): string[] {
-  const dot = fileName.lastIndexOf('.');
-  return ['/demos', fileName.slice(0, dot), fileName.slice(dot + 1)];
-}
+import { FORMAT_NAMES, demoLink } from './movie-files';
 
 /**
  * A demo's movie: played in the page, downloaded, deleted, and written again in another format by FFmpeg, which is
@@ -35,7 +20,7 @@ export function demoLink(fileName: string): string[] {
  */
 @Component({
   selector: 'app-demo-detail',
-  imports: [NgTemplateOutlet, RouterLink, TextPipe, LocalTime, DeleteButton, FfmpegPanel],
+  imports: [NgTemplateOutlet, RouterLink, TextPipe, LocalTime, DeleteButton, FfmpegPanel, FileSizePipe],
   template: `
     @if (!name()) {
       <p class="panel muted">{{ 'demos.choose' | t }}</p>
@@ -70,7 +55,7 @@ export function demoLink(fileName: string): string[] {
       <section class="panel stack">
         <div class="detail-head">
           <h2>{{ movie.test }}</h2>
-          <span class="muted">{{ movie.when | localTime }} · {{ formats[movie.format] }} · {{ movie.size < 1000000 ? ('demos.sizeKb' | t: kilobytes(movie.size)) : ('demos.size' | t: megabytes(movie.size)) }}</span>
+          <span class="muted">{{ movie.when | localTime }} · {{ formats[movie.format] }} · {{ movie.size | fileSize }}</span>
         </div>
         <div class="detail-actions">
           <button type="button" class="secondary" (click)="download(movie.fileName)">{{ 'demos.download' | t }}</button>
@@ -164,8 +149,6 @@ export class DemoDetail {
   private readonly router = inject(Router);
   protected readonly call = new ViewCall();
   protected readonly formats = FORMAT_NAMES;
-  protected readonly megabytes = megabytes;
-  protected readonly kilobytes = kilobytes;
   protected readonly value = valueOf;
   protected readonly movie = computed<DemoMovie | undefined>(() => this.demos.state()?.movies.find((one) => one.fileName === this.fileName()));
   protected readonly ofThisSite = computed(() => this.demos.tests().some((test) => test.name === this.movie()?.test));

@@ -3,11 +3,12 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { TextPipe } from '@jtools/web';
 import { ListDetail } from '../shared/list-detail';
 import { ListPanel } from '../shared/list-panel';
+import { FileSizePipe } from '../shared/file-size';
 import { LocalTime } from '../shared/local-time';
 import { readEveryWhile } from '../shared/poll';
 import { SiteSelectionService } from '../site-selection.service';
 import { DemosService } from './demos.service';
-import { FORMAT_NAMES, demoLink, kilobytes, megabytes } from './demo-detail';
+import { FORMAT_NAMES, demoLink } from './movie-files';
 
 /**
  * The demos' movies, newest first — every site's, the exports folder holds them all; those of the site in use marked
@@ -16,7 +17,7 @@ import { FORMAT_NAMES, demoLink, kilobytes, megabytes } from './demo-detail';
  */
 @Component({
   selector: 'app-demos',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, ListDetail, ListPanel, LocalTime, TextPipe],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, ListDetail, ListPanel, LocalTime, TextPipe, FileSizePipe],
   template: `
     <h1>{{ 'demos.title' | t }}</h1>
     <app-list-detail>
@@ -27,7 +28,7 @@ import { FORMAT_NAMES, demoLink, kilobytes, megabytes } from './demo-detail';
             <li>
               <a class="item" [routerLink]="link(movie.fileName)" routerLinkActive="chosen">
                 <span class="item-name">{{ movie.test }}</span>
-                <span class="item-what">{{ movie.when | localTime }} · {{ formats[movie.format] }} · {{ movie.size < 1000000 ? ('demos.sizeKb' | t: kilobytes(movie.size)) : ('demos.size' | t: megabytes(movie.size)) }}</span>
+                <span class="item-what">{{ movie.when | localTime }} · {{ formats[movie.format] }} · {{ movie.size | fileSize }}</span>
                 @if (ofThisSite().has(movie.test)) {
                   <span class="badge" [title]="'demos.thisSiteTitle' | t">{{ 'demos.thisSite' | t }}</span>
                 }
@@ -50,8 +51,6 @@ export class Demos {
   private readonly selection = inject(SiteSelectionService);
   private readonly router = inject(Router);
   protected readonly formats = FORMAT_NAMES;
-  protected readonly megabytes = megabytes;
-  protected readonly kilobytes = kilobytes;
   protected readonly link = demoLink;
   protected readonly filter = signal('');
   protected readonly movies = computed(() => this.demos.state()?.movies ?? []);

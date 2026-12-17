@@ -8,6 +8,7 @@ import { DeleteButton } from '../shared/delete-button';
 import { Dialog } from '../shared/dialog';
 import { DialogsService } from '../shared/dialogs.service';
 import { FfmpegPanel } from '../shared/ffmpeg-panel';
+import { megabytes } from '../shared/file-size';
 import { SiteMapStatus } from '../shared/site-map-status';
 import { ViewCall, valueOf } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
@@ -391,9 +392,7 @@ export class Build {
     return this.api.movieUrl(fileName);
   }
 
-  protected megabytes(bytes: number): string {
-    return (bytes / 1_000_000).toFixed(1);
-  }
+  protected readonly megabytes = megabytes;
 
   protected demoNext(): void {
     this.chatCall('common.working', this.api.demoNext());

@@ -5,6 +5,7 @@ import { ApiService, ExportFormat, RunnableExport, SavedTest, TestSuite } from '
 import { Dialog } from '../shared/dialog';
 import { DialogsService } from '../shared/dialogs.service';
 import { downloadFrom, saveDownload } from '../shared/download';
+import { megabytes } from '../shared/file-size';
 import { TextCountPipe } from '../shared/text-count';
 import { ViewCall } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
@@ -162,6 +163,6 @@ export class ExportDialog {
   }
 
   protected megabytes(bytes: number): string {
-    return (bytes / 1_000_000).toFixed(0);
+    return megabytes(bytes, 0);
   }
 }

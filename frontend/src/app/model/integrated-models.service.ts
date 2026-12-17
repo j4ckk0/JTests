@@ -2,6 +2,7 @@ import { Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
 import { TextsService, apiErrorMessage } from '@jtools/web';
 import { ApiService, ImportStatus, IntegratedModels, ModelImportState } from '../api.service';
 import { ModelStateService } from '../model-state.service';
+import { fileSize } from '../shared/file-size';
 
 /**
  * The integrated models as the server last listed them, with the import of a model under way or the last one — for
@@ -52,11 +53,9 @@ export class IntegratedModelsService implements OnDestroy {
     else this.refresh();
   }
 
-  /** A size as a person reads it, in the page's language: 1.8 GB, 750 MB, 12 kB (« 1.8 Go »). */
+  /** A size as a person reads it, in the page's language ({@link fileSize}). */
   size(bytes: number): string {
-    if (bytes >= 1e9) return this.texts.t('modelImport.gigabytes', (bytes / 1e9).toFixed(1));
-    if (bytes >= 1e6) return this.texts.t('modelImport.megabytes', Math.round(bytes / 1e6));
-    return this.texts.t('modelImport.kilobytes', Math.round(bytes / 1e3));
+    return fileSize(this.texts, bytes);
   }
 
   ngOnDestroy(): void {
