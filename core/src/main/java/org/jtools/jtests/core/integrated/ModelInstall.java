@@ -108,8 +108,11 @@ public final class ModelInstall {
     /** Where a release's archive is downloaded from: its GitHub release, or a test's server. */
     volatile Function<LlamaCppRelease, String> llamaCppSource = ModelDownload.fromGitHub();
 
-    /** What llama.cpp's archive takes of the disk as it is downloaded and installed, in archives' sizes: itself, and its server's files unpacked. */
-    static final int UNPACKED = 3;
+    /**
+     * What llama.cpp's archive takes of the disk as it is downloaded and installed, in archives' sizes: itself, and its
+     * server's files unpacked — 38 MB of a 17 MB archive on Linux, 41 MB of 18 MB on Windows.
+     */
+    static final int UNPACKED = 4;
     /** Where a download's files are written before they are checked and installed: nothing in it is looked for as a model. */
     static final String DOWNLOADING = ".downloading";
 

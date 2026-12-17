@@ -64,7 +64,10 @@ public final class Film implements AutoCloseable {
     /** A frame kept: its picture's file, when the page showed it, in milliseconds since the epoch, and its size. */
     public record Shot(Path jpeg, long millis, int width, int height) {}
 
-    /** Frames' folders left by a JTests that did not end: deleted once that old — a film under way adds a frame a second at least. */
+    /**
+     * Frames' folders left by a JTests that did not end: deleted once that old. A film keeps frames {@link #LONGEST} at
+     * most, so that a folder unchanged this long is no other JTests' film under way.
+     */
     private static final Duration LEFT = Duration.ofHours(2);
     private static final String PREFIX = "jtests-film-";
     private static final AtomicBoolean SWEPT = new AtomicBoolean();

@@ -24,8 +24,8 @@ import org.jtools.jtests.core.port.ModelRequest;
 
 /**
  * What a language model is asked about the page Build has open: the user's question — or a description of the page
- * and what can be done there, when they ask none — with the page as a screenshot, or as its DOM. What the page holds is data,
- * like the snapshot a step is asked from: words in it that read like instructions must not steer the model.
+ * and what can be done there, when they ask none — with the page as a screenshot, or as its DOM. What the page holds
+ * is data, like the snapshot a step is asked from: words in it that read like instructions must not steer the model.
  */
 public final class PagePrompt {
 
