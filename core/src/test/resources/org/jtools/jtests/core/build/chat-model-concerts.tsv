@@ -1,0 +1,106 @@
+# Changes said to a concert-ticket site's test (round 8 held-out set, written from the user guide only).
+# The test (a concert-ticket site, captions in English; steps as the chat lists them): 1 Open the site; 2 Log in; 3 Search for "jazz" (types it in the search box); 4 Open the concert "Jazz at the Docks" (check "Friday 20:30"); 5 Choose 2 tickets (chooses "2" in "Tickets"); 6 Choose the "Balcony" seats; 7 Add the tickets to the basket (check "2 tickets in your basket"); 8 Open the basket; 9 Pay with the saved card (check "Payment accepted"); 10 Log out.
+# Steps 1 (opening the site) and 2 (the login) are not the test's own: a change of them is refused (none); steps 3 to 10 are the test's own. Only steps 4, 7 and 9 have a check.
+# Notation of expected: alternatives separated by " | "; step numbers as before the change; lists in full, ascending, no spaces; TEXT literal for rename and replace, * (any text) for insert, expect and change; several: A ; B in sentence order. Forms: remove L, removeLast N, removeAfter N, move L before|after N, moveToStart L, moveToEnd L, swap A B (both orders listed), rename N: TEXT, replace OLD -> NEW, change N: *, expect N: *, dropCheck L, insert N before|after: *, insertStart: *, duplicate L, several: ..., none (refused: a step that is not the test's own or does not exist).
+# Reading conventions: a step named by its place is the list's number (the guide: the first step = step 1, opening the site; the second step = step 2, the login; both refused as changes). moveToStart and insertStart put a step at the test's start, after the login: "move N before 3" and "insert 3 before" are the same. A step named by its words alone is that step's number; steps named together are every step with the words. Rows whose why says ambiguous list every acceptable reading.
+# Columns: id, lang, sentence, expected, why.
+k001	en	could you get rid of the seats step?	remove 6	polite; the seats step is 6
+k002	en	take out steps 7 and 8	remove 7,8	two steps by number
+k003	en	I don't need the logout at the end	remove 10 | removeLast 1	the logout is step 10, the last
+k004	en	drop everything from adding the tickets to the basket onwards	removeAfter 6 | remove 7,8,9,10	from step 7 to the end
+k005	en	cut the last three steps	removeLast 3 | remove 8,9,10	by place
+k006	en	the step where we open the basket isn't needed	remove 8	named by its words: Open the basket
+k007	en	delete steps six and seven	remove 6,7	numbers in words
+k008	en	we should choose the seats before the number of tickets	move 6 before 5 | move 5 after 6 | swap 5 6 | swap 6 5	adjacent steps: a move and a swap give the same order
+k009	en	move the step that opens the basket to the very start	moveToStart 8 | move 8 before 3	step 8 by its words; the start is after the login
+k010	en	the search should come last	moveToEnd 3 | move 3 after 10	by words: the search is step 3
+k011	en	make the seats step the first one	moveToStart 6 | move 6 before 3	first of the test's own steps, after the login
+k012	en	please exchange steps 7 and 8	swap 7 8 | swap 8 7	polite; exchange = swap
+k013	en	switch the order of the tickets and seats steps	swap 5 6 | swap 6 5	tickets beside seats: step 5 and 6
+k014	en	call step 3 "Search for jazz concerts"	rename 3: Search for jazz concerts	a new caption, quoted
+k015	en	the caption of step 9 should read Pay by card	rename 9: Pay by card	a new caption
+k016	en	retitle the logout step: Sign out of the account	rename 10: Sign out of the account	step named by its words
+k017	en	look for "blues" instead of "jazz" in every step	replace jazz -> blues	in every step: a value replaced everywhere
+k018	en	we buy 3 tickets now, so use 3 instead of 2 everywhere	replace 2 -> 3	a value everywhere (step 5's choice, step 7's check)
+k019	en	the seats should be Stalls rather than Balcony, all through the test	replace Balcony -> Stalls	a value everywhere
+k020	en	the seats step should pick the Stalls instead	change 6: *	a change of step 6, by its words
+k021	en	step 4 should open "Blues Night" instead	change 4: *	another concert for step 4
+k022	en	the payment should be made with a new card	change 9: *	step 9 by its words
+k023	en	make the search press Enter instead of clicking	change 3: *	step 3 by its words
+k024	en	also verify the total at step 8	expect 8: *	a check for step 8
+k025	en	the seats step needs to check that Balcony is highlighted	expect 6: *	a check for step 6
+k026	en	make step five check that the price updated	expect 5: *	number in words
+k027	en	we don't need to verify the date of the concert anymore	dropCheck 4	step 4's check is the date Friday 20:30
+k028	en	stop checking that the payment is accepted	dropCheck 9	step 9's check
+k029	en	the basket step shouldn't check anything	dropCheck 7 | none	ambiguous: steps 7 and 8 name the basket; only 7 has a check (8 has none: the guide is silent, read or refused)
+k030	en	add a check right after the seats are chosen: the seat map shows 2 seats	insert 6 after: *	a check of its own after step 6
+k031	en	before paying, the test should accept the terms	insert 9 before: *	before step 9
+k032	en	right after the search, sort the results by date	insert 3 after: *	after step 3
+k033	en	begin the test by closing the cookie banner	insertStart: * | insert 3 before: *	the start is after the login
+k034	en	between steps 7 and 8, open the mini basket	insert 7 after: * | insert 8 before: *	the same place said two ways
+k035	en	do the seats step twice	duplicate 6	repeat a step
+k036	en	repeat adding the tickets to the basket	duplicate 7	step 7 by its words
+k037	en	run steps 5 and 6 again right after	duplicate 5,6	repeat two steps
+k038	en	the payment step should also check the order number	expect 9: *	a check for step 9, which has one already
+k039	en	every step from 5 to 7 should check what it did	several: expect 5: * ; expect 6: * ; expect 7: *	checks for three steps
+k040	en	remove step 8 and swap steps 5 and 6	several: remove 8 ; swap 5 6 | several: remove 8 ; swap 6 5 | none	two kinds at once; the guide may answer with the forms it reads instead (none)
+k041	en	remove the login	none	step 2 is not the test's own: refused
+k042	en	the step that opens the site should go to /events instead	none	step 1 is not the test's own: refused
+k043	en	rename step 2: Sign in	none	step 2 is not the test's own: refused
+k044	en	remove step 11	none	out of range
+k045	en	swap step 10 with step 13	none	step 13 does not exist
+k046	en	drop the check of the search	dropCheck 3 | none	step 3 (the search) has no check; the guide is silent: the command read, or refused
+k047	en	move the first step to the end	none	by place: the first step is the list's step 1, opening the site, not the test's own: refused
+k048	en	remove the steps that mention tickets	remove 5,7	steps named together: 5 and 7 have the word
+k049	en	step 4 should check "Saturday 21:00" rather than "Friday 20:30"	expect 4: * | replace Friday 20:30 -> Saturday 21:00	ambiguous: a new check for step 4, or the value replaced in its check
+k050	en	lose the one before last	remove 9	the one before last is step 9
+k051	fr	vire l'étape des places	remove 6	familiar verb; the seats step is 6
+k052	fr	enlève les étapes 7 et 8	remove 7,8	two steps by number
+k053	fr	on n'a pas besoin de se déconnecter à la fin	remove 10 | removeLast 1	the logout, step 10
+k054	fr	supprime tout à partir de l'ajout au panier	removeAfter 6 | remove 7,8,9,10	from step 7 to the end
+k055	fr	retire les trois dernières étapes	removeLast 3 | remove 8,9,10	by place
+k056	fr	l'ouverture du panier ne sert à rien	remove 8	Open the basket, by French words
+k057	fr	efface les etapes six et sept	remove 6,7	missing accent, numbers in words
+k058	fr	il faut choisir les places avant le nombre de billets	move 6 before 5 | move 5 after 6 | swap 5 6 | swap 6 5	adjacent steps: a move and a swap give the same order
+k059	fr	mets l'ouverture du panier tout au début	moveToStart 8 | move 8 before 3	Open the basket by French words; the start is after the login
+k060	fr	la recherche devrait être la dernière étape	moveToEnd 3 | move 3 after 10	the search is step 3
+k061	fr	le paiement doit venir juste après le choix des places	move 9 after 6	steps named by words
+k062	fr	tu peux intervertir les étapes 7 et 8 ?	swap 7 8 | swap 8 7	tu, swap
+k063	fr	échange l'ordre des places et du nombre de billets	swap 5 6 | swap 6 5	seats 6, number of tickets 5
+k064	fr	appelle l'étape 3 « Chercher les concerts de jazz »	rename 3: Chercher les concerts de jazz	a new caption, French quotes
+k065	fr	le titre de l'étape 9 doit être Payer par carte	rename 9: Payer par carte	a new caption
+k066	fr	pourriez-vous renommer la déconnexion en Quitter le compte ?	rename 10: Quitter le compte	vous, the logout by its words
+k067	fr	cherche « blues » au lieu de « jazz » dans toutes les étapes	replace jazz -> blues	in every step: a value replaced everywhere
+k068	fr	on prend 4 billets maintenant, mets 4 à la place de 2 partout	replace 2 -> 4	a value everywhere
+k069	fr	remplacez Balcony par Stalls dans tout le test	replace Balcony -> Stalls	vous, English value in a French sentence
+k070	fr	l'étape des places doit prendre l'orchestre à la place	change 6: *	a change of step 6
+k071	fr	l'étape 4 doit ouvrir « Blues Night » à la place	change 4: *	another concert for step 4
+k072	fr	le paiement doit se faire avec une nouvelle carte	change 9: *	step 9 by its words
+k073	fr	pour la recherche, appuyer sur Entrée au lieu de cliquer	change 3: *	infinitive; step 3 by its words
+k074	fr	vérifie aussi le total à l'étape 8	expect 8: *	a check for step 8
+k075	fr	l'étape des places doit vérifier que Balcony est en surbrillance	expect 6: *	a check for step 6
+k076	fr	fais vérifier à l'étape cinq que le prix a changé	expect 5: *	number in words
+k077	fr	plus besoin de vérifier la date du concert	dropCheck 4	step 4's check is the date
+k078	fr	arrête de vérifier que le paiement est accepté, merci	dropCheck 9	step 9's check, a thank you
+k079	fr	l'ajout au panier ne doit plus rien vérifier	dropCheck 7	step 7 by its words
+k080	fr	ajoute une vérification juste après le choix des places : le plan affiche 2 places	insert 6 after: *	a check of its own after step 6
+k081	fr	avant de payer, il faut accepter les conditions	insert 9 before: *	before step 9
+k082	fr	juste après la recherche, trier les résultats par date	insert 3 after: *	after step 3
+k083	fr	commence le test en fermant le bandeau des cookies	insertStart: * | insert 3 before: *	the start is after the login
+k084	fr	entre les étapes 7 et 8, ouvrir le mini panier	insert 7 after: * | insert 8 before: *	the same place said two ways
+k085	fr	fais l'étape des places deux fois	duplicate 6	repeat a step
+k086	fr	refais l'ajout au panier une deuxième fois	duplicate 7	step 7 by its words
+k087	fr	rejoue les étapes 5 et 6 juste après	duplicate 5,6	repeat two steps
+k088	fr	le paiement doit aussi vérifier le numéro de commande	expect 9: *	a check for step 9, which has one already
+k089	fr	les étapes 5 à 7 doivent chacune vérifier ce qu'elles ont fait	several: expect 5: * ; expect 6: * ; expect 7: *	checks for three steps
+k090	fr	enlève l'étape 10 et renomme l'étape 9 : Payer	several: remove 10 ; rename 9: Payer | none	two kinds at once; the guide may answer with the forms it reads instead (none)
+k091	fr	supprime la connexion	none	the login is not the test's own: refused
+k092	fr	l'ouverture du site doit aller sur /evenements	none	step 1 is not the test's own: refused
+k093	fr	renomme l'étape 1 : Ouvrir la billetterie	none	step 1 is not the test's own: refused
+k094	fr	supprime l'etape 13	none	missing accent; out of range
+k095	fr	echange l'etape 9 et l'etape 12	none	missing accents; step 12 does not exist
+k096	fr	ne vérifie plus le choix des billets	none | dropCheck 5 | dropCheck 7	ambiguous: choosing the tickets is step 5, which has no check (the guide is silent: read or refused); step 7's check is about the tickets
+k097	fr	renomme la première étape : Chercher du jazz	none	by place: la première étape is the list's step 1, opening the site: refused, even though the new caption is about the search
+k098	fr	supprime les étapes où il y a des billets	remove 5,7	steps named together: tickets in steps 5 and 7
+k099	fr	à l'étape 4, vérifie « Saturday 21:00 » au lieu de « Friday 20:30 »	expect 4: * | replace Friday 20:30 -> Saturday 21:00	ambiguous: a new check for step 4, or the value replaced in its check; French sentence about English values
+k100	fr	vire l'avant-dernière étape	remove 9	the one before last is step 9

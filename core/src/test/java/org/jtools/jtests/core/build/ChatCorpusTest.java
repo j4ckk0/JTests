@@ -62,7 +62,32 @@ class ChatCorpusTest {
     static List<Corpus> corpora() throws Exception {
         return List.of(new Corpus("shop", "chat-corpus.tsv", StepWordsTest.shop(), 2), new Corpus("library", "chat-corpus-library.tsv", library(), 3),
                 new Corpus("webmail", "chat-corpus-webmail.tsv", webmail(), 3), new Corpus("helpdesk", "chat-corpus-helpdesk.tsv", helpdesk(), 3),
-                new Corpus("trains", "chat-corpus-trains.tsv", trains(), 3), new Corpus("recipes", "chat-corpus-recipes.tsv", recipes(), 2));
+                new Corpus("trains", "chat-corpus-trains.tsv", trains(), 3), new Corpus("recipes", "chat-corpus-recipes.tsv", recipes(), 2),
+                new Corpus("concerts", "chat-corpus-concerts.tsv", concerts(), 3));
+    }
+
+    /**
+     * A concert-ticket site's steps 3 to 10, after the login: the search, the concert (checked), 2 tickets, the balcony,
+     * the basket filled (checked), opened, paid (checked), log out.
+     */
+    static List<PlanStep> concerts() throws Exception {
+        return List.of(
+                StepWordsTest.step("{\"action\":\"fill\",\"target\":{\"by\":\"role\",\"role\":\"searchbox\",\"name\":\"Search concerts\"},\"value\":\"jazz\","
+                        + "\"caption\":\"Search for jazz\"}", null),
+                StepWordsTest.step(StepWordsTest.click("link", "Jazz at the Docks", "Open the concert Jazz at the Docks"),
+                        "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"Friday 20:30\"},"
+                        + "\"value\":\"Friday 20:30\",\"caption\":\"Friday 20:30\"}"),
+                StepWordsTest.step("{\"action\":\"select\",\"target\":{\"by\":\"role\",\"role\":\"combobox\",\"name\":\"Tickets\"},\"value\":\"2\","
+                        + "\"caption\":\"Choose 2 tickets\"}", null),
+                StepWordsTest.step(StepWordsTest.click("button", "Balcony", "Choose the Balcony seats"), null),
+                StepWordsTest.step(StepWordsTest.click("button", "Add to basket", "Add the tickets to the basket"),
+                        "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"2 tickets in your basket\"},"
+                        + "\"value\":\"2 tickets in your basket\",\"caption\":\"2 tickets in your basket\"}"),
+                StepWordsTest.step(StepWordsTest.click("link", "Basket", "Open the basket"), null),
+                StepWordsTest.step(StepWordsTest.click("button", "Pay", "Pay with the saved card"),
+                        "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"Payment accepted\"},"
+                        + "\"value\":\"Payment accepted\",\"caption\":\"Payment accepted\"}"),
+                StepWordsTest.step(StepWordsTest.click("button", "Log out", "Log out"), null));
     }
 
     /** A recipe site's steps 2 to 8, no login: the search, the recipe, 6 servings, the shopping list filled (checked), opened, tomatoes ticked, cleared (checked). */

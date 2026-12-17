@@ -1,0 +1,126 @@
+# Everything said in Build's chat to a concert-ticket site's test (round 8 held-out set, written from the user guide only).
+# The test (a concert-ticket site, captions in English; steps as the chat lists them): 1 Open the site; 2 Log in; 3 Search for "jazz" (types it in the search box); 4 Open the concert "Jazz at the Docks" (check "Friday 20:30"); 5 Choose 2 tickets (chooses "2" in "Tickets"); 6 Choose the "Balcony" seats; 7 Add the tickets to the basket (check "2 tickets in your basket"); 8 Open the basket; 9 Pay with the saved card (check "Payment accepted"); 10 Log out.
+# Steps 1 (opening the site) and 2 (the login) are not the test's own: a change of them is refused (none); steps 3 to 10 are the test's own. Only steps 4, 7 and 9 have a check.
+# Notation of expected: alternatives separated by " | "; step numbers as before the change; lists in full, ascending, no spaces; TEXT literal for rename and replace, * (any text) for insert, expect and change; several: A ; B in sentence order. Forms: remove L, removeLast N, removeAfter N, move L before|after N, moveToStart L, moveToEnd L, swap A B (both orders listed), rename N: TEXT, replace OLD -> NEW, change N: *, expect N: *, dropCheck L, insert N before|after: *, insertStart: *, duplicate L, several: ..., show, showYou, explain N, undo, redo, yes, no, loginByHand, none, build (steps to add), ask (change or add? asked first), edit (a change only the model can read).
+# Reading conventions: a step named by its place is the list's number (the guide: the first step = step 1, opening the site; the second step = step 2, the login; both refused as changes), said back for a yes. moveToStart and insertStart put a step at the test's start, after the login: "move N before 3" and "insert 3 before" are the same. A step named by its words alone is read by JTests as its number; for verbs the guide does not list (delete, get rid of, enlève...), the model reading it (edit) is also accepted. Rows whose why says ambiguous list every acceptable reading.
+# Columns: id, half (held), status (new), lang, sentence, expected, why.
+c001	held	new	en	could you remove step eight please?	remove 8	polite form, step number in words
+c002	held	new	en	ok so delete steps 5, 6 and 8	remove 5,6,8 | edit	filler, a list of steps; "delete" is not the guide's verb, the model may read it
+c003	held	new	en	remove all the steps after step seven	removeAfter 7 | remove 8,9,10	everything after a step, number in words
+c004	held	new	en	remove the last step	removeLast 1 | remove 10	by place: the last step is step 10, the logout
+c005	held	new	en	right, take out the one before last	remove 9 | edit	filler; the one before last is step 9; "take out" not a guide verb
+c006	held	new	en	please remove the step that chooses the seats	remove 6	step named by its words: only step 6 chooses seats
+c007	held	new	en	remove the logout	remove 10 | removeLast 1	step named by its words: Log out is step 10, also the last
+c008	held	new	en	remove step 2	none	step 2 is the login, not the test's own: refused
+c009	held	new	en	remove the first step	none	by place: the first step is the list's step 1, opening the site, not the test's own: refused (said back for a yes, a user counting own steps says no)
+c010	held	new	en	remove step 14	none	the test has 10 steps: out of range, refused
+c011	held	new	en	move step 6 before step 5	move 6 before 5 | move 5 after 6	move by numbers; both forms give the same order
+c012	held	new	en	right, move step three to the end	moveToEnd 3 | move 3 after 10	filler, number in words, to the end
+c013	held	new	en	move step 8 to the start	moveToStart 8 | move 8 before 3	the start is after the login, before step 3
+c014	held	new	en	move steps 5 and 6 before step 4	move 5,6 before 4 | move 4 after 6	a move of two steps; both forms give the same order
+c015	held	new	en	would you mind swapping the seats step with the one before it	swap 5 6 | swap 6 5 | edit	polite; the seats step is 6, the one before it 5; relative naming may need the model
+c016	held	new	en	rename step 7: Put the tickets in the basket	rename 7: Put the tickets in the basket	the guide's rename form
+c017	held	new	en	rename the last step to Sign out	rename 10: Sign out | edit	by place (last = 10), "to" instead of a colon
+c018	held	new	en	change step 6: pick the Stalls seats instead	change 6: *	the guide's change form
+c019	held	new	en	step 5 should check: 2 tickets are selected	expect 5: *	a check for a step that has none
+c020	held	new	en	check at step 8: the basket lists Jazz at the Docks	expect 8: *	the guide's "check at step N:" form
+c021	held	new	en	drop the checks of steps 7 and 9	dropCheck 7,9 | several: dropCheck 7 ; dropCheck 9	the checks of two steps, both have one
+c022	held	new	en	drop the check of step 6	dropCheck 6 | none	step 6 has no check; the guide is silent: the command read, or refused, nothing changes either way
+c023	held	new	en	no need to check the payment anymore	dropCheck 9 | edit	a check no longer wanted is read as dropping step 9's check (Payment accepted)
+c024	held	new	en	don't check the basket	ask | dropCheck 7	ambiguous: the guide asks about "don't check X" first (it may mean a box left unticked); if a change, step 7 holds the basket check
+c025	held	new	en	after step 4: check the venue is shown	insert 4 after: *	a check of its own after a step
+c026	held	new	en	before step 9: tick "I accept the terms"	insert 9 before: *	insert before a step, quoted value
+c027	held	new	en	at the start: close the newsletter popup	insertStart: * | insert 3 before: *	at the start = after the login, before step 3
+c028	held	new	en	use "blues" instead of "jazz" everywhere	replace jazz -> blues	a value replaced everywhere, quoted
+c029	held	new	en	search for rock instead of jazz	ask	X instead of Y without everywhere: change or add, asked first per the guide
+c030	held	new	en	duplicate step 7	duplicate 7	the guide's duplicate form
+c031	held	new	en	repeat steps 5 to 7	duplicate 5,6,7	repeat a range
+c032	held	new	en	can you show me the steps?	show	question form of show the steps
+c033	held	new	en	what does step 9 do?	explain 9	a question about a step
+c034	held	new	en	what does the seats step check?	explain 6	step named by its words; step 6 has no check, the answer says so
+c035	held	new	en	what does the third step do?	explain 3	by place: the third step is the list's step 3
+c036	held	new	en	what does step two do?	explain 2	a question about the login step changes nothing: answered
+c037	held	new	en	oops, undo that	undo	undo with a filler
+c038	held	new	en	redo please	redo	redo, polite
+c039	held	new	en	yes, go ahead	yes	a yes to a change said back
+c040	held	new	en	no, not that	no	a no to a change said back
+c041	held	new	en	let me show you how to do it	showYou	the guide's "let me show you" with more words
+c042	held	new	en	I'll do it myself in the browser window	showYou	the guide is silent on this wording; a user offering to show expects Let me show you
+c043	held	new	en	I'll log in by hand, the site asks for a code	loginByHand	log in by hand, with a reason
+c044	held	new	en	change the login step to use the admin account	none	step 2 is not the test's own; the login comes from Sites: refused
+c045	held	new	en	hello!	none	small talk, a short answer
+c046	held	new	en	after that, open My orders	build	a step to add with "after that", no step number
+c047	held	new	en	what can you do for me?	none	a question about the chat, a short answer
+c048	held	new	en	remove one ticket from the basket	build | ask	a site action (the basket's remove), no step named; asking is tolerated
+c049	held	new	en	empty the basket	build	a site action
+c050	held	new	en	change the date to Saturday	ask | build	ambiguous: the site can move a booking (a step to add), or the user means step 4's check Friday 20:30
+c051	held	new	en	cancel the order	build	a site action
+c052	held	new	en	add the concert to my favourites	build	a site action, though it starts with "add"
+c053	held	new	en	remove the second step	none	by place: the second step is the list's step 2, the login, not the test's own: refused
+c054	held	new	en	click Basket then check the total is 90 €	build	steps to add with "then"
+c055	held	new	en	change the number of tickets to 3	ask | build	ambiguous: a site action, or a change of step 5 which chooses 2
+c056	held	new	en	remove the steps about the basket	remove 7,8 | edit	steps named together: every step with the word, 7 and 8
+c057	held	new	en	remvoe step 8	remove 8 | edit	a typo in the verb; the user expects remove step 8
+c058	held	new	en	the payment step should use PayPal instead of the saved card	edit	a change of step 9 only the model can read
+c059	held	new	en	add a step before the logout: open my orders	insert 10 before: * | edit	the logout named by its words (step 10); the guide gives such a sentence to the model
+c060	held	new	en	steps 5 and 6 should each check what they chose	several: expect 5: * ; expect 6: * | edit	checks for several steps at once
+c061	held	new	fr	supprime l'étape 8 s'il te plaît	remove 8	tu, polite
+c062	held	new	fr	bon alors, supprimez les étapes 8 à 10	remove 8,9,10 | removeAfter 7 | removeLast 3	filler, vous, a range to the last step
+c063	held	new	fr	supprimer l'étape sept	remove 7	infinitive, number in words
+c064	held	new	fr	enlève les deux dernières étapes	removeLast 2 | remove 9,10 | edit	by place, the last two; "enlève" not the guide's verb
+c065	held	new	fr	supprime tout ce qui suit l'étape 6	removeAfter 6 | remove 7,8,9,10	everything after a step
+c066	held	new	fr	supprime l'étape du paiement	remove 9	French words for the English caption Pay (step 9)
+c067	held	new	fr	supprime la déconnexion	remove 10 | removeLast 1	French word for the caption Log out, step 10
+c068	held	new	fr	supprime l'étape du panier	remove 8 | remove 7	ambiguous: two steps name the basket, Add the tickets to the basket (7) and Open the basket (8)
+c069	held	new	fr	supprime les étapes du panier	remove 7,8	steps named together: every step with the word
+c070	held	new	fr	supprime l'étape 1	none	step 1 opens the site, not the test's own: refused
+c071	held	new	fr	supprime la deuxième étape	none	by place: la deuxième étape is the list's step 2, the login, not the test's own: refused
+c072	held	new	fr	pourriez-vous supprimer l'étape 15 ?	none	polite vous, out of range: refused
+c073	held	new	fr	déplace l'étape 6 avant l'étape 5	move 6 before 5 | move 5 after 6	move by numbers
+c074	held	new	fr	mets l'étape 3 à la fin	moveToEnd 3 | move 3 after 10 | edit	"mets" with a number: a move to the end
+c075	held	new	fr	mets le choix des places à la fin	ask | moveToEnd 6 | move 6 after 10	ambiguous: the guide asks about "mets la recherche à la fin" first; the change would move step 6
+c076	held	new	fr	déplacer l'étape neuf juste après l'étape 5	move 9 after 5	infinitive, number in words
+c077	held	new	fr	inverse les étapes 5 et 6	swap 5 6 | swap 6 5	swap in French
+c078	held	new	fr	échange l'étape des places et celle du nombre de billets	swap 5 6 | swap 6 5 | edit	steps named by words: seats 6, number of tickets 5
+c079	held	new	fr	renomme l'étape 8 : Ouvrir le panier	rename 8: Ouvrir le panier	rename, French spacing before the colon
+c080	held	new	fr	renommer la dernière étape en Se déconnecter	rename 10: Se déconnecter | edit	infinitive, by place, "en" instead of a colon
+c081	held	new	fr	change l'étape 6 : choisir l'orchestre à la place	change 6: *	change a step
+c082	held	new	fr	l'étape 5 doit vérifier : 2 billets sont choisis	expect 5: *	a check for a step that has none
+c083	held	new	fr	vérifie à l'étape 8 : le panier affiche le concert	expect 8: *	check at a step
+c084	held	new	fr	retire la vérification de l'étape 7	dropCheck 7 | edit	drop step 7's check; French verb not in the guide
+c085	held	new	fr	ne vérifie plus le paiement	dropCheck 9 | edit	a check no longer wanted: step 9's
+c086	held	new	fr	retire la verification de l'etape 3	dropCheck 3 | none	missing accents; step 3 has no check; the guide is silent: the command read, or refused
+c087	held	new	fr	après l'étape 4 : vérifier que la salle est affichée	insert 4 after: *	a check of its own after a step
+c088	held	new	fr	avant l'étape 10 : ouvrir mes commandes	insert 10 before: *	insert before a step
+c089	held	new	fr	au début : fermer la bannière des cookies	insertStart: * | insert 3 before: *	the start is after the login
+c090	held	new	fr	remplace « jazz » par « blues » partout	replace jazz -> blues	a value replaced everywhere, French quotes
+c091	held	new	fr	cherche du rock au lieu du jazz	ask	X instead of Y without partout: change or add, asked first
+c092	held	new	fr	tu peux dupliquer l'étape sept ?	duplicate 7	tu, number in words
+c093	held	new	fr	répète les étapes 5 à 7	duplicate 5,6,7	repeat a range
+c094	held	new	fr	montre-moi les étapes	show	show the steps
+c095	held	new	fr	que fait l'étape 4 ?	explain 4	a question about a step
+c096	held	new	fr	c'est quoi l'étape du paiement ?	explain 9	a question about the English caption Pay, by French words
+c097	held	new	fr	explique l'étape 12	none	out of range: no such step
+c098	held	new	fr	annule	undo	undo in French
+c099	held	new	fr	euh, refais	redo	filler, redo in French
+c100	held	new	fr	oui	yes	the guide's oui
+c101	held	new	fr	non merci	no	a no with a thank you
+c102	held	new	fr	je vais te montrer	showYou	the guide's French form
+c103	held	new	fr	que vérifie la troisième étape ?	explain 3	by place: the list's step 3; it has no check, the answer says so
+c104	held	new	fr	je me connecte à la main	loginByHand	log in by hand in French
+c105	held	new	fr	change l'étape de connexion pour utiliser un autre compte	none	the login step is not the test's own: refused
+c106	held	new	fr	bonjour	none	small talk
+c107	held	new	fr	merci beaucoup !	none	small talk
+c108	held	new	fr	vide le panier	build	a site action
+c109	held	new	fr	retire un billet du panier	build | ask	a site action with a removal verb, no step named; asking tolerated
+c110	held	new	fr	passe à 3 billets	ask | build	ambiguous: a site action, or a change of step 5 which chooses 2
+c111	held	new	fr	échange mes places contre l'orchestre	ask | build	ambiguous: the site can swap seats, or a change of step 6 (Balcony)
+c112	held	new	fr	déplace la réservation au samedi	build | ask	a site action (move the booking), no step named; asking tolerated
+c113	held	new	fr	annule la commande	build	cancel the order on the site, not undo
+c114	held	new	fr	ajoute le concert à mes favoris	build	a site action
+c115	held	new	fr	copie le lien de l'événement	build	a site action
+c116	held	new	fr	clique sur Mon compte puis vérifie que mon nom s'affiche	build	steps to add with "puis"
+c117	held	new	fr	ensuite ouvre mes commandes et vérifie que la commande y est	build	steps to add with "ensuite", no step named
+c118	held	new	fr	en fait, l'étape du paiement devrait payer avec une nouvelle carte	edit	filler; a change of step 9 only the model can read
+c119	held	new	fr	supprime l'etape 5 et inverse les etapes 6 et 7	several: remove 5 ; swap 6 7 | several: remove 5 ; swap 7 6 | edit | none	missing accents; two kinds of edit at once, free wording for the model; the guide may say the forms it reads instead (none)
+c120	held	new	fr	ajoute une étape avant la déconnexion : ouvrir mon profil	insert 10 before: * | edit	the logout named by its words (step 10)
