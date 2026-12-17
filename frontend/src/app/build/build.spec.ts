@@ -316,6 +316,14 @@ describe('Build', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(dialog.textContent).toContain('Downloading FFmpeg: 12.0 of 58.7 MB…');
+    // followed for as long as it downloads, not only once
+    for (const done of [30_000_000, 45_000_000]) {
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      http.expectOne('api/chat/movie/ffmpeg').flush({ ...NO_FFMPEG, download: { status: 'downloading', done, total: 58_722_972, failure: null } });
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+    expect(dialog.textContent).toContain('Downloading FFmpeg: 45.0 of 58.7 MB…');
     button(dialog, 'Cancel')?.click();
     http.expectOne('api/chat/movie/ffmpeg/download/cancel').flush({ ...NO_FFMPEG, download: { status: 'done', done: 58_722_972, total: 58_722_972, failure: null },
       inUse: { source: 'downloaded', program: '/home/me/.jtests/ffmpeg/ffmpeg-n9.1/ffmpeg', h264: false }, formats: ['gif', 'mp4', 'webm'] });

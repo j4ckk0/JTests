@@ -87,7 +87,8 @@ export class FfmpegPanel {
   constructor() {
     inject(DestroyRef).onDestroy(() => (this.gone = true));
     this.api.ffmpeg().subscribe((ffmpeg) => this.show(ffmpeg));
-    readAgainWhile(() => this.downloading(), () => this.api.ffmpeg().subscribe((ffmpeg) => this.show(ffmpeg)), 700);
+    // the state itself is followed, a new one at each read: `downloading` stays true, and would be read again only once
+    readAgainWhile(() => !!this.ffmpeg() && this.downloading(), () =>this.api.ffmpeg().subscribe((ffmpeg) => this.show(ffmpeg)), 700);
   }
 
   private show(ffmpeg: FfmpegState): void {
