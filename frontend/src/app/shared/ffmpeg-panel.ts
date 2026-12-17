@@ -1,4 +1,4 @@
-import { Component, computed, inject, output, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, output, signal } from '@angular/core';
 import { TextPipe } from '@jtools/web';
 import { ApiService, FfmpegState } from '../api.service';
 import { CallStatus } from './call-status';
@@ -81,12 +81,17 @@ export class FfmpegPanel {
   };
   protected readonly value = valueOf;
 
+  /** Gone from the page: an answer that comes after is not passed on. */
+  private gone = false;
+
   constructor() {
+    inject(DestroyRef).onDestroy(() => (this.gone = true));
     this.api.ffmpeg().subscribe((ffmpeg) => this.show(ffmpeg));
     readAgainWhile(() => this.downloading(), () => this.api.ffmpeg().subscribe((ffmpeg) => this.show(ffmpeg)), 700);
   }
 
   private show(ffmpeg: FfmpegState): void {
+    if (this.gone) return;
     this.ffmpeg.set(ffmpeg);
     this.changed.emit(ffmpeg);
   }

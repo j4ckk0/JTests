@@ -174,5 +174,11 @@ public final class DemoMovies implements AutoCloseable {
     @Override
     public void close() {
         converter.shutdownNow();
+        try {
+            // the interrupted thread kills FFmpeg and deletes the part: waited for, the program ending at once otherwise
+            converter.awaitTermination(2, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
     }
 }

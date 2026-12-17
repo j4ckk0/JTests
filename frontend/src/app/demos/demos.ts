@@ -7,7 +7,7 @@ import { LocalTime } from '../shared/local-time';
 import { readEveryWhile } from '../shared/poll';
 import { SiteSelectionService } from '../site-selection.service';
 import { DemosService } from './demos.service';
-import { FORMAT_NAMES, megabytes } from './demo-detail';
+import { FORMAT_NAMES, demoLink, kilobytes, megabytes } from './demo-detail';
 
 /**
  * The demos' movies, newest first — every site's, the exports folder holds them all; those of the site in use marked
@@ -24,9 +24,9 @@ import { FORMAT_NAMES, megabytes } from './demo-detail';
         <ul class="items">
           @for (movie of filtered(); track movie.fileName) {
             <li>
-              <a class="item" [routerLink]="['/demos', movie.fileName]" routerLinkActive="chosen">
+              <a class="item" [routerLink]="link(movie.fileName)" routerLinkActive="chosen">
                 <span class="item-name">{{ movie.test }}</span>
-                <span class="item-what">{{ movie.when | localTime }} · {{ formats[movie.format] }} · {{ 'demos.size' | t: megabytes(movie.size) }}</span>
+                <span class="item-what">{{ movie.when | localTime }} · {{ formats[movie.format] }} · {{ movie.size < 1000000 ? ('demos.sizeKb' | t: kilobytes(movie.size)) : ('demos.size' | t: megabytes(movie.size)) }}</span>
                 @if (ofThisSite().has(movie.test)) {
                   <span class="badge" [title]="'demos.thisSiteTitle' | t">{{ 'demos.thisSite' | t }}</span>
                 }
@@ -50,6 +50,8 @@ export class Demos {
   private readonly router = inject(Router);
   protected readonly formats = FORMAT_NAMES;
   protected readonly megabytes = megabytes;
+  protected readonly kilobytes = kilobytes;
+  protected readonly link = demoLink;
   protected readonly filter = signal('');
   protected readonly movies = computed(() => this.demos.state()?.movies ?? []);
   protected readonly ofThisSite = computed(() => new Set(this.demos.tests().map((test) => test.name)));

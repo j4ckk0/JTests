@@ -9,6 +9,7 @@ import { SiteSelectionService } from '../site-selection.service';
 import { answerSharedState } from '../testing';
 import { DemoDetail } from './demo-detail';
 import { Demos } from './demos';
+import { DemosService } from './demos.service';
 
 const GIF = { fileName: 'OrderTea-demo-20261216-101500.gif', test: 'OrderTea', when: '2026-12-16T09:15:00Z', format: 'gif' as const, size: 2_400_000 };
 const MP4 = { fileName: 'Elsewhere-demo-20261217-090000.mp4', test: 'Elsewhere', when: '2026-12-17T08:00:00Z', format: 'mp4' as const, size: 800_000 };
@@ -25,7 +26,7 @@ describe('Demos', () => {
       providers: [
         provideRouter(
           [
-            { path: 'demos', component: Demos, children: [{ path: '', component: DemoDetail }, { path: ':name', component: DemoDetail }] },
+            { path: 'demos', component: Demos, children: [{ path: '', component: DemoDetail }, { path: ':name', component: DemoDetail }, { path: ':name/:format', component: DemoDetail }] },
             { path: 'build', children: [] },
           ],
           withComponentInputBinding(),
@@ -51,9 +52,12 @@ describe('Demos', () => {
     expect(rows[0]).not.toContain('this site');
     expect(rows[1]).toContain('GIF · 2.4 MB');
     expect(rows[1]).toContain('this site');
+    expect(page.querySelector('a.item')?.getAttribute('href'), "its format apart: an address ending in .mp4 is a file's").toBe('/demos/Elsewhere-demo-20261217-090000/mp4');
+    expect(rows[0]).toContain('800 kB');
 
-    await harness.navigateByUrl('/demos/' + GIF.fileName);
-    http.expectOne('api/chat/movie/ffmpeg').flush(FFMPEG);
+    await harness.navigateByUrl('/demos/OrderTea-demo-20261216-101500/gif');
+    // read by the panel shown with no movie chosen, then by the movie's
+    http.match('api/chat/movie/ffmpeg').forEach((request) => request.flush(FFMPEG));
     http.match('api/demos').forEach((request) => request.flush(STATE));
     harness.detectChanges();
     expect(page.querySelector('img.movie')?.getAttribute('src')).toBe('api/demos/file?name=' + GIF.fileName);
@@ -69,9 +73,33 @@ describe('Demos', () => {
     harness.detectChanges();
     expect(page.textContent).toContain('Converting to OrderTea-demo-20261216-101500.webm…');
 
-    ([...page.querySelectorAll('app-delete-button button')].find((b) => b.textContent?.trim() === 'Delete') as HTMLButtonElement).click();
-    harness.detectChanges();
     expect(page.querySelector<HTMLButtonElement>('app-delete-button button')!.disabled, 'not while it is converted').toBe(true);
+    // the conversion ended
+    TestBed.inject(DemosService).state.set(STATE);
+    harness.detectChanges();
+    page.querySelector<HTMLButtonElement>('app-delete-button button')!.click();
+    harness.detectChanges();
+    ([...page.querySelectorAll('app-delete-button button')].find((b) => b.textContent?.trim() === 'Delete') as HTMLButtonElement).click();
+    const deleted = http.expectOne('api/demos/delete');
+    expect(deleted.request.body).toEqual({ name: GIF.fileName });
+    deleted.flush({ ...STATE, movies: [MP4] });
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/demos');
+  });
+
+  it('deals with FFmpeg before any movie is chosen', async () => {
+    TestBed.inject(SiteSelectionService);
+    const http = answerSharedState();
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/demos');
+    http.expectOne('api/demos').flush({ movies: [], conversion: null, conversions: [] });
+    http.expectOne((request) => request.url === 'api/tests').flush([]);
+    harness.detectChanges();
+    http.expectOne('api/chat/movie/ffmpeg').flush({ ...FFMPEG, inUse: null, formats: ['gif'] });
+    harness.detectChanges();
+    const page = harness.routeNativeElement!;
+    expect(page.textContent).toContain('No demo filmed yet');
+    expect(page.querySelector('app-ffmpeg-panel')?.textContent).toContain('Where to get FFmpeg');
   });
 
   it('films a new demo in Build, its Movie… open on the test chosen', async () => {

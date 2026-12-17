@@ -1,4 +1,5 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { TextPipe } from '@jtools/web';
 import { ApiService, DemoMovie } from '../api.service';
@@ -18,16 +19,27 @@ export function megabytes(bytes: number): string {
   return (bytes / 1_000_000).toFixed(1);
 }
 
+export function kilobytes(bytes: number): string {
+  return Math.max(1, Math.round(bytes / 1000)).toString();
+}
+
+/** A movie's address in the page: its name and format apart, /demos/OrderTea-demo-20261216-101500/gif. */
+export function demoLink(fileName: string): string[] {
+  const dot = fileName.lastIndexOf('.');
+  return ['/demos', fileName.slice(0, dot), fileName.slice(dot + 1)];
+}
+
 /**
  * A demo's movie: played in the page, downloaded, deleted, and written again in another format by FFmpeg, which is
  * downloaded or chosen here too. "new": a test of the site chosen, opened in Build, whose Movie… films it.
  */
 @Component({
   selector: 'app-demo-detail',
-  imports: [RouterLink, TextPipe, LocalTime, DeleteButton, FfmpegPanel],
+  imports: [NgTemplateOutlet, RouterLink, TextPipe, LocalTime, DeleteButton, FfmpegPanel],
   template: `
     @if (!name()) {
       <p class="panel muted">{{ 'demos.choose' | t }}</p>
+      <ng-container *ngTemplateOutlet="ffmpegSection" />
     } @else if (name() === 'new') {
       <section class="panel stack">
         <h2>{{ 'demos.newTitle' | t }}</h2>
@@ -53,11 +65,12 @@ export function megabytes(bytes: number): string {
           <p class="error" role="alert">{{ error }}</p>
         }
       </section>
+      <ng-container *ngTemplateOutlet="ffmpegSection" />
     } @else if (movie(); as movie) {
       <section class="panel stack">
         <div class="detail-head">
           <h2>{{ movie.test }}</h2>
-          <span class="muted">{{ movie.when | localTime }} · {{ formats[movie.format] }} · {{ 'demos.size' | t: megabytes(movie.size) }}</span>
+          <span class="muted">{{ movie.when | localTime }} · {{ formats[movie.format] }} · {{ movie.size < 1000000 ? ('demos.sizeKb' | t: kilobytes(movie.size)) : ('demos.size' | t: megabytes(movie.size)) }}</span>
         </div>
         <div class="detail-actions">
           <button type="button" class="secondary" (click)="download(movie.fileName)">{{ 'demos.download' | t }}</button>
@@ -88,7 +101,7 @@ export function megabytes(bytes: number): string {
               <p class="busy" role="status">{{ 'demos.converting' | t: conversion.to }}</p>
             }
             @case ('done') {
-              <p role="status">{{ 'demos.converted' | t }} <a [routerLink]="['/demos', conversion.to]">{{ conversion.to }}</a></p>
+              <p role="status">{{ 'demos.converted' | t }} <a [routerLink]="link(conversion.to)">{{ conversion.to }}</a></p>
             }
             @case ('failed') {
               <p class="error" role="alert">{{ conversion.failure }}</p>
@@ -114,8 +127,15 @@ export function megabytes(bytes: number): string {
         <app-ffmpeg-panel (changed)="demos.load()" />
       </section>
     } @else if (demos.state()) {
-      <p class="panel">{{ 'demos.notThere' | t: name() }}</p>
+      <p class="panel">{{ 'demos.notThere' | t: fileName() }}</p>
     }
+    <!-- FFmpeg dealt with before any movie is chosen: a movie written as MP4 or WebM needs it -->
+    <ng-template #ffmpegSection>
+      <section class="panel stack convert" [attr.aria-label]="'demos.ffmpegTitle' | t">
+        <h2>{{ 'demos.ffmpegTitle' | t }}</h2>
+        <app-ffmpeg-panel (changed)="demos.load()" />
+      </section>
+    </ng-template>
   `,
   styles: `
     .movie {
@@ -132,8 +152,11 @@ export function megabytes(bytes: number): string {
   `,
 })
 export class DemoDetail {
-  /** The movie's file name, as the route gives it; "new" for a new demo; none, nothing chosen. */
+  /** The movie's file name and format apart, as the route gives them; "new" for a new demo; none, nothing chosen. */
   readonly name = input<string>();
+  readonly format = input<string>();
+  /** The movie's file: its name and format joined. */
+  protected readonly fileName = computed(() => (this.format() ? this.name() + '.' + this.format() : this.name()));
   protected readonly api = inject(ApiService);
   protected readonly demos = inject(DemosService);
   protected readonly selection = inject(SiteSelectionService);
@@ -142,15 +165,16 @@ export class DemoDetail {
   protected readonly call = new ViewCall();
   protected readonly formats = FORMAT_NAMES;
   protected readonly megabytes = megabytes;
+  protected readonly kilobytes = kilobytes;
   protected readonly value = valueOf;
-  protected readonly movie = computed<DemoMovie | undefined>(() => this.demos.state()?.movies.find((one) => one.fileName === this.name()));
+  protected readonly movie = computed<DemoMovie | undefined>(() => this.demos.state()?.movies.find((one) => one.fileName === this.fileName()));
   protected readonly ofThisSite = computed(() => this.demos.tests().some((test) => test.name === this.movie()?.test));
   /** The site's tests a demo plays: a plan kept, and still describing its file. */
   protected readonly playable = computed(() => this.demos.tests().filter((test) => test.demoable));
   /** The conversion of this movie, from it or to it. */
   protected readonly conversion = computed(() => {
     const conversion = this.demos.state()?.conversion;
-    return conversion && (conversion.from === this.name() || conversion.to === this.name()) ? conversion : null;
+    return conversion && (conversion.from === this.fileName() || conversion.to === this.fileName()) ? conversion : null;
   });
   protected readonly converting = computed(() => this.demos.state()?.conversion?.status === 'converting');
   /** What the movie may be converted to: the FFmpeg's formats, its own aside. */
@@ -163,7 +187,7 @@ export class DemoDetail {
   constructor() {
     // another movie: nothing of the one before — its message, its format chosen
     effect(() => {
-      this.name();
+      this.fileName();
       untracked(() => {
         this.call.error.set(undefined);
         this.target.set('');
@@ -171,6 +195,8 @@ export class DemoDetail {
       });
     });
   }
+
+  protected readonly link = demoLink;
 
   protected download(name: string): void {
     downloadFrom(this.api.movieUrl(name), name);

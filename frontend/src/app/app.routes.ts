@@ -52,7 +52,8 @@ export const routes: Routes = [
       { path: ':id', component: RunDetail },
     ],
   },
-  // the demos' movies, and beside it the one chosen, or a new demo ("new")
+  // the demos' movies, and beside it the one chosen — its file's name and format apart: an address ending in ".gif"
+  // is asked of the server as a file —, or a new demo ("new")
   {
     path: 'demos',
     component: Demos,
@@ -60,6 +61,7 @@ export const routes: Routes = [
     children: [
       { path: '', component: DemoDetail },
       { path: ':name', component: DemoDetail },
+      { path: ':name/:format', component: DemoDetail },
     ],
   },
   // the list, and beside it the site chosen (or "new"), or its map's page
