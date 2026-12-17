@@ -33,8 +33,9 @@ import org.jtools.jtests.core.port.Browser.PageDom;
  * Reads a page's DOM through Playwright's connection to the browser — the same the browser's developer tools use —
  * so that nothing is installed in the application, nor added to the browser: a copy of each document is serialised
  * in the page, the live one left as it was. The values typed in fields are written on the copy as attributes (the
- * HTML would otherwise hold only what the server sent), except passwords; scripts, styles and the guide's overlay are
- * left out. Frames of other sites are read too; shadow roots are not (their content is in the ARIA snapshot).
+ * HTML would otherwise hold only what the server sent), except passwords; scripts, styles and the step highlighter's
+ * overlay are left out. Frames of other sites are read too; shadow roots are not (their content is in the ARIA
+ * snapshot).
  */
 final class DomReader {
 

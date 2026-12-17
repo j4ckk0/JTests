@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, from, switchMap, throwError } from 'rxjs';
 import { readText } from './shared/download';
 
-/** One step of a guide, as the server checked it. */
+/** One step of a test, as the server checked it. */
 export interface Step {
   number: number;
   action: string;
@@ -13,7 +13,7 @@ export interface Step {
   caption: string;
   /** The step as a person reads it: click link "Orders" — a fill's value left out. */
   shown: string;
-  /** A check (expect_visible, expect_text): what makes the guide a test. */
+  /** A check (expect_visible, expect_text): what makes the steps a test. */
   check: boolean;
   /** A plan step's expected result: the check made once it is done; null when it has none. */
   expected?: Step | null;
@@ -423,7 +423,7 @@ export interface Run {
   screenshots?: string[];
 }
 
-/** The page's DOM as the guided browser holds it: the main document, then each frame's. */
+/** The page's DOM as Build's browser holds it: the main document, then each frame's. */
 export interface PageDom {
   url: string;
   frames: { url: string; html: string }[];

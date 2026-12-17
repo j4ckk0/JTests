@@ -102,8 +102,8 @@ public final class PlaywrightBrowser implements Browser {
     private PlaywrightBrowser() {}
 
     /**
-     * Which browser a guide runs in: Playwright's own Chromium, deployed with the project, or a Chrome or Edge
-     * already installed on this computer — started with a profile of its own, without its extensions, and nothing
+     * Which browser Build, demos and tests run in: Playwright's own Chromium, deployed with the project, or a Chrome or
+     * Edge already installed on this computer — started with a profile of its own, without its extensions, and nothing
      * installed in it.
      */
     public enum Channel {

@@ -81,8 +81,8 @@ public record PlaywrightInstallation(Path node, Path browsers) {
     public boolean hasChromium() { return browsers != null; }
 
     /**
-     * The browser guides and tests run in: the one asked for (null: none); else Playwright's Chromium in a project;
-     * else, in a distribution, the Chrome or Edge installed — refused, with what to do, when there is none.
+     * The browser Build, demos and tests run in: the one asked for (null: none); else Playwright's Chromium in a
+     * project; else, in a distribution, the Chrome or Edge installed — refused, with what to do, when there is none.
      */
     public PlaywrightBrowser.Channel channel(PlaywrightBrowser.Channel asked) throws BrowserException {
         if (asked == PlaywrightBrowser.Channel.CHROMIUM && !hasChromium()) {

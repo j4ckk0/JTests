@@ -23,7 +23,7 @@ package org.jtools.jtests.core.step;
 import java.util.Objects;
 
 /**
- * One action of a guide: what to do ({@link StepAction}), on which element ({@link Target}, none for
+ * One action of a test: what to do ({@link StepAction}), on which element ({@link Target}, none for
  * {@code navigate}), with which value, and the caption the user reads beside the highlighted element. A value may hold
  * the placeholders {@link #USERNAME} and {@link #PASSWORD}: the browser fills in the credentials, the test reads
  * them from the environment, and neither the model nor the page ever sees them.

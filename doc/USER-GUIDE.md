@@ -365,7 +365,7 @@ this JTests or another), and import the file into it: the tests go to the new ad
 | Option | What |
 |---|---|
 | `--workspace DIR` | the folder of the sites and their tests (default `~/.jtests/workspace`) |
-| `--browser chrome\|msedge` | the browser guides and tests run in (default: Chrome if installed, else Edge) |
+| `--browser chrome\|msedge` | the browser Build, demos and tests run in (default: Chrome if installed, else Edge) |
 | `--headless` | never opens a browser window, not even for a demo or a login by hand |
 | `--port N` | the port of JTests' page (default 8096, or `jtests.ini`'s) |
 | `--no-browser` | starts without opening JTests' page; it then runs until stopped |

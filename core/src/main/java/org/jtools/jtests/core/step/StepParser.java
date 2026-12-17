@@ -31,7 +31,7 @@ import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.WebAddress;
 
 /**
- * Reads a language model's answer as the next step of a guide — or a step stored in a plan —, and refuses anything
+ * Reads a language model's answer as the next step of a test — or a step stored in a plan —, and refuses anything
  * outside the closed set {@link StepAction} and {@link Target} describe: the model's words are data, never code, and
  * the page it read may have tried to steer it. Each refusal says why in words meant for the model, which is asked again with them.
  */
@@ -211,7 +211,7 @@ public final class StepParser {
             throw new InvalidStepException("\"" + value + "\" is not a URL.");
         }
         if (!WebAddress.isOn(url, applicationOrigin)) {
-            throw new InvalidStepException("The guide stays on " + applicationOrigin + ": " + value + " is elsewhere.");
+            throw new InvalidStepException("A test stays on " + applicationOrigin + ": " + value + " is elsewhere.");
         }
         return url.toString();
     }

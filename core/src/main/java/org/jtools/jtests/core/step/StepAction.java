@@ -24,7 +24,7 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * What one step of a guide does in the page: the closed set a language model may choose from. Anything else it
+ * What one step of a test does in the page: the closed set a language model may choose from. Anything else it
  * answers is refused ({@link StepParser}), so that a model — or a page steering it — can never make the browser do
  * more than these.
  */
@@ -42,7 +42,7 @@ public enum StepAction {
     HOVER(true, false),
     /** Opens a URL of the application's own origin: the value is that URL. */
     NAVIGATE(false, true),
-    /** A check: the element is visible. What makes a guide a test — each is verified live before it is recorded. */
+    /** A check: the element is visible. What makes steps a test — each is verified live before it is recorded. */
     EXPECT_VISIBLE(true, false),
     /** A check: the element contains the value's text. */
     EXPECT_TEXT(true, true);

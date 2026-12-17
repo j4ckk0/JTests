@@ -26,7 +26,7 @@ import java.util.Objects;
 /**
  * Which element of the page a step acts on, the way Playwright finds elements a person can see: by its ARIA role and
  * accessible name first, else by its label, its text, its placeholder, its test id, or as a last resort a CSS
- * selector. The browser and the generated test resolve it the same way, so that what the guide showed is what the
+ * selector. The browser and the generated test resolve it the same way, so that what Build showed is what the
  * test does.
  */
 public record Target(Kind kind, String role, String text) {

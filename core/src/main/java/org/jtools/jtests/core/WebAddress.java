@@ -24,7 +24,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 
 /**
- * The address of a web site to test, and the rule a guide follows: it stays on the site's origin, the scheme and
+ * The address of a web site to test, and the rule a test's steps follow: they stay on the site's origin, the scheme and
  * authority the site answers on.
  */
 public final class WebAddress {

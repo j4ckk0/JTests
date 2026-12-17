@@ -46,8 +46,8 @@ import org.jtools.jtests.runner.JUnitTestExecutor;
  * The program: JToolsFramework's {@link WebApp} — the command line, jtests.ini, the browser, the stop once the last
  * page is closed — serving JTests's API, with Build's browser (Playwright), the language models, the workspace, the
  * test runner and the files a ready-to-run suite carries ({@link ProgramFiles}) wired in. {@code --help} lists the
- * options; {@link PlaywrightInstallation#channel} says which browser guides and tests run in. A command's name first
- * ({@code jtests run}, {@code demo}, {@code movie}) runs that command in the terminal instead ({@link Commands}).
+ * options; {@link PlaywrightInstallation#channel} says which browser Build, demos and tests run in. A command's name
+ * first ({@code jtests run}, {@code demo}, {@code movie}) runs that command in the terminal instead ({@link Commands}).
  */
 public final class Launcher {
 
@@ -69,7 +69,7 @@ public final class Launcher {
         }
         AtomicReference<JTests> application = new AtomicReference<>();
         WebApp.named(JTests.NAME).id("jtests").defaultPort(DEFAULT_PORT)
-                .option("--browser", "NAME", "the browser guides and tests run in: chrome or msedge (this computer's; by default Chrome, else Edge), or chromium (a project's own)",
+                .option("--browser", "NAME", "the browser Build, demos and tests run in: chrome or msedge (this computer's; by default Chrome, else Edge), or chromium (a project's own)",
                         name -> asked = PlaywrightBrowser.Channel.named(name))
                 .flag("--headless", "never open a browser window, not even for a demo (a trial, a machine with no display)", () -> headless = true)
                 .option("--workspace", "DIR", "the folder of the sites and their tests (default: ~/.jtests/workspace)",

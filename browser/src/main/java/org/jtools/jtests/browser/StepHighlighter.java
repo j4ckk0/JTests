@@ -26,9 +26,9 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 
 /**
- * Draws a guide's step in the page the user watches: an orange frame around the element, the rest of the page
- * dimmed, and the step's number and caption beside it; for a step with no element, the caption alone at the top. The
- * caption comes from a model, so it is set as text, never as HTML. Nothing of it takes clicks, and it is removed
+ * Draws Build's or a demo's step in the page the user watches: an orange frame around the element, the rest of the
+ * page dimmed, and the step's number and caption beside it; for a step with no element, the caption alone at the top.
+ * The caption comes from a model, so it is set as text, never as HTML. Nothing of it takes clicks, and it is removed
  * before the page is read or acted on.
  */
 final class StepHighlighter {
