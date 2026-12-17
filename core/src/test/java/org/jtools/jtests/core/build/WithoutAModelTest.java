@@ -86,6 +86,11 @@ class WithoutAModelTest {
         assertEquals("Choose a language model first: the integrated one, Ollama on this computer, a server, or Claude.", unread.chat().getLast().text(),
                 "a change the chat cannot read itself: no model to read it, said so");
         assertFalse(unread.working());
+
+        jtests.chat("where is the export", ChatMode.ASK);
+        BuildState asked = ChatAndLibraryTest.awaitEnd(jtests);
+        assertFalse(asked.chat().getLast().text().startsWith("Choose a language model first"), asked.chat().getLast().text());
+        assertEquals(0, opened[0], "a question with no model: the guide's sections named, the site not opened");
     }
 
     private static BrowserStep click(String text, String caption) {
