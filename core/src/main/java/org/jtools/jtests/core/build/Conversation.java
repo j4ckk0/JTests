@@ -815,8 +815,10 @@ public final class Conversation {
     }
 
     /** The login given this session for the site of the test worked on; none without one. */
-    private Credentials siteLogin() {
-        String siteId = session.testSiteId();
-        return siteId.isEmpty() ? Credentials.none() : logins.apply(siteId);
+    private Credentials siteLogin() { return loginOf(session.testSiteId()); }
+
+    /** The login given this session for that site; none without one. */
+    Credentials loginOf(String siteId) {
+        return siteId == null || siteId.isEmpty() ? Credentials.none() : logins.apply(siteId);
     }
 }

@@ -239,7 +239,7 @@ public final class BuildSession {
     /** A line of the conversation, scrubbed of the credentials. */
     public BuildState addToChat(ChatEntry.Kind kind, Said said) {
         synchronized (lock) {
-            chat.add(kind, said.scrubbed(site::scrub));
+            chat.add(kind, said.scrubbed(this::scrub));
             return publish();
         }
     }
@@ -247,19 +247,19 @@ public final class BuildSession {
     /** A line of the conversation with what the page offers under it, both scrubbed of the credentials. */
     BuildState addToChat(ChatEntry.Kind kind, Said said, ChatEntry.Offer offer) {
         synchronized (lock) {
-            chat.add(new ChatEntry(kind, said.scrubbed(site::scrub), scrubbed(offer)));
+            chat.add(new ChatEntry(kind, said.scrubbed(this::scrub), scrubbed(offer)));
             return publish();
         }
     }
 
     /** {@link #addToChat(ChatEntry.Kind, Said, ChatEntry.Offer)} without the lock, while the builder works: see {@link #addToChatAtOnce(ChatEntry.Kind, Said)}. */
     BuildState addToChatAtOnce(ChatEntry.Kind kind, Said said, ChatEntry.Offer offer) {
-        chat.add(new ChatEntry(kind, said.scrubbed(site::scrub), scrubbed(offer)));
+        chat.add(new ChatEntry(kind, said.scrubbed(this::scrub), scrubbed(offer)));
         return withTheChatNow();
     }
 
     private ChatEntry.Offer scrubbed(ChatEntry.Offer offer) {
-        return offer == null ? null : new ChatEntry.Offer(offer.mode(), site.scrub(offer.text()), offer.send());
+        return offer == null ? null : new ChatEntry.Offer(offer.mode(), scrub(offer.text()), offer.send());
     }
 
     /**
@@ -312,7 +312,7 @@ public final class BuildSession {
             if (!draft.hasTest()) throw new JTestsException(Said.of("chat.chooseTest"));
             if (endTheDemo) demo.end();
             atWork.run();
-            chat.add(ChatEntry.Kind.USER, said.scrubbed(site::scrub));
+            chat.add(ChatEntry.Kind.USER, said.scrubbed(this::scrub));
             return publish();
         }
     }
@@ -329,7 +329,7 @@ public final class BuildSession {
      * hold: the state as the last operation left it, with the chat as it is now.
      */
     BuildState addToChatAtOnce(ChatEntry.Kind kind, Said said) {
-        chat.add(kind, said.scrubbed(site::scrub));
+        chat.add(kind, said.scrubbed(this::scrub));
         return withTheChatNow();
     }
 
@@ -337,8 +337,15 @@ public final class BuildSession {
         return addToChatAtOnce(kind, Said.asIs(text));
     }
 
-    /** That text with the site's credentials taken out. */
-    String scrub(String text) { return site.scrub(text); }
+    /**
+     * That text with the site's credentials taken out: the login given this session for the test's site — known before
+     * the site is opened —, else the one its browser was given. Read without the lock, as the chat is.
+     */
+    String scrub(String text) {
+        Conversation talking = conversation;
+        Credentials given = talking == null ? Credentials.none() : talking.loginOf(state.siteId());
+        return given.isEmpty() ? site.scrub(text) : given.scrub(text);
+    }
 
     /** The state as the last operation left it, with the conversation as it is now: read without the lock. */
     BuildState withTheChatNow() {

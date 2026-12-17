@@ -162,8 +162,8 @@ them, with nothing else to install.
   for a download over HTTP.
 - **A site's login stays scrubbed in Build**: once Build had played again a test without login steps, from the next
   message on the site's username and password were no longer taken out of what the chat says, of the page a model
-  reads, nor of the browser's failures. They are now, until another site is opened; an order's words kept for *undo*
-  are scrubbed when it is taken.
+  reads, nor of the browser's failures; nor of a sentence said while the site was being opened. They are now, from the
+  moment the login is given; an order's words kept for *undo* are scrubbed when it is taken.
 - A step after one that did not pass reads *not run* in Tests and Build, as in a run's detail; it read *aborted*.
 - *Done*, in *Let me show you*, waits until each thing you did is a step, however many: it gave up after 5 s.
 - JTests ended during FFmpeg's download leaves nothing of it in `~/.jtests/ffmpeg/`; a run opened by its link is found
