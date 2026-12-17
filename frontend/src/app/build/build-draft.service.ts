@@ -12,5 +12,5 @@ export class BuildDraftService {
   readonly newName = signal('');
   readonly message = signal('');
   /** The pause before each step of a demo played to its end. */
-  readonly playPause = signal(4000);
+  readonly playPause = signal(2000);
 }

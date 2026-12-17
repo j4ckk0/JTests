@@ -73,7 +73,7 @@ It works in three modes, from one page, **Build**:
   bar or *Back* are not recorded. The captions it writes are in English (*Click “Save”*): rename a step to say it
   otherwise. Some Linux desktops take Alt+click to move a window: if yours does, give that to another key in its
   settings.
-- **Demo**: plays the test in a browser window from its start, at once, 4 s before each step: the login typed, a
+- **Demo**: plays the test in a browser window from its start, at once, 2 s before each step: the login typed, a
   pointer going to each element, each step highlighted with its explanation, then done and its expected result
   checked. **Pause**, then **Next**, goes one step at a time; **Play all** goes on. It is a way to show a person how to
   do it.

@@ -223,7 +223,7 @@ describe('Build', () => {
     const { page, http, fixture } = await shown(STATE);
     button(page, 'Demo')?.click();
     const started = http.expectOne('api/chat/demo');
-    expect(started.request.body).toEqual({ pauseMs: 4000 });
+    expect(started.request.body).toEqual({ pauseMs: 2000 });
     started.flush({ ...STATE, demo: { current: 3, over: false, failure: null, playing: false }, windowShown: true });
     await fixture.whenStable();
     fixture.detectChanges();
@@ -233,7 +233,7 @@ describe('Build', () => {
     fixture.detectChanges();
     expect(page.querySelector('.actions > li.selected')).toBeNull();
     button(page, 'Play all')?.click();
-    expect(http.expectOne('api/chat/demo/play').request.body).toEqual({ pauseMs: 4000 });
+    expect(http.expectOne('api/chat/demo/play').request.body).toEqual({ pauseMs: 2000 });
   });
 
   it('films the demo in the format this computer writes, then offers its movie to download', async () => {
@@ -248,7 +248,7 @@ describe('Build', () => {
     expect(radios.map((radio) => [radio.value, radio.checked, radio.disabled])).toEqual([['gif', true, false], ['mp4', false, true], ['webm', false, true]]);
     button(dialog, 'Play and film')?.click();
     const started = http.expectOne('api/chat/demo');
-    expect(started.request.body).toEqual({ pauseMs: 4000, movie: 'gif' });
+    expect(started.request.body).toEqual({ pauseMs: 2000, movie: 'gif' });
     const demo = { current: 3, over: false, failure: null, playing: true };
     started.flush({ ...STATE, demo, movie: { status: 'filming', format: 'gif', fileName: 'OrderTea-demo-20261216-101500.gif', size: 0, failure: null, cut: false } });
     await fixture.whenStable();

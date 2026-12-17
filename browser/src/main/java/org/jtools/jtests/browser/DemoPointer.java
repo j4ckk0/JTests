@@ -32,7 +32,7 @@ import com.microsoft.playwright.options.BoundingBox;
 final class DemoPointer {
 
     /** How long the pointer takes to reach an element. */
-    static final int GLIDE_MS = 1000;
+    static final int GLIDE_MS = 600;
     /** How long a click's ripple shows. */
     static final int RIPPLE_MS = 450;
 

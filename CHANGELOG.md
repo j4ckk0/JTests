@@ -135,6 +135,8 @@ them, with nothing else to install.
   three times each, 142 of 204 readings were right, 14 wrong with no doubt and 19 never read as a change before;
   after, 159 of 206 right, 6 wrong with no doubt, 4 never read as a change — read to make the fixes, so no longer a
   measure of new sentences.
+- **A quicker demo**: 2 s before each step instead of 4 by default, as the terminal's *jtests demo* has (1, 4 and 6 s
+  still chosen beside *Demo*), and the pointer reaches each element in 0.6 s instead of 1 s.
 - **A value replaced whatever its case**: *everywhere it says backpack, put fleece jacket* changes the check's *Blue
   Backpack* into *Blue Fleece jacket*, the case the step's text gives the word carried over; it was refused, as if
   only captions said it.
