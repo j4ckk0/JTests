@@ -122,7 +122,10 @@ public final class ChatReader {
     private static final Pattern SHOW_YOU = Pattern.compile("(?U)(?:let\\s+me\\s+show\\s+you|i'?ll\\s+show\\s+you|i\\s+will\\s+show\\s+you|i'll\\s+do\\s+it|let\\s+me\\s+do\\s+it|watch\\s+me"
             + "|let\\s+me\\s+show\\s+(?:it|how)|show\\s+you\\s+how|je\\s+(?:vais\\s+)?(?:te|vous)\\s+(?:le\\s+)?montrer|je\\s+(?:te|vous)\\s+(?:le\\s+)?montre"
             + "|laisse-moi\\s+(?:te\\s+)?(?:le\\s+)?montrer|laissez-moi\\s+(?:vous\\s+)?(?:le\\s+)?montrer|regarde[sz]?(?:-moi)?\\s+faire|je\\s+le\\s+fais)"
-            + "(?:\\s+(?:how|what\\s+to\\s+do|comment|quoi\\s+faire|ce\\s+qu'il\\s+faut\\s+faire))?");
+            + "(?:\\s+(?:myself|moi-m[eê]me))?(?:\\s+(?:how(?:\\s+to\\s+do\\s+it|\\s+it's\\s+done|\\s+it\\s+works)?|what\\s+to\\s+do|comment(?:\\s+faire|\\s+on\\s+fait)?|quoi\\s+faire"
+            + "|ce\\s+qu'il\\s+faut\\s+faire))?"
+            // "I'll do it myself in the browser window", "je vais te montrer dans la fenêtre"
+            + "(?:\\s+(?:in\\s+the\\s+(?:browser\\s+)?window|dans\\s+la\\s+fen[eê]tre(?:\\s+du\\s+navigateur)?))?");
     /** "done", "c'est fini": the showing is over. */
     private static final Pattern DONE_SHOWING = Pattern.compile("(?U)(?:done|i'm\\s+done|i\\s+am\\s+done|that's\\s+it|that's\\s+all|finished|i've\\s+finished|i\\s+have\\s+finished"
             + "|stop\\s+(?:showing|recording)|c'est\\s+fini|fini|termin[ée]e?|j'ai\\s+fini|j'ai\\s+termin[ée]|c'est\\s+tout|voil[àa]"
@@ -201,7 +204,7 @@ public final class ChatReader {
     private static final String MOVE_VERB = "(?:move|put|place|" + fr("d[ée]plac") + "|" + fr("plac") + "|mettre|mets|mettez)\\s+";
     /** The step a move goes next to, named again or not: "after step 6", "après la 6". */
     private static final String TARGET = "(?:(?:the\\s+)?(?:step|l'[ée]tape|[ée]tape)|the|la|celle)\\s*(\\d+)";
-    private static final Pattern MOVE = Pattern.compile(MOVE_VERB + STEPS + "\\s+(before|after|avant|apr[eè]s)\\s+" + TARGET + "\\s*[.!]?");
+    private static final Pattern MOVE = Pattern.compile(MOVE_VERB + STEPS + "\\s+(?:(?:right|just|juste|directement|tout\\s+de\\s+suite)\\s+)?(before|after|avant|apr[eè]s)\\s+" + TARGET + "\\s*[.!]?");
     private static final Pattern MOVE_TO_EDGE = Pattern.compile("(?:(?:send|bump|envoie|envoies|envoyez|envoyer)\\s+|" + MOVE_VERB + ")" + STEPS + "\\s+(?:(?:right\\s+|all\\s+the\\s+way\\s+)?(?:to|at)\\s+the\\s+(?:very\\s+)?(start|beginning|top|end|bottom)"
             + "|(?:tout\\s+)?(au\\s+d[ée]but|en\\s+premier|[àa]\\s+la\\s+fin|en\\s+dernier)|(first|last))\\s*[.!]?");
     private static final Pattern SWAP = Pattern.compile("(?:swap|exchange|switch|invert|" + fr("[ée]chang") + "|" + fr("invers") + "|" + fr("permut")
@@ -215,7 +218,9 @@ public final class ChatReader {
             + "|(la\\s+derni[eè]re\\s+[ée]tape)|les\\s+(\\d+)\\s+derni[eè]res\\s+[ée]tapes)\\s*[.!]?");
     private static final Pattern REMOVE_AFTER = Pattern.compile(REMOVE_VERB + "(?:everything|all(?:\\s+the)?(?:\\s+steps)?|the\\s+steps|tout|toutes\\s+les\\s+[ée]tapes"
             + "|les\\s+[ée]tapes)\\s+(?:(?:that|which)\\s+(?:comes?|is|are)\\s+|ce\\s+qui\\s+(?:vient|est|suit)\\s+|qui\\s+(?:viennent|sont|suivent)\\s+)?"
-            + "(?:after|apr[eè]s)\\s+" + STEP + "\\s*[.!]?");
+            + "(?:after|apr[eè]s)\\s+" + STEP + "\\s*[.!]?"
+            + "|" + REMOVE_VERB + "(?:everything|all(?:\\s+the\\s+steps)?|the\\s+steps|tout|toutes\\s+les\\s+[ée]tapes|les\\s+[ée]tapes)\\s+"
+            + "(?:following|that\\s+follows?|ce\\s+qui\\s+suit|qui\\s+suivent)\\s+" + STEP + "\\s*[.!]?");
     /** "insert", "add a step", "ajoute une nouvelle étape": what may come before where it goes. */
     private static final String INSERT_SAID = "(?:insert|add|put|" + fr("ins[eè]r") + "|" + fr("ajout") + "|mets|mettez)\\s+"
             + "(?:(?:a|an|one|another|une?|une\\s+autre)\\s+(?:new\\s+|nouvelle\\s+)?(?:step|[ée]tape)\\s+)?";
@@ -233,10 +238,11 @@ public final class ChatReader {
     private static final Pattern INSERT_AT_START = Pattern.compile("(?:" + INSERT_SAID + AT_START + "\\s*[:,;—–-]?|" + AT_START + "\\s*[:,;—–-]"
             + "|start\\s+with|begin\\s+with|commencer?\\s+par|commencez\\s+par"
             // "start the test by accepting the cookies", "commence le test par accepter les cookies"
-            + "|(?:start|begin)\\s+the\\s+test\\s+(?:by|with)|commencer?\\s+le\\s+test\\s+par|commencez\\s+le\\s+test\\s+par)\\s*(.+)", Pattern.DOTALL);
+            + "|(?:start|begin)\\s+the\\s+test\\s+(?:by|with)|commencer?\\s+le\\s+test\\s+(?:par|en)|commencez\\s+le\\s+test\\s+(?:par|en))\\s*(.+)", Pattern.DOTALL);
     /** A value as a sentence quotes it: "Bob", 'Bob', “Bob”, « Bob ». */
     private static final String QUOTED = "[\"“”«»']\\s*(.+?)\\s*[\"“”«»']";
-    private static final String EVERYWHERE = "(?:everywhere|in\\s+every\\s+step|in\\s+all\\s+(?:the\\s+)?steps|partout|dans\\s+toutes\\s+les\\s+[ée]tapes"
+    private static final String EVERYWHERE = "(?:everywhere|in\\s+every\\s+step|in\\s+all\\s+(?:the\\s+)?steps|(?:in|all\\s+through|throughout)\\s+the\\s+(?:whole\\s+)?test"
+            + "|partout(?:\\s+dans\\s+le\\s+test)?|dans\\s+tout\\s+le\\s+test|dans\\s+toutes\\s+les\\s+[ée]tapes"
             + "|dans\\s+chaque\\s+[ée]tape)";
     /** A value quoted, or a word alone: "Bob", Bob. Two groups: the quoted value's, the word's. */
     private static final String VALUE = "(?:" + QUOTED + "|([^\\s\"“”«»']+))";
@@ -252,7 +258,9 @@ public final class ChatReader {
     private static final Pattern DUPLICATE = Pattern.compile("(?:duplicate|repeat|copy|" + fr("dupliqu") + "|" + fr("r[ée]p[eèé]t") + "|" + fr("copi") + ")\\s+"
             + STEPS + "(?:\\s+" + AGAIN + ")?\\s*[.!]?");
     /** "do step 3 twice", "refais l'étape 3 une deuxième fois": the step done again. */
-    private static final Pattern DO_AGAIN = Pattern.compile("(?:do|redo|fais|faites|faire|refais|refaites|refaire)\\s+" + STEPS + "\\s+" + AGAIN + "\\s*[.!]?");
+    private static final Pattern DO_AGAIN = Pattern.compile("(?:(?:do|redo|run|play|fais|faites|faire|refais|refaites|refaire)\\s+" + STEPS + "\\s+" + AGAIN
+            + "|(?:replay|rejoue[sz]?|rejouer)\\s+" + STEPS + "(?:\\s+" + AGAIN + ")?)"
+            + "(?:\\s+(?:(?:right|just)\\s+after(?:wards)?|afterwards|juste\\s+apr[eè]s|tout\\s+de\\s+suite\\s+apr[eè]s|ensuite))?\\s*[.!]?");
     private static final Pattern SHOW_STEPS = Pattern.compile("(?:(?:where\\s+are\\s+we(?:\\s+at)?|on\\s+en\\s+est\\s+o[ùu])\\s*[,?]?\\s*)?(?:(?:show|list|display|give|" + fr("montr") + "|" + fr("affich") + "|" + fr("list") + "|" + fr("donn")
             + ")(?:\\s*-?\\s*(?:me|moi|nous))?\\s+(?:all\\s+)?"
             + "(?:the\\s+|les\\s+|toutes\\s+les\\s+)?(?:steps|[ée]tapes)(?:\\s+(?:of\\s+the\\s+test|du\\s+test))?"
@@ -300,11 +308,19 @@ public final class ChatReader {
     private static final Pattern EXPECT_MADE = Pattern.compile("(?:(?:make|have|let)\\s+" + STEP + "\\s+(?:also\\s+)?|(?:at|on|for|[àa]|pour|sur)\\s+" + STEP + "\\s*[:,;—–-]?\\s*)"
             + "(?:check|verify|expect|show|make\\s+sure|ensure|confirm|assure-toi|assurez-vous|" + fr("v[ée]rifi") + ")(?:\\s+(?:that|que|qu'))?\\s*[:,;—–-]?\\s*(.+)",
             Pattern.DOTALL);
+    /**
+     * "also verify the total at step 8", "vérifie aussi le total à l'étape 8": what to check, then the step; "fais vérifier
+     * à l'étape 5 que le prix a changé": the step, then what.
+     */
+    private static final Pattern EXPECT_THERE = Pattern.compile("(?:(?:also|then)\\s+)?(?:check|verify|v[ée]rifie[sz]?|v[ée]rifier)(?:\\s+(?:also|aussi|too))?\\s+"
+            + "(?!(?:at|on|in|for|after|[àa]|pour|sur)\\s)(.+?)\\s+(?:at|on|in|[àa]|sur|dans|pour)\\s+" + STEP + "(?:\\s+(?:too|as\\s+well|aussi))?\\s*[.!]?"
+            + "|(?:fais|faites|faire|make\\s+it)\\s+(?:check|verify|v[ée]rifier)\\s+(?:at|on|[àa]|sur)\\s+" + STEP + "\\s*[:,;—–-]?\\s*(?:that\\s+|que\\s+|qu')?(.+)",
+            Pattern.DOTALL);
     private static final Pattern LOGIN_BY_HAND = Pattern.compile("(?:(?:(?:i'll|i\\s+will|let\\s+me|i\\s+want\\s+to|i'd\\s+rather)\\s+)?(?:log\\s*in|login|sign\\s*in)|connexion|se\\s+connecter"
             + "|connecte-toi|connectez-vous|je\\s+(?:vais\\s+)?me\\s+connecter(?:ai|ais)?|je\\s+me\\s+connecte|laisse[sz]?-moi\\s+me\\s+connecter)\\s+(?:by\\s+hand|manually|[àa]\\s+la\\s+main|manuellement|manuelle"
             + "|(?:by\\s+)?myself|on\\s+my\\s+own|(?:par\\s+)?moi[-\\s]m[eê]me|tout\\s+seul|toute\\s+seule)\\s*(?:instead)?"
             // why: "there's a captcha", "il y a un captcha"
-            + "(?:\\s*[,;:—–-]\\s*(?:there's|there\\s+is|it\\s+has|it's|because|as|since|il\\s+y\\s+a|parce\\s+qu|car|c'est)(?!\\p{L})[^\\n]*)?\\s*[.!]?");
+            + "(?:\\s*[,;:—–-]\\s*(?:there's|there\\s+is|it\\s+has|it's|it\\s+asks|because|as|since|the\\s+(?:site|page)|il\\s+y\\s+a|parce\\s+qu|car|c'est|le\\s+site|la\\s+page|[çc]a\\s+demande|il\\s+demande)(?!\\p{L})[^\\n]*)?\\s*[.!]?");
     /** "the title of step 5 should be: Add to the list", "le titre de l'étape 5 doit être : Ajouter à la liste". */
     private static final Pattern RENAME_TITLE = Pattern.compile("(?:(?:the\\s+)?(?:title|name|caption|label)\\s+of\\s+" + STEP
             + "\\s+(?:should\\s+be|must\\s+be|becomes?|is\\s+now|will\\s+be)|(?:le\\s+)?(?:titre|nom|libell[ée]|intitul[ée])\\s+de\\s+" + STEP
@@ -413,7 +429,7 @@ public final class ChatReader {
         }
         Matcher again = DO_AGAIN.matcher(lower);
         if (again.matches()) {
-            List<Integer> numbers = numbers(again.group(1));
+            List<Integer> numbers = numbers(again.group(1) != null ? again.group(1) : again.group(2));
             return numbers.isEmpty() ? new Unclear(said) : new Duplicate(numbers);
         }
         Matcher drop = DROP_CHECK.matcher(lower);
@@ -443,13 +459,19 @@ public final class ChatReader {
         if (made.matches()) {
             return new Expect(Integer.parseInt(made.group(1) != null ? made.group(1) : made.group(2)), asked.substring(made.start(3)).strip());
         }
+        Matcher checkThere = EXPECT_THERE.matcher(lower);
+        if (checkThere.matches()) {
+            return checkThere.group(1) != null
+                    ? new Expect(Integer.parseInt(checkThere.group(2)), asked.substring(checkThere.start(1), checkThere.end(1)).strip())
+                    : new Expect(Integer.parseInt(checkThere.group(3)), asked.substring(checkThere.start(4)).strip());
+        }
         Matcher last = REMOVE_LAST.matcher(lower);
         if (last.matches()) {
             String count = last.group(2) != null ? last.group(2) : last.group(3) != null ? last.group(3) : last.group(5);
             return new RemoveLast(count == null ? 1 : Integer.parseInt(count));
         }
         Matcher after = REMOVE_AFTER.matcher(lower);
-        if (after.matches()) return new RemoveAfter(Integer.parseInt(after.group(1)));
+        if (after.matches()) return new RemoveAfter(Integer.parseInt(after.group(1) != null ? after.group(1) : after.group(2)));
         Matcher remove = REMOVE.matcher(lower);
         if (remove.matches()) {
             List<Integer> numbers = numbers(remove.group(1));

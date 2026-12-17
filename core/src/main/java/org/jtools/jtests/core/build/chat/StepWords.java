@@ -129,6 +129,9 @@ public final class StepWords {
         });
     }
 
+    /** Something added: "add a check …", "ajoute une vérification …". */
+    private static final Pattern ADDED = Pattern.compile("(?U)(?<!\\p{L})(?:add|insert|put\\s+in|ajoute[rz]?|ins[eè]re[rz]?|rajoute[rz]?)(?!\\p{L})");
+
     /** "before" or "after" a step, and the words that name it: "after the name step", "avant la date d'arrivée". */
     private static final Pattern PLACE = Pattern.compile("(?U)(?<!\\p{L})(before|after|avant|apr[eè]s)\\s+([^,.;:\\n]+)");
 
@@ -150,6 +153,10 @@ public final class StepWords {
         int number = first + named;
         boolean readBefore;
         switch (read) {
+            // "add a check right after the seats are chosen: …" read as a check of that step: the guide's own step after it
+            case ChatCommand.Expect expect when !saidBefore && expect.number() == number && ADDED.matcher(lower).find() -> {
+                return Said.of("words.checkAfterReadOn", number, captions(steps, first, List.of(number)));
+            }
             case ChatCommand.Insert insert when insert.number() == number -> readBefore = insert.before();
             case ChatCommand.Insert insert when !saidBefore && insert.before() && insert.number() == number + 1 -> { return Said.NOTHING; }
             case ChatCommand.Insert insert when saidBefore && !insert.before() && insert.number() == number - 1 -> { return Said.NOTHING; }

@@ -54,6 +54,15 @@ public final class StepNumbering {
     /** The words that name the login, step 2 when the test has one — never "Log out", whose words look like it. */
     private static final Pattern LOGIN = Pattern.compile("(?U)\\s*(?:the\\s+|la\\s+|l['’]\\s?)?(?:log\\s*-?\\s*in|login|sign\\s*-?\\s*in|logging\\s+in"
             + "|connexion|identification|authentification)\\s*");
+    /** Step 1 named by what it does — "the step that opens the site", "l'ouverture du site" —: the site's address, refused. */
+    private static final Pattern OPENING = Pattern.compile("(?U)(?<!\\p{L})(?:the\\s+step\\s+(?:that|which)\\s+opens\\s+the\\s+(?:site|website|home\\s*page)"
+            + "|the\\s+site's\\s+opening(?:\\s+step)?|the\\s+opening\\s+(?:of\\s+the\\s+(?:site|website)|step)|(l['’]\\s?ouverture\\s+du\\s+site"
+            + "|l['’]\\s?[ée]tape\\s+(?:d['’]\\s?ouverture(?:\\s+du\\s+site)?|qui\\s+ouvre\\s+le\\s+site)))(?!\\p{L})");
+    /** The login named alone as what an edit takes — "remove the login", "déplace la connexion" —, not "after the login". */
+    private static final Pattern LOGIN_TAKEN = Pattern.compile("(?U)^(?:remove|delete|drop|erase|cut|move|put|rename|change|skip"
+            + "|supprim\\p{L}*|enl[eè]v\\p{L}*|retir\\p{L}*|effac\\p{L}*|d[ée]plac\\p{L}*|renomm\\p{L}*|modifi\\p{L}*|chang\\p{L}*|vir\\p{L}*)\\s+"
+            + "(the\\s+(?:log\\s*-?\\s*in|login|sign\\s*-?\\s*in)|(la\\s+connexion|l['’]\\s?identification))(?=\\s*[.!]?$|\\s+(?:before|after|to|avant|apr[eè]s|[àa]|au|en)(?!\\p{L})|\\s*:)");
+
     /** Where the words of "the step that…" or "l'étape du…" end: a word that places, joins or goes on, or a mark. */
     private static final String NAME_END = "(?=\\s+(?:before|after|and|to|with|then|instead|first|last|avant|apr[eè]s|et|au|à|en|puis|par|" + VERB_AFTER + ")(?![\\p{L}])"
             + "|\\s+n['’]|\\s*[,.;:!?]|\\s*$)";
@@ -117,6 +126,20 @@ public final class StepNumbering {
         // the spans named, each with its replacement, found by every pattern, then put in the sentence's order
         List<int[]> spans = new ArrayList<>();
         List<String> names = new ArrayList<>();
+        // the site's opening and the login, steps the chat refuses to change, named by what they do
+        Matcher opening = OPENING.matcher(lower);
+        while (opening.find()) {
+            spans.add(new int[] {opening.start(), opening.end()});
+            names.add(opening.group(1) != null ? "l'étape 1" : "step 1");
+        }
+        Matcher login = LOGIN_TAKEN.matcher(lower);
+        if (first > TestPlan.LOGIN_STEP && login.find()) {
+            int start = login.start(login.group(1) != null ? 1 : 2), end = login.end(login.group(1) != null ? 1 : 2);
+            if (spans.stream().noneMatch(span -> start < span[1] && span[0] < end)) {
+                spans.add(new int[] {start, end});
+                names.add((login.group(2) != null ? "l'étape " : "step ") + TestPlan.LOGIN_STEP);
+            }
+        }
         for (Pattern pattern : List.of(THE_STEP_THAT, THE_X_STEP, L_ETAPE)) {
             Matcher found = pattern.matcher(lower);
             while (found.find()) {
@@ -229,12 +252,14 @@ public final class StepNumbering {
         String[] names = before.split("(?iU)\\s+(?:and|et)\\s+");
         if (names.length < 2) return Said.NOTHING;
         java.util.TreeSet<Integer> named = new java.util.TreeSet<>();
+        // a name that fits two steps ("the tickets") is passed over: the other names still say which steps are meant
+        int unclear = 0;
         for (String name : names) {
             int best = StepWords.namedBest(name, steps);
-            if (best < 0) return Said.NOTHING;
-            named.add(first + best);
+            if (best < 0) unclear++;
+            else named.add(first + best);
         }
-        if (named.size() < 2) return Said.NOTHING;
+        if (named.isEmpty() || named.size() + unclear < 2) return Said.NOTHING;
         List<Integer> missing = named.stream().filter(number -> !read.contains(number)).toList();
         return missing.isEmpty() ? Said.NOTHING : Said.count("numbers.leftOut", missing.size(), ChatCommand.numbers(missing));
     }

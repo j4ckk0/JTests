@@ -106,6 +106,15 @@ public class StepWordsTest {
     }
 
     @Test
+    void doubtsACheckOfAStepReadWhenTheSentenceAddsOneAfterIt() throws Exception {
+        assertEquals("Your sentence adds a check after step 6 (Go to the checkout), a step of its own, and I read a check of step 6 itself: "
+                + "if that is not what you meant, say “no”, then say it as “after step 6: check …”.",
+                placeDoubt("add a check right after the checkout: the total shows", shop(), 2, new ChatCommand.Expect(6, "the total shows")));
+        assertEquals("", placeDoubt("the checkout should check after paying: the total shows", shop(), 2, new ChatCommand.Expect(6, "the total shows")),
+                "nothing added: a check of the step");
+    }
+
+    @Test
     void saysNothingOfAPlaceReadAsSaidOrOfAStepNamedByNoWordsAlone() throws Exception {
         assertEquals("", placeDoubt("insert a step after the checkout step: check the total", shop(), 2, new ChatCommand.Insert(6, false, "x")));
         assertEquals("", placeDoubt("insert a step after the checkout step: check the total", shop(), 2, new ChatCommand.Insert(7, true, "x")),
@@ -202,6 +211,11 @@ public class StepWordsTest {
                 StepNumbering.leftOutByWords("le départ et l'arrivée doivent chacun vérifier que leur champ n'est pas vide", trains(), 3, List.of(3)).english());
         assertEquals("", StepNumbering.leftOutByWords("swap the date and the arrival", trains(), 3, List.of(4, 5)).english());
         assertEquals("", StepNumbering.leftOutByWords("remove the date", trains(), 3, List.of(5)).english());
+        // "the tickets" fits two steps: "the seats" still says step 6 was meant
+        List<PlanStep> tickets = List.of(step(click("button", "2", "Choose 2 tickets"), null), step(click("button", "Balcony", "Choose the Balcony seats"), null),
+                step(click("button", "Add to basket", "Add the tickets to the basket"), null));
+        assertEquals("Your sentence names step 6, which I did not read: if that is not what you meant, say “no”, then say it with the step numbers.",
+                StepNumbering.leftOutByWords("switch the order of the tickets and seats steps", tickets, 5, List.of(5, 7)).english());
     }
 
     /** The doubts as the chat says them in English. */

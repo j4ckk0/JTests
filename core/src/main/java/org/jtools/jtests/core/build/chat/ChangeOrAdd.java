@@ -85,6 +85,9 @@ public final class ChangeOrAdd {
     /** Two steps in the wrong order: "the servings and the ingredients steps are the wrong way round", "les étapes 4 et 5 sont dans le mauvais ordre". */
     private static final Pattern WRONG_ORDER = Pattern.compile("(?U)^(.+?)\\s+(?:are|is)\\s+(?:the\\s+wrong\\s+way\\s+(?:round|around)|in\\s+the\\s+wrong\\s+order|backwards"
             + "|swapped)|^(.+?)\\s+(?:sont|est)\\s+(?:dans\\s+le\\s+mauvais\\s+ordre|[àa]\\s+l'envers|invers[ée]e?s)");
+    /** An order said as what should be done: "we should choose the seats before the tickets", "il faut choisir les places avant le nombre de billets". */
+    private static final Pattern ORDER_SAID = Pattern.compile("(?U)^(?:(?:we|you|it|one)\\s+(?:should|must|need\\s+to|have\\s+to|ought\\s+to)|(?:il\\s+)?faut|on\\s+doit|il\\s+faudrait)\\s+"
+            + "(.+?)\\s+(?:before|after|avant|apr[eè]s)\\s+([^,.;:!?\\n]+)[.!]*$");
     /** The test cut short after a step: "stop the test after the ingredients", "arrête le test après l'ajout des ingrédients". */
     private static final Pattern STOP_AFTER = Pattern.compile("(?U)^(?:stop|end|finish|cut)\\s+the\\s+test(?:\\s+off)?\\s+(?:right\\s+)?(?:after|once|when)\\s+(.+)$"
             + "|^(?:arr[eê]te|termine|finis|coupe)[rsz]?\\s+le\\s+test\\s+(?:juste\\s+)?(?:apr[eè]s|une\\s+fois\\s+que|d[eè]s\\s+que|quand)\\s+(.+)$");
@@ -114,7 +117,9 @@ public final class ChangeOrAdd {
             + "|n'est\\s+(?:pas|plus)\\s+(?:utile|n[ée]cessaire))(?!\\p{L})");
     /** A step with nothing to check: "the search doesn't have to verify anything", "la recherche n'a rien à vérifier". */
     private static final Pattern NOTHING_TO_CHECK = Pattern.compile("(?U)^(.+?)\\s+(?:(?:doesn't|does\\s+not|don't|do\\s+not|needn't|need\\s+not)\\s+(?:have|need)\\s+to"
-            + "\\s+(?:check|verify)|n'a\\s+(?:plus\\s+)?(?:rien|pas)\\s+[àa]\\s+v[ée]rifier|n'ont\\s+(?:plus\\s+)?(?:rien|pas)\\s+[àa]\\s+v[ée]rifier)(?!\\p{L})");
+            + "\\s+(?:check|verify)|(?:shouldn't|should\\s+not|mustn't|must\\s+not|doesn't|does\\s+not)\\s+(?:check|verify)\\s+(?:anything|a\\s+thing)"
+            + "|ne\\s+(?:doit|devrait)\\s+(?:plus\\s+)?rien\\s+v[ée]rifier|ne\\s+v[ée]rifie\\s+(?:plus\\s+)?rien"
+            + "|n'a\\s+(?:plus\\s+)?(?:rien|pas)\\s+[àa]\\s+v[ée]rifier|n'ont\\s+(?:plus\\s+)?(?:rien|pas)\\s+[àa]\\s+v[ée]rifier)(?!\\p{L})");
     /** A step asked to check: "make sure the train choice checks …", "j'aimerais que l'étape d'arrivée confirme …". */
     private static final Pattern MADE_TO_CHECK = Pattern.compile("(?U)^(?:make\\s+sure|ensure|i'd\\s+like|i\\s+would\\s+like|i\\s+want|assure[sz]?-(?:toi|vous)"
             + "|j'aimerais|je\\s+voudrais|je\\s+veux)\\s+(?:that\\s+|que\\s+|qu')?(.+?)\\s+(?:to\\s+)?(?:checks?|verif(?:y|ies)|confirms?|v[ée]rifie\\w*|confirme\\w*)(?!\\p{L})");
@@ -204,6 +209,14 @@ public final class ChangeOrAdd {
             String words = one.group(1) != null ? one.group(1) : one.group(2);
             if (named == STOP_AFTER ? names(words, steps) : STEP_WORD.matcher(words).find() || names(words, steps)) return true;
         }
+        // two steps named, one put before the other: never a step to add, which names one thing to do
+        Matcher order = ORDER_SAID.matcher(lower);
+        if (order.matches() && names(order.group(1), steps) && names(order.group(2), steps)
+                && StepWords.namedBest(order.group(1), steps) != StepWords.namedBest(order.group(2), steps)) return true;
+        // "make the search press Enter instead of clicking": the step's way changed, named before "instead of"
+        Matcher insteadOf = INSTEAD.matcher(lower);
+        if (insteadOf.find() && !CORRECTION.matcher(lower).lookingAt() && !NEXT.matcher(lower).find()
+                && names(QUOTED.matcher(lower.substring(0, insteadOf.start())).replaceAll(" "), steps)) return true;
         Matcher checkAt = MADE_TO_CHECK_AT.matcher(lower);
         if (checkAt.find() && names(checkAt.group(1), steps)) return true;
         Matcher repeating = REPEATING.matcher(lower);

@@ -85,6 +85,18 @@ class StepNumberingTest {
     }
 
     @Test
+    void namesTheLoginTakenAloneAndTheSitesOpeningByWhatTheyDo() throws Exception {
+        List<PlanStep> withLogOut = List.of(step(click("link", "Inbox", "Open the inbox"), null), step(click("button", "Log out", "Log out"), null));
+        assertEquals("remove step 2", StepNumbering.numbered("remove the login", withLogOut, 3));
+        assertEquals("supprime l'étape 2", StepNumbering.numbered("supprime la connexion", withLogOut, 3));
+        assertEquals("", StepNumbering.numbered("remove the logout", withLogOut, 3), "the log out is no login");
+        assertEquals("", StepNumbering.numbered("remove the login", shop(), 2), "no login: no step 2 to name");
+        assertEquals("step 1 should go to /events instead", StepNumbering.numbered("the step that opens the site should go to /events instead", shop(), 2));
+        assertEquals("l'étape 1 doit aller sur /evenements", StepNumbering.numbered("l'ouverture du site doit aller sur /evenements", shop(), 2));
+        assertEquals("", StepNumbering.numbered("check the opening hours", shop(), 2), "an opening that is no step");
+    }
+
+    @Test
     void numbersNoStepThatWordsNameWithOthersOrByItsPlace() throws Exception {
         assertEquals("", StepNumbering.numbered("move the backpack step first", shop(), 2), "two steps have the backpack");
         assertEquals("", StepNumbering.numbered("remove the last step", shop(), 2));

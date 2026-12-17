@@ -38,6 +38,8 @@ public final class SameWords {
     private static final List<List<String>> GROUPS = List.of(
             List.of("pay", "paid", "paying", "payment", "paiement", "payer", "paye", "regle", "reglement"),
             List.of("cart", "basket", "panier"),
+            List.of("ticket", "tickets", "billet", "billets"),
+            List.of("seat", "seats", "places", "siege", "sieges"),
             List.of("search", "recherch", "cherche", "chercher"),
             List.of("name", "nom"),
             List.of("receipt", "recu", "facture", "invoice"),
