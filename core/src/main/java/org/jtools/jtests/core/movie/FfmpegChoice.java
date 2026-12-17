@@ -32,10 +32,7 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
-import java.util.Comparator;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -44,11 +41,12 @@ import java.util.concurrent.Executors;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
-import java.util.stream.Stream;
 
+import org.jtools.jtests.core.FileTrees;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.Platform;
 import org.jtools.jtests.core.Said;
+import org.jtools.jtests.core.Sha256;
 import org.jtools.jtests.core.ThisComputer;
 import org.jtools.jtests.core.Versions;
 import org.jtools.jtests.core.integrated.ArchiveIn;
@@ -228,7 +226,7 @@ public final class FfmpegChoice implements AutoCloseable {
         Path work = folder.resolve(DOWNLOADING);
         Download end;
         try {
-            delete(work);
+            FileTrees.delete(work);
             Files.createDirectories(work);
             long free = Files.getFileStore(work).getUsableSpace(), needed = release.size() + UNPACKED;
             if (free < needed) throw new JTestsException(Said.of("movie.ffmpegNoRoom", Long.toString(free >> 20), Long.toString(needed >> 20)));
@@ -244,7 +242,7 @@ public final class FfmpegChoice implements AutoCloseable {
                 throw new JTestsException(Said.of("movie.ffmpegDoesNotRun", release.archive()));
             }
             Path kept = folder.resolve(release.name());
-            delete(kept);
+            FileTrees.delete(kept);
             Files.move(unpacked, kept);
             end = new Download(Status.DONE, release.size(), release.size(), null);
             LOG.info(() -> "FFmpeg downloaded: " + kept.resolve(release.program()));
@@ -255,7 +253,7 @@ public final class FfmpegChoice implements AutoCloseable {
             else end = new Download(Status.FAILED, 0, release.size(), Said.of("movie.ffmpegNotDownloaded", why(failed)));
         } finally {
             try {
-                delete(work);
+                FileTrees.delete(work);
             } catch (IOException left) {
                 LOG.warning(() -> "FFmpeg's download folder stays: " + work + " (" + left.getMessage() + ")");
             }
@@ -281,7 +279,7 @@ public final class FfmpegChoice implements AutoCloseable {
             if (response.statusCode() != 200) {
                 throw new JTestsException(Said.of("movie.ffmpegAnswered", address.getHost(), Integer.toString(response.statusCode()), WHERE_TO_GET));
             }
-            MessageDigest digest = sha256();
+            MessageDigest digest = Sha256.digest();
             try (OutputStream out = Files.newOutputStream(archive)) {
                 byte[] chunk = new byte[1 << 16];
                 long done = 0;
@@ -295,7 +293,7 @@ public final class FfmpegChoice implements AutoCloseable {
                     download = new Download(Status.DOWNLOADING, done, release.size(), null);
                 }
             }
-            if (!HexFormat.of().formatHex(digest.digest()).equals(release.sha256())) {
+            if (!Sha256.hex(digest).equals(release.sha256())) {
                 throw new JTestsException(Said.of("movie.ffmpegNotTheBuild", address.getHost()));
             }
         }
@@ -335,21 +333,6 @@ public final class FfmpegChoice implements AutoCloseable {
         if ("https".equals(address.getScheme())) return;
         if ("http".equals(address.getScheme()) && ThisComputer.isHost(address.getHost())) return;
         throw new JTestsException(Said.of("movie.ffmpegNotHttps", address.toString()));
-    }
-
-    private static MessageDigest sha256() {
-        try {
-            return MessageDigest.getInstance("SHA-256");
-        } catch (NoSuchAlgorithmException missing) {
-            throw new IllegalStateException(missing);
-        }
-    }
-
-    private static void delete(Path folder) throws IOException {
-        if (!Files.exists(folder)) return;
-        try (Stream<Path> paths = Files.walk(folder)) {
-            for (Path each : paths.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(each);
-        }
     }
 
     private static String why(Exception failed) {

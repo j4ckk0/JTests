@@ -21,17 +21,17 @@ package org.jtools.jtests.core.integrated;
  */
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Stream;
+
+import org.jtools.jtests.core.Sha256;
 
 /**
  * The build's side of the model packs (app/pom.xml, profile {@code dist-model}): writes each platform's manifest, from
@@ -58,7 +58,7 @@ public final class ModelPackBuild {
         String modelFile = args[4];
         String modelUrl = required(externals, "MODEL");
         if (!modelUrl.endsWith("/" + modelFile)) throw new IllegalStateException("externals.conf's MODEL is not " + modelFile + ": " + modelUrl);
-        String modelSum = sha256(model);
+        String modelSum = Sha256.of(model);
         String expected = required(externals, "MODEL_SHA256").toLowerCase(java.util.Locale.ROOT);
         if (!modelSum.equals(expected)) throw new IllegalStateException(model + " is not the model externals.conf names: its SHA-256 is " + modelSum + ", not " + expected);
         String modelSource = modelUrl.contains("/resolve/") ? modelUrl.substring(0, modelUrl.indexOf("/resolve/")) : modelUrl;
@@ -91,7 +91,7 @@ public final class ModelPackBuild {
                 if (Files.isSymbolicLink(path)) {
                     links.put(relative, Files.readSymbolicLink(path).toString());
                 } else if (Files.isRegularFile(path)) {
-                    files.put(relative, sha256(path));
+                    files.put(relative, Sha256.of(path));
                     String name = path.getFileName().toString();
                     if (name.startsWith("LICENSE") || name.endsWith(IntegratedModels.LICENCE)) licences.add(relative);
                 }
@@ -131,15 +131,5 @@ public final class ModelPackBuild {
         String value = externals.get(key);
         if (value == null || value.isEmpty()) throw new IllegalStateException("externals.conf names no " + key);
         return value;
-    }
-
-    static String sha256(Path file) throws IOException {
-        MessageDigest digest = ModelFiles.sha256();
-        try (InputStream in = Files.newInputStream(file)) {
-            byte[] buffer = new byte[1 << 20];
-            int read;
-            while ((read = in.read(buffer)) >= 0) digest.update(buffer, 0, read);
-        }
-        return ModelFiles.hex(digest);
     }
 }

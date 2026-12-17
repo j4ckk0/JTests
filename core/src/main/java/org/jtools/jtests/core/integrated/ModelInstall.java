@@ -33,6 +33,7 @@ import java.util.Locale;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import org.jtools.jtests.core.FileTrees;
 import org.jtools.jtests.core.JTestsException;
 
 /**
@@ -176,7 +177,7 @@ public final class ModelInstall {
         Path folder = models.folder().resolve(DOWNLOADING);
         boolean llamaCppInstalled = false;
         try {
-            ModelFiles.deleteTree(folder);   // what a download cut short by the program's end left
+            FileTrees.delete(folder);   // what a download cut short by the program's end left
             Files.createDirectories(folder);
             ModelDownload fetching = new ModelDownload(this);
             Path licence = folder.resolve("LICENSE");
@@ -213,7 +214,7 @@ public final class ModelInstall {
             state = state.ended(Status.FAILED, "The download failed: " + why + ". Is there room enough on the disk?", "");
         } finally {
             try {
-                ModelFiles.deleteTree(folder);
+                FileTrees.delete(folder);
             } catch (IOException stuck) {
                 LOG.log(Level.WARNING, "the folder " + folder + " could not be removed", stuck);
             }

@@ -39,7 +39,9 @@ import java.util.TreeMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import org.jtools.jtests.core.FileTrees;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.Sha256;
 import org.jtools.jtests.core.Versions;
 import org.jtools.jtests.core.Platform;
 
@@ -92,7 +94,7 @@ final class PackImport {
 
     /** Unpacks, checks and installs the pack: its manifest, once it is in place. */
     ModelPack run() throws IOException {
-        ModelFiles.deleteTree(staging);   // what an import cut short by the program's end left
+        FileTrees.delete(staging);   // what an import cut short by the program's end left
         Files.createDirectories(staging);
         try {
             if (release != null) checkReleaseSum();
@@ -110,7 +112,7 @@ final class PackImport {
             install();
             return manifest;
         } finally {
-            ModelFiles.deleteTree(staging);
+            FileTrees.delete(staging);
         }
     }
 
@@ -136,11 +138,11 @@ final class PackImport {
                 if (sums.containsKey(path)) throw ModelPack.refused("it holds " + path + " twice.");
                 Path target = staging.resolve(path);
                 Files.createDirectories(target.getParent());
-                MessageDigest digest = ModelFiles.sha256();
+                MessageDigest digest = Sha256.digest();
                 try (OutputStream out = Files.newOutputStream(target)) {
                     job.copy(content, out, digest, "", 0);
                 }
-                sums.put(path, ModelFiles.hex(digest));
+                sums.put(path, Sha256.hex(digest));
                 if (entry.executable()) ModelFiles.makeExecutable(target);
             }
         }
@@ -148,11 +150,11 @@ final class PackImport {
 
     /** The release's archive, whole, against the SHA-256 its release publishes: anything else is refused before it is unpacked. */
     private void checkReleaseSum() throws IOException {
-        MessageDigest digest = ModelFiles.sha256();
+        MessageDigest digest = Sha256.digest();
         try (InputStream in = Files.newInputStream(archive)) {
             job.copy(in, OutputStream.nullOutputStream(), digest, "Checking " + archive.getFileName(), Files.size(archive));
         }
-        if (!ModelFiles.hex(digest).equals(release.sha256())) {
+        if (!Sha256.hex(digest).equals(release.sha256())) {
             throw new JTestsException(archive.getFileName() + " is not llama.cpp's " + release.build()
                     + " archive as its release publishes it: its SHA-256 differs. It is damaged or was changed: download it again from "
                     + release.page() + ".");
@@ -186,11 +188,11 @@ final class PackImport {
     private void unpack(String path, InputStream content, boolean executable) throws IOException {
         Path target = staging.resolve(path);
         Files.createDirectories(target.getParent());
-        MessageDigest digest = ModelFiles.sha256();
+        MessageDigest digest = Sha256.digest();
         try (OutputStream out = Files.newOutputStream(target)) {
             job.copy(content, out, digest, "", 0);
         }
-        sums.put(path, ModelFiles.hex(digest));
+        sums.put(path, Sha256.hex(digest));
         if (executable) ModelFiles.makeExecutable(target);
     }
 
@@ -269,7 +271,7 @@ final class PackImport {
         Path folder = models.folder();
         Path aside = folder.resolve(REPLACED);
         models.change(() -> {
-            ModelFiles.deleteTree(aside);   // what an install cut short by the program's end left
+            FileTrees.delete(aside);   // what an install cut short by the program's end left
             Set<String> replaced = new LinkedHashSet<>();
             models.installedPack().ifPresent(before -> replaced.addAll(before.llamaCppPaths()));
             replaced.add(ModelPack.MANIFEST);
@@ -303,7 +305,7 @@ final class PackImport {
                 putBack(folder, aside, placed, movedAside);
                 throw failed;
             }
-            ModelFiles.deleteTree(aside);
+            FileTrees.delete(aside);
         });
     }
 
@@ -324,7 +326,7 @@ final class PackImport {
             }
         }
         try {
-            ModelFiles.deleteTree(aside);
+            FileTrees.delete(aside);
         } catch (IOException stuck) {
             LOG.log(Level.WARNING, "the folder " + aside + " could not be removed", stuck);
         }

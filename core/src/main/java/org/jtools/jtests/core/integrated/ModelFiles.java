@@ -26,29 +26,14 @@ import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.Locale;
-import java.util.stream.Stream;
 
-/** What an integrated model's files need wherever they come from — an import, a download, a pack built: sums, modes, names. */
+/** What an integrated model's files need wherever they come from — an import, a download, a pack built: a GGUF recognised, modes, names, sizes. */
 final class ModelFiles {
 
     private static final byte[] GGUF_MAGIC = {'G', 'G', 'U', 'F'};
 
     private ModelFiles() {}
-
-    /** A new SHA-256 digest, to compute a file's sum. */
-    static MessageDigest sha256() {
-        try {
-            return MessageDigest.getInstance("SHA-256");
-        } catch (NoSuchAlgorithmException none) {
-            throw new IllegalStateException("every JDK has SHA-256", none);
-        }
-    }
-
-    static String hex(MessageDigest digest) { return HexFormat.of().formatHex(digest.digest()); }
 
     /** Whether a file begins as a GGUF model does: "GGUF". */
     static boolean isGguf(Path file) {
@@ -63,14 +48,6 @@ final class ModelFiles {
     static void makeExecutable(Path file) throws IOException {
         if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
             Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rwxr-xr-x"));
-        }
-    }
-
-    /** Removes a folder and all it holds; nothing when it is not there. */
-    static void deleteTree(Path folder) throws IOException {
-        if (!Files.exists(folder, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return;
-        try (Stream<Path> all = Files.walk(folder)) {
-            for (Path path : all.sorted(java.util.Comparator.reverseOrder()).toList()) Files.deleteIfExists(path);
         }
     }
 

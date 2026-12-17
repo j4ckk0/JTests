@@ -35,6 +35,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 import org.jtools.jtests.core.Platform;
+import org.jtools.jtests.core.Sha256;
 
 /**
  * Model packs for the tests, a few bytes each, made as the build makes the real ones: a folder gathering a fake
@@ -170,9 +171,9 @@ public final class TestPacks {
     }
 
     public static String sha256(byte[] bytes) {
-        java.security.MessageDigest digest = ModelFiles.sha256();
+        java.security.MessageDigest digest = Sha256.digest();
         digest.update(bytes);
-        return ModelFiles.hex(digest);
+        return Sha256.hex(digest);
     }
 
     private static byte[] paxRecord(String key, String value) {

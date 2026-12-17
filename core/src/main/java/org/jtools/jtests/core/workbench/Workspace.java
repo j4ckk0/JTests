@@ -38,6 +38,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.jtools.framework.support.Json;
+import org.jtools.jtests.core.FileTrees;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.step.InvalidStepException;
@@ -302,9 +303,8 @@ public final class Workspace {
 
     /** Removes a folder and what it holds: a build, a site's folder. */
     public static void deleteTree(Path folder) {
-        if (!Files.exists(folder)) return;
-        try (Stream<Path> paths = Files.walk(folder)) {
-            paths.sorted(Comparator.reverseOrder()).forEach(Workspace::delete);
+        try {
+            FileTrees.delete(folder);
         } catch (IOException failed) {
             throw new UncheckedIOException(failed);
         }

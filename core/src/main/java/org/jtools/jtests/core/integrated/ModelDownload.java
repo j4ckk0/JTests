@@ -34,6 +34,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.function.Function;
 
+import org.jtools.jtests.core.Sha256;
 import org.jtools.jtests.core.ThisComputer;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.Versions;
@@ -105,7 +106,7 @@ final class ModelDownload {
                         + ": try again later.");
             }
             long total = size > 0 ? size : response.headers().firstValueAsLong("Content-Length").orElse(0);
-            MessageDigest digest = ModelFiles.sha256();
+            MessageDigest digest = Sha256.digest();
             try (OutputStream out = Files.newOutputStream(target)) {
                 job.copy(in, out, digest, step, total);
             } catch (ModelInstall.Cancelled cancelled) {
@@ -113,7 +114,7 @@ final class ModelDownload {
             } catch (IOException cut) {
                 throw new JTestsException("The download of " + target.getFileName() + " was cut (" + why(cut) + "): try again.");
             }
-            if (!ModelFiles.hex(digest).equals(sha256)) {
+            if (!Sha256.hex(digest).equals(sha256)) {
                 Files.deleteIfExists(target);
                 throw new JTestsException(target.getFileName() + ", as " + address.getHost() + " serves it now, is not the file JTests was "
                         + "tried with: its SHA-256 differs. JTests takes no other.");

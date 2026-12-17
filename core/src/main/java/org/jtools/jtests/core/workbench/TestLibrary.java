@@ -20,17 +20,14 @@ package org.jtools.jtests.core.workbench;
  * #L%
  */
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 import java.util.logging.Logger;
 
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.Sha256;
 import org.jtools.jtests.core.WebAddress;
 import org.jtools.jtests.core.port.TestExecutor;
 import org.jtools.jtests.core.port.TestExecutor.TestExecutionException;
@@ -389,13 +386,7 @@ public final class TestLibrary {
     }
 
     /** The source's fingerprint: a test file that no longer has it was edited by hand since it was written. */
-    static String hash(String source) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(source.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException impossible) {
-            throw new IllegalStateException(impossible);
-        }
-    }
+    static String hash(String source) { return Sha256.of(source); }
 
     /** A test's last result in a site's runs: how it ended, and when the run started. */
     private record LastResult(String status, String at) {}

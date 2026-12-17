@@ -30,7 +30,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -42,6 +41,7 @@ import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 
+import org.jtools.jtests.core.FileTrees;
 import org.jtools.jtests.core.port.Browser;
 
 /**
@@ -141,8 +141,8 @@ public final class Film implements AutoCloseable {
     }
 
     private static void delete(Path folder) {
-        try (Stream<Path> files = Files.walk(folder)) {
-            for (Path each : files.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(each);
+        try {
+            FileTrees.delete(folder);
         } catch (IOException failed) {
             LOG.log(Level.WARNING, "a film's frames could not all be deleted from " + folder, failed);
         }
