@@ -507,6 +507,10 @@ final class TestBuilder {
                     added = true;
                     PlanStep step = done.step();
                     say(Kind.DONE, Said.of("builder.stepAdded", done.number(), step.action().caption(), step.action().describe()));
+                    if (!done.failsNow().isEmpty()) {
+                        // a check of what the site should do: a defect found, not a step refused
+                        say(Kind.PROBLEM, Said.of("builder.checkFailsNow", done.number(), done.failsNow()));
+                    }
                     if (!action.unnamed().isEmpty()) {
                         say(Kind.INFO, Said.of("builder.actsOnUnnamed", done.number(), action.unnamed()));
                     }

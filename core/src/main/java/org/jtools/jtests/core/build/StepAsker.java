@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.logging.Logger;
 
+import org.jtools.jtests.core.build.chat.ChatReader;
 import org.jtools.jtests.core.build.chat.StepWords;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
@@ -76,6 +77,8 @@ final class StepAsker {
     static Asked ask(SiteConnection site, TestDraft draft, LanguageModel model, SiteMap map) throws ModelException, BrowserException {
         Browser browser = site.loggedInBrowser();
         boolean expecting = draft.isExpecting();
+        // a check the line asks for says what the site should show: absent now, it may be the defect the test finds
+        boolean absentAllowed = !expecting && ChatReader.asksToVerify(draft.goal());
         String refusal = draft.feedback();
         String firstPage = firstPage(draft.plan());
         for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
@@ -90,7 +93,7 @@ final class StepAsker {
                             SiteMapPrompt.section(map, draft.goal(), page.url()),
                             page, refusal, model.maxPageChars()));
             try {
-                return new Asked(checked(StepParser.parse(answer, site.origin()), expecting, browser, page.ariaTree(), done,
+                return new Asked(checked(StepParser.parse(answer, site.origin()), expecting, absentAllowed, browser, page.ariaTree(), done,
                         draft.plan().firstStepNumber(), map, firstPage), page.elements());
             } catch (InvalidStepException invalid) {
                 refusal = withThePages(invalid.getMessage(), answer, map);
@@ -153,7 +156,8 @@ final class StepAsker {
                 + ". Navigate only to one of them, its address exactly as written — or click the link that leads there.";
     }
 
-    private static NextStep checked(NextStep next, boolean expecting, Browser browser, String tree, List<BrowserStep> done, int firstNumber,
+    private static NextStep checked(NextStep next, boolean expecting, boolean absentAllowed, Browser browser, String tree, List<BrowserStep> done,
+                                    int firstNumber,
                                     SiteMap map, String firstPage) throws InvalidStepException, BrowserException {
         // the parser reads a step or "done": the request fulfilled, which never answers for an expected result
         if (!(next instanceof NextStep.Proposed(BrowserStep step))) {
@@ -196,6 +200,7 @@ final class StepAsker {
                     }
                 }
             }
+            if (found == 0 && step.action().isCheck() && absentAllowed) return next;
             if (found != 1) {
                 throw new InvalidStepException("The target " + step.target().describe() + " finds " + found
                         + " elements on the page; name exactly one element the snapshot shows.");

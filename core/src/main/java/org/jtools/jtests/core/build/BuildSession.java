@@ -24,9 +24,12 @@ import java.net.URI;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -39,6 +42,7 @@ import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.WebAddress;
 import org.jtools.jtests.core.build.chat.ChatCommand;
+import org.jtools.jtests.core.build.chat.ChatReader;
 import org.jtools.jtests.core.build.chat.EditAnswer;
 import org.jtools.jtests.core.movie.Ffmpeg;
 import org.jtools.jtests.core.movie.MovieFormat;
@@ -102,6 +106,12 @@ public final class BuildSession {
     private final MapLearner learner;
     /** The pages this session has seen, to tell where a navigation landed. */
     private PagesSeen pagesSeen;
+    /**
+     * The checks that did not hold when Build last did them, and why: kept all the same — the test says what the site
+     * should do, and fails there until it does — and stepped over, a check never changing the page. Each is forgotten
+     * once it holds, all of them once another test is worked on.
+     */
+    private final Map<BrowserStep, String> failingChecks = new HashMap<>();
 
     /** {@code models} gives the model the user chose, or refuses when there is none. */
     public BuildSession(Browsers browsers, Supplier<LanguageModel> models) {
@@ -138,6 +148,7 @@ public final class BuildSession {
             endShowing();
             demo.end();
             draft.clear();
+            failingChecks.clear();
             openSite(siteId, WebAddress.parse(address), siteLogin, false);
             LOG.info(() -> "connected to " + site.origin() + ": " + site.connection().jsonName());
             return publish();
@@ -182,6 +193,7 @@ public final class BuildSession {
             endShowing();
             demo.end();
             draft.clear();
+            failingChecks.clear();
             URI url = WebAddress.parse(address);
             try {
                 openSite(siteId, url, siteLogin, false);
@@ -217,6 +229,7 @@ public final class BuildSession {
             endShowing();
             demo.end();
             draft.load(siteId, plan);
+            failingChecks.clear();
             ready = false;
             afterLogin = AfterLogin.NOTHING;
             message = Said.NOTHING;
@@ -351,7 +364,7 @@ public final class BuildSession {
         BuildState last = state;
         return new BuildState(last.siteId(), last.connection(), last.url(), last.said(), last.testName(), last.request(), last.login(),
                 last.steps(), last.firstStepNumber(), last.checks(), last.testSource(), last.ready(), last.demo(), last.windowShown(),
-                chat.entries(), conversationBusy(), showing, last.movie());
+                chat.entries(), conversationBusy(), showing, last.movie(), last.failingChecks());
     }
 
     /** What the model works on now: one step of what the message asks. */
@@ -465,11 +478,7 @@ public final class BuildSession {
                 Browser browser = site.loggedInBrowser();
                 for (; played < between; played++) {
                     PlanStep step = held.get(played);
-                    for (BrowserStep statement : step.statements()) {
-                        String from = learner.address(browser);
-                        browser.perform(statement);
-                        learner.after(draft.siteId(), browser, from, statement);
-                    }
+                    playWhileBuilding(browser, step);
                     draft.append(List.of(step));
                 }
                 List<PlanStep> taken = List.copyOf(held.subList(between, held.size()));
@@ -723,6 +732,7 @@ public final class BuildSession {
             demo.end();
             site.clearHighlightQuietly();
             draft.clear();
+            failingChecks.clear();
             ready = false;
             afterLogin = AfterLogin.NOTHING;
             message = Said.NOTHING;
@@ -826,16 +836,61 @@ public final class BuildSession {
                 before = browser.snapshot();
                 draft.pageBefore(site.scrub(before.ariaTree()));
                 pagesSeen().saw(before.url(), site.scrub(before.ariaTree()));
-                browser.perform(draft.proposal());
+                // a check the line asks for is kept failing; another check that fails is refused, the model asked again
+                playWhileBuilding(browser, draft.proposal(), draft.proposal().action().isCheck() && ChatReader.asksToVerify(draft.goal()));
             } catch (BrowserException failure) {
                 throw site.failure(failure);
             }
             String landing = draft.proposal().action() == StepAction.NAVIGATE ? landing(browser) : "";
-            learner.after(draft.siteId(), browser, before.url(), draft.proposal());
+            String failsNow = failingChecks.getOrDefault(draft.proposal(), "");
             draft.accept();
             publish();
-            return new StepOutcome.Added(draft.last(), stepNumber(draft.steps().size() - 1), landing);
+            return new StepOutcome.Added(draft.last(), stepNumber(draft.steps().size() - 1), landing, failsNow);
         }
+    }
+
+    /**
+     * A step of the test done again while Build works on it: a check step that does not hold is noted and stepped
+     * over (see below); its action, or its expected result, that fails stops there.
+     */
+    private void playWhileBuilding(Browser browser, PlanStep step) throws BrowserException {
+        playWhileBuilding(browser, step.action(), step.action().action().isCheck());
+        if (step.expected() != null) playWhileBuilding(browser, step.expected(), false);
+    }
+
+    /**
+     * A statement of the test done while Build works on it. A check {@code keptFailing} that does not hold is kept,
+     * noted with why, and stepped over — it never changes the page, the steps after it can be built —: the test
+     * validates the site, and fails there when run until the site does what it says. Any other statement that fails
+     * stops there.
+     */
+    private void playWhileBuilding(Browser browser, BrowserStep statement, boolean keptFailing) throws BrowserException {
+        String from = learner.address(browser);
+        if (keptFailing) {
+            try {
+                browser.perform(statement);
+                failingChecks.remove(statement);
+            } catch (BrowserException doesNotHold) {
+                failingChecks.put(statement, site.scrub(doesNotHold.getMessage()));
+                return;
+            }
+        } else {
+            browser.perform(statement);
+        }
+        learner.after(draft.siteId(), browser, from, statement);
+    }
+
+    /** The steps whose check did not hold when Build last did it, by number, and why. */
+    private Map<Integer, String> failingSteps(TestPlan test) {
+        Map<Integer, String> failing = new LinkedHashMap<>();
+        if (failingChecks.isEmpty()) return failing;
+        for (int i = 0; i < test.steps().size(); i++) {
+            for (BrowserStep statement : test.steps().get(i).statements()) {
+                String why = failingChecks.get(statement);
+                if (why != null) failing.putIfAbsent(test.stepNumber(i), why);
+            }
+        }
+        return failing;
     }
 
     /** The pages seen on the site of this session: those of another are forgotten. */
@@ -1126,11 +1181,7 @@ public final class BuildSession {
             PlanStep step = plan.steps().get(i);
             int number = plan.stepNumber(i);
             try {
-                for (BrowserStep statement : step.statements()) {
-                    String from = learner.address(browser);
-                    browser.perform(statement);
-                    learner.after(draft.siteId(), browser, from, statement);
-                }
+                playWhileBuilding(browser, step);
             } catch (BrowserException failure) {
                 throw new JTestsException(Said.of("session.noLongerWorks", number, site.scrub(failure.getMessage())));
             }
@@ -1180,7 +1231,7 @@ public final class BuildSession {
         URI address = draft.hasTest() ? draft.url() : site.url();
         state = new BuildState(draft.hasTest() ? draft.siteId() : site.siteId(), site.connection(), address == null ? "" : address.toString(), message,
                 draft.testName(), draft.request(), login, test.steps(), test.firstStepNumber(), test.checks(), source, ready,
-                demo.state(), site.isShown(), chat.entries(), conversationBusy(), showing, demo.movie());
+                demo.state(), site.isShown(), chat.entries(), conversationBusy(), showing, demo.movie(), failingSteps(test));
         return state;
     }
 }

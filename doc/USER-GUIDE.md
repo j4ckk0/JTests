@@ -13,7 +13,16 @@ It works in three modes, from one page, **Build**:
   the model clicks or fills an element that has none of your words, the step is added and the chat says so — *Step 4
   acts on button "Save", which has none of your words: if it is not what you meant, say undo.* So does a step that
   goes to an address showing a page not found, or the same page as another address the test went to — *Step 5 goes
-  to /contact-us, which shows the same page as /home*. Change
+  to /contact-us, which shows the same page as /home*. **A check you ask for is what the site should do**: *check
+  that the cart shows 1*, *after step 4: verify that the total is 12 €* is written as you say it, even when the site
+  does not do it now — a defect, or a feature not yet there. It is kept, marked *fails on the site* in the steps
+  with the browser's reason, and the chat says so — *Step 5 checks what the site does not do now: … The check is
+  kept as asked: the test fails there until the site does it.* Build goes on past it: a check never changes the page,
+  so the steps after it are still built; a run of the test stops there, the steps after it *not run*, until the site
+  passes it. If the check itself is wrong, say *undo*, or change the step. This holds for a check asked in a line of
+  its own (*check…*, *verify…*, *make sure…*, *vérifie…*); a step's own check — *step 4 should check: …* — is still
+  kept only when it holds, and a check the model adds by itself and that fails is asked again, never kept. A demo stops
+  at a check that fails, as a run does. Change
   the steps in the chat, in English or French, a *please* or a *s’il te plaît* welcome — *could you remove step 5?* too —, the step numbers in figures or in words up to twenty
   (*remove the last two steps*), or with a step's buttons:
 

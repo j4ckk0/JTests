@@ -259,6 +259,13 @@ describe('Build', () => {
     expect(http.expectOne('api/chat/demo/play').request.body).toEqual({ pauseMs: 2000 });
   });
 
+  it('marks a check the site does not pass now, kept as asked, and says why on hover', async () => {
+    const { page } = await shown({ ...STATE, steps: [{ ...STATE.steps[0], failsNow: 'The check does not hold: no such text.' }, ...STATE.steps.slice(1)] });
+    const badge = page.querySelector('.actions > li.action .badge.failed') as HTMLElement;
+    expect(badge.textContent).toContain('fails on the site');
+    expect(badge.title).toBe('The check does not hold: no such text.');
+  });
+
   it('films no demo itself — Demos does —, but marks a demo being filmed', async () => {
     const { page, fixture } = await shown(STATE);
     expect(button(page, 'Movie…'), 'a movie is made in Demos').toBeUndefined();

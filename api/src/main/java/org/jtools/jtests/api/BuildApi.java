@@ -201,7 +201,12 @@ final class BuildApi {
         List<Map<String, Object>> steps = new ArrayList<>();
         int first = state.firstStepNumber();
         out.put("firstStepNumber", first);
-        for (int i = 0; i < state.steps().size(); i++) steps.add(ApiSteps.planStep(state.steps().get(i), first + i));
+        for (int i = 0; i < state.steps().size(); i++) {
+            Map<String, Object> step = ApiSteps.planStep(state.steps().get(i), first + i);
+            // its check did not hold on the site when Build last did it: why, as the browser said it
+            step.put("failsNow", state.failingChecks().get(first + i));
+            steps.add(step);
+        }
         out.put("steps", steps);
         out.put("checks", state.checks());
         out.put("testSource", state.testSource());

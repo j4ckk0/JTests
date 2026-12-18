@@ -67,6 +67,10 @@ public final class StepPrompt {
               expect_text (text the element must contain).
             - A fill's value is text the request gives, or {{username}} or {{password}}: never make one up. When the
               request asks to send, save or confirm, click the button that does it, even if a field of its form is empty.
+            - When the request asks to verify, check or make sure of something, write that check as the request says it,
+              even when the page does not show it now: the test validates the site, and a check that fails shows a defect.
+              Name what is expected by the request's own words ({"by": "text", "text": "<the words expected>"}) when no
+              element of the page is it.
             - The steps become an automated test: once the request is fulfilled, add one or two checks —
               expect_visible or expect_text on what proves it (a confirmation, the new item) — before "done".
             - Never invent credentials: write {{username}} or {{password}} where they are needed.

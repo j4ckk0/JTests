@@ -34,6 +34,7 @@ import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -69,6 +70,8 @@ class BuildSessionTest {
         volatile boolean loginForm;
         /** The credentials a page opened for a login by hand was given. */
         volatile Credentials keptForHand;
+        /** The text of an element the page does not have: none finds it, a check of it does not hold. */
+        volatile String missing = "";
 
         @Override
         public Login open(URI url, Credentials credentials) {
@@ -99,7 +102,7 @@ class BuildSessionTest {
         public byte[] screenshot() { return new byte[] {1}; }
 
         @Override
-        public int count(Target target) { return 1; }
+        public int count(Target target) { return missing.equals(target.text()) ? 0 : 1; }
 
         @Override
         public void highlight(BrowserStep step, int number) { highlights.incrementAndGet(); }
@@ -111,6 +114,7 @@ class BuildSessionTest {
         @Override
         public void perform(BrowserStep step) throws BrowserException {
             if ("absent".equals(step.value())) throw new BrowserException("The check does not hold: no such text.");
+            if (step.target() != null && missing.equals(step.target().text())) throw new BrowserException("No element " + missing + ".");
             if (failClicks && step.action() == StepAction.CLICK) throw new BrowserException("No such link.");
             performed.add(step);
         }
@@ -252,6 +256,72 @@ class BuildSessionTest {
         assertEquals(1, held.checks());
         assertTrue(held.testSource().contains("// expected: The orders are shown"), held.testSource());
         assertEquals(StepAction.CLICK, assertInstanceOf(StepOutcome.Action.class, session.proposeNext(), "then the next step").step().action());
+    }
+
+    @Test
+    void keepsACheckStepTheSiteDoesNotPassAndBuildsTheStepsAfterIt() {
+        FakeBrowser browser = new FakeBrowser();
+        LanguageModel model = scripted(EXPECT_ABSENT, CLICK_ORDERS);
+        BuildSession session = new BuildSession(visible -> browser, () -> model);
+        session.newTest("shop", HOME, "CheckTheOrders", "Verify that the orders say absent", Credentials.none());
+        assertEquals(StepAction.EXPECT_TEXT, assertInstanceOf(StepOutcome.Action.class, session.proposeNext()).step().action());
+        // the site's defect, or what it should do: the check is kept as asked, and says why it fails now
+        StepOutcome.Added kept = assertInstanceOf(StepOutcome.Added.class, session.performProposal());
+        assertEquals(2, kept.number());
+        assertEquals("The check does not hold: no such text.", kept.failsNow());
+        assertEquals(Map.of(2, "The check does not hold: no such text."), session.state().failingChecks());
+        assertEquals(StepAction.CLICK, assertInstanceOf(StepOutcome.Action.class, session.proposeNext(), "the steps after it are built").step().action());
+        assertEquals("", assertInstanceOf(StepOutcome.Added.class, session.performProposal()).failsNow(), "a step that is no check never fails so");
+    }
+
+    @Test
+    void keepsACheckAskedForOfAnElementThePageLacks() {
+        FakeBrowser browser = new FakeBrowser();
+        browser.missing = "Receipt";
+        String receipt = "{\"action\":\"expect_visible\",\"target\":{\"by\":\"text\",\"text\":\"Receipt\"},\"caption\":\"The receipt is shown\"}";
+        BuildSession session = new BuildSession(visible -> browser, () -> answering(receipt));
+        session.newTest("shop", HOME, "Receipt", "check that the receipt is shown", Credentials.none());
+        assertInstanceOf(StepOutcome.Action.class, session.proposeNext(), "absent now: it may be the defect the test finds");
+        assertEquals("No element Receipt.", assertInstanceOf(StepOutcome.Added.class, session.performProposal()).failsNow());
+    }
+
+    @Test
+    void refusesAFailingCheckTheLineDoesNotAskFor() {
+        FakeBrowser browser = new FakeBrowser();
+        BuildSession session = new BuildSession(visible -> browser, () -> scripted(EXPECT_ABSENT));
+        session.newTest("shop", HOME, "OpenTheOrders", "Open the orders", Credentials.none());
+        assertInstanceOf(StepOutcome.Action.class, session.proposeNext());
+        // the model's own check, wrong: refused as before, never a defect of the site
+        assertThrows(JTestsException.class, session::performProposal);
+        assertEquals(Map.of(), session.state().failingChecks());
+        assertEquals(List.of(), session.state().steps());
+
+        // nor is a check of an element the page lacks, nor an action on one, even when the line asks to verify
+        browser.missing = "Receipt";
+        String receipt = "{\"action\":\"expect_visible\",\"target\":{\"by\":\"text\",\"text\":\"Receipt\"},\"caption\":\"Receipt\"}";
+        BuildSession other = new BuildSession(visible -> browser, () -> answering(receipt));
+        other.newTest("shop", HOME, "Receipt", "open the receipt", Credentials.none());
+        assertThrows(JTestsException.class, other::proposeNext, "the line asks no check");
+        String click = "{\"action\":\"click\",\"target\":{\"by\":\"text\",\"text\":\"Receipt\"},\"caption\":\"Open it\"}";
+        BuildSession acting = new BuildSession(visible -> browser, () -> answering(click));
+        acting.newTest("shop", HOME, "Receipt", "check that the receipt is shown", Credentials.none());
+        assertThrows(JTestsException.class, acting::proposeNext, "an action needs its element");
+    }
+
+    @Test
+    void playsTheStepsAgainPastACheckTheSiteDoesNotPass() {
+        FakeBrowser browser = new FakeBrowser();
+        BuildSession session = new BuildSession(visible -> browser, () -> answering(CLICK_ORDERS));
+        BrowserStep open = new BrowserStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders");
+        BrowserStep absent = new BrowserStep(StepAction.EXPECT_TEXT, Target.of(Target.Kind.TEXT, "Orders"), "absent", "Absent");
+        TestPlan plan = new TestPlan("CheckFirst", "Check, then open the orders", URI.create(HOME), null, List.of(), false, null,
+                List.of(PlanStep.of(absent), PlanStep.of(open)));
+        session.loadTest("shop", plan);
+
+        BuildState more = session.askMore("Open the help", Credentials.none());
+        assertEquals(List.of(open), browser.performed, "the check that fails stepped over: it never changes the page");
+        assertEquals(Map.of(2, "The check does not hold: no such text."), more.failingChecks());
+        assertTrue(more.ready(), "the steps after it are built");
     }
 
     @Test

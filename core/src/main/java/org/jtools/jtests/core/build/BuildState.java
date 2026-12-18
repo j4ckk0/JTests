@@ -21,6 +21,7 @@ package org.jtools.jtests.core.build;
  */
 
 import java.util.List;
+import java.util.Map;
 
 import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.plan.PlanStep;
@@ -30,13 +31,14 @@ import org.jtools.jtests.core.step.BrowserStep;
  * All the page shows of Build: the site and address of the test worked on (else the browser's), the connection; the
  * test (its login, then its steps numbered from {@code firstStepNumber}); the demo; the chat. {@code ready} when the
  * browser is where the test's last step left it; {@code windowShown} when the user sees its window; {@code showing}
- * while the user shows the test what to do ("Let me show you"). The builder's step loop steers by the
- * {@link StepOutcome}s instead. Never the credentials.
+ * while the user shows the test what to do ("Let me show you"); {@code failingChecks} the steps, by number, whose
+ * check did not hold on the site when Build last did it, and why — kept: the test fails there until the site does it.
+ * The builder's step loop steers by the {@link StepOutcome}s instead. Never the credentials.
  */
 public record BuildState(String siteId, Connection connection, String url, Said said, String testName, String request,
                          TestLogin login, List<PlanStep> steps, int firstStepNumber, int checks, String testSource, boolean ready,
                          DemoState demo, boolean windowShown, List<ChatEntry> chat, boolean working,
-                         boolean showing, MovieState movie) {
+                         boolean showing, MovieState movie, Map<Integer, String> failingChecks) {
 
     /**
      * The test's login, its step 2 after opening the site: the steps that fill the login form (with the placeholders, never the login), or a

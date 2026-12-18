@@ -58,9 +58,10 @@ public sealed interface StepOutcome {
     /**
      * The action done: it joined the test as step {@code number}, and waits for its expected result; {@code landing}
      * the page a navigation landed on when it shows another address's page or a page not found ({@link PagesSeen}),
-     * empty otherwise.
+     * empty otherwise; {@code failsNow} why a check step does not hold on the site now — kept all the same —, empty
+     * when it holds.
      */
-    record Added(PlanStep step, int number, String landing) implements StepOutcome {}
+    record Added(PlanStep step, int number, String landing, String failsNow) implements StepOutcome {}
 
     /** The check held on the page: it is step {@code number}'s expected result. */
     record Checked(BrowserStep check, int number) implements CheckResult {}

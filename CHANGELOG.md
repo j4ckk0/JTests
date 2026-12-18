@@ -11,6 +11,16 @@ section as the notes.
   page's description 2,048, a site's page names 3,072 — each well above the longest answer it asks for. In *Ask a
   question*, qwen3:1.7b twice ran on past 2,000 tokens on one question, where its answers take 30 to 240. An answer
   stopped there is refused with its reason, never shown as an answer.
+- **A check you ask for is what the site should do**: *check that…*, *after step 4: verify that…* is written as
+  you say it, even when the site does not do it now — a defect, or a feature not yet there —: Build keeps it, marks
+  it *fails on the site* with the browser's reason, says so in the chat, and goes on building past it, a check never
+  changing the page. A run of the test stops there until the site passes it. Before, Build kept only the checks the
+  site passed, and a check whose element was missing was refused. The model is told so too. Only a check asked in a
+  line of its own: a step's own check (*step 4 should check: …*) is still kept only when it holds, and a check the
+  model adds by itself is asked again when it fails.
+- **The chat's read-back of a change in lines**: several steps listed one a line, its doubt and its question each on
+  a line of its own; *remove all steps* is no longer doubted for naming no step's words.
+- **Demos**: the movie kept to part of the window, so that its conversion stays in sight.
 - **A demo is filmed in Demos**: *+ New demo* chooses the test, the movie's format and the pace, then *Play and
   film* plays the demo in a browser window and films it; Demos follows it — *Stop* ends it there, *I am logged in*
   goes on after a login by hand —, and opens its movie once written. Build's *Movie…* is gone: after a demo, it

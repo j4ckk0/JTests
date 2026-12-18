@@ -21,7 +21,9 @@ package org.jtools.jtests.core.build.chat;
  */
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -379,5 +381,16 @@ class ChatCommandTest {
         assertInstanceOf(ChatCommand.Unclear.class, ChatCommand.read("no longer check the cart"));
         assertInstanceOf(ChatCommand.Unclear.class, ChatCommand.read("ne vérifie pas la page du livre"));
         assertInstanceOf(ChatCommand.Build.class, ChatCommand.read("don't check the newsletter box"), "a box left unticked, maybe");
+    }
+
+    @Test
+    void tellsALineThatAsksToVerifySomething() {
+        for (String line : List.of("check that the cart shows 1", "verify that the total is 12 €", "make sure the receipt is sent",
+                "vérifie que le panier affiche 1", "vérifier que la salle est affichée", "assure-toi que le reçu est envoyé")) {
+            assertTrue(ChatReader.asksToVerify(line), line);
+        }
+        for (String line : List.of("open the cart", "add the backpack to the cart", "ouvre le panier", "click Checkout", "click Confirm")) {
+            assertFalse(ChatReader.asksToVerify(line), line);
+        }
     }
 }

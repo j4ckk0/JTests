@@ -231,6 +231,8 @@
                 <span class="caption">{{ step.caption }}</span>
                 @if (marks().get(step.number); as mark) {
                   <span class="badge" [class.passed]="mark === 'passed'" [class.failed]="mark !== 'passed'">{{ (OUTCOME[mark] ?? mark) | t }}</span>
+                } @else if (step.failsNow) {
+                  <span class="badge failed" [title]="step.failsNow">{{ 'build.failsNow' | t }}</span>
                 }
               </div>
               <code>{{ step.shown }}</code>

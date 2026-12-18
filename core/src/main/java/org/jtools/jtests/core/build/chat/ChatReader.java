@@ -195,6 +195,9 @@ public final class ChatReader {
     private static final Pattern EVERY_STEP = Pattern.compile("(?U)(?<!\\p{L})(?:every|each|all(?:\\s+of)?(?:\\s+the)?|chaque|toutes\\s+les)\\s+(?:steps?|[ée]tapes?)(?!\\p{L})"
             + "|^(?:everywhere|partout)(?!\\p{L})"
             + "|(?:instead\\s+of|au\\s+lieu\\s+de|[àa]\\s+la\\s+place\\s+de)[^\\n]*(?<!\\p{L})(?:everywhere|partout)(?!\\p{L})");
+    /** A line that asks to verify something: "check that the cart shows 1", "vérifie que…", "make sure…". */
+    private static final Pattern VERIFY_ASKED = Pattern.compile("(?U)(?<!\\p{L})(?:check|checks|verify|verifies|make\\s+sure|ensure|assert"
+            + "|v[ée]rifi\\w*|assure[sz]?[- ](?:toi|vous)|contr[ôo]le[rz]?)(?!\\p{L})");
     /** A step's check named: "the check of the last step", "le résultat attendu". */
     private static final Pattern CHECK_WORD = Pattern.compile("(?<!\\p{L})(?:(?:checks?|v[ée]rifications?)\\s+(?:of|on|for|after|de|des|du|apr[eè]s)|expected\\s+results?"
             + "|r[ée]sultats?\\s+attendus?|(?:all|every|each|the)\\s+(?:the\\s+)?checks|(?:toutes\\s+)?les\\s+v[ée]rifications|chaque\\s+v[ée]rification)(?!\\p{L})");
@@ -629,5 +632,13 @@ public final class ChatReader {
             }
         }
         return List.copyOf(numbers);
+    }
+
+    /**
+     * Whether the line asks to verify something — "check that the cart shows 1", "après l'étape 4 : vérifie que…" —:
+     * the check it asks for says what the site should do, kept even when the site does not do it now.
+     */
+    public static boolean asksToVerify(String line) {
+        return VERIFY_ASKED.matcher(line.toLowerCase(Locale.ROOT)).find();
     }
 }

@@ -497,6 +497,42 @@ class ChatAndLibraryTest {
     }
 
     @Test
+    void insertsACheckAskedForThatTheSiteDoesNotPassAndBuildsPastIt(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        LanguageModel model = new LanguageModel() {
+            @Override
+            public String answer(ModelRequest request) throws ModelException {
+                // what the site should say, and does not: the check the line asks for
+                if (request.question().contains("verify that the orders say absent") && !request.question().contains("The step just done")) {
+                    return "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"value\":\"absent\",\"caption\":\"The orders say absent\"}";
+                }
+                return CLICK_ORDERS.answer(request);
+            }
+
+            @Override
+            public String describe() { return "fake"; }
+        };
+        JTests jtests = new JTests(visible -> new BuildSessionTest.FakeBrowser(), settings -> model, ModelSettingsStore.inMemory(), workbench);
+        jtests.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+        jtests.createTest(site.id(), "OpenOrders");
+        jtests.chat("Open the orders");
+        awaitEnd(jtests);
+        jtests.chat("Open them again");
+        assertEquals(2, awaitEnd(jtests).steps().size());
+
+        jtests.chat("after step 2: verify that the orders say absent");
+        BuildState inserted = awaitEnd(jtests);
+        assertEquals(List.of("Open the orders", "The orders say absent", "Open the orders"), captions(inserted), "kept between them, the step after put back");
+        List<String> said = lines(inserted);
+        assertTrue(said.contains("PROBLEM Step 3 checks what the site does not do now: The check does not hold: no such text. The check is kept as asked: "
+                + "the test fails there until the site does it. If the check itself is wrong, say undo, or change step 3."), String.valueOf(said));
+        assertTrue(said.contains("DONE The steps after it still work."), String.valueOf(said));
+        assertEquals(Map.of(3, "The check does not hold: no such text."), inserted.failingChecks());
+        assertEquals(captions(inserted), saved(jtests), "saved with it");
+    }
+
+    @Test
     void findsAStepsCheckAgainForWhatTheUserSaysOrDropsIt(@TempDir Path folder) throws Exception {
         Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
         LanguageModel checks = new LanguageModel() {

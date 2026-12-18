@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Map;
 
 import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.build.chat.ChatCommand;
@@ -36,7 +37,7 @@ class CommandCheckTest {
 
     /** The shop's test as the chat holds it: steps 2 to 7, no login. */
     private static BuildState shop() throws Exception {
-        return new BuildState("shop", null, "", Said.NOTHING, "ShopTest", "", null, StepWordsTest.shop(), 2, 1, "", true, null, false, List.of(), false, false, null);
+        return new BuildState("shop", null, "", Said.NOTHING, "ShopTest", "", null, StepWordsTest.shop(), 2, 1, "", true, null, false, List.of(), false, false, null, Map.of());
     }
 
     @Test

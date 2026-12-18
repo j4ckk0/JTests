@@ -17,6 +17,8 @@ export interface Step {
   check: boolean;
   /** A plan step's expected result: the check made once it is done; null when it has none. */
   expected?: Step | null;
+  /** Why its check did not hold on the site when Build last did it — kept: the test fails there until the site does it. */
+  failsNow?: string | null;
 }
 
 /** One line of the conversation: the user's, or JTests' saying what it does (info), did (done), or could not do (problem). */
