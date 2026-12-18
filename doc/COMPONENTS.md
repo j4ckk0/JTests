@@ -100,7 +100,7 @@ and model in `llm/` beside its jar (`llm/model.gguf`, `llm/model-LICENSE`), and 
 ## What a demo's movie may download — FFmpeg
 
 **What it is for.** A demo's movie is written as MP4 or WebM by an FFmpeg, run as a program of its own and passed the
-frames; JTests writes a GIF itself. The distributions carry no FFmpeg. On the user's request (*Movie… ▸ Download
+frames; JTests writes a GIF itself. The distributions carry no FFmpeg. On the user's request (*Demos ▸ Download
 FFmpeg*), JTests downloads one build, pinned (`FfmpegRelease`): FFmpeg 9.1, the LGPL variant of BtbN's FFmpeg-Builds
 (https://github.com/BtbN/FFmpeg-Builds, linked from ffmpeg.org's download page), release
 `autobuild-2026-11-30-12-45` — a month's last build, which BtbN keeps two years. It takes the archive only when its

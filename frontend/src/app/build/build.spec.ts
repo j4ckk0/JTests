@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { BuildState, FfmpegState, SavedTest } from '../api.service';
+import { BuildState, SavedTest } from '../api.service';
 import { answerSharedState, SITE } from '../testing';
 import { Build } from './build';
 import { BuildDraftService } from './build-draft.service';
@@ -40,17 +40,6 @@ const STATE: BuildState = {
   working: false,
   showing: false,
   movie: null,
-};
-
-/** No FFmpeg on this computer; JTests downloads one here. */
-const NO_FFMPEG: FfmpegState = {
-  inUse: null,
-  formats: ['gif'],
-  chosen: null,
-  downloadSize: 58_722_972,
-  download: { status: 'idle', done: 0, total: 0, failure: null },
-  buildPage: 'https://github.com/BtbN/FFmpeg-Builds/releases/tag/autobuild-2026-11-30-12-45',
-  whereToGet: 'https://ffmpeg.org/download.html',
 };
 
 const ORDER_TEA: SavedTest = { name: 'OrderTea', request: 'Order tea', created: '', checks: 1, writtenByHand: false, lastStatus: '', lastRunAt: '', hasPlan: true, editedByHand: false, demoable: true, suites: [] };
@@ -270,91 +259,13 @@ describe('Build', () => {
     expect(http.expectOne('api/chat/demo/play').request.body).toEqual({ pauseMs: 2000 });
   });
 
-  it('films the demo in the format this computer writes, then offers its movie to download', async () => {
-    const { page, http, fixture } = await shown(STATE);
-    button(page, 'Movie…')?.click();
-    // the dialog shown, its FFmpeg read
+  it('films no demo itself — Demos does —, but marks a demo being filmed', async () => {
+    const { page, fixture } = await shown(STATE);
+    expect(button(page, 'Movie…'), 'a movie is made in Demos').toBeUndefined();
+    fixture.componentInstance['show']({ ...STATE, demo: { current: 3, over: false, failure: null, playing: true },
+      movie: { status: 'filming', format: 'gif', fileName: 'OrderTea-demo-20261216-101500.gif', size: 0, failure: null, cut: false } });
     fixture.detectChanges();
-    http.expectOne('api/ffmpeg').flush(NO_FFMPEG);
-    fixture.detectChanges();
-    const dialog = page.querySelector('app-dialog') as HTMLElement;
-    expect(dialog.textContent).toContain('MP4 and WebM need FFmpeg');
-    expect(dialog.textContent).toContain('never a password the page masks');
-    const radios = [...dialog.querySelectorAll<HTMLInputElement>('input[type=radio]')];
-    expect(radios.map((radio) => [radio.value, radio.checked, radio.disabled])).toEqual([['gif', true, false], ['mp4', false, true], ['webm', false, true]]);
-    button(dialog, 'Play and film')?.click();
-    const started = http.expectOne('api/chat/demo');
-    expect(started.request.body).toEqual({ pauseMs: 2000, movie: 'gif' });
-    const demo = { current: 3, over: false, failure: null, playing: true };
-    started.flush({ ...STATE, demo, movie: { status: 'filming', format: 'gif', fileName: 'OrderTea-demo-20261216-101500.gif', size: 0, failure: null, cut: false } });
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(page.querySelector('app-dialog')).toBeNull();
     expect(page.querySelector('.demo-bar .badge')?.textContent).toContain('Filming');
-    fixture.componentInstance['show']({ ...STATE, movie: { status: 'written', format: 'gif', fileName: 'OrderTea-demo-20261216-101500.gif', size: 2_400_000, failure: null, cut: false } });
-    fixture.detectChanges();
-    const link = page.querySelector('.movie-bar a') as HTMLAnchorElement;
-    expect(page.querySelector('.movie-bar')?.textContent).toContain('Movie written: OrderTea-demo-20261216-101500.gif (2.4 MB)');
-    expect(link.getAttribute('href')).toBe('api/demos/file?name=OrderTea-demo-20261216-101500.gif&download=1');
-    button(page.querySelector('.movie-bar') as HTMLElement, 'Close')?.click();
-    expect(http.expectOne('api/chat/movie/forget').request.method).toBe('POST');
-  });
-
-  it('downloads FFmpeg on asking, follows its download, then offers WebM, and says its MP4 is not for browsers', async () => {
-    const { page, http, fixture } = await shown(STATE);
-    button(page, 'Movie…')?.click();
-    // the dialog shown, its FFmpeg read
-    fixture.detectChanges();
-    http.expectOne('api/ffmpeg').flush(NO_FFMPEG);
-    fixture.detectChanges();
-    const dialog = page.querySelector('app-dialog') as HTMLElement;
-    expect(dialog.querySelector<HTMLAnchorElement>('a[target=_blank]')?.getAttribute('href')).toBe('https://ffmpeg.org/download.html');
-    button(dialog, 'Download FFmpeg (58.7 MB)')?.click();
-    const download = http.expectOne('api/ffmpeg/download');
-    expect(download.request.method).toBe('POST');
-    download.flush({ ...NO_FFMPEG, download: { status: 'downloading', done: 12_000_000, total: 58_722_972, failure: null } });
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(dialog.textContent).toContain('Downloading FFmpeg: 12.0 of 58.7 MB…');
-    // followed for as long as it downloads, not only once
-    for (const done of [30_000_000, 45_000_000]) {
-      await new Promise((resolve) => setTimeout(resolve, 800));
-      http.expectOne('api/ffmpeg').flush({ ...NO_FFMPEG, download: { status: 'downloading', done, total: 58_722_972, failure: null } });
-      await fixture.whenStable();
-      fixture.detectChanges();
-    }
-    expect(dialog.textContent).toContain('Downloading FFmpeg: 45.0 of 58.7 MB…');
-    button(dialog, 'Cancel')?.click();
-    http.expectOne('api/ffmpeg/download/cancel').flush({ ...NO_FFMPEG, download: { status: 'done', done: 58_722_972, total: 58_722_972, failure: null },
-      inUse: { source: 'downloaded', program: '/home/me/.jtests/ffmpeg/ffmpeg-n9.1/ffmpeg', h264: false }, formats: ['gif', 'mp4', 'webm'] });
-    fixture.detectChanges();
-    expect(dialog.textContent).toContain('FFmpeg downloaded by JTests: /home/me/.jtests/ffmpeg/ffmpeg-n9.1/ffmpeg');
-    expect(dialog.textContent).toContain('web browsers do not');
-    expect(button(dialog, 'Download FFmpeg (58.7 MB)')).toBeUndefined();
-    const radios = [...dialog.querySelectorAll<HTMLInputElement>('input[type=radio]')];
-    expect(radios.map((radio) => radio.disabled)).toEqual([false, false, false]);
-  });
-
-  it('uses an FFmpeg of this computer, by its path, and says why one is refused', async () => {
-    const { page, http, fixture } = await shown(STATE);
-    button(page, 'Movie…')?.click();
-    // the dialog shown, its FFmpeg read
-    fixture.detectChanges();
-    http.expectOne('api/ffmpeg').flush(NO_FFMPEG);
-    fixture.detectChanges();
-    const dialog = page.querySelector('app-dialog') as HTMLElement;
-    button(dialog, 'Use an FFmpeg of this computer…')?.click();
-    fixture.detectChanges();
-    const field = dialog.querySelector<HTMLInputElement>('input[type=text]')!;
-    field.value = '/opt/tools';
-    field.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    button(dialog, 'Use it')?.click();
-    const chosen = http.expectOne('api/ffmpeg/choose');
-    expect(chosen.request.body).toEqual({ path: '/opt/tools' });
-    chosen.flush({ error: 'No FFmpeg at /opt/tools: give its program (ffmpeg), or the folder that holds it.' }, { status: 409, statusText: 'Conflict' });
-    fixture.detectChanges();
-    expect(dialog.querySelector('[role=alert]')?.textContent).toContain('No FFmpeg at /opt/tools');
   });
 
   it('runs the test and marks each action with its result', async () => {

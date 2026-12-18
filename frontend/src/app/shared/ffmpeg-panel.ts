@@ -7,7 +7,7 @@ import { readAgainWhile } from './poll';
 import { ViewCall, valueOf } from './view-call';
 
 /**
- * The FFmpeg that writes and converts the demos' movies, as Build's Movie… and the Demos view show it: the one in
+ * The FFmpeg that writes and converts the demos' movies, as the Demos view shows it: the one in
  * use, its download by JTests, one of this computer's chosen, where to get one. Read once shown, followed while it
  * downloads.
  */

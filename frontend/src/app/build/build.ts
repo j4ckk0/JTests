@@ -2,13 +2,10 @@ import { Component, ElementRef, computed, effect, inject, signal, untracked, vie
 import { RouterLink } from '@angular/router';
 import { TextPipe, TextsService } from '@jtools/web';
 import { Observable, Subject, debounceTime, switchMap } from 'rxjs';
-import { ApiService, BuildState, ChatMode, ChatOffer, FfmpegState, Run, SavedTest, TestResult } from '../api.service';
+import { ApiService, BuildState, ChatMode, ChatOffer, Run, SavedTest, TestResult } from '../api.service';
 import { ModelStateService } from '../model-state.service';
 import { DeleteButton } from '../shared/delete-button';
-import { Dialog } from '../shared/dialog';
 import { DialogsService } from '../shared/dialogs.service';
-import { FfmpegPanel } from '../shared/ffmpeg-panel';
-import { megabytes } from '../shared/file-size';
 import { SiteMapStatus } from '../shared/site-map-status';
 import { ViewCall, valueOf } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
@@ -24,7 +21,7 @@ import { readAgainWhile } from '../shared/poll';
  */
 @Component({
   selector: 'app-build',
-  imports: [RouterLink, SiteMapStatus, DeleteButton, Dialog, TextPipe, FfmpegPanel],
+  imports: [RouterLink, SiteMapStatus, DeleteButton, TextPipe],
   templateUrl: './build.html',
   styleUrl: './build.css',
 })
@@ -132,8 +129,7 @@ export class Build {
     readAgainWhile(
       () => {
         const state = this.state();
-        // a movie being written, too: its link comes once it is
-        return !!(state?.working || state?.demo?.playing || state?.showing || state?.movie?.status === 'writing');
+        return !!(state?.working || state?.demo?.playing || state?.showing);
       },
       () => this.api.buildState().subscribe((now) => this.show(now)),
       700,
@@ -347,52 +343,6 @@ export class Build {
   protected startDemo(): void {
     this.chatCall('build.openingDemo', this.api.startDemo(this.playPause()));
   }
-
-  // Demo as a movie
-
-  /** The movie's dialog open, the FFmpeg that writes MP4 and WebM, and the formats it lets a movie be written as: a GIF always. */
-  protected readonly movieAsked = signal(this.takeMovieAsked());
-  protected readonly ffmpeg = signal<FfmpegState | null>(null);
-  protected readonly movieFormats = computed(() => this.ffmpeg()?.formats ?? ['gif']);
-  protected readonly movieFormat = signal('gif');
-  protected readonly movieChoices = [
-    { format: 'gif', name: 'build.movie.gif', what: 'build.movie.gifWhat' },
-    { format: 'mp4', name: 'build.movie.mp4', what: 'build.movie.mp4What' },
-    { format: 'webm', name: 'build.movie.webm', what: 'build.movie.webmWhat' },
-  ];
-
-  protected askMovie(): void {
-    this.movieAsked.set(true);
-  }
-
-  /** Movie… asked in the Demos view, for the test it chose: the dialog open as Build shows it, once. */
-  private takeMovieAsked(): boolean {
-    const asked = this.draft.movieAsked();
-    this.draft.movieAsked.set(false);
-    return asked;
-  }
-
-  /** The FFmpeg as it is now; a format it no longer writes goes back to GIF. */
-  protected showFfmpeg(ffmpeg: FfmpegState): void {
-    this.ffmpeg.set(ffmpeg);
-    if (!ffmpeg.formats.includes(this.movieFormat())) this.movieFormat.set('gif');
-  }
-
-  /** The demo played and filmed from its start, its movie written once it ends. */
-  protected startMovie(): void {
-    this.movieAsked.set(false);
-    this.chatCall('build.openingDemo', this.api.startDemo(this.playPause(), this.movieFormat()));
-  }
-
-  protected forgetMovie(): void {
-    this.chatCall('common.working', this.api.forgetMovie());
-  }
-
-  protected movieUrl(fileName: string): string {
-    return this.api.demoFileUrl(fileName, true);
-  }
-
-  protected readonly megabytes = megabytes;
 
   protected demoNext(): void {
     this.chatCall('common.working', this.api.demoNext());

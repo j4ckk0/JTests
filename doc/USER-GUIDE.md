@@ -89,10 +89,12 @@ It works in three modes, from one page, **Build**:
   pointer going to each element, each step highlighted with its explanation, then done and its expected result
   checked. **Pause**, then **Next**, goes one step at a time; **Play all** goes on. It is a way to show a person how to
   do it.
-- **Movie…**: plays the demo the same way, filmed from its start, then writes it as a movie into the exports folder
-  (`<Test>-demo-<date>-<time>.gif`) and gives its link to download; the **Demos** view lists them, plays, converts
-  and deletes them. JTests writes a **GIF** itself: it plays
-  everywhere, in 256 colours, as a larger file. **MP4** and **WebM** need FFmpeg; the dialog says which one is used,
+- **A demo as a movie** is filmed in the **Demos** view: **+ New demo**, a test of the site, its format and the pause
+  before each step, then **Play and film**. The demo is played the same way, filmed from its start — **Stop** ends it
+  there, the movie keeping what was filmed —, then written as a movie into the exports folder
+  (`<Test>-demo-<date>-<time>.gif`) and opened in Demos, which lists the movies, plays, converts and deletes them.
+  JTests writes a **GIF** itself: it plays
+  everywhere, in 256 colours, as a larger file. **MP4** and **WebM** need FFmpeg; Demos says which one is used,
   the first of: one you chose (**Use an FFmpeg of this computer…**: its program, or the folder that holds it — JTests
   runs it only once it answers as an FFmpeg does), the one JTests downloaded (**Download FFmpeg**: FFmpeg 9.1, the
   LGPL build by BtbN that ffmpeg.org's download page links, from GitHub, about 59 MB on Linux and 178 MB on Windows,
@@ -183,7 +185,7 @@ The archives are not signed: Windows may warn about `JTests.exe` (*More info ▸
    steps of [MODELS.md](MODELS.md#ollama-a-model-on-your-computer-step-by-step). Or choose Claude, with an API key, or
    a server. A JTests started with no model chosen, and an integrated model there, uses it. Without a model, a test
    is built by **Let me show you**, changed by what the chat reads itself (*remove step 3*, *move step 4 before step
-   2*, *undo*) and by the step buttons, and played by *Demo*, *Movie…* and *Test*; steps to add in words, and a change
+   2*, *undo*) and by the step buttons, and played by *Demo* and *Test*, filmed in *Demos*; steps to add in words, and a change
    the chat cannot read itself, are refused, saying a model is needed.
 4. **Build**: once per site, **Analyse the site**, for the model to know its pages. Then choose a test, or create
    one (a name such as *AddTheBackpack*), and say in the chat what it should do, a step per line.
@@ -209,7 +211,7 @@ New* nor *Delete*: a run starts from *Run*, and *Stop* ends one under way.
 | **Tests** | The site's tests, each with its last result; *+ New test* (built in Build). Check some to *Run* them, *Make a suite of them*, *Export…* or *Delete* them; *Import tests…* (as *File ▸ Import tests…*). The test chosen beside the list: *Run*, *Open in Build*, *Export…*, *Delete*; the suites that run it; its plan to edit (reorder, explain, delete a step, drop an expected result); its Java source, with Copy and Download. |
 | **Suites** | The suites; *+ New suite* (a name, which the server checks as it is typed — a Java class —, a title, tests picked and ordered). The suite chosen beside the list: *Run*, *Export…* (its tests with it), *Delete*; its title and tests, *Save*; its JUnit class. |
 | **Runs** | The runs, newest first, each with its result. The run chosen beside the list, live: each step's result as it ends, a failure's message, trace and screenshot, the output, the bug report (Markdown); *Stop* while under way. |
-| **Demos** | The demos' movies in the exports folder, newest first, every site's — those of the site in use marked. The movie chosen beside the list: played in the page (an MP4 without H.264 cannot be, in a web browser: download it, or convert it), *Download*, *Delete*, *Convert to another format* (GIF, MP4 or WebM, written beside it by FFmpeg), and FFmpeg's panel, as in *Movie…*. *+ New demo*: a test of the site, opened in Build with *Movie…*, where the demo is filmed. |
+| **Demos** | The demos' movies in the exports folder, newest first, every site's — those of the site in use marked. The movie chosen beside the list: played in the page (an MP4 without H.264 cannot be, in a web browser: download it, or convert it), *Download*, *Delete*, *Convert to another format* (GIF, MP4 or WebM, written beside it by FFmpeg), and FFmpeg's panel. *+ New demo*: a test of the site, its format (GIF, or MP4 and WebM with FFmpeg) and its pace, then *Play and film*: the demo is played in a browser window and filmed — *Stop* ends it there —, its movie opened once written. |
 | **Sites** | The sites, the one in use marked; *+ New site*. The site chosen beside the list: *Use this site*, *Open the site*, *Delete*; its name and address; its login for the session (give, change or forget it); its map — analyse it, and *See it*: the pages and your notes for the model. |
 | **Language model** | An integrated model — *Download a model…* (llama.cpp and Qwen3-1.7B, fetched from their authors) or *Import a model…* (llama.cpp's release archive, then a GGUF model, each downloaded by you, by its path on this computer), then *Use it* or *Delete* —; Ollama (its address and a model); a server (its address, model and key); or Claude (`claude-opus-5-5`, your API key). |
 
@@ -390,7 +392,7 @@ the demo stopped at a step, 2 a wrong command line, 3 it could not run.
   `--watch` shows the browser and slows it down, as Tests' Watch does.
 - **`demo`** plays a test's demo in a browser window, a pause before each step (2 seconds by default).
 - **`movie`** films a test's demo and writes the movie into the exports folder: a GIF by default; MP4 and WebM need
-  FFmpeg, as in Build (*Movie…*). `--out` copies it to a file or a folder. With `--headless`, no window opens.
+  FFmpeg, as in Demos (*+ New demo*). `--out` copies it to a file or a folder. With `--headless`, no window opens.
 
 `SITE` is a site's name or id, as the Sites view shows it, and `TEST` a test's name. `--workspace` and `--browser`
 work as above. When a test logs in, the site's login is read from `JTESTS_USERNAME` and `JTESTS_PASSWORD`, as a

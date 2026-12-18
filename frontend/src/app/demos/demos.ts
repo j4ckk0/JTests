@@ -12,8 +12,8 @@ import { FORMAT_NAMES, demoLink } from './movie-files';
 
 /**
  * The demos' movies, newest first — every site's, the exports folder holds them all; those of the site in use marked
- * —, and beside it the movie chosen (its own route, /demos/<name>/<format>), or a new demo (/demos/new), filmed in
- * Build.
+ * —, and beside it the movie chosen (its own route, /demos/<name>/<format>), or a new demo (/demos/new), filmed from
+ * there.
  */
 @Component({
   selector: 'app-demos',
@@ -68,6 +68,9 @@ export class Demos {
     });
     // a conversion under way: its movie comes in the list once written
     readEveryWhile(() => this.demos.state()?.conversion?.status === 'converting', () => this.demos.load(), 1000);
+    // a demo filmed, here or before the page was reloaded: its movie comes in the list once written
+    this.demos.readSession();
+    readEveryWhile(() => this.demos.filming(), () => this.demos.readSession(), 700);
   }
 
   protected newDemo(): void {

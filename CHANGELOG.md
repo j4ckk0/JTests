@@ -11,6 +11,10 @@ section as the notes.
   page's description 2,048, a site's page names 3,072 — each well above the longest answer it asks for. In *Ask a
   question*, qwen3:1.7b twice ran on past 2,000 tokens on one question, where its answers take 30 to 240. An answer
   stopped there is refused with its reason, never shown as an answer.
+- **A demo is filmed in Demos**: *+ New demo* chooses the test, the movie's format and the pace, then *Play and
+  film* plays the demo in a browser window and films it; Demos follows it — *Stop* ends it there, *I am logged in*
+  goes on after a login by hand —, and opens its movie once written. Build's *Movie…* is gone: after a demo, it
+  stayed greyed until the demo's bar was closed, and seemed not to work.
 
 ## 1.5.0
 

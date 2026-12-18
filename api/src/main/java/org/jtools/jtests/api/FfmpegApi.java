@@ -38,7 +38,7 @@ import org.jtools.jtests.core.movie.FfmpegRelease;
 import org.jtools.jtests.core.movie.MovieFormat;
 
 /**
- * The FFmpeg that writes and converts the demos' movies, for Build's Movie… and the Demos view alike: which one is in
+ * The FFmpeg that writes and converts the demos' movies, for the Demos view: which one is in
  * use, the one chosen, the build JTests downloads on the user's request. Each route answers the FFmpeg's state.
  */
 final class FfmpegApi {
