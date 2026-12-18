@@ -71,6 +71,9 @@ public final class StepWords {
     static final Pattern BY_PLACE = Pattern.compile("(?U)(?<!\\p{L})(?:first|second|third|fourth|fifth|last|next|previous"
             + "|premi[eè]re?s?|deuxi[eè]mes?|seconde?s?|troisi[eè]mes?|quatri[eè]mes?|cinqui[eè]mes?|derni[eè]re?s?|suivante?s?|pr[ée]c[ée]dente?s?)"
             + "\\s+(?:\\d+\\s+|\\p{L}+\\s+)?(?:steps?|[ée]tapes?|one)(?!\\p{L})");
+    /** Every step named at once — "remove all steps", "supprime toutes les étapes" —, by no words of its own. */
+    private static final Pattern ALL_STEPS = Pattern.compile("(?U)(?<!\\p{L})(?:every|each|all(?:\\s+of)?(?:\\s+the)?|chaque|toutes\\s+les|tous\\s+les)"
+            + "\\s+(?:steps?|[ée]tapes?)(?!\\p{L})");
 
     private StepWords() {
     }
@@ -227,13 +230,14 @@ public final class StepWords {
      * Why an edit read may not be the one meant when the sentence names, by its words alone, a step that no step of
      * the test has — "remove the attachments step" —: the model then picked one. Only for an edit of steps that are
      * there — taken out, moved, swapped, copied, renamed, its check dropped —, never one whose words are new: a step
-     * added, a check or a change asked. Empty when a number or a place names the steps.
+     * added, a check or a change asked. Empty when a number or a place names the steps, or every step is named.
      */
     public static Said noneHasThem(String sentence, List<PlanStep> steps, ChatCommand read) {
         boolean ofStepsThere = read instanceof ChatCommand.Remove || read instanceof ChatCommand.Move || read instanceof ChatCommand.MoveToEdge
                 || read instanceof ChatCommand.Swap || read instanceof ChatCommand.Duplicate || read instanceof ChatCommand.Rename
                 || read instanceof ChatCommand.DropCheck;
-        if (!ofStepsThere || sentence.matches("(?s).*\\d.*") || BY_PLACE.matcher(sentence.toLowerCase(Locale.ROOT)).find()) return Said.NOTHING;
+        String lower = sentence.toLowerCase(Locale.ROOT);
+        if (!ofStepsThere || sentence.matches("(?s).*\\d.*") || BY_PLACE.matcher(lower).find() || ALL_STEPS.matcher(lower).find()) return Said.NOTHING;
         int colon = sentence.indexOf(':');
         String named = (colon < 0 ? sentence : sentence.substring(0, colon)).replaceAll("\"[^\"]*\"|“[^”]*”|«[^»]*»", " ");
         List<String> asked = words(named);

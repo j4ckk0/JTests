@@ -158,6 +158,9 @@ public class StepWordsTest {
         assertEquals("", StepWords.noneHasThem("remove the payment step", shop(), new ChatCommand.Remove(List.of(7))).english());
         assertEquals("", StepWords.noneHasThem("remove step 5", shop(), new ChatCommand.Remove(List.of(5))).english(), "a number");
         assertEquals("", StepWords.noneHasThem("remove the last step", shop(), new ChatCommand.Remove(List.of(7))).english(), "a place");
+        assertEquals("", StepWords.noneHasThem("remove all steps from the test, please", shop(), new ChatCommand.Remove(List.of(3, 4, 5, 6, 7))).english(),
+                "every step: no step's words to have");
+        assertEquals("", StepWords.noneHasThem("supprime toutes les étapes", shop(), new ChatCommand.Remove(List.of(3, 4, 5, 6, 7))).english());
         assertEquals("", StepWords.noneHasThem("check the coupon after the payment", shop(), new ChatCommand.Expect(7, "the coupon")).english(),
                 "a check asked: its words are new");
         assertEquals("", StepWords.noneHasThem("rename the payment step: “Apply the coupon”", shop(), new ChatCommand.Rename(7, "Apply the coupon")).english(),

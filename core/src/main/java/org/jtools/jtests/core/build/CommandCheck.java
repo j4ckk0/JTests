@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Stream;
 
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.Said;
@@ -47,6 +48,11 @@ import org.jtools.jtests.core.step.ValueReplacement;
  * be done, and the line that says it back for a yes. Steps are numbered as the chat numbers them.
  */
 final class CommandCheck {
+
+    /** What parts the read-back's lines: the conversation shows a line break as one. */
+    private static final String LINE = "\n";
+    /** A step of the list the read-back makes of several. */
+    private static final String ITEM = "• ";
 
     private CommandCheck() {}
 
@@ -88,11 +94,19 @@ final class CommandCheck {
         if (doubt.isEmpty()) doubt = StepWords.doubt(sentence, state.steps(), state.firstStepNumber(), named);
         if (doubt.isEmpty() && state.login() != null) doubt = StepWords.loginDoubt(sentence, TestPlan.LOGIN_STEP, stepsRead(state, command));
         if (doubt.isEmpty()) doubt = StepWords.noneHasThem(sentence, state.steps(), command);
-        Said touched = touched(state, command);
-        Said readBack = touched == null ? Said.of("chat.read", command.said()) : Said.of("chat.readTouching", command.said(), touched);
-        return new ReadBack(command, !doubt.isEmpty(), Kind.INFO, doubt.isEmpty() ? Said.sentences(readBack, Said.of("chat.doIt"))
-                : Said.sentences(readBack, doubt, Said.of("chat.doIt")));
+        List<Said> touched = touched(state, command);
+        // one step said in the line; several listed under it, one a line
+        Said readBack = switch (touched.size()) {
+            case 0 -> Said.of("chat.read", command.said());
+            case 1 -> Said.of("chat.readTouching", command.said(), touched.getFirst());
+            default -> Said.joined(LINE, Stream.concat(Stream.of(Said.of("chat.read", command.said())),
+                    touched.stream().map(step -> Said.joined("", List.of(Said.asIs(ITEM), step)))).toList());
+        };
+        // the edit read, the doubt, the question: each a paragraph of its own
+        return new ReadBack(command, !doubt.isEmpty(), Kind.INFO, doubt.isEmpty() ? Said.joined(LINE, List.of(readBack, Said.of("chat.doIt")))
+                : Said.joined(LINE, List.of(readBack, doubt, Said.of("chat.doIt"))));
     }
+
 
     /**
      * Several edits without those that cannot be done — a check of a step that is a check itself —: what is left, one
@@ -162,22 +176,21 @@ final class CommandCheck {
         return one.replaceAll("[.\\s]+$", "").equalsIgnoreCase(other.replaceAll("[.\\s]+$", "").strip());
     }
 
-    /** "step 3: Open the cart; step 4: Check the cart": the steps an edit touches, null for one that adds a step. */
-    private static Said touched(BuildState state, ChatCommand command) {
+    /** "step 3: Open the cart", "step 4: Check the cart": the steps an edit touches, none for one that adds a step. */
+    private static List<Said> touched(BuildState state, ChatCommand command) {
         List<Integer> numbers = named(state, command);
-        if (numbers.isEmpty()) return null;
         Set<Integer> checked = new HashSet<>();
         if (command instanceof ChatCommand.Expect expect) checked.add(expect.number());
         if (command instanceof ChatCommand.Several several) {
             several.edits().stream().filter(ChatCommand.Expect.class::isInstance).forEach(edit -> checked.add(((ChatCommand.Expect) edit).number()));
         }
-        return Said.joined("; ", numbers.stream().map(number -> {
+        return numbers.stream().map(number -> {
             PlanStep step = step(state, number);
             String caption = step.action().caption().replaceAll("[.\\s]+$", "");
             return checked.contains(number) && step.expected() != null
                     ? Said.of("chat.touchedStepCheck", number, caption, step.expected().caption().replaceAll("[.\\s]+$", ""))
                     : Said.of("chat.touchedStep", number, caption);
-        }).toList());
+        }).toList();
     }
 
     /** The numbers of the steps an edit touches: none for one that only adds a step. */

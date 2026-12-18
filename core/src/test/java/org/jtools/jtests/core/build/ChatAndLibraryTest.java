@@ -577,8 +577,8 @@ class ChatAndLibraryTest {
         edits.add("Here it is: {\"edit\":\"remove\",\"steps\":[3,4]}");
         jtests.chat("remove the steps where the cart is shown");
         BuildState read = awaitEnd(jtests);
-        assertEquals("INFO I read: “remove steps 3 and 4” (step 3: Open the cart; step 4: Check the cart). Do it? Say “yes”, or “no”.",
-                lines(read).getLast());
+        assertEquals("INFO I read: “remove steps 3 and 4”.\n• step 3: Open the cart\n• step 4: Check the cart\nDo it? Say “yes”, or “no”.",
+                lines(read).getLast(), "several steps listed, one a line");
         assertEquals(4, read.steps().size(), "nothing done before the yes");
         assertTrue(asked.getFirst().contains("Step 2: Open the orders. Does: click"), asked.getFirst());
         assertTrue(asked.getFirst().contains("The first step is step 2, the last step is step 5."), "opening the site not listed: " + asked.getFirst());
@@ -622,7 +622,7 @@ class ChatAndLibraryTest {
 
         // "undo" while a change waits drops it, and undoes nothing
         jtests.chat("remove the payment step");
-        assertEquals("INFO I read: “remove step 5” (step 5: Pay). Do it? Say “yes”, or “no”.", lines(awaitEnd(jtests)).getLast(),
+        assertEquals("INFO I read: “remove step 5” (step 5: Pay).\nDo it? Say “yes”, or “no”.", lines(awaitEnd(jtests)).getLast(),
                 "the step its words name alone, read with no model");
         assertEquals("INFO Nothing changed: the change I read is dropped.", lines(jtests.chat("undo")).getLast());
         assertEquals("Orders", jtests.state().steps().getFirst().action().caption(), "the rename before it is not undone");
@@ -785,14 +785,14 @@ class ChatAndLibraryTest {
         // a step the model read that has none of the user's words, while another has them: said before the yes
         edits.add("{\"edit\":\"remove\",\"steps\":[3]}");
         jtests.chat("remove the step where Alice is typed");
-        assertEquals("INFO I read: “remove step 3” (step 3: Open the orders). Step 3 has none of your words, step 2 (Type Alice) has: "
-                + "if you meant it, say “no”, then name the steps by their numbers. Do it? Say “yes”, or “no”.", lines(awaitEnd(jtests)).getLast());
+        assertEquals("INFO I read: “remove step 3” (step 3: Open the orders).\nStep 3 has none of your words, step 2 (Type Alice) has: "
+                + "if you meant it, say “no”, then name the steps by their numbers.\nDo it? Say “yes”, or “no”.", lines(awaitEnd(jtests)).getLast());
         jtests.chat("no");
         assertEquals(2, jtests.state().steps().size());
         // a step its words name alone: named by its number, read by the chat itself, said back all the same
         int asked = edits.size();
         jtests.chat("remove the step that types the name");
-        assertEquals("INFO I read: “remove step 2” (step 2: Type Alice). Do it? Say “yes”, or “no”.", lines(awaitEnd(jtests)).getLast());
+        assertEquals("INFO I read: “remove step 2” (step 2: Type Alice).\nDo it? Say “yes”, or “no”.", lines(awaitEnd(jtests)).getLast());
         assertEquals(asked, edits.size(), "no model asked");
         jtests.chat("no");
         // a sentence that may be a change of the steps or steps to add: the chat asks which
@@ -816,8 +816,8 @@ class ChatAndLibraryTest {
         // another kind of edit than the sentence's verb asks: said before the yes
         edits.add("{\"edit\":\"check\",\"step\":2,\"request\":\"what it typed\"}");
         jtests.chat("copy the step where the name is typed");
-        assertEquals("INFO I read: “step 2 should check: what it typed” (step 2: Type Alice — its check “It greets Alice” replaced). "
-                + "I read a check, while your sentence says “copy”: if that is not what you meant, say “no”, then say it with the step numbers. "
+        assertEquals("INFO I read: “step 2 should check: what it typed” (step 2: Type Alice — its check “It greets Alice” replaced).\n"
+                + "I read a check, while your sentence says “copy”: if that is not what you meant, say “no”, then say it with the step numbers.\n"
                 + "Do it? Say “yes”, or “no”.", lines(awaitEnd(jtests)).getLast());
         jtests.chat("no");
 
@@ -825,8 +825,8 @@ class ChatAndLibraryTest {
         edits.add("{\"edit\":\"several\",\"edits\":[{\"edit\":\"check\",\"step\":2,\"request\":\"what the step did\"},"
                 + "{\"edit\":\"check\",\"step\":3,\"request\":\"what the step did\"}]}");
         jtests.chat("add a check after every step");
-        assertEquals("INFO I read: “steps 2 and 3 should each check: what the step did” (step 2: Type Alice "
-                + "— its check “It greets Alice” replaced; step 3: Open the orders). Do it? Say “yes”, or “no”.", lines(awaitEnd(jtests)).getLast());
+        assertEquals("INFO I read: “steps 2 and 3 should each check: what the step did”.\n• step 2: Type Alice "
+                + "— its check “It greets Alice” replaced\n• step 3: Open the orders\nDo it? Say “yes”, or “no”.", lines(awaitEnd(jtests)).getLast());
         jtests.chat("yes");
         BuildState checked = awaitEnd(jtests);
         assertEquals(List.of("Checked", "Checked"), checks(checked), String.valueOf(lines(checked)));
