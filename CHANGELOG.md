@@ -15,9 +15,10 @@ section as the notes.
   you say it, even when the site does not do it now — a defect, or a feature not yet there —: Build keeps it, marks
   it *fails on the site* with the browser's reason, says so in the chat, and goes on building past it, a check never
   changing the page. A run of the test stops there until the site passes it. Before, Build kept only the checks the
-  site passed, and a check whose element was missing was refused. The model is told so too. Only a check asked in a
-  line of its own: a step's own check (*step 4 should check: …*) is still kept only when it holds, and a check the
-  model adds by itself is asked again when it fails.
+  site passed, and a check whose element was missing was refused. The model is told so too. So is a step's own check
+  asked for (*step 4 should check: …*): kept as the model wrote it, where another that held was looked for, then the
+  step's own kept. A check the model adds by itself is still asked again when it fails; when Build plays the steps
+  again, a check that fails is stepped over and marked, where it stopped there.
 - **The chat's read-back of a change in lines**: several steps listed one a line, its doubt and its question each on
   a line of its own; *remove all steps* is no longer doubted for naming no step's words.
 - **Demos**: the movie kept to part of the window, so that its conversion stays in sight.

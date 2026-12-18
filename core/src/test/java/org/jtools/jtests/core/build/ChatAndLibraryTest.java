@@ -566,12 +566,16 @@ class ChatAndLibraryTest {
         assertTrue(lines(checked).contains("DONE Step 3 now checks: The orders are listed"), String.valueOf(lines(checked)));
         assertEquals("The orders are listed", workbench.library().plan(site.id(), "OpenOrders").steps().getLast().expected().caption(), "saved");
 
+        // what the site should do, and does not now: kept as asked, never another check found instead
         jtests.chat("check at step 2: it never shows");
-        BuildState none = awaitEnd(jtests);
-        assertEquals(List.of("The orders are shown", "The orders are listed"), checks(none), "none held: the step keeps its own");
-        assertEquals("PROBLEM No check of that held on the page: step 2 keeps its own: The orders are shown", lines(none).getLast());
+        BuildState failing = awaitEnd(jtests);
+        assertEquals(List.of("Absent", "The orders are listed"), checks(failing), "the check asked for, kept");
+        assertTrue(lines(failing).contains("DONE Step 2 now checks: Absent"), String.valueOf(lines(failing)));
+        assertEquals("PROBLEM Step 2 checks what the site does not do now: The check does not hold: no such text. The check is kept as asked: "
+                + "the test fails there until the site does it. If the check itself is wrong, say undo, or change step 2.", lines(failing).getLast());
+        assertEquals(Map.of(2, "The check does not hold: no such text."), failing.failingChecks());
 
-        assertEquals("DONE Step 2 no longer checks its result: The orders are shown.", lines(jtests.chat("drop the check of step 2")).getLast());
+        assertEquals("DONE Step 2 no longer checks its result: Absent.", lines(jtests.chat("drop the check of step 2")).getLast());
         assertEquals(java.util.Arrays.asList(null, "The orders are listed"), checks(jtests.state()));
         assertEquals("DONE Step 3 no longer checks its result: The orders are listed. Step 2 had none.",
                 lines(jtests.chat("supprime les vérifications des étapes 2 et 3")).getLast());

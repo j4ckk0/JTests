@@ -322,6 +322,16 @@ class BuildSessionTest {
         assertEquals(List.of(open), browser.performed, "the check that fails stepped over: it never changes the page");
         assertEquals(Map.of(2, "The check does not hold: no such text."), more.failingChecks());
         assertTrue(more.ready(), "the steps after it are built");
+
+        // an expected result too: its step's action done, the check that fails stepped over
+        browser.performed.clear();
+        BuildSession again = new BuildSession(visible -> browser, () -> answering(CLICK_ORDERS));
+        again.loadTest("shop", new TestPlan("CheckAfter", "Open the orders twice", URI.create(HOME), null, List.of(), false, null,
+                List.of(new PlanStep(open, absent), PlanStep.of(open))));
+        BuildState played = again.askMore("Open the help", Credentials.none());
+        assertEquals(List.of(open, open), browser.performed);
+        assertEquals(Map.of(2, "The check does not hold: no such text."), played.failingChecks());
+        assertTrue(played.ready());
     }
 
     @Test

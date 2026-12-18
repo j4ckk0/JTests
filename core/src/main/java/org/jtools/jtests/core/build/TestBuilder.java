@@ -400,8 +400,10 @@ final class TestBuilder {
             switch (stoppable(session::proposeNext)) {
                 case StepOutcome.Check _ -> {
                     switch (stoppable(session::performCheck)) {
-                        case StepOutcome.Checked(BrowserStep check, int checked) -> {
+                        case StepOutcome.Checked(BrowserStep check, int checked, String failsNow) -> {
                             say(Kind.DONE, Said.of("builder.nowChecks", checked, check.caption()));
+                            // the check asked for, kept: the site does not do it now
+                            if (!failsNow.isEmpty()) say(Kind.PROBLEM, Said.of("builder.checkFailsNow", checked, failsNow));
                             return true;
                         }
                         case StepOutcome.NotHeld(Said said) -> say(Kind.INFO, said);
@@ -531,7 +533,7 @@ final class TestBuilder {
      */
     private boolean checkExpected() {
         return switch (stoppable(session::performCheck)) {
-            case StepOutcome.Checked(BrowserStep check, int number) -> {
+            case StepOutcome.Checked(BrowserStep check, int number, _) -> {
                 say(Kind.DONE, Said.of("builder.checked", number, check.caption()));
                 keep.accept(session.testToSave());
                 yield true;

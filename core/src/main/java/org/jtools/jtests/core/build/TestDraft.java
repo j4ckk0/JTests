@@ -45,6 +45,8 @@ final class TestDraft {
     private String request = "";
     /** What the model works toward now: the message being worked on alone, its steps added after those there are. */
     private String goal = "";
+    /** The expected result awaited is one the user asked for: see {@link #askForCheck}. */
+    private boolean checkAsked;
     private URI url;
     private URI origin;
     private List<BrowserStep> loginSteps = List.of();
@@ -173,7 +175,20 @@ final class TestDraft {
     void ask(String now) {
         goal = now;
         feedback = "";
+        checkAsked = false;
     }
+
+    /**
+     * The check of a step the user asked for — "step 4 should check: …" —, found after its action is done again:
+     * what the site should do, kept even when the site does not do it now.
+     */
+    void askForCheck(String now) {
+        ask(now);
+        checkAsked = true;
+    }
+
+    /** Whether the expected result awaited is one the user asked for ({@link #askForCheck}). */
+    boolean isCheckAsked() { return checkAsked && expecting; }
 
     /** The test as it stands, its plan: what is saved, shown, played and run. */
     TestPlan plan() {

@@ -450,6 +450,7 @@ public final class BuildSession {
     List<PlanStep> cutForCheck(int index, String request, Credentials siteLogin) {
         synchronized (lock) {
             List<PlanStep> taken = cutForChange(index, request, siteLogin);
+            draft.askForCheck(request);
             draft.propose(taken.getFirst().action());
             try {
                 performAction();
@@ -482,7 +483,7 @@ public final class BuildSession {
                     draft.append(List.of(step));
                 }
                 List<PlanStep> taken = List.copyOf(held.subList(between, held.size()));
-                draft.ask(request);
+                draft.askForCheck(request);
                 draft.propose(taken.getFirst().action());
                 performAction();
                 return taken;
@@ -850,12 +851,12 @@ public final class BuildSession {
     }
 
     /**
-     * A step of the test done again while Build works on it: a check step that does not hold is noted and stepped
-     * over (see below); its action, or its expected result, that fails stops there.
+     * A step of the test done again while Build works on it: a check — a check step, or an expected result — that
+     * does not hold is noted and stepped over (see below); an action that fails stops there.
      */
     private void playWhileBuilding(Browser browser, PlanStep step) throws BrowserException {
         playWhileBuilding(browser, step.action(), step.action().action().isCheck());
-        if (step.expected() != null) playWhileBuilding(browser, step.expected(), false);
+        if (step.expected() != null) playWhileBuilding(browser, step.expected(), true);
     }
 
     /**
@@ -926,15 +927,24 @@ public final class BuildSession {
                 browser.clearHighlight();
                 browser.perform(check);
             } catch (BrowserException doesNotHold) {
+                if (draft.isCheckAsked()) {
+                    // the check the user asked for says what the site should do: kept as asked, never another found instead
+                    String why = site.scrub(doesNotHold.getMessage());
+                    failingChecks.put(check, why);
+                    draft.acceptExpected();
+                    publish();
+                    return new StepOutcome.Checked(check, number, why);
+                }
                 boolean again = draft.expectedFailed("The expected result " + check.describe() + " does not hold on the page: "
                         + site.scrub(doesNotHold.getMessage()) + " Propose another check of what the step changed.");
                 message = again ? Said.of("session.notHeldAgain") : Said.of("session.noExpectedHeld", number);
                 publish();
                 return again ? new StepOutcome.NotHeld(message) : new StepOutcome.NoExpected(message);
             }
+            failingChecks.remove(check);
             draft.acceptExpected();
             publish();
-            return new StepOutcome.Checked(check, number);
+            return new StepOutcome.Checked(check, number, "");
         }
     }
 

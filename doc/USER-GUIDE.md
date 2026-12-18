@@ -20,9 +20,9 @@ It works in three modes, from one page, **Build**:
   kept as asked: the test fails there until the site does it.* Build goes on past it: a check never changes the page,
   so the steps after it are still built; a run of the test stops there, the steps after it *not run*, until the site
   passes it. If the check itself is wrong, say *undo*, or change the step. This holds for a check asked in a line of
-  its own (*check…*, *verify…*, *make sure…*, *vérifie…*); a step's own check — *step 4 should check: …* — is still
-  kept only when it holds, and a check the model adds by itself and that fails is asked again, never kept. A demo stops
-  at a check that fails, as a run does. Change
+  its own (*check…*, *verify…*, *make sure…*, *vérifie…*) and for a step's own check asked for (*step 4 should check:
+  …*); a check the model adds by itself and that fails is asked again, never kept. When Build plays the steps again,
+  any check that fails is stepped over and marked. A demo stops at a check that fails, as a run does. Change
   the steps in the chat, in English or French, a *please* or a *s’il te plaît* welcome — *could you remove step 5?* too —, the step numbers in figures or in words up to twenty
   (*remove the last two steps*), or with a step's buttons:
 
@@ -32,7 +32,7 @@ It works in three modes, from one page, **Build**:
   | move steps | *move step 4 before step 2*, *move steps 5 to 7 after step 2*, *move step 6 to the start* (or *to the end*), *swap steps 3 and 4* |
   | insert steps | *after step 3: open the cart*, *before step 5: check the cart shows 1*, *at the start: accept the cookies* — the model finds them there, and the steps after them are played again |
   | change a step | *change step 3: click the cart instead*, *rename step 3: Open the cart* |
-  | a step's check | *step 4 should check: the cart shows 1* (or *check at step 4: …*) — the step is done again out of sight, and the model finds the check; when none holds, the step keeps its own —, *drop the check of step 4*, *drop the checks of steps 4 to 6*; a check of its own goes after a step: *after step 4: check the cart shows 1* |
+  | a step's check | *step 4 should check: the cart shows 1* (or *check at step 4: …*) — the step is done again out of sight, and the model writes the check; one the site does not pass now is kept all the same, marked *fails on the site* —, *drop the check of step 4*, *drop the checks of steps 4 to 6*; a check of its own goes after a step: *after step 4: check the cart shows 1* |
   | a value | *use “Bob” instead of “Alice” everywhere*, *remplace « Alice » par « Bob » partout* — whole words, in every step that types, chooses or checks it — a check's text on the page too — and in their explanations; what a step clicks is left as it was, and the test is then played to see its steps still work |
   | repeat steps | *duplicate step 4*, *repeat steps 3 to 5* — done again right after the last of them, with their checks; the test is then played to see its steps still work |
   | look | *show the steps*, *what does step 4 do?*, *what does the borrow step check?* — the chat answers, nothing changes; *hello*, *thanks!*, *what can you do?* get a short answer |

@@ -77,8 +77,8 @@ final class StepAsker {
     static Asked ask(SiteConnection site, TestDraft draft, LanguageModel model, SiteMap map) throws ModelException, BrowserException {
         Browser browser = site.loggedInBrowser();
         boolean expecting = draft.isExpecting();
-        // a check the line asks for says what the site should show: absent now, it may be the defect the test finds
-        boolean absentAllowed = !expecting && ChatReader.asksToVerify(draft.goal());
+        // a check the user asks for says what the site should show: absent now, it may be the defect the test finds
+        boolean absentAllowed = expecting ? draft.isCheckAsked() : ChatReader.asksToVerify(draft.goal());
         String refusal = draft.feedback();
         String firstPage = firstPage(draft.plan());
         for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
