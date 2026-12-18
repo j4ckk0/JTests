@@ -186,8 +186,14 @@ import { FORMAT_NAMES, demoLink } from './movie-files';
     </ng-template>
   `,
   styles: `
+    /* the movie kept to part of the window: the conversion beneath it stays in sight, the movie in its proportions */
     .movie {
+      display: block;
+      width: auto;
+      height: auto;
       max-width: 100%;
+      max-height: 45vh;
+      object-fit: contain;
       border: 1px solid var(--border);
       border-radius: 6px;
     }
