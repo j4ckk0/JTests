@@ -127,7 +127,7 @@ import { FORMAT_NAMES, demoLink } from './movie-files';
           }
           <span class="grow"></span>
           <app-delete-button [what]="'delete.demo' | t: movie.fileName" [consequence]="'demos.deleteConsequence' | t"
-            [disabled]="!!call.busy() || converting()" (confirmed)="delete(movie.fileName)" />
+            [disabled]="!!call.busy() || !!convertCall.busy() || converting()" (confirmed)="delete(movie.fileName)" />
         </div>
         @if (movie.format === 'gif') {
           <img class="movie" [src]="api.demoFileUrl(movie.fileName)" [alt]="'demos.movieAlt' | t: movie.test" />
@@ -143,6 +143,26 @@ import { FORMAT_NAMES, demoLink } from './movie-files';
       </section>
       <section class="panel stack convert" [attr.aria-label]="'demos.convertTitle' | t">
         <h2>{{ 'demos.convertTitle' | t }}</h2>
+        @if (targets().length) {
+          <form class="row wrap" (submit)="$event.preventDefault(); convert(movie.fileName)">
+            <fieldset class="choices">
+              <legend>{{ 'demos.convertTo' | t }}</legend>
+              @for (format of targets(); track format) {
+                <label class="inline">
+                  <input type="radio" name="convert-format" [value]="format" [checked]="target() === format" (change)="target.set(format)" />
+                  {{ formats[format] }}
+                </label>
+              }
+            </fieldset>
+            <button type="submit" [disabled]="!target() || !!call.busy() || !!convertCall.busy() || converting()">{{ 'demos.convert' | t }}</button>
+          </form>
+        } @else {
+          <p class="muted">{{ 'demos.needsFfmpeg' | t }}</p>
+        }
+        <!-- the conversion's own news, under the form that asked for it: refused, under way, done, failed -->
+        @if (convertCall.error(); as error) {
+          <p class="error" role="alert">{{ error }}</p>
+        }
         @if (conversion(); as conversion) {
           @switch (conversion.status) {
             @case ('converting') {
@@ -155,22 +175,6 @@ import { FORMAT_NAMES, demoLink } from './movie-files';
               <p class="error" role="alert">{{ conversion.failure }}</p>
             }
           }
-        }
-        @if (targets().length) {
-          <form class="row wrap" (submit)="$event.preventDefault(); convert(movie.fileName)">
-            <fieldset class="choices">
-              <legend>{{ 'demos.convertTo' | t }}</legend>
-              @for (format of targets(); track format) {
-                <label class="inline">
-                  <input type="radio" name="convert-format" [value]="format" [checked]="target() === format" (change)="target.set(format)" />
-                  {{ formats[format] }}
-                </label>
-              }
-            </fieldset>
-            <button type="submit" [disabled]="!target() || !!call.busy() || converting()">{{ 'demos.convert' | t }}</button>
-          </form>
-        } @else {
-          <p class="muted">{{ 'demos.needsFfmpeg' | t }}</p>
         }
         <app-ffmpeg-panel (changed)="ffmpegRead($event)" />
       </section>
@@ -217,6 +221,8 @@ export class DemoDetail {
   private readonly draft = inject(BuildDraftService);
   private readonly router = inject(Router);
   protected readonly call = new ViewCall();
+  /** The conversion asked: its refusal said in its own panel. */
+  protected readonly convertCall = new ViewCall();
   protected readonly formats = FORMAT_NAMES;
   protected readonly value = valueOf;
   protected readonly movie = computed<DemoMovie | undefined>(() => this.demos.state()?.movies.find((one) => one.fileName === this.fileName()));
@@ -253,6 +259,7 @@ export class DemoDetail {
       this.fileName();
       untracked(() => {
         this.call.error.set(undefined);
+        this.convertCall.error.set(undefined);
         this.target.set('');
         this.test.set('');
       });
@@ -282,7 +289,7 @@ export class DemoDetail {
   }
 
   protected convert(name: string): void {
-    this.call.send('demos.starting', this.api.convertDemo(name, this.target()), (state) => this.demos.state.set(state));
+    this.convertCall.send('demos.starting', this.api.convertDemo(name, this.target()), (state) => this.demos.state.set(state));
   }
 
   /** The FFmpeg as it is now: what a movie may be converted to, and written as; a format it no longer writes goes back to GIF. */

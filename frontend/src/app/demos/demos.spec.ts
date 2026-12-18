@@ -76,11 +76,21 @@ describe('Demos', () => {
     page.querySelector<HTMLInputElement>('input[value=webm]')!.click();
     harness.detectChanges();
     page.querySelector<HTMLButtonElement>('.convert button[type=submit]')!.click();
+    // refused: said in the conversion's panel, under its form
+    const refused = http.expectOne('api/demos/convert');
+    refused.flush({ error: 'OrderTea-demo-20261216-101500.webm is already there: delete it first to write it again.' }, { status: 409, statusText: 'Conflict' });
+    harness.detectChanges();
+    const panel = page.querySelector('section.convert') as HTMLElement;
+    expect(panel.querySelector('[role=alert]')?.textContent).toContain('is already there: delete it first');
+    expect(panel.querySelector('form')!.compareDocumentPosition(panel.querySelector('[role=alert]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    page.querySelector<HTMLButtonElement>('.convert button[type=submit]')!.click();
     const convert = http.expectOne('api/demos/convert');
     expect(convert.request.body).toEqual({ name: GIF.fileName, format: 'webm' });
     convert.flush({ ...STATE, conversion: { from: GIF.fileName, to: 'OrderTea-demo-20261216-101500.webm', status: 'converting', failure: null } });
     harness.detectChanges();
     expect(page.textContent).toContain('Converting to OrderTea-demo-20261216-101500.webm…');
+    const status = panel.querySelector('[role=status]')!;
+    expect(panel.querySelector('form')!.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING, 'below the form that asked for it').toBeTruthy();
 
     expect(page.querySelector<HTMLButtonElement>('app-delete-button button')!.disabled, 'not while it is converted').toBe(true);
     // the conversion ended
