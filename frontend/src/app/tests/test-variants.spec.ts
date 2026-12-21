@@ -6,7 +6,7 @@ import { TestVariants } from './test-variants';
 
 const NOT_ALLOWED: VariantsPlay = { site: 'bank', mayPlay: false, test: '', running: false, played: 0, of: 0, note: '', outcomes: [] };
 const DAILY_LIMIT: VariantOutcome = {
-  name: 'PayRentStep3Max', step: 3, family: 'limit', kind: 'max', caption: 'Type the amount → “5000”', verdict: 'differs', at: 5, why: '',
+  name: 'PayRentStep3Max', step: 3, family: 'limit', kind: 'max', walk: [], caption: 'Type the amount → “5000”', verdict: 'differs', at: 5, why: '',
   base: null,
   seen: { url: 'https://bank.example/transfer', status: 422, title: 'Transfer', headings: ['New transfer'], messages: ['Above your daily limit of 1000.'],
     invalidFields: [], dialogs: [], scriptErrors: [], failedRequests: [] },
@@ -37,7 +37,7 @@ describe('TestVariants', () => {
 
   it('warns that the variants send the site\'s forms, and plays them once the user lets them', async () => {
     const { page, http } = await shown(NOT_ALLOWED);
-    expect(page.textContent).toContain('the site may keep it');
+    expect(page.textContent).toContain('the site may keep what they did');
     expect(button(page, 'Play the variants')).toBeUndefined();
     button(page, "Let them send this site's forms, and play")?.click();
     const allowed = http.expectOne('api/variants/allow');
@@ -74,6 +74,16 @@ describe('TestVariants', () => {
     expect(items[0].textContent).toContain('Works this way too');
     expect(items[1].textContent).toContain('Does not work this way, at step 2');
     expect(items[1].querySelector('button')).toBeNull();
+  });
+
+  it('lists the clicks of a random walk and says where it broke the site', async () => {
+    const broke: VariantOutcome = { ...DAILY_LIMIT, name: 'FloorStep2Random', step: 2, family: 'random', kind: 'random', caption: 'Click “Help desk”',
+      walk: ['Click “Help desk”'], verdict: 'broke', at: 2, checks: [], errors: ['Page served with status 500: /helpdesk'] };
+    const { page } = await shown({ ...NOT_ALLOWED, mayPlay: true, test: 'PayRent', outcomes: [broke] });
+    expect(page.textContent).toContain('1 random click');
+    expect(page.textContent).toContain('Broke the site at step 2');
+    expect(page.textContent).toContain('Not in the test: Page served with status 500: /helpdesk');
+    expect(page.querySelector('.outcomes button')).toBeNull();
   });
 
   it('follows a play under way, and shows nothing of another test\'s', async () => {

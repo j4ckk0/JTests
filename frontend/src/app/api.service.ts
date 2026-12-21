@@ -322,12 +322,14 @@ export interface VariantOutcome {
   name: string;
   step: number;
   /** A limit value in a field, which the site may take otherwise; or another way to the step, which it should take as the test. */
-  family: 'limit' | 'route';
-  /** What it tries: empty, max, above_max, too_long, other_option…; direct_address, keyboard. */
+  family: 'limit' | 'route' | 'random';
+  /** What it tries: empty, max, above_max, too_long, other_option…; direct_address, keyboard; random. */
   kind: string;
+  /** A random walk's clicks, in order; empty for any other. */
+  walk: string[];
   /** The changed step as the list shows it: "Type the amount → “5000”". */
   caption: string;
-  verdict: 'same' | 'differs' | 'step_not_done' | 'check_failed' | 'not_entered' | 'unsure';
+  verdict: 'same' | 'differs' | 'step_not_done' | 'check_failed' | 'not_entered' | 'unsure' | 'broke';
   at: number;
   why: string;
   base: PageReaction | null;

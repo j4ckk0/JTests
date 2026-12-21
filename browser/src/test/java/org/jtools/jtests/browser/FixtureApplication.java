@@ -100,6 +100,11 @@ public final class FixtureApplication implements AutoCloseable {
             } else {
                 page(exchange, "Login", loginForm("Wrong login or password."));
             }
+        } else if (path.equals("/floor")) {
+            // a page whose one link leads to an error, beside a way out a random walk never takes
+            page(exchange, "Floor", "<h1>Floor</h1><a href=\"/helpdesk\">Help desk</a> <a href=\"/logout\">Log out</a>");
+        } else if (path.equals("/helpdesk")) {
+            page(exchange, 500, "Error", "<h1>Something went wrong</h1>");
         } else if (path.equals("/bank")) {
             // the bank's home, open without a login: its links lead to a transfer, and to bills
             page(exchange, "Bank", "<h1>Your bank</h1><a href=\"/transfer\">New transfer</a> <a href=\"/bills\">Pay a bill</a>");

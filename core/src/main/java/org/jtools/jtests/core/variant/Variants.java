@@ -170,8 +170,9 @@ public final class Variants {
         TestPlan plan = outcome.variant().plan();
         Verdict verdict = outcome.verdict();
         if (verdict == Verdict.SAME) return plan;
-        // another way to a step the site does not take is to be reported, not kept as a test of what the site should do
+        // another way to a step the site does not take, a click that broke it: to be reported, not kept as a test of what the site should do
         if (outcome.variant().family() == Variant.Family.ROUTE) throw new JTestsException(Said.of("variants.wayDoesNotWork"));
+        if (outcome.variant().family() == Variant.Family.RANDOM) throw new JTestsException(Said.of("variants.walkBroke"));
         if (verdict == Verdict.NOT_ENTERED || verdict == Verdict.UNSURE) throw new JTestsException(Said.of("variants.saysNothing"));
         if (check < 0 || check >= outcome.checks().size()) throw new JTestsException(Said.of("variants.chooseACheck"));
         BrowserStep chosen = outcome.checks().get(check);

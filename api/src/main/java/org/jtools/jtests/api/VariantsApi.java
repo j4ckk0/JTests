@@ -33,7 +33,9 @@ import org.jtools.framework.server.WebServer;
 import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.Browser.PageReaction;
+import org.jtools.jtests.core.variant.Variant;
 import org.jtools.jtests.core.variant.VariantPlayer.Outcome;
 import org.jtools.jtests.core.variant.Variants;
 import org.jtools.jtests.core.workbench.Site;
@@ -129,7 +131,13 @@ final class VariantsApi {
         out.put("step", changed);
         out.put("family", outcome.variant().family().name().toLowerCase(Locale.ROOT));
         out.put("kind", outcome.variant().kind());
-        out.put("caption", outcome.variant().plan().steps().get(changed - outcome.variant().plan().firstStepNumber()).action().caption());
+        TestPlan plan = outcome.variant().plan();
+        int index = changed - plan.firstStepNumber();
+        // a random walk's steps are those it took, from its first: none when the page offered nothing to click
+        out.put("caption", index < plan.steps().size() ? plan.steps().get(index).action().caption() : "");
+        out.put("walk", outcome.variant().family() == Variant.Family.RANDOM
+                ? plan.steps().subList(Math.min(index, plan.steps().size()), plan.steps().size()).stream().map(step -> step.action().caption()).toList()
+                : List.of());
         out.put("verdict", outcome.verdict().name().toLowerCase(Locale.ROOT));
         out.put("at", outcome.stepNumber());
         out.put("why", outcome.why());

@@ -10,9 +10,10 @@ section as the notes.
   past them, a wrong format, a list's other choices; never the login, a password or a card's number —, each stopped
   where the site takes it otherwise than the test, with what the site showed there and the checks that held, verified
   first; whatever the site did, the errors behind it (a script's, a request refused) that the test has not. It also
-  goes other ways to the test's steps — a link's page opened by its address, a form sent with Enter — which the site
-  should take as the test. A variant is kept as a test of its own, in the suite of the test's variants. The variants
-  send the site's forms: JTests asks once for each site.
+  goes other ways to the test's steps, which the site should take as the test: a link's page opened by its address, a
+  form sent with Enter. And it clicks at random on the site's links and buttons, never Log out nor Delete, until a page
+  breaks. A variant is kept as a test of its own, in the suite of the test's variants. The variants send the site's
+  forms: JTests asks once for each site.
 - **A greyed Demo says why** it waits (a message JTests works on, a showing, no test chosen, no actions yet), and Build
   reads its state again when you come back to the page.
 - **Getting a model**: JTests comes without one. The simplest is Ollama (https://ollama.com/download) running

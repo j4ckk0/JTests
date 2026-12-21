@@ -27,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
 import java.util.List;
+import java.util.Map;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
@@ -185,6 +186,32 @@ class VariantPlayerTest {
         assertEquals(3, kept.steps().size(), "the reference, Continue, then the check in place of Done");
         assertEquals(StepAction.EXPECT_VISIBLE, kept.steps().get(2).action().action());
         assertEquals(1, kept.loginSteps().size());
+    }
+
+    @Test
+    void walksAtRandomOnlyOnTheSitesLinksAndButtonsNeverOutOfTheSessionNorWhatDeletes() {
+        URI origin = URI.create("https://bank.example");
+        org.jtools.jtests.core.port.Browser.PageOutline outline = new org.jtools.jtests.core.port.Browser.PageOutline("https://bank.example/", 200, "Bank",
+                List.of(), List.of("button \"Save\"", "button \"Delete the account\"", "textbox \"Name\"", "tab \"Savings\""), List.of(
+                        new org.jtools.jtests.core.port.Browser.OutlineLink(0, "Orders", "/orders", "https://bank.example/orders", true),
+                        new org.jtools.jtests.core.port.Browser.OutlineLink(1, "Log out", "/logout", "https://bank.example/logout", true),
+                        new org.jtools.jtests.core.port.Browser.OutlineLink(2, "Partner", "https://other.example/", "https://other.example/", true),
+                        new org.jtools.jtests.core.port.Browser.OutlineLink(3, "Hidden", "/hidden", "https://bank.example/hidden", false)));
+        assertEquals(List.of("link \"Orders\"", "button \"Save\"", "tab \"Savings\""),
+                VariantPlayer.choices(outline, origin).stream().map(step -> step.target().describe()).toList());
+    }
+
+    @Test
+    void startsTheWalksFromThePagesTheTestReachesSpreadOverIt() {
+        PageReaction stays = reaction("https://bank.example/a", 0, "Bank", List.of(), List.of());
+        PageReaction comes = reaction("https://bank.example/b", 200, "Bank", List.of(), List.of());
+        TestPlan plan = new TestPlan("Long", "", URI.create("https://bank.example/"), null, List.of(), false, null,
+                java.util.stream.IntStream.range(0, 6).mapToObj(i -> PlanStep.of(CONTINUE)).toList());
+        Map<Integer, PageReaction> reactions = new java.util.HashMap<>();
+        reactions.put(1, comes);
+        for (int number = 2; number <= 7; number++) reactions.put(number, number % 2 == 0 ? comes : stays);
+        // the first page (-1), then steps 2, 4 and 6 reached pages (indexes 0, 2, 4): three walks, the first, one near it, the last
+        assertEquals(List.of(-1, 0, 4), VariantPlayer.walksFrom(new VariantPlayer.Base(plan, Map.of(), reactions)));
     }
 
     @Test

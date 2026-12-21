@@ -41,5 +41,10 @@ public record Variant(String className, int stepNumber, Family family, String ki
          * otherwise is a way that does not work.
          */
         ROUTE,
+        /**
+         * Random clicks from a page the test reaches ({@link VariantPlayer#wander}), on the site's own links and buttons:
+         * the site should show no error; its steps are those it took.
+         */
+        RANDOM,
     }
 }

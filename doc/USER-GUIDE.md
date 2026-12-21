@@ -155,7 +155,12 @@ pattern refuses; a list's other choices. It never varies the login, a password, 
 file. It also goes **other ways** to the test's steps, as people do: a page a link leads to opened by its address
 (a bookmark, a link sent by mail — never an order's page, nor one with a query, which this play made), and a form sent
 with the Enter key in the field typed in last rather than its button. The site should take those as the test: one it
-takes otherwise is marked *Does not work this way*, to report rather than keep. Each variant is the test with that one value changed, and stops at the first step where the site takes it
+takes otherwise is marked *Does not work this way*, to report rather than keep. Last, it **clicks at random** from up to three pages the test
+reaches — the first page and others spread over the test —, six clicks at most on the site's own links and buttons,
+never Log out nor anything that deletes, empties or undoes; it stops at the first error — a page served with an error
+status, a script's error, a request refused — and lists the clicks that led there, *Broke the site at step N*. The
+same test walks the same way each time. Pay or Send may be among the buttons it clicks: play the variants on a test
+site, or with a test account. Each variant is the test with that one value changed, and stops at the first step where the site takes it
 otherwise than the test: another page (another page of the site, status, title or headings — an id in the address, a
 number or the value typed in a title or a heading aside), a step that can no longer be done, a check that no longer
 holds. The page then says what the site showed there — its messages, the fields it or the browser refused, a dialog —

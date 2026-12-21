@@ -111,6 +111,22 @@ class VariantPlayerInBrowserTest {
         }
     }
 
+    @Test
+    void walksAtRandomOnTheSitesOwnLinksUntilAPageBreaksNeverLeavingTheSession() throws Exception {
+        try (FixtureApplication application = new FixtureApplication()) {
+            TestPlan floor = new TestPlan("Floor", "Look around", application.url("/floor"), null, List.of(), false, null, List.of());
+            VariantPlayer player = new VariantPlayer(PlaywrightBrowser.launcher(PlaywrightInstallation.find(), true), Credentials.none());
+            List<Outcome> outcomes = player.playVariants(floor, new StoppableWork("stopped"), (done, of) -> {});
+            assertEquals(1, outcomes.size(), "one walk, from the test's first page");
+            Outcome walk = outcomes.getFirst();
+            assertEquals(Verdict.BROKE, walk.verdict());
+            assertEquals(List.of("Page served with status 500: /helpdesk"), walk.errors());
+            assertEquals("Help desk", walk.variant().plan().steps().getFirst().action().target().text(), "never “Log out”");
+            assertEquals(2, walk.stepNumber());
+            assertTrue(application.requests.stream().noneMatch(request -> request.endsWith("/logout")));
+        }
+    }
+
     private static Outcome route(List<Outcome> outcomes, int step, String kind) {
         return outcomes.stream().filter(o -> o.variant().stepNumber() == step && o.variant().kind().equals(kind)).findFirst().orElseThrow();
     }

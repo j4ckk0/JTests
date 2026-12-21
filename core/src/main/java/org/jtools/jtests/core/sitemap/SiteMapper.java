@@ -452,7 +452,7 @@ public final class SiteMapper {
     }
 
     /** Whether a link is never followed: a way out, or one that deletes, empties or undoes something. */
-    static boolean risky(String name, String href) {
+    public static boolean risky(String name, String href) {
         String address = href == null ? "" : href;
         if (WAY_OUT.matcher(name).find() || WAY_OUT.matcher(address).find()) return true;
         return UNDOES.matcher(name.strip()).lookingAt() || UNDOES_IN_ADDRESS.matcher(address).find();
