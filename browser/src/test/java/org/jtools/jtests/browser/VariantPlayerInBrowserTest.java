@@ -39,7 +39,11 @@ import org.jtools.jtests.core.variant.VariantPlayer.Outcome;
 import org.jtools.jtests.core.variant.VariantPlayer.Verdict;
 import org.junit.jupiter.api.Test;
 
-/** A transfer's variants played in a real (headless) Chromium: what the site takes as the base does, and what it does not. */
+/**
+ * A transfer's variants played in a real (headless) Chromium, on a bank that numbers each transfer's page, says its
+ * reference back, draws its refusal after the page has loaded and fails behind on some references: what the site takes
+ * as the base does, what it does not, and what fails behind.
+ */
 class VariantPlayerInBrowserTest {
 
     @Test
@@ -59,6 +63,8 @@ class VariantPlayerInBrowserTest {
             assertEquals(Verdict.DIFFERS, dailyLimit.verdict());
             assertEquals(5, dailyLimit.stepNumber());
             assertEquals(422, dailyLimit.seen().status());
+            assertEquals("Above your daily limit of", dailyLimit.checks().getFirst().value(), "its words without the number first, in its element");
+            assertEquals("[role=\"alert\"]", dailyLimit.checks().getFirst().target().text());
             assertTrue(dailyLimit.checks().stream().anyMatch(check -> check.target().text().equals("Above your daily limit of 1000.")), dailyLimit.toString());
 
             Outcome aboveMax = outcome(outcomes, 3, Kind.ABOVE_MAX);
@@ -69,7 +75,14 @@ class VariantPlayerInBrowserTest {
             // a field that keeps 18 characters of 19: what the site does with 19 is not known
             assertEquals(Verdict.NOT_ENTERED, outcome(outcomes, 4, Kind.TOO_LONG).verdict());
             assertEquals(Verdict.SAME, outcome(outcomes, 2, Kind.OTHER_OPTION).verdict());
-            assertEquals(Verdict.SAME, outcome(outcomes, 3, Kind.MIN).verdict());
+            Outcome min = outcome(outcomes, 3, Kind.MIN);
+            assertEquals(Verdict.SAME, min.verdict(), "another transfer's page, numbered after the base's, its reference said back: the same page");
+            assertEquals(List.of(), min.errors());
+
+            // the page takes it as the test's, its script's request fails behind: the monkey test's catch
+            Outcome accents = outcome(outcomes, 4, Kind.ACCENTS);
+            assertEquals(Verdict.SAME, accents.verdict());
+            assertEquals(List.of("GET /api/receipt → 500"), accents.errors());
             assertEquals(outcomes.size(), progress.getLast()[0]);
         }
     }

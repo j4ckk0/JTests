@@ -50,6 +50,8 @@ public final class FixtureApplication implements AutoCloseable {
     private static final String SESSION = "session=ok";
     /** The transfer page's daily limit: below what its Amount field allows, as a bank's may be. */
     static final int DAILY_LIMIT = 1000;
+    /** The transfers sent: each one's page numbered after the last, from 57. */
+    private final java.util.concurrent.atomic.AtomicInteger transfers = new java.util.concurrent.atomic.AtomicInteger(56);
 
     private final HttpServer server;
     /** Every request it answered, "METHOD /path", in order: what a test checks it was, or was not, asked. */
@@ -99,11 +101,31 @@ public final class FixtureApplication implements AutoCloseable {
                 page(exchange, "Login", loginForm("Wrong login or password."));
             }
         } else if (path.equals("/transfer") && exchange.getRequestMethod().equals("POST")) {
-            // the bank takes what the field allows up to its daily limit only: what a variant of the test finds out
+            // the bank takes what the field allows up to its daily limit only, and says so once its script has drawn
+            // the page: what a variant of the test finds out
             Map<String, String> form = form(exchange);
             double amount = Double.parseDouble(form.getOrDefault("amount", "0"));
-            if (amount > DAILY_LIMIT) page(exchange, 422, "Transfer", "<h1>New transfer</h1><p role=\"alert\">Above your daily limit of " + DAILY_LIMIT + ".</p>");
-            else page(exchange, "Transfer sent", "<h1>Transfer sent</h1><p role=\"status\">" + escape(form.get("reference")) + " is on its way.</p>");
+            if (amount > DAILY_LIMIT) {
+                page(exchange, 422, "Transfer", "<h1>New transfer</h1>" + drawnLater("<p role=\"alert\">Above your daily limit of " + DAILY_LIMIT + ".</p>"));
+            } else {
+                // each transfer a page of its own, its number another every time, its reference said back
+                redirect(exchange, "/transfer/sent/" + transfers.incrementAndGet() + "?ref="
+                        + java.net.URLEncoder.encode(form.getOrDefault("reference", ""), StandardCharsets.UTF_8));
+            }
+        } else if (path.startsWith("/transfer/sent/")) {
+            String number = path.substring("/transfer/sent/".length());
+            String query = exchange.getRequestURI().getRawQuery();
+            String reference = query != null && query.startsWith("ref=") ? URLDecoder.decode(query.substring(4), StandardCharsets.UTF_8) : "";
+            // its receipt, fetched by its script: the bank's API fails on a reference that is not plain ASCII
+            page(exchange, "Transfer " + number, "<h1>Transfer sent</h1><h2>Reference: " + escape(reference) + "</h2><p role=\"status\">Transfer #" + number
+                    + " is on its way.</p><script>fetch('/api/receipt?ref=' + encodeURIComponent(" + jsString(reference) + "));</script>");
+        } else if (path.equals("/api/receipt")) {
+            String query = exchange.getRequestURI().getRawQuery();
+            String reference = query != null && query.startsWith("ref=") ? URLDecoder.decode(query.substring(4), StandardCharsets.UTF_8) : "";
+            byte[] answer = "{}".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(reference.chars().allMatch(c -> c < 128) ? 200 : 500, answer.length);
+            exchange.getResponseBody().write(answer);
+            exchange.close();
         } else if (path.equals("/transfer")) {
             // open without a login and linked from nowhere, as /showing: fields that say what they accept, for the limit values of a test's variants
             page(exchange, "Transfer", """
@@ -255,6 +277,11 @@ public final class FixtureApplication implements AutoCloseable {
         exchange.getResponseHeaders().set("Location", to);
         exchange.sendResponseHeaders(303, -1);
         exchange.close();
+    }
+
+    /** A text as a JavaScript string, which nothing in it can end: the fixture runs on the JDK alone, without a JSON library. */
+    private static String jsString(String text) {
+        return "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"").replace("<", "\\u003c").replace("\n", "\\n") + "\"";
     }
 
     private static String escape(String text) {

@@ -85,7 +85,7 @@ public final class PageKey {
      * The family of a page whose last part is a short number — {@code /orders/12} and {@code /orders/7} are of one —;
      * null for any other.
      */
-    static String family(String key) {
+    public static String family(String key) {
         boolean query = key.endsWith("?…");
         String bare = query ? key.substring(0, key.length() - 2) : key;
         int slash = bare.lastIndexOf('/');

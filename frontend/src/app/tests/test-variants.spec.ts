@@ -9,11 +9,12 @@ const DAILY_LIMIT: VariantOutcome = {
   name: 'PayRentLimit05', step: 3, kind: 'max', caption: 'Type the amount → “5000”', verdict: 'differs', at: 5, why: '',
   base: null,
   seen: { url: 'https://bank.example/transfer', status: 422, title: 'Transfer', headings: ['New transfer'], messages: ['Above your daily limit of 1000.'],
-    invalidFields: [], dialogs: [], scriptErrors: [] },
+    invalidFields: [], dialogs: [], scriptErrors: [], failedRequests: [] },
   checks: [
     { number: 5, action: 'expect_visible', target: 'text "Above your daily limit of 1000."', value: null, caption: '“Above your daily limit of 1000.” is shown', shown: '', check: true },
     { number: 5, action: 'expect_visible', target: 'text "New transfer"', value: null, caption: '“New transfer” is shown', shown: '', check: true },
   ],
+  errors: [],
 };
 
 describe('TestVariants', () => {

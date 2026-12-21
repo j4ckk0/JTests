@@ -105,7 +105,8 @@ final class VariantsApi {
     /**
      * A site's play: whether its variants may send its forms, the test played, under way or not, how many of how many,
      * why it stopped short, and each variant played — its name, the step it changes and how, how the site took it and
-     * at which step, the base's page there and its own, why a step failed, and the checks that held there.
+     * at which step, the base's page there and its own, why a step failed, the checks that held there, and the errors
+     * its pages had that the base's had not.
      */
     static Map<String, Object> play(JTests application, Site site, Locale language) {
         Variants.Play play = application.variants().play(site.id());
@@ -135,6 +136,7 @@ final class VariantsApi {
         out.put("seen", reaction(outcome.seen()));
         List<Map<String, Object>> checks = outcome.checks().stream().map(check -> ApiSteps.step(check, outcome.stepNumber())).toList();
         out.put("checks", checks);
+        out.put("errors", outcome.errors());
         return out;
     }
 
@@ -149,6 +151,7 @@ final class VariantsApi {
         out.put("invalidFields", reaction.invalidFields());
         out.put("dialogs", reaction.dialogs());
         out.put("scriptErrors", reaction.scriptErrors());
+        out.put("failedRequests", reaction.failedRequests());
         return out;
     }
 }

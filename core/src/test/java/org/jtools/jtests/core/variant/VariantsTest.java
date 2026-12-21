@@ -46,14 +46,14 @@ class VariantsTest {
     private static final BrowserStep SENT = new BrowserStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.TEXT, "Transfer sent"), null, "Sent");
     private static final BrowserStep LIMIT = new BrowserStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.TEXT, "Above your daily limit"), null,
             "“Above your daily limit” is shown");
-    private static final TestPlan VARIANT = new TestPlan("PayRentLimit05", "Pay the rent", URI.create("https://bank.example/transfer"), null,
+    private static final TestPlan VARIANT = new TestPlan("PayRentStep2Max", "Pay the rent", URI.create("https://bank.example/transfer"), null,
             List.of(), false, null, List.of(
                     PlanStep.of(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Amount"), "5000", "Type the amount")),
                     new PlanStep(new BrowserStep(StepAction.CLICK, Target.role("button", "Continue"), null, "Continue"), SENT),
                     PlanStep.of(new BrowserStep(StepAction.CLICK, Target.role("link", "Done"), null, "Done"))));
 
     private static Outcome outcome(Verdict verdict, int step) {
-        return new Outcome(new Variant("PayRentLimit05", 2, new LimitValue(Kind.MAX, "5000"), VARIANT), verdict, step, null, null, "", List.of(LIMIT));
+        return new Outcome(new Variant("PayRentStep2Max", 2, new LimitValue(Kind.MAX, "5000"), VARIANT), verdict, step, null, null, "", List.of(LIMIT), List.of());
     }
 
     @Test
@@ -61,7 +61,7 @@ class VariantsTest {
         TestPlan kept = Variants.keptPlan(outcome(Verdict.DIFFERS, 3), 0);
         assertEquals(2, kept.steps().size(), "the steps after are the base's, which the site no longer goes to");
         assertEquals(LIMIT, kept.steps().get(1).expected());
-        assertEquals("PayRentLimit05", kept.className());
+        assertEquals("PayRentStep2Max", kept.className());
     }
 
     @Test

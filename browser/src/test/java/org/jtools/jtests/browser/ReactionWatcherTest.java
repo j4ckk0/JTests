@@ -64,7 +64,18 @@ class ReactionWatcherTest {
                 browser.perform(new BrowserStep(StepAction.CLICK, Target.role("button", "Continue"), null, "Continue"));
                 PageReaction refusedThere = browser.reaction();
                 assertEquals(422, refusedThere.status());
-                assertEquals(List.of("Above your daily limit of 1000."), refusedThere.messages());
+                assertEquals(List.of("Above your daily limit of 1000."), refusedThere.messages(), "drawn after the page loaded: read once settled");
+
+                // taken: the transfer's own page, whose script asks the bank's API for its receipt
+                browser.open(application.url("/transfer"), Credentials.none());
+                browser.perform(new BrowserStep(StepAction.FILL, AMOUNT, "500", "Type the amount"));
+                browser.perform(new BrowserStep(StepAction.FILL, REFERENCE, "Café", "Type the reference"));
+                browser.perform(new BrowserStep(StepAction.CLICK, Target.role("button", "Continue"), null, "Continue"));
+                PageReaction taken = browser.reaction();
+                assertEquals(200, taken.status());
+                assertEquals(List.of("Transfer sent", "Reference: Café"), taken.headings());
+                assertEquals(List.of("[role=\"status\"]"), taken.messageElements());
+                assertEquals(List.of("GET /api/receipt → 500"), taken.failedRequests(), "a request the server refused, by its path alone");
             } finally {
                 browser.close();
             }

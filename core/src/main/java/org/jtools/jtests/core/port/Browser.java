@@ -128,18 +128,23 @@ public interface Browser extends AutoCloseable {
      * How the page took what was just done, as a person sees it: its address; the HTTP status of the page it led to (0
      * when it led to none since last asked); its title and main headings; the messages it shows ({@code role="alert"},
      * {@code status}, a live region); the fields it says are wrong, by their name, with the browser's or the page's
-     * reason; the dialogs it opened ({@code alert}, {@code confirm}: dismissed, as they always are here); and the
-     * errors its scripts wrote. Never what a field holds. Each list holds what came since last asked, the page's texts
+     * reason; the dialogs it opened ({@code alert}, {@code confirm}: dismissed, as they always are here); the
+     * errors its scripts wrote; and the requests of its scripts the server refused or that never got an answer, by their
+     * method and path ({@code POST /api/transfers → 500}). Never what a field holds. Read once the page has settled.
+     * {@code messageElements}: for each message, in the same order, the CSS selector of the kind of element that shows
+     * it ({@code [role="alert"]}, {@code output}…): where a check finds its words. Each list holds what came since last asked, the page's texts
      * cut short; core scrubs them before they are kept or shown.
      */
-    record PageReaction(String url, int status, String title, List<String> headings, List<String> messages, List<String> invalidFields,
-            List<String> dialogs, List<String> scriptErrors) {
+    record PageReaction(String url, int status, String title, List<String> headings, List<String> messages, List<String> messageElements,
+            List<String> invalidFields, List<String> dialogs, List<String> scriptErrors, List<String> failedRequests) {
         public PageReaction {
             headings = List.copyOf(headings);
             messages = List.copyOf(messages);
+            messageElements = List.copyOf(messageElements);
             invalidFields = List.copyOf(invalidFields);
             dialogs = List.copyOf(dialogs);
             scriptErrors = List.copyOf(scriptErrors);
+            failedRequests = List.copyOf(failedRequests);
         }
     }
 

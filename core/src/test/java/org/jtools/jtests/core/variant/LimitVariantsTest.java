@@ -62,7 +62,9 @@ class LimitVariantsTest {
     @Test
     void writesOneTestPerValueEachChangingOneStepAlone() {
         List<Variant> variants = LimitVariants.of(transfer(), LIMITS);
-        assertEquals("TransferTestLimit01", variants.getFirst().className());
+        assertEquals("TransferTestStep3OtherOption", variants.getFirst().className(), "named by what it tries, never by its place");
+        assertEquals("TransferTestStep4AboveMax",
+                variants.stream().filter(one -> one.value().kind() == LimitValues.Kind.ABOVE_MAX).findFirst().orElseThrow().className());
         assertEquals(3, variants.getFirst().stepNumber());
         assertEquals("Water", variants.getFirst().plan().steps().getFirst().action().value(), "the list's other option");
         Variant aboveMax = variants.stream().filter(one -> one.value().kind() == LimitValues.Kind.ABOVE_MAX).findFirst().orElseThrow();

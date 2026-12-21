@@ -23,9 +23,13 @@ package org.jtools.jtests.core.variant;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
@@ -38,6 +42,7 @@ import org.jtools.jtests.core.port.Browser.BrowserException;
 import org.jtools.jtests.core.port.Browser.FieldLimits;
 import org.jtools.jtests.core.port.Browser.PageReaction;
 import org.jtools.jtests.core.port.Browsers;
+import org.jtools.jtests.core.sitemap.PageKey;
 import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
@@ -48,10 +53,13 @@ import org.jtools.jtests.core.variant.LimitVariants.Variant;
  * steps: the base first, which must pass from end to end — the fields' limits read just before each step that types or
  * chooses, and how the page took each step —, then each variant, step by step, until the site takes it otherwise than
  * the base. What tells it, first, is a step that can no longer be done or a check that no longer holds; before that,
- * a page that is not the base's — another address, status, title or headings — stops it at once, without waiting for
- * the next step to time out. The messages a page shows are kept to be seen, never compared: they say back what was
- * typed. Where the site took it otherwise, the texts it showed that the base's page did not are offered as checks,
- * each verified there first. Every text read of the site is scrubbed of the login.
+ * a page that is not the base's stops it at once, without waiting for the next step to time out — another page of the
+ * site ({@link PageKey}: an id or a query is the same page), status, title or headings, the value typed and the numbers
+ * in them aside: a page that says back what was typed, or counts, is the same page. The messages a page shows are kept
+ * to be seen, never compared. Where the site took it otherwise, the texts it showed that the base's page did not are
+ * offered as checks, each verified there first. Whatever the verdict, the errors the variant's pages had that the
+ * base's had not — a script's, a request the server refused — are kept: a site may take a value as it should, and fail
+ * behind. Every text read of the site is scrubbed of the login.
  */
 public final class VariantPlayer {
 
@@ -73,13 +81,15 @@ public final class VariantPlayer {
 
     /**
      * A variant played: how the site took it, at which step (its number), the base's page there and the variant's —
-     * null when none was read —, why a step or a check failed (scrubbed; empty when none did), and the checks that
-     * held there and not on the base's page, to choose from: what a test of that variant would verify.
+     * null when none was read —, why a step or a check failed (scrubbed; empty when none did), the checks that held
+     * there and not on the base's page, to choose from: what a test of that variant would verify; and the errors its
+     * pages had that the base's had not, up to there.
      */
     public record Outcome(Variant variant, Verdict verdict, int stepNumber, PageReaction base, PageReaction seen, String why,
-            List<BrowserStep> checks) {
+            List<BrowserStep> checks, List<String> errors) {
         public Outcome {
             checks = List.copyOf(checks);
+            errors = List.copyOf(errors);
         }
     }
 
@@ -96,6 +106,9 @@ public final class VariantPlayer {
     public interface Progress {
         void played(int done, int of);
     }
+
+    /** The fewest characters a text a check looks for has: fewer may be found anywhere. */
+    static final int MIN_CHECKED = 8;
 
     private final Browsers browsers;
     private final Credentials login;
@@ -127,6 +140,9 @@ public final class VariantPlayer {
     /** The base played from end to end, its limits and reactions read: refused, as {@link #playLimits} says. */
     public Base playBase(TestPlan plan, StoppableWork job) throws BrowserException {
         if (plan.loginByHand()) throw new JTestsException(Said.of("variants.loginByHand"));
+        // a login typed with none given would fail at its first field, and say the test fails
+        boolean typesTheLogin = plan.loginSteps().stream().anyMatch(step -> step.value() != null && step.value().contains("{{"));
+        if (typesTheLogin && login.isEmpty()) throw new JTestsException(Said.of("variants.needsLogin"));
         Map<Integer, FieldLimits> limits = new HashMap<>();
         Map<Integer, PageReaction> reactions = new HashMap<>();
         Browser browser = job.waitFor(() -> browsers.launch(false));
@@ -163,13 +179,14 @@ public final class VariantPlayer {
         TestPlan plan = variant.plan();
         int changed = variant.stepNumber();
         String baseValue = base.plan().steps().get(changed - plan.firstStepNumber()).action().value();
-        Target field = plan.steps().get(changed - plan.firstStepNumber()).action().target();
+        BrowserStep changedAction = plan.steps().get(changed - plan.firstStepNumber()).action();
+        Comparison compared = new Comparison(plan.origin(), baseValue, changedAction.value());
         Browser browser = job.waitFor(() -> browsers.launch(false));
         try {
             try {
                 job.waitFor(() -> open(browser, plan));
             } catch (BrowserException failed) {
-                return new Outcome(variant, Verdict.UNSURE, TestPlan.OPEN_STEP, null, null, login.scrub(failed.getMessage()), List.of());
+                return compared.outcome(variant, Verdict.UNSURE, TestPlan.OPEN_STEP, null, null, login.scrub(failed.getMessage()), List.of());
             }
             for (int index = 0; index < plan.steps().size(); index++) {
                 int number = plan.stepNumber(index);
@@ -179,18 +196,19 @@ public final class VariantPlayer {
                     job.waitFor(() -> perform(browser, step.action()));
                 } catch (BrowserException failed) {
                     String why = login.scrub(failed.getMessage());
-                    if (number < changed) return new Outcome(variant, Verdict.UNSURE, number, expected, null, why, List.of());
-                    if (number == changed) return new Outcome(variant, Verdict.NOT_ENTERED, number, expected, null, why, List.of());
-                    PageReaction seen = scrubbed(job.waitFor(browser::reaction));
-                    return new Outcome(variant, Verdict.STEP_NOT_DONE, number, expected, seen, why, checks(browser, job, expected, seen, field));
+                    if (number < changed) return compared.outcome(variant, Verdict.UNSURE, number, expected, null, why, List.of());
+                    if (number == changed) return compared.outcome(variant, Verdict.NOT_ENTERED, number, expected, null, why, List.of());
+                    PageReaction seen = compared.seen(expected, scrubbed(job.waitFor(browser::reaction)));
+                    return compared.outcome(variant, Verdict.STEP_NOT_DONE, number, expected, seen, why, checks(browser, job, expected, seen, changedAction.target()));
                 }
-                if (number == changed && step.action().action() == StepAction.FILL
-                        && !job.waitFor(() -> browser.holds(step.action().target(), step.action().value()))) {
-                    return new Outcome(variant, Verdict.NOT_ENTERED, number, expected, null, "", List.of());
+                if (number == changed && changedAction.action() == StepAction.FILL
+                        && !job.waitFor(() -> browser.holds(changedAction.target(), changedAction.value()))) {
+                    return compared.outcome(variant, Verdict.NOT_ENTERED, number, expected, null, "", List.of());
                 }
                 PageReaction seen = scrubbed(job.waitFor(browser::reaction));
-                if (number >= changed && expected != null && !samePage(expected, seen)) {
-                    return new Outcome(variant, Verdict.DIFFERS, number, expected, seen, "", checks(browser, job, expected, seen, field));
+                if (number >= changed) compared.seen(expected, seen);
+                if (number >= changed && expected != null && !compared.samePage(expected, seen)) {
+                    return compared.outcome(variant, Verdict.DIFFERS, number, expected, seen, "", checks(browser, job, expected, seen, changedAction.target()));
                 }
                 if (step.expected() != null) {
                     try {
@@ -201,15 +219,72 @@ public final class VariantPlayer {
                                 && step.expected().value().contains(baseValue);
                         if (!echo) {
                             Verdict verdict = number < changed ? Verdict.UNSURE : Verdict.CHECK_FAILED;
-                            return new Outcome(variant, verdict, number, expected, seen, login.scrub(failed.getMessage()),
-                                    verdict == Verdict.UNSURE ? List.of() : checks(browser, job, expected, seen, field));
+                            return compared.outcome(variant, verdict, number, expected, seen, login.scrub(failed.getMessage()),
+                                    verdict == Verdict.UNSURE ? List.of() : checks(browser, job, expected, seen, changedAction.target()));
                         }
                     }
                 }
             }
-            return new Outcome(variant, Verdict.SAME, plan.stepNumber(plan.steps().size() - 1), null, null, "", List.of());
+            return compared.outcome(variant, Verdict.SAME, plan.stepNumber(plan.steps().size() - 1), null, null, "", List.of());
         } finally {
             browser.close();
+        }
+    }
+
+    /**
+     * How a variant's pages are compared with the base's: on the site's own terms ({@link PageKey}), the values each
+     * typed in the changed field and the numbers taken out of their titles and headings; and the errors the variant's
+     * pages had that the base's had not, gathered as it goes.
+     */
+    static final class Comparison {
+        private static final Pattern NUMBERS = Pattern.compile("\\d+");
+        private static final Pattern SPACES = Pattern.compile("\\s+");
+        private final URI origin;
+        private final List<String> typed;
+        private final Set<String> errors = new LinkedHashSet<>();
+
+        Comparison(URI origin, String... typed) {
+            this.origin = origin;
+            this.typed = Stream.of(typed).filter(value -> value != null && !value.isBlank()).map(String::strip).toList();
+        }
+
+        /** Whether it is the same page as the base's: its key on the site, its status, its title and headings as {@link #plain}. */
+        boolean samePage(PageReaction base, PageReaction seen) {
+            return Objects.equals(key(base.url()), key(seen.url())) && base.status() == seen.status()
+                    && plain(base.title()).equals(plain(seen.title())) && plain(base.headings()).equals(plain(seen.headings()));
+        }
+
+        /** The page's key on the site, a numbered page's that of its family: {@code /transfers/57} and {@code /transfers/58} are one. */
+        private String key(String url) {
+            String key = origin == null ? null : PageKey.of(origin, url);
+            if (key == null) return url;
+            String family = PageKey.family(key);
+            return family == null ? key : family;
+        }
+
+        /** A text without the values typed — a word of its own, never inside another — nor its numbers, its spaces made one. */
+        String plain(String text) {
+            String plain = text;
+            for (String value : typed) {
+                plain = plain.replaceAll("(?<![\\p{L}\\p{N}])" + Pattern.quote(value) + "(?![\\p{L}\\p{N}])", " ");
+            }
+            plain = NUMBERS.matcher(plain).replaceAll("0");
+            return SPACES.matcher(plain).replaceAll(" ").strip();
+        }
+
+        private List<String> plain(List<String> texts) {
+            return texts.stream().map(this::plain).toList();
+        }
+
+        /** The variant's page, its errors the base's page had not at that step kept; answered as it is. */
+        PageReaction seen(PageReaction base, PageReaction seen) {
+            for (String error : seen.scriptErrors()) if (base == null || !base.scriptErrors().contains(error)) errors.add(error);
+            for (String failed : seen.failedRequests()) if (base == null || !base.failedRequests().contains(failed)) errors.add(failed);
+            return seen;
+        }
+
+        Outcome outcome(Variant variant, Verdict verdict, int stepNumber, PageReaction base, PageReaction seen, String why, List<BrowserStep> checks) {
+            return new Outcome(variant, verdict, stepNumber, base, seen, why, checks, List.copyOf(errors));
         }
     }
 
@@ -233,36 +308,29 @@ public final class VariantPlayer {
     }
 
     /**
-     * Whether it is the same page as the base's: its address's path, its status, title and headings. Not its messages
-     * — they say back what was typed —, nor the fields it marks wrong, which a form shows from the start.
-     */
-    static boolean samePage(PageReaction base, PageReaction seen) {
-        return pathOf(base.url()).equals(pathOf(seen.url())) && base.status() == seen.status() && base.title().equals(seen.title())
-                && base.headings().equals(seen.headings());
-    }
-
-    private static String pathOf(String url) {
-        try {
-            URI address = URI.create(url);
-            return Objects.toString(address.getHost(), "") + ":" + address.getPort() + Objects.toString(address.getPath(), "");
-        } catch (IllegalArgumentException unreadable) {
-            return url;
-        }
-    }
-
-    /**
      * The checks a test of the variant could make there, each verified on the page first: a message or a heading the
      * base's page did not show is visible; and, when the page shows none but kept a field the browser refuses, the
      * changed field is still there — the form was not sent.
      */
     private List<BrowserStep> checks(Browser browser, StoppableWork job, PageReaction base, PageReaction seen, Target field) {
         if (seen == null) return List.of();
-        List<String> shown = new ArrayList<>();
-        for (String text : seen.messages()) if (base == null || !base.messages().contains(text)) shown.add(text);
-        for (String text : seen.headings()) if (base == null || !base.headings().contains(text)) shown.add(text);
         List<BrowserStep> candidates = new ArrayList<>();
-        for (String text : shown.stream().distinct().toList()) {
+        for (int i = 0; i < seen.messages().size(); i++) {
+            String text = seen.messages().get(i);
+            if (base != null && base.messages().contains(text)) continue;
+            // a number may be another the next time — an order's, a date —: the message's words without it come first,
+            // looked for in its element
+            String words = withoutNumbers(text);
+            if (!words.equals(text) && i < seen.messageElements().size()) {
+                candidates.add(new BrowserStep(StepAction.EXPECT_TEXT, Target.of(Target.Kind.CSS, seen.messageElements().get(i)), words,
+                        "The page says “" + words + "”"));
+            }
             candidates.add(new BrowserStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.TEXT, text), null, "“" + text + "” is shown"));
+        }
+        for (String text : seen.headings()) {
+            if (base == null || !base.headings().contains(text)) {
+                candidates.add(new BrowserStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.TEXT, text), null, "“" + text + "” is shown"));
+            }
         }
         if (candidates.isEmpty() && !seen.invalidFields().isEmpty()) {
             candidates.add(new BrowserStep(StepAction.EXPECT_VISIBLE, field, null, "The form is still shown: it was not sent"));
@@ -281,9 +349,20 @@ public final class VariantPlayer {
         return held;
     }
 
+    /** The longest part of a text between its numbers, when it holds some and that part says enough; the text otherwise. */
+    static String withoutNumbers(String text) {
+        String longest = "";
+        for (String part : text.split("[\\p{N}#]+")) {
+            String kept = part.strip();
+            if (kept.length() > longest.length()) longest = kept;
+        }
+        return longest.length() >= MIN_CHECKED && !longest.equals(text.strip()) ? longest : text;
+    }
+
     private PageReaction scrubbed(PageReaction reaction) {
         return new PageReaction(login.scrub(reaction.url()), reaction.status(), login.scrub(reaction.title()), scrubbed(reaction.headings()),
-                scrubbed(reaction.messages()), scrubbed(reaction.invalidFields()), scrubbed(reaction.dialogs()), scrubbed(reaction.scriptErrors()));
+                scrubbed(reaction.messages()), reaction.messageElements(), scrubbed(reaction.invalidFields()), scrubbed(reaction.dialogs()), scrubbed(reaction.scriptErrors()),
+                scrubbed(reaction.failedRequests()));
     }
 
     private List<String> scrubbed(List<String> texts) {

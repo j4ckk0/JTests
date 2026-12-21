@@ -20,6 +20,7 @@ package org.jtools.jtests.core.variant;
  * #L%
  */
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -30,7 +31,13 @@ import java.util.List;
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.StoppableWork;
+import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
+import org.jtools.jtests.core.port.Browser.BrowserException;
+import org.jtools.jtests.core.port.Browser.FieldLimits;
+import org.jtools.jtests.core.step.BrowserStep;
+import org.jtools.jtests.core.step.StepAction;
+import org.jtools.jtests.core.step.Target;
 import org.jtools.jtests.core.port.Browser.PageReaction;
 import org.jtools.jtests.core.port.Browsers;
 import org.junit.jupiter.api.Test;
@@ -58,16 +65,136 @@ class VariantPlayerTest {
     }
 
     @Test
-    void takesTheSamePageByItsAddressStatusTitleAndHeadingsNotItsMessages() {
-        PageReaction base = reaction("https://bank.example/transfer?id=1", 200, List.of("Transfer sent"), List.of("Rent is on its way."));
-        assertTrue(VariantPlayer.samePage(base, reaction("https://bank.example/transfer?id=2", 200, List.of("Transfer sent"), List.of("Éloïse is on its way."))),
-                "the query and the messages say back what was typed");
-        assertFalse(VariantPlayer.samePage(base, reaction("https://bank.example/transfer", 0, List.of("Transfer sent"), List.of())), "no page served");
-        assertFalse(VariantPlayer.samePage(base, reaction("https://bank.example/transfer", 422, List.of("New transfer"), List.of())));
-        assertFalse(VariantPlayer.samePage(base, reaction("https://bank.example/error", 200, List.of("Transfer sent"), List.of())));
+    void takesTheSamePageOnTheSitesTermsTheValuesTypedAndTheNumbersAside() {
+        VariantPlayer.Comparison compared = new VariantPlayer.Comparison(URI.create("https://bank.example"), "Rent", "Éloïse");
+        PageReaction base = reaction("https://bank.example/transfers/57?ref=Rent", 200, "Transfer 57", List.of("Transfer sent", "Reference: Rent"), List.of("Rent is on its way."));
+        assertTrue(compared.samePage(base, reaction("https://bank.example/transfers/58?ref=x", 200, "Transfer 58", List.of("Transfer sent", "Reference: Éloïse"),
+                List.of("Another message"))), "an id, a counter, the value said back, the messages: the same page");
+        assertFalse(compared.samePage(base, reaction("https://bank.example/transfers", 0, "Transfer 57", List.of("Transfer sent", "Reference: Rent"), List.of())), "no page served");
+        assertFalse(compared.samePage(base, reaction("https://bank.example/transfer/new", 422, "Transfer", List.of("New transfer"), List.of())));
+        assertFalse(compared.samePage(base, reaction("https://bank.example/#/error", 200, "Transfer 57", List.of("Transfer sent", "Reference: Rent"), List.of())),
+                "a route is a page of its own");
+        assertEquals("Transfer sent:", compared.plain("Transfer sent: Rent"));
+        assertEquals("Rental 0", compared.plain("Rental 12"), "a value inside a word stays");
     }
 
-    private static PageReaction reaction(String url, int status, List<String> headings, List<String> messages) {
-        return new PageReaction(url, status, "Bank", headings, messages, List.of(), List.of(), List.of());
+    @Test
+    void offersAChecksWordsWithoutTheNumbersThatMayChangeFirst() {
+        assertEquals("is on its way.", VariantPlayer.withoutNumbers("Transfer #58 is on its way."));
+        assertEquals("Above your daily limit of", VariantPlayer.withoutNumbers("Above your daily limit of 1000."));
+        assertEquals("Order 12", VariantPlayer.withoutNumbers("Order 12"), "too few words without it: as it is");
+        assertEquals("Saved", VariantPlayer.withoutNumbers("Saved"));
+    }
+
+    /**
+     * A browser that plays a script: each step's caption names what happens when it is done — "fails" throws, and the
+     * page it shows after it, by caption — and the same browser serves the base's play and the variant's, told apart
+     * by the value typed.
+     */
+    private static final class ScriptedBrowser implements org.jtools.jtests.core.port.Browser {
+        private final java.util.function.Function<BrowserStep, PageReaction> after;
+        private final java.util.function.Predicate<BrowserStep> fails;
+        private static final PageReaction FORM = VariantPlayerTest.reaction("https://bank.example/transfer", 200, "Bank", List.of("New transfer"), List.of());
+        private PageReaction now = FORM;
+
+        ScriptedBrowser(java.util.function.Predicate<BrowserStep> fails, java.util.function.Function<BrowserStep, PageReaction> after) {
+            this.fails = fails;
+            this.after = after;
+        }
+
+        @Override public Login open(URI url, Credentials credentials) { throw new UnsupportedOperationException(); }
+        @Override public void openForLoginByHand(URI url, Credentials credentials) { now = FORM; }
+        @Override public PageSnapshot snapshot() { throw new UnsupportedOperationException(); }
+        @Override public boolean asksForLogin() { return false; }
+        @Override public Login logIn(Credentials credentials) { throw new UnsupportedOperationException(); }
+        @Override public PageDom dom() { throw new UnsupportedOperationException(); }
+        @Override public byte[] screenshot() { return new byte[0]; }
+        @Override public int count(Target target) { return 1; }
+        @Override public void highlight(BrowserStep step, int number) {}
+        @Override public void clearHighlight() {}
+        @Override public void close() {}
+
+        @Override
+        public FieldLimits limits(Target target) {
+            return new FieldLimits("textbox", "", true, "", "", "", 2, 18, "", List.of(), false);
+        }
+
+        @Override
+        public boolean holds(Target target, String value) { return true; }
+
+        @Override
+        public void perform(BrowserStep step) throws BrowserException {
+            if (fails.test(step)) throw new BrowserException(step.caption() + " failed");
+            PageReaction shown = after.apply(step);
+            if (shown != null) now = shown;
+        }
+
+        @Override
+        public PageReaction reaction() { return now; }
+    }
+
+    private static final BrowserStep REFERENCE = new BrowserStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Reference"), "Rent", "Type the reference");
+    private static final BrowserStep SENT = new BrowserStep(StepAction.EXPECT_TEXT, Target.of(Target.Kind.CSS, "h2"), "Reference: Rent", "The reference is said back");
+    private static final BrowserStep CONTINUE = new BrowserStep(StepAction.CLICK, Target.role("button", "Continue"), null, "Continue");
+    private static final BrowserStep DONE = new BrowserStep(StepAction.CLICK, Target.role("link", "Done"), null, "Done");
+    private static final TestPlan TRANSFER = new TestPlan("PayRent", "", URI.create("https://bank.example/transfer"), null,
+            List.of(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Username"), "{{username}}", "Type the username")), false, null,
+            List.of(new PlanStep(REFERENCE, SENT), PlanStep.of(CONTINUE), PlanStep.of(DONE)));
+    private static final PageReaction SENT_PAGE = reaction("https://bank.example/transfer/sent/57", 200, "Bank", List.of("Transfer sent"), List.of());
+
+    /**
+     * The variant that types "Café" as the reference, on a site that passes the base and, once that value is typed,
+     * fails the steps {@code failsOnceTyped} names.
+     */
+    private static VariantPlayer.Outcome played(java.util.function.Predicate<BrowserStep> failsOnceTyped) throws Exception {
+        boolean[] typed = {false};
+        ScriptedBrowser browser = new ScriptedBrowser(step -> {
+            if (step.action() == StepAction.FILL && "Café".equals(step.value())) typed[0] = true;
+            return typed[0] && failsOnceTyped.test(step);
+        }, step -> step.caption().equals("Continue") ? SENT_PAGE : null);
+        VariantPlayer player = new VariantPlayer(new Browsers() {
+            @Override
+            public org.jtools.jtests.core.port.Browser launch(boolean visible) { return browser; }
+        }, new Credentials("alice", "secret"));
+        VariantPlayer.Base base = player.playBase(TRANSFER, new StoppableWork("stopped"));
+        TestPlan plan = LimitVariants.withValue(TRANSFER, 0, "Café", "PayRentStep3Accents");
+        return player.play(base, new LimitVariants.Variant("PayRentStep3Accents", 3, new LimitValues.LimitValue(LimitValues.Kind.ACCENTS, "Café"), plan),
+                new StoppableWork("stopped"));
+    }
+
+    @Test
+    void skipsTheChangedStepsOwnCheckOfTheValueTheTestTyped() throws Exception {
+        assertEquals(VariantPlayer.Verdict.SAME, played(step -> false).verdict());
+        assertEquals(VariantPlayer.Verdict.SAME, played(step -> step == SENT).verdict(), "it looks for “Rent”, which the test typed: not the site's doing");
+    }
+
+    @Test
+    void tellsAStepThatCouldNoLongerBeDoneByItsNumberTheLoginCounted() throws Exception {
+        VariantPlayer.Outcome outcome = played(step -> step.caption().equals("Done"));
+        assertEquals(VariantPlayer.Verdict.STEP_NOT_DONE, outcome.verdict());
+        assertEquals(5, outcome.stepNumber(), "opening 1, the login 2, the reference 3, Continue 4, Done 5");
+        assertTrue(outcome.why().contains("Done failed"));
+    }
+
+    @Test
+    void cutsAVariantKeptWithItsLoginAtTheStepNumberedTheLoginCounted() throws Exception {
+        VariantPlayer.Outcome outcome = played(step -> step.caption().equals("Done"));
+        TestPlan kept = Variants.keptPlan(new VariantPlayer.Outcome(outcome.variant(), outcome.verdict(), outcome.stepNumber(), outcome.base(),
+                outcome.seen(), outcome.why(), List.of(new BrowserStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.TEXT, "Transfer sent"), null,
+                        "Sent")), List.of()), 0);
+        assertEquals(3, kept.steps().size(), "the reference, Continue, then the check in place of Done");
+        assertEquals(StepAction.EXPECT_VISIBLE, kept.steps().get(2).action().action());
+        assertEquals(1, kept.loginSteps().size());
+    }
+
+    @Test
+    void refusesATestThatTypesTheLoginWhenNoneWasGiven() {
+        VariantPlayer player = new VariantPlayer(NO_BROWSER, Credentials.none());
+        JTestsException refused = assertThrows(JTestsException.class, () -> player.playBase(TRANSFER, new StoppableWork("stopped")));
+        assertTrue(refused.getMessage().contains("login"), refused.getMessage());
+    }
+
+    private static PageReaction reaction(String url, int status, String title, List<String> headings, List<String> messages) {
+        return new PageReaction(url, status, title, headings, messages, List.of(), List.of(), List.of(), List.of(), List.of());
     }
 }

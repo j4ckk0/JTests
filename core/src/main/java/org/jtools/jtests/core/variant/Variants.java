@@ -136,6 +136,9 @@ public final class Variants {
         Outcome outcome = play.outcomes().stream().filter(o -> o.variant().className().equals(variantName)).findFirst()
                 .orElseThrow(() -> new JTestsException(Said.of("variants.unknown", variantName)));
         TestPlan kept = keptPlan(outcome, check);
+        // a test of that name kept before, verifying something else: never written over
+        boolean taken = library.tests(siteId).stream().anyMatch(test -> test.name().equals(kept.className()));
+        if (taken && !samePlan(siteId, kept)) throw new JTestsException(Said.of("variants.nameTaken", kept.className()));
         SavedTest saved = library.save(siteId, kept);
         String suite = play.testName() + "Variants";
         List<TestSuite> suites = library.suites(siteId);
@@ -148,6 +151,18 @@ public final class Variants {
             library.saveSuite(siteId, suite, existing.title(), tests);
         }
         return saved;
+    }
+
+    /**
+     * Whether the site's test of that plan's name has that very plan: both on the site's address as it is now, the
+     * variant's made from its base's plan as the library gives it.
+     */
+    private boolean samePlan(String siteId, TestPlan kept) {
+        try {
+            return library.plan(siteId, kept.className()).equals(kept);
+        } catch (JTestsException writtenOrEditedByHand) {
+            return false;
+        }
     }
 
     /** The variant's plan as a test keeps it ({@link #keep}). */

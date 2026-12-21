@@ -313,6 +313,8 @@ export interface PageReaction {
   invalidFields: string[];
   dialogs: string[];
   scriptErrors: string[];
+  /** The requests of its scripts the server refused or never answered: "POST /api/transfers → 500". */
+  failedRequests: string[];
 }
 
 /** A variant of a test played: the step it changes and how, how the site took it, and at which step. */
@@ -330,6 +332,8 @@ export interface VariantOutcome {
   seen: PageReaction | null;
   /** The checks that held where the site took it otherwise, to choose from when it is kept as a test. */
   checks: Step[];
+  /** The errors its pages had that the test's had not — a script's, a request refused —, whatever the verdict. */
+  errors: string[];
 }
 
 /** A site's play of a test's variants (the monkey test): under way, or how it ended. */

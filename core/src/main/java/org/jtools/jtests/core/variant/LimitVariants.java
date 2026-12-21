@@ -46,7 +46,7 @@ public final class LimitVariants {
 
     /**
      * The variants of {@code base}, its fields' limits by step number, as the base's play read them just before each
-     * step: a step with none read is left as it is. Named {@code <Base>Limit01}, {@code <Base>Limit02}… in order.
+     * step: a step with none read is left as it is. Each named by what it tries ({@link #nameOf}).
      */
     public static List<Variant> of(TestPlan base, Map<Integer, FieldLimits> limits) {
         List<Variant> variants = new ArrayList<>();
@@ -60,11 +60,24 @@ public final class LimitVariants {
                 if (value.value().length() > StepParser.MAX_VALUE) continue;
                 // a list's other option is chosen, never typed; a field's value is typed, never chosen
                 if ((action.action() == StepAction.SELECT) != (value.kind() == LimitValues.Kind.OTHER_OPTION)) continue;
-                String name = base.className() + "Limit" + String.format("%02d", variants.size() + 1);
+                String name = nameOf(base.className(), number, value.kind(), variants);
                 variants.add(new Variant(name, number, value, withValue(base, index, value.value(), name)));
             }
         }
         return variants;
+    }
+
+    /**
+     * A variant's name, said by what it tries — {@code PayRentStep3Max}, {@code PayRentStep2OtherOption2} for the
+     * second of its kind there —, never by its place among the others: kept as a test, it is the same variant when the
+     * test or its fields have changed since.
+     */
+    static String nameOf(String base, int number, LimitValues.Kind kind, List<Variant> before) {
+        StringBuilder words = new StringBuilder();
+        for (String word : kind.name().split("_")) words.append(word.charAt(0)).append(word.substring(1).toLowerCase(java.util.Locale.ROOT));
+        String name = base + "Step" + number + words;
+        int same = (int) before.stream().filter(variant -> variant.stepNumber() == number && variant.value().kind() == kind).count();
+        return same == 0 ? name : name + (same + 1);
     }
 
     /** The base's plan, the step at {@code index} typing or choosing {@code value} instead, named {@code name}. */

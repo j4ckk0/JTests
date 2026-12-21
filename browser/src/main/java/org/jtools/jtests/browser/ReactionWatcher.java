@@ -51,8 +51,10 @@ final class ReactionWatcher {
               return {
                 title: document.title.slice(0, length),
                 headings: unique([...document.querySelectorAll('h1, h2')].filter(shown).map(text)),
-                messages: unique([...document.querySelectorAll('[role=alert], [role=status], [aria-live=assertive], [aria-live=polite], output')]
-                  .filter(shown).map(text)),
+                messages: [...new Map([...document.querySelectorAll('[role=alert], [role=status], [aria-live=assertive], [aria-live=polite], output')]
+                  .filter(shown).filter((e) => text(e)).map((e) => [text(e), /^[a-z]+$/.test(e.getAttribute('role') || '') ? '[role="' + e.getAttribute('role') + '"]'
+                    : /^[a-z]+$/.test(e.getAttribute('aria-live') || '') ? '[aria-live="' + e.getAttribute('aria-live') + '"]' : e.tagName.toLowerCase()])).entries()]
+                  .slice(0, 10).map(([text, element]) => ({ text, element })),
                 invalid: unique([...document.querySelectorAll('input, select, textarea')].filter((e) => shown(e) && wrong(e))
                   .map((e) => nameOf(e) + (e.validationMessage ? ': ' + e.validationMessage.slice(0, length) : ''))),
               };
@@ -62,11 +64,19 @@ final class ReactionWatcher {
     private int status;
     private final List<String> dialogs = new ArrayList<>();
     private final List<String> scriptErrors = new ArrayList<>();
+    private final List<String> failedRequests = new ArrayList<>();
 
     /** Follows that page from now on. A dialog is dismissed, as Playwright does when nobody listens. */
     void watch(Page page) {
         page.onResponse(response -> {
-            if (response.request().isNavigationRequest() && response.frame() == page.mainFrame()) status = response.status();
+            if (response.request().isNavigationRequest()) {
+                if (response.frame() == page.mainFrame()) status = response.status();
+            } else if (response.status() >= 400) {
+                keep(failedRequests, request(response.request()) + " → " + response.status());
+            }
+        });
+        page.onRequestFailed(request -> {
+            if (!request.isNavigationRequest()) keep(failedRequests, request(request) + " → no answer");
         });
         page.onDialog(dialog -> {
             keep(dialogs, dialog.message());
@@ -79,15 +89,31 @@ final class ReactionWatcher {
         page.onPageError(error -> keep(scriptErrors, error));
     }
 
-    /** What the page shows now, and what it did since last asked; forgotten once read. */
+    /** What the page shows now, once settled, and what it did since last asked; forgotten once read. */
     PageReaction read(Page page) {
+        // what a page's scripts show after it has loaded — a refusal a fetch brings — is part of how it took the step
+        Settling.ariaTree(page);
         Map<?, ?> read = (Map<?, ?>) page.evaluate(SCRIPT, TEXT_LENGTH);
+        List<Map<?, ?>> messages = read.get("messages") instanceof List<?> shown
+                ? shown.stream().filter(Map.class::isInstance).<Map<?, ?>>map(Map.class::cast).toList() : List.of();
         PageReaction reaction = new PageReaction(page.url(), status, (String) read.get("title"), texts(read.get("headings")),
-                texts(read.get("messages")), texts(read.get("invalid")), List.copyOf(dialogs), List.copyOf(scriptErrors));
+                messages.stream().map(message -> String.valueOf(message.get("text"))).toList(),
+                messages.stream().map(message -> String.valueOf(message.get("element"))).toList(), texts(read.get("invalid")), List.copyOf(dialogs), List.copyOf(scriptErrors),
+                List.copyOf(failedRequests));
         status = 0;
         dialogs.clear();
         scriptErrors.clear();
+        failedRequests.clear();
         return reaction;
+    }
+
+    /** A request by its method and path, never its query: {@code POST /api/transfers}. */
+    private static String request(com.microsoft.playwright.Request request) {
+        try {
+            return request.method() + " " + java.net.URI.create(request.url()).getRawPath();
+        } catch (IllegalArgumentException unreadable) {
+            return request.method();
+        }
     }
 
     private static void keep(List<String> events, String text) {

@@ -56,6 +56,8 @@ public final class LimitValues {
     static final String ACCENTS = "Éloïse Ñúñez 日本 😀";
     /** Quotes and marks a page may write back unescaped. */
     static final String QUOTES = "<b>O'Brien & \"Co\"</b>";
+    /** The same marks, for a field that takes fewer characters. */
+    static final String SHORT_QUOTES = "O'Brien & \"Co\"";
     /** How many of a list's other options are tried. */
     static final int OPTIONS = 3;
 
@@ -99,11 +101,28 @@ public final class LimitValues {
         } else {
             values.add(new LimitValue(Kind.VERY_LONG, "a".repeat(VERY_LONG)));
         }
-        values.add(new LimitValue(Kind.ACCENTS, ACCENTS));
-        values.add(new LimitValue(Kind.QUOTES, QUOTES));
+        // within the field's length: a value it cuts tries nothing
+        String accents = fitted(field, ACCENTS);
+        if (accents != null) values.add(new LimitValue(Kind.ACCENTS, accents));
+        String quotes = fitted(field, QUOTES.length() <= field.maxLength() || field.maxLength() < 0 ? QUOTES : SHORT_QUOTES);
+        if (quotes != null) values.add(new LimitValue(Kind.QUOTES, quotes));
         String wrong = notMatching(field.pattern());
         if (wrong != null) values.add(new LimitValue(Kind.WRONG_FORMAT, wrong));
         return values;
+    }
+
+    /**
+     * That value cut to the field's {@code maxlength} — counted as the browser counts it, in UTF-16 units, never
+     * cutting a letter in two —; null when what is left is shorter than its {@code minlength}, or empty.
+     */
+    static String fitted(FieldLimits field, String value) {
+        if (field.maxLength() < 0 || value.length() <= field.maxLength()) return value;
+        int end = 0;
+        while (end < value.length() && end + Character.charCount(value.codePointAt(end)) <= field.maxLength()) {
+            end += Character.charCount(value.codePointAt(end));
+        }
+        String kept = value.substring(0, end).strip();
+        return kept.isEmpty() || kept.length() < field.minLength() ? null : kept;
     }
 
     /** A value the field's pattern refuses — the browser reads it as the whole value's —, or null: none, or none found. */

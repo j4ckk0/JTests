@@ -61,7 +61,7 @@ const VERDICT: Record<VariantOutcome['verdict'], { text: string; badge: string }
                 <div class="row">
                   <span class="number">{{ outcome.step }}</span>
                   <span class="grow">{{ outcome.caption }}</span>
-                  <span class="badge {{ VERDICT[outcome.verdict].badge }}">{{ VERDICT[outcome.verdict].text | t: outcome.at }}</span>
+                  <span class="badge {{ outcome.errors.length ? 'failed' : VERDICT[outcome.verdict].badge }}">{{ VERDICT[outcome.verdict].text | t: outcome.at }}</span>
                 </div>
                 @if (outcome.seen; as seen) {
                   @if (outcome.verdict !== 'same') {
@@ -78,11 +78,15 @@ const VERDICT: Record<VariantOutcome['verdict'], { text: string; badge: string }
                       @for (text of seen.dialogs; track text) {
                         <li>{{ 'variants.dialog' | t: text }}</li>
                       }
-                      @for (text of seen.scriptErrors; track text) {
-                        <li>{{ 'variants.scriptError' | t: text }}</li>
-                      }
                     </ul>
                   }
+                }
+                @if (outcome.errors.length) {
+                  <ul class="seen errors">
+                    @for (error of outcome.errors; track error) {
+                      <li>{{ 'variants.error' | t: error }}</li>
+                    }
+                  </ul>
                 }
                 @if (outcome.why) {
                   <p class="muted small">{{ outcome.why }}</p>
@@ -151,6 +155,9 @@ const VERDICT: Record<VariantOutcome['verdict'], { text: string; badge: string }
       margin: 0;
       padding-left: 2rem;
     }
+    .errors {
+      color: var(--error-text);
+    }
     .checks {
       display: flex;
       flex-direction: column;
@@ -184,7 +191,7 @@ export class TestVariants {
   }
 
   protected differing(): number {
-    return this.play()?.outcomes.filter((outcome) => ['differs', 'step_not_done', 'check_failed'].includes(outcome.verdict)).length ?? 0;
+    return this.play()?.outcomes.filter((outcome) => ['differs', 'step_not_done', 'check_failed'].includes(outcome.verdict) || outcome.errors.length).length ?? 0;
   }
 
   constructor() {

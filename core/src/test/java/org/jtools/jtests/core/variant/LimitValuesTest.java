@@ -55,6 +55,17 @@ class LimitValuesTest {
     }
 
     @Test
+    void fitsTheAccentsAndQuotesToAShortFieldNeverCuttingALetterInTwo() {
+        List<LimitValue> values = LimitValues.of(text(2, 18, ""), "March rent");
+        assertEquals(LimitValues.SHORT_QUOTES, values.get(7).value(), "the full marks are 21 characters, the field takes 18");
+        assertEquals(LimitValues.ACCENTS, values.get(6).value(), "18 UTF-16 units: it fits");
+        List<LimitValue> eight = LimitValues.of(text(-1, 8, ""), "Rent");
+        assertEquals("Éloïse Ñ", eight.stream().filter(v -> v.kind() == Kind.ACCENTS).findFirst().orElseThrow().value());
+        assertEquals("Éloïse Ñúñez 日本", LimitValues.fitted(text(-1, 17, ""), LimitValues.ACCENTS), "the emoji's two units do not fit in 17");
+        assertEquals(null, LimitValues.fitted(text(13, 13, ""), LimitValues.ACCENTS), "its trailing space taken off, shorter than the field's shortest");
+    }
+
+    @Test
     void triesAVeryLongTextWhereTheFieldHasNoLimit() {
         List<LimitValue> values = LimitValues.of(text(-1, -1, ""), "Alice");
         assertTrue(values.contains(new LimitValue(Kind.VERY_LONG, "a".repeat(LimitValues.VERY_LONG))));
