@@ -113,8 +113,10 @@ public final class Variants {
             LOG.warning(() -> "the variants of " + siteId + "/" + plan.className() + " stopped: " + failed.getClass().getSimpleName());
         }
         if (note.isEmpty() && job.stopAsked()) note = Said.of("variants.stopped");
-        int of = Math.max(play(siteId).of(), found.size());
-        plays.put(siteId, new Play(plan.className(), false, found.size(), of, found, note));
+        // the plays made, as the player counted them: a walk that found nothing to click is played, and shows nothing
+        Play last = play(siteId);
+        int of = Math.max(last.of(), found.size()), played = Math.max(last.played(), found.size());
+        plays.put(siteId, new Play(plan.className(), false, played, of, found, note));
         LOG.info(() -> "variants of " + siteId + "/" + plan.className() + ": " + found.size() + " played");
     }
 

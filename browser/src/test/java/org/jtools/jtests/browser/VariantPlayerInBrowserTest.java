@@ -21,6 +21,7 @@ package org.jtools.jtests.browser;
  */
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -35,6 +36,7 @@ import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 import org.jtools.jtests.core.variant.LimitValues.Kind;
 import org.jtools.jtests.core.variant.RouteVariants;
+import org.jtools.jtests.core.variant.Variant;
 import org.jtools.jtests.core.variant.VariantPlayer;
 import org.jtools.jtests.core.variant.VariantPlayer.Outcome;
 import org.jtools.jtests.core.variant.VariantPlayer.Verdict;
@@ -85,7 +87,14 @@ class VariantPlayerInBrowserTest {
             Outcome accents = outcome(outcomes, 5, Kind.ACCENTS);
             assertEquals(Verdict.SAME, accents.verdict());
             assertEquals(List.of("GET /api/receipt → 500"), accents.errors());
-            assertEquals(outcomes.size(), progress.getLast()[0]);
+            assertEquals(progress.getLast()[1], progress.getLast()[0], "every play counted, a walk that found nothing to click among them");
+            for (Outcome walk : outcomes.stream().filter(o -> o.variant().family() == Variant.Family.RANDOM).toList()) {
+                List<PlanStep> clicks = walk.variant().plan().steps();
+                for (int i = 1; i < clicks.size(); i++) {
+                    assertFalse(clicks.get(i).action().equals(clicks.get(i - 1).action()) && clicks.get(i).action().target().role().equals("button"),
+                            "a button a page kept is not clicked again there: " + walk.variant().className());
+                }
+            }
 
             // the other ways to the same steps: the transfer's page by its address, the form sent with Enter
             assertEquals(Verdict.SAME, route(outcomes, 2, RouteVariants.DIRECT_ADDRESS).verdict());

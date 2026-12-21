@@ -23,6 +23,7 @@ package org.jtools.jtests.core.variant;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -142,10 +143,12 @@ public final class VariantPlayer {
             outcomes.add(play(base, variant, job));
             progress.played(outcomes.size(), of);
         }
+        int played = outcomes.size();
         for (int from : walks) {
             if (job.stopAsked()) break;
-            outcomes.add(wander(base, from, job));
-            progress.played(outcomes.size(), of);
+            Outcome walked = wander(base, from, job);
+            if (walked != null) outcomes.add(walked);
+            progress.played(++played, of);
         }
         return outcomes;
     }
@@ -296,7 +299,8 @@ public final class VariantPlayer {
      * {@link #WALK} clicks, each on a link of the site or a button the page shows, chosen at random — never a way out
      * of the session nor one that deletes or undoes ({@link SiteMapper#risky}) —, until one brings an error: a page
      * served with an error status, a script's error, a request the server refused. A variant made of the steps it took,
-     * named and seeded by where it starts: the same walk each time the test is the same. It ends where the site does.
+     * named and seeded by where it starts: the same walk each time the test is the same. It ends where the site does, or
+     * where nothing is left to click; null when it could click nothing at all, which says nothing.
      */
     public Outcome wander(Base base, int from, StoppableWork job) throws BrowserException {
         TestPlan plan = base.plan();
@@ -316,17 +320,22 @@ public final class VariantPlayer {
                     job.waitFor(() -> perform(browser, step.action()));
                     if (step.expected() != null) job.waitFor(() -> perform(browser, step.expected()));
                 }
-                job.waitFor(browser::reaction);
+                seen = job.waitFor(browser::reaction);
             } catch (BrowserException failed) {
                 return compared.outcome(walk(plan, name, first, steps), Verdict.UNSURE, first - 1, null, null, login.scrub(failed.getMessage()), List.of());
             }
+            int taken = steps.size();
+            // what was clicked on a page, which kept it — a form the browser would not send —, is not clicked there again
+            Map<String, Set<BrowserStep>> clicked = new HashMap<>();
             for (int click = 0; click < WALK && !job.stopAsked(); click++) {
+                Set<BrowserStep> here = clicked.computeIfAbsent(Objects.toString(PageKey.of(plan.origin(), seen.url())), key -> new HashSet<>());
                 List<BrowserStep> choices;
                 try {
                     choices = new ArrayList<>(choices(job.waitFor(browser::outline), plan.origin()));
                 } catch (BrowserException unread) {
                     break;
                 }
+                choices.removeAll(here);
                 BrowserStep chosen = null;
                 // an element that has gone, or that several share, is not clicked: another is
                 for (int attempt = 0; attempt < 3 && chosen == null && !choices.isEmpty(); attempt++) {
@@ -339,6 +348,7 @@ public final class VariantPlayer {
                     }
                 }
                 if (chosen == null) break;
+                here.add(chosen);
                 steps.add(PlanStep.of(chosen));
                 seen = compared.seen(known, scrubbed(job.waitFor(browser::reaction)));
                 if (seen.status() >= 400) compared.error("Page served with status " + seen.status() + ": " + pathOf(seen.url()));
@@ -348,6 +358,7 @@ public final class VariantPlayer {
                 // off the site, nothing is the site's: the walk ends
                 if (PageKey.of(plan.origin(), seen.url()) == null) break;
             }
+            if (steps.size() == taken) return null;
             return compared.outcome(walk(plan, name, first, steps), Verdict.SAME, plan.stepNumber(steps.size() - 1), null, seen, "", List.of());
         } finally {
             browser.close();
@@ -397,7 +408,7 @@ public final class VariantPlayer {
 
     /** The errors of the base's play, every page of it: those the site has whichever way it is used. */
     private static PageReaction knownErrors(Base base) {
-        Set<String> scripts = new java.util.LinkedHashSet<>(), requests = new java.util.LinkedHashSet<>();
+        Set<String> scripts = new LinkedHashSet<>(), requests = new LinkedHashSet<>();
         for (PageReaction page : base.reactions().values()) {
             scripts.addAll(page.scriptErrors());
             requests.addAll(page.failedRequests());
