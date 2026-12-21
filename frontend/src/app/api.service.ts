@@ -297,6 +297,54 @@ export interface Site {
   name: string;
   url: string;
   loginSet: boolean;
+  /** Whether the user let a test's variants send the site's forms: asked once, kept with the site. */
+  variantsMaySend: boolean;
+}
+
+/** What a page showed after a step, as a person sees it: never what a field holds. */
+export interface PageReaction {
+  url: string;
+  /** The HTTP status of the page it led to; 0 when it led to none. */
+  status: number;
+  title: string;
+  headings: string[];
+  messages: string[];
+  /** The fields the page or the browser says are wrong: "Amount: Value must be less than or equal to 5000." */
+  invalidFields: string[];
+  dialogs: string[];
+  scriptErrors: string[];
+}
+
+/** A variant of a test played: the step it changes and how, how the site took it, and at which step. */
+export interface VariantOutcome {
+  name: string;
+  step: number;
+  /** The limit value it tries: empty, max, above_max, too_long, other_option… */
+  kind: string;
+  /** The changed step as the list shows it: "Type the amount → “5000”". */
+  caption: string;
+  verdict: 'same' | 'differs' | 'step_not_done' | 'check_failed' | 'not_entered' | 'unsure';
+  at: number;
+  why: string;
+  base: PageReaction | null;
+  seen: PageReaction | null;
+  /** The checks that held where the site took it otherwise, to choose from when it is kept as a test. */
+  checks: Step[];
+}
+
+/** A site's play of a test's variants (the monkey test): under way, or how it ended. */
+export interface VariantsPlay {
+  site: string;
+  /** Whether the site lets its variants send its forms. */
+  mayPlay: boolean;
+  /** The test whose variants were played; empty before any. */
+  test: string;
+  running: boolean;
+  played: number;
+  of: number;
+  /** Why it stopped short; empty when it did not. */
+  note: string;
+  outcomes: VariantOutcome[];
 }
 
 export interface SavedTest {
@@ -534,6 +582,31 @@ export class ApiService {
   /** The user's notes on the site, given to the model with its map and kept when it is analysed again. */
   saveSiteNotes(site: string, notes: string): Observable<SiteMapView> {
     return this.http.post<SiteMapView>('api/sites/map/notes', { site, notes });
+  }
+
+  // the monkey test: a test's variants
+
+  variants(site: string): Observable<VariantsPlay> {
+    return this.http.get<VariantsPlay>('api/variants', { params: { site } });
+  }
+
+  /** Lets the site's variants send its forms, or no longer. */
+  allowVariants(site: string, allowed: boolean): Observable<VariantsPlay> {
+    return this.http.post<VariantsPlay>('api/variants/allow', { site, allowed });
+  }
+
+  /** Starts playing the test's variants out of sight. */
+  playVariants(site: string, test: string): Observable<VariantsPlay> {
+    return this.http.post<VariantsPlay>('api/variants/play', { site, test });
+  }
+
+  stopVariants(site: string): Observable<VariantsPlay> {
+    return this.http.post<VariantsPlay>('api/variants/stop', { site });
+  }
+
+  /** Keeps a variant as a test, verifying that check of its outcome (its place; ignored for one the site took as the base). */
+  keepVariant(site: string, variant: string, check: number): Observable<VariantsPlay> {
+    return this.http.post<VariantsPlay>('api/variants/keep', { site, variant, check });
   }
 
   // the tests and suites

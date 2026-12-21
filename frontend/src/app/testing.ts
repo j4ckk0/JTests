@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { DownloadableModel, ModelState, Site } from './api.service';
 
 /** The answers every view's first requests get in the tests: one site, its login set, a model chosen. */
-export const SITE: Site = { id: 'shop', name: 'The shop', url: 'https://shop.example/', loginSet: true };
+export const SITE: Site = { id: 'shop', name: 'The shop', url: 'https://shop.example/', loginSet: true, variantsMaySend: false };
 export const MODEL: ModelState = { provider: 'ollama', url: 'http://127.0.0.1:11434', model: 'qwen2.5:7b', remote: false, apiKeySet: false, ready: true, embedded: false, ollamaUrl: 'http://127.0.0.1:11434', claudeModel: 'claude-opus-5-5' };
 
 /** The model JTests downloads, as the server offers it. */

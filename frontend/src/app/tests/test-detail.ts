@@ -11,6 +11,7 @@ import { LocalTime } from '../shared/local-time';
 import { ViewCall, valueOf } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
 import { TestsState } from './tests-state';
+import { TestVariants } from './test-variants';
 import { OUTCOME } from '../shared/status-texts';
 
 /** A step of the plan as the user edits it: which saved step it is, its explanation, whether it keeps its expected result. */
@@ -24,11 +25,11 @@ interface PlanRow {
 /**
  * The test chosen in Tests' list (/tests/OrderTea): run it, open it in Build, export or delete it; the suites that run
  * it; its plan to edit — steps reordered, explained otherwise, deleted, an expected result dropped —, which writes its
- * file again; its Java source, what runs.
+ * file again; its variants, the monkey test ({@link TestVariants}); its Java source, what runs.
  */
 @Component({
   selector: 'app-test-detail',
-  imports: [RouterLink, CodeView, CallStatus, DeleteButton, LocalTime, TextPipe],
+  imports: [RouterLink, CodeView, CallStatus, DeleteButton, LocalTime, TextPipe, TestVariants],
   template: `
     @if (!name()) {
       <p class="panel muted">{{ 'tests.chooseHint' | t }} <a routerLink="/build">{{ 'tests.buildLink' | t }}</a>.</p>
@@ -114,6 +115,10 @@ interface PlanRow {
       </section>
     }
 
+    @if (test()?.demoable) {
+      <app-test-variants [site]="siteId()" [test]="name()!" (keptTest)="state.load(siteId())" />
+    }
+
     @if (source(); as source) {
       <details class="panel">
         <summary>{{ 'tests.javaClass' | t }}</summary>
@@ -180,8 +185,9 @@ export class TestDetail {
   private readonly router = inject(Router);
   protected readonly dialogs = inject(DialogsService);
   private readonly draft = inject(BuildDraftService);
-  private readonly state = inject(TestsState);
+  protected readonly state = inject(TestsState);
   protected readonly call = new ViewCall();
+  protected readonly siteId = computed(() => this.selection.selectedId());
   protected readonly value = valueOf;
   protected readonly OUTCOME = OUTCOME;
   protected readonly source = signal('');

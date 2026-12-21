@@ -8,8 +8,8 @@ import { SiteSelectionService } from '../site-selection.service';
 import { SiteDetail } from './site-detail';
 import { Sites } from './sites';
 
-const SHOP: Site = { id: 'shop', name: 'The shop', url: 'https://shop.example/', loginSet: true };
-const BLOG: Site = { id: 'blog', name: 'The blog', url: 'https://blog.example/', loginSet: false };
+const SHOP: Site = { id: 'shop', name: 'The shop', url: 'https://shop.example/', loginSet: true, variantsMaySend: false };
+const BLOG: Site = { id: 'blog', name: 'The blog', url: 'https://blog.example/', loginSet: false, variantsMaySend: false };
 
 describe('Sites', () => {
   beforeEach(() =>
@@ -132,7 +132,7 @@ describe('Sites', () => {
     button('Create site')?.click();
     const saved = http.expectOne('api/sites/save');
     expect(saved.request.body).toEqual({ id: '', name: 'The wiki', url: 'https://wiki.example/' });
-    saved.flush({ id: 'the-wiki', name: 'The wiki', url: 'https://wiki.example/', loginSet: false });
+    saved.flush({ id: 'the-wiki', name: 'The wiki', url: 'https://wiki.example/', loginSet: false, variantsMaySend: false });
     await harness.fixture.whenStable();
     expect(TestBed.inject(Router).url).toBe('/sites/the-wiki');
   });
