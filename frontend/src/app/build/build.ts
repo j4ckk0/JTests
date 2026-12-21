@@ -11,7 +11,7 @@ import { ViewCall, valueOf } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
 import { BuildDraftService } from './build-draft.service';
 import { BUILD_RUN, OUTCOME } from '../shared/status-texts';
-import { readAgainWhile } from '../shared/poll';
+import { readAgainOnReturn, readAgainWhile } from '../shared/poll';
 
 /**
  * Build, on one screen: the web site, its login and its map; the test — chosen, or a new one named —; the
@@ -76,6 +76,14 @@ export class Build {
   /** The user shows the test what to do in the window: their actions come in as steps. */
   protected readonly showing = computed(() => !!this.state()?.showing);
   protected readonly demo = computed(() => this.state()?.demo ?? null);
+  /** Why Demo cannot start now, as a text key the button's title shows; null when it can. */
+  protected readonly demoWaits = computed(() => {
+    if (this.building()) return 'build.demoWaitsWork';
+    if (this.showing()) return 'build.demoWaitsShowing';
+    if (!this.onChosenTest()) return 'build.demoWaitsTest';
+    if (!this.state()?.steps?.length) return 'build.demoWaitsSteps';
+    return null;
+  });
   /** Each step's result in the test's last run, by step number. */
   protected readonly marks = computed(() => {
     const marks = new Map<number, string>();
@@ -134,6 +142,9 @@ export class Build {
       () => this.api.buildState().subscribe((now) => this.show(now)),
       700,
     );
+    // back on the page, the state is read again: a demo, a run or a test chosen elsewhere meanwhile is shown, and
+    // Demo and Test are not left greyed by a state the server no longer has
+    readAgainOnReturn(() => this.api.buildState().subscribe((now) => this.show(now)));
     // the conversation shows its last line
     effect(() => {
       const lines = this.state()?.chat.length;

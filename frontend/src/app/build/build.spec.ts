@@ -242,6 +242,18 @@ describe('Build', () => {
     expect(show?.title).toContain('once it has finished');
   });
 
+  it('says on a greyed Demo why it waits, and reads the state again when the user comes back to the page', async () => {
+    const { page, http, fixture } = await shown({ ...STATE, working: true });
+    expect(button(page, 'Demo')?.disabled).toBe(true);
+    expect(button(page, 'Demo')?.title).toContain('Demo waits until JTests has done the message');
+    window.dispatchEvent(new Event('focus'));
+    http.expectOne('api/chat').flush(STATE);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(button(page, 'Demo')?.disabled).toBe(false);
+    expect(button(page, 'Demo')?.title).toContain('Play the test in a browser window');
+  });
+
   it('plays the demo in a window from the Demo button, and selects nothing while it is on', async () => {
     const { page, http, fixture } = await shown(STATE);
     button(page, 'Demo')?.click();
