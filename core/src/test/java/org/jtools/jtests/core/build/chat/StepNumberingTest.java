@@ -76,6 +76,16 @@ class StepNumberingTest {
     }
 
     @Test
+    void namesTheStepOnceNamesAndKeepsWhatIsAddedToAStep() throws Exception {
+        assertEquals("after step 6, add: click Finish", StepNumbering.numbered("once the checkout is open, add: click Finish", shop(), 2));
+        assertEquals(java.util.Optional.of(new ChatCommand.Insert(6, false, "add: click Finish")), StepNumbering.readNumbered("after step 6, add: click Finish"));
+        assertEquals("après l'étape 7, ajoute un clic sur OK", StepNumbering.numbered("une fois le paiement fait, ajoute un clic sur OK", shop(), 2));
+        assertEquals("ajoute à l'étape 7 une vérif que le total est affiché",
+                StepNumbering.numbered("ajoute à l'étape du paiement une vérif que le total est affiché", shop(), 2), "the check to add kept");
+        assertEquals("", StepNumbering.numbered("once more, open the cart", shop(), 2), "once more names no step");
+    }
+
+    @Test
     void namesTheLoginByItsFixedNumberNeverTheLogOut() throws Exception {
         List<PlanStep> withLogOut = List.of(step(click("link", "Inbox", "Open the inbox"), null), step(click("button", "Log out", "Log out"), null));
         assertEquals("move step 2 to the very beginning", StepNumbering.numbered("move the login step to the very beginning", withLogOut, 3));

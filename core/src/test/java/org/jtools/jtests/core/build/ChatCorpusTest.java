@@ -64,7 +64,33 @@ class ChatCorpusTest {
         return List.of(new Corpus("shop", "chat-corpus.tsv", StepWordsTest.shop(), 2), new Corpus("library", "chat-corpus-library.tsv", library(), 3),
                 new Corpus("webmail", "chat-corpus-webmail.tsv", webmail(), 3), new Corpus("helpdesk", "chat-corpus-helpdesk.tsv", helpdesk(), 3),
                 new Corpus("trains", "chat-corpus-trains.tsv", trains(), 3), new Corpus("recipes", "chat-corpus-recipes.tsv", recipes(), 2),
-                new Corpus("concerts", "chat-corpus-concerts.tsv", concerts(), 3));
+                new Corpus("concerts", "chat-corpus-concerts.tsv", concerts(), 3), new Corpus("bank", "chat-corpus-bank.tsv", bank(), 3));
+    }
+
+    /**
+     * An online bank's steps 3 to 11, after the login: the current account (checked), a new transfer, the payee, the
+     * amount, the reference, the summary (checked), the transfer confirmed, the recent transactions (checked), log out.
+     */
+    static List<PlanStep> bank() throws Exception {
+        return List.of(
+                StepWordsTest.step(StepWordsTest.click("link", "Current account", "Open the Current account"),
+                        "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"Balance\"},"
+                        + "\"value\":\"Balance\",\"caption\":\"Balance\"}"),
+                StepWordsTest.step(StepWordsTest.click("button", "New transfer", "Start a new transfer"), null),
+                StepWordsTest.step("{\"action\":\"select\",\"target\":{\"by\":\"role\",\"role\":\"combobox\",\"name\":\"Payee\"},\"value\":\"Flat 4B rent\","
+                        + "\"caption\":\"Choose the payee Flat 4B rent\"}", null),
+                StepWordsTest.step("{\"action\":\"fill\",\"target\":{\"by\":\"role\",\"role\":\"textbox\",\"name\":\"Amount\"},\"value\":\"250\","
+                        + "\"caption\":\"Enter the amount 250\"}", null),
+                StepWordsTest.step("{\"action\":\"fill\",\"target\":{\"by\":\"role\",\"role\":\"textbox\",\"name\":\"Reference\"},\"value\":\"March rent\","
+                        + "\"caption\":\"Enter the reference March rent\"}", null),
+                StepWordsTest.step(StepWordsTest.click("button", "Continue", "Continue to the summary"),
+                        "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"Check your transfer\"},"
+                        + "\"value\":\"Check your transfer\",\"caption\":\"Check your transfer\"}"),
+                StepWordsTest.step(StepWordsTest.click("button", "Confirm the transfer", "Confirm the transfer"), null),
+                StepWordsTest.step(StepWordsTest.click("link", "Recent transactions", "Open the recent transactions"),
+                        "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"March rent\"},"
+                        + "\"value\":\"March rent\",\"caption\":\"March rent\"}"),
+                StepWordsTest.step(StepWordsTest.click("button", "Log out", "Log out"), null));
     }
 
     /**
@@ -182,7 +208,9 @@ class ChatCorpusTest {
         for (Corpus corpus : corpora()) for (Case one : corpus(corpus.resource())) {
             List<PlanStep> steps = corpus.steps();
             Outcome outcome = outcome(one.sentence(), steps, corpus.first());
-            boolean pass = one.expected().stream().anyMatch(expected -> expected.equals("none") ? none(outcome, corpus.steps(), corpus.first()) : matches(expected, outcome));
+            int last = corpus.first() + steps.size() - 1;
+            boolean pass = one.expected().stream().anyMatch(expected -> expected.equals("none") ? none(outcome, corpus.steps(), corpus.first())
+                    : matches(expected, outcome) || sameOrder(expected, outcome.got(), corpus.first(), last));
             ChatCommand read = command(one.sentence(), steps, corpus.first());
             report.add(String.join("\t", one.id(), one.half(), one.status(), one.lang(), pass ? "pass" : "FAIL", outcome.route(), outcome.got(),
                     String.join(" | ", one.expected()), one.sentence(), outcome.asked(),
@@ -202,6 +230,20 @@ class ChatCorpusTest {
         System.out.println("chat corpus: " + counts.entrySet().stream().map(entry -> entry.getKey() + " " + entry.getValue()[0] + "/" + entry.getValue()[1])
                 .collect(Collectors.joining(", ")));
         assertEquals(List.of(), broken, "the corpus says what the chat does");
+    }
+
+    @Test
+    void countsAReorderThatLeavesTheStepsInTheOrderExpected() {
+        assertTrue(sameOrder("move 10 after 4", "move 10 before 5", 3, 11));
+        assertTrue(sameOrder("moveToStart 7", "move 7 before 3", 3, 11));
+        assertTrue(sameOrder("moveToEnd 4", "move 4 after 11", 3, 11));
+        assertTrue(sameOrder("swap 3 10", "swap 10 3", 3, 11));
+        assertTrue(sameOrder("swap 8 9", "move 9 before 8", 3, 11), "two steps side by side swapped: one moved past the other");
+        assertTrue(sameOrder("move 6,7 before 5", "move 5 after 7", 3, 11));
+        assertEquals(false, sameOrder("move 10 after 4", "move 10 before 4", 3, 11));
+        assertEquals(false, sameOrder("move 5 after 7", "move 5 after 6", 3, 11));
+        assertEquals(false, sameOrder("move 10 after 4", "move 12 after 4", 3, 11), "no step 12");
+        assertEquals(false, sameOrder("remove 3", "remove 3", 3, 11), "no reorder: matches weighs it");
     }
 
     @Test
@@ -289,6 +331,45 @@ class ChatCorpusTest {
     }
 
     /** Whether an expected outcome is the one the chat came to. */
+    /**
+     * Whether two reorders of steps {@code first} to {@code last} leave them in the same order: "move 10 before 5" is
+     * "move 10 after 4", "moveToStart 7" is "move 7 before 3", "swap 3 10" is "swap 10 3". Never true of anything else.
+     */
+    static boolean sameOrder(String expected, String got, int first, int last) {
+        List<Integer> want = reordered(expected, first, last), done = reordered(got, first, last);
+        return want != null && want.equals(done);
+    }
+
+    /** The steps' order after a move, a move to an edge or a swap; null for any other edit, or one naming no such step. */
+    private static List<Integer> reordered(String edit, int first, int last) {
+        java.util.regex.Matcher move = java.util.regex.Pattern.compile("^(move|moveToStart|moveToEnd|swap) (\\d+(?:,\\d+)*)(?: (before|after) (\\d+)| (\\d+))?$").matcher(edit.strip());
+        if (!move.matches()) return null;
+        List<Integer> order = new ArrayList<>(java.util.stream.IntStream.rangeClosed(first, last).boxed().toList());
+        List<Integer> moved = java.util.Arrays.stream(move.group(2).split(",")).map(Integer::parseInt).toList();
+        if (!order.containsAll(moved)) return null;
+        switch (move.group(1)) {
+            case "swap" -> {
+                if (moved.size() != 1 || move.group(5) == null) return null;
+                int a = order.indexOf(moved.getFirst()), b = order.indexOf(Integer.parseInt(move.group(5)));
+                if (b < 0) return null;
+                java.util.Collections.swap(order, a, b);
+            }
+            case "moveToStart", "moveToEnd" -> {
+                if (move.group(3) != null || move.group(5) != null) return null;
+                order.removeAll(moved);
+                order.addAll(move.group(1).equals("moveToStart") ? 0 : order.size(), moved);
+            }
+            default -> {
+                if (move.group(3) == null) return null;
+                int target = Integer.parseInt(move.group(4));
+                if (moved.contains(target) || !order.contains(target)) return null;
+                order.removeAll(moved);
+                order.addAll(order.indexOf(target) + (move.group(3).equals("after") ? 1 : 0), moved);
+            }
+        }
+        return order;
+    }
+
     static boolean matches(String expected, Outcome outcome) {
         if (List.of("build", "ask", "edit", "question").contains(expected)) return expected.equals(outcome.route());
         if (outcome.got().isEmpty()) return false;

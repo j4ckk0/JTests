@@ -87,6 +87,8 @@ public final class ChatReader {
             + "|est-ce\\s+que\\s+(?:tu\\s+peux|vous\\s+pouvez)|veuillez|merci\\s+de|oops|oups|whoops|zut|mince|euh|hmm"
             // the words a sentence starts with, saying nothing: "ok so remove step 3", "bon alors", "actually, redo it"
             + "|ok(?:ay)?|alright|so|well|actually|anyway|bon|alors|finalement|en\\s+fait|bref|ah|oh|right(?=\\s*,)"
+            // a pause or a "leave it" before a comma: "wait, let me show you", "attendez, …", "laisse, je me connecte"
+            + "|(?:wait|hold\\s+on|one\\s+sec(?:ond)?|attends|attendez|une\\s+seconde|laisse|laissez)(?=\\s*,)"
             // a greeting first: "hi, can you remove step 3?", "bonjour, supprime l'étape 3"
             + "|hi|hello|hey|bonjour|bonsoir|salut|coucou)\\b\\s*[,!.]?\\s*");
     /** The verbs that edit the steps, as "would you mind …" asks them: "swapping", "removing". */
@@ -125,7 +127,10 @@ public final class ChatReader {
             + "(?:\\s+(?:myself|moi-m[eê]me))?(?:\\s+(?:how(?:\\s+to\\s+do\\s+it|\\s+it's\\s+done|\\s+it\\s+works)?|what\\s+to\\s+do|comment(?:\\s+faire|\\s+on\\s+fait)?|quoi\\s+faire"
             + "|ce\\s+qu'il\\s+faut\\s+faire))?"
             // "I'll do it myself in the browser window", "je vais te montrer dans la fenêtre"
-            + "(?:\\s+(?:in\\s+the\\s+(?:browser\\s+)?window|dans\\s+la\\s+fen[eê]tre(?:\\s+du\\s+navigateur)?))?");
+            + "(?:\\s+(?:in\\s+the\\s+(?:browser\\s+)?window|dans\\s+la\\s+fen[eê]tre(?:\\s+du\\s+navigateur)?))?"
+            // why: "it's quicker", "c'est plus simple"
+            + "(?:\\s*[,;:—–-]\\s*(?:it's|it\\s+is|it'll\\s+be|that's|that\\s+is|that'll\\s+be|quicker|faster|easier|simpler|c'est|ce\\s+sera|[çc]a\\s+(?:ira|sera)"
+            + "|plus\\s+(?:simple|rapide|vite))(?!\\p{L})[^\\n]*)?\\s*[.!]?");
     /** "done", "c'est fini": the showing is over. */
     private static final Pattern DONE_SHOWING = Pattern.compile("(?U)(?:done|i'm\\s+done|i\\s+am\\s+done|that's\\s+it|that's\\s+all|finished|i've\\s+finished|i\\s+have\\s+finished"
             + "|stop\\s+(?:showing|recording)|c'est\\s+fini|fini|termin[ée]e?|j'ai\\s+fini|j'ai\\s+termin[ée]|c'est\\s+tout|voil[àa]"
@@ -143,7 +148,8 @@ public final class ChatReader {
     private static final String AS_IT_WAS = "(?:leave|keep)\\s+(?:it|them|that)(?:\\s+(?:as\\s+it\\s+(?:was|is)|the\\s+way\\s+it\\s+(?:was|is)|as\\s+before|alone|like\\s+that))?|(?:laisse|laissez|garde|gardez)(?:-le|-la|-les)?"
             + "(?:\\s+(?:comme\\s+(?:c'[ée]tait|[çc]a|avant)|tel\\s+quel))?";
     /** "not that one", "pas celle-là": the change said back is not the one meant. */
-    private static final String NOT_THAT_ONE = "not\\s+(?:that|this)(?:\\s+one)?|pas\\s+(?:celle|celui|celles|ceux)-(?:l[àa]|ci)";
+    private static final String NOT_THAT_ONE = "not\\s+(?:that|this)(?:\\s+one)?|that's\\s+not\\s+it|pas\\s+(?:celle|celui|celles|ceux)-(?:l[àa]|ci)"
+            + "|c'est\\s+pas\\s+[çc]a|ce\\s+n'est\\s+pas\\s+[çc]a";
     private static final Pattern NO = Pattern.compile("(?U)" + NO_WORD + "(?:\\s*[,;]?\\s*(?:" + NO_WORD + "|thanks|merci|" + NOT_THAT_ONE + "|" + AS_IT_WAS + "))*\\s*[.!]*");
     /**
      * The steps as the object of the edit verb, on the first line: "remove the steps about the cart" — never a page's
@@ -179,7 +185,7 @@ public final class ChatReader {
             + "|(?:swap|exchange|[ée]chang\\w*|invers\\w*)\\s(?:(?!(?<!\\p{L})(?:then|and\\s+go|puis)(?!\\p{L}))[^\\n])*?(?<!\\p{L})(?:steps?|[ée]tapes?)(?!\\p{L})"
             + "|l'[ée]tape\\s+(?!suivante)(?:[\\p{L}\\d'-]+\\s+){0,4}?(?:doit|devrait|pourrait)(?!\\p{L})"
             + "|(?:no\\s+need\\s+to\\s+check|stop\\s+checking|no\\s+longer\\s+check|(?:don't|dont|do\\s+not)\\s+check\\s+(?:that|whether)"
-            + "|ne\\s+v[ée]rifie[sz]?\\s+(?:plus|pas)(?!\\s+(?:la|les|une|des|ma|mes)\\s+cases?(?!\\p{L}))|ne\\s+(?:plus|pas)\\s+v[ée]rifier|arr[eê]te[sz]?\\s+de\\s+v[ée]rifier|(?:plus|pas)\\s+besoin\\s+de\\s+v[ée]rifier)(?!\\p{L})"
+            + "|ne\\s+v[ée]rifie[sz]?\\s+(?:plus|pas)(?!\\s+(?:la|les|une|des|ma|mes)\\s+cases?(?!\\p{L}))|ne\\s+(?:plus|pas)\\s+v[ée]rifier|arr[eê]te[rsz]?\\s+de\\s+v[ée]rifier|(?:plus|pas)\\s+besoin\\s+de\\s+v[ée]rifier)(?!\\p{L})"
             + "|(?:add|ajoute|ajouter)\\s+(?:(?:a|an|another|one|two|\\d+|une|un|deux)\\s+)?(?:new\\s+|nouvelles?\\s+)?(?:steps?|[ée]tapes?)\\s+"
             + "(?:before|after|between|avant|apr[eè]s|entre)(?!\\p{L})"
             + "|do\\s+(?:[\\p{L}\\d'-]+\\s+){0,4}?steps?\\s+(?:twice|again|two\\s+times)(?!\\p{L})"
@@ -194,7 +200,10 @@ public final class ChatReader {
     /** Every step at once, or a value replaced everywhere: no single edit, never steps to add. */
     private static final Pattern EVERY_STEP = Pattern.compile("(?U)(?<!\\p{L})(?:every|each|all(?:\\s+of)?(?:\\s+the)?|chaque|toutes\\s+les)\\s+(?:steps?|[ée]tapes?)(?!\\p{L})"
             + "|^(?:everywhere|partout)(?!\\p{L})"
-            + "|(?:instead\\s+of|au\\s+lieu\\s+de|[àa]\\s+la\\s+place\\s+de)[^\\n]*(?<!\\p{L})(?:everywhere|partout)(?!\\p{L})");
+            + "|(?:instead\\s+of|au\\s+lieu\\s+de|[àa]\\s+la\\s+place\\s+de)[^\\n]*(?<!\\p{L})(?:everywhere|partout)(?!\\p{L})"
+            // "update it wherever 250 appears", "corrige-le partout": a value changed in every step that has it
+            + "|(?:update|change|replace|fix|correct|corrige\\w*|chang\\w*|remplac\\w*|modifi\\w*|mets|mettez)(?!\\p{L})[^\\n]*(?<!\\p{L})(?:everywhere|wherever|partout)(?!\\p{L})"
+            + "|^wherever(?!\\p{L})|^partout\\s+o[ùu](?!\\p{L})");
     /** A line that asks to verify something: "check that the cart shows 1", "vérifie que…", "make sure…". */
     private static final Pattern VERIFY_ASKED = Pattern.compile("(?U)(?<!\\p{L})(?:check|checks|verify|verifies|make\\s+sure|ensure|assert"
             + "|v[ée]rifi\\w*|assure[sz]?[- ](?:toi|vous)|contr[ôo]le[rz]?)(?!\\p{L})");
@@ -278,14 +287,18 @@ public final class ChatReader {
             + "|quelle\\s+est\\s+la\\s+v[ée]rification\\s+(?:de|[àa])|que\\s+v[ée]rifie|qu'est-ce\\s+que\\s+v[ée]rifie)\\s+" + STEP
             + "(?:\\s+(?:do|for|check|verify|v[ée]rifie))?"
             // "l'étape 1 sert à quoi ?", "step 5 is for what?"
-            + "|" + STEP + "\\s+(?:sert\\s+[àa]\\s+quoi|fait\\s+quoi|v[ée]rifie\\s+quoi|is\\s+for\\s+what|does\\s+what|checks\\s+what))\\s*[.!]?");
+            // "l'étape 10, elle vérifie quoi ?": the step first, then what it is asked about
+            + "|" + STEP + "\\s*(?:,\\s*(?:elle|il|it)\\s+)?(?:sert\\s+[àa]\\s+quoi|fait\\s+quoi|v[ée]rifie\\s+quoi|is\\s+for\\s+what|does\\s+what|checks\\s+what))\\s*[.!]?");
     /**
      * A question about a step named by its words, not its number: "what does the borrow step check?", "à quoi sert
      * l'étape de l'emprunt ?" — answered once the words name one step (StepNumbering.question), else with the list.
      */
     static final Pattern ABOUT_A_STEP = Pattern.compile("(?U)(?:what\\s+does|what\\s+is|what's|explain|describe|que\\s+(?:fait|tape|saisit|choisit|coche|ouvre|clique)|qu'est-ce\\s+que\\s+fait|" + fr("expliqu") + "(?:-moi|-nous)?"
             + "|d[ée]cris|c'est\\s+quoi|[àa]\\s+quoi\\s+sert|que\\s+v[ée]rifie|qu'est-ce\\s+que\\s+v[ée]rifie)\\s+(?:[^\\d\\n:]{0,60}?(?<!\\p{L}))?(?:step|l'[ée]tape|[ée]tape)(?!s|\\p{L})"
-            + "[^\\d\\n:]{0,40}");
+            + "[^\\d\\n:]{0,40}"
+            // "l'étape des transactions récentes, elle vérifie quoi ?": the step named first, then the question
+            + "|(?:(?:the\\s+)?(?:l')?(?:step|[ée]tape)(?!s|\\p{L})[^\\d\\n:]{1,60}?|the\\s+(?:[\\p{L}'-]+\\s+){1,3}?step)\\s*,\\s*(?:elle|il|it)\\s+(?:sert\\s+[àa]\\s+quoi|fait\\s+quoi|v[ée]rifie\\s+quoi"
+            + "|is\\s+for\\s+what|does\\s+what|checks\\s+what)\\s*[.!]?");
     /** What a step's expected result is called: "the check of step 4", "la vérification de l'étape 4". */
     private static final String CHECK_NOUN = "(?:the\\s+|a\\s+|la\\s+|les\\s+|une\\s+|le\\s+|l'|un\\s+)?(?:checks?|expected\\s+results?|expectations?|v[ée]rifications?|v[ée]rifs?"
             + "|r[ée]sultats?\\s+attendus?)\\s+(?:of|for|on|from|at|to|de|des|du|[àa]|pour|sur)\\s+";
@@ -308,8 +321,10 @@ public final class ChatReader {
             + "|(?:(?:add|set|change|replace|ajouter?|ajoutez|mets|mettre|changer?|changez|remplacer?|remplacez)\\s+)?" + CHECK_NOUN + ")"
             + STEP + "\\s*[:,;—–-]\\s*(.+)", Pattern.DOTALL);
     /** "make step 6 verify that …", "at step 6, check that …". */
-    private static final Pattern EXPECT_MADE = Pattern.compile("(?:(?:make|have|let)\\s+" + STEP + "\\s+(?:also\\s+)?|(?:at|on|for|[àa]|pour|sur)\\s+" + STEP + "\\s*[:,;—–-]?\\s*)"
-            + "(?:check|verify|expect|show|make\\s+sure|ensure|confirm|assure-toi|assurez-vous|" + fr("v[ée]rifi") + ")(?:\\s+(?:that|que|qu'))?\\s*[:,;—–-]?\\s*(.+)",
+    private static final Pattern EXPECT_MADE = Pattern.compile("(?:(?:make|have|let|(?:i'd|i\\s+would)\\s+like|i\\s+want|(?:je\\s+veux|je\\s+voudrais|j'aimerais)\\s+que)\\s+"
+            + STEP + "\\s+(?:also\\s+|aussi\\s+)?(?:to\\s+)?|(?:at|on|for|[àa]|pour|sur)\\s+" + STEP + "\\s*[:,;—–-]?\\s*)"
+            + "(?:check|verify|expect|show|make\\s+sure|ensure|confirm|assure-toi|assurez-vous|s'assure|s'assurer|contr[ôo]le[rz]?|" + fr("v[ée]rifi") + ")"
+            + "(?:\\s+(?:that|que|qu'))?\\s*[:,;—–-]?\\s*(.+)",
             Pattern.DOTALL);
     /**
      * "also verify the total at step 8", "vérifie aussi le total à l'étape 8": what to check, then the step; "fais vérifier
@@ -320,7 +335,7 @@ public final class ChatReader {
             + "|(?:fais|faites|faire|make\\s+it)\\s+(?:check|verify|v[ée]rifier)\\s+(?:at|on|[àa]|sur)\\s+" + STEP + "\\s*[:,;—–-]?\\s*(?:that\\s+|que\\s+|qu')?(.+)",
             Pattern.DOTALL);
     private static final Pattern LOGIN_BY_HAND = Pattern.compile("(?:(?:(?:i'll|i\\s+will|let\\s+me|i\\s+want\\s+to|i'd\\s+rather)\\s+)?(?:log\\s*in|login|sign\\s*in)|connexion|se\\s+connecter"
-            + "|connecte-toi|connectez-vous|je\\s+(?:vais\\s+)?me\\s+connecter(?:ai|ais)?|je\\s+me\\s+connecte|laisse[sz]?-moi\\s+me\\s+connecter)\\s+(?:by\\s+hand|manually|[àa]\\s+la\\s+main|manuellement|manuelle"
+            + "|connecte-toi|connectez-vous|je\\s+(?:vais\\s+)?me\\s+connecter(?:ai|ais)?|je\\s+(?:vais\\s+)?(?:fais|faire)\\s+la\\s+connexion|i'll\\s+do\\s+the\\s+login|je\\s+me\\s+connecte|laisse[sz]?-moi\\s+me\\s+connecter)\\s+(?:by\\s+hand|manually|[àa]\\s+la\\s+main|manuellement|manuelle"
             + "|(?:by\\s+)?myself|on\\s+my\\s+own|(?:par\\s+)?moi[-\\s]m[eê]me|tout\\s+seul|toute\\s+seule)\\s*(?:instead)?"
             // why: "there's a captcha", "il y a un captcha"
             + "(?:\\s*[,;:—–-]\\s*(?:there's|there\\s+is|it\\s+has|it's|it\\s+asks|because|as|since|the\\s+(?:site|page)|il\\s+y\\s+a|parce\\s+qu|car|c'est|le\\s+site|la\\s+page|[çc]a\\s+demande|il\\s+demande)(?!\\p{L})[^\\n]*)?\\s*[.!]?");
@@ -375,12 +390,31 @@ public final class ChatReader {
      */
     static ChatCommand read(String message) {
         ChatCommand asSaid = readAsSaid(message);
+        if (namesAnotherStep(asSaid)) return new Unclear(message.strip());
         if (!(asSaid instanceof Build || asSaid instanceof Unclear)) return asSaid;
         String placed = SpokenNumbers.ordinalsInFigures(message);
         if (placed.equals(message)) return asSaid;
         ChatCommand byPlace = readAsSaid(placed);
         if (byPlace instanceof Explain || byPlace instanceof ShowSteps) return byPlace;
         return byPlace instanceof Build ? asSaid : new Unclear(message.strip());
+    }
+
+    /** "…, and step 7 …", "…, et l'étape 7 : …": a second step named in a text read as one step's. */
+    private static final Pattern AND_ANOTHER_STEP = Pattern.compile("(?U)(?<!\\p{L})(?:and|et)\\s+(?:(?:the\\s+)?step|l'[ée]tape|[ée]tape|la)\\s*\\d+(?![\\d\\p{L}])");
+
+    /**
+     * Whether a step's new check, caption or way, read as one step's, names a second step after "and": "step 6 should
+     * check the amount and step 7 the reference" is two edits, the model's to read — never step 6 checking the words
+     * "and step 7 the reference".
+     */
+    private static boolean namesAnotherStep(ChatCommand command) {
+        String text = switch (command) {
+            case Expect expect -> expect.request();
+            case Rename rename -> rename.caption();
+            case Change change -> change.instruction();
+            default -> null;
+        };
+        return text != null && AND_ANOTHER_STEP.matcher(lowered(text)).find();
     }
 
     /** What the message asks, its words read as they are. */
@@ -509,7 +543,34 @@ public final class ChatReader {
             return new Unclear(said);
         }
         if (EVERY_STEP.matcher(firstLine).find() || EDIT_PHRASE.matcher(firstLine).find()) return new Unclear(said);
+        if (namesATestStep(firstLine)) return new Unclear(said);
         return new Build(said);
+    }
+
+    /** A page's own step reached: "go back to step 2", "passe à l'étape 2", "fais défiler jusqu'à l'étape …" — what comes before it. */
+    static final Pattern TO_A_PAGE_STEP = Pattern.compile("(?U)(?<!\\p{L})(?:(?:move|go|get|skip|jump|proceed|continue|advance|navigate|return|head|come|scroll(?:\\s+(?:down|up))?)"
+            + "(?:\\s+(?:back|on|forward|ahead|straight))?\\s+(?:on\\s+)?to|(?:pass\\w*|va|vas|allez|aller|retourn\\w*|reviens|revenez|revenir|avanc\\w*|saute[rz]?|(?:fais\\s+|faites\\s+)?d[ée]fil\\w*)"
+            + "\\s+(?:directement\\s+)?(?:[àa]|au|jusqu'[àa]))\\s+(?:the\\s+|la\\s+|l')?$");
+    /** A page's own step, said by what it belongs to: "step 3 of the form", "l'étape 2 du formulaire". */
+    private static final Pattern OF_A_PAGE = Pattern.compile("(?U)^\\s*(?:of|du|de\\s+la|de\\s+l'|des|d')(?!\\p{L})");
+    /** A step the user lists to add, its number first: "step 1: open the menu", "étape 2 - se connecter". */
+    private static final Pattern LISTED_STEP = Pattern.compile("(?U)^\\s*(?:steps?|[ée]tapes?)\\s*\\d+\\s*[:.)—–-]");
+
+    /**
+     * Whether the first line names a step of the test by its number with a verb none of the readings above knows —
+     * "shift step 10 up to the beginning", "clonez les étapes 4 à 6": a change, the model's to read, never steps to add.
+     * Not a page's own step: one gone to ("go back to step 2") or a form's ("step 3 of the form"); nor the user's own
+     * list of steps to add, "step 1: open the menu".
+     */
+    private static boolean namesATestStep(String firstLine) {
+        if (LISTED_STEP.matcher(firstLine).lookingAt()) return false;
+        Matcher named = STEP_FIGURES.matcher(firstLine);
+        while (named.find()) {
+            String before = firstLine.substring(0, named.start()).replaceAll("(?:the\\s+|la\\s+|l'|les\\s+)$", "");
+            if (TO_A_PAGE_STEP.matcher(before).find() || OF_A_PAGE.matcher(firstLine.substring(named.end())).lookingAt()) continue;
+            return true;
+        }
+        return false;
     }
 
 

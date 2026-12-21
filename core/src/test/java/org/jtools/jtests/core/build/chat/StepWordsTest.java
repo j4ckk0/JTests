@@ -128,6 +128,17 @@ public class StepWordsTest {
     }
 
     @Test
+    void namesAStepByTheIngFormOfAVerbThatDropsItsE() throws Exception {
+        List<PlanStep> steps = List.of(step("{\"action\":\"select\",\"target\":{\"by\":\"role\",\"role\":\"combobox\",\"name\":\"Payee\"},\"value\":\"Flat 4B rent\","
+                + "\"caption\":\"Choose the payee Flat 4B rent\"}", null), step(click("button", "Continue", "Continue to the summary"), null));
+        assertEquals(true, StepWords.namesAStep("choosing the payee", steps, 2));
+        assertEquals(true, StepWords.namesAStep("continuing to the summary", steps, 2));
+        // a stem too short to stand for a verb: "using" is never "use"
+        assertEquals(false, StepWords.shares(List.of("using"), List.of("use")));
+        assertEquals(false, StepWords.namesAStep("choosing the date", steps, 2));
+    }
+
+    @Test
     void namesTheStepWithTheUsersOwnWordWhenAnotherSharesOnlyItsStart() throws Exception {
         List<PlanStep> end = List.of(
                 step(click("button", "Book", "Book the room"),

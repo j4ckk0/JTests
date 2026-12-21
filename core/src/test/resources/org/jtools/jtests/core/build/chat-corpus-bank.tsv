@@ -1,0 +1,128 @@
+# Everything said in Build's chat to an online bank's test (round 9 held-out set, written from the user guide only).
+# Measured before any change of round 9: English 53 of 60, French 49 of 60 went where they should. Read and fixed on in
+# round 9: spent, no longer a held-out measure.
+# The test (an online bank, captions in English; steps as the chat lists them): 1 Open the site; 2 Log in; 3 Open the Current account (check "Balance"); 4 Start a new transfer; 5 Choose the payee "Flat 4B rent" (chooses it in "Payee"); 6 Enter the amount 250 (types "250" in "Amount"); 7 Enter the reference "March rent" (types it in "Reference"); 8 Continue to the summary (check "Check your transfer"); 9 Confirm the transfer; 10 Open the recent transactions (check "March rent"); 11 Log out.
+# Steps 1 (opening the site) and 2 (the login) are not the test's own: a change of them is refused (none); steps 3 to 11 are the test's own. Only steps 3, 8 and 10 have a check.
+# Notation of expected: alternatives separated by " | "; step numbers as before the change; lists in full, ascending, no spaces; TEXT literal for rename and replace, * (any text) for insert, expect and change; several: A ; B in sentence order. Forms: remove L, removeLast N, removeAfter N, move L before|after N, moveToStart L, moveToEnd L, swap A B (both orders listed), rename N: TEXT, replace OLD -> NEW, change N: *, expect N: *, dropCheck L, insert N before|after: *, insertStart: *, duplicate L, several: ..., none (refused: a step that is not the test's own or does not exist), and here also: show, showYou, explain N, undo, redo, yes, no, loginByHand, question (a question about the site or JTests asked in Build), build (steps to add), ask (change or add? asked first), edit (a change only the model can read); none also covers small talk answered.
+# Reading conventions: a step named by its place is the list's number (the first step = step 1, opening the site; the second step = step 2, the login; both refused as changes), said back for a yes. moveToStart and insertStart put a step at the test's start, after the login. A step named by its words alone is read by JTests as its number; for verbs the guide does not list, the model reading it (edit) is also accepted. Rows whose why says ambiguous list every acceptable reading.
+# Columns: id, half (held), status (new), lang, sentence, expected, why.
+b001	held	new	en	before step 11: open the account overview	insert 11 before: *	guide form, insert before a step
+b002	held	new	en	remove steps 4 to 7	remove 4,5,6,7	guide range form
+b003	held	new	en	remove steps 6, 7 and 10	remove 6,7,10	guide list form
+b004	held	new	en	remove the last 3 steps	removeLast 3 | remove 9,10,11	guide form, last three are 9 to 11
+b005	held	new	en	remove everything after step 9	removeAfter 9 | remove 10,11	guide form
+b006	held	new	en	move step 8 before step 6	move 8 before 6	guide form
+b007	held	new	en	move steps 6 and 7 before step 5	move 6,7 before 5	guide form with a list
+b008	held	new	en	move step 10 to the end	moveToEnd 10 | move 10 after 11	guide form, to the end
+b009	held	new	en	move step 4 to the start	moveToStart 4 | move 4 before 3	guide form; the start is after the login
+b010	held	new	en	swap steps 6 and 7	swap 6 7 | swap 7 6	guide form
+b011	held	new	en	after step 9: check that "Transfer sent" is shown	insert 9 after: *	a check of its own goes after a step
+b012	held	new	en	at the start: close the security notice	insertStart: * | insert 3 before: *	guide form, at the start after the login
+b013	held	new	en	change step 6: type 300 instead	change 6: *	guide form
+b014	held	new	en	rename step 8: Review the transfer	rename 8: Review the transfer	guide form
+b015	held	new	en	step 9 should check: the message "Transfer sent"	expect 9: *	guide form of a step's check
+b016	held	new	en	check at step 7: the reference field shows March rent	expect 7: *	guide's other form of a step's check
+b017	held	new	en	drop the check of step 10	dropCheck 10	guide form; step 10 has a check
+b018	held	new	en	drop the checks of steps 8 to 10	dropCheck 8,9,10 | dropCheck 8,10 | none	ambiguous: step 9 in the range has no check; guide silent on a range partly without checks
+b019	held	new	en	use "April rent" instead of "March rent" everywhere	replace March rent -> April rent	guide value form; typed at 7, checked at 10
+b020	held	new	en	duplicate step 7	duplicate 7	guide form
+b021	held	new	en	repeat steps 5 to 7	duplicate 5,6,7	guide repeat form
+b022	held	new	en	show me the steps	show	asks for the list, nothing changes
+b023	held	new	en	what does step 8 check?	explain 8	question about a step
+b024	held	new	en	undo that	undo	take back
+b025	held	new	en	I'll log in by hand	loginByHand	the login by hand
+b026	held	new	en	could you please remove step 9?	remove 9	polite form, guide says welcome
+b027	held	new	en	ok so remove step eleven	remove 11	filler, number in words
+b028	held	new	en	actually, delete steps 6 and 7	remove 6,7 | edit	unlisted verb delete
+b029	held	new	en	1. open the Statements tab 2. download the March statement	build	two numbered items: steps to add
+b030	held	new	en	open the savings account	build	a plain step to add
+b031	held	new	en	remove the fourth step	remove 4	step named by its place: the list's step 4
+b032	held	new	en	actually, redo it	redo	redo the change taken back
+b033	held	new	en	move the reference before the payee	move 7 before 5 | edit	steps named by their words
+b034	held	new	en	swap the third step with the last one	swap 3 11 | swap 11 3 | edit	places: step 3 and step 11
+b035	held	new	en	no need to check the balance anymore	dropCheck 3 | edit	check no longer wanted; step 3 checks Balance
+b036	held	new	en	can you make step 10 check "Flat 4B rent" as well	expect 10: * | edit	a step's check asked in other words
+b037	held	new	en	rename the payee step to Pick the landlord	rename 5: Pick the landlord | edit	step named by its words
+b038	held	new	en	romove step 7	remove 7 | edit	typo of remove
+b039	held	new	en	mvoe step 10 before step four	move 10 before 4 | edit	typo, number in words
+b040	held	new	en	after choosing the payee: check that "Flat 4B rent" is selected	insert 5 after: *	step named by its words after after
+b041	held	new	en	add a step before logging out: download the statement	insert 11 before: * | edit	insert before a step named by its words
+b042	held	new	en	remove step 2	none	step 2 is the login, not the test's own
+b043	held	new	en	move the first step after step 3	none	the first step is opening the site, refused
+b044	held	new	en	remove step 14	none	no step 14
+b045	held	new	en	drop the check of step 6	none	step 6 has no check
+b046	held	new	en	remove the rent steps	remove 5,7,10 | remove 5,7 | edit	ambiguous: rent is in 5 and 7, and in step 10's check only
+b047	held	new	en	remove the old payee from the list	build	acts on the site, not on the test
+b048	held	new	en	move 50 pounds to the savings account	build	a transfer on the site, not a move of steps
+b049	held	new	en	make sure the balance is shown on the overview	build	a check in a line of its own: a step to add
+b050	held	new	en	is there a standing order option somewhere?	question	question about the site asked in Build
+b051	held	new	en	how do I export this test as a Maven project?	question	question about JTests asked in Build
+b052	held	new	en	what does the reference step type?	explain 7	question about a step named by its words
+b053	held	new	en	let me show you, it's quicker	showYou	let me show you
+b054	held	new	en	yes please	yes	a yes
+b055	held	new	en	nope, not that one	no	a no
+b056	held	new	en	hi! what can you do?	none	small talk, short answer, no change
+b057	held	new	en	pay 400 instead of 250	ask	instead-of sentence: change or steps to add, asked first
+b058	held	new	en	don't check the recent transactions	ask | dropCheck 10	ambiguous: guide says don't check X is asked about first
+b059	held	new	en	remove step 9 and swap 6 and 7	several: remove 9 ; swap 6 7 | several: remove 9 ; swap 7 6 | edit | none	ambiguous: two changes of different kinds, guide may refuse them together
+b060	held	new	en	step 6 should check the amount shows 250 and step 7 the reference	several: expect 6: * ; expect 7: * | edit	two checks, one per step
+b061	held	new	fr	supprime l'étape 8	remove 8	guide form, said to tu
+b062	held	new	fr	supprimez les étapes 5 à 7	remove 5,6,7	range, said to vous
+b063	held	new	fr	supprimer les étapes 4, 6 et 10	remove 4,6,10	list, infinitive
+b064	held	new	fr	supprime les 2 dernières étapes	removeLast 2 | remove 10,11	the last two are 10 and 11
+b065	held	new	fr	supprime tout après l'étape 8	removeAfter 8 | remove 9,10,11	everything after step 8
+b066	held	new	fr	déplace l'étape 3 après l'étape 6	move 3 after 6	guide form
+b067	held	new	fr	déplacer les étapes 5 à 7 après l'étape 3	move 5,6,7 after 3	range moved, infinitive
+b068	held	new	fr	déplace l'étape 7 au début	moveToStart 7 | move 7 before 3	the start is after the login
+b069	held	new	fr	déplace l'étape 3 à la fin	moveToEnd 3 | move 3 after 11	to the end
+b070	held	new	fr	échange les étapes 5 et 6	swap 5 6 | swap 6 5	swap
+b071	held	new	fr	après l'étape 6 : vérifie que le montant affiché est 250	insert 6 after: *	a check of its own goes after a step
+b072	held	new	fr	avant l'étape 4 : ouvre l'onglet « Payees »	insert 4 before: *	insert before, English caption quoted
+b073	held	new	fr	au début : ferme la bannière des cookies	insertStart: * | insert 3 before: *	at the start, after the login
+b074	held	new	fr	change l'étape 7 : tape « Loyer mars » à la place	change 7: *	change a step
+b075	held	new	fr	renomme l'étape 9 : Valider le virement	rename 9: Valider le virement	rename
+b076	held	new	fr	l'étape 4 doit vérifier : le titre « New transfer »	expect 4: *	a step's check asked for
+b077	held	new	fr	supprime la vérification de l'étape 3	dropCheck 3 | edit	step 3 has a check; supprime la vérification is not the table's wording
+b078	held	new	fr	remplace « 250 » par « 275 » partout	replace 250 -> 275	guide value form; 250 is typed at step 6
+b079	held	new	fr	duplique l'étape 6	duplicate 6	duplicate
+b080	held	new	fr	répète les étapes 6 et 7	duplicate 6,7	repeat steps
+b081	held	new	fr	affiche les étapes stp	show	asks for the list
+b082	held	new	fr	que fait l'étape 9 ?	explain 9	question about a step
+b083	held	new	fr	oups, annule	undo	take back the last change
+b084	held	new	fr	rétablis	redo	redo
+b085	held	new	fr	laisse, je fais la connexion moi-même	loginByHand	login by hand, in other words
+b086	held	new	fr	tu peux supprimer l'étape 4 s'il te plaît ?	remove 4	polite form
+b087	held	new	fr	bon alors, vire-moi l'étape dix	remove 10 | edit	unlisted verb, number in words
+b088	held	new	fr	1. ouvrir l'onglet « Payees » 2. vérifier que « Flat 4B rent » est dans la liste	build	two numbered items: steps to add
+b089	held	new	fr	clique sur « Statements »	build	a plain step to add, English caption
+b090	held	new	fr	supprimez la septième étape	remove 7	step named by its place
+b091	held	new	fr	supprime la dernière étape	remove 11 | removeLast 1	the last step is step 11
+b092	held	new	fr	mets l'étape des transactions récentes avant le récap	move 10 before 8 | edit | ask	ambiguous: mets ... avant may also be read as steps to add
+b093	held	new	fr	inverse l'étape du bénéficiaire et celle du montant	swap 5 6 | swap 6 5 | edit	steps named by their words
+b094	held	new	fr	le récap n'a plus besoin d'être vérifié	dropCheck 8 | edit	check no longer wanted; step 8 has the check
+b095	held	new	fr	ne vérifie plus les transactions récentes	dropCheck 10 | edit	ne vérifie plus: a check to drop, step 10's
+b096	held	new	fr	à l'étape 6, vérifiez aussi que le champ « Amount » contient 250	expect 6: * | edit	a step's check in other words
+b097	held	new	fr	l'étape 10, appelle-la « Voir l'historique »	rename 10: Voir l'historique | edit	rename in other words
+b098	held	new	fr	suprime l'etape 3	remove 3 | edit	typo, no accents
+b099	held	new	fr	deplace l'etape 4 apres l'etape 7	move 4 after 7 | edit	no accents
+b100	held	new	fr	après la saisie de la référence : appuie sur Entrée	insert 7 after: *	step named by its words after après
+b101	held	new	fr	avant la déconnexion : clique sur « Statements »	insert 11 before: * | edit	before a step named by its words
+b102	held	new	fr	supprime l'étape 1	none	opening the site is not the test's own
+b103	held	new	fr	déplacez l'étape 2 après l'étape 5	none	the login is not the test's own
+b104	held	new	fr	supprime l'étape douze	none	no step 12
+b105	held	new	fr	enlève la vérification de l'étape 7	none	step 7 has no check
+b106	held	new	fr	supprime le bénéficiaire « Old flat » sur la page Payees	build	acts on the site, not on the test
+b107	held	new	fr	vire 100 euros sur le livret A	build	a transfer on the site; vire does not mean remove here
+b108	held	new	fr	vérifie que « March rent » apparaît bien dans l'historique	build	a check in a line of its own: a step to add
+b109	held	new	fr	il y a un plafond de virement sur ce site ?	question	question about the site asked in Build
+b110	held	new	fr	c'est quoi la différence entre Demo et Test ?	question	question about JTests asked in Build
+b111	held	new	fr	l'étape des transactions récentes, elle vérifie quoi ?	explain 10	question about a step named by its words
+b112	held	new	fr	attendez, je vais vous montrer	showYou	je vais vous montrer
+b113	held	new	fr	oui vas-y	yes	a yes
+b114	held	new	fr	non c'est pas ça	no	a no
+b115	held	new	fr	merci beaucoup !	none	thanks, no change
+b116	held	new	fr	bonjour !	none	greeting, no change
+b117	held	new	fr	choisis plutôt « Flat 2A rent » à la place de « Flat 4B rent »	ask	instead-of sentence: change or steps to add, asked first
+b118	held	new	fr	refais le virement	build | redo | duplicate 4,5,6,7,8,9 | ask	ambiguous: a transfer on the site, redo, or repeating the transfer steps
+b119	held	new	fr	renomme l'étape 6 : Saisir le montant, et l'étape 7 : Saisir la référence	several: rename 6: Saisir le montant ; rename 7: Saisir la référence | edit	two renames, one per step
+b120	held	new	fr	supprime l'étape 10 et déplace la 9 à la fin	several: remove 10 ; moveToEnd 9 | several: remove 10 ; move 9 after 11 | edit | none	ambiguous: two changes of different kinds, guide may refuse them together

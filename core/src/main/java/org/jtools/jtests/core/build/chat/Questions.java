@@ -42,14 +42,16 @@ public final class Questions {
      * échoue". Never "when", "where", "quand", "comment", which start orders too: "when the cart opens, check the total".
      */
     private static final Pattern ASKING = Pattern.compile("(?U)^(?:what(?:'s|’s)?|which|who(?:'s|’s)?|whose|why|how(?:'s|’s)?(?!\\s+about)|"
-            + "(?:[àa]|de|pour)\\s+quoi|qu['’]est-ce|quel(?:le)?s?|lequel|laquelle|lesquel(?:le)?s|pourquoi|combien|y\\s+a-t-il|y-a-t-il)(?![\\p{L}])");
+            + "(?:[àa]|de|pour)\\s+quoi|qu['’]est-ce|c['’]est\\s+quoi|quel(?:le)?s?|lequel|laquelle|lesquel(?:le)?s|pourquoi|combien|y\\s+a-t-il|y-a-t-il)(?![\\p{L}])");
     /** A question's first words when a question mark ends it: "where is the logout?", "comment exporter mes tests ?". */
-    private static final Pattern ASKED = Pattern.compile("(?U)^(?:where(?:'s|’s)?|when|qu['’]|que|quoi|où|quand|qui|comment|est-ce|"
+    private static final Pattern ASKED = Pattern.compile("(?U)^(?:where(?:'s|’s)?|when|qu['’]|que|quoi|où|quand|qui|comment|est-ce|il\\s+y\\s+a|y\\s+a|"
             + "a-t-on|peut-on|dois-je|puis-je|tell\\s+me|describe|explain|dis-moi|dites-moi|d[ée]cris|d[ée]crivez|explique|expliquez|"
             + "parle-moi|parlez-moi)(?![\\p{L}])");
     /** A question's first word when a question mark ends it: "is there …?", "does the site …?", "can I …?". */
     private static final Pattern AUXILIARY = Pattern.compile("(?U)^(?:is|are|was|were|isn['’]t|aren['’]t|does|do|did|doesn['’]t|don['’]t|"
             + "has|have|had|can\\s+(?:i|we|one)|could\\s+(?:i|we)|may\\s+i|should\\s+(?:i|we)|shall\\s+(?:i|we)|will\\s+(?:it|the|this|my)|am\\s+i)(?![\\p{L}])");
+    /** A question word last, as French speaks: "l'étape 10, elle vérifie quoi ?", "ça sert à quoi ?". */
+    private static final Pattern ASKED_LAST = Pattern.compile("(?U)(?<!\\p{L})(?:quoi|o[ùu]|comment|combien|pourquoi)\\s*\\?$");
     /** A French question by inversion: "le site a-t-il …?", "la page est-elle …?", "puis-je …?". */
     private static final Pattern INVERSION = Pattern.compile("(?U)\\p{L}+-(?:t-)?(?:il|elle|ils|elles|on|je|nous|vous)(?![\\p{L}])");
 
@@ -78,13 +80,14 @@ public final class Questions {
      * Whether the message asks a question rather than for something to be done — strictly, as Build takes it: a
      * question would be made steps of, an order taken for a question would not be done. It starts with words no order
      * starts with ("what", "pourquoi"), or a question mark ends it after a question's first words ("where …?",
-     * "comment …?", "tell me about …?"), an auxiliary ("is there …?") or a French inversion ("le site a-t-il …?");
+     * "comment …?", "tell me about …?", "il y a … ?") or a question word last ("… elle vérifie quoi ?"), an auxiliary ("is there …?") or a French inversion ("le site a-t-il …?");
      * never a request ("can you …?", "peux-tu …?"), nor an order said with a doubt ("add it?").
      */
     public static boolean isQuestion(String message) {
         String said = FILLER.matcher(message.strip().toLowerCase(Locale.ROOT)).replaceFirst("");
         if (said.isEmpty() || REQUEST.matcher(said).lookingAt()) return false;
         if (ASKING.matcher(said).lookingAt()) return true;
-        return said.endsWith("?") && (ASKED.matcher(said).lookingAt() || AUXILIARY.matcher(said).lookingAt() || INVERSION.matcher(said).find());
+        return said.endsWith("?") && (ASKED.matcher(said).lookingAt() || AUXILIARY.matcher(said).lookingAt() || INVERSION.matcher(said).find()
+                || ASKED_LAST.matcher(said).find());
     }
 }

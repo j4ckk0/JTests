@@ -45,7 +45,8 @@ public final class ChangeOrAdd {
             + "(?!that(?!\\p{L})|whether(?!\\p{L}))([^,.;:\\n]+)");
     /** "first of all, …", "tout d'abord, …": the test's start, or a way of speaking — never a bare "first", "d'abord", too common. */
     private static final Pattern FIRST_OF_ALL = Pattern.compile("(?U)^(?:first\\s+of\\s+all|first\\s+thing|before\\s+anything(?:\\s+else)?"
-            + "|tout\\s+d'abord|avant\\s+tout)(?!\\p{L})");
+            + "|tout\\s+d'abord|avant\\s+tout|d[eè]s\\s+le\\s+(?:tout\\s+)?d[ée]but|(?:at|from)\\s+the\\s+(?:very\\s+)?(?:start|beginning)\\s+of\\s+the\\s+test"
+            + "|au\\s+(?:tout\\s+)?d[ée]but\\s+du\\s+test)(?!\\p{L})");
     /** Something put before or after something else — "put the search before the login" —: what, and next to what. */
     private static final Pattern NEXT_TO = Pattern.compile("(?U)^(?:move|put|place|mets|mettre|mettez|d[ée]plac\\w*|plac\\w*)\\s+"
             + "(?!(?:to|on|onto|into|in|at|through|down|up|back|vers|dans|sur|en)(?!\\p{L}))((?:(?!(?<!\\p{L})(?:in|into|on|onto|to|dans|sur|au|aux|[àa])(?!\\p{L}))[^\\n,;:])+?)\\s+(?:right\\s+|just\\s+|juste\\s+)?"
@@ -70,6 +71,9 @@ public final class ChangeOrAdd {
             + "|de\\s+(?:la|l'|ma|mon|mes|ses|son|sa|ta|ton|tes))(?!\\p{L})");
     /** The word "step" itself: a step, whatever else the words say. */
     private static final Pattern STEP_WORD = Pattern.compile("(?U)(?<!\\p{L})(?:steps?|[ée]tapes?|v[ée]rif\\w*|checks?)(?!\\p{L})");
+    /** A step named by its words, as a step: "the payee step", "l'étape du montant", "l'étape qui ouvre le compte". */
+    private static final Pattern A_STEP_BY_ITS_WORDS = Pattern.compile("(?U)(?<!\\p{L})the\\s+((?:(?!(?:next|following|new|previous|other|same)(?!\\p{L}))[\\p{L}\\d'-]+\\s+){1,3}?)step(?!s|\\p{L})"
+            + "|(?<!\\p{L})l'[ée]tape\\s+(?!suivante|pr[ée]c[ée]dente)((?:du|de\\s+la|de\\s+l'|des|de|d'|qui|o[ùu])\\s*[^,.;:!?\\n]+)");
     /** A text in quotes: a new value, never a step's words. */
     private static final Pattern QUOTED = Pattern.compile("\"[^\"]*\"|“[^”]*”|«[^»]*»");
     /** Steps taken out: "take out the dates", "vire la réservation", "dégage l'avant-dernière". */
@@ -110,7 +114,7 @@ public final class ChangeOrAdd {
             + "|intervertis|intervertissez|intervertir)\\s+(.+)$");
     /** Every step from one on: "everything from the train choice onwards", "tout à partir du choix du train"; never "everything from the cart". */
     private static final Pattern FROM_ON = Pattern.compile("(?U)^(?:everything|all(?:\\s+the\\s+steps)?|tout|toutes\\s+les\\s+[ée]tapes)\\s+"
-            + "(?:from\\s+(?=.+\\s(?:on|onwards?)$)|after|starting\\s+(?:at|from|with)|[àa]\\s+partir\\s+(?:du|de\\s+la|de\\s+l'|des|de|d')|apr[eè]s)\\s*(.+?)(?:\\s+(?:on|onwards?))?$");
+            + "(?:from\\s+(?=.+\\s(?:on|onwards?)$)|after|starting\\s+(?:at|from|with)|[àa]\\s+partir\\s+(?:du|de\\s+la|de\\s+l'|des|de|d')|(?:ce\\s+qui\\s+(?:vient|suit|est)\\s+)?apr[eè]s)\\s*(.+?)(?:\\s+(?:on|onwards?))?$");
     /** A step not needed: "the date step isn't needed", "l'avant-dernière ne sert à rien". */
     private static final Pattern USELESS = Pattern.compile("(?U)^(.+?)\\s+(?:(?:isn't|is\\s+not|aren't|are\\s+not)\\s+(?:needed|necessary|useful)"
             + "|(?:is|are)\\s+(?:useless|unnecessary|not\\s+needed)|ne\\s+sert(?:\\s+plus)?\\s+(?:[àa]\\s+)?rien|ne\\s+servent(?:\\s+plus)?\\s+[àa]\\s+rien"
@@ -149,9 +153,9 @@ public final class ChangeOrAdd {
     private static final Pattern CHANGING = Pattern.compile("(?U)^(?:change|modify|edit|change[rz]?|modifie[rz]?)\\s+(.+?)(?:\\s+(?:to|into|so\\s+that|en|pour)\\s+.+|\\s*:.*)?$");
     /** A step added among the test's: "before the booking, add a step …", "insert … between the dates and the hotel". */
     private static final Pattern INSERTING = Pattern.compile("(?U)(?:^|,\\s*)(?:add|insert|put\\s+in|r?ajoute[rz]?|ins[eè]re[rz]?)(?!\\p{L})");
-    private static final Pattern NEXT_TO_A_STEP = Pattern.compile("(?U)(?<!\\p{L})(?:before|after|between|avant|apr[eè]s|entre)\\s+([^,.;:\\n]+?)(?=\\s+(?:that|which|to|qui|pour|une\\s+[ée]tape)(?!\\p{L})|[,.;:\\n]|$)");
-    /** "after", "après": what follows is put after a step. */
-    private static final Pattern AFTER = Pattern.compile("(?U)(?:after|apr[eè]s)(?!\\p{L})");
+    private static final Pattern NEXT_TO_A_STEP = Pattern.compile("(?U)(?<!\\p{L})(?:before|after|between|avant|apr[eè]s|entre|once|une\\s+fois(?:\\s+que)?|d[eè]s\\s+que)\\s+([^,.;:\\n]+?)(?=\\s+(?:that|which|to|qui|pour|une\\s+[ée]tape)(?!\\p{L})|[,.;:\\n]|$)");
+    /** "after", "après", "once", "une fois": what follows is put after a step. */
+    private static final Pattern AFTER = Pattern.compile("(?U)(?:after|apr[eè]s|once|une\\s+fois(?:\\s+que)?|d[eè]s\\s+que)(?!\\p{L})");
     /** The login named: step 2, never one of the test's own. */
     private static final Pattern LOGIN = Pattern.compile("(?U)(?<!\\p{L})(?:log(?:ging)?\\s+in|sign(?:ing)?\\s+in|login|connexion|connect\\w*)(?!\\p{L})");
     private static final Pattern CHANGE = Pattern.compile("(?U)(?:change|a\\s+change|change\\s+(?:it|them|the\\s+steps)"
@@ -182,7 +186,7 @@ public final class ChangeOrAdd {
         // after the last step: where adding steps puts them already
         if (after.find() && StepWords.namesAStep(after.group(1), steps, 2)
                 && !(AFTER.matcher(after.group()).lookingAt() && StepWords.namedBest(after.group(1), steps) == steps.size() - 1)) return true;
-        return editsAStep(lower, steps);
+        return editsAStep(lower, steps) || namesAStepByItsWords(lower, steps);
     }
 
     /** True for a change, false for steps to add, null for any other answer. */
@@ -259,7 +263,7 @@ public final class ChangeOrAdd {
         if (changing.matches() && names(changing.group(1), steps)) return true;
         boolean inserting = INSERTING.matcher(lower).find();
         if (inserting || lower.startsWith("before") || lower.startsWith("after") || lower.startsWith("avant") || lower.startsWith("apr")
-                || lower.startsWith("between") || lower.startsWith("entre")) {
+                || lower.startsWith("between") || lower.startsWith("entre") || lower.startsWith("once") || lower.startsWith("une fois")) {
             Matcher nextTo = NEXT_TO_A_STEP.matcher(QUOTED.matcher(lower).replaceAll(" "));
             while (nextTo.find()) {
                 String place = nextTo.group(1);
@@ -270,6 +274,21 @@ public final class ChangeOrAdd {
                 if (AFTER.matcher(nextTo.group()).lookingAt() && StepWords.namedBest(place, steps) == steps.size() - 1) continue;
                 return true;
             }
+        }
+        return false;
+    }
+
+    /**
+     * Whether the sentence names one of the test's steps as a step, by its words — "push the payee step down below the
+     * reference", "on peut se passer de l'étape qui ouvre le compte" —, whatever it asks of it: never a page's own step
+     * gone to, "go to the payment step".
+     */
+    private static boolean namesAStepByItsWords(String lower, List<PlanStep> steps) {
+        Matcher named = A_STEP_BY_ITS_WORDS.matcher(QUOTED.matcher(lower).replaceAll(" "));
+        while (named.find()) {
+            String words = named.group(1) != null ? named.group(1) : named.group(2);
+            if (ChatReader.TO_A_PAGE_STEP.matcher(lower.substring(0, named.start())).find()) continue;
+            if (StepWords.namesAStep(words, steps, 1)) return true;
         }
         return false;
     }

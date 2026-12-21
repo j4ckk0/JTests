@@ -1,0 +1,109 @@
+# Changes said to an online bank's test (round 9 held-out set, written from the user guide only).
+# Measured with qwen2.5:7b before any change of round 9, each sentence the model reads asked three times: English 79 of 104
+# readings right, 7 wrong with no doubt, 8 doubted, 10 added as a step; French 45 of 84 right, none wrong with no doubt,
+# 14 doubted, 2 read as no change, 23 added as a step. Read and fixed on in round 9: spent, no longer a held-out measure.
+# The test (an online bank, captions in English; steps as the chat lists them): 1 Open the site; 2 Log in; 3 Open the Current account (check "Balance"); 4 Start a new transfer; 5 Choose the payee "Flat 4B rent" (chooses it in "Payee"); 6 Enter the amount 250 (types "250" in "Amount"); 7 Enter the reference "March rent" (types it in "Reference"); 8 Continue to the summary (check "Check your transfer"); 9 Confirm the transfer; 10 Open the recent transactions (check "March rent"); 11 Log out.
+# Steps 1 (opening the site) and 2 (the login) are not the test's own: a change of them is refused (none); steps 3 to 11 are the test's own. Only steps 3, 8 and 10 have a check.
+# Notation of expected: alternatives separated by " | "; step numbers as before the change; lists in full, ascending, no spaces; TEXT literal for rename and replace, * (any text) for insert, expect and change; several: A ; B in sentence order. Forms: remove L, removeLast N, removeAfter N, move L before|after N, moveToStart L, moveToEnd L, swap A B (both orders listed), rename N: TEXT, replace OLD -> NEW, change N: *, expect N: *, dropCheck L, insert N before|after: *, insertStart: *, duplicate L, several: ..., none (refused: a step that is not the test's own or does not exist).
+# Reading conventions: a step named by its place is the list's number (the first step = step 1, opening the site; the second step = step 2, the login; both refused as changes). moveToStart and insertStart put a step at the test's start, after the login. A step named by its words alone is that step's number. Rows whose why says ambiguous list every acceptable reading.
+# Columns: id, lang, sentence, expected, why.
+f001	en	delete step 7, we don't need a reference	remove 7	delete: a removal
+f002	en	get rid of steps 5 through 7	remove 5,6,7	range said with through
+f003	en	take out the amount step	remove 6	step named by its words: step 6
+f004	en	scrap the step that opens the recent transactions	remove 10	the step that opens them is 10
+f005	en	the third step is useless, ditch it	remove 3	place: the list's step 3
+f006	en	lose the final two steps	removeLast 2 | remove 10,11	the final two are 10 and 11
+f007	en	cut the last three, they're flaky	removeLast 3 | remove 9,10,11	last three steps
+f008	en	stop the test after the summary, drop whatever comes next	removeAfter 8 | remove 9,10,11	summary is step 8, the rest goes
+f009	en	delete all the steps following step 9	removeAfter 9 | remove 10,11	everything after 9
+f010	en	the logout should happen before the summary	move 11 before 8	logout is 11, summary is 8
+f011	en	push the payee step down below the reference	move 5 after 7	payee 5 goes after reference 7
+f012	en	bring steps 6 and 7 up before the payee	move 6,7 before 5	two steps moved before step 5
+f013	en	the recent transactions step should come right after the new transfer is started	move 10 after 4	step 10 goes after step 4
+f014	en	make the new transfer the very first thing the test does	moveToStart 4 | move 4 before 3	to the start, after the login
+f015	en	shift step 10 up to the beginning	moveToStart 10 | move 10 before 3	beginning means after the login
+f016	en	the step that opens the current account should go last	moveToEnd 3 | move 3 after 11	step 3 to the end
+f017	en	send step 4 to the bottom of the list	moveToEnd 4 | move 4 after 11	bottom of the list is the end
+f018	en	the recent transactions should be the last thing	moveToEnd 10 | move 10 after 11	step 10 to the end
+f019	en	switch steps 5 and 6 around	swap 5 6 | swap 6 5	switch around: a swap
+f020	en	flip the amount and the reference	swap 6 7 | swap 7 6	steps named by their words
+f021	en	trade places between the third step and the one before last	swap 3 10 | swap 10 3	places: 3 and 10
+f022	en	call step 4 "Start a payment" instead	rename 4: Start a payment	a new caption
+f023	en	relabel the summary step as Review the details	rename 8: Review the details	summary is step 8
+f024	en	retitle step 11: Sign out	rename 11: Sign out	retitle: a rename
+f025	en	the rent is 280 now, update it wherever 250 appears	replace 250 -> 280	a value replaced in every step
+f026	en	the reference is "Rent 03" from now on, not "March rent", fix every step	replace March rent -> Rent 03	typed at 7, checked at 10
+f027	en	the payee was renamed "Flat 4B" on the site, update it everywhere	replace Flat 4B rent -> Flat 4B	the payee is chosen at step 5
+f028	en	step 7 should type "Rent March" instead	change 7: *	one step does something else
+f029	en	make the payee step pick "Flat 2A rent"	change 5: *	the payee step chooses another payee
+f030	en	step 4 should press "Pay someone" rather than start a new transfer	change 4: *	step 4 acts on another element
+f031	en	have step 6 verify that the amount field shows 250	expect 6: *	a check asked for on step 6
+f032	en	make the confirm step assert the "Transfer sent" banner	expect 9: *	confirm step is 9
+f033	en	I'd like step 4 to confirm the "New transfer" heading is there	expect 4: *	a check on step 4
+f034	en	the reference step needs to verify the field holds March rent	expect 7: *	reference step is 7
+f035	en	stop checking the balance	dropCheck 3	step 3 checks Balance
+f036	en	step 10 doesn't need its check	dropCheck 10	step 10's check no longer wanted
+f037	en	forget the checks on the summary and the transactions	dropCheck 8,10	both steps have a check
+f038	en	squeeze in a step between 6 and 7: press Tab	insert 6 after: * | insert 7 before: *	between 6 and 7, either side
+f039	en	right before the confirmation, slip in a check that the total reads 250	insert 9 before: *	before step 9
+f040	en	once the reference is typed, add: tick "Save as template"	insert 7 after: *	after step 7
+f041	en	before the logout, also open the statements page	insert 11 before: *	before step 11
+f042	en	first of all, before anything else in the test, close the cookie banner	insertStart: * | insert 3 before: *	at the start, after the login
+f043	en	begin the test by dismissing the news popup	insertStart: * | insert 3 before: *	at the start, after the login
+f044	en	do the amount step twice	duplicate 6	step 6 done again
+f045	en	copy steps 5 to 7 so they run again	duplicate 5,6,7	three steps done again
+f046	en	give step 9 the caption Send the money, and step 11 the caption Leave the bank	several: rename 9: Send the money ; rename 11: Leave the bank	two renames, in sentence order
+f047	en	make step 3 also assert the account number and step 8 assert the amount 250	several: expect 3: * ; expect 8: *	two checks, one per step
+f048	en	delete step 10 and flip the amount and reference	several: remove 10 ; swap 6 7 | several: remove 10 ; swap 7 6 | none	ambiguous: changes of different kinds, guide may refuse them together
+f049	en	get rid of the login step	none	the login is not the test's own
+f050	en	put step 13 before the summary	none	no step 13
+f051	fr	effacez l'étape 9	remove 9	efface: a removal
+f052	fr	enlève les étapes 6 et 7, on n'en veut plus	remove 6,7	two steps removed
+f053	fr	vire l'étape de la référence	remove 7	reference step is 7
+f054	fr	on peut se passer de l'étape qui ouvre le compte courant	remove 3	the step opening the account is 3
+f055	fr	retirer la quatrième et la cinquième étape	remove 4,5	places: 4 and 5
+f056	fr	enlève les deux dernières	removeLast 2 | remove 10,11	the last two are 10 and 11
+f057	fr	vire les 3 dernieres etapes	removeLast 3 | remove 9,10,11	last three, no accents
+f058	fr	efface tout ce qui vient après la confirmation	removeAfter 9 | remove 10,11	confirmation is step 9
+f059	fr	garde seulement jusqu'à l'étape 7, le reste dégage	removeAfter 7 | remove 8,9,10,11	keep up to 7: the rest removed
+f060	fr	la référence doit passer avant le bénéficiaire	move 7 before 5	reference 7 before payee 5
+f061	fr	mets l'étape 4 juste après la 6	move 4 after 6	step 4 after step 6
+f062	fr	descendez les étapes 5 et 6 sous la référence	move 5,6 after 7	under the reference: after step 7
+f063	fr	remonte l'étape du montant avant le nouveau virement	move 6 before 4	amount 6 before new transfer 4
+f064	fr	place l'étape 10 en tout premier	moveToStart 10 | move 10 before 3	to the start, after the login
+f065	fr	remonte l'étape 7 tout en haut de la liste	moveToStart 7 | move 7 before 3	top of the list: the test's start
+f066	fr	envoie l'étape 3 tout à la fin	moveToEnd 3 | move 3 after 11	to the end
+f067	fr	la confirmation, je la veux en dernier	moveToEnd 9 | move 9 after 11	step 9 last
+f068	fr	reléguer l'étape 5 à la toute fin du test	moveToEnd 5 | move 5 after 11	to the end
+f069	fr	intervertis les étapes 7 et 8	swap 7 8 | swap 8 7	intervertir: a swap
+f070	fr	permute l'étape du récap avec celle de la confirmation	swap 8 9 | swap 9 8	summary 8, confirmation 9
+f071	fr	mets l'étape 4 à la place de la 10, et inversement	swap 4 10 | swap 10 4	each in the other's place
+f072	fr	appelez l'étape 4 « Nouveau virement »	rename 4: Nouveau virement	a new caption
+f073	fr	donne à l'étape 7 le titre « Saisir le libellé »	rename 7: Saisir le libellé	a new title for step 7
+f074	fr	l'étape de déconnexion devrait s'intituler « Se déconnecter »	rename 11: Se déconnecter	logout step is 11
+f075	fr	change 250 en 300 dans toutes les étapes	replace 250 -> 300	a value replaced in every step
+f076	fr	partout où il y a « March rent », mets « Loyer mars »	replace March rent -> Loyer mars	a value replaced everywhere
+f077	fr	le bénéficiaire s'appelle maintenant « Flat 4C rent », corrige-le partout	replace Flat 4B rent -> Flat 4C rent	the payee is chosen at step 5
+f078	fr	l'étape 6 doit plutôt taper 300	change 6: *	one step types something else
+f079	fr	faites choisir « Flat 2B rent » à l'étape du bénéficiaire	change 5: *	payee step chooses another payee
+f080	fr	à l'étape 10, il faudrait ouvrir les virements programmés au lieu des transactions	change 10: *	step 10 does something else
+f081	fr	l'étape 9 devrait contrôler que « Transfer sent » s'affiche	expect 9: *	a check on step 9
+f082	fr	ajoutez a l'etape du montant une verif que le champ vaut 250	expect 6: *	a check on the amount step, 6
+f083	fr	je veux que l'étape 5 s'assure que « Flat 4B rent » est bien sélectionné	expect 5: *	a check on step 5
+f084	fr	fais vérifier le titre « New transfer » par l'étape 4	expect 4: *	a check on step 4
+f085	fr	arreter de verifier le recapitulatif	dropCheck 8	summary step 8 has the check
+f086	fr	l'étape 3 n'a plus à contrôler le solde	dropCheck 3	step 3's check no longer wanted
+f087	fr	oublie les vérifs des étapes 3 et 10	dropCheck 3,10	both have a check
+f088	fr	glisse une étape entre la 5 et la 6 : attendre que la liste se ferme	insert 5 after: * | insert 6 before: *	between 5 and 6, either side
+f089	fr	juste apres la confirmation, rajoutez : telecharger le recu	insert 9 after: *	after step 9
+f090	fr	rajoute avant le récap une étape qui coche « Send me a receipt »	insert 8 before: *	before step 8
+f091	fr	une fois le montant saisi, ajoute un appui sur Tab	insert 6 after: *	after step 6
+f092	fr	dès le début du test, choisis la langue English	insertStart: * | insert 3 before: *	at the start, after the login
+f093	fr	commence par fermer la fenêtre d'aide, avant tout le reste	insertStart: * | insert 3 before: *	at the start, after the login
+f094	fr	l'étape 7, il faut la jouer une deuxième fois juste après	duplicate 7	step 7 done again right after
+f095	fr	clonez les étapes 4 à 6	duplicate 4,5,6	three steps done again
+f096	fr	les étapes 5 et 6 s'appelleront « Choisir le loyer » et « Saisir 250 »	several: rename 5: Choisir le loyer ; rename 6: Saisir 250	two renames, in sentence order
+f097	fr	je voudrais un contrôle de « New transfer » sur l'étape 4, pareil pour « Transfer sent » sur la 9	several: expect 4: * ; expect 9: *	two checks, one per step
+f098	fr	dégage l'étape 3, puis appelle l'étape 8 « Récapitulatif »	several: remove 3 ; rename 8: Récapitulatif | none	ambiguous: changes of different kinds, guide may refuse them together
+f099	fr	échange la première étape avec la dernière	none	the first step is opening the site
+f100	fr	effacer l'étape seize	none	no step 16

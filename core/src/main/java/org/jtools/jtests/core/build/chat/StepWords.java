@@ -322,8 +322,17 @@ public final class StepWords {
         return each;
     }
 
-    /** Whether a word of one is a word of the other, or begins it: "pay" and "payment", "borrow" and "borrowing". */
+    /**
+     * Whether a word of one is a word of the other, or begins it: "pay" and "payment", "borrow" and "borrowing" — or is
+     * its "-ing" form without the "e" it drops: "choosing" and "choose".
+     */
     public static boolean shares(List<String> asked, List<String> stepWords) {
-        return asked.stream().anyMatch(one -> stepWords.stream().anyMatch(other -> one.startsWith(other) || other.startsWith(one)));
+        return asked.stream().anyMatch(one -> stepWords.stream().anyMatch(other -> one.startsWith(other) || other.startsWith(one)
+                || droppedE(one, other) || droppedE(other, one)));
+    }
+
+    /** "choosing" for "choose", "typing" for "type": a stem of three letters or more, the verb that word plus "e". */
+    private static boolean droppedE(String gerund, String verb) {
+        return gerund.endsWith("ing") && gerund.length() >= 6 && verb.equals(gerund.substring(0, gerund.length() - 3) + "e");
     }
 }

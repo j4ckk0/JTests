@@ -65,8 +65,10 @@ public final class StepNumbering {
             + "(the\\s+(?:log\\s*-?\\s*in|login|sign\\s*-?\\s*in)|(la\\s+connexion|l['’]\\s?identification))(?=\\s*[.!]?$|\\s+(?:before|after|to|avant|apr[eè]s|[àa]|au|en)(?!\\p{L})|\\s*:)");
 
     /** Where the words of "the step that…" or "l'étape du…" end: a word that places, joins, goes on or repeats, or a mark. */
-    private static final String NAME_END = "(?=\\s+(?:before|after|and|to|with|then|instead|first|last|avant|apr[eè]s|et|au|à|en|puis|par|" + VERB_AFTER + ")(?![\\p{L}])"
+    private static final String NAME_END = "(?=\\s+(?:before|after|and|to|with|avec|then|instead|first|last|avant|apr[eè]s|et|au|à|en|puis|par|" + VERB_AFTER + ")(?![\\p{L}])"
             + "|\\s+(?:twice|again|once\\s+more|(?:deux|trois)\\s+fois|encore|de\\s+nouveau|[àa]\\s+nouveau)(?![\\p{L}])"
+            // what is added to it begins: "ajoute à l'étape du montant une vérif que …", "… un clic sur OK"
+            + "|\\s+(?:une\\s+(?:v[ée]rif\\w*|[ée]tape|action)|un\\s+(?:contr[ôo]le|clic|appui))(?![\\p{L}])"
             + "|\\s+n['’]|\\s*[,.;:!?]|\\s*$)";
     /** "the payment step", "the sent folder step": one to three words before "step" — never "steps", several. */
     private static final Pattern THE_X_STEP = Pattern.compile("(?U)(?<!\\p{L})the\\s+((?:" + NAME_WORD + "\\s+){1,3})step(?![\\p{L}])");
@@ -76,7 +78,7 @@ public final class StepNumbering {
     private static final Pattern L_ETAPE = Pattern.compile("(?U)(?<!\\p{L})l['’]\\s?[ée]tape\\s+(?:du|de\\s+la|de\\s+l['’]|des|de|d['’]|qui)\\s*(.+?)" + NAME_END);
 
     /** Where the words of several steps end: as a step's name does, but a name joined by "and" goes on. */
-    private static final String NAMES_END = "(?=\\s+(?:before|after|to|with|then|instead|first|last|avant|apr[eè]s|au|à|en|puis|par|" + VERB_AFTER + ")(?![\\p{L}])"
+    private static final String NAMES_END = "(?=\\s+(?:before|after|to|with|avec|then|instead|first|last|avant|apr[eè]s|au|à|en|puis|par|" + VERB_AFTER + ")(?![\\p{L}])"
             + "|\\s+(?:twice|again|once\\s+more|(?:deux|trois)\\s+fois|encore|de\\s+nouveau|[àa]\\s+nouveau)(?![\\p{L}])"
             + "|\\s+n['’]|\\s*[,.;:!?]|\\s*$)";
     /** "the steps about the cart", "the steps of the checkout and the payment". */
@@ -86,8 +88,8 @@ public final class StepNumbering {
     /** "les étapes du panier", "les étapes qui tapent et enregistrent la date". */
     private static final Pattern LES_ETAPES = Pattern.compile("(?U)(?<!\\p{L})les\\s+[ée]tapes\\s+(?:du|de\\s+la|de\\s+l['’]|des|de|d['’]|qui|sur)\\s*(.+?)" + NAMES_END);
 
-    /** The step a place names, not as "the … step": what follows "before" or "after", to the clause's end. */
-    private static final Pattern PLACE_TARGET = Pattern.compile("(?U)(?<!\\p{L})(before|after|avant|apr[eè]s)\\s+"
+    /** The step a place names, not as "the … step": what follows "before", "after" or "once", to the clause's end. */
+    private static final Pattern PLACE_TARGET = Pattern.compile("(?U)(?<!\\p{L})(before|after|avant|apr[eè]s|once|une\\s+fois(?:\\s+que)?|d[eè]s\\s+que)\\s+"
             + "(?!(?:the\\s+)?(?:steps?|every|each|all)(?![\\p{L}])|l['’]\\s?[ée]tapes?|les\\s+[ée]tapes|chaque|toutes?(?![\\p{L}])|\\d)(.+?)" + NAME_END);
     /**
      * A check no longer wanted, the whole sentence, and what names it: "no need to check the loan anymore", "ne vérifie
@@ -201,8 +203,14 @@ public final class StepNumbering {
                 partial |= !StepWords.words(place.group(2)).isEmpty();
                 continue;
             }
-            spans.add(new int[] {start, end});
-            names.add((place.group(1).startsWith("a") && !place.group(1).equals("after") ? "l'étape " : "step ") + (first + named));
+            // "once the reference is typed", "une fois le montant saisi": after that step, said so
+            boolean once = !place.group(1).matches("before|after|avant|apr[eè]s");
+            // "once the reference is typed, …": the whole clause, to its comma, said as "after step 7"
+            int clauseEnd = once ? lower.substring(end).replaceFirst("[,;.!?].*$", "").length() + end : end;
+            spans.add(new int[] {once ? place.start(1) : start, clauseEnd});
+            String french = once ? "après l'étape " : "l'étape ", english = once ? "after step " : "step ";
+            boolean inFrench = once ? !place.group(1).equals("once") : place.group(1).startsWith("a") && !place.group(1).equals("after");
+            names.add((inFrench ? french : english) + (first + named));
         }
         // the steps named by their place from the end: "the last two steps", "l'avant-dernière étape"
         Matcher fromTheEnd = NAMED_FROM_THE_END.matcher(lower);

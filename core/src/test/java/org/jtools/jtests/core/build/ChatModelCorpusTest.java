@@ -121,6 +121,7 @@ class ChatModelCorpusTest {
         tests.put("trains", new Steps(ChatCorpusTest.trains(), 3));
         tests.put("recipes", new Steps(ChatCorpusTest.recipes(), 2));
         tests.put("concerts", new Steps(ChatCorpusTest.concerts(), 3));
+        tests.put("bank", new Steps(ChatCorpusTest.bank(), 3));
         // -Djtests.corpus.sets=helpdesk: those tests' sentences only, a round's held-out set measured alone
         List<String> sets = List.of(System.getProperty("jtests.corpus.sets", "").split(",")).stream().filter(set -> !set.isBlank()).toList();
         List<Case> cases = cases().stream().filter(one -> sets.isEmpty() || sets.contains(one.test())).toList();
@@ -173,7 +174,7 @@ class ChatModelCorpusTest {
                             refused = true;
                         }
                         saidBack = refused ? "" : lastSteps(ChatCorpusTest.shown(command), last);
-                        outcome = scored(one.expected(), refused ? null : saidBack, false);
+                        outcome = scored(one.expected(), refused ? null : saidBack, false, test.first(), last);
                     }
                     default -> {
                         Optional<ChatCommand> read;
@@ -201,7 +202,7 @@ class ChatModelCorpusTest {
                         }
                         saidBack = back == null || back.proposed() == null ? "" : ChatCorpusTest.shown(back.proposed());
                         saidBack = lastSteps(saidBack, last);
-                        outcome = scored(one.expected(), saidBack.isEmpty() ? null : saidBack, back != null && back.doubted());
+                        outcome = scored(one.expected(), saidBack.isEmpty() ? null : saidBack, back != null && back.doubted(), test.first(), last);
                     }
                 }
                 double seconds = (System.nanoTime() - start) / 1e9;
@@ -223,10 +224,13 @@ class ChatModelCorpusTest {
 
     static final List<String> OUTCOMES = List.of("right", "wrong", "doubted", "none", "missed");
 
-    /** One run's outcome: {@code saidBack} null when no edit was said back. */
-    static String scored(List<String> expected, String saidBack, boolean doubted) {
+    /**
+     * One run's outcome: {@code saidBack} null when no edit was said back. A reorder that leaves steps {@code first} to
+     * {@code last} in the order expected is right, said otherwise or not: "move 10 before 5" for "move 10 after 4".
+     */
+    static String scored(List<String> expected, String saidBack, boolean doubted, int first, int last) {
         if (saidBack == null) return expected.contains("none") ? "right" : "none";
-        boolean right = expected.stream().anyMatch(one -> matches(one, saidBack));
+        boolean right = expected.stream().anyMatch(one -> matches(one, saidBack) || ChatCorpusTest.sameOrder(one, saidBack, first, last));
         return right ? "right" : doubted ? "doubted" : "wrong";
     }
 
@@ -269,7 +273,8 @@ class ChatModelCorpusTest {
         Map<String, String[]> sentences = new LinkedHashMap<>();
         for (String[] file : new String[][] {{"chat-corpus.tsv", "shop"}, {"chat-corpus-library.tsv", "library"}, {"chat-corpus-webmail.tsv", "webmail"},
                 {"chat-corpus-helpdesk.tsv", "helpdesk"}, {"chat-corpus-trains.tsv", "trains"},
-                {"chat-corpus-recipes.tsv", "recipes"}, {"chat-corpus-concerts.tsv", "concerts"}}) {
+                {"chat-corpus-recipes.tsv", "recipes"}, {"chat-corpus-concerts.tsv", "concerts"},
+                {"chat-corpus-bank.tsv", "bank"}}) {
             for (String line : lines(file[0])) {
                 String[] fields = line.split("\t", -1);
                 sentences.put(fields[0], new String[] {fields[3], fields[4], file[1]});
@@ -301,6 +306,10 @@ class ChatModelCorpusTest {
         for (String line : lines("chat-model-concerts.tsv")) {
             String[] fields = line.split("\t", -1);
             cases.add(new Case(fields[0], "concerts", fields[1], fields[2], List.of(fields[3].split(" \\| ")), fields[4], "concerts"));
+        }
+        for (String line : lines("chat-model-bank.tsv")) {
+            String[] fields = line.split("\t", -1);
+            cases.add(new Case(fields[0], "bank", fields[1], fields[2], List.of(fields[3].split(" \\| ")), fields[4], "bank"));
         }
         return cases;
     }
