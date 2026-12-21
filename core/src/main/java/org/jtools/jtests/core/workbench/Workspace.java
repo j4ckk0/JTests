@@ -108,7 +108,8 @@ public final class Workspace {
         if (Json.parse(read(file)) instanceof List<?> list) {
             for (Object item : list) {
                 if (item instanceof Map<?, ?> site && site.get("id") instanceof String id && SITE_ID.matcher(id).matches()) {
-                    sites.add(new Site(id, String.valueOf(site.get("name")), String.valueOf(site.get("url"))));
+                    sites.add(new Site(id, String.valueOf(site.get("name")), String.valueOf(site.get("url")),
+                            Boolean.TRUE.equals(site.get("variantsMaySend"))));
                 }
             }
         }
@@ -121,6 +122,7 @@ public final class Workspace {
             json.put("id", site.id());
             json.put("name", site.name());
             json.put("url", site.url());
+            if (site.variantsMaySend()) json.put("variantsMaySend", true);
             return json;
         }).toList()));
     }

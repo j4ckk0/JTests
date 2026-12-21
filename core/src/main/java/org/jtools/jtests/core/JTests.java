@@ -49,6 +49,7 @@ import org.jtools.jtests.core.port.ModelSettingsStore;
 import org.jtools.jtests.core.prompt.PagePrompt;
 import org.jtools.jtests.core.sitemap.SiteMap;
 import org.jtools.jtests.core.sitemap.SiteMaps;
+import org.jtools.jtests.core.variant.Variants;
 import org.jtools.jtests.core.workbench.RunRecord;
 import org.jtools.jtests.core.workbench.SavedTest;
 import org.jtools.jtests.core.workbench.Site;
@@ -80,6 +81,7 @@ public final class JTests {
     /** The rule that JTests never builds, shows, runs nor maps its own page: the workbench's, which refuses it as a site too. */
     private final OwnAddress ownAddress;
     private final SiteMaps siteMaps;
+    private final Variants variants;
     /** The test Build worked on for each site, this session only: a restart opens Build on no test. */
     private final Map<String, String> chatTests = new ConcurrentHashMap<>();
 
@@ -93,6 +95,7 @@ public final class JTests {
         this.movies = new MovieFolder(workbench.workspace().exportsFolder());
         this.conversation = new Conversation(build, this::keepTest, this::editSaved, siteId -> workbench.sites().login(siteId), ownAddress::refuseItself);
         this.siteMaps = new SiteMaps(workbench.workspace(), browsers, modelChoice::model, Clock.systemDefaultZone());
+        this.variants = new Variants(browsers, workbench.sites(), workbench.library());
         build.useSiteMaps(new BuildMaps() {
             @Override
             public SiteMap forPrompt(String siteId) { return mapForTheModel(siteId); }
@@ -130,6 +133,15 @@ public final class JTests {
 
     /** The sites' maps: read, analysed, their notes kept. */
     public SiteMaps siteMaps() { return siteMaps; }
+
+    /** The monkey test: a test's variants, played out of sight, and kept as tests. */
+    public Variants variants() { return variants; }
+
+    /** Starts playing the test's variants out of sight: never on JTests' own page. */
+    public void playVariants(String siteId, String testName) {
+        ownAddress.refuseItself(workbench.sites().require(siteId).url());
+        variants.start(siteId, testName);
+    }
 
     /** Starts analysing the site, out of sight, logged in with the site's login given this session when its page asks for one. */
     public void analyseSite(String siteId) {
@@ -375,5 +387,6 @@ public final class JTests {
         workbench.close();
         build.close();
         siteMaps.close();
+        variants.close();
     }
 }

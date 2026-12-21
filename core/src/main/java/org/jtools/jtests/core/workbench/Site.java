@@ -20,5 +20,20 @@ package org.jtools.jtests.core.workbench;
  * #L%
  */
 
-/** A web site under test: its id (a folder of the workspace), the name the user gave it, and its address. */
-public record Site(String id, String name, String url) {}
+/**
+ * A web site under test: its id (a folder of the workspace), the name the user gave it, its address, and whether the
+ * user lets a test's variants send its forms — a variant types what the test does not, and the site may keep it:
+ * asked once, kept with the site.
+ */
+public record Site(String id, String name, String url, boolean variantsMaySend) {
+
+    /** A site whose variants have not been allowed to send its forms. */
+    public Site(String id, String name, String url) {
+        this(id, name, url, false);
+    }
+
+    /** This site, its variants allowed to send its forms, or not. */
+    public Site withVariantsMaySend(boolean allowed) {
+        return new Site(id, name, url, allowed);
+    }
+}

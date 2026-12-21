@@ -113,6 +113,19 @@ class WorkbenchRulesTest {
     }
 
     @Test
+    void keepsASitesLetForItsVariantsUntilItIsReaddressed(@TempDir Path folder) {
+        Workbench workbench = new Workbench(new Workspace(folder), new FakeExecutor(), Map::of);
+        String id = workbench.sites().save("", "Bank", "https://bank.example/").id();
+        assertFalse(workbench.sites().require(id).variantsMaySend(), "never allowed before the user says so");
+        workbench.sites().letVariantsSend(id, true);
+        assertTrue(new Workbench(new Workspace(folder), new FakeExecutor(), Map::of).sites().require(id).variantsMaySend(), "kept with the site");
+        workbench.sites().save(id, "My bank", "https://bank.example/");
+        assertTrue(workbench.sites().require(id).variantsMaySend(), "renamed: the same site");
+        workbench.sites().save(id, "My bank", "https://bank.other.example/");
+        assertFalse(workbench.sites().require(id).variantsMaySend(), "readdressed: asked again");
+    }
+
+    @Test
     void showsAPlanOnlyWhileItStillSaysWhatTheTestDoes(@TempDir Path folder) throws Exception {
         Workbench workbench = new Workbench(new Workspace(folder), new FakeExecutor(), Map::of);
         Site site = workbench.sites().save("", "Shop", "https://app.example/");

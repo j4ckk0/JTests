@@ -1,0 +1,173 @@
+package org.jtools.jtests.core.variant;
+
+/*-
+ * #%L
+ * JTests core
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Logger;
+
+import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.Said;
+import org.jtools.jtests.core.StoppableWork;
+import org.jtools.jtests.core.plan.PlanStep;
+import org.jtools.jtests.core.plan.TestPlan;
+import org.jtools.jtests.core.port.Browser.BrowserException;
+import org.jtools.jtests.core.port.Browsers;
+import org.jtools.jtests.core.step.BrowserStep;
+import org.jtools.jtests.core.variant.VariantPlayer.Outcome;
+import org.jtools.jtests.core.variant.VariantPlayer.Verdict;
+import org.jtools.jtests.core.workbench.SavedTest;
+import org.jtools.jtests.core.workbench.Site;
+import org.jtools.jtests.core.workbench.Sites;
+import org.jtools.jtests.core.workbench.TestLibrary;
+import org.jtools.jtests.core.workbench.TestSuite;
+
+/**
+ * The monkey test: a test's variants played out of sight ({@link VariantPlayer}) — one play at a time for a site, on
+ * a thread and in browsers of its own, never Build's —, only once the user let them send the site's forms; what each
+ * found kept for the session; a variant kept as a test of its own, cut at the step where the site took it otherwise,
+ * with the check the user chose there, and put in the suite of the test's variants.
+ */
+public final class Variants {
+
+    private static final Logger LOG = Logger.getLogger(Variants.class.getName());
+
+    /**
+     * A site's play of a test's variants: under way, with how many were played of how many (0 of 0 while the test
+     * itself plays); or how it ended — the variants played, and why it stopped short (scrubbed), empty when it did not.
+     */
+    public record Play(String testName, boolean running, int played, int of, List<Outcome> outcomes, Said note) {
+        public static final Play NONE = new Play("", false, 0, 0, List.of(), Said.NOTHING);
+
+        public Play {
+            outcomes = List.copyOf(outcomes);
+        }
+    }
+
+    private final Browsers browsers;
+    private final Sites sites;
+    private final TestLibrary library;
+    private final Map<String, Play> plays = new ConcurrentHashMap<>();
+    private final Map<String, StoppableWork> jobs = new ConcurrentHashMap<>();
+
+    public Variants(Browsers browsers, Sites sites, TestLibrary library) {
+        this.browsers = browsers;
+        this.sites = sites;
+        this.library = library;
+    }
+
+    /** The site's play under way, or its last this session; {@link Play#NONE} before any. */
+    public Play play(String siteId) {
+        return plays.getOrDefault(siteId, Play.NONE);
+    }
+
+    /**
+     * Starts playing the test's limit variants: refused until the user let the site's variants send its forms, while
+     * the site plays some already, and for a test with no plan to play.
+     */
+    public void start(String siteId, String testName) {
+        Site site = sites.require(siteId);
+        if (!site.variantsMaySend()) throw new JTestsException(Said.of("variants.askFirst", site.name()));
+        TestPlan plan = library.plan(siteId, testName);
+        synchronized (plays) {
+            if (play(siteId).running()) throw new JTestsException(Said.of("variants.alreadyPlaying", play(siteId).testName()));
+            plays.put(siteId, new Play(testName, true, 0, 0, List.of(), Said.NOTHING));
+        }
+        StoppableWork job = new StoppableWork(Said.of("variants.stopped").english());
+        jobs.put(siteId, job);
+        VariantPlayer player = new VariantPlayer(browsers, sites.login(siteId));
+        Thread.ofVirtual().name("variants").start(() -> run(siteId, plan, player, job));
+    }
+
+    private void run(String siteId, TestPlan plan, VariantPlayer player, StoppableWork job) {
+        List<Outcome> found = new ArrayList<>();
+        Said note = Said.NOTHING;
+        try {
+            found.addAll(player.playLimits(plan, job, (done, of) -> plays.put(siteId, new Play(plan.className(), true, done, of, List.of(), Said.NOTHING))));
+        } catch (StoppableWork.Stopped stopped) {
+            note = Said.of("variants.stopped");
+        } catch (JTestsException failed) {
+            note = failed.said().scrubbed(sites.login(siteId)::scrub);
+        } catch (BrowserException | RuntimeException failed) {
+            note = Said.of("variants.failed", sites.login(siteId).scrub(String.valueOf(failed.getMessage())));
+            LOG.warning(() -> "the variants of " + siteId + "/" + plan.className() + " stopped: " + failed.getClass().getSimpleName());
+        }
+        if (note.isEmpty() && job.stopAsked()) note = Said.of("variants.stopped");
+        int of = Math.max(play(siteId).of(), found.size());
+        plays.put(siteId, new Play(plan.className(), false, found.size(), of, found, note));
+        LOG.info(() -> "variants of " + siteId + "/" + plan.className() + ": " + found.size() + " played");
+    }
+
+    /** Asks the site's play to stop: the variants played until then are kept. */
+    public void stop(String siteId) {
+        StoppableWork job = jobs.get(siteId);
+        if (job != null) job.stop();
+    }
+
+    /**
+     * Keeps a variant the site played this session as a test of its own, in the suite of its base's variants ({@code
+     * <Base>Variants}, made when it has none): cut at the step where the site took it otherwise, which then verifies
+     * the check chosen among those that held there ({@code check}, its place in {@link Outcome#checks}); whole, as the
+     * site took it as the base, for one it took the same ({@code check} ignored). Refused for a variant whose value
+     * could not be entered, or whose play said nothing.
+     */
+    public SavedTest keep(String siteId, String variantName, int check) {
+        Play play = play(siteId);
+        Outcome outcome = play.outcomes().stream().filter(o -> o.variant().className().equals(variantName)).findFirst()
+                .orElseThrow(() -> new JTestsException(Said.of("variants.unknown", variantName)));
+        TestPlan kept = keptPlan(outcome, check);
+        SavedTest saved = library.save(siteId, kept);
+        String suite = play.testName() + "Variants";
+        List<TestSuite> suites = library.suites(siteId);
+        TestSuite existing = suites.stream().filter(s -> s.name().equals(suite)).findFirst().orElse(null);
+        if (existing == null) {
+            library.createSuite(siteId, suite, play.testName() + "'s variants", List.of(saved.name()));
+        } else if (!existing.tests().contains(saved.name())) {
+            List<String> tests = new ArrayList<>(existing.tests());
+            tests.add(saved.name());
+            library.saveSuite(siteId, suite, existing.title(), tests);
+        }
+        return saved;
+    }
+
+    /** The variant's plan as a test keeps it ({@link #keep}). */
+    static TestPlan keptPlan(Outcome outcome, int check) {
+        TestPlan plan = outcome.variant().plan();
+        Verdict verdict = outcome.verdict();
+        if (verdict == Verdict.SAME) return plan;
+        if (verdict == Verdict.NOT_ENTERED || verdict == Verdict.UNSURE) throw new JTestsException(Said.of("variants.saysNothing"));
+        if (check < 0 || check >= outcome.checks().size()) throw new JTestsException(Said.of("variants.chooseACheck"));
+        BrowserStep chosen = outcome.checks().get(check);
+        int at = outcome.stepNumber() - plan.firstStepNumber();
+        List<PlanStep> steps = new ArrayList<>(plan.steps().subList(0, verdict == Verdict.STEP_NOT_DONE ? at : at + 1));
+        // a step that could not be done is gone: the check is a step of its own; else it is the last step's expected result
+        if (verdict == Verdict.STEP_NOT_DONE) steps.add(PlanStep.of(chosen));
+        else steps.set(at, new PlanStep(steps.get(at).action(), chosen));
+        return new TestPlan(plan.className(), plan.request(), plan.url(), plan.origin(), plan.loginSteps(), plan.loginByHand(), plan.start(), steps);
+    }
+
+    /** The program's end: every play stopped; each closes its browser as it ends. */
+    public void close() {
+        jobs.values().forEach(StoppableWork::stop);
+    }
+}

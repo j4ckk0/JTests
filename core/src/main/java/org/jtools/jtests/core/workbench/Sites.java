@@ -65,7 +65,7 @@ public final class Sites {
         synchronized (lock) {
             List<Site> read = workspace.sites();
             List<Site> kept = read.stream().map(site -> holdsLogin(site) ? new Site(site.id(), site.name(),
-                    WebAddress.withoutLogin(URI.create(site.url())).toString()) : site).toList();
+                    WebAddress.withoutLogin(URI.create(site.url())).toString(), site.variantsMaySend()) : site).toList();
             workspace.saveSites(kept);
             // the sites' ids, never their addresses: those held the login
             LOG.warning(() -> "the login in the address of " + read.stream().filter(Sites::holdsLogin).map(Site::id).toList()
@@ -108,11 +108,24 @@ public final class Sites {
                 saved = new Site(newSiteId(name, sites), name.strip(), address);
                 sites.add(saved);
             } else {
-                require(id);
-                saved = new Site(id, name.strip(), address);
+                // readdressed, it is another site: its variants are asked again whether they may send its forms
+                Site before = require(id);
+                saved = new Site(id, name.strip(), address, before.variantsMaySend() && before.url().equals(address));
                 sites.replaceAll(site -> site.id().equals(id) ? saved : site);
             }
             workspace.saveSites(sites);
+            return saved;
+        }
+    }
+
+    /**
+     * Lets a test's variants send the site's forms, or no longer: what they type, the site may keep — a transfer of
+     * 5,000, a name of 1,000 characters. Asked once, kept with the site.
+     */
+    public Site letVariantsSend(String id, boolean allowed) {
+        synchronized (lock) {
+            Site saved = require(id).withVariantsMaySend(allowed);
+            workspace.saveSites(all().stream().map(site -> site.id().equals(id) ? saved : site).toList());
             return saved;
         }
     }
