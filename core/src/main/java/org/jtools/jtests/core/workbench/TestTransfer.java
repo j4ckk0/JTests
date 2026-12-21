@@ -44,12 +44,13 @@ import java.util.logging.Logger;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-import org.jtools.jtests.core.Platform;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.Platform;
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.Versions;
 import org.jtools.jtests.core.plan.TestPlan;
-import org.jtools.jtests.core.port.TestExecutor;
 import org.jtools.jtests.core.port.TestExecutor.TestExecutionException;
+import org.jtools.jtests.core.port.TestExecutor;
 import org.jtools.jtests.core.script.JUnitTestWriter;
 import org.jtools.jtests.core.script.SuiteWriter;
 import org.jtools.jtests.core.workbench.TransferFile.TransferredTest;
@@ -192,7 +193,7 @@ public final class TestTransfer {
      * when a part it carries or its licence is missing, when a class does not compile, and while another is written.
      */
     public RunnableExport exportRunnable(String siteId, List<String> testNames, List<String> suiteNames) {
-        if (!writingRunnable.compareAndSet(false, true)) throw new JTestsException("A ready-to-run suite is being written: wait for it to end.");
+        if (!writingRunnable.compareAndSet(false, true)) throw new JTestsException(Said.of("transfer.runnableUnderWay"));
         Path build = null;
         try {
             RunnableParts parts = runnableParts.get();
@@ -219,7 +220,7 @@ public final class TestTransfer {
             LOG.info(() -> "exported ready to run: " + siteId + "/" + contents.classesRun() + " to " + file + ", " + size + " bytes");
             return new RunnableExport(file, fileName, size, parts.platform());
         } catch (TestExecutionException refused) {
-            throw new JTestsException("The tests do not compile:\n" + refused.getMessage());
+            throw new JTestsException(Said.of("transfer.notCompiled", refused.getMessage()));
         } catch (IOException failed) {
             throw new UncheckedIOException(failed);
         } finally {
@@ -230,9 +231,9 @@ public final class TestTransfer {
 
     /** A ready-to-run suite written before, by its file's name, to download it: refused for any other name. */
     public Path exportedFile(String fileName) {
-        if (fileName == null || !RUNNABLE_FILE.matcher(fileName).matches()) throw new JTestsException("\"" + fileName + "\" is not a ready-to-run suite's file.");
+        if (fileName == null || !RUNNABLE_FILE.matcher(fileName).matches()) throw new JTestsException(Said.of("transfer.notRunnableFile", fileName));
         Path file = workspace.exportsFolder().resolve(fileName);
-        if (!Files.isRegularFile(file)) throw new JTestsException("No ready-to-run suite " + fileName + " in " + workspace.exportsFolder() + ".");
+        if (!Files.isRegularFile(file)) throw new JTestsException(Said.of("transfer.noRunnableFile", fileName, workspace.exportsFolder()));
         return file;
     }
 
@@ -248,18 +249,18 @@ public final class TestTransfer {
         Site site = sites.require(siteId);
         List<TestSuite> suites = new ArrayList<>();
         for (String name : new LinkedHashSet<>(suiteNames)) {
-            if (!library.isSuite(siteId, name)) throw new JTestsException("This site has no suite " + name + ".");
+            if (!library.isSuite(siteId, name)) throw new JTestsException(Said.of("library.noSuite", name));
             suites.add(workspace.suite(siteId, name));
         }
         Set<String> names = new LinkedHashSet<>(testNames);
         suites.forEach(suite -> names.addAll(suite.tests()));
-        if (names.isEmpty()) throw new JTestsException("Choose the tests, or the suites, to export.");
+        if (names.isEmpty()) throw new JTestsException(Said.of("transfer.chooseFirst"));
         if (upToDate) library.bringUpToDate(siteId, List.copyOf(names));
         Map<String, SavedTest> onSite = library.tests(siteId).stream().collect(Collectors.toMap(SavedTest::name, Function.identity()));
         List<SavedTest> tests = new ArrayList<>();
         for (String name : names) {
             SavedTest test = onSite.get(name);
-            if (test == null) throw new JTestsException("This site has no test " + name + ".");
+            if (test == null) throw new JTestsException(Said.of("library.noTest", name));
             tests.add(test);
         }
         return new Chosen(site, tests, suites, names);

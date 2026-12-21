@@ -36,6 +36,7 @@ import java.util.logging.Logger;
 
 import org.jtools.jtests.core.FileTrees;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.Said;
 
 /**
  * The import of a model into JTests' data folder, from a file of this computer named by its path — a model weighs
@@ -127,7 +128,7 @@ public final class ModelInstall {
      * is not there — llama.cpp, for a GGUF model; room on the disk —; the rest is checked as it is read.
      */
     synchronized State start(String path) {
-        if (state.status() == Status.RUNNING) throw new JTestsException("An import is under way: wait for it to end, or cancel it.");
+        if (state.status() == Status.RUNNING) throw new JTestsException(Said.of("integrated.importUnderWay"));
         Path file = existingFile(path);
         Kind kind = Kind.of(file.getFileName().toString());
         if (kind == null) {
@@ -155,10 +156,10 @@ public final class ModelInstall {
      * refused at once when JTests does not download it, or there is not room for it.
      */
     synchronized State startDownload(String file) {
-        if (state.status() == Status.RUNNING) throw new JTestsException("An import is under way: wait for it to end, or cancel it.");
+        if (state.status() == Status.RUNNING) throw new JTestsException(Said.of("integrated.importUnderWay"));
         ModelDownload.Downloadable model = downloadable.stream().filter(one -> one.file().equals(file)).findFirst().orElseThrow(() -> new JTestsException(
                 "JTests downloads " + String.join(", ", downloadable.stream().map(ModelDownload.Downloadable::file).toList()) + " only."));
-        LlamaCppRelease release = LlamaCppRelease.forThisPlatform(releases).orElseThrow(() -> new JTestsException("JTests runs llama.cpp on Linux and Windows only."));
+        LlamaCppRelease release = LlamaCppRelease.forThisPlatform(releases).orElseThrow(() -> new JTestsException(Said.of("integrated.platform")));
         boolean withLlamaCpp = needsLlamaCpp(release);
         checkRoom(model.size() + (withLlamaCpp ? UNPACKED * release.size() : 0));
         cancelAsked = false;
@@ -314,7 +315,7 @@ public final class ModelInstall {
     private void checkGguf(Path file) {
         if (models.server().isEmpty()) {
             String archive = LlamaCppRelease.forThisPlatform().map(LlamaCppRelease::archive).orElse("llama.cpp's release archive");
-            throw new JTestsException("A GGUF model runs on llama.cpp: import " + archive + " first, then this model.");
+            throw new JTestsException(Said.of("integrated.serverFirst", archive));
         }
         if (!ModelFiles.isGguf(file)) throw new JTestsException(file.getFileName() + " is not a GGUF model: its file does not begin with \"GGUF\".");
         try {
@@ -333,8 +334,7 @@ public final class ModelInstall {
             Files.createDirectories(models.folder());
             long free = Files.getFileStore(models.folder()).getUsableSpace();
             if (free < size + SPARE) {
-                throw new JTestsException("There is not room enough on the disk of " + models.folder() + ": the import needs "
-                        + ModelFiles.gigabytes(size + SPARE) + ", " + ModelFiles.gigabytes(free) + " are free.");
+                throw new JTestsException(Said.of("integrated.noRoom", models.folder(), ModelFiles.gigabytes(size + SPARE), ModelFiles.gigabytes(free)));
             }
         } catch (IOException unknown) {
             throw new JTestsException(models.folder() + " cannot be written: " + unknown.getMessage());
@@ -345,15 +345,15 @@ public final class ModelInstall {
     private static Path existingFile(String path) {
         String given = path == null ? "" : path.strip();
         if (given.length() >= 2 && given.startsWith("\"") && given.endsWith("\"")) given = given.substring(1, given.length() - 1);
-        if (given.isEmpty()) throw new JTestsException("Give the path of the file to import: a model pack or a GGUF model.");
+        if (given.isEmpty()) throw new JTestsException(Said.of("integrated.pathMissing"));
         Path file;
         try {
             file = Path.of(given.startsWith("~/") || given.startsWith("~\\") ? System.getProperty("user.home") + given.substring(1) : given);
         } catch (InvalidPathException notAPath) {
             throw new JTestsException(given + " is not a path on this computer.");
         }
-        if (!file.isAbsolute()) throw new JTestsException("Give the file's whole path, from the root: " + given + " is not one.");
-        if (!Files.exists(file)) throw new JTestsException("There is no file " + file + " on this computer.");
+        if (!file.isAbsolute()) throw new JTestsException(Said.of("integrated.pathNotAbsolute", given));
+        if (!Files.exists(file)) throw new JTestsException(Said.of("integrated.noFile", file));
         if (!Files.isRegularFile(file)) throw new JTestsException(file + " is not a file.");
         if (!Files.isReadable(file)) throw new JTestsException(file + " cannot be read: JTests may not open it.");
         return file;

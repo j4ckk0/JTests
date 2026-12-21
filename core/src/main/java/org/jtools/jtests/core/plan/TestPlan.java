@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Set;
 
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.WebAddress;
 import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.StepAction;
@@ -83,18 +84,18 @@ public record TestPlan(String className, String request, URI url, URI origin, Li
      * explanation empty or too long. Every step may go: the test still opens the site, and logs in.
      */
     public TestPlan edited(List<PlanEdit> edits) {
-        if (edits == null) throw new JTestsException("No steps given: show the test again.");
+        if (edits == null) throw new JTestsException(Said.of("plan.noSteps"));
         List<PlanStep> edited = new ArrayList<>();
         Set<Integer> taken = new HashSet<>();
         for (PlanEdit edit : edits) {
             if (edit.from() < 0 || edit.from() >= steps.size() || !taken.add(edit.from())) {
-                throw new JTestsException("These are not the steps of " + className + "'s plan: show it again.");
+                throw new JTestsException(Said.of("plan.otherSteps", className));
             }
             String caption = edit.caption() == null ? "" : edit.caption().strip();
             int number = stepNumber(edited.size());
-            if (caption.isEmpty()) throw new JTestsException("Step " + number + " needs its explanation: what it does, for the person.");
+            if (caption.isEmpty()) throw new JTestsException(Said.of("plan.captionMissing", number));
             if (caption.length() > StepParser.MAX_CAPTION) {
-                throw new JTestsException("Step " + number + "'s explanation is longer than " + StepParser.MAX_CAPTION + " characters.");
+                throw new JTestsException(Said.of("plan.captionTooLong", number, StepParser.MAX_CAPTION));
             }
             PlanStep saved = steps.get(edit.from());
             BrowserStep action = saved.action();

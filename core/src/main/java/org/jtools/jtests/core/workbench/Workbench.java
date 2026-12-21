@@ -25,6 +25,7 @@ import java.util.function.Supplier;
 
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.OwnAddress;
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.port.TestExecutor;
 
 /**
@@ -60,7 +61,7 @@ public final class Workbench {
     /** A workbench that makes no ready-to-run suite: one used from its classes, with no jar nor runtime to carry. */
     public Workbench(Workspace workspace, TestExecutor executor, Supplier<Map<String, String>> browserEnvironment) {
         this(workspace, executor, browserEnvironment, () -> {
-            throw new JTestsException("This JTests makes no ready-to-run suite: it runs without the jar, the runtime and the licences one carries.");
+            throw new JTestsException(Said.of("transfer.noRunnable"));
         });
     }
 

@@ -29,6 +29,7 @@ import java.util.Set;
 import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.IndentedJson;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.script.JavaNames;
 import org.jtools.jtests.core.step.InvalidStepException;
@@ -130,8 +131,7 @@ record TransferFile(String jtests, String exportedAt, String siteName, String si
             throw refused("its \"formatVersion\" is not a version.");
         }
         if (version.intValue() > VERSION) {
-            throw new JTestsException("This file was written by a newer JTests (its format " + version.intValue() + "; this JTests reads "
-                    + VERSION + "): update JTests to import it.");
+            throw new JTestsException(Said.of("transfer.fileNewer", version.intValue(), VERSION));
         }
         Map<?, ?> site = json.get("site") instanceof Map<?, ?> given ? given : Map.of();
         Set<String> names = new HashSet<>();
@@ -199,6 +199,6 @@ record TransferFile(String jtests, String exportedAt, String siteName, String si
     private static String string(Object value) { return value instanceof String text ? text : ""; }
 
     private static JTestsException refused(String why) {
-        return new JTestsException("This is not a JTests file JTests can import: " + why);
+        return new JTestsException(Said.of("transfer.notAFile", why));
     }
 }

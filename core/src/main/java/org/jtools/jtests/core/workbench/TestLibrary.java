@@ -27,14 +27,15 @@ import java.util.Optional;
 import java.util.logging.Logger;
 
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.Sha256;
 import org.jtools.jtests.core.WebAddress;
-import org.jtools.jtests.core.port.TestExecutor;
-import org.jtools.jtests.core.port.TestExecutor.TestExecutionException;
 import org.jtools.jtests.core.plan.PlanEdit;
 import org.jtools.jtests.core.plan.TestPlan;
-import org.jtools.jtests.core.script.JavaNames;
+import org.jtools.jtests.core.port.TestExecutor.TestExecutionException;
+import org.jtools.jtests.core.port.TestExecutor;
 import org.jtools.jtests.core.script.JUnitTestWriter;
+import org.jtools.jtests.core.script.JavaNames;
 import org.jtools.jtests.core.script.SuiteWriter;
 import org.jtools.jtests.core.step.InvalidStepException;
 
@@ -95,9 +96,9 @@ public final class TestLibrary {
         Site site = sites.require(siteId);
         TestRecord record = workspace.testRecord(siteId, name).orElseThrow(() -> new JTestsException(
                 "The test " + name + " was written by hand: it has no plan to show."));
-        if (record.plan() == null) throw new JTestsException("The test " + name + " has no plan to show: it was saved before plans were kept.");
+        if (record.plan() == null) throw new JTestsException(Said.of("library.noPlan", name));
         if (editedByHand(siteId, name, record)) {
-            throw new JTestsException("The test " + name + " was edited by hand since it was saved: its plan no longer says what it does.");
+            throw new JTestsException(Said.of("library.editedByHand", name));
         }
         return onTheSiteNow(site, record.plan());
     }
@@ -232,7 +233,7 @@ public final class TestLibrary {
 
     /** The source of the site's test that an imported one takes the place of; null for a name that can be a new test's. */
     private String previousSource(String siteId, String name) {
-        if (isSuite(siteId, name)) throw new JTestsException("A suite of this site is named " + name + ".");
+        if (isSuite(siteId, name)) throw new JTestsException(Said.of("library.suiteNamed", name));
         if (workspace.hasClass(siteId, name)) return workspace.source(siteId, name);
         String refusal = nameRefusal(siteId, name);
         if (refusal != null) throw new JTestsException(refusal);
@@ -308,9 +309,9 @@ public final class TestLibrary {
     public void deleteTest(String siteId, String name) {
         synchronized (lock) {
             sites.require(siteId);
-            if (tests(siteId).stream().noneMatch(test -> test.name().equals(name))) throw new JTestsException("This site has no test " + name + ".");
+            if (tests(siteId).stream().noneMatch(test -> test.name().equals(name))) throw new JTestsException(Said.of("library.noTest", name));
             for (TestSuite suite : suites(siteId)) {
-                if (suite.tests().contains(name)) throw new JTestsException("The suite " + suite.name() + " has " + name + ": take it out first.");
+                if (suite.tests().contains(name)) throw new JTestsException(Said.of("library.inSuite", suite.name(), name));
             }
             workspace.deleteClass(siteId, name);
             workspace.deleteTestRecord(siteId, name);
@@ -343,10 +344,10 @@ public final class TestLibrary {
             String refusal = JavaNames.refusal(name);
             if (refusal != null) throw new JTestsException(refusal);
             boolean replacing = workspace.suiteNames(siteId).contains(name);
-            if (!replacing && workspace.hasClass(siteId, name)) throw new JTestsException("A test of this site is named " + name + ": choose another name.");
-            if (tests == null || tests.isEmpty()) throw new JTestsException("A suite needs at least one test.");
+            if (!replacing && workspace.hasClass(siteId, name)) throw new JTestsException(Said.of("library.testNamed", name));
+            if (tests == null || tests.isEmpty()) throw new JTestsException(Said.of("library.emptySuite"));
             List<String> known = tests(siteId).stream().map(SavedTest::name).toList();
-            for (String test : tests) if (!known.contains(test)) throw new JTestsException("This site has no test " + test + ".");
+            for (String test : tests) if (!known.contains(test)) throw new JTestsException(Said.of("library.noTest", test));
             String shown = title == null || title.isBlank() ? name : title.strip();
             String previous = replacing ? workspace.source(siteId, name) : null;
             workspace.writeSource(siteId, name, SuiteWriter.write(name, shown, tests));
@@ -360,7 +361,7 @@ public final class TestLibrary {
     public void deleteSuite(String siteId, String name) {
         synchronized (lock) {
             sites.require(siteId);
-            if (!isSuite(siteId, name)) throw new JTestsException("This site has no suite " + name + ".");
+            if (!isSuite(siteId, name)) throw new JTestsException(Said.of("library.noSuite", name));
             workspace.deleteClass(siteId, name);
             workspace.deleteSuiteRecord(siteId, name);
         }

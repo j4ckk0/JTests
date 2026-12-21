@@ -41,6 +41,7 @@ import java.util.stream.Stream;
 import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.FileTrees;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.script.JavaNames;
 import org.jtools.jtests.core.step.InvalidStepException;
@@ -165,13 +166,13 @@ public final class Workspace {
         try {
             return Files.getLastModifiedTime(javaFile(siteId, className)).toInstant();
         } catch (IOException failed) {
-            throw new JTestsException("Cannot read " + className + ".java: " + failed.getMessage());
+            throw new JTestsException(Said.of("workspace.unreadable", className, failed.getMessage()));
         }
     }
 
     public String source(String siteId, String className) {
         Path file = javaFile(siteId, className);
-        if (!Files.exists(file)) throw new JTestsException("No class " + className + " in this site's tests.");
+        if (!Files.exists(file)) throw new JTestsException(Said.of("workspace.noClass", className));
         return read(file);
     }
 
@@ -291,7 +292,7 @@ public final class Workspace {
     /** A screenshot of a run, by its name: refused for a name that is not one. */
     public byte[] runScreenshot(String siteId, String runId, String name) {
         Path file = site(siteId).resolve(RUNS).resolve(checked(RUN_ID, runId, "run")).resolve(checked(SCREENSHOT, name, "screenshot"));
-        if (!Files.exists(file)) throw new JTestsException("No screenshot " + name + " in this run.");
+        if (!Files.exists(file)) throw new JTestsException(Said.of("workspace.noScreenshot", name));
         try {
             return Files.readAllBytes(file);
         } catch (IOException failed) {
@@ -354,7 +355,7 @@ public final class Workspace {
     private static String text(Object value) { return value == null ? "" : String.valueOf(value); }
 
     private static String checked(Pattern pattern, String name, String what) {
-        if (name == null || !pattern.matcher(name).matches()) throw new JTestsException("\"" + name + "\" is not a " + what + " name.");
+        if (name == null || !pattern.matcher(name).matches()) throw new JTestsException(Said.of("workspace.badName", name, what));
         return name;
     }
 

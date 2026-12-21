@@ -149,7 +149,7 @@ public final class ModelChoice {
     public List<String> availableModels(ModelSettings asked) {
         if ((asked.provider() == ModelSettings.Provider.OLLAMA || asked.provider() == ModelSettings.Provider.OPENAI_COMPATIBLE)
                 && asked.url().isEmpty()) {
-            throw new JTestsException("Give the server's address first.");
+            throw new JTestsException(Said.of("modelChoice.addressFirst"));
         }
         try {
             return models.available(asked.withApiKey(keyFor(asked)));
@@ -184,6 +184,6 @@ public final class ModelChoice {
     }
 
     private static JTestsException notASiteLogin() {
-        return new JTestsException("That is a site's login, not a model or its API key: your browser may have filled it in. Type the model's own.");
+        return new JTestsException(Said.of("modelChoice.siteLoginGiven"));
     }
 }

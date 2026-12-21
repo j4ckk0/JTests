@@ -34,9 +34,10 @@ import java.time.Duration;
 import java.util.List;
 import java.util.function.Function;
 
+import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.Sha256;
 import org.jtools.jtests.core.ThisComputer;
-import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.Versions;
 
 /**
@@ -112,7 +113,7 @@ final class ModelDownload {
             } catch (ModelInstall.Cancelled cancelled) {
                 throw cancelled;
             } catch (IOException cut) {
-                throw new JTestsException("The download of " + target.getFileName() + " was cut (" + why(cut) + "): try again.");
+                throw new JTestsException(Said.of("integrated.downloadCut", target.getFileName(), why(cut)));
             }
             if (!Sha256.hex(digest).equals(sha256)) {
                 Files.deleteIfExists(target);
@@ -126,7 +127,7 @@ final class ModelDownload {
     private static void checkSafe(URI address) {
         if ("https".equals(address.getScheme())) return;
         if ("http".equals(address.getScheme()) && ThisComputer.isHost(address.getHost())) return;
-        throw new JTestsException("JTests downloads over HTTPS only, and " + address + " is not.");
+        throw new JTestsException(Said.of("integrated.httpsOnly", address));
     }
 
     private static String why(IOException failed) {

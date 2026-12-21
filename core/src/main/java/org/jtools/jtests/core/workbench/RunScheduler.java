@@ -31,9 +31,10 @@ import java.util.logging.Logger;
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.OwnAddress;
-import org.jtools.jtests.core.port.TestExecutor;
-import org.jtools.jtests.core.port.TestExecutor.TestExecutionException;
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.plan.TestPlan;
+import org.jtools.jtests.core.port.TestExecutor.TestExecutionException;
+import org.jtools.jtests.core.port.TestExecutor;
 import org.jtools.jtests.core.script.TestEnvironment;
 
 /**
@@ -76,19 +77,19 @@ public final class RunScheduler {
         synchronized (lock) {
             Site site = sites.require(siteId);
             ownAddress.refuseItself(site.url());
-            if (current != null && current.status() == RunStatus.RUNNING) throw new JTestsException("A run is under way: wait for it, or stop it.");
+            if (current != null && current.status() == RunStatus.RUNNING) throw new JTestsException(Said.of("runs.underWay"));
             boolean ofSuite = suite != null && !suite.isEmpty();
             List<String> classes = ofSuite ? List.of(suite) : tests == null ? List.of() : List.copyOf(tests);
-            if (classes.isEmpty()) throw new JTestsException("Choose the tests to run, or a suite.");
+            if (classes.isEmpty()) throw new JTestsException(Said.of("runs.chooseFirst"));
             List<String> testsRun = new ArrayList<>();
             for (String name : classes) {
-                if (!workspace.hasClass(siteId, name)) throw new JTestsException("This site has no test or suite " + name + ".");
+                if (!workspace.hasClass(siteId, name)) throw new JTestsException(Said.of("library.noTestOrSuite", name));
                 testsRun.addAll(library.isSuite(siteId, name) ? workspace.suite(siteId, name).tests() : List.of(name));
             }
             library.bringUpToDate(siteId, testsRun);
             Credentials login = sites.login(siteId);
             boolean logsIn = testsRun.stream().anyMatch(name -> TestEnvironment.readsLogin(workspace.source(siteId, name)));
-            if (logsIn && login.isEmpty()) throw new JTestsException("These tests log in: give the login of " + site.name() + " for this session first.");
+            if (logsIn && login.isEmpty()) throw new JTestsException(Said.of("runs.loginFirst", site.name()));
             String id = Workspace.newRunId();
             Map<String, String> browser = browserEnvironment.get();
             Map<String, String> environment = TestEnvironment.forRun(browser, site.url(), logsIn ? login : Credentials.none(), watch,
@@ -105,8 +106,8 @@ public final class RunScheduler {
     public RunRecord find(String siteId, String id) {
         TestRun live = current;
         if (live != null && live.id().equals(id) && live.siteId().equals(siteId)) return live.record();
-        if (!Workspace.isRunId(id)) throw new JTestsException("\"" + id + "\" is not a run.");
-        return workspace.run(sites.require(siteId).id(), id).orElseThrow(() -> new JTestsException("No run " + id + " for this site."));
+        if (!Workspace.isRunId(id)) throw new JTestsException(Said.of("runs.notARun", id));
+        return workspace.run(sites.require(siteId).id(), id).orElseThrow(() -> new JTestsException(Said.of("runs.noRun", id)));
     }
 
     /** The site's runs, the newest first: the one under way, then the kept ones. */
@@ -146,7 +147,7 @@ public final class RunScheduler {
     /** Stops the run under way, its browser with it. */
     public void cancel(String id) {
         TestRun live = current;
-        if (live == null || !live.id().equals(id) || !live.cancel("Stopped by the user.")) throw new JTestsException("This run is not under way.");
+        if (live == null || !live.id().equals(id) || !live.cancel("Stopped by the user.")) throw new JTestsException(Said.of("runs.notUnderWay"));
     }
 
     /** The program's end: a run under way is stopped. */

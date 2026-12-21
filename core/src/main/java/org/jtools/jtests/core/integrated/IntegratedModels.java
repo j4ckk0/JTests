@@ -34,9 +34,10 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
-import org.jtools.jtests.core.port.IntegratedModel;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.Platform;
+import org.jtools.jtests.core.Said;
+import org.jtools.jtests.core.port.IntegratedModel;
 
 /**
  * The integrated models: the language models this JTests runs itself, with llama.cpp's server, nothing leaving the
@@ -158,8 +159,7 @@ public final class IntegratedModels implements AutoCloseable {
     public IntegratedModel resolve(String name) {
         List<IntegratedModel> all = models();
         if (all.isEmpty()) {
-            throw new JTestsException("There is no integrated model: import " + (server().isEmpty() ? "llama.cpp, then a GGUF model" : "a GGUF model")
-                    + " (File ▸ Import a model…).");
+            throw new JTestsException(Said.of(server().isEmpty() ? "integrated.noneNoServer" : "integrated.none"));
         }
         if (name == null || name.isEmpty()) return all.getFirst();
         return all.stream().filter(model -> model.name().equals(name)).findFirst().orElseThrow(() -> new JTestsException(
@@ -168,9 +168,9 @@ public final class IntegratedModels implements AutoCloseable {
 
     /** Removes an imported model, and its licence; a distribution's own is not JTests' to remove. Its server is stopped first. */
     public void remove(String name) {
-        if (importer.state().status() == ModelInstall.Status.RUNNING) throw new JTestsException("An import is under way: wait for it to end, or cancel it.");
+        if (importer.state().status() == ModelInstall.Status.RUNNING) throw new JTestsException(Said.of("integrated.importUnderWay"));
         IntegratedModel model = models().stream().filter(one -> one.name().equals(name)).findFirst()
-                .orElseThrow(() -> new JTestsException("No integrated model is named " + name + "."));
+                .orElseThrow(() -> new JTestsException(Said.of("integrated.noSuchModel", name)));
         if (model.carried()) throw new JTestsException(model.name() + " comes with this JTests: it cannot be removed.");
         try {
             change(() -> {

@@ -31,11 +31,12 @@ import java.util.List;
 import java.util.Properties;
 import java.util.Set;
 
-import org.jtools.jtests.core.OneLine;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.OneLine;
+import org.jtools.jtests.core.Platform;
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.Versions;
 import org.jtools.jtests.core.script.TestEnvironment;
-import org.jtools.jtests.core.Platform;
 
 /**
  * A ready-to-run suite: a site's tests, compiled, with what runs them where neither Java, Maven nor an IDE is
@@ -131,8 +132,7 @@ final class RunnableSuite {
             missing.add("JTests' jar (" + parts.programJar() + " is not one: JTests runs from its classes)");
         }
         if (!missing.isEmpty()) {
-            throw new JTestsException("A ready-to-run suite cannot be made here: it carries the Java runtime, Node.js and JTests' jar, "
-                    + "each with its licence, and this JTests lacks " + String.join("; ", missing) + ".");
+            throw new JTestsException(Said.of("transfer.runnableLacks", String.join("; ", missing)));
         }
     }
 

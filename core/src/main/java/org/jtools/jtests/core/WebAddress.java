@@ -34,15 +34,15 @@ public final class WebAddress {
     /** An address the user typed: http or https, with a host; refused, in words for the user, otherwise. */
     public static URI parse(String typed) {
         String address = typed == null ? "" : typed.strip();
-        if (address.isEmpty()) throw new JTestsException("Give the address of the web site.");
+        if (address.isEmpty()) throw new JTestsException(Said.of("address.missing"));
         try {
             URI uri = new URI(address);
             if (!"http".equals(uri.getScheme()) && !"https".equals(uri.getScheme()) || uri.getHost() == null) {
-                throw new JTestsException("\"" + address + "\" is not the address of a web site (http:// or https://).");
+                throw new JTestsException(Said.of("address.notWeb", address));
             }
             return uri;
         } catch (URISyntaxException malformed) {
-            throw new JTestsException("\"" + address + "\" is not an address: " + malformed.getReason() + ".");
+            throw new JTestsException(Said.of("address.malformed", address, malformed.getReason()));
         }
     }
 

@@ -29,6 +29,7 @@ import java.util.regex.Pattern;
 
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.Platform;
+import org.jtools.jtests.core.Said;
 
 /**
  * The llama.cpp release JTests installs its server from, one build pinned: for each platform, its archive as llama.cpp
@@ -105,7 +106,7 @@ record LlamaCppRelease(String build, String platform, String archive, String sha
      */
     static LlamaCppRelease of(String fileName, List<LlamaCppRelease> releases) {
         Optional<LlamaCppRelease> here = forThisPlatform(releases);
-        if (here.isEmpty()) throw new JTestsException("JTests runs llama.cpp on Linux and Windows only.");
+        if (here.isEmpty()) throw new JTestsException(Said.of("integrated.platform"));
         LlamaCppRelease wanted = here.get();
         if (fileName.equals(wanted.archive())) return wanted;
         for (LlamaCppRelease other : releases) {

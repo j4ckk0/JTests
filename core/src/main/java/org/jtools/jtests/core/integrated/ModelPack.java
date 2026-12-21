@@ -33,6 +33,7 @@ import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.IndentedJson;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.Platform;
+import org.jtools.jtests.core.Said;
 
 /**
  * A model pack's manifest, {@value #MANIFEST} at the root of the pack — its {@code llm/} folder, which the import
@@ -87,8 +88,7 @@ public record ModelPack(String jtests, String platform, Model model, LlamaCpp ll
     void checkPlatform(Platform current) {
         if (current != null && current.id().equals(platform)) return;
         String here = current == null ? "a platform no model pack is built for" : current.shown();
-        throw new JTestsException("This model pack is for " + shown(platform) + ", and this JTests runs on " + here
-                + ": take the pack made for " + (current == null ? "your platform" : current.shown()) + ".");
+        throw new JTestsException(Said.of("integrated.packPlatform", shown(platform), here, current == null ? "your platform" : current.shown()));
     }
 
     /** The paths of the pack's llama.cpp — all but its models and their licences —: those the next pack's llama.cpp replaces. */
@@ -146,8 +146,7 @@ public record ModelPack(String jtests, String platform, Model model, LlamaCpp ll
             throw refused("its manifest's \"formatVersion\" is not a version.");
         }
         if (version.intValue() > VERSION) {
-            throw new JTestsException("This model pack was made for a newer JTests (its format " + version.intValue() + "; this JTests reads "
-                    + VERSION + "): update JTests to import it.");
+            throw new JTestsException(Said.of("integrated.packNewer", version.intValue(), VERSION));
         }
         Map<?, ?> model = json.containsKey("model") ? object(json, "model") : null, llama = object(json, "llamaCpp");
         ModelPack pack = new ModelPack(string(json, "jtests"), required(json, "platform"), model == null ? null
@@ -245,6 +244,6 @@ public record ModelPack(String jtests, String platform, Model model, LlamaCpp ll
 
     /** A file that is no model pack, or not one JTests can import: why, for the person. */
     static JTestsException refused(String why) {
-        return new JTestsException("This is not a model pack JTests can import: " + why);
+        return new JTestsException(Said.of("integrated.notAPack", why));
     }
 }

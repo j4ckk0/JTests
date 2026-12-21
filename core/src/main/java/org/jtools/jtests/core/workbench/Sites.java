@@ -32,6 +32,7 @@ import java.util.logging.Logger;
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.OwnAddress;
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.WebAddress;
 
 /**
@@ -85,7 +86,7 @@ public final class Sites {
     /** The site of that id, or a refusal the user can act on. */
     public Site require(String id) {
         return all().stream().filter(site -> site.id().equals(id)).findFirst()
-                .orElseThrow(() -> new JTestsException("No site \"" + id + "\": choose one, or add it."));
+                .orElseThrow(() -> new JTestsException(Said.of("siteList.noSite", id)));
     }
 
     /**
@@ -95,11 +96,10 @@ public final class Sites {
     public Site save(String id, String name, String url) {
         synchronized (lock) {
             ownAddress.refuseItself(url);
-            if (name == null || name.isBlank()) throw new JTestsException("Give the site a name.");
+            if (name == null || name.isBlank()) throw new JTestsException(Said.of("siteList.nameMissing"));
             URI parsed = WebAddress.parse(url);
             if (WebAddress.holdsLogin(parsed)) {
-                throw new JTestsException("Take the login out of the address (user:password@): give it for the session instead, in the bar "
-                        + "above the views — JTests keeps a login in memory only, never in a file.");
+                throw new JTestsException(Said.of("siteList.loginInAddress"));
             }
             String address = parsed.toString();
             List<Site> sites = new ArrayList<>(all());
@@ -134,7 +134,7 @@ public final class Sites {
     public void delete(String id) {
         synchronized (lock) {
             require(id);
-            if (!workspace.javaClasses(id).isEmpty()) throw new JTestsException("This site has tests and suites: delete them first.");
+            if (!workspace.javaClasses(id).isEmpty()) throw new JTestsException(Said.of("siteList.notEmpty"));
             workspace.saveSites(all().stream().filter(site -> !site.id().equals(id)).toList());
             // its runs go with it: a site added later under the same name must not inherit them
             workspace.deleteSiteFolder(id);
