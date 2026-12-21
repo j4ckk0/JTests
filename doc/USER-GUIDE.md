@@ -153,11 +153,16 @@ emoji, quotes and `<b>`; for a number its minimum and maximum and one step past 
 between two steps; for a date its bounds and a day past them; a wrong e-mail, address or phone number; a value its
 pattern refuses; a list's other choices. It never varies the login, a password, a one-time code, a card's number or a
 file. Each variant is the test with that one value changed, and stops at the first step where the site takes it
-otherwise than the test: another page (its address, status, title or headings), a step that can no longer be done, a
-check that no longer holds. The page then says what the site showed there — its messages, the fields it or the
-browser refused, a dialog, a script's error — and offers the checks that held there, each verified first, such as
-*“Above your daily limit of 1000.” is shown*. **Keep as a test** saves that variant cut at that step, verifying the
-check you chose, in the suite *<Test>Variants*; a variant the site took as the test is kept whole. A value the field
+otherwise than the test: another page (another page of the site, status, title or headings — an id in the address, a
+number or the value typed in a title or a heading aside), a step that can no longer be done, a check that no longer
+holds. The page then says what the site showed there — its messages, the fields it or the browser refused, a dialog —
+and offers the checks that held there, each verified first, such as *The page says “Above your daily limit of”* (a
+message's words without its numbers, which may change, first) or *“Above your daily limit of 1000.” is shown*.
+Whatever the site did, the errors a variant's pages had that the test's had not are shown too — a script's error, a
+request the server refused (*GET /api/receipt → 500*): a site may take a value as it should and fail behind it.
+**Keep as a test** saves that variant cut at that step, verifying the check you chose, in the suite *<Test>Variants*;
+a variant the site took as the test is kept whole. Each is named by what it tries (*PayRentStep3Max*), and a test of
+that name that verifies something else is never written over. A value the field
 would not take as it is (a `maxlength` cuts it) says nothing of the site, and is marked so.
 The variants send the site's forms with what they type, and the site may keep it — a transfer of 5,000, a name of
 1,000 characters: JTests asks once for each site whether they may, and keeps your answer with the site (asked again
