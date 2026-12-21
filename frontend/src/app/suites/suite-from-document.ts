@@ -64,6 +64,13 @@ import { SuitesState } from './suites';
             @if (document.partsUnread) {
               <p class="muted small unread">{{ 'documents.unread' | tn: document.partsUnread }}</p>
             }
+            @if (toBuild(document).length > 1) {
+              <label class="inline muted all">
+                <input type="checkbox" [checked]="allChosen(document)" (change)="chooseAll(document, $any($event.target).checked)"
+                       [attr.aria-label]="'list.chooseAll' | t" [disabled]="!!call.busy()" />
+                {{ 'list.all' | t }}
+              </label>
+            }
             <ol class="proposals">
               @for (proposal of document.proposals; track $index) {
                 <li class="row">
@@ -171,6 +178,21 @@ export class SuiteFromDocument {
   /** A proposal chosen or no longer: the document's choice as it now stands is kept. */
   protected choose(document: DocumentTests, index: number, chosen: boolean): void {
     const places = document.proposals.map((proposal, place) => (place === index ? chosen : proposal.chosen) ? place : -1).filter((place) => place >= 0);
+    this.call.send('documents.choosing', this.api.chooseProposals(this.selection.selectedId(), document.name, places), (answer) => this.answer.set(answer));
+  }
+
+  /** The places of the proposals not built yet: those a tick can choose. */
+  protected toBuild(document: DocumentTests): number[] {
+    return document.proposals.map((proposal, place) => (proposal.built ? -1 : place)).filter((place) => place >= 0);
+  }
+
+  protected allChosen(document: DocumentTests): boolean {
+    return this.toBuild(document).every((place) => document.proposals[place].chosen);
+  }
+
+  /** Every proposal not built yet chosen, or none; a built one stays as it is. */
+  protected chooseAll(document: DocumentTests, chosen: boolean): void {
+    const places = document.proposals.map((proposal, place) => ((proposal.built ? proposal.chosen : chosen) ? place : -1)).filter((place) => place >= 0);
     this.call.send('documents.choosing', this.api.chooseProposals(this.selection.selectedId(), document.name, places), (answer) => this.answer.set(answer));
   }
 

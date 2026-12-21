@@ -136,4 +136,23 @@ describe('Sites', () => {
     await harness.fixture.whenStable();
     expect(TestBed.inject(Router).url).toBe('/sites/the-wiki');
   });
+
+  it('deletes every site checked, one after the other, and stops at one refused: the list read again, it still checked', async () => {
+    const { harness, http, page, button } = await opened('/sites');
+    page.querySelector<HTMLInputElement>('app-check-all input')!.click();
+    harness.detectChanges();
+    expect(page.querySelector('.bulk')?.textContent).toContain('2 chosen');
+    button('Delete')?.click();
+    harness.detectChanges();
+    expect(page.querySelector('.confirm')?.textContent).toContain('Delete 2 sites? Their runs go too; their tests and suites must be deleted first.');
+    ([...page.querySelectorAll('.confirm button')].find((b) => b.textContent?.trim() === 'Delete') as HTMLButtonElement).click();
+    http.expectOne((request) => request.url === 'api/sites/delete' && request.body.site === 'shop').flush({});
+    http.expectOne((request) => request.url === 'api/sites/delete' && request.body.site === 'blog')
+      .flush({ error: 'This site has tests and suites: delete them first.' }, { status: 409, statusText: 'Conflict' });
+    http.expectOne('api/sites').flush([BLOG]);
+    harness.detectChanges();
+    expect(page.querySelector('.error')?.textContent).toContain('delete them first');
+    expect([...page.querySelectorAll('a.item .item-name')].map((name) => name.textContent?.trim())).toEqual(['The blog']);
+    expect(page.querySelector('.bulk')?.textContent, 'the one refused stays checked').toContain('1 chosen');
+  });
 });

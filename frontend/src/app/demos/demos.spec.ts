@@ -240,4 +240,26 @@ describe('Demos', () => {
     harness.detectChanges();
     expect(page.querySelector('app-ffmpeg-panel [role=alert]')?.textContent).toContain('No FFmpeg at /opt/tools');
   });
+
+  it('deletes every movie checked', async () => {
+    TestBed.inject(SiteSelectionService);
+    const http = answerSharedState();
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/demos');
+    http.expectOne('api/demos').flush(STATE);
+    http.expectOne((request) => request.url === 'api/tests').flush([ORDER_TEA]);
+    http.match('api/ffmpeg').forEach((request) => request.flush(FFMPEG));
+    harness.detectChanges();
+    const page = harness.routeNativeElement!;
+    page.querySelector<HTMLInputElement>('app-check-all input')!.click();
+    harness.detectChanges();
+    ([...page.querySelectorAll('.bulk button')].find((b) => b.textContent?.trim() === 'Delete') as HTMLButtonElement).click();
+    harness.detectChanges();
+    expect(page.querySelector('.confirm')?.textContent).toContain('Delete 2 movies? Their tests stay.');
+    ([...page.querySelectorAll('.confirm button')].find((b) => b.textContent?.trim() === 'Delete') as HTMLButtonElement).click();
+    http.expectOne((request) => request.url === 'api/demos/delete' && request.body.name === MP4.fileName).flush(STATE);
+    http.expectOne((request) => request.url === 'api/demos/delete' && request.body.name === GIF.fileName).flush({ ...STATE, movies: [] });
+    harness.detectChanges();
+    expect(page.querySelectorAll('a.item').length).toBe(0);
+  });
 });

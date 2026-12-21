@@ -30,6 +30,7 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -191,6 +192,49 @@ class WorkbenchRulesTest {
         assertThrows(JTestsException.class, () -> workbench.library().editPlan(site.id(), "Orders", List.of(new PlanEdit(0, " ", false))));
         assertEquals(0, workbench.library().editPlan(site.id(), "Orders", List.of()).checks(), "every step may go: it still opens the site");
         assertEquals(List.of(), workbench.library().plan(site.id(), "Orders").steps());
+    }
+
+    @Test
+    void deletesARunOnlyOnceItHasEnded(@TempDir Path folder) throws Exception {
+        CountDownLatch end = new CountDownLatch(1);
+        TestExecutor waiting = new TestExecutor() {
+            @Override
+            public void compile(Path sources, List<String> classNames, Path classes) {}
+
+            @Override
+            public Execution start(Path classes, List<String> classNames, Map<String, String> environment, Listener listener) {
+                return new Execution() {
+                    @Override
+                    public boolean await() throws InterruptedException {
+                        end.await();
+                        return true;
+                    }
+
+                    @Override
+                    public void cancel() { end.countDown(); }
+                };
+            }
+        };
+        Workbench workbench = new Workbench(new Workspace(folder), waiting, Map::of);
+        Site site = workbench.sites().save("", "Shop", "https://app.example/");
+        workbench.library().save(site.id(), test("OrderTea"));
+        TestRun run = workbench.runs().start(site.id(), List.of("OrderTea"), null, false);
+        JTestsException underWay = assertThrows(JTestsException.class, () -> workbench.runs().delete(site.id(), run.id()));
+        assertTrue(underWay.getMessage().contains("under way"), underWay.getMessage());
+
+        workbench.runs().cancel(run.id());
+        Path record = folder.resolve("sites/" + site.id() + "/runs/" + run.id() + ".json");
+        for (int i = 0; i < 200; i++) {
+            try {
+                workbench.runs().delete(site.id(), run.id());
+                break;
+            } catch (JTestsException ending) {
+                Thread.sleep(20);
+            }
+        }
+        assertFalse(Files.exists(record), "deleted once its record was written");
+        assertThrows(JTestsException.class, () -> workbench.runs().find(site.id(), run.id()), "nor found as the run just made");
+        assertEquals(List.of(), workbench.runs().list(site.id()));
     }
 
     @Test

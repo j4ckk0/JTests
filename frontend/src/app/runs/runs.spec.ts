@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Run } from '../api.service';
 import { SiteSelectionService } from '../site-selection.service';
@@ -49,5 +49,43 @@ describe('Runs', () => {
     expect(page.textContent).toContain('Running OrderTea…');
     ([...page.querySelectorAll('.detail-actions button')].find((b) => b.textContent?.trim() === 'Stop') as HTMLButtonElement).click();
     expect(http.expectOne('api/runs/cancel').request.body).toEqual({ id: RUNNING.id });
+  });
+
+  it('deletes the runs checked, never one under way; a run ended is deleted from its page too', async () => {
+    TestBed.inject(SiteSelectionService);
+    const http = answerSharedState();
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/runs');
+    const OLDER: Run = { ...ENDED, id: '20261209-100000-ef56', title: 'Login' };
+    http.expectOne((request) => request.url === 'api/runs').flush([RUNNING, ENDED, OLDER]);
+    harness.detectChanges();
+    const page = harness.routeNativeElement!;
+    const boxes = [...page.querySelectorAll<HTMLInputElement>('li.checkable > input')];
+    expect(boxes.map((box) => box.disabled), 'the run under way has none to tick').toEqual([true, false, false]);
+    page.querySelector<HTMLInputElement>('app-check-all input')!.click();
+    harness.detectChanges();
+    expect(page.querySelector('.bulk')?.textContent).toContain('2 chosen');
+    ([...page.querySelectorAll('.bulk button')].find((b) => b.textContent?.trim() === 'Delete') as HTMLButtonElement).click();
+    harness.detectChanges();
+    expect(page.querySelector('.confirm')?.textContent).toContain('Delete 2 runs? Their screenshots go too');
+    ([...page.querySelectorAll('.confirm button')].find((b) => b.textContent?.trim() === 'Delete') as HTMLButtonElement).click();
+    http.expectOne((request) => request.url === 'api/runs/delete' && request.body.site === 'shop' && request.body.id === ENDED.id).flush({});
+    http.expectOne((request) => request.url === 'api/runs/delete' && request.body.site === 'shop' && request.body.id === OLDER.id).flush({});
+    http.expectOne((request) => request.url === 'api/runs').flush([RUNNING]);
+    harness.detectChanges();
+    expect(page.querySelectorAll('a.item').length).toBe(1);
+    expect(page.querySelector('.bulk')).toBeNull();
+
+    await harness.navigateByUrl('/runs/' + OLDER.id);
+    http.expectOne((request) => request.url === 'api/runs/one').flush({ ...OLDER, results: [], output: [] });
+    harness.detectChanges();
+    ([...page.querySelectorAll('.detail-actions button')].find((b) => b.textContent?.trim() === 'Delete') as HTMLButtonElement).click();
+    harness.detectChanges();
+    expect(page.querySelector('.confirm')?.textContent).toContain('Delete the run Login?');
+    ([...page.querySelectorAll('.confirm button')].find((b) => b.textContent?.trim() === 'Delete') as HTMLButtonElement).click();
+    http.expectOne('api/runs/delete').flush({});
+    http.expectOne((request) => request.url === 'api/runs').flush([RUNNING]);
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/runs');
   });
 });

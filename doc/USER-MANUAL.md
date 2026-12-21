@@ -191,7 +191,11 @@ browsers: convert it to WebM for a web page.
 
 **Runs** shows each run, newest first. The run chosen fills in live: each step's result as it ends, then, for a step
 that failed, its message, its trace and a screenshot of the page. **Bug report** ▸ **Write it** writes the failure
-as a Markdown report, ready to paste into an issue tracker. **Stop** ends a run under way.
+as a Markdown report, ready to paste into an issue tracker. **Stop** ends a run under way, its browser with it.
+
+To clear old runs, tick them in the list (the box above the list ticks them all) and click **Delete**, or click
+**Delete** on a run's page. Their screenshots go with them. Suites, Sites and Demos are cleared the same way; a site
+that still has tests or suites is kept, and says so.
 
 A step after a failed one is *not run*. A check marked *fails on the site* fails each run until the site does it.
 

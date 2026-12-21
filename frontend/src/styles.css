@@ -406,6 +406,23 @@ ul.items .empty {
   padding: 0.45rem 0.6rem;
 }
 
+/* A row with its checkbox, to act on the rows checked together (CheckedItems): what to do with them below the list. */
+li.checkable {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+li.checkable > .item {
+  flex: 1;
+  min-width: 0;
+}
+
+.bulk {
+  border-top: 1px solid var(--border);
+  padding-top: 0.6rem;
+}
+
 /* The details of the item chosen: its name and status, then its actions — the main one first, Delete last. */
 .detail-head {
   display: flex;

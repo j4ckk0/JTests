@@ -131,4 +131,12 @@ describe('SuiteFromDocument', () => {
     expect(TestBed.inject(BuildDraftService).chosen(), 'the test made, chosen in Build').toBe('LogInWithAWrongPassword');
     expect(TestBed.inject(BuildDraftService).message(), 'in Build\'s message box').toBe('Log in with a wrong password and check that an error is shown');
   });
+
+  it('chooses every proposal not built yet at once, or none, a built one staying as it is', async () => {
+    const { page, http } = await opened(MANUAL);
+    const all = page.querySelector<HTMLInputElement>('label.all input')!;
+    expect(all.checked, 'not every one chosen').toBe(false);
+    all.click();
+    expect(http.expectOne('api/documents/choose').request.body).toEqual({ site: 'shop', document: 'TeaShopManual', chosen: [0, 1, 2] });
+  });
 });

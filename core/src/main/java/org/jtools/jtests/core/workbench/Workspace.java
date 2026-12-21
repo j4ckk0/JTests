@@ -300,6 +300,14 @@ public final class Workspace {
         }
     }
 
+    /** Removes a run: its record and what its tests left, the screenshots. A run the workspace never kept is refused. */
+    public void deleteRun(String siteId, String runId) {
+        Path record = site(siteId).resolve(RUNS).resolve(checked(RUN_ID, runId, "run") + JSON);
+        if (!Files.exists(record)) throw new JTestsException(Said.of("runs.noRun", runId));
+        deleteTree(site(siteId).resolve(RUNS).resolve(runId));
+        delete(record);
+    }
+
     /** The site's last runs, the newest first. */
     public List<RunRecord> runs(String siteId, int limit) {
         Path folder = site(siteId).resolve(RUNS);

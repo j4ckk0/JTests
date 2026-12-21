@@ -1,22 +1,24 @@
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { TextPipe } from '@jtools/web';
 import { ApiService, Run } from '../api.service';
 import { CodeView } from '../shared/code-view';
+import { DeleteButton } from '../shared/delete-button';
 import { LocalTime } from '../shared/local-time';
 import { TextCountPipe } from '../shared/text-count';
 import { ViewCall } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
 import { RESULT_STATUS, RUN_STATUS } from '../shared/status-texts';
 import { readEveryWhile } from '../shared/poll';
+import { RunsState } from './runs';
 
 /**
  * One run: each step's result as it comes, the failures' messages and traces, the screenshot of a page where a step
- * failed, the output, and its bug report to read or save; stopped while under way.
+ * failed, the output, and its bug report to read or save; stopped while under way, deleted once ended.
  */
 @Component({
   selector: 'app-run-detail',
-  imports: [RouterLink, LocalTime, CodeView, TextPipe, TextCountPipe],
+  imports: [RouterLink, LocalTime, CodeView, DeleteButton, TextPipe, TextCountPipe],
   template: `
     @if (!id()) {
       <p class="panel muted">{{ 'runs.choose' | t }}</p>
@@ -32,6 +34,10 @@ import { readEveryWhile } from '../shared/poll';
           @if (run.status === 'running') {
             <span class="busy" role="status">{{ run.running ? ('runs.running' | t: run.running) : ('runs.starting' | t) }}</span>
             <button type="button" class="danger stop" (click)="cancel(run.id)">{{ 'runs.stop' | t }}</button>
+          } @else {
+            <span class="grow"></span>
+            <app-delete-button [what]="'delete.run' | t: run.title" [consequence]="'runs.deleteConsequence' | t"
+                               [disabled]="!!call.busy()" (confirmed)="remove(run.id)" />
           }
         </div>
         @if (run.error) {
@@ -128,6 +134,8 @@ export class RunDetail {
   readonly id = input<string>();
   private readonly selection = inject(SiteSelectionService);
   private readonly api = inject(ApiService);
+  private readonly router = inject(Router);
+  private readonly runs = inject(RunsState);
   protected readonly call = new ViewCall();
   protected readonly status = RUN_STATUS;
   protected readonly resultStatus = RESULT_STATUS;
@@ -155,6 +163,14 @@ export class RunDetail {
 
   protected screenshot(name: string): string {
     return this.api.screenshotUrl(this.selection.selectedId(), this.id()!, name);
+  }
+
+  protected remove(id: string): void {
+    const site = this.selection.selectedId();
+    this.call.send('common.deleting', this.api.deleteRun(site, id), () => {
+      this.runs.load(site);
+      void this.router.navigate(['/runs']);
+    });
   }
 
   protected cancel(id: string): void {

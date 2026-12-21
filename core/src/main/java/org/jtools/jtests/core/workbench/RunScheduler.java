@@ -54,6 +54,8 @@ public final class RunScheduler {
     /** The workbench's one lock: a run starts on the tests as they are, none saved or deleted meanwhile. */
     private final Object lock;
     private volatile TestRun current;
+    /** The run whose thread has not yet written its record: deleting it then would be undone by that write. */
+    private volatile String recording = "";
 
     RunScheduler(Workspace workspace, TestExecutor executor, Sites sites, TestLibrary library,
                  Supplier<Map<String, String>> browserEnvironment, OwnAddress ownAddress, Object lock) {
@@ -97,6 +99,7 @@ public final class RunScheduler {
             String title = ofSuite ? workspace.suite(siteId, suite).title() : String.join(", ", classes);
             TestRun run = new TestRun(id, siteId, title, browser.getOrDefault(TestEnvironment.CHANNEL, "chromium"), classes, login);
             current = run;
+            recording = id;
             Thread.ofPlatform().name("jtests-run").daemon().start(() -> execute(run, classes, environment));
             return run;
         }
@@ -150,6 +153,21 @@ public final class RunScheduler {
         if (live == null || !live.id().equals(id) || !live.cancel("Stopped by the user.")) throw new JTestsException(Said.of("runs.notUnderWay"));
     }
 
+    /**
+     * Deletes a run the workspace kept, its screenshots with it; a run under way, or ending, is refused. The tests whose
+     * last result it was then show the run before it.
+     */
+    public void delete(String siteId, String id) {
+        synchronized (lock) {
+            sites.require(siteId);
+            if (!Workspace.isRunId(id)) throw new JTestsException(Said.of("runs.notARun", id));
+            if (recording.equals(id)) throw new JTestsException(Said.of("runs.deleteUnderWay"));
+            workspace.deleteRun(siteId, id);
+            TestRun live = current;
+            if (live != null && live.id().equals(id)) current = null;
+        }
+    }
+
     /** The program's end: a run under way is stopped. */
     void close() {
         TestRun live = current;
@@ -191,6 +209,7 @@ public final class RunScheduler {
                 LOG.warning(() -> "run " + run.id() + "'s build left in " + build + ": " + left.getMessage());
             }
             LOG.info(() -> "run " + run.id() + " " + run.status().jsonName());
+            recording = "";
         }
     }
 }

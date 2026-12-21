@@ -467,6 +467,36 @@ class JTestsApiTest {
     }
 
     @Test
+    void deletesARunItsScreenshotsWithItAndRefusesOneThatIsNot() throws Exception {
+        json(WorkbenchApi.SITE_SAVE, "{\"name\":\"Shop\",\"url\":\"https://shop.example/\"}");
+        application.workbench().library().save("shop", TestPlan.ofActions("SeeOrders", "See the orders", URI.create("https://shop.example/"), List.of(),
+                false, null, List.of(new BrowserStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.TEXT, "Orders"), null, "The orders are shown"))));
+        String id = (String) ((Map<?, ?>) json(WorkbenchApi.RUN_START, "{\"site\":\"shop\",\"tests\":[\"SeeOrders\"]}")).get("id");
+        Path runs = folder.resolve("workspace/sites/shop/runs");
+        Files.write(runs.resolve(id).resolve("SeeOrders-step-1.png"), new byte[] {1});
+        // refused until the run's thread has written its record
+        HttpResponse<String> deleted = send(WorkbenchApi.RUN_DELETE, "{\"site\":\"shop\",\"id\":\"" + id + "\"}");
+        for (int i = 0; i < 200 && deleted.statusCode() == 409; i++) {
+            assertTrue(deleted.body().contains("under way"), deleted.body());
+            Thread.sleep(20);
+            deleted = send(WorkbenchApi.RUN_DELETE, "{\"site\":\"shop\",\"id\":\"" + id + "\"}");
+        }
+        assertEquals(200, deleted.statusCode(), deleted.body());
+        assertFalse(Files.exists(runs.resolve(id + ".json")), "its record goes");
+        assertFalse(Files.exists(runs.resolve(id)), "its screenshots go");
+        assertEquals(List.of(), json(WorkbenchApi.RUNS + "?site=shop", null), "no longer listed, nor found as the last run");
+
+        HttpResponse<String> gone = http.send(HttpRequest.newBuilder(URI.create(server.url() + WorkbenchApi.RUN_DELETE.substring(1)))
+                .POST(HttpRequest.BodyPublishers.ofString("{\"site\":\"shop\",\"id\":\"" + id + "\"}")).header("Content-Type", "application/json")
+                .header("Accept-Language", "fr").build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(409, gone.statusCode());
+        assertTrue(gone.body().contains("Pas d’exécution " + id), gone.body());
+        HttpResponse<String> notARun = send(WorkbenchApi.RUN_DELETE, "{\"site\":\"shop\",\"id\":\"../../sites\"}");
+        assertEquals(409, notARun.statusCode());
+        assertTrue(Files.exists(folder.resolve("workspace/sites.json")), "nothing outside the runs is touched");
+    }
+
+    @Test
     void writesAReadyToRunSuiteThenServesItsFileAndNoOther() throws Exception {
         json(WorkbenchApi.SITE_SAVE, "{\"name\":\"Shop\",\"url\":\"https://shop.example/\"}");
         application.workbench().library().save("shop", TestPlan.ofActions("SeeOrders", "See the orders", URI.create("https://shop.example/"), List.of(),

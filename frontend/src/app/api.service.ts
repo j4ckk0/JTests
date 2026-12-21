@@ -594,6 +594,11 @@ export class ApiService {
     return this.http.post<Site>('api/sites/save', { id, name, url });
   }
 
+  /** Deletes a run the workspace kept, its screenshots with it; one under way is refused. */
+  deleteRun(site: string, id: string): Observable<unknown> {
+    return this.http.post('api/runs/delete', { site, id });
+  }
+
   deleteSite(site: string): Observable<unknown> {
     return this.http.post('api/sites/delete', { site });
   }

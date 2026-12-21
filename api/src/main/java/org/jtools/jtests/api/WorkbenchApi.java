@@ -92,6 +92,7 @@ final class WorkbenchApi {
     static final String RUN = WebServer.API + "/runs/one";
     static final String RUN_START = WebServer.API + "/runs/start";
     static final String RUN_CANCEL = WebServer.API + "/runs/cancel";
+    static final String RUN_DELETE = WebServer.API + "/runs/delete";
     static final String RUN_REPORT = WebServer.API + "/runs/report";
     static final String RUN_SCREENSHOT = WebServer.API + "/runs/screenshot";
 
@@ -211,6 +212,11 @@ final class WorkbenchApi {
                 })
                 .post(RUN_CANCEL, ex -> {
                     runs.cancel(text(ex.jsonObject(), "id"));
+                    return Map.of("ok", true);
+                })
+                .post(RUN_DELETE, ex -> {
+                    Map<String, Object> body = ex.jsonObject();
+                    runs.delete(text(body, "site"), text(body, "id"));
                     return Map.of("ok", true);
                 });
     }

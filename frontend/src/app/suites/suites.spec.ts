@@ -153,4 +153,35 @@ describe('Suites', () => {
     expect(page.querySelector('.field-error')?.textContent).toContain('The name could not be checked');
     expect(button('Create suite')?.disabled).toBe(true);
   });
+
+  it('exports or deletes the suites checked, those the filter shows only', async () => {
+    TestBed.inject(SiteSelectionService);
+    const http = answerSharedState();
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/suites/Smoke');
+    const NIGHTLY: TestSuite = { name: 'Nightly', title: 'Every night', tests: ['Login'] };
+    http.expectOne((request) => request.url === 'api/suites').flush([SMOKE, NIGHTLY]);
+    http.expectOne((request) => request.url === 'api/tests').flush(TESTS);
+    http.match((request) => request.url === 'api/tests/source').forEach((request) => request.flush({ name: 'Smoke', source: '' }));
+    harness.detectChanges();
+    const page = harness.routeNativeElement!;
+    const button = (text: string) => [...page.querySelectorAll('.bulk button')].find((b) => b.textContent?.trim() === text) as HTMLButtonElement | undefined;
+    page.querySelector<HTMLInputElement>('app-check-all input')!.click();
+    harness.detectChanges();
+    expect(page.querySelector('.bulk')?.textContent).toContain('2 chosen');
+    button('Export…')?.click();
+    expect(TestBed.inject(DialogsService).open()).toEqual({ kind: 'export', chosen: { tests: [], suites: ['Smoke', 'Nightly'] } });
+    TestBed.inject(DialogsService).close();
+
+    button('Delete')?.click();
+    harness.detectChanges();
+    expect(page.querySelector('.confirm')?.textContent).toContain('Delete 2 suites? Their tests stay.');
+    ([...page.querySelectorAll('.confirm button')].find((b) => b.textContent?.trim() === 'Delete') as HTMLButtonElement).click();
+    http.expectOne((request) => request.url === 'api/suites/delete' && request.body.name === 'Smoke').flush({});
+    http.expectOne((request) => request.url === 'api/suites/delete' && request.body.name === 'Nightly').flush({});
+    http.expectOne((request) => request.url === 'api/suites').flush([]);
+    http.expectOne((request) => request.url === 'api/tests').flush(TESTS);
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(Router).url, 'the suite shown was among them').toBe('/suites');
+  });
 });
