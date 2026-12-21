@@ -7,6 +7,7 @@ import { CallStatus } from '../shared/call-status';
 import { DeleteButton } from '../shared/delete-button';
 import { readText } from '../shared/download';
 import { readAgainWhile } from '../shared/poll';
+import { TextCountPipe } from '../shared/text-count';
 import { ViewCall } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
 import { SuitesState } from './suites';
@@ -18,7 +19,7 @@ import { SuitesState } from './suites';
  */
 @Component({
   selector: 'app-suite-from-document',
-  imports: [RouterLink, CallStatus, DeleteButton, TextPipe],
+  imports: [RouterLink, CallStatus, DeleteButton, TextPipe, TextCountPipe],
   template: `
     <section class="panel stack">
       <h2>{{ 'documents.title' | t }}</h2>
@@ -57,6 +58,9 @@ import { SuitesState } from './suites';
               <app-delete-button [what]="'documents.deleteWhat' | t: document.name" [consequence]="'documents.deleteConsequence' | t"
                                  [label]="'documents.forget' | t" [disabled]="!!call.busy()" (confirmed)="forget(document)" />
             </div>
+            @if (document.partsUnread) {
+              <p class="muted small unread">{{ 'documents.unread' | tn: document.partsUnread }}</p>
+            }
             <ol class="proposals">
               @for (proposal of document.proposals; track $index) {
                 <li class="row">
@@ -110,6 +114,9 @@ import { SuitesState } from './suites';
     }
     .small {
       font-size: 0.85rem;
+    }
+    .unread {
+      margin: 0;
     }
   `,
 })

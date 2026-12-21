@@ -216,7 +216,7 @@ Give JTests the site's user manual or a specification. The model proposes the te
 1. In **Suites**, click **From a document…**, then **Choose a document…**. It takes a text, Markdown or HTML file.
    Save a PDF or a Word document as one of those first.
 2. The model reads it part by part. *Part 3 of 16* shows how far it is, and **Stop** keeps what was proposed until
-   then.
+   then. The document then says how many of its parts were not read.
 3. Each proposal is a request in plain words, under the heading it came from: *Log in with a wrong password and check
    that "Wrong username or password" is shown*. Tick those worth building.
 4. **Build it** opens Build on a new test, named after what the user does, with the request in the message box. Read

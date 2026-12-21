@@ -273,7 +273,8 @@ It leaves out what a user does not do on a page: the company, prices, the law, h
 proposals to keep, and **Build it** opens Build on a new test, named after what the user does, with the request in the
 message box: read it, change it if you like, and send it. As Build saves each one, it goes in the document's suite,
 named after the file (*BankManual*, titled *From Bank manual.md*). The proposals are kept in the workspace until you
-*Forget* them; the document itself is never kept, nor logged. A small model proposes fewer tests, and sometimes one
+*Forget* them; the document itself is never kept, nor logged. *Stop* keeps the tests proposed until then, and so does
+a reading that ends at 40 proposals: the document says how many of its parts were not read. A small model proposes fewer tests, and sometimes one
 step alone or the same test twice: what you tick is what is built. A larger model — Qwen2.5 7B, Claude — proposes
 better. A model that is not on this computer — Claude, or a server at another address — is sent the document's text:
 JTests asks once before the first.

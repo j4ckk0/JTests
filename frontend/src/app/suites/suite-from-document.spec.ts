@@ -69,6 +69,16 @@ describe('SuiteFromDocument', () => {
     expect(button('Choose a document…')).toBeDefined();
   });
 
+  it('says how many parts of a stopped document were left unread', async () => {
+    const stopped = { ...MANUAL, documents: [{ ...MANUAL.documents[0], partsUnread: 14 }] };
+    expect((await opened(stopped)).page.querySelector('.unread')?.textContent?.trim())
+      .toBe('14 parts of the document were not read: no test was proposed from them.');
+  });
+
+  it('says nothing of unread parts for a document read whole', async () => {
+    expect((await opened(MANUAL)).page.querySelector('.unread')).toBeNull();
+  });
+
   it('shows the tests proposed, keeps the choice, and opens Build on one to build', async () => {
     const { harness, http, page, button } = await opened(MANUAL);
     const rows = [...page.querySelectorAll('.proposals > li')];
