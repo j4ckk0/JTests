@@ -62,6 +62,13 @@ Know that:
    3. In JTests, open *Language model* and choose *Ollama, on this computer*. Its address is filled in, and the models
       it has are listed beneath: click `qwen3:1.7b`, then **Use this model**.
 
+   Without Ollama, JTests runs the same model with llama.cpp: *File ▸ Download a model…* fetches both from their
+   authors. Or download them yourself and import them, in this order (*File ▸ Import a model…*): llama.cpp's archive
+   for your platform from its [release b10896](https://github.com/ggml-org/llama.cpp/releases/tag/b10896) (MIT),
+   then the model,
+   [Qwen3-1.7B-Q8_0.gguf](https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/90862c4b9d2787eaed51d12237eafdfe7c5f6077/Qwen3-1.7B-Q8_0.gguf)
+   (1.83 GB, Apache 2.0, from [Qwen's page](https://huggingface.co/Qwen/Qwen3-1.7B-GGUF)).
+
    Without a graphics card, the model takes from a few seconds to a minute or two for each step. Online, Claude guides
    much better and faster: choose *Claude (Anthropic)* and give an API key of your Anthropic account
    (https://console.anthropic.com/settings/keys); what JTests reads of the site then goes to Anthropic. Which model

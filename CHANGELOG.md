@@ -3,6 +3,16 @@
 What each version brought, newest first: `scripts/linux/release.sh` publishes a version with its "## <version>"
 section as the notes.
 
+## 1.7.0
+
+- **Getting a model**: JTests comes without one. The simplest is Ollama (https://ollama.com/download) running
+  `qwen3:1.7b`. Without Ollama, *File ▸ Download a model…* fetches llama.cpp and Qwen3-1.7B from their authors; or
+  download them yourself and import them, in this order (*File ▸ Import a model…*): llama.cpp's archive for your
+  platform from its [release b10896](https://github.com/ggml-org/llama.cpp/releases/tag/b10896) (MIT), then the model,
+  [Qwen3-1.7B-Q8_0.gguf](https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/90862c4b9d2787eaed51d12237eafdfe7c5f6077/Qwen3-1.7B-Q8_0.gguf)
+  (1.83 GB, Apache 2.0, from [Qwen's page](https://huggingface.co/Qwen/Qwen3-1.7B-GGUF)). JTests publishes no model of
+  its own. [Language models](https://github.com/j4ckk0/JTests/blob/main/doc/MODELS.md) says which suits your computer.
+
 ## 1.6.0
 
 - **A model that writes on without stopping is stopped far sooner** than the 3-minute limit: on a laptop's processor
