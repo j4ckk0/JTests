@@ -190,13 +190,13 @@ public final class JTests {
     public void letDocumentsSend(boolean allowed) { settingsStore.letDocumentsSend(allowed); }
 
     /**
-     * Has Build make a test a document proposed: a new test of the site, named for its request, which is put in the
-     * chat's message box for the user to read and send. Saved, it goes in the document's suite.
+     * Has Build make a test a document proposed: a new test of the site, named for its request, which the chat
+     * quotes — the page puts it in the message box, for the user to read and send. Saved, it goes in the document's suite.
      */
     public BuildState buildProposal(String siteId, String document, int index) {
         ProposedTest proposal = documents.toBuild(siteId, document, index);
         createTest(siteId, proposal.test());
-        return build.offer(Said.of("documents.offer", document), proposal.request());
+        return build.addToChat(ChatEntry.Kind.INFO, Said.of("documents.offer", document, proposal.request()));
     }
 
     /** Starts analysing the site, out of sight, logged in with the site's login given this session when its page asks for one. */

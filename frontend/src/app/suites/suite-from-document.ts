@@ -2,6 +2,7 @@ import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { TextPipe, TextsService } from '@jtools/web';
 import { ApiService, DocumentTests, DocumentsAnswer } from '../api.service';
+import { BuildDraftService } from '../build/build-draft.service';
 import { CallStatus } from '../shared/call-status';
 import { DeleteButton } from '../shared/delete-button';
 import { readText } from '../shared/download';
@@ -117,6 +118,7 @@ export class SuiteFromDocument {
   private readonly router = inject(Router);
   private readonly state = inject(SuitesState);
   private readonly texts = inject(TextsService);
+  private readonly draft = inject(BuildDraftService);
   protected readonly selection = inject(SiteSelectionService);
   protected readonly call = new ViewCall();
   protected readonly answer = signal<DocumentsAnswer | undefined>(undefined);
@@ -161,9 +163,12 @@ export class SuiteFromDocument {
     this.call.send('documents.choosing', this.api.chooseProposals(this.selection.selectedId(), document.name, places), (answer) => this.answer.set(answer));
   }
 
-  /** Build is asked to make that proposal: a new test, its request in the message box; the page goes there. */
+  /** Build is asked to make that proposal: a new test, its request put in Build's message box; the page goes there. */
   protected build(document: DocumentTests, index: number): void {
     this.call.send('documents.building', this.api.buildProposal(this.selection.selectedId(), document.name, index), () => {
+      this.draft.chosen.set(document.proposals[index].test || this.draft.chosen());
+      this.draft.message.set(document.proposals[index].request);
+      this.draft.chatMode.set('build');
       void this.router.navigate(['/build']);
     });
   }

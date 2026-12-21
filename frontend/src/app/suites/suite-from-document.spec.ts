@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { DocumentsAnswer } from '../api.service';
+import { BuildDraftService } from '../build/build-draft.service';
 import { SiteSelectionService } from '../site-selection.service';
 import { answerSharedState } from '../testing';
 import { SuiteDetail } from './suite-detail';
@@ -91,5 +92,6 @@ describe('SuiteFromDocument', () => {
     built.flush(MANUAL);
     await harness.fixture.whenStable();
     expect(TestBed.inject(Router).url).toBe('/build');
+    expect(TestBed.inject(BuildDraftService).message(), 'in Build\'s message box').toBe('Log in with a wrong password and check that an error is shown');
   });
 });
