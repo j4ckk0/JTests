@@ -146,36 +146,43 @@ a map that reached every page its links lead to, an address it does not know is 
 
 JTests also lists your tests with their last result, groups them into suites, and follows each run live.
 
-**Variants, the monkey test** (*Tests* ▸ a test ▸ *Variants*) plays a test again out of sight, once for each value worth
-trying in each field it types in or list it chooses from, read from what the field says it accepts: empty, spaces,
-the shortest and longest allowed and one character past them (1,000 characters when it sets no limit), accents and
-emoji, quotes and `<b>`; for a number its minimum and maximum and one step past them, zero, a negative, a value
-between two steps; for a date its bounds and a day past them; a wrong e-mail, address or phone number; a value its
-pattern refuses; a list's other choices. It never varies the login, a password, a one-time code, a card's number or a
-file. It also goes **other ways** to the test's steps, as people do: a page a link leads to opened by its address
-(a bookmark, a link sent by mail — never an order's page, nor one with a query, which this play made), and a form sent
-with the Enter key in the field typed in last rather than its button. The site should take those as the test: one it
-takes otherwise is marked *Does not work this way*, to report rather than keep. Last, it **clicks at random** from up to three pages the test
-reaches — the first page and others spread over the test —, six clicks at most on the site's own links and buttons,
-never Log out nor anything that deletes, empties or undoes; it stops at the first error — a page served with an error
-status, a script's error, a request refused — and lists the clicks that led there, *Broke the site at step N*. The
-same test walks the same way each time. Pay or Send may be among the buttons it clicks: play the variants on a test
-site, or with a test account. Each variant is the test with that one value changed, and stops at the first step where the site takes it
-otherwise than the test: another page (another page of the site, status, title or headings — an id in the address, a
-number or the value typed in a title or a heading aside), a step that can no longer be done, a check that no longer
-holds. The page then says what the site showed there — its messages, the fields it or the browser refused, a dialog —
-and offers the checks that held there, each verified first, such as *The page says “Above your daily limit of”* (a
-message's words without its numbers, which may change, first) or *“Above your daily limit of 1000.” is shown*.
+**Variants, the monkey test** (*Tests* ▸ a test ▸ *Variants*) plays a test again out of sight, in three ways.
+
+**Limit values**: once for each value worth trying in each field it types in or list it chooses from, read from what
+the field says it accepts: empty, spaces, the shortest and longest allowed and one character past them (1,000
+characters when it sets no limit), accents and emoji, quotes and `<b>`; for a number its minimum and maximum and one
+step past them, zero, a negative, a value between two steps; for a date its bounds and a day past them; a wrong
+e-mail, address or phone number; a value its pattern refuses; a list's other choices. It never varies the login, a
+password, a one-time code, a card's number or a file. Each variant is the test with that one value changed, and stops
+at the first step where the site takes it otherwise than the test: another page (another page of the site, status,
+title or headings — an id in the address, a number or the value typed in a title or a heading aside), a step that can
+no longer be done, a check that no longer holds. The page then says what the site showed there — its messages, the
+fields it or the browser refused, a dialog — and offers the checks that held there, each verified first, such as *The
+page says “Above your daily limit of”* (a message's words without its numbers, which may change, first) or *“Above
+your daily limit of 1000.” is shown*. **Keep as a test** saves that variant cut at that step, verifying the check you
+chose, in the suite *<Test>Variants*; a variant the site took as the test is kept whole. Each is named by what it
+tries (*PayRentStep3Max*), and a test of that name that verifies something else is never written over. A value the
+field would not take as it is (a `maxlength` cuts it) says nothing of the site, and is marked so.
+
+**Other ways** to the test's steps, as people go: a page a link leads to opened by its address (a bookmark, a link
+sent by mail — never an order's page, nor one with a query, which this play made), and a form sent with the Enter key
+in the field typed in last rather than its button — when the page shows that field in the form that button sends,
+and not in a text of several lines. The site should take those as the test: one it takes otherwise is marked *Does
+not work this way*, to report rather than keep.
+
+**Random clicks** from up to three pages the test reaches — its first page and others spread over the test —, six
+clicks at most on the site's own links, buttons and tabs: never a box nor a switch, nor one *named* like a way out or
+like deleting, emptying, cancelling or closing an account — a button named otherwise may do as much. A walk stops at
+the first error — a page served with an error status, a script's error, a request refused — and lists the clicks that
+led there, *Broke the site at step N*; the errors the test's own pages have already, and another site's (an advert, a
+counter), are not counted. The same test walks the same way each time.
+
 Whatever the site did, the errors a variant's pages had that the test's had not are shown too — a script's error, a
-request the server refused (*GET /api/receipt → 500*): a site may take a value as it should and fail behind it.
-**Keep as a test** saves that variant cut at that step, verifying the check you chose, in the suite *<Test>Variants*;
-a variant the site took as the test is kept whole. Each is named by what it tries (*PayRentStep3Max*), and a test of
-that name that verifies something else is never written over. A value the field
-would not take as it is (a `maxlength` cuts it) says nothing of the site, and is marked so.
-The variants send the site's forms with what they type, and the site may keep it — a transfer of 5,000, a name of
-1,000 characters: JTests asks once for each site whether they may, and keeps your answer with the site (asked again
-when its address changes). Play them on a test site, or with a test account. A test logged in by hand has no
-variants: nobody can log in out of sight.
+request the server refused (*GET /api/receipt → 500*): a site may take a value as it should and fail behind it. The
+variants send the site's forms with what they type, and their clicks press its buttons — Pay or Send among them —;
+the site may keep what they did — a transfer of 5,000, a name of 1,000 characters: JTests asks once for each site
+whether they may, and keeps your answer with the site (asked again when its address changes). Play them on a test
+site, or with a test account. A test logged in by hand has no variants: nobody can log in out of sight.
 
 ## Download
 

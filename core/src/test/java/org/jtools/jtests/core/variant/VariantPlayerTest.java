@@ -192,13 +192,30 @@ class VariantPlayerTest {
     void walksAtRandomOnlyOnTheSitesLinksAndButtonsNeverOutOfTheSessionNorWhatDeletes() {
         URI origin = URI.create("https://bank.example");
         org.jtools.jtests.core.port.Browser.PageOutline outline = new org.jtools.jtests.core.port.Browser.PageOutline("https://bank.example/", 200, "Bank",
-                List.of(), List.of("button \"Save\"", "button \"Delete the account\"", "textbox \"Name\"", "tab \"Savings\""), List.of(
+                List.of(), List.of("button \"Save\"", "button \"Delete the account\"", "button \"Yes, delete\"", "button \"Close the account\"",
+                        "button \"Annuler la commande\"", "checkbox \"Newsletter\"", "switch \"Dark mode\"", "textbox \"Name\"", "tab \"Savings\""), List.of(
                         new org.jtools.jtests.core.port.Browser.OutlineLink(0, "Orders", "/orders", "https://bank.example/orders", true),
                         new org.jtools.jtests.core.port.Browser.OutlineLink(1, "Log out", "/logout", "https://bank.example/logout", true),
                         new org.jtools.jtests.core.port.Browser.OutlineLink(2, "Partner", "https://other.example/", "https://other.example/", true),
                         new org.jtools.jtests.core.port.Browser.OutlineLink(3, "Hidden", "/hidden", "https://bank.example/hidden", false)));
         assertEquals(List.of("link \"Orders\"", "button \"Save\"", "tab \"Savings\""),
-                VariantPlayer.choices(outline, origin).stream().map(step -> step.target().describe()).toList());
+                VariantPlayer.choices(outline, origin).stream().map(step -> step.target().describe()).toList(),
+                "never what deletes, whatever its name starts with, nor a box or a switch a page of settings keeps at once");
+    }
+
+    @Test
+    void pressesEnterOnlyInAFieldOfTheFormThatButtonSends() {
+        org.jtools.jtests.core.port.Browser.OutlineForm search = new org.jtools.jtests.core.port.Browser.OutlineForm("Search",
+                List.of(new org.jtools.jtests.core.port.Browser.OutlineField("searchbox \"Search\"", "search", false)), "button \"Go\"", 0, List.of("button \"Go\""));
+        org.jtools.jtests.core.port.Browser.OutlineForm transfer = new org.jtools.jtests.core.port.Browser.OutlineForm("",
+                List.of(new org.jtools.jtests.core.port.Browser.OutlineField("textbox \"Reference\"", "", false)), "button \"Send\"", 1,
+                List.of("button \"Back\"", "button \"Send\""));
+        org.jtools.jtests.core.port.Browser.PageOutline page = new org.jtools.jtests.core.port.Browser.PageOutline("https://bank.example/transfer", 200, "Bank",
+                List.of(), List.of(), List.of(search, transfer), List.of(), List.of());
+        Target reference = Target.of(Target.Kind.LABEL, "Reference");
+        assertTrue(VariantPlayer.sendsWithEnter(page, reference, Target.role("button", "Send")));
+        assertFalse(VariantPlayer.sendsWithEnter(page, reference, Target.role("button", "Back")), "a button that does not send the form");
+        assertFalse(VariantPlayer.sendsWithEnter(page, reference, Target.role("button", "Go")), "another form's");
     }
 
     @Test

@@ -41,7 +41,8 @@ final class FieldReader {
               const length = (name) => (e.hasAttribute(name) && /^\\d+$/.test(e.getAttribute(name)) ? Number(e.getAttribute(name)) : -1);
               const role = e.getAttribute('role') || ({SELECT: 'combobox', TEXTAREA: 'textbox'})[e.tagName]
                 || (e.tagName === 'INPUT' ? ({checkbox: 'checkbox', radio: 'radio', number: 'spinbutton', range: 'slider'})[e.type] || 'textbox' : 'element');
-              const type = e.tagName === 'INPUT' && !['text', 'search'].includes(e.type) ? e.type : '';
+              // a text of several lines, where Enter starts a line rather than sending the form
+              const type = e.tagName === 'TEXTAREA' ? 'textarea' : e.tagName === 'INPUT' && !['text', 'search'].includes(e.type) ? e.type : '';
               const secret = e.type === 'password' || e.type === 'file' || /password|one-time-code|cc-/.test(attribute('autocomplete'));
               return {
                 control: role, type, required: !!(e.required || attribute('aria-required') === 'true'),

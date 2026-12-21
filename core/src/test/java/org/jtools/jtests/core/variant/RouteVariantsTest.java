@@ -30,6 +30,7 @@ import java.util.Map;
 
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
+import org.jtools.jtests.core.port.Browser.FieldLimits;
 import org.jtools.jtests.core.port.Browser.PageReaction;
 import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.StepAction;
@@ -59,7 +60,7 @@ class RouteVariantsTest {
                 PlanStep.of(step(StepAction.CLICK, Target.role("link", "Receipt"), null, "Open the receipt"))));
         Map<Integer, PageReaction> reactions = Map.of(1, page("/bank", 200), 2, page("/transfer", 200), 3, page("/transfer", 0),
                 4, page("/transfer", 0), 5, page("/transfer/sent/57", 200), 6, page("/receipts/57", 200));
-        List<Variant> variants = RouteVariants.of(plan, reactions);
+        List<Variant> variants = RouteVariants.of(plan, Map.of(), reactions);
         assertEquals(List.of("PayRentStep2DirectAddress", "PayRentStep5Keyboard"), variants.stream().map(Variant::className).toList(),
                 "never a numbered page's address: the receipt of this play's transfer");
         BrowserStep direct = variants.getFirst().plan().steps().getFirst().action();
@@ -72,6 +73,15 @@ class RouteVariantsTest {
     }
 
     @Test
+    void neverPressesEnterInATextOfSeveralLines() {
+        TestPlan plan = new TestPlan("Write", "", URI.create("https://bank.example/bank"), null, List.of(), false, null, List.of(
+                PlanStep.of(step(StepAction.FILL, Target.of(Target.Kind.LABEL, "Message"), "Hello", "Type the message")),
+                PlanStep.of(step(StepAction.CLICK, Target.role("button", "Send"), null, "Send"))));
+        FieldLimits message = new FieldLimits("textbox", "textarea", false, "", "", "", -1, -1, "", List.of(), false);
+        assertEquals(List.of(), RouteVariants.of(plan, Map.of(2, message), Map.of(1, page("/bank", 200), 2, page("/bank", 0), 3, page("/sent", 200))));
+    }
+
+    @Test
     void neverSendsWithEnterAFormOfAnotherPageNorOpensByItsAddressAPageWithAQuery() {
         TestPlan plan = new TestPlan("Search", "", URI.create("https://bank.example/bank"), null, List.of(), false, null, List.of(
                 PlanStep.of(step(StepAction.FILL, Target.of(Target.Kind.LABEL, "Search"), "rent", "Type the search")),
@@ -79,7 +89,7 @@ class RouteVariantsTest {
                 PlanStep.of(step(StepAction.CLICK, Target.role("button", "Export"), null, "Export"))));
         Map<Integer, PageReaction> reactions = Map.of(1, page("/bank", 200), 2, page("/bank", 0), 3, page("/results?q=rent", 200),
                 4, page("/export", 200));
-        assertEquals(List.of(), RouteVariants.of(plan, reactions));
+        assertEquals(List.of(), RouteVariants.of(plan, Map.of(), reactions));
         assertTrue(RouteVariants.addressable(ORIGIN, "https://bank.example/transfer"));
         assertFalse(RouteVariants.addressable(ORIGIN, "https://other.example/transfer"));
         assertFalse(RouteVariants.addressable(ORIGIN, "https://bank.example/orders/12"));

@@ -55,6 +55,9 @@ public final class FixtureApplication implements AutoCloseable {
 
     private final HttpServer server;
     /** Every request it answered, "METHOD /path", in order: what a test checks it was, or was not, asked. */
+    /** A page's counters: one of its own site not there, one of another site that does not answer. */
+    private static final String COUNTERS = "<img alt=\"\" src=\"/counter.gif\"><img alt=\"\" src=\"http://127.0.0.2:9/pixel.gif\">";
+
     public final java.util.List<String> requests = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     /** On a free port, for a test. */
@@ -102,9 +105,11 @@ public final class FixtureApplication implements AutoCloseable {
             }
         } else if (path.equals("/floor")) {
             // a page whose one link leads to an error, beside a way out a random walk never takes
-            page(exchange, "Floor", "<h1>Floor</h1><a href=\"/helpdesk\">Help desk</a> <a href=\"/logout\">Log out</a>");
+            // on every page, a counter of its own that is not there and another site's that does not answer: the site's
+            // errors whichever way it is used, and another's, neither a walk's finding
+            page(exchange, "Floor", "<h1>Floor</h1><a href=\"/helpdesk\">Help desk</a> <a href=\"/logout\">Log out</a>" + COUNTERS);
         } else if (path.equals("/helpdesk")) {
-            page(exchange, 500, "Error", "<h1>Something went wrong</h1>");
+            page(exchange, 500, "Error", "<h1>Something went wrong</h1>" + COUNTERS);
         } else if (path.equals("/bank")) {
             // the bank's home, open without a login: its links lead to a transfer, and to bills
             page(exchange, "Bank", "<h1>Your bank</h1><a href=\"/transfer\">New transfer</a> <a href=\"/bills\">Pay a bill</a>");

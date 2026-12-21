@@ -27,6 +27,7 @@ import java.util.Map;
 
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
+import org.jtools.jtests.core.port.Browser.FieldLimits;
 import org.jtools.jtests.core.port.Browser.PageReaction;
 import org.jtools.jtests.core.sitemap.PageKey;
 import org.jtools.jtests.core.step.BrowserStep;
@@ -49,10 +50,11 @@ public final class RouteVariants {
     private RouteVariants() {}
 
     /**
-     * The route variants of {@code base}, from how its play went ({@code reactions}: the page after each step, by its
-     * number; after the opening and the login, by the number before the first step's).
+     * The route variants of {@code base}, from how its play went: the fields its steps typed in ({@code limits}, by
+     * step number) and the page after each step ({@code reactions}, by its number; after the opening and the login, by
+     * the number before the first step's).
      */
-    public static List<Variant> of(TestPlan base, Map<Integer, PageReaction> reactions) {
+    public static List<Variant> of(TestPlan base, Map<Integer, FieldLimits> limits, Map<Integer, PageReaction> reactions) {
         List<Variant> variants = new ArrayList<>();
         for (int index = 0; index < base.steps().size(); index++) {
             int number = base.stepNumber(index);
@@ -63,7 +65,7 @@ public final class RouteVariants {
                 String path = URI.create(after.url()).getRawPath();
                 add(variants, base, index, DIRECT_ADDRESS, new BrowserStep(StepAction.NAVIGATE, null, after.url(), action.caption() + " → " + path));
             }
-            Target field = lastFieldBefore(base, index, reactions);
+            Target field = lastFieldBefore(base, index, limits, reactions);
             if (pressesAButton(action) && after.status() != 0 && field != null) {
                 add(variants, base, index, KEYBOARD, new BrowserStep(StepAction.PRESS, field, "Enter", action.caption() + " → Enter"));
             }
@@ -106,13 +108,17 @@ public final class RouteVariants {
     }
 
     /**
-     * The field typed in last before that step, when no page came in between — the form it sends holds it, and the
-     * Enter key there sends it —; null when there is none.
+     * The field typed in last before that step, when no page came in between and the Enter key there may send its
+     * form — not a text of several lines, where it starts a line —; null when there is none. Whether that form is the
+     * button's, the play sees on the page ({@link VariantPlayer}).
      */
-    private static Target lastFieldBefore(TestPlan base, int index, Map<Integer, PageReaction> reactions) {
+    private static Target lastFieldBefore(TestPlan base, int index, Map<Integer, FieldLimits> limits, Map<Integer, PageReaction> reactions) {
         for (int earlier = index - 1; earlier >= 0; earlier--) {
             BrowserStep step = base.steps().get(earlier).action();
-            if (step.action() == StepAction.FILL && step.target() != null) return step.target();
+            if (step.action() == StepAction.FILL && step.target() != null) {
+                FieldLimits field = limits.get(base.stepNumber(earlier));
+                return field != null && "textarea".equals(field.type()) ? null : step.target();
+            }
             PageReaction after = reactions.get(base.stepNumber(earlier));
             if (after == null || after.status() != 0) return null;
         }

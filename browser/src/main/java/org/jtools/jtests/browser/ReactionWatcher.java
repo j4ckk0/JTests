@@ -71,12 +71,12 @@ final class ReactionWatcher {
         page.onResponse(response -> {
             if (response.request().isNavigationRequest()) {
                 if (response.frame() == page.mainFrame()) status = response.status();
-            } else if (response.status() >= 400) {
+            } else if (response.status() >= 400 && sameSite(page, response.request())) {
                 keep(failedRequests, request(response.request()) + " → " + response.status());
             }
         });
         page.onRequestFailed(request -> {
-            if (!request.isNavigationRequest()) keep(failedRequests, request(request) + " → no answer");
+            if (!request.isNavigationRequest() && sameSite(page, request)) keep(failedRequests, request(request) + " → no answer");
         });
         page.onDialog(dialog -> {
             keep(dialogs, dialog.message());
@@ -105,6 +105,20 @@ final class ReactionWatcher {
         scriptErrors.clear();
         failedRequests.clear();
         return reaction;
+    }
+
+    /**
+     * Whether a request goes to the page's own site: another's — an advert, a tracker, a font —, refused or blocked, is
+     * not the site's error, and says nothing of how it took a step.
+     */
+    private static boolean sameSite(Page page, com.microsoft.playwright.Request request) {
+        try {
+            java.net.URI to = java.net.URI.create(request.url()), from = java.net.URI.create(page.url());
+            return java.util.Objects.equals(to.getScheme(), from.getScheme()) && java.util.Objects.equals(to.getHost(), from.getHost())
+                    && to.getPort() == from.getPort();
+        } catch (IllegalArgumentException unreadable) {
+            return false;
+        }
     }
 
     /** A request by its method and path, never its query: {@code POST /api/transfers}. */

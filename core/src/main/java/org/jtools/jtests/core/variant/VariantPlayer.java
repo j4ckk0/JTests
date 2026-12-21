@@ -132,7 +132,7 @@ public final class VariantPlayer {
     public List<Outcome> playVariants(TestPlan plan, StoppableWork job, Progress progress) throws BrowserException {
         Base base = playBase(plan, job);
         List<Variant> variants = new ArrayList<>(LimitVariants.of(plan, base.limits()));
-        variants.addAll(RouteVariants.of(plan, base.reactions()));
+        variants.addAll(RouteVariants.of(plan, base.limits(), base.reactions()));
         List<Integer> walks = walksFrom(base);
         int of = variants.size() + walks.size();
         List<Outcome> outcomes = new ArrayList<>();
@@ -208,6 +208,12 @@ public final class VariantPlayer {
                 int number = plan.stepNumber(index);
                 PlanStep step = plan.steps().get(index);
                 PageReaction expected = base.reactions().get(number);
+                if (number == changed && RouteVariants.KEYBOARD.equals(variant.kind())) {
+                    BrowserStep button = base.plan().steps().get(index).action();
+                    if (!sendsWithEnter(job.waitFor(browser::outline), step.action().target(), button.target())) {
+                        return compared.outcome(variant, Verdict.UNSURE, number, expected, null, "The field is not in the form that button sends", List.of());
+                    }
+                }
                 try {
                     job.waitFor(() -> perform(browser, step.action()));
                 } catch (BrowserException failed) {
@@ -254,8 +260,19 @@ public final class VariantPlayer {
     static final int WALK = 6;
     /** How many walks a test's variants take at most, each from another page the test reaches. */
     static final int WALKS = 3;
-    /** How a control the page outline lists reads: {@code button "Save"}. */
-    private static final Pattern CONTROL = Pattern.compile("(button|tab|checkbox|radio|switch) \"(.+)\"");
+    /**
+     * How a control a walk may click reads in the page outline: {@code button "Save"}. Never a box, a choice or a
+     * switch: a page of settings may keep it as soon as it changes.
+     */
+    private static final Pattern CONTROL = Pattern.compile("(button|tab) \"(.+)\"");
+    /**
+     * What a walk never clicks when its name says it anywhere — "Yes, delete", "Close the account" —, beside the way
+     * out of the session ({@link SiteMapper#risky}): what destroys, empties, undoes or ends something. A button wrongly
+     * left costs the walk nothing.
+     */
+    static final Pattern DESTROYS = Pattern.compile("(?iu)(^|\\W)(delete|remove|reset|clear|empty|erase|destroy|purge|wipe|cancel|"
+            + "unsubscribe|deactivate|disable|revoke|terminate|close\\s+(my\\s+|the\\s+|your\\s+)?account|discard|drop|"
+            + "supprimer|effacer|vider|annuler|r[ée]silier|d[ée]sactiver|r[ée]voquer|d[ée]sabonner|fermer\\s+(mon\\s+|le\\s+|votre\\s+)?compte)(\\W|$)");
 
     /**
      * Where the random walks start: after the steps that reached a page of their own — the test's first page counted,
@@ -288,6 +305,8 @@ public final class VariantPlayer {
         Random random = new Random(name.hashCode());
         List<PlanStep> steps = new ArrayList<>(plan.steps().subList(0, from + 1));
         Comparison compared = new Comparison(plan.origin());
+        // what the site does wrong on every page the test shows — a script's error, a request refused — is not this walk's finding
+        PageReaction known = knownErrors(base);
         Browser browser = job.waitFor(() -> browsers.launch(false));
         PageReaction seen = null;
         try {
@@ -321,7 +340,7 @@ public final class VariantPlayer {
                 }
                 if (chosen == null) break;
                 steps.add(PlanStep.of(chosen));
-                seen = compared.seen(null, scrubbed(job.waitFor(browser::reaction)));
+                seen = compared.seen(known, scrubbed(job.waitFor(browser::reaction)));
                 if (seen.status() >= 400) compared.error("Page served with status " + seen.status() + ": " + pathOf(seen.url()));
                 if (compared.hasErrors()) {
                     return compared.outcome(walk(plan, name, first, steps), Verdict.BROKE, plan.stepNumber(steps.size() - 1), null, seen, "", List.of());
@@ -348,15 +367,42 @@ public final class VariantPlayer {
         List<BrowserStep> choices = new ArrayList<>();
         for (Browser.OutlineLink link : outline.links()) {
             String name = link.name().strip();
-            if (!link.visible() || name.isEmpty() || PageKey.of(origin, link.address()) == null || SiteMapper.risky(name, link.href())) continue;
+            if (!link.visible() || name.isEmpty() || PageKey.of(origin, link.address()) == null || never(name, link.href())) continue;
             choices.add(new BrowserStep(StepAction.CLICK, Target.role("link", name), null, "Click “" + name + "”"));
         }
         for (String control : outline.controls()) {
             Matcher read = CONTROL.matcher(control);
-            if (!read.matches() || SiteMapper.risky(read.group(2), "")) continue;
+            if (!read.matches() || never(read.group(2), "")) continue;
             choices.add(new BrowserStep(StepAction.CLICK, Target.role(read.group(1), read.group(2)), null, "Click “" + read.group(2) + "”"));
         }
         return choices.stream().distinct().toList();
+    }
+
+    /**
+     * Whether the Enter key in that field sends the form that button sends: a form of the page holds the field, and the
+     * button is the one that sends it — not a button that goes elsewhere by a script, nor another form's.
+     */
+    static boolean sendsWithEnter(Browser.PageOutline outline, Target field, Target button) {
+        if (field == null || field.text() == null || button == null || button.text() == null) return false;
+        String sends = "button \"" + button.text().replace('"', '\'') + "\"";
+        String named = " \"" + field.text().replace('"', '\'') + "\"";
+        return outline.forms().stream().anyMatch(form -> sends.equals(form.submit())
+                && form.fields().stream().anyMatch(each -> each.control().endsWith(named)));
+    }
+
+    /** Whether a walk never clicks that link or button. */
+    private static boolean never(String name, String href) {
+        return SiteMapper.risky(name, href) || DESTROYS.matcher(name).find() || DESTROYS.matcher(href == null ? "" : href).find();
+    }
+
+    /** The errors of the base's play, every page of it: those the site has whichever way it is used. */
+    private static PageReaction knownErrors(Base base) {
+        Set<String> scripts = new java.util.LinkedHashSet<>(), requests = new java.util.LinkedHashSet<>();
+        for (PageReaction page : base.reactions().values()) {
+            scripts.addAll(page.scriptErrors());
+            requests.addAll(page.failedRequests());
+        }
+        return new PageReaction("", 0, "", List.of(), List.of(), List.of(), List.of(), List.of(), List.copyOf(scripts), List.copyOf(requests));
     }
 
     private static String pathOf(String url) {
