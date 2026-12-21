@@ -109,6 +109,7 @@ button, such as a checkout's, are added to the map as you build.
    steps appear under *4. The actions*.
 4. Read what the chat says. When the model acts on an element with none of your words, the step is added and the chat
    warns you: *Step 4 acts on button "Save", which has none of your words: if it is not what you meant, say undo.*
+   Messages you sent meanwhile wait for your answer: say **undo** to take the step back, or **yes** to go on.
 
 **A check you ask for is what the site should do.** *Check that the total is 12 €* is kept as you say it, even when
 the site does not do it now, because of a defect or a feature not yet there. The step is marked *fails on the site*,

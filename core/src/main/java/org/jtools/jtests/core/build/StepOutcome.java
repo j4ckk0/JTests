@@ -61,13 +61,13 @@ public sealed interface StepOutcome {
      * empty otherwise; {@code failsNow} why a check step does not hold on the site now — kept all the same —, empty
      * when it holds.
      */
-    record Added(PlanStep step, int number, String landing, String failsNow) implements StepOutcome {}
+    record Added(PlanStep step, int number, Said landing, Said failsNow) implements StepOutcome {}
 
     /**
      * The check kept as step {@code number}'s expected result: it held on the page, or the user asked for it —
      * {@code failsNow} then why it does not hold on the site now —; {@code failsNow} empty when it holds.
      */
-    record Checked(BrowserStep check, int number, String failsNow) implements CheckResult {}
+    record Checked(BrowserStep check, int number, Said failsNow) implements CheckResult {}
 
     /** The check did not hold on the page: the model is told why, and asked for another, as {@code message} says. */
     record NotHeld(Said said) implements CheckResult {

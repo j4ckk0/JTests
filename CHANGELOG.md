@@ -31,6 +31,20 @@ section as the notes.
   already could, each with a box that ticks every row shown. Tick some to delete them in one go, and in Suites to
   export them; a site that still has tests is refused, the sites before it deleted, the list read again. A run ended can be deleted, from the list or its
   page, its screenshots with it; one under way cannot. A document's proposals can be chosen all at once.
+- **Build's chat**:
+  - a check of what an element is called for a screen reader — the cart button's *Cart, empty* — checks that label,
+    which holds only while the cart says so: it was read as the button's text, which it is not, and failed for ever,
+    said to be the site's fault;
+  - when the chat asks about a step (an element with none of your words, a check kept that fails), the messages sent
+    meanwhile wait for your answer — *yes* goes on, *undo* takes the step back first —, never built on a step you may
+    take back;
+  - a step that would leave the page as it is, where nothing is what you asked (*go to the lamp page*), is not added,
+    the chat saying why; nor is one captioned as an earlier step that does something else;
+  - why a check does not hold is said in the page's language: its element is not on the page, its text is another,
+    it is hidden; a check asked as a step's expected result that does not hold is said so, never *verified*;
+  - a step that goes to an address showing a blank page is said so, as one showing a page not found is, in the page's
+    language too, and the site's map does not learn that page;
+  - a CSS selector the model writes that the browser cannot read is refused and asked again: it stopped the work.
 - **Stop on a run under way stops its JVM and its browser too**: it was marked stopped, but its tests went on in their
   browser until their end.
 - **A greyed Demo says why** it waits (a message JTests works on, a showing, no test chosen, no actions yet), and Build

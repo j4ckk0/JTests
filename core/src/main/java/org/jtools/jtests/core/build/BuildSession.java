@@ -111,7 +111,7 @@ public final class BuildSession {
      * should do, and fails there until it does — and stepped over, a check never changing the page. Each is forgotten
      * once it holds, all of them once another test is worked on.
      */
-    private final Map<BrowserStep, String> failingChecks = new HashMap<>();
+    private final Map<BrowserStep, Said> failingChecks = new HashMap<>();
 
     /** {@code models} gives the model the user chose, or refuses when there is none. */
     public BuildSession(Browsers browsers, Supplier<LanguageModel> models) {
@@ -842,8 +842,8 @@ public final class BuildSession {
             } catch (BrowserException failure) {
                 throw site.failure(failure);
             }
-            String landing = draft.proposal().action() == StepAction.NAVIGATE ? landing(browser) : "";
-            String failsNow = failingChecks.getOrDefault(draft.proposal(), "");
+            Said landing = draft.proposal().action() == StepAction.NAVIGATE ? landing(browser) : Said.NOTHING;
+            Said failsNow = failingChecks.getOrDefault(draft.proposal(), Said.NOTHING);
             draft.accept();
             publish();
             return new StepOutcome.Added(draft.last(), stepNumber(draft.steps().size() - 1), landing, failsNow);
@@ -872,7 +872,7 @@ public final class BuildSession {
                 browser.perform(statement);
                 failingChecks.remove(statement);
             } catch (BrowserException doesNotHold) {
-                failingChecks.put(statement, site.scrub(doesNotHold.getMessage()));
+                failingChecks.put(statement, whyItFails(browser, statement));
                 return;
             }
         } else {
@@ -881,13 +881,30 @@ public final class BuildSession {
         learner.after(draft.siteId(), browser, from, statement);
     }
 
+    /**
+     * Why a check does not hold, in the page's language: its element is not on the page, its text is another, or it
+     * is not shown. Scrubbed of the site's login, as all the page's words are.
+     */
+    private Said whyItFails(Browser browser, BrowserStep check) {
+        int found;
+        try {
+            found = check.target() == null ? 1 : browser.count(check.target());
+        } catch (BrowserException unread) {
+            found = 1;
+        }
+        String element = check.target() == null ? "" : site.scrub(check.target().describe());
+        if (found == 0) return Said.of("session.checkAbsent", element);
+        if (check.action() == StepAction.EXPECT_TEXT) return Said.of("session.checkTextDiffers", element, site.scrub(check.value()));
+        return Said.of("session.checkHidden", element);
+    }
+
     /** The steps whose check did not hold when Build last did it, by number, and why. */
-    private Map<Integer, String> failingSteps(TestPlan test) {
-        Map<Integer, String> failing = new LinkedHashMap<>();
+    private Map<Integer, Said> failingSteps(TestPlan test) {
+        Map<Integer, Said> failing = new LinkedHashMap<>();
         if (failingChecks.isEmpty()) return failing;
         for (int i = 0; i < test.steps().size(); i++) {
             for (BrowserStep statement : test.steps().get(i).statements()) {
-                String why = failingChecks.get(statement);
+                Said why = failingChecks.get(statement);
                 if (why != null) failing.putIfAbsent(test.stepNumber(i), why);
             }
         }
@@ -900,13 +917,13 @@ public final class BuildSession {
         return pagesSeen;
     }
 
-    /** Where the navigation just done landed, when it is not a page of its own ({@link PagesSeen#landing}); empty otherwise. */
-    private String landing(Browser browser) {
+    /** Where the navigation just done landed, when it is not a page of its own ({@link PagesSeen#landing}); nothing otherwise. */
+    private Said landing(Browser browser) {
         try {
             Browser.PageSnapshot after = browser.snapshot();
             return pagesSeen().landing(after.url(), site.scrub(after.title()), site.scrub(after.ariaTree()), StepAsker.firstPage(draft.plan()));
         } catch (BrowserException | RuntimeException unread) {
-            return "";
+            return Said.NOTHING;
         }
     }
 
@@ -929,7 +946,7 @@ public final class BuildSession {
             } catch (BrowserException doesNotHold) {
                 if (draft.isCheckAsked()) {
                     // the check the user asked for says what the site should do: kept as asked, never another found instead
-                    String why = site.scrub(doesNotHold.getMessage());
+                    Said why = whyItFails(browser, check);
                     failingChecks.put(check, why);
                     draft.acceptExpected();
                     publish();
@@ -944,7 +961,7 @@ public final class BuildSession {
             failingChecks.remove(check);
             draft.acceptExpected();
             publish();
-            return new StepOutcome.Checked(check, number, "");
+            return new StepOutcome.Checked(check, number, Said.NOTHING);
         }
     }
 

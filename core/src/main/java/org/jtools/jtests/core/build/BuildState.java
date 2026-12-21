@@ -38,7 +38,7 @@ import org.jtools.jtests.core.step.BrowserStep;
 public record BuildState(String siteId, Connection connection, String url, Said said, String testName, String request,
                          TestLogin login, List<PlanStep> steps, int firstStepNumber, int checks, String testSource, boolean ready,
                          DemoState demo, boolean windowShown, List<ChatEntry> chat, boolean working,
-                         boolean showing, MovieState movie, Map<Integer, String> failingChecks) {
+                         boolean showing, MovieState movie, Map<Integer, Said> failingChecks) {
 
     /**
      * The test's login, its step 2 after opening the site: the steps that fill the login form (with the placeholders, never the login), or a

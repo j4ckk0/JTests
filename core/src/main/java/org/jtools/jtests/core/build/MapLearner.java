@@ -74,6 +74,9 @@ final class MapLearner {
             String to = browser.address();
             if (to == null || to.equals(from)) return;
             Browser.PageOutline outline = known.knows(siteId, to) ? null : browser.outline();
+            // a blank page — an address the site does not have, shown as nothing — is no page of the site
+            if (outline != null && outline.headings().isEmpty() && outline.controls().isEmpty() && outline.links().isEmpty()
+                    && outline.forms().isEmpty() && outline.openers().isEmpty()) return;
             String by = BY_AN_ELEMENT.contains(step.action()) && step.target() != null && SAID.contains(step.target().kind())
                     ? step.target().describe() : "";
             known.learn(siteId, site.credentials(), new SiteMaps.Stepped(from, outline == null ? to : outline.url(), by, outline));

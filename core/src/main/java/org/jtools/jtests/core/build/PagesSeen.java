@@ -25,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Pattern;
 
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.sitemap.PageKey;
 
 /**
@@ -60,22 +61,18 @@ final class PagesSeen {
     }
 
     /**
-     * What is wrong with the page a navigation landed on, as the chat says it: its address, then "which shows the same
-     * page as /home" or "which shows a page not found"; empty when nothing is, or when it is the site's root or the
-     * test's first page, which so many sites show at two addresses. The page is not kept: it may not be done drawing.
+     * What is wrong with the page a navigation landed on, as the chat says it: its address shows a page not found, a
+     * blank page, or the same page as /home; nothing when nothing is, or when it is the site's root or the test's
+     * first page, which so many sites show at two addresses. The page is not kept: it may not be done drawing.
      */
-    synchronized String landing(String address, String title, String outline, String firstPage) {
+    synchronized Said landing(String address, String title, String outline, String firstPage) {
         String key = PageKey.of(origin, address);
-        if (key == null || outline == null) return "";
-        String doubt = "";
-        if (notFound(title, outline)) {
-            doubt = "which shows a page not found";
-        } else if (!key.equals("/") && !key.equals(PageKey.of(origin, firstPage))) {
-            String copied = outlines.entrySet().stream().filter(seen -> !seen.getKey().equals(key) && seen.getValue().equals(outline))
-                    .map(Map.Entry::getKey).findFirst().orElse("");
-            if (!copied.isEmpty()) doubt = "which shows the same page as " + copied;
-        }
-        return doubt.isEmpty() ? "" : key + ", " + doubt;
+        if (key == null || outline == null) return Said.NOTHING;
+        if (notFound(title, outline)) return Said.of("landing.notFound", key);
+        if (outline.isBlank()) return Said.of("landing.blank", key);
+        if (key.equals("/") || key.equals(PageKey.of(origin, firstPage))) return Said.NOTHING;
+        return outlines.entrySet().stream().filter(seen -> !seen.getKey().equals(key) && seen.getValue().equals(outline))
+                .map(seen -> Said.of("landing.sameAs", key, seen.getKey())).findFirst().orElse(Said.NOTHING);
     }
 
     /** Whether the page's title or one of its headings says it was not found. */

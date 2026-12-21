@@ -415,6 +415,9 @@ class ChatAndLibraryTest {
         BuildState enqueued = busy.chat(new ChatCommand.Rename(2, "Open the orders first"));
         // the builder may have said its next line already, as the state is read back: the line is there, not always last
         assertTrue(lines(enqueued).contains("QUEUED Enqueued: rename step 2: Open the orders first"), String.valueOf(lines(enqueued)));
+        awaitEnd(busy);
+        // the step added acts on none of the words asked: the message waits for the user's answer
+        busy.chat("yes");
         BuildState done = awaitEnd(busy);
         for (int i = 0; i < 100 && done.chat().stream().noneMatch(line -> line.text().startsWith("Step 2 now reads: Open the orders first")); i++) {
             Thread.sleep(20);
@@ -525,10 +528,10 @@ class ChatAndLibraryTest {
         BuildState inserted = awaitEnd(jtests);
         assertEquals(List.of("Open the orders", "The orders say absent", "Open the orders"), captions(inserted), "kept between them, the step after put back");
         List<String> said = lines(inserted);
-        assertTrue(said.contains("PROBLEM Step 3 checks what the site does not do now: The check does not hold: no such text. The check is kept as asked: "
+        assertTrue(said.contains("PROBLEM Step 3 checks what the site does not do now: text \"Orders\" does not show “absent”. The check is kept as asked: "
                 + "the test fails there until the site does it. If the check itself is wrong, say undo, or change step 3."), String.valueOf(said));
         assertTrue(said.contains("DONE The steps after it still work."), String.valueOf(said));
-        assertEquals(Map.of(3, "The check does not hold: no such text."), inserted.failingChecks());
+        assertEquals(Map.of(3, "text \"Orders\" does not show “absent”."), BuildSessionTest.english(inserted.failingChecks()));
         assertEquals(captions(inserted), saved(jtests), "saved with it");
     }
 
@@ -571,9 +574,9 @@ class ChatAndLibraryTest {
         BuildState failing = awaitEnd(jtests);
         assertEquals(List.of("Absent", "The orders are listed"), checks(failing), "the check asked for, kept");
         assertTrue(lines(failing).contains("DONE Step 2 now checks: Absent"), String.valueOf(lines(failing)));
-        assertEquals("PROBLEM Step 2 checks what the site does not do now: The check does not hold: no such text. The check is kept as asked: "
+        assertEquals("PROBLEM Step 2 checks what the site does not do now: text \"Orders\" does not show “absent”. The check is kept as asked: "
                 + "the test fails there until the site does it. If the check itself is wrong, say undo, or change step 2.", lines(failing).getLast());
-        assertEquals(Map.of(2, "The check does not hold: no such text."), failing.failingChecks());
+        assertEquals(Map.of(2, "text \"Orders\" does not show “absent”."), BuildSessionTest.english(failing.failingChecks()));
 
         assertEquals("DONE Step 2 no longer checks its result: Absent.", lines(jtests.chat("drop the check of step 2")).getLast());
         assertEquals(java.util.Arrays.asList(null, "The orders are listed"), checks(jtests.state()));
@@ -1552,6 +1555,12 @@ class ChatAndLibraryTest {
         assertTrue(lines(queued).contains("QUEUED Enqueued: click Bills instead of Orders"), String.valueOf(lines(queued)));
         slow.set(false);
         release.countDown();
+        BuildState held = awaitEnd(jtests);
+        // step 3 acts on none of the words asked: the messages waiting wait for the user's answer
+        assertTrue(lines(held).contains("INFO Your 2 next messages wait for your answer about step 3: say undo to take that step back, or yes to go on with them."),
+                String.valueOf(lines(held)));
+        assertEquals(2, held.steps().size(), "steps 2 and 3 only: none built on a step the user may take back");
+        jtests.chat("yes");
         BuildState done = awaitEnd(jtests);
         for (int i = 0; i < 100 && done.steps().size() < 4; i++) {
             Thread.sleep(20);
@@ -1559,6 +1568,55 @@ class ChatAndLibraryTest {
         }
         assertEquals(4, done.steps().size(), "both enqueued sentences taken as steps to add: " + lines(done));
         assertTrue(lines(done).stream().noneMatch(line -> line.contains("Is that a change")), String.valueOf(lines(done)));
+        jtests.close();
+    }
+
+    @Test
+    void takesBackTheStepAskedAboutOnCancelThenGoesOnWithTheMessagesWaiting(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicBoolean slow = new java.util.concurrent.atomic.AtomicBoolean();
+        LanguageModel model = new LanguageModel() {
+            @Override
+            public String answer(ModelRequest request) throws ModelException {
+                if (slow.get()) {
+                    try {
+                        release.await(5, java.util.concurrent.TimeUnit.SECONDS);
+                    } catch (InterruptedException stopped) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
+                return CLICK_ORDERS.answer(request);
+            }
+
+            @Override
+            public String describe() { return "fake"; }
+        };
+        JTests jtests = new JTests(visible -> new BuildSessionTest.FakeBrowser(), settings -> model, ModelSettingsStore.inMemory(), workbench);
+        jtests.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+        jtests.createTest(site.id(), "OpenOrders");
+        jtests.chat("Open the orders");
+        awaitEnd(jtests);
+        slow.set(true);
+        // acts on "Orders", none of these words: the chat asks, and the message after it waits
+        jtests.chat("Open them again");
+        jtests.chat("Show the orders");
+        slow.set(false);
+        release.countDown();
+        BuildState held = awaitEnd(jtests);
+        assertTrue(lines(held).contains("INFO Your next message waits for your answer about step 3: say undo to take that step back, or yes to go on."),
+                String.valueOf(lines(held)));
+
+        jtests.chat("cancel");
+        BuildState done = awaitEnd(jtests);
+        for (int i = 0; i < 100 && done.chat().stream().noneMatch(line -> line.text().equals("Show the orders")); i++) {
+            Thread.sleep(20);
+            done = awaitEnd(jtests);
+        }
+        List<String> said = lines(done);
+        int undone = said.indexOf("USER cancel");
+        assertTrue(undone > 0 && said.subList(undone, said.size()).contains("USER Show the orders"), "step 3 taken back, then the message taken: " + said);
         jtests.close();
     }
 

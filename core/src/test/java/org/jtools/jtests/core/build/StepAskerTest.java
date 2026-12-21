@@ -21,8 +21,14 @@ package org.jtools.jtests.core.build;
  */
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
+import org.jtools.jtests.core.port.Browser.BrowserException;
 import org.jtools.jtests.core.step.BrowserStep;
+import org.jtools.jtests.core.step.InvalidStepException;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 import org.junit.jupiter.api.Test;
@@ -67,5 +73,55 @@ class StepAskerTest {
                 "type Alice", ELEMENTS), "the words asked are the value");
         assertEquals("", StepAsker.unnamed(new BrowserStep(StepAction.NAVIGATE, null, "https://app.example/home", "Home"), "go home", ELEMENTS),
                 "a navigation names no element");
+    }
+
+    /** A page whose cart button is labelled "Cart, empty", found by that label, and by its role only while it has content. */
+    private static BuildSessionTest.FakeBrowser cart(boolean empty) {
+        return new BuildSessionTest.FakeBrowser() {
+            @Override
+            public int count(Target target) {
+                String label = empty ? "Cart, empty" : "Cart, 1 items";
+                if (target.kind() == Target.Kind.CSS) return target.text().equals("[aria-label=\"" + label + "\"]") ? 1 : 0;
+                // Playwright finds an empty element by its role no longer: it is hidden for ARIA
+                return target.kind() == Target.Kind.ROLE && !empty && target.text().equals(label) ? 1 : 0;
+            }
+        };
+    }
+
+    @Test
+    void checksAnElementsOwnNameAsItsLabelTheOnlyWayItHoldsWhileTheCartSaysSo() throws Exception {
+        BrowserStep ownName = new BrowserStep(StepAction.EXPECT_TEXT, Target.role("button", "Cart, empty"), "cart,  EMPTY", "The cart is empty");
+        BrowserStep labelled = StepAsker.byItsLabel(ownName, cart(true));
+        assertEquals(new BrowserStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.CSS, "[aria-label=\"Cart, empty\"]"), null, "The cart is empty"),
+                labelled, "its text is none: its label says the state");
+        BrowserStep shown = new BrowserStep(StepAction.EXPECT_VISIBLE, Target.role("button", "Cart, empty"), null, "The cart is empty");
+        assertEquals(labelled, StepAsker.byItsLabel(shown, cart(true)), "hidden by its role while empty: found by its label");
+        assertNull(StepAsker.byItsLabel(ownName, cart(false)), "the cart says another state: the check stays, and fails as it should");
+        BrowserStep text = new BrowserStep(StepAction.EXPECT_TEXT, Target.role("button", "Cart, 1 items"), "1", "One item");
+        assertNull(StepAsker.byItsLabel(text, cart(false)), "a text the element shows is checked as it is");
+    }
+
+    @Test
+    void tellsAnAddressThatLeavesTheBrowserWhereItIs() {
+        assertTrue(StepAsker.samePage("https://shop.example/inventory.html", "https://shop.example/inventory.html/"));
+        assertFalse(StepAsker.samePage("https://shop.example/help#/hours", "https://shop.example/help"), "a fragment may be a route of the page");
+        assertTrue(StepAsker.samePage("/inventory.html", "https://shop.example/inventory.html"), "a path, on the page's origin");
+        assertFalse(StepAsker.samePage("/cart.html", "https://shop.example/inventory.html"));
+        assertTrue(StepAsker.namesThePage("go back to the inventory page", "https://shop.example/inventory.html"));
+        assertFalse(StepAsker.namesThePage("go to the lamp page", "https://shop.example/inventory.html"), "nothing of the lamp in it");
+    }
+
+    @Test
+    void refusesACssSelectorTheBrowserCannotReadAsTheModelsMistake() {
+        BuildSessionTest.FakeBrowser unreadable = new BuildSessionTest.FakeBrowser() {
+            @Override
+            public int count(Target target) throws BrowserException {
+                if (target.kind() == Target.Kind.CSS) throw new BrowserException("The browser: Unexpected token \"items\" while parsing css selector");
+                return 1;
+            }
+        };
+        BrowserStep step = new BrowserStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.CSS, "Cart, 1 items"), null, "The cart counts 1");
+        InvalidStepException refused = assertThrows(InvalidStepException.class, () -> StepAsker.counted(step.target(), unreadable));
+        assertTrue(refused.getMessage().contains("is no CSS selector the browser can read"), refused.getMessage());
     }
 }

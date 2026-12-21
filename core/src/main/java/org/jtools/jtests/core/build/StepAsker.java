@@ -94,7 +94,7 @@ final class StepAsker {
                             page, refusal, model.maxPageChars()));
             try {
                 return new Asked(checked(StepParser.parse(answer, site.origin()), expecting, absentAllowed, browser, page.ariaTree(), done,
-                        draft.plan().firstStepNumber(), map, firstPage), page.elements());
+                        draft.plan().firstStepNumber(), map, firstPage, snapshot.url(), draft.goal()), page.elements());
             } catch (InvalidStepException invalid) {
                 refusal = withThePages(invalid.getMessage(), answer, map);
                 String reason = refusal;
@@ -157,8 +157,8 @@ final class StepAsker {
     }
 
     private static NextStep checked(NextStep next, boolean expecting, boolean absentAllowed, Browser browser, String tree, List<BrowserStep> done,
-                                    int firstNumber,
-                                    SiteMap map, String firstPage) throws InvalidStepException, BrowserException {
+                                    int firstNumber, SiteMap map, String firstPage, String currentUrl, String goal)
+            throws InvalidStepException, BrowserException {
         // the parser reads a step or "done": the request fulfilled, which never answers for an expected result
         if (!(next instanceof NextStep.Proposed(BrowserStep step))) {
             if (expecting) throw new InvalidStepException("Propose the check of the step just done, not \"done\".");
@@ -166,6 +166,22 @@ final class StepAsker {
         }
         if (expecting && !step.action().isCheck()) {
             throw new InvalidStepException("An expected result is a check: expect_visible or expect_text, not " + step.action().jsonName() + ".");
+        }
+        // a navigate that leaves the browser where it is does nothing, unless the request names that page, or home
+        if (!expecting && step.action() == StepAction.NAVIGATE && samePage(step.value(), currentUrl) && !samePage(step.value(), firstPage)
+                && !namesThePage(goal, step.value())) {
+            throw new InvalidStepException("The browser is on " + step.value() + " already: navigating there changes nothing. Do on this page what "
+                    + "the request asks. When nothing on it does, answer {\"action\": \"done\", \"summary\": \"...\"}, the summary saying what the "
+                    + "page lacks and what on it comes closest.");
+        }
+        // an earlier step's caption, on a step of another kind — a navigate captioned as a click was —, says what it does not do
+        if (!expecting) {
+            for (BrowserStep before : done) {
+                if (before.caption().strip().equalsIgnoreCase(step.caption().strip()) && before.action() != step.action()) {
+                    throw new InvalidStepException("An earlier step is captioned \"" + before.caption() + "\" already, and does something else: "
+                            + "write this step's own caption, saying what it does (" + step.describe() + ").");
+                }
+            }
         }
         if (step.action() == StepAction.NAVIGATE && !map.isEmpty() && (step.value().contains("…") || step.value().contains("?..."))) {
             throw new InvalidStepException(step.value() + " is no address: \"…\" is how the map writes the part of a page's address that "
@@ -183,8 +199,12 @@ final class StepAsker {
                         + ". Click the link or the button that leads where the step goes instead.");
             }
         }
+        if (step.target() != null && step.action().isCheck()) {
+            BrowserStep labelled = byItsLabel(step, browser);
+            if (labelled != null) return new NextStep.Proposed(labelled);
+        }
         if (step.target() != null) {
-            int found = browser.count(step.target());
+            int found = counted(step.target(), browser);
             if (found != 1) {
                 // a name the snapshot gives an element, written as its text: that element, by its role
                 Target named = byRole(step.target(), tree);
@@ -207,6 +227,66 @@ final class StepAsker {
             }
         }
         return next;
+    }
+
+    /**
+     * A check of an element's own accessible name — {@code button "Cart, empty"} expected to contain "Cart, empty", or
+     * shown while Playwright finds it by its role no longer, an empty element — is a check of its label, which a
+     * screen reader reads and the page does not show as text: the element labelled exactly so, visible, which holds
+     * only while the element says that state. Else, its name being what the text checks, the element shown. Null
+     * when it is no such check.
+     */
+    static BrowserStep byItsLabel(BrowserStep step, Browser browser) throws BrowserException {
+        Target target = step.target();
+        if (target.kind() == Target.Kind.CSS || target.kind() == Target.Kind.TEST_ID) return null;
+        boolean ownName = step.action() == StepAction.EXPECT_TEXT && sameWords(step.value(), target.text());
+        boolean hiddenByRole = step.action() == StepAction.EXPECT_VISIBLE && target.kind() == Target.Kind.ROLE && browser.count(target) == 0;
+        if (!ownName && !hiddenByRole) return null;
+        Target labelled = Target.of(Target.Kind.CSS, "[aria-label=\"" + target.text().replace("\\", "\\\\").replace("\"", "\\\"") + "\"]");
+        if (browser.count(labelled) == 1) return new BrowserStep(StepAction.EXPECT_VISIBLE, labelled, null, step.caption());
+        if (ownName && browser.count(target) == 1) return new BrowserStep(StepAction.EXPECT_VISIBLE, target, null, step.caption());
+        return null;
+    }
+
+    /** How many elements a target finds; a CSS selector the browser cannot read is the model's mistake, refused as one. */
+    static int counted(Target target, Browser browser) throws InvalidStepException, BrowserException {
+        try {
+            return browser.count(target);
+        } catch (BrowserException unreadable) {
+            if (target.kind() != Target.Kind.CSS) throw unreadable;
+            throw new InvalidStepException("The target " + target.describe() + " is no CSS selector the browser can read: "
+                    + "name the element by its role, its text or its label, as the snapshot shows it.");
+        }
+    }
+
+    /** The same words, whatever their case and spaces. */
+    private static boolean sameWords(String one, String other) {
+        return one != null && other != null && one.strip().replaceAll("\\s+", " ").equalsIgnoreCase(other.strip().replaceAll("\\s+", " "));
+    }
+
+    /** Whether a word of the request, of four letters or more, is in the page's address: "the inventory page", /inventory.html. */
+    static boolean namesThePage(String request, String address) {
+        String path = address.toLowerCase(java.util.Locale.ROOT);
+        for (String word : request.toLowerCase(java.util.Locale.ROOT).split("[^\\p{L}\\p{N}]+")) {
+            if (word.length() >= 4 && path.contains(word)) return true;
+        }
+        return false;
+    }
+
+    /** Whether an address is the page the browser is on: the same, but for a last slash — a fragment may be a route, #/hours. */
+    static boolean samePage(String address, String currentUrl) {
+        if (address == null || currentUrl == null || currentUrl.isBlank()) return false;
+        try {
+            URI here = URI.create(currentUrl);
+            return page(here.resolve(address.strip())).equals(page(here));
+        } catch (IllegalArgumentException notAnAddress) {
+            return false;
+        }
+    }
+
+    private static String page(URI address) {
+        String text = address.toString();
+        return text.endsWith("/") ? text.substring(0, text.length() - 1) : text;
     }
 
     /** The element the snapshot names as the target's text says — {@code button "Cart, 1 items"} —, by its role; null when none. */

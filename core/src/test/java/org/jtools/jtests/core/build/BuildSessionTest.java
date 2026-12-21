@@ -39,6 +39,7 @@ import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.movie.MovieFormat;
@@ -102,7 +103,7 @@ class BuildSessionTest {
         public byte[] screenshot() { return new byte[] {1}; }
 
         @Override
-        public int count(Target target) { return missing.equals(target.text()) ? 0 : 1; }
+        public int count(Target target) throws BrowserException { return missing.equals(target.text()) ? 0 : 1; }
 
         @Override
         public void highlight(BrowserStep step, int number) { highlights.incrementAndGet(); }
@@ -227,6 +228,43 @@ class BuildSessionTest {
         assertEquals(List.of("Your orders"), step.outline().headings(), "a page the map does not know, read there");
     }
 
+    @Test
+    void neverAddsABlankPageToTheSitesMap() {
+        List<org.jtools.jtests.core.sitemap.SiteMaps.Stepped> learnt = new java.util.concurrent.CopyOnWriteArrayList<>();
+        FakeBrowser browser = new FakeBrowser() {
+            volatile String at = HOME;
+
+            @Override
+            public String address() { return at; }
+
+            @Override
+            public void perform(BrowserStep step) throws BrowserException {
+                super.perform(step);
+                if (step.action() == StepAction.CLICK) at = "https://app.example/inventory";
+            }
+
+            // an address the site does not have, shown as nothing under the site's title
+            @Override
+            public PageOutline outline() { return new PageOutline(at, 200, "Shop", List.of(), List.of(), List.of()); }
+        };
+        BuildSession session = new BuildSession(visible -> browser, () -> scripted(CLICK_ORDERS, EXPECT_ORDERS));
+        session.useSiteMaps(new BuildMaps() {
+            @Override
+            public org.jtools.jtests.core.sitemap.SiteMap forPrompt(String siteId) { return org.jtools.jtests.core.sitemap.SiteMap.NONE; }
+
+            @Override
+            public boolean knows(String siteId, String address) { return address.equals(HOME); }
+
+            @Override
+            public void learn(String siteId, Credentials login, org.jtools.jtests.core.sitemap.SiteMaps.Stepped step) { learnt.add(step); }
+        });
+        session.newTest("shop", HOME, "OpenTheOrders", "Open the orders", Credentials.none());
+        session.proposeNext();
+        session.performProposal();
+
+        assertEquals(List.of(), learnt, "no page of the site");
+    }
+
     /** The plan worked on, then its demo started. */
     private static BuildState demo(BuildSession session, TestPlan plan, Credentials login) {
         session.loadTest("shop", plan);
@@ -268,10 +306,10 @@ class BuildSessionTest {
         // the site's defect, or what it should do: the check is kept as asked, and says why it fails now
         StepOutcome.Added kept = assertInstanceOf(StepOutcome.Added.class, session.performProposal());
         assertEquals(2, kept.number());
-        assertEquals("The check does not hold: no such text.", kept.failsNow());
-        assertEquals(Map.of(2, "The check does not hold: no such text."), session.state().failingChecks());
+        assertEquals("text \"Orders\" does not show “absent”.", kept.failsNow().english(), "why, said by JTests in the page's language");
+        assertEquals(Map.of(2, "text \"Orders\" does not show “absent”."), english(session.state().failingChecks()));
         assertEquals(StepAction.CLICK, assertInstanceOf(StepOutcome.Action.class, session.proposeNext(), "the steps after it are built").step().action());
-        assertEquals("", assertInstanceOf(StepOutcome.Added.class, session.performProposal()).failsNow(), "a step that is no check never fails so");
+        assertEquals(Said.NOTHING, assertInstanceOf(StepOutcome.Added.class, session.performProposal()).failsNow(), "a step that is no check never fails so");
     }
 
     @Test
@@ -282,7 +320,7 @@ class BuildSessionTest {
         BuildSession session = new BuildSession(visible -> browser, () -> answering(receipt));
         session.newTest("shop", HOME, "Receipt", "check that the receipt is shown", Credentials.none());
         assertInstanceOf(StepOutcome.Action.class, session.proposeNext(), "absent now: it may be the defect the test finds");
-        assertEquals("No element Receipt.", assertInstanceOf(StepOutcome.Added.class, session.performProposal()).failsNow());
+        assertEquals("there is no text \"Receipt\" on the page.", assertInstanceOf(StepOutcome.Added.class, session.performProposal()).failsNow().english());
     }
 
     @Test
@@ -320,7 +358,7 @@ class BuildSessionTest {
 
         BuildState more = session.askMore("Open the help", Credentials.none());
         assertEquals(List.of(open), browser.performed, "the check that fails stepped over: it never changes the page");
-        assertEquals(Map.of(2, "The check does not hold: no such text."), more.failingChecks());
+        assertEquals(Map.of(2, "text \"Orders\" does not show “absent”."), english(more.failingChecks()));
         assertTrue(more.ready(), "the steps after it are built");
 
         // an expected result too: its step's action done, the check that fails stepped over
@@ -330,7 +368,7 @@ class BuildSessionTest {
                 List.of(new PlanStep(open, absent), PlanStep.of(open))));
         BuildState played = again.askMore("Open the help", Credentials.none());
         assertEquals(List.of(open, open), browser.performed);
-        assertEquals(Map.of(2, "The check does not hold: no such text."), played.failingChecks());
+        assertEquals(Map.of(2, "text \"Orders\" does not show “absent”."), english(played.failingChecks()));
         assertTrue(played.ready());
     }
 
@@ -669,5 +707,12 @@ class BuildSessionTest {
             throw new java.io.UncheckedIOException(impossible);
         }
         return new Browser.Frame(jpeg.toByteArray(), millis);
+    }
+
+    /** The reasons a state gives, as said in English. */
+    static Map<Integer, String> english(Map<Integer, Said> reasons) {
+        Map<Integer, String> said = new java.util.TreeMap<>();
+        reasons.forEach((number, why) -> said.put(number, why.english()));
+        return said;
     }
 }

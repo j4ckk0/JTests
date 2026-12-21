@@ -96,6 +96,11 @@ public final class Conversation {
     /** The user's messages sent while the builder works, in order, each with what it asks: taken once it has finished. */
     private final Queue<Enqueued> queued = new ConcurrentLinkedQueue<>();
     /**
+     * The step the chat asked the user about — an element with none of their words, a check kept that fails — while
+     * messages were waiting: they wait for the answer, never built on a step the user may take back. 0 for none.
+     */
+    private volatile int heldFor;
+    /**
      * The order that stopped for want of the site's login, with its words: taken again once it is given, as it was —
      * never read again from its words, which may not read back as it (several edits) —; null when none waits.
      */
@@ -214,6 +219,7 @@ public final class Conversation {
         if (state.testName().isEmpty()) throw new JTestsException(Said.of("chat.chooseTest"));
         refuseItself.accept(state.url());
         if (working) return enqueue(command, message);
+        if (heldFor > 0 && command.effect() != ChatCommand.Effect.QUESTION) return answerTheHold(command, message, chosen);
         // steps found by the model need one: refused at once, before the site is opened and the test played
         if (needsTheModel(command)) session.requireModel();
         // "what does the borrow step check?": the step its words name explained, else the list shown
@@ -535,6 +541,7 @@ public final class Conversation {
         now.stop();
         proposed = null;
         choosing = null;
+        heldFor = 0;
         if (!queued.isEmpty()) {
             queued.clear();
             session.addToChatAtOnce(Kind.INFO, Said.of("chat.enqueuedDropped"));
@@ -573,6 +580,7 @@ public final class Conversation {
      */
     void forgetTheWaiting() {
         waitingForLogin = null;
+        heldFor = 0;
         proposed = null;
         choosing = null;
         history.forget();
@@ -597,8 +605,14 @@ public final class Conversation {
     private BuildState runBuilder(Said said, Consumer<TestBuilder> task, TestPlan before) {
         Enqueued asked = taking != null && taking.message().equals(said) ? taking : new Enqueued(ChatCommand.read(said.english()), said, null);
         // the builder says why it stopped, a login missing included
-        return onTheBuilderThread(said, asked, now -> task.accept(new TestBuilder(session, now, keep)),
-                () -> history.record(before, session.planNow(), said.scrubbed(session::scrub)));
+        return onTheBuilderThread(said, asked, now -> {
+            TestBuilder builder = new TestBuilder(session, now, keep);
+            try {
+                task.accept(builder);
+            } finally {
+                heldFor = builder.awaitsAnswer();
+            }
+        }, () -> history.record(before, session.planNow(), said.scrubbed(session::scrub)));
     }
 
     /**
@@ -750,8 +764,16 @@ public final class Conversation {
         return session.addToChatAtOnce(Kind.QUEUED, Said.of("chat.enqueued", message));
     }
 
-    /** The messages enqueued while the builder worked, taken in order, until one sets it to work again. */
+    /**
+     * The messages enqueued while the builder worked, taken in order, until one sets it to work again — or until the
+     * chat asked about a step: they then wait for the user's answer ({@link #answerTheHold}).
+     */
     private void takeTheEnqueued() {
+        if (heldFor > 0) {
+            if (queued.isEmpty()) heldFor = 0;
+            else session.addToChat(Kind.INFO, Said.count("chat.enqueuedHeld", queued.size(), heldFor));
+            return;
+        }
         for (Enqueued next = queued.poll(); next != null; next = queued.poll()) {
             try {
                 boolean answer = next.command() instanceof ChatCommand.Yes || next.command() instanceof ChatCommand.No;
@@ -768,6 +790,30 @@ public final class Conversation {
             }
             if (working) return;
         }
+    }
+
+    /**
+     * The user's answer about the step the waiting messages are held for: yes goes on with them; undo, or no, takes
+     * that step back, then goes on; any other message is the answer, taken first. The messages then follow, in order.
+     */
+    private BuildState answerTheHold(ChatCommand command, Said message, boolean chosen) {
+        heldFor = 0;
+        BuildState done;
+        if (command instanceof ChatCommand.Yes && proposed == null) {
+            session.addToChat(Kind.USER, message);
+            done = session.addToChat(Kind.INFO, Said.of("chat.enqueuedGoOn"));
+        } else {
+            ChatCommand answer = command instanceof ChatCommand.No && proposed == null ? new ChatCommand.Undo() : command;
+            done = take(answer, message, chosen);
+        }
+        if (working) return done;
+        draining = true;
+        try {
+            takeTheEnqueued();
+        } finally {
+            draining = false;
+        }
+        return session.publishAgain();
     }
 
     /**

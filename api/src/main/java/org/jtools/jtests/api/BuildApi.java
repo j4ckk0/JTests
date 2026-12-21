@@ -37,6 +37,7 @@ import org.jtools.framework.server.Answer;
 import org.jtools.framework.server.Exchange;
 import org.jtools.framework.server.WebServer;
 import org.jtools.framework.support.Json;
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.build.BuildState;
@@ -203,8 +204,9 @@ final class BuildApi {
         out.put("firstStepNumber", first);
         for (int i = 0; i < state.steps().size(); i++) {
             Map<String, Object> step = ApiSteps.planStep(state.steps().get(i), first + i);
-            // its check did not hold on the site when Build last did it: why, as the browser said it
-            step.put("failsNow", state.failingChecks().get(first + i));
+            // its check did not hold on the site when Build last did it: why, in the page's language
+            Said failsNow = state.failingChecks().get(first + i);
+            step.put("failsNow", failsNow == null ? null : failsNow.in(language));
             steps.add(step);
         }
         out.put("steps", steps);

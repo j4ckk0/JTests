@@ -60,6 +60,11 @@ final class TestBuilder {
     private final Consumer<TestToSave> keep;
     /** The model's summary when it last said the request was fulfilled: why nothing was added for a thing asked. */
     private String fulfilled;
+    /** The last step the chat asked the user about — a doubt of its element, a check kept that fails —; 0 for none. */
+    private int awaitsAnswer;
+
+    /** The last step whose doubt the chat said, for the user to answer before the messages waiting are taken; 0 for none. */
+    int awaitsAnswer() { return awaitsAnswer; }
 
     TestBuilder(BuildSession session, StoppableWork job, Consumer<TestToSave> keep) {
         this.session = session;
@@ -400,10 +405,13 @@ final class TestBuilder {
             switch (stoppable(session::proposeNext)) {
                 case StepOutcome.Check _ -> {
                     switch (stoppable(session::performCheck)) {
-                        case StepOutcome.Checked(BrowserStep check, int checked, String failsNow) -> {
+                        case StepOutcome.Checked(BrowserStep check, int checked, Said failsNow) -> {
                             say(Kind.DONE, Said.of("builder.nowChecks", checked, check.caption()));
                             // the check asked for, kept: the site does not do it now
-                            if (!failsNow.isEmpty()) say(Kind.PROBLEM, Said.of("builder.checkFailsNow", checked, failsNow));
+                            if (!failsNow.isEmpty()) {
+                                say(Kind.PROBLEM, Said.of("builder.checkFailsNow", checked, failsNow));
+                                awaitsAnswer = checked;
+                            }
                             return true;
                         }
                         case StepOutcome.NotHeld(Said said) -> say(Kind.INFO, said);
@@ -512,9 +520,11 @@ final class TestBuilder {
                     if (!done.failsNow().isEmpty()) {
                         // a check of what the site should do: a defect found, not a step refused
                         say(Kind.PROBLEM, Said.of("builder.checkFailsNow", done.number(), done.failsNow()));
+                        awaitsAnswer = done.number();
                     }
                     if (!action.unnamed().isEmpty()) {
                         say(Kind.INFO, Said.of("builder.actsOnUnnamed", done.number(), action.unnamed()));
+                        awaitsAnswer = done.number();
                     }
                     if (!done.landing().isEmpty()) {
                         say(Kind.INFO, Said.of("builder.goesTo", done.number(), done.landing()));
@@ -533,6 +543,13 @@ final class TestBuilder {
      */
     private boolean checkExpected() {
         return switch (stoppable(session::performCheck)) {
+            case StepOutcome.Checked(BrowserStep check, int number, Said failsNow) when !failsNow.isEmpty() -> {
+                // the check asked for is kept, though the site does not do it now: never said to hold
+                say(Kind.PROBLEM, Said.of("builder.expectedFailsNow", number, check.caption(), failsNow));
+                awaitsAnswer = number;
+                keep.accept(session.testToSave());
+                yield true;
+            }
             case StepOutcome.Checked(BrowserStep check, int number, _) -> {
                 say(Kind.DONE, Said.of("builder.checked", number, check.caption()));
                 keep.accept(session.testToSave());

@@ -42,25 +42,33 @@ class PagesSeenTest {
 
     @Test
     void saysAnAddressShowsAnotherOnesPage() {
-        assertEquals("/contact-us, which shows the same page as /home", seen().landing("https://shop.example/contact-us", "Home", HOME, FIRST));
-        assertEquals("/help#/contact, which shows the same page as /help", seen().landing("https://shop.example/help#/contact", "Help", HELP, FIRST),
+        assertEquals("/contact-us, which shows the same page as /home", seen().landing("https://shop.example/contact-us", "Home", HOME, FIRST).english());
+        assertEquals("/help#/contact, which shows the same page as /help", seen().landing("https://shop.example/help#/contact", "Help", HELP, FIRST).english(),
                 "a route made up on a page of routes");
     }
 
     @Test
     void saysAPageWasNotFound() {
-        assertEquals("/menu, which shows a page not found", seen().landing("https://shop.example/menu", "404 Not Found", "- heading \"Oops\"", FIRST));
-        assertEquals("/menu, which shows a page not found", seen().landing("https://shop.example/menu", "Shop", "- heading \"Page introuvable\" [level=1]", FIRST));
+        assertEquals("/menu, which shows a page not found", seen().landing("https://shop.example/menu", "404 Not Found", "- heading \"Oops\"", FIRST).english());
+        assertEquals("/menu, which shows a page not found", seen().landing("https://shop.example/menu", "Shop", "- heading \"Page introuvable\" [level=1]", FIRST).english());
+    }
+
+    @Test
+    void saysAnAddressShowsABlankPage() {
+        assertEquals("/inventory, which shows a blank page", seen().landing("https://shop.example/inventory", "Shop", "", FIRST).english(),
+                "an address the site does not have, shown as nothing under the site's title");
+        assertEquals("/inventory, qui affiche une page blanche",
+                seen().landing("https://shop.example/inventory", "Shop", "", FIRST).in(java.util.Locale.FRENCH));
     }
 
     @Test
     void saysNothingOfAPageOfItsOwn() {
         PagesSeen seen = seen();
-        assertEquals("", seen.landing("https://shop.example/orders", "Orders", "- heading \"Orders\" [level=1]", FIRST));
-        assertEquals("", seen.landing("https://shop.example/help#/faq", "Help", HELP + "\n- heading \"Questions\" [level=2]", FIRST));
-        assertEquals("", seen.landing("https://shop.example/help", "Help", HELP, FIRST), "the page seen before, at its own address");
-        assertEquals("", seen.landing("https://shop.example/", "Home", HOME, FIRST), "the site's root, which shows its home");
-        assertEquals("", seen.landing("https://shop.example/welcome", "Home", HOME, "https://shop.example/welcome"), "the test's first page");
-        assertEquals("", seen.landing("https://shop.example/orders/4041", "Order 4041", "- heading \"Order 4041\"", FIRST), "404 only as a word");
+        assertEquals("", seen.landing("https://shop.example/orders", "Orders", "- heading \"Orders\" [level=1]", FIRST).english());
+        assertEquals("", seen.landing("https://shop.example/help#/faq", "Help", HELP + "\n- heading \"Questions\" [level=2]", FIRST).english());
+        assertEquals("", seen.landing("https://shop.example/help", "Help", HELP, FIRST).english(), "the page seen before, at its own address");
+        assertEquals("", seen.landing("https://shop.example/", "Home", HOME, FIRST).english(), "the site's root, which shows its home");
+        assertEquals("", seen.landing("https://shop.example/welcome", "Home", HOME, "https://shop.example/welcome").english(), "the test's first page");
+        assertEquals("", seen.landing("https://shop.example/orders/4041", "Order 4041", "- heading \"Order 4041\"", FIRST).english(), "404 only as a word");
     }
 }
