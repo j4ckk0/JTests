@@ -199,8 +199,11 @@ class VariantPlayerTest {
                         new org.jtools.jtests.core.port.Browser.OutlineLink(2, "Partner", "https://other.example/", "https://other.example/", true),
                         new org.jtools.jtests.core.port.Browser.OutlineLink(3, "Hidden", "/hidden", "https://bank.example/hidden", false)));
         assertEquals(List.of("link \"Orders\"", "button \"Save\"", "tab \"Savings\""),
-                RandomWalks.choices(outline, origin).stream().map(step -> step.target().describe()).toList(),
+                RandomWalks.choices(outline, origin, Credentials.none()).stream().map(step -> step.target().describe()).toList(),
                 "never what deletes, whatever its name starts with, nor a box or a switch a page of settings keeps at once");
+        assertEquals(List.of("button \"Save\"", "tab \"Savings\""),
+                RandomWalks.choices(outline, origin, new Credentials("Orders", "secret")).stream().map(step -> step.target().describe()).toList(),
+                "never a link or a button whose name shows the login: its caption would carry it to the page");
     }
 
     @Test

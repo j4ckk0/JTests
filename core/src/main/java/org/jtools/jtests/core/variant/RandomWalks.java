@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.Browser.PageReaction;
@@ -84,20 +85,28 @@ final class RandomWalks {
         return spread.stream().distinct().toList();
     }
 
-    /** What a walk may click on that page: its links to the site's pages, its buttons and tabs, none that leaves the session or deletes. */
-    static List<BrowserStep> choices(Browser.PageOutline outline, URI origin) {
+    /**
+     * What a walk may click on that page: its links to the site's pages, its buttons and tabs — none that leaves the
+     * session or deletes, nor one whose name shows the site's login.
+     */
+    static List<BrowserStep> choices(Browser.PageOutline outline, URI origin, Credentials login) {
         List<BrowserStep> choices = new ArrayList<>();
         for (Browser.OutlineLink link : outline.links()) {
             String name = link.name().strip();
-            if (!link.visible() || name.isEmpty() || PageKey.of(origin, link.address()) == null || never(name, link.href())) continue;
+            if (!link.visible() || name.isEmpty() || PageKey.of(origin, link.address()) == null || never(name, link.href()) || showsTheLogin(name, login)) continue;
             choices.add(new BrowserStep(StepAction.CLICK, Target.role("link", name), null, "Click “" + name + "”"));
         }
         for (String control : outline.controls()) {
             Matcher read = CONTROL.matcher(control);
-            if (!read.matches() || never(read.group(2), "")) continue;
+            if (!read.matches() || never(read.group(2), "") || showsTheLogin(read.group(2), login)) continue;
             choices.add(new BrowserStep(StepAction.CLICK, Target.role(read.group(1), read.group(2)), null, "Click “" + read.group(2) + "”"));
         }
         return choices.stream().distinct().toList();
+    }
+
+    /** Whether that name shows the site's login — "Signed in as alice" —, which a walk's steps would carry to the page and a test. */
+    private static boolean showsTheLogin(String name, Credentials login) {
+        return !login.scrub(name).equals(name);
     }
 
     /** Whether a walk never clicks that link or button. */

@@ -325,7 +325,7 @@ public final class VariantPlayer {
                 Set<BrowserStep> here = clicked.computeIfAbsent(Objects.toString(PageKey.of(plan.origin(), seen.url())), key -> new HashSet<>());
                 List<BrowserStep> choices;
                 try {
-                    choices = new ArrayList<>(RandomWalks.choices(job.waitFor(browser::outline), plan.origin()));
+                    choices = new ArrayList<>(RandomWalks.choices(job.waitFor(browser::outline), plan.origin(), login));
                 } catch (BrowserException unread) {
                     break;
                 }
