@@ -180,6 +180,8 @@ class DocumentsTest {
         assertEquals("Open the orders", Documents.shortened("Open the orders, then check the last one"));
         assertEquals("Taper un mot et appuyer sur", Documents.shortened("Taper un mot et appuyer sur Entrée. Vérifier que les produits s'affichent."));
         assertEquals("Pay and check out", Documents.shortened("Pay and check out"));
+        assertEquals("clicks New report and leaves the", Documents.shortened("User clicks New report and leaves the title blank. The site shows an error."));
+        assertEquals("saisit son identifiant et clique sur", Documents.shortened("L'utilisateur saisit son identifiant et clique sur Valider, et vérifier que…"));
     }
 
     @Test

@@ -256,11 +256,23 @@ New* nor *Delete*: a run starts from *Run*, and *Stop* ends one under way.
 |---|---|
 | **Build** | 1. The site: its login for the session, *Open the site* in a new tab, its map (*Analyse the site*). 2. The test: chosen, or created. 3. The chat: what the test should do, a step per line, or a change of its steps; JTests says what it does, and *Stop* stops it; *Let me show you* beside *Send*; *Build the test* or *Ask a question* above the message box. 4. The actions: select one to edit, move, change or delete it; *Demo*, *Movie* and *Test*. |
 | **Tests** | The site's tests, each with its last result; *+ New test* (built in Build). Check some to *Run* them, *Make a suite of them*, *Export…* or *Delete* them; *Import tests…* (as *File ▸ Import tests…*). The test chosen beside the list: *Run*, *Open in Build*, *Export…*, *Delete*; the suites that run it; its plan to edit (reorder, explain, delete a step, drop an expected result); its Java source, with Copy and Download. |
-| **Suites** | The suites; *+ New suite* (a name, which the server checks as it is typed — a Java class —, a title, tests picked and ordered). The suite chosen beside the list: *Run*, *Export…* (its tests with it), *Delete*; its title and tests, *Save*; its JUnit class. |
+| **Suites** | The suites; *+ New suite* (a name, which the server checks as it is typed — a Java class —, a title, tests picked and ordered); *From a document…* (below). The suite chosen beside the list: *Run*, *Export…* (its tests with it), *Delete*; its title and tests, *Save*; its JUnit class. |
 | **Runs** | The runs, newest first, each with its result. The run chosen beside the list, live: each step's result as it ends, a failure's message, trace and screenshot, the output, the bug report (Markdown); *Stop* while under way. |
 | **Demos** | The demos' movies in the exports folder, newest first, every site's — those of the site in use marked. The movie chosen beside the list: played in the page (an MP4 without H.264 cannot be, in a web browser: download it, or convert it), *Download*, *Delete*, *Convert to another format* (GIF, MP4 or WebM, written beside it by FFmpeg), and FFmpeg's panel. *+ New demo*: a test of the site, its format (GIF, or MP4 and WebM with FFmpeg) and its pace, then *Play and film*: the demo is played in a browser window and filmed — *Stop* ends it there —, its movie opened once written. |
 | **Sites** | The sites, the one in use marked; *+ New site*. The site chosen beside the list: *Use this site*, *Open the site*, *Delete*; its name and address; its login for the session (give, change or forget it); its map — analyse it, and *See it*: the pages and your notes for the model. |
 | **Language model** | An integrated model — *Download a model…* (llama.cpp and Qwen3-1.7B, fetched from their authors) or *Import a model…* (llama.cpp's release archive, then a GGUF model, each downloaded by you, by its path on this computer), then *Use it* or *Delete* —; Ollama (its address and a model); a server (its address, model and key); or Claude (`claude-opus-5-5`, your API key). |
+
+**A suite from a document** (*Suites* ▸ *From a document…*): give JTests a user manual or a specification of the
+site, as a text, Markdown or HTML file (save a PDF or a Word document as one of them first). The language model reads it
+part by part — a part per heading, the site's login taken out of it first — and proposes the tests a tester would make
+of what it says, each as a request: *Log in with a wrong password and check that “Wrong username or password” is shown*.
+It leaves out what a user does not do on a page: the company, prices, the law, how fast the site is. You tick the
+proposals to keep, and **Build it** opens Build on a new test, named after what the user does, with the request in the
+message box: read it, change it if you like, and send it. As Build saves each one, it goes in the document's suite,
+named after the file (*BankManual*, titled *From Bank manual.md*). The proposals are kept in the workspace until you
+*Forget* them; the document itself is never kept, nor logged. A small model proposes fewer tests, and sometimes one
+step alone or the same test twice: what you tick is what is built. A larger model — Qwen2.5 7B, Claude — proposes
+better. A model on the internet (Claude) is sent the document's text: JTests asks once before the first.
 
 ![A run beside the list of runs: each step's result; for a step that failed, why, and the page when it failed](images/run.png)
 
@@ -308,9 +320,10 @@ integrated model*, to *Use it* or *Delete*. [MODELS.md](MODELS.md) says more.
   elements a step can act on; the part of the site's map that matters, with your notes. To name a site's pages: what
   its analysis kept of each (address, title, headings, buttons and fields, links). For a question asked in *Ask a
   question*: the question, the page open's address and accessibility tree, the site's map's pages the question names
-  (with your notes), and passages of this guide. The table above says where it goes. A Claude API key stays in memory only (or is read from `ANTHROPIC_API_KEY`).
+  (with your notes), and passages of this guide. For a suite from a document: the document's text, part by part, the
+site's login taken out of it — to a model on the internet only once you let documents go to it. The table above says where it goes. A Claude API key stays in memory only (or is read from `ANTHROPIC_API_KEY`).
 - **What JTests keeps**: the sites, their maps (`site.md`) and tests in its workspace (below; never a login); your choice of model —
-  provider, address, model, never the key — in your Java user preferences (`org/jtools/jtests/model`); its log in
+  provider, address, model, never the key —, and whether documents may go to a model on the internet, in your Java user preferences (`org/jtools/jtests/model`); its log in
   `~/.jtests/logs/`; the port and its other settings in `jtests.ini` beside the program and in the *Settings* menu;
   the ready-to-run suites you export and the demos' movies in `~/.jtests/exports/` (`exports/` beside the
   `--workspace` given), never a login; the models you import, with their licences, in `~/.jtests/llm/` (`llm/` beside the `--workspace` given); the FFmpeg you chose or downloaded for the movies in `~/.jtests/ffmpeg/`.
@@ -333,6 +346,7 @@ sites/<site>/java/<Name>.java    the tests and the suites: what is shown, and wh
 sites/<site>/tests/<Name>.json   a test's plan: its steps, each with its expected result, and its request
 sites/<site>/site.md             the site's map, with your notes for the model — yours to read and to write in
 sites/<site>/suites/<Name>.json  a suite: its title, its tests in order — its .java is written from it
+sites/<site>/documents/<Name>.json  the tests proposed from a document: their requests, which you chose, which were built — never the document
 sites/<site>/runs/<id>.json      each run: its results, the end of its output — scrubbed of the login
 sites/<site>/runs/<id>/          a run's screenshots, one per failed step
 ```

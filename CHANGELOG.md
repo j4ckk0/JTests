@@ -14,6 +14,10 @@ section as the notes.
   form sent with Enter. And it clicks at random on the site's links and buttons, none named like Log out or Delete, until a
   page breaks. A variant is kept as a test of its own, in the suite of the test's variants. The variants send the site's
   forms: JTests asks once for each site.
+- **A suite from a document** (*Suites* ▸ *From a document…*): a user manual or a specification, as a text, Markdown
+  or HTML file, read by the language model, which proposes the tests a tester would make of what it says. Tick those
+  to keep; *Build it* opens Build on each, its request in the message box; each built goes in the document's suite.
+  A model on the internet is sent the document only once you let it.
 - **A greyed Demo says why** it waits (a message JTests works on, a showing, no test chosen, no actions yet), and Build
   reads its state again when you come back to the page.
 - **Getting a model**: JTests comes without one. The simplest is Ollama (https://ollama.com/download) running

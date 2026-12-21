@@ -301,12 +301,16 @@ public final class Documents {
             "(?iu)(,?\\s+and\\s+(then\\s+)?(check(?!\\s+out)|verify|see|make sure)|,?\\s+then\\s+(check|verify)|\\s*[.:;]\\s+(and\\s+|et\\s+)?(check|verify|v[ée]rifier)"
             + "|,?\\s+et\\s+(puis\\s+)?(v[ée]rifier|voir|s'assurer)|,?\\s+puis\\s+v[ée]rifier)\\b.*");
 
+    /** Who does it, which a model often says first and a test's name does without: "The user", "L'utilisateur", "Je". */
+    private static final java.util.regex.Pattern WHO = java.util.regex.Pattern.compile(
+            "(?iu)^\\s*(the\\s+user|a\\s+user|user|l['’]utilisateur|un\\s+utilisateur|une\\s+utilisateur|utilisateur|il|elle|je|on)\\s+");
+
     /**
      * The words that name a request's test: what the user does, its first six words —
      * "Log in with a wrong password and check…" is LogInWithAWrongPassword.
      */
     static String shortened(String request) {
-        String doing = THEN_CHECK.matcher(request).replaceFirst("");
+        String doing = WHO.matcher(THEN_CHECK.matcher(request).replaceFirst("")).replaceFirst("");
         String[] words = (doing.isBlank() ? request : doing).replace("{{username}}", "").replace("{{password}}", "").split("\\s+");
         return String.join(" ", java.util.Arrays.copyOf(words, Math.min(words.length, 6))).replaceAll("[^\\p{L}\\p{N} ]", " ");
     }
