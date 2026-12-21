@@ -33,9 +33,6 @@ import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
-import org.jtools.jtests.core.variant.LimitValues.Kind;
-import org.jtools.jtests.core.variant.LimitValues.LimitValue;
-import org.jtools.jtests.core.variant.LimitVariants.Variant;
 import org.jtools.jtests.core.variant.VariantPlayer.Outcome;
 import org.jtools.jtests.core.variant.VariantPlayer.Verdict;
 import org.junit.jupiter.api.Test;
@@ -53,7 +50,7 @@ class VariantsTest {
                     PlanStep.of(new BrowserStep(StepAction.CLICK, Target.role("link", "Done"), null, "Done"))));
 
     private static Outcome outcome(Verdict verdict, int step) {
-        return new Outcome(new Variant("PayRentStep2Max", 2, new LimitValue(Kind.MAX, "5000"), VARIANT), verdict, step, null, null, "", List.of(LIMIT), List.of());
+        return new Outcome(new Variant("PayRentStep2Max", 2, Variant.Family.LIMIT, "max", VARIANT), verdict, step, null, null, "", List.of(LIMIT), List.of());
     }
 
     @Test

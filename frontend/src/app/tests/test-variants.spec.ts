@@ -6,7 +6,7 @@ import { TestVariants } from './test-variants';
 
 const NOT_ALLOWED: VariantsPlay = { site: 'bank', mayPlay: false, test: '', running: false, played: 0, of: 0, note: '', outcomes: [] };
 const DAILY_LIMIT: VariantOutcome = {
-  name: 'PayRentLimit05', step: 3, kind: 'max', caption: 'Type the amount → “5000”', verdict: 'differs', at: 5, why: '',
+  name: 'PayRentStep3Max', step: 3, family: 'limit', kind: 'max', caption: 'Type the amount → “5000”', verdict: 'differs', at: 5, why: '',
   base: null,
   seen: { url: 'https://bank.example/transfer', status: 422, title: 'Transfer', headings: ['New transfer'], messages: ['Above your daily limit of 1000.'],
     invalidFields: [], dialogs: [], scriptErrors: [], failedRequests: [] },
@@ -57,11 +57,23 @@ describe('TestVariants', () => {
     fixture.detectChanges();
     button(page, 'Keep as a test')?.click();
     const kept = http.expectOne('api/variants/keep');
-    expect(kept.request.body).toEqual({ site: 'bank', variant: 'PayRentLimit05', check: 1 });
+    expect(kept.request.body).toEqual({ site: 'bank', variant: 'PayRentStep3Max', check: 1 });
     kept.flush({ ...NOT_ALLOWED, mayPlay: true, test: 'PayRent', outcomes: [DAILY_LIMIT] });
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(page.textContent).toContain('PayRentLimit05 kept as a test');
+    expect(page.textContent).toContain('PayRentStep3Max kept as a test');
+  });
+
+  it('reads another way to a step the other way round: taken as the test, it works; otherwise it does not, and is not kept', async () => {
+    const works: VariantOutcome = { ...DAILY_LIMIT, name: 'PayRentStep2DirectAddress', step: 2, family: 'route', kind: 'direct_address',
+      caption: 'Open a new transfer → /transfer', verdict: 'same', checks: [] };
+    const fails: VariantOutcome = { ...DAILY_LIMIT, name: 'PayABillStep2DirectAddress', step: 2, family: 'route', kind: 'direct_address',
+      caption: 'Open the bills → /bills', verdict: 'differs', at: 2 };
+    const { page } = await shown({ ...NOT_ALLOWED, mayPlay: true, test: 'PayRent', outcomes: [works, fails] });
+    const items = [...page.querySelectorAll('.outcomes > li')];
+    expect(items[0].textContent).toContain('Works this way too');
+    expect(items[1].textContent).toContain('Does not work this way, at step 2');
+    expect(items[1].querySelector('button')).toBeNull();
   });
 
   it('follows a play under way, and shows nothing of another test\'s', async () => {

@@ -39,9 +39,6 @@ import org.jtools.jtests.core.variant.LimitValues.LimitValue;
  */
 public final class LimitVariants {
 
-    /** A variant: its class name, the step it changes (its number), the value it types there and what that tries. */
-    public record Variant(String className, int stepNumber, LimitValue value, TestPlan plan) {}
-
     private LimitVariants() {}
 
     /**
@@ -60,8 +57,8 @@ public final class LimitVariants {
                 if (value.value().length() > StepParser.MAX_VALUE) continue;
                 // a list's other option is chosen, never typed; a field's value is typed, never chosen
                 if ((action.action() == StepAction.SELECT) != (value.kind() == LimitValues.Kind.OTHER_OPTION)) continue;
-                String name = nameOf(base.className(), number, value.kind(), variants);
-                variants.add(new Variant(name, number, value, withValue(base, index, value.value(), name)));
+                String name = nameOf(base.className(), number, value.kind().key(), variants);
+                variants.add(new Variant(name, number, Variant.Family.LIMIT, value.kind().key(), withValue(base, index, value.value(), name)));
             }
         }
         return variants;
@@ -72,11 +69,11 @@ public final class LimitVariants {
      * second of its kind there —, never by its place among the others: kept as a test, it is the same variant when the
      * test or its fields have changed since.
      */
-    static String nameOf(String base, int number, LimitValues.Kind kind, List<Variant> before) {
+    static String nameOf(String base, int number, String kind, List<Variant> before) {
         StringBuilder words = new StringBuilder();
-        for (String word : kind.name().split("_")) words.append(word.charAt(0)).append(word.substring(1).toLowerCase(java.util.Locale.ROOT));
+        for (String word : kind.split("_")) words.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
         String name = base + "Step" + number + words;
-        int same = (int) before.stream().filter(variant -> variant.stepNumber() == number && variant.value().kind() == kind).count();
+        int same = (int) before.stream().filter(variant -> variant.stepNumber() == number && variant.kind().equals(kind)).count();
         return same == 0 ? name : name + (same + 1);
     }
 

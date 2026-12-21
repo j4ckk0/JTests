@@ -44,7 +44,10 @@ public final class LimitValues {
     /** What a value tries. Each is said in the page's words by its name. */
     public enum Kind {
         EMPTY, SPACES, SHORTEST, TOO_SHORT, LONGEST, TOO_LONG, VERY_LONG, ACCENTS, QUOTES,
-        MIN, BELOW_MIN, MAX, ABOVE_MAX, ZERO, NEGATIVE, OFF_STEP, WRONG_FORMAT, OTHER_OPTION
+        MIN, BELOW_MIN, MAX, ABOVE_MAX, ZERO, NEGATIVE, OFF_STEP, WRONG_FORMAT, OTHER_OPTION;
+
+        /** Its name as the API and a variant's class name say it: {@code above_max}. */
+        public String key() { return name().toLowerCase(java.util.Locale.ROOT); }
     }
 
     /** One value to try, and what it tries. */
@@ -52,6 +55,7 @@ public final class LimitValues {
 
     /** A text long enough to show a field with no limit of its own that takes anything. */
     static final int VERY_LONG = 1000;
+
     /** Letters a site's encoding may lose: accents, another script, an emoji. */
     static final String ACCENTS = "Éloïse Ñúñez 日本 😀";
     /** Quotes and marks a page may write back unescaped. */

@@ -46,7 +46,6 @@ import org.jtools.jtests.core.sitemap.PageKey;
 import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
-import org.jtools.jtests.core.variant.LimitVariants.Variant;
 
 /**
  * Plays a test and its variants out of sight, each in a browser of its own, logged in anew with the test's own login
@@ -120,13 +119,15 @@ public final class VariantPlayer {
     }
 
     /**
-     * Plays the base, then each of its limit variants ({@link LimitVariants}), the job's stop asked looked at between
-     * plays: the variants played until then are answered. Refused for a test logged in by hand, which nobody logs in
-     * out of sight, and for a base that fails: its variants would say nothing.
+     * Plays the base, then each of its variants — its limit values ({@link LimitVariants}), then its other routes
+     * ({@link RouteVariants}) —, the job's stop asked looked at between plays: the variants played until then are
+     * answered. Refused for a test logged in by hand, which nobody logs in out of sight, and for a base that fails: its
+     * variants would say nothing.
      */
-    public List<Outcome> playLimits(TestPlan plan, StoppableWork job, Progress progress) throws BrowserException {
+    public List<Outcome> playVariants(TestPlan plan, StoppableWork job, Progress progress) throws BrowserException {
         Base base = playBase(plan, job);
-        List<Variant> variants = LimitVariants.of(plan, base.limits());
+        List<Variant> variants = new ArrayList<>(LimitVariants.of(plan, base.limits()));
+        variants.addAll(RouteVariants.of(plan, base.reactions()));
         List<Outcome> outcomes = new ArrayList<>();
         progress.played(0, variants.size());
         for (Variant variant : variants) {
@@ -137,7 +138,7 @@ public final class VariantPlayer {
         return outcomes;
     }
 
-    /** The base played from end to end, its limits and reactions read: refused, as {@link #playLimits} says. */
+    /** The base played from end to end, its limits and reactions read: refused, as {@link #playVariants} says. */
     public Base playBase(TestPlan plan, StoppableWork job) throws BrowserException {
         if (plan.loginByHand()) throw new JTestsException(Said.of("variants.loginByHand"));
         // a login typed with none given would fail at its first field, and say the test fails
@@ -149,7 +150,8 @@ public final class VariantPlayer {
         try {
             int number = TestPlan.OPEN_STEP;
             try {
-                job.waitFor(() -> open(browser, plan));
+                // the page the test starts from: the one a route variant's first step goes on from
+                reactions.put(plan.firstStepNumber() - 1, scrubbed(job.waitFor(() -> open(browser, plan))));
                 for (int index = 0; index < plan.steps().size(); index++) {
                     number = plan.stepNumber(index);
                     PlanStep step = plan.steps().get(index);
@@ -180,7 +182,9 @@ public final class VariantPlayer {
         int changed = variant.stepNumber();
         String baseValue = base.plan().steps().get(changed - plan.firstStepNumber()).action().value();
         BrowserStep changedAction = plan.steps().get(changed - plan.firstStepNumber()).action();
-        Comparison compared = new Comparison(plan.origin(), baseValue, changedAction.value());
+        // a limit's pages may say back the values typed; a route types none
+        Comparison compared = variant.family() == Variant.Family.LIMIT ? new Comparison(plan.origin(), baseValue, changedAction.value())
+                : new Comparison(plan.origin());
         Browser browser = job.waitFor(() -> browsers.launch(false));
         try {
             try {
@@ -197,7 +201,10 @@ public final class VariantPlayer {
                 } catch (BrowserException failed) {
                     String why = login.scrub(failed.getMessage());
                     if (number < changed) return compared.outcome(variant, Verdict.UNSURE, number, expected, null, why, List.of());
-                    if (number == changed) return compared.outcome(variant, Verdict.NOT_ENTERED, number, expected, null, why, List.of());
+                    // a value the field would not take says nothing of the site; another way that cannot be taken is a way that does not work
+                    if (number == changed && variant.family() == Variant.Family.LIMIT) {
+                        return compared.outcome(variant, Verdict.NOT_ENTERED, number, expected, null, why, List.of());
+                    }
                     PageReaction seen = compared.seen(expected, scrubbed(job.waitFor(browser::reaction)));
                     return compared.outcome(variant, Verdict.STEP_NOT_DONE, number, expected, seen, why, checks(browser, job, expected, seen, changedAction.target()));
                 }
@@ -215,7 +222,7 @@ public final class VariantPlayer {
                         job.waitFor(() -> perform(browser, step.expected()));
                     } catch (BrowserException failed) {
                         // the changed step's own check may look for the value the base typed: not the site's doing
-                        boolean echo = number == changed && step.expected().value() != null && !baseValue.isEmpty()
+                        boolean echo = number == changed && step.expected().value() != null && baseValue != null && !baseValue.isEmpty()
                                 && step.expected().value().contains(baseValue);
                         if (!echo) {
                             Verdict verdict = number < changed ? Verdict.UNSURE : Verdict.CHECK_FAILED;
@@ -288,14 +295,15 @@ public final class VariantPlayer {
         }
     }
 
-    /** The site opened anew, not logged in, then the test's login steps and the page it starts from: as Demo does. */
-    private Void open(Browser browser, TestPlan plan) throws BrowserException {
+    /**
+     * The site opened anew, not logged in, then the test's login steps and the page it starts from, as Demo does: the
+     * page then, read so that what opening and the login did is not taken for a step's.
+     */
+    private PageReaction open(Browser browser, TestPlan plan) throws BrowserException {
         browser.openForLoginByHand(plan.url(), login);
         for (BrowserStep step : plan.loginSteps()) browser.perform(step);
         if (plan.start() != null) browser.perform(plan.start());
-        // what opening and the login did is not a step's
-        browser.reaction();
-        return null;
+        return browser.reaction();
     }
 
     private static Void perform(Browser browser, BrowserStep step) throws BrowserException {

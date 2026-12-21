@@ -35,7 +35,6 @@ import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.StepJson;
 import org.jtools.jtests.core.step.StepParser;
 import org.jtools.jtests.core.step.Target;
-import org.jtools.jtests.core.variant.LimitVariants.Variant;
 import org.junit.jupiter.api.Test;
 
 class LimitVariantsTest {
@@ -64,10 +63,10 @@ class LimitVariantsTest {
         List<Variant> variants = LimitVariants.of(transfer(), LIMITS);
         assertEquals("TransferTestStep3OtherOption", variants.getFirst().className(), "named by what it tries, never by its place");
         assertEquals("TransferTestStep4AboveMax",
-                variants.stream().filter(one -> one.value().kind() == LimitValues.Kind.ABOVE_MAX).findFirst().orElseThrow().className());
+                variants.stream().filter(one -> one.kind().equals("above_max")).findFirst().orElseThrow().className());
         assertEquals(3, variants.getFirst().stepNumber());
         assertEquals("Water", variants.getFirst().plan().steps().getFirst().action().value(), "the list's other option");
-        Variant aboveMax = variants.stream().filter(one -> one.value().kind() == LimitValues.Kind.ABOVE_MAX).findFirst().orElseThrow();
+        Variant aboveMax = variants.stream().filter(one -> one.kind().equals("above_max")).findFirst().orElseThrow();
         assertEquals(4, aboveMax.stepNumber());
         TestPlan plan = aboveMax.plan();
         assertEquals("5000.01", plan.steps().get(1).action().value());

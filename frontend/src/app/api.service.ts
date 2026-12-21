@@ -321,7 +321,9 @@ export interface PageReaction {
 export interface VariantOutcome {
   name: string;
   step: number;
-  /** The limit value it tries: empty, max, above_max, too_long, other_option… */
+  /** A limit value in a field, which the site may take otherwise; or another way to the step, which it should take as the test. */
+  family: 'limit' | 'route';
+  /** What it tries: empty, max, above_max, too_long, other_option…; direct_address, keyboard. */
   kind: string;
   /** The changed step as the list shows it: "Type the amount → “5000”". */
   caption: string;

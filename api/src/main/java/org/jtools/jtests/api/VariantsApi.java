@@ -127,7 +127,8 @@ final class VariantsApi {
         out.put("name", outcome.variant().className());
         int changed = outcome.variant().stepNumber();
         out.put("step", changed);
-        out.put("kind", outcome.variant().value().kind().name().toLowerCase(Locale.ROOT));
+        out.put("family", outcome.variant().family().name().toLowerCase(Locale.ROOT));
+        out.put("kind", outcome.variant().kind());
         out.put("caption", outcome.variant().plan().steps().get(changed - outcome.variant().plan().firstStepNumber()).action().caption());
         out.put("verdict", outcome.verdict().name().toLowerCase(Locale.ROOT));
         out.put("at", outcome.stepNumber());

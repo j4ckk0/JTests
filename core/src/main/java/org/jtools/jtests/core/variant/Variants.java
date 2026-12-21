@@ -82,7 +82,7 @@ public final class Variants {
     }
 
     /**
-     * Starts playing the test's limit variants: refused until the user let the site's variants send its forms, while
+     * Starts playing the test's variants: refused until the user let the site's variants send its forms, while
      * the site plays some already, and for a test with no plan to play.
      */
     public void start(String siteId, String testName) {
@@ -103,7 +103,7 @@ public final class Variants {
         List<Outcome> found = new ArrayList<>();
         Said note = Said.NOTHING;
         try {
-            found.addAll(player.playLimits(plan, job, (done, of) -> plays.put(siteId, new Play(plan.className(), true, done, of, List.of(), Said.NOTHING))));
+            found.addAll(player.playVariants(plan, job, (done, of) -> plays.put(siteId, new Play(plan.className(), true, done, of, List.of(), Said.NOTHING))));
         } catch (StoppableWork.Stopped stopped) {
             note = Said.of("variants.stopped");
         } catch (JTestsException failed) {
@@ -170,6 +170,8 @@ public final class Variants {
         TestPlan plan = outcome.variant().plan();
         Verdict verdict = outcome.verdict();
         if (verdict == Verdict.SAME) return plan;
+        // another way to a step the site does not take is to be reported, not kept as a test of what the site should do
+        if (outcome.variant().family() == Variant.Family.ROUTE) throw new JTestsException(Said.of("variants.wayDoesNotWork"));
         if (verdict == Verdict.NOT_ENTERED || verdict == Verdict.UNSURE) throw new JTestsException(Said.of("variants.saysNothing"));
         if (check < 0 || check >= outcome.checks().size()) throw new JTestsException(Said.of("variants.chooseACheck"));
         BrowserStep chosen = outcome.checks().get(check);

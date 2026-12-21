@@ -61,7 +61,7 @@ class VariantPlayerTest {
     void refusesATestLoggedInByHandBeforeOpeningAnything() {
         TestPlan byHand = new TestPlan("PayRent", "", URI.create("https://bank.example/"), null, List.of(), true, null, List.of());
         VariantPlayer player = new VariantPlayer(NO_BROWSER, Credentials.none());
-        assertThrows(JTestsException.class, () -> player.playLimits(byHand, new StoppableWork("stopped"), (done, of) -> {}));
+        assertThrows(JTestsException.class, () -> player.playVariants(byHand, new StoppableWork("stopped"), (done, of) -> {}));
     }
 
     @Test
@@ -158,7 +158,7 @@ class VariantPlayerTest {
         }, new Credentials("alice", "secret"));
         VariantPlayer.Base base = player.playBase(TRANSFER, new StoppableWork("stopped"));
         TestPlan plan = LimitVariants.withValue(TRANSFER, 0, "Café", "PayRentStep3Accents");
-        return player.play(base, new LimitVariants.Variant("PayRentStep3Accents", 3, new LimitValues.LimitValue(LimitValues.Kind.ACCENTS, "Café"), plan),
+        return player.play(base, new Variant("PayRentStep3Accents", 3, Variant.Family.LIMIT, "accents", plan),
                 new StoppableWork("stopped"));
     }
 

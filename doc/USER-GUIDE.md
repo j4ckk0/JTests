@@ -152,7 +152,10 @@ the shortest and longest allowed and one character past them (1,000 characters w
 emoji, quotes and `<b>`; for a number its minimum and maximum and one step past them, zero, a negative, a value
 between two steps; for a date its bounds and a day past them; a wrong e-mail, address or phone number; a value its
 pattern refuses; a list's other choices. It never varies the login, a password, a one-time code, a card's number or a
-file. Each variant is the test with that one value changed, and stops at the first step where the site takes it
+file. It also goes **other ways** to the test's steps, as people do: a page a link leads to opened by its address
+(a bookmark, a link sent by mail — never an order's page, nor one with a query, which this play made), and a form sent
+with the Enter key in the field typed in last rather than its button. The site should take those as the test: one it
+takes otherwise is marked *Does not work this way*, to report rather than keep. Each variant is the test with that one value changed, and stops at the first step where the site takes it
 otherwise than the test: another page (another page of the site, status, title or headings — an id in the address, a
 number or the value typed in a title or a heading aside), a step that can no longer be done, a check that no longer
 holds. The page then says what the site showed there — its messages, the fields it or the browser refused, a dialog —

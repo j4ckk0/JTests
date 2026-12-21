@@ -34,6 +34,7 @@ import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 import org.jtools.jtests.core.variant.LimitValues.Kind;
+import org.jtools.jtests.core.variant.RouteVariants;
 import org.jtools.jtests.core.variant.VariantPlayer;
 import org.jtools.jtests.core.variant.VariantPlayer.Outcome;
 import org.jtools.jtests.core.variant.VariantPlayer.Verdict;
@@ -49,7 +50,8 @@ class VariantPlayerInBrowserTest {
     @Test
     void findsTheAmountTheFieldAllowsButTheBankRefusesAndTheOnesTheBrowserKeeps() throws Exception {
         try (FixtureApplication application = new FixtureApplication()) {
-            TestPlan transfer = new TestPlan("PayRent", "Pay the rent", application.url("/transfer"), null, List.of(), false, null, List.of(
+            TestPlan transfer = new TestPlan("PayRent", "Pay the rent", application.url("/bank"), null, List.of(), false, null, List.of(
+                    PlanStep.of(new BrowserStep(StepAction.CLICK, Target.role("link", "New transfer"), null, "Open a new transfer")),
                     PlanStep.of(new BrowserStep(StepAction.SELECT, Target.of(Target.Kind.LABEL, "Payee"), "Water", "Choose the payee")),
                     PlanStep.of(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Amount"), "500", "Type the amount")),
                     PlanStep.of(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Reference"), "Rent", "Type the reference")),
@@ -57,37 +59,63 @@ class VariantPlayerInBrowserTest {
                             new BrowserStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.TEXT, "Transfer sent"), null, "The transfer is sent"))));
             VariantPlayer player = new VariantPlayer(PlaywrightBrowser.launcher(PlaywrightInstallation.find(), true), Credentials.none());
             List<int[]> progress = new ArrayList<>();
-            List<Outcome> outcomes = player.playLimits(transfer, new StoppableWork("stopped"), (done, of) -> progress.add(new int[] {done, of}));
+            List<Outcome> outcomes = player.playVariants(transfer, new StoppableWork("stopped"), (done, of) -> progress.add(new int[] {done, of}));
 
-            Outcome dailyLimit = outcome(outcomes, 3, Kind.MAX);
+            Outcome dailyLimit = outcome(outcomes, 4, Kind.MAX);
             assertEquals(Verdict.DIFFERS, dailyLimit.verdict());
-            assertEquals(5, dailyLimit.stepNumber());
+            assertEquals(6, dailyLimit.stepNumber());
             assertEquals(422, dailyLimit.seen().status());
             assertEquals("Above your daily limit of", dailyLimit.checks().getFirst().value(), "its words without the number first, in its element");
             assertEquals("[role=\"alert\"]", dailyLimit.checks().getFirst().target().text());
             assertTrue(dailyLimit.checks().stream().anyMatch(check -> check.target().text().equals("Above your daily limit of 1000.")), dailyLimit.toString());
 
-            Outcome aboveMax = outcome(outcomes, 3, Kind.ABOVE_MAX);
+            Outcome aboveMax = outcome(outcomes, 4, Kind.ABOVE_MAX);
             assertEquals(Verdict.DIFFERS, aboveMax.verdict());
             assertEquals(0, aboveMax.seen().status(), "the browser kept the form");
             assertTrue(aboveMax.checks().stream().anyMatch(check -> check.target().text().equals("New transfer")), aboveMax.toString());
 
             // a field that keeps 18 characters of 19: what the site does with 19 is not known
-            assertEquals(Verdict.NOT_ENTERED, outcome(outcomes, 4, Kind.TOO_LONG).verdict());
-            assertEquals(Verdict.SAME, outcome(outcomes, 2, Kind.OTHER_OPTION).verdict());
-            Outcome min = outcome(outcomes, 3, Kind.MIN);
+            assertEquals(Verdict.NOT_ENTERED, outcome(outcomes, 5, Kind.TOO_LONG).verdict());
+            assertEquals(Verdict.SAME, outcome(outcomes, 3, Kind.OTHER_OPTION).verdict());
+            Outcome min = outcome(outcomes, 4, Kind.MIN);
             assertEquals(Verdict.SAME, min.verdict(), "another transfer's page, numbered after the base's, its reference said back: the same page");
             assertEquals(List.of(), min.errors());
 
             // the page takes it as the test's, its script's request fails behind: the monkey test's catch
-            Outcome accents = outcome(outcomes, 4, Kind.ACCENTS);
+            Outcome accents = outcome(outcomes, 5, Kind.ACCENTS);
             assertEquals(Verdict.SAME, accents.verdict());
             assertEquals(List.of("GET /api/receipt → 500"), accents.errors());
             assertEquals(outcomes.size(), progress.getLast()[0]);
+
+            // the other ways to the same steps: the transfer's page by its address, the form sent with Enter
+            assertEquals(Verdict.SAME, route(outcomes, 2, RouteVariants.DIRECT_ADDRESS).verdict());
+            Outcome keyboard = route(outcomes, 6, RouteVariants.KEYBOARD);
+            assertEquals(Verdict.SAME, keyboard.verdict());
+            assertEquals(StepAction.PRESS, keyboard.variant().plan().steps().get(4).action().action());
+            assertEquals("Reference", keyboard.variant().plan().steps().get(4).action().target().text(), "Enter in the field typed in last");
         }
     }
 
+    @Test
+    void findsAPageThatOnlyWorksWhenItsLinkIsFollowed() throws Exception {
+        try (FixtureApplication application = new FixtureApplication()) {
+            TestPlan bills = new TestPlan("PayABill", "Pay a bill", application.url("/bank"), null, List.of(), false, null, List.of(
+                    new PlanStep(new BrowserStep(StepAction.CLICK, Target.role("link", "Pay a bill"), null, "Open the bills"),
+                            new BrowserStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.TEXT, "Bills"), null, "The bills are shown"))));
+            VariantPlayer player = new VariantPlayer(PlaywrightBrowser.launcher(PlaywrightInstallation.find(), true), Credentials.none());
+            List<Outcome> outcomes = player.playVariants(bills, new StoppableWork("stopped"), (done, of) -> {});
+            Outcome direct = route(outcomes, 2, RouteVariants.DIRECT_ADDRESS);
+            assertEquals(Verdict.DIFFERS, direct.verdict(), "opened by its address, the page refuses");
+            assertEquals(403, direct.seen().status());
+            assertEquals(List.of("Open this page from your bank's home."), direct.seen().messages());
+        }
+    }
+
+    private static Outcome route(List<Outcome> outcomes, int step, String kind) {
+        return outcomes.stream().filter(o -> o.variant().stepNumber() == step && o.variant().kind().equals(kind)).findFirst().orElseThrow();
+    }
+
     private static Outcome outcome(List<Outcome> outcomes, int step, Kind kind) {
-        return outcomes.stream().filter(o -> o.variant().stepNumber() == step && o.variant().value().kind() == kind).findFirst().orElseThrow();
+        return outcomes.stream().filter(o -> o.variant().stepNumber() == step && o.variant().kind().equals(kind.key())).findFirst().orElseThrow();
     }
 }

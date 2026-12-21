@@ -5,7 +5,7 @@ import { CallStatus } from '../shared/call-status';
 import { readAgainWhile } from '../shared/poll';
 import { ViewCall } from '../shared/view-call';
 
-/** Each verdict's words and badge, as the server says it. */
+/** Each verdict's words and badge, as the server says it, for a limit value; another way reads as {@link ROUTE_VERDICT}. */
 const VERDICT: Record<VariantOutcome['verdict'], { text: string; badge: string }> = {
   same: { text: 'variants.same', badge: 'passed' },
   differs: { text: 'variants.differs', badge: 'failed' },
@@ -15,9 +15,19 @@ const VERDICT: Record<VariantOutcome['verdict'], { text: string; badge: string }
   unsure: { text: 'variants.unsure', badge: '' },
 };
 
+/** Another way to a step should be taken as the test: taken otherwise, it does not work. */
+const ROUTE_VERDICT: Record<VariantOutcome['verdict'], { text: string; badge: string }> = {
+  same: { text: 'variants.routeWorks', badge: 'passed' },
+  differs: { text: 'variants.routeFails', badge: 'failed' },
+  step_not_done: { text: 'variants.routeFails', badge: 'failed' },
+  check_failed: { text: 'variants.routeFails', badge: 'failed' },
+  not_entered: { text: 'variants.routeFails', badge: 'failed' },
+  unsure: { text: 'variants.unsure', badge: '' },
+};
+
 /**
- * The monkey test of the test shown: its variants — each typing a limit value in one of its fields — played out of
- * sight, once the user let the site's variants send its forms; how the site took each; a variant kept as a test of its
+ * The monkey test of the test shown: its variants — each typing a limit value in one of its fields, or going another
+ * way to one of its steps — played out of sight, once the user let the site's variants send its forms; how the site took each; a variant kept as a test of its
  * own, with the check chosen where the site took it otherwise. The server decides all of it.
  */
 @Component({
@@ -61,7 +71,7 @@ const VERDICT: Record<VariantOutcome['verdict'], { text: string; badge: string }
                 <div class="row">
                   <span class="number">{{ outcome.step }}</span>
                   <span class="grow">{{ outcome.caption }}</span>
-                  <span class="badge {{ outcome.errors.length ? 'failed' : VERDICT[outcome.verdict].badge }}">{{ VERDICT[outcome.verdict].text | t: outcome.at }}</span>
+                  <span class="badge {{ outcome.errors.length ? 'failed' : verdict(outcome).badge }}">{{ verdict(outcome).text | t: outcome.at }}</span>
                 </div>
                 @if (outcome.seen; as seen) {
                   @if (outcome.verdict !== 'same') {
@@ -93,7 +103,7 @@ const VERDICT: Record<VariantOutcome['verdict'], { text: string; badge: string }
                 }
                 @if (outcome.verdict === 'same') {
                   <button type="button" class="secondary" (click)="keep(outcome, -1)" [disabled]="!!call.busy()">{{ 'variants.keep' | t }}</button>
-                } @else if (outcome.checks.length) {
+                } @else if (outcome.checks.length && outcome.family === 'limit') {
                   <div class="checks">
                     @for (check of outcome.checks; track $index) {
                       <label class="inline">
@@ -178,12 +188,16 @@ export class TestVariants {
   readonly keptTest = output<string>();
   private readonly api = inject(ApiService);
   protected readonly call = new ViewCall();
-  protected readonly VERDICT = VERDICT;
   protected readonly play = signal<VariantsPlay | undefined>(undefined);
   /** The name of the last variant kept, for the page to say so. */
   protected readonly kept = signal('');
   /** The check chosen for each variant, by its name: the first that held, until another is chosen. */
   private readonly choices = signal<Record<string, number>>({});
+
+  /** How the verdict reads: a limit's, or another way's. */
+  protected verdict(outcome: VariantOutcome): { text: string; badge: string } {
+    return (outcome.family === 'route' ? ROUTE_VERDICT : VERDICT)[outcome.verdict];
+  }
 
   /** Whether the play shown is this test's: the site's last play may be another test's. */
   protected mine(): boolean {
@@ -191,7 +205,8 @@ export class TestVariants {
   }
 
   protected differing(): number {
-    return this.play()?.outcomes.filter((outcome) => ['differs', 'step_not_done', 'check_failed'].includes(outcome.verdict) || outcome.errors.length).length ?? 0;
+    return this.play()?.outcomes.filter((outcome) => ['differs', 'step_not_done', 'check_failed'].includes(outcome.verdict)
+      || (outcome.family === 'route' && outcome.verdict === 'not_entered') || outcome.errors.length).length ?? 0;
   }
 
   constructor() {

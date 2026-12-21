@@ -100,6 +100,14 @@ public final class FixtureApplication implements AutoCloseable {
             } else {
                 page(exchange, "Login", loginForm("Wrong login or password."));
             }
+        } else if (path.equals("/bank")) {
+            // the bank's home, open without a login: its links lead to a transfer, and to bills
+            page(exchange, "Bank", "<h1>Your bank</h1><a href=\"/transfer\">New transfer</a> <a href=\"/bills\">Pay a bill</a>");
+        } else if (path.equals("/bills")) {
+            // a page that works only when its link is followed: opened by its address, it refuses — a way that does not work
+            String from = exchange.getRequestHeaders().getFirst("Referer");
+            if (from != null && from.endsWith("/bank")) page(exchange, "Bills", "<h1>Bills</h1>");
+            else page(exchange, 403, "Refused", "<h1>Refused</h1><p role=\"alert\">Open this page from your bank's home.</p>");
         } else if (path.equals("/transfer") && exchange.getRequestMethod().equals("POST")) {
             // the bank takes what the field allows up to its daily limit only, and says so once its script has drawn
             // the page: what a variant of the test finds out
