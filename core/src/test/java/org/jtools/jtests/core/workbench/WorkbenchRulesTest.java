@@ -326,6 +326,22 @@ class WorkbenchRulesTest {
     }
 
     @Test
+    void stopsTheJvmOfARunUnderWay() {
+        TestRun run = new TestRun("20261206-120000-abcd", "shop", "OrderTea", "chromium", List.of("OrderTea"), Credentials.none());
+        AtomicBoolean killed = new AtomicBoolean();
+        run.attach(new TestExecutor.Execution() {
+            @Override
+            public boolean await() { return true; }
+
+            @Override
+            public void cancel() { killed.set(true); }
+        });
+        assertTrue(run.cancel("Stopped by the user."));
+        assertTrue(killed.get(), "its JVM, and the browser it started, stopped");
+        assertEquals(RunStatus.CANCELLED, run.status());
+    }
+
+    @Test
     void stopsARunWhoseJvmStartsAfterTheStop() {
         TestRun run = new TestRun("20261206-120000-abcd", "shop", "OrderTea", "chromium", List.of("OrderTea"), Credentials.none());
         assertTrue(run.cancel("Stopped by the user."));

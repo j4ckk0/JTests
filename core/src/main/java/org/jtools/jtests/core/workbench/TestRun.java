@@ -97,8 +97,10 @@ public final class TestRun implements TestExecutor.Listener {
     /** Stops the run under way, its JVM and what it started with it; false if it had ended already. */
     synchronized boolean cancel(String why) {
         if (status != RunStatus.RUNNING) return false;
+        // taken before end(), which lets go of it
+        TestExecutor.Execution started = execution;
         end(RunStatus.CANCELLED, why);
-        if (execution != null) execution.cancel();
+        if (started != null) started.cancel();
         return true;
     }
 
