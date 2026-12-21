@@ -33,9 +33,10 @@ import java.util.logging.Logger;
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.Said;
+import org.jtools.jtests.core.SiteJobs;
 import org.jtools.jtests.core.StoppableWork;
-import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.LanguageModel.ModelException;
+import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.prompt.Passages.Passage;
 import org.jtools.jtests.core.prompt.ProposalPrompt;
 import org.jtools.jtests.core.script.JavaNames;
@@ -74,7 +75,7 @@ public final class Documents {
     private final TestLibrary library;
     private final Supplier<LanguageModel> models;
     private final Map<String, Reading> readings = new ConcurrentHashMap<>();
-    private final Map<String, StoppableWork> jobs = new ConcurrentHashMap<>();
+    private final SiteJobs jobs = new SiteJobs("document");
     private final Object records = new Object();
 
     public Documents(Workspace workspace, Sites sites, TestLibrary library, Supplier<LanguageModel> models) {
@@ -113,12 +114,10 @@ public final class Documents {
             readings.put(siteId, new Reading(name, true, 0, 0, Said.NOTHING));
         }
         List<List<Passage>> parts = parts(sections, Math.min(PART_CHARS, model.maxPageChars()));
-        StoppableWork job = new StoppableWork(Said.of("documents.stopped").english());
-        jobs.put(siteId, job);
         // the file's name, never the folders it was in on the user's computer
         String path = fileName.strip().replace('\\', '/');
         String file = login.scrub(path.substring(path.lastIndexOf('/') + 1));
-        Thread.ofVirtual().name("document").start(() -> read(siteId, name, file, parts, model, job));
+        jobs.start(siteId, Said.of("documents.stopped").english(), job -> read(siteId, name, file, parts, model, job));
         return name;
     }
 
@@ -183,8 +182,7 @@ public final class Documents {
 
     /** Stops the site's reading under way: the tests proposed until then are kept. */
     public void stop(String siteId) {
-        StoppableWork job = jobs.get(siteId);
-        if (job != null) job.stop();
+        jobs.stop(siteId);
     }
 
     /** Chooses the tests to build of a document's proposals: those at the places given, and no other. */
@@ -258,7 +256,7 @@ public final class Documents {
 
     /** Stops every reading under way: the program ends. */
     public void close() {
-        jobs.values().forEach(StoppableWork::stop);
+        jobs.stopAll();
     }
 
     private DocumentTests find(String siteId, String name) {

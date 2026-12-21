@@ -28,6 +28,7 @@ import java.util.logging.Logger;
 
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.Said;
+import org.jtools.jtests.core.SiteJobs;
 import org.jtools.jtests.core.StoppableWork;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
@@ -68,7 +69,7 @@ public final class Variants {
     private final Sites sites;
     private final TestLibrary library;
     private final Map<String, Play> plays = new ConcurrentHashMap<>();
-    private final Map<String, StoppableWork> jobs = new ConcurrentHashMap<>();
+    private final SiteJobs jobs = new SiteJobs("variants");
 
     public Variants(Browsers browsers, Sites sites, TestLibrary library) {
         this.browsers = browsers;
@@ -93,10 +94,8 @@ public final class Variants {
             if (play(siteId).running()) throw new JTestsException(Said.of("variants.alreadyPlaying", play(siteId).testName()));
             plays.put(siteId, new Play(testName, true, 0, 0, List.of(), Said.NOTHING));
         }
-        StoppableWork job = new StoppableWork(Said.of("variants.stopped").english());
-        jobs.put(siteId, job);
         VariantPlayer player = new VariantPlayer(browsers, sites.login(siteId));
-        Thread.ofVirtual().name("variants").start(() -> run(siteId, plan, player, job));
+        jobs.start(siteId, Said.of("variants.stopped").english(), job -> run(siteId, plan, player, job));
     }
 
     private void run(String siteId, TestPlan plan, VariantPlayer player, StoppableWork job) {
@@ -122,8 +121,7 @@ public final class Variants {
 
     /** Asks the site's play to stop: the variants played until then are kept. */
     public void stop(String siteId) {
-        StoppableWork job = jobs.get(siteId);
-        if (job != null) job.stop();
+        jobs.stop(siteId);
     }
 
     /**
@@ -190,6 +188,6 @@ public final class Variants {
 
     /** The program's end: every play stopped; each closes its browser as it ends. */
     public void close() {
-        jobs.values().forEach(StoppableWork::stop);
+        jobs.stopAll();
     }
 }

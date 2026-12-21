@@ -35,12 +35,14 @@ import java.util.regex.Pattern;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.Said;
+import org.jtools.jtests.core.SiteJobs;
 import org.jtools.jtests.core.StoppableWork;
 import org.jtools.jtests.core.WebAddress;
 import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.port.Browsers;
-import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.LanguageModel.ModelException;
+import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.workbench.Site;
 import org.jtools.jtests.core.workbench.Workspace;
 
@@ -85,7 +87,7 @@ public final class SiteMaps {
     private final Clock clock;
     private final Map<String, Analysis> analyses = new ConcurrentHashMap<>();
     /** Each site's last analysis, which Stop asks to stop: its wait for the model's answer is cut short. */
-    private final Map<String, StoppableWork> jobs = new ConcurrentHashMap<>();
+    private final SiteJobs jobs = new SiteJobs("site-map");
     private final Set<Browser> open = ConcurrentHashMap.newKeySet();
     /** Each site's lock, held while its map's file is read, changed and written. */
     private final Map<String, Object> locks = new ConcurrentHashMap<>();
@@ -141,17 +143,16 @@ public final class SiteMaps {
 
     /** Starts mapping the site, logged in with {@code login} when its page asks for one; refused while it maps it already. */
     public void analyse(Site site, Credentials login) {
-        if (analyses.getOrDefault(site.id(), Analysis.NONE).running()) throw new JTestsException("JTests is analysing this site already.");
-        StoppableWork job = new StoppableWork(STOPPED_NAMING);
-        jobs.put(site.id(), job);
-        analyses.put(site.id(), Analysis.underWay(0, "", false));
-        Thread.ofVirtual().name("site-map").start(() -> run(site, login, job));
+        synchronized (analyses) {
+            if (analyses.getOrDefault(site.id(), Analysis.NONE).running()) throw new JTestsException(Said.of("siteMap.alreadyAnalysing"));
+            analyses.put(site.id(), Analysis.underWay(0, "", false));
+        }
+        jobs.start(site.id(), STOPPED_NAMING, job -> run(site, login, job));
     }
 
     /** Asks the site's analysis to stop: the pages found until then are kept; the model's answer under way, given up. */
     public void stop(String siteId) {
-        StoppableWork job = jobs.get(siteId);
-        if (job != null) job.stop();
+        jobs.stop(siteId);
     }
 
     /** The user's notes on the site, kept in its map — a map of no page yet, when it has none. */
@@ -225,7 +226,7 @@ public final class SiteMaps {
 
     /** The program's end: every analysis stopped, its browser closed. */
     public void close() {
-        jobs.values().forEach(StoppableWork::stop);
+        jobs.stopAll();
         open.forEach(Browser::close);
     }
 
