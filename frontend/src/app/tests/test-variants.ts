@@ -131,6 +131,10 @@ const VERDICT: Record<VariantOutcome['verdict'], { text: string; badge: string }
       flex-direction: column;
       gap: 0.5rem;
     }
+    .outcomes > li > button {
+      align-self: flex-start;
+      margin-left: 2rem;
+    }
     .outcomes > li {
       padding: 0.5rem 0.75rem;
       border: 1px solid var(--border);

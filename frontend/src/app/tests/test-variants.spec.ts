@@ -48,7 +48,7 @@ describe('TestVariants', () => {
 
   it('shows how the site took each variant, and keeps one as a test with the check chosen', async () => {
     const { page, http, fixture } = await shown({ ...NOT_ALLOWED, mayPlay: true, test: 'PayRent', played: 1, of: 1, outcomes: [DAILY_LIMIT] });
-    expect(page.textContent).toContain('Another page at step 5');
+    expect(page.textContent).toContain("Not the test's page at step 5");
     expect(page.textContent).toContain('The page says “Above your daily limit of 1000.”');
     expect(page.textContent).toContain('The page was served with status 422');
     const radios = page.querySelectorAll<HTMLInputElement>('input[type=radio]');
@@ -66,6 +66,6 @@ describe('TestVariants', () => {
   it('follows a play under way, and shows nothing of another test\'s', async () => {
     const { page } = await shown({ ...NOT_ALLOWED, mayPlay: true, test: 'OtherTest', running: true, played: 2, of: 9, outcomes: [DAILY_LIMIT] });
     expect(page.textContent).toContain('Variant 2 of 9');
-    expect(page.textContent).not.toContain('Another page at step 5');
+    expect(page.textContent).not.toContain("Not the test's page at step 5");
   });
 });

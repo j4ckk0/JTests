@@ -72,8 +72,9 @@ final class ReactionWatcher {
             keep(dialogs, dialog.message());
             dialog.dismiss();
         });
+        // a resource the page could not load is the browser's line, not the script's: the status says it already
         page.onConsoleMessage(message -> {
-            if ("error".equals(message.type())) keep(scriptErrors, message.text());
+            if ("error".equals(message.type()) && !message.text().startsWith("Failed to load resource")) keep(scriptErrors, message.text());
         });
         page.onPageError(error -> keep(scriptErrors, error));
     }
