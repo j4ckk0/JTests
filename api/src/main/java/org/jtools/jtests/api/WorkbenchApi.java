@@ -102,7 +102,7 @@ final class WorkbenchApi {
         Sites sites = workbench.sites();
         TestLibrary library = workbench.library();
         RunScheduler runs = workbench.runs();
-        server.get(WORKSPACE, ex -> Map.of("folder", workbench.workspace().root().toString()))
+        SaidRoutes.on(server).get(WORKSPACE, ex -> Map.of("folder", workbench.workspace().root().toString()))
                 .get(SITES, ex -> sites.all().stream().map(site -> site(site, sites)).toList())
                 .post(SITE_SAVE, ex -> {
                     Map<String, Object> body = ex.jsonObject();

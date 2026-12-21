@@ -11,17 +11,16 @@ section as the notes.
   where the site takes it otherwise than the test, with what the site showed there and the checks that held, verified
   first; whatever the site did, the errors behind it (a script's, a request refused) that the test has not. It also
   goes other ways to the test's steps, which the site should take as the test: a link's page opened by its address, a
-  form sent with Enter. And it clicks at random on the site's links and buttons, none named like Log out or Delete, until a
-  page breaks. A variant is kept as a test of its own, in the suite of the test's variants. The variants send the site's
+  form sent with Enter. And it clicks at random on the site's links and buttons, none named like Log out or Delete nor
+  showing the site's login, until a page breaks. A variant is kept as a test of its own, in the suite of the test's variants. The variants send the site's
   forms: JTests asks once for each site.
 - **A suite from a document** (*Suites* ▸ *From a document…*): a user manual or a specification, as a text, Markdown
   or HTML file, read by the language model, which proposes the tests a tester would make of what it says. Tick those
   to keep; *Build it* opens Build on each, its request in the message box; each built goes in the document's suite.
   A model not on this computer (Claude, or a server at another address) is sent the document only once you let it.
-- **The other views refuse in French too**: what Tests, Suites, Runs, Sites, the exports and imports and the
-  integrated models refuse is said in the page's language, as Build's chat is. The terminal's commands stay in English.
-- **A random click never on the login**: the monkey test's random walks leave alone a link or a button whose name shows
-  the site's login, which their steps would carry to the page.
+- **The other views refuse in French too**: what Tests, Suites, Runs, Sites, Demos and the language model refuse when
+  you ask is said in the page's language, as Build's chat is. Still in English: the notes of work under way (a model's
+  import or download, a site map's analysis, a test left out of an import) and the terminal's commands.
 - **A greyed Demo says why** it waits (a message JTests works on, a showing, no test chosen, no actions yet), and Build
   reads its state again when you come back to the page.
 - **Getting a model**: JTests comes without one. The simplest is Ollama (https://ollama.com/download) running

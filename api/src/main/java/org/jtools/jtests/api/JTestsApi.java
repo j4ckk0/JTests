@@ -79,7 +79,7 @@ public final class JTestsApi {
         DocumentsApi.endpoints(server, application);
         ModelChoice modelChoice = application.modelChoice();
         IntegratedModels integrated = modelChoice.integrated();
-        return server
+        SaidRoutes.on(server)
                 .get(MODEL, ex -> model(modelChoice))
                 .post(MODEL, ex -> {
                     modelChoice.useModel(modelSettings(ex.jsonObject()));
@@ -100,8 +100,9 @@ public final class JTestsApi {
                     modelChoice.removeIntegrated(text(ex.jsonObject(), "name"));
                     return integrated(modelChoice);
                 })
-                .get(INTEGRATED_FILES, ex -> files(integrated.browse(ex.query("folder", ""))))
-                .refuse(JTestsException.class, 409);
+                .get(INTEGRATED_FILES, ex -> files(integrated.browse(ex.query("folder", ""))));
+        // a refusal JTests says outside these routes: its English
+        return server.refuse(JTestsException.class, 409);
     }
 
     static Map<String, Object> model(ModelChoice modelChoice) {

@@ -54,7 +54,7 @@ final class DemosApi {
     private DemosApi() {}
 
     static void endpoints(WebServer server, JTests application) {
-        server.get(DEMOS, ex -> demos(application, ex.language()))
+        SaidRoutes.on(server).get(DEMOS, ex -> demos(application, ex.language()))
                 .post(DELETE, ex -> {
                     application.deleteMovie(text(ex.jsonObject(), "name"));
                     return demos(application, ex.language());

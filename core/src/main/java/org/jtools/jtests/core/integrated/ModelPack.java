@@ -87,8 +87,8 @@ public record ModelPack(String jtests, String platform, Model model, LlamaCpp ll
     /** Refuses a pack built for another platform than the one this JTests runs on. */
     void checkPlatform(Platform current) {
         if (current != null && current.id().equals(platform)) return;
-        String here = current == null ? "a platform no model pack is built for" : current.shown();
-        throw new JTestsException(Said.of("integrated.packPlatform", shown(platform), here, current == null ? "your platform" : current.shown()));
+        throw new JTestsException(current == null ? Said.of("integrated.packPlatformUnknown", shown(platform))
+                : Said.of("integrated.packPlatform", shown(platform), current.shown()));
     }
 
     /** The paths of the pack's llama.cpp — all but its models and their licences —: those the next pack's llama.cpp replaces. */

@@ -108,6 +108,19 @@ class JTestsApiTest {
     }
 
     @Test
+    void refusesInThePagesLanguageOnEveryView() throws Exception {
+        String unnamed = "{\"id\": \"\", \"name\": \"\", \"url\": \"https://shop.example/\"}";
+        HttpResponse<String> english = send(WorkbenchApi.SITE_SAVE, unnamed);
+        assertEquals(409, english.statusCode());
+        assertTrue(english.body().contains("Give the site a name."), english.body());
+        HttpResponse<String> french = http.send(HttpRequest.newBuilder(URI.create(server.url() + WorkbenchApi.SITE_SAVE.substring(1)))
+                .POST(HttpRequest.BodyPublishers.ofString(unnamed)).header("Content-Type", "application/json")
+                .header("Accept-Language", "fr").build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(409, french.statusCode());
+        assertTrue(french.body().contains("Donnez un nom au site."), french.body());
+    }
+
+    @Test
     void saysWhichFfmpegWritesTheMoviesAndRunsNoFileButAnFfmpeg() throws Exception {
         Map<?, ?> ffmpeg = (Map<?, ?>) json(FfmpegApi.FFMPEG, null);
         assertEquals("https://ffmpeg.org/download.html", ffmpeg.get("whereToGet"));
