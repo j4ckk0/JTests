@@ -20,11 +20,13 @@ package org.jtools.jtests.browser;
  * #L%
  */
 
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.Request;
 
 import org.jtools.jtests.core.port.Browser.PageReaction;
 
@@ -111,9 +113,9 @@ final class ReactionWatcher {
      * Whether a request goes to the page's own site: another's — an advert, a tracker, a font —, refused or blocked, is
      * not the site's error, and says nothing of how it took a step.
      */
-    private static boolean sameSite(Page page, com.microsoft.playwright.Request request) {
+    private static boolean sameSite(Page page, Request request) {
         try {
-            return sameSite(java.net.URI.create(page.url()).getHost(), java.net.URI.create(request.url()).getHost());
+            return sameSite(URI.create(page.url()).getHost(), URI.create(request.url()).getHost());
         } catch (IllegalArgumentException unreadable) {
             return false;
         }
@@ -138,9 +140,9 @@ final class ReactionWatcher {
     }
 
     /** A request by its method and path, never its query: {@code POST /api/transfers}. */
-    private static String request(com.microsoft.playwright.Request request) {
+    private static String request(Request request) {
         try {
-            return request.method() + " " + java.net.URI.create(request.url()).getRawPath();
+            return request.method() + " " + URI.create(request.url()).getRawPath();
         } catch (IllegalArgumentException unreadable) {
             return request.method();
         }

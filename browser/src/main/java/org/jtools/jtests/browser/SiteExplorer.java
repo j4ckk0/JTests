@@ -30,7 +30,6 @@ import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.PlaywrightException;
-
 import com.microsoft.playwright.Response;
 import com.microsoft.playwright.options.LoadState;
 import org.jtools.jtests.core.port.Browser.BrowserException;

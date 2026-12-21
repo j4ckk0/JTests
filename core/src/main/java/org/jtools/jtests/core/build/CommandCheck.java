@@ -107,7 +107,6 @@ final class CommandCheck {
                 : Said.joined(LINE, List.of(readBack, doubt, Said.of("chat.doIt"))));
     }
 
-
     /**
      * Several edits without those that cannot be done — a check of a step that is a check itself —: what is left, one
      * edit alone when one is; null when none is. Any other edit as it is.
