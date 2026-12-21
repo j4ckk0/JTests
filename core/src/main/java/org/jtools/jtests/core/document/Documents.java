@@ -1,0 +1,304 @@
+package org.jtools.jtests.core.document;
+
+/*-
+ * #%L
+ * JTests core
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
+import java.util.logging.Logger;
+
+import org.jtools.jtests.core.Credentials;
+import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.Said;
+import org.jtools.jtests.core.StoppableWork;
+import org.jtools.jtests.core.port.LanguageModel;
+import org.jtools.jtests.core.port.LanguageModel.ModelException;
+import org.jtools.jtests.core.prompt.Passages.Passage;
+import org.jtools.jtests.core.prompt.ProposalPrompt;
+import org.jtools.jtests.core.script.JavaNames;
+import org.jtools.jtests.core.workbench.SavedTest;
+import org.jtools.jtests.core.workbench.Sites;
+import org.jtools.jtests.core.workbench.TestLibrary;
+import org.jtools.jtests.core.workbench.TestSuite;
+import org.jtools.jtests.core.workbench.Workspace;
+
+/**
+ * The suites proposed from documents — a user manual, a specification —, for each site: a document read part after
+ * part by the language model, out of the page's way, which proposes the tests a tester would make of what it says;
+ * the user chooses those to build, and Build makes each as it makes any test, from its request. A test built from a
+ * document goes in the document's suite when Build saves it. What was proposed is kept in the workspace, never the
+ * document, nor is either logged.
+ */
+public final class Documents {
+
+    private static final Logger LOG = Logger.getLogger(Documents.class.getName());
+
+    /** The most a part of a document takes, whatever the model would take: a small model's context, and its speed. */
+    static final int PART_CHARS = 6_000;
+    /** The most tests proposed from one document: more than a person builds, fewer than the model could list. */
+    static final int MOST_PROPOSALS = 40;
+
+    /**
+     * A site's reading of a document: under way, with how many of its parts were read of how many; or how it ended —
+     * the document's name, and why it stopped short (scrubbed), empty when it did not.
+     */
+    public record Reading(String document, boolean running, int done, int of, Said note) {
+        public static final Reading NONE = new Reading("", false, 0, 0, Said.NOTHING);
+    }
+
+    private final Workspace workspace;
+    private final Sites sites;
+    private final TestLibrary library;
+    private final Supplier<LanguageModel> models;
+    private final Map<String, Reading> readings = new ConcurrentHashMap<>();
+    private final Map<String, StoppableWork> jobs = new ConcurrentHashMap<>();
+    private final Object records = new Object();
+
+    public Documents(Workspace workspace, Sites sites, TestLibrary library, Supplier<LanguageModel> models) {
+        this.workspace = workspace;
+        this.sites = sites;
+        this.library = library;
+        this.models = models;
+    }
+
+    /** The site's reading under way, or its last this session; {@link Reading#NONE} before any. */
+    public Reading reading(String siteId) { return readings.getOrDefault(siteId, Reading.NONE); }
+
+    /** What was proposed from each of the site's documents, by their names. */
+    public List<DocumentTests> list(String siteId) {
+        sites.require(siteId);
+        synchronized (records) {
+            return workspace.documentNames(siteId).stream().map(name -> find(siteId, name)).toList();
+        }
+    }
+
+    /**
+     * Starts reading a document, its text as the file holds it: refused for a file it cannot read ({@link DocumentText}),
+     * while the site reads one already, and without a model. The site's login is taken out of it before the model reads
+     * it — a manual may print a test account's. Its name is the file's, made a class name, and another's when that one is
+     * taken by a test, a suite or another document of the site.
+     */
+    public String start(String siteId, String fileName, String content) {
+        sites.require(siteId);
+        Credentials login = sites.login(siteId);
+        List<Passage> sections = DocumentText.sections(fileName, login.scrub(content));
+        LanguageModel model = models.get();
+        String name;
+        synchronized (readings) {
+            if (reading(siteId).running()) throw new JTestsException(Said.of("documents.alreadyReading", reading(siteId).document()));
+            name = freeName(siteId, JavaNames.fromWords(baseName(fileName)));
+            readings.put(siteId, new Reading(name, true, 0, 0, Said.NOTHING));
+        }
+        List<List<Passage>> parts = parts(sections, Math.min(PART_CHARS, model.maxPageChars()));
+        StoppableWork job = new StoppableWork(Said.of("documents.stopped").english());
+        jobs.put(siteId, job);
+        // the file's name, never the folders it was in on the user's computer
+        String path = fileName.strip().replace('\\', '/');
+        String file = login.scrub(path.substring(path.lastIndexOf('/') + 1));
+        Thread.ofVirtual().name("document").start(() -> read(siteId, name, file, parts, model, job));
+        return name;
+    }
+
+    private void read(String siteId, String name, String file, List<List<Passage>> parts, LanguageModel model, StoppableWork job) {
+        Set<String> known = new HashSet<>();
+        for (SavedTest test : library.tests(siteId)) known.add(plain(test.request()));
+        List<ProposedTest> proposals = new ArrayList<>();
+        Said note = Said.NOTHING;
+        int done = 0;
+        readings.put(siteId, new Reading(name, true, 0, parts.size(), Said.NOTHING));
+        try {
+            for (List<Passage> part : parts) {
+                if (job.stopAsked() || proposals.size() >= MOST_PROPOSALS) break;
+                String answer = job.waitFor(() -> model.answer(ProposalPrompt.of(part)));
+                // what is kept and shown never holds the site's login, whatever the model says
+                for (String request : ProposalPrompt.read(sites.login(siteId).scrub(answer))) {
+                    // once each, and never a test the site has already
+                    if (proposals.size() < MOST_PROPOSALS && known.add(plain(request))) {
+                        proposals.add(new ProposedTest(request, part.getFirst().heading(), false, ""));
+                    }
+                }
+                done++;
+                readings.put(siteId, new Reading(name, true, done, parts.size(), Said.NOTHING));
+            }
+        } catch (StoppableWork.Stopped stopped) {
+            note = Said.of("documents.stopped");
+        } catch (ModelException failed) {
+            note = Said.of("documents.modelFailed", sites.login(siteId).scrub(String.valueOf(failed.getMessage())));
+        } catch (RuntimeException failed) {
+            note = Said.of("documents.failed", sites.login(siteId).scrub(String.valueOf(failed.getMessage())));
+            LOG.warning(() -> "the reading of a document of " + siteId + " stopped: " + failed.getClass().getSimpleName());
+        }
+        if (note.isEmpty() && job.stopAsked()) note = Said.of("documents.stopped");
+        int unread = parts.size() - done;
+        if (note.isEmpty() && proposals.isEmpty()) note = Said.of("documents.nothingProposed");
+        else if (note.isEmpty() && unread > 0) note = Said.of("documents.enough", MOST_PROPOSALS, unread);
+        if (!proposals.isEmpty()) {
+            synchronized (records) {
+                workspace.writeDocumentRecord(siteId, name, new DocumentTests(name, file, proposals, unread).json());
+            }
+        }
+        readings.put(siteId, new Reading(name, false, done, parts.size(), note));
+        int proposed = proposals.size(), read = done;
+        LOG.info(() -> "a document of " + siteId + " read by " + model.describe() + ": " + read + " parts, " + proposed + " tests proposed");
+    }
+
+    /** Stops the site's reading under way: the tests proposed until then are kept. */
+    public void stop(String siteId) {
+        StoppableWork job = jobs.get(siteId);
+        if (job != null) job.stop();
+    }
+
+    /** Chooses the tests to build of a document's proposals: those at the places given, and no other. */
+    public DocumentTests choose(String siteId, String name, List<Integer> chosen) {
+        synchronized (records) {
+            DocumentTests document = find(siteId, name);
+            for (int index = 0; index < document.proposals().size(); index++) {
+                document = document.with(index, document.proposals().get(index).choosing(chosen.contains(index)));
+            }
+            workspace.writeDocumentRecord(siteId, name, document.json());
+            return document;
+        }
+    }
+
+    /**
+     * The test to build of a document's proposal at that place, chosen and named — a class name of its request's
+     * first words, another's when that one is taken —: Build is asked to make it.
+     */
+    public ProposedTest toBuild(String siteId, String name, int index) {
+        synchronized (records) {
+            DocumentTests document = find(siteId, name);
+            if (index < 0 || index >= document.proposals().size()) throw new JTestsException(Said.of("documents.noSuchProposal"));
+            ProposedTest proposal = document.proposals().get(index);
+            boolean built = !proposal.test().isEmpty() && library.tests(siteId).stream().anyMatch(test -> test.name().equals(proposal.test()));
+            if (built) throw new JTestsException(Said.of("documents.builtAlready", proposal.test()));
+            String test = proposal.test().isEmpty() || library.nameRefusal(siteId, proposal.test()) != null
+                    ? freeName(siteId, JavaNames.fromWords(shortened(proposal.request()))) : proposal.test();
+            ProposedTest named = proposal.choosing(true).named(test);
+            workspace.writeDocumentRecord(siteId, name, document.with(index, named).json());
+            return named;
+        }
+    }
+
+    /**
+     * A test Build saved: when a document proposed it, it goes in the document's suite, made with it when there is
+     * none — once; nothing else.
+     */
+    public void testSaved(String siteId, String testName) {
+        synchronized (records) {
+            for (String name : workspace.documentNames(siteId)) {
+                DocumentTests document = find(siteId, name);
+                if (document.proposals().stream().noneMatch(proposal -> proposal.test().equals(testName))) continue;
+                TestSuite suite = library.suites(siteId).stream().filter(one -> one.name().equals(name)).findFirst().orElse(null);
+                String title = Said.of("documents.suiteTitle", document.file()).english();
+                if (suite == null) {
+                    library.createSuite(siteId, name, title, List.of(testName));
+                } else if (!suite.tests().contains(testName)) {
+                    List<String> tests = new ArrayList<>(suite.tests());
+                    tests.add(testName);
+                    library.saveSuite(siteId, name, suite.title(), tests);
+                }
+                LOG.info(() -> "test " + siteId + "/" + testName + " put in the suite of its document " + name);
+            }
+        }
+    }
+
+    /** Forgets what was proposed from a document; the tests built from it, and its suite, stay. */
+    public void delete(String siteId, String name) {
+        synchronized (records) {
+            find(siteId, name);
+            workspace.deleteDocumentRecord(siteId, name);
+        }
+    }
+
+    /** Stops every reading under way: the program ends. */
+    public void close() {
+        jobs.values().forEach(StoppableWork::stop);
+    }
+
+    private DocumentTests find(String siteId, String name) {
+        sites.require(siteId);
+        return DocumentTests.of(name, workspace.documentRecord(siteId, name).orElseThrow(() -> new JTestsException(Said.of("documents.noSuchDocument", name))));
+    }
+
+    /** That name, or the first of name2, name3… that no test, suite, document nor proposal of the site has. */
+    private String freeName(String siteId, String name) {
+        Set<String> taken = new HashSet<>(workspace.documentNames(siteId));
+        for (String document : workspace.documentNames(siteId)) {
+            workspace.documentRecord(siteId, document).ifPresent(json -> DocumentTests.of(document, json).proposals().forEach(one -> taken.add(one.test())));
+        }
+        String candidate = name;
+        for (int number = 2; taken.contains(candidate) || library.nameRefusal(siteId, candidate) != null; number++) {
+            candidate = name.length() > 60 ? name.substring(0, 60) + number : name + number;
+        }
+        return candidate;
+    }
+
+    /** The document's parts, each of its sections in order, as many as {@code most} characters take; a longer section alone. */
+    static List<List<Passage>> parts(List<Passage> sections, int most) {
+        List<List<Passage>> parts = new ArrayList<>();
+        List<Passage> part = new ArrayList<>();
+        int length = 0;
+        for (Passage section : sections) {
+            int size = section.quoted().length() + 1;
+            if (!part.isEmpty() && length + size > most) {
+                parts.add(part);
+                part = new ArrayList<>();
+                length = 0;
+            }
+            part.add(size > most ? new Passage(section.heading(), section.text().substring(0, Math.max(0, most - section.heading().length() - 4))) : section);
+            length += Math.min(size, most);
+        }
+        if (!part.isEmpty()) parts.add(part);
+        return parts;
+    }
+
+    /** A file's name without its folder nor its extension: {@code User manual} for {@code docs/User manual.md}. */
+    static String baseName(String fileName) {
+        String name = fileName == null ? "" : fileName.strip().replace('\\', '/');
+        name = name.substring(name.lastIndexOf('/') + 1);
+        int dot = name.lastIndexOf('.');
+        return dot > 0 ? name.substring(0, dot) : name;
+    }
+
+    /** Where a request goes from what the user does to what the site should show: "…, and check that", "… et vérifier". */
+    private static final java.util.regex.Pattern THEN_CHECK = java.util.regex.Pattern.compile(
+            "(?iu)[,;:]?\\s+(and\\s+(then\\s+)?(check|verify|see|make sure)|then\\s+(check|verify)|et\\s+(puis\\s+)?(v[ée]rifier|voir|s'assurer)|puis\\s+v[ée]rifier)\\b.*");
+
+    /**
+     * The words that name a request's test: what the user does, its first six words —
+     * "Log in with a wrong password and check…" is LogInWithAWrongPassword.
+     */
+    static String shortened(String request) {
+        String doing = THEN_CHECK.matcher(request).replaceFirst("");
+        String[] words = (doing.isBlank() ? request : doing).replace("{{username}}", "").replace("{{password}}", "").split("\\s+");
+        return String.join(" ", java.util.Arrays.copyOf(words, Math.min(words.length, 6))).replaceAll("[^\\p{L}\\p{N} ]", " ");
+    }
+
+    /** A request as two requests are compared: small letters, its words alone. */
+    private static String plain(String request) {
+        return request == null ? "" : request.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").strip();
+    }
+}

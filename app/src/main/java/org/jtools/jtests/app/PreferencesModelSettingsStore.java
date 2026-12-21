@@ -34,7 +34,7 @@ import org.jtools.jtests.core.port.ModelSettingsStore;
 final class PreferencesModelSettingsStore implements ModelSettingsStore {
 
     static final String NODE_PROPERTY = "jtests.model.preferences";
-    private static final String PROVIDER = "provider", URL = "url", MODEL = "model";
+    private static final String PROVIDER = "provider", URL = "url", MODEL = "model", DOCUMENTS_MAY_SEND = "documentsMaySend";
 
     private final Preferences node = Preferences.userRoot().node(System.getProperty(NODE_PROPERTY, "org/jtools/jtests/model"));
 
@@ -45,10 +45,23 @@ final class PreferencesModelSettingsStore implements ModelSettingsStore {
     }
 
     @Override
+    public boolean documentsMaySend() { return node.getBoolean(DOCUMENTS_MAY_SEND, false); }
+
+    @Override
+    public void letDocumentsSend(boolean allowed) {
+        node.putBoolean(DOCUMENTS_MAY_SEND, allowed);
+        flush();
+    }
+
+    @Override
     public void save(ModelSettings settings) {
         node.put(PROVIDER, settings.provider().jsonName());
         node.put(URL, settings.url());
         node.put(MODEL, settings.model());
+        flush();
+    }
+
+    private void flush() {
         try {
             node.flush();
         } catch (BackingStoreException unsaved) {

@@ -1,0 +1,195 @@
+package org.jtools.jtests.core.document;
+
+/*-
+ * #%L
+ * JTests core
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.net.URI;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.plan.PlanStep;
+import org.jtools.jtests.core.plan.TestPlan;
+import org.jtools.jtests.core.port.LanguageModel;
+import org.jtools.jtests.core.port.ModelRequest;
+import org.jtools.jtests.core.port.TestExecutor;
+import org.jtools.jtests.core.prompt.Passages.Passage;
+import org.jtools.jtests.core.prompt.ProposalPrompt;
+import org.jtools.jtests.core.step.BrowserStep;
+import org.jtools.jtests.core.step.StepAction;
+import org.jtools.jtests.core.step.Target;
+import org.jtools.jtests.core.workbench.Site;
+import org.jtools.jtests.core.workbench.TestSuite;
+import org.jtools.jtests.core.workbench.Workbench;
+import org.jtools.jtests.core.workbench.Workspace;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** A suite proposed from a document: read in parts, proposed tests chosen, each built in the document's suite. */
+class DocumentsTest {
+
+    /** A manual of the tests' fake shop, written for these tests: its login printed, as manuals do. */
+    static final String MANUAL = """
+            # The tea shop's manual
+
+            ## Logging in
+            Log in with your username and password. Our test account is alice.tester with s3cret-Pa55.
+            A wrong password shows "Wrong username or password".
+
+            ## The basket
+            - Add a box of tea from its page with *Add to basket*.
+            - The basket's badge counts the boxes in it.
+
+            ## Paying
+            Pay with a card; an expired card is refused with "Card expired".
+            """;
+
+    private static final TestExecutor NO_RUNS = new TestExecutor() {
+        @Override
+        public void compile(Path sources, List<String> classNames, java.nio.file.Path classes) {}
+
+        @Override
+        public Execution start(Path classes, List<String> classNames, Map<String, String> environment, Listener listener) {
+            throw new UnsupportedOperationException("no runs here");
+        }
+    };
+
+    private Workbench workbench;
+    private Site shop;
+    private final List<String> asked = new ArrayList<>();
+
+    @BeforeEach
+    void shop(@TempDir Path folder) {
+        workbench = new Workbench(new Workspace(folder), NO_RUNS, Map::of);
+        shop = workbench.sites().save("", "Tea shop", "https://shop.example/");
+        workbench.sites().setLogin(shop.id(), "alice.tester", "s3cret-Pa55");
+        workbench.library().save(shop.id(), new TestPlan("AddTea", "Add a box of tea to the basket and check that the badge counts 1",
+                URI.create("https://shop.example/"), null, List.of(), false, null,
+                List.of(PlanStep.of(new BrowserStep(StepAction.CLICK, Target.role("button", "Add to basket"), null, "Add it")))));
+    }
+
+    /** A model that answers each part with the lines given, in turn, and keeps what it was asked. */
+    private LanguageModel answering(String... answers) {
+        return new LanguageModel() {
+            private int next;
+
+            @Override
+            public String answer(ModelRequest request) {
+                asked.add(request.question());
+                return next < answers.length ? answers[next++] : "- none";
+            }
+
+            @Override
+            public String describe() { return "scripted"; }
+
+            @Override
+            public int maxPageChars() { return 160; }
+        };
+    }
+
+    private static Documents.Reading waitFor(Documents documents, String site) throws InterruptedException {
+        long until = System.nanoTime() + Duration.ofSeconds(10).toNanos();
+        while (documents.reading(site).running() && System.nanoTime() < until) Thread.sleep(20);
+        return documents.reading(site);
+    }
+
+    @Test
+    void proposesTestsFromEachPartOnceEachNeverTheSitesOwnNorItsLoginAndBuildsThemIntoTheDocumentsSuite() throws Exception {
+        Documents documents = new Documents(workbench.workspace(), workbench.sites(), workbench.library(), () -> answering(
+                "Here are the tests:\n- Log in with a wrong password and check that \"Wrong username or password\" is shown\n- Log in as alice.tester and check the home page",
+                "1. Add a box of tea to the basket and check that the badge counts 1\n2) Add two boxes of tea and check that the badge counts 2",
+                "- Pay with an expired card and check that \"Card expired\" is shown\n- Add two boxes of tea and check that the badge counts 2"));
+        String name = documents.start(shop.id(), "docs/Tea shop manual.md", MANUAL);
+        assertEquals("TeaShopManual", name);
+        Documents.Reading read = waitFor(documents, shop.id());
+        assertFalse(read.running());
+        assertEquals(read.of(), read.done(), "every part read");
+        assertTrue(read.of() >= 3, "a part for each section, the model's context being small: " + read.of());
+        assertTrue(asked.stream().noneMatch(question -> question.contains("s3cret-Pa55") || question.contains("alice.tester")),
+                "the site's login is taken out of the document before the model reads it");
+
+        DocumentTests proposed = documents.list(shop.id()).getFirst();
+        assertEquals("Tea shop manual.md", proposed.file());
+        assertEquals(List.of("Log in with a wrong password and check that \"Wrong username or password\" is shown",
+                "Log in as {{username}} and check the home page",
+                "Add two boxes of tea and check that the badge counts 2",
+                "Pay with an expired card and check that \"Card expired\" is shown"),
+                proposed.proposals().stream().map(ProposedTest::request).toList(),
+                "what the model says around its list left out, the site's own test and a test proposed twice once");
+        assertEquals("Logging in", proposed.proposals().getFirst().section());
+
+        documents.choose(shop.id(), name, List.of(0, 3));
+        ProposedTest toBuild = documents.toBuild(shop.id(), name, 3);
+        assertEquals("PayWithAnExpiredCard", toBuild.test());
+        assertTrue(toBuild.chosen());
+        workbench.library().save(shop.id(), new TestPlan(toBuild.test(), toBuild.request(), URI.create("https://shop.example/"), null, List.of(), false, null,
+                List.of(PlanStep.of(new BrowserStep(StepAction.CLICK, Target.role("button", "Pay"), null, "Pay")))));
+        documents.testSaved(shop.id(), toBuild.test());
+        documents.testSaved(shop.id(), toBuild.test());
+        documents.testSaved(shop.id(), "AddTea");
+        TestSuite suite = workbench.library().suites(shop.id()).stream().filter(one -> one.name().equals(name)).findFirst().orElseThrow();
+        assertEquals(List.of("PayWithAnExpiredCard"), suite.tests(), "once, and only what the document proposed");
+        assertEquals("From Tea shop manual.md", suite.title());
+        assertEquals("builtAlready", assertThrows(JTestsException.class, () -> documents.toBuild(shop.id(), name, 3)).said().key().substring(10));
+    }
+
+    @Test
+    void readsATextMarkdownOrAnHtmlPageAndNothingElse() {
+        List<Passage> page = DocumentText.sections("guide.html", """
+                <html><head><title>Guide</title><script>steal()</script></head><body><nav>Home | Shop</nav>
+                <h1>Guide</h1><h2>Paying &amp; refunds</h2><p>Pay with a card.<br>Refunds take 3&nbsp;days.</p>
+                <ul><li>Card</li><li>Voucher</li></ul><div hidden>secret</div></body></html>""");
+        assertEquals("Paying & refunds", page.getFirst().heading());
+        String all = page.stream().map(Passage::quoted).reduce("", String::concat);
+        assertTrue(all.contains("Pay with a card.") && all.contains("Refunds take 3 days.") && all.contains("Voucher"), all);
+        assertFalse(all.contains("steal") || all.contains("Home | Shop") || all.contains("secret"), all);
+        assertEquals("documents.format", assertThrows(JTestsException.class, () -> DocumentText.sections("manual.pdf", "%PDF")).said().key());
+        assertEquals("documents.empty", assertThrows(JTestsException.class, () -> DocumentText.sections("empty.md", "  \n")).said().key());
+    }
+
+    @Test
+    void namesATestByWhatTheUserDoes() {
+        assertEquals("Log in with a wrong password", Documents.shortened("Log in with a wrong password and check that an error is shown"));
+        assertEquals("Vider le panier", Documents.shortened("Vider le panier et vérifier qu'il est vide"));
+        assertEquals("Open the orders", Documents.shortened("Open the orders, then check the last one"));
+    }
+
+    @Test
+    void readsTheModelsListTolerantly() {
+        assertEquals(List.of("Se connecter avec un mauvais mot de passe et vérifier le message d'erreur", "Vider le panier et vérifier qu'il est vide"),
+                ProposalPrompt.read("""
+                        <think>Le document parle de connexion.</think>
+                        Voici les tests :
+                        - **Se connecter avec un mauvais mot de passe et vérifier le message d'erreur**
+                        * "Vider le panier et vérifier qu'il est vide"
+                        - ok
+                        - Vider le panier et vérifier qu'il est vide"""));
+        assertEquals(List.of(), ProposalPrompt.read("- none"));
+    }
+}

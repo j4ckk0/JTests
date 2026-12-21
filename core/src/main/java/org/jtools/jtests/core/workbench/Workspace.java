@@ -64,7 +64,7 @@ public final class Workspace {
     private static final Pattern SCREENSHOT = Pattern.compile("[A-Za-z_$][A-Za-z0-9_$]{0,99}-step-[0-9]{1,3}\\.png");
     private static final DateTimeFormatter RUN_TIME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
     private static final String JAVA = ".java", JSON = ".json";
-    private static final String TESTS = "tests", SUITES = "suites", RUNS = "runs";
+    private static final String TESTS = "tests", SUITES = "suites", RUNS = "runs", DOCUMENTS = "documents";
 
     private final Path root;
 
@@ -214,8 +214,25 @@ public final class Workspace {
     public void deleteTestRecord(String siteId, String name) { delete(recordFile(siteId, TESTS, name)); }
 
     /** The names of the site's suites, sorted. */
-    public List<String> suiteNames(String siteId) {
-        Path folder = site(siteId).resolve(SUITES);
+    public List<String> suiteNames(String siteId) { return recordNames(siteId, SUITES); }
+
+    // the documents suites were proposed from: what the model proposed of each, never the document
+
+    /** The names of the documents the site's suites were proposed from, sorted. */
+    public List<String> documentNames(String siteId) { return recordNames(siteId, DOCUMENTS); }
+
+    /** What was proposed from a document, as it was written; empty when it is not there. */
+    public Optional<Map<?, ?>> documentRecord(String siteId, String name) { return object(recordFile(siteId, DOCUMENTS, name)); }
+
+    public void writeDocumentRecord(String siteId, String name, Map<String, Object> json) {
+        write(recordFile(siteId, DOCUMENTS, name), Json.write(json));
+    }
+
+    public void deleteDocumentRecord(String siteId, String name) { delete(recordFile(siteId, DOCUMENTS, name)); }
+
+    /** The names of a site's records in that folder, sorted. */
+    private List<String> recordNames(String siteId, String kind) {
+        Path folder = site(siteId).resolve(kind);
         if (!Files.isDirectory(folder)) return List.of();
         try (Stream<Path> files = Files.list(folder)) {
             return files.map(file -> file.getFileName().toString()).filter(name -> name.endsWith(JSON))

@@ -30,16 +30,28 @@ public interface ModelSettingsStore {
 
     void save(ModelSettings settingsWithoutKey);
 
+    /** Whether the user let documents be sent to a model on the internet — asked once, before the first. */
+    boolean documentsMaySend();
+
+    void letDocumentsSend(boolean allowed);
+
     /** A store in memory only, lost with the program: the tests'. */
     static ModelSettingsStore inMemory() {
         return new ModelSettingsStore() {
             private ModelSettings kept = ModelSettings.none();
+            private boolean documents;
 
             @Override
             public ModelSettings load() { return kept; }
 
             @Override
             public void save(ModelSettings settings) { kept = settings; }
+
+            @Override
+            public boolean documentsMaySend() { return documents; }
+
+            @Override
+            public void letDocumentsSend(boolean allowed) { documents = allowed; }
         };
     }
 }

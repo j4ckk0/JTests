@@ -255,6 +255,11 @@ public final class BuildSession {
         }
     }
 
+    /** A line of the chat that offers a request, put in the message box for the user to read and send: a test proposed from a document. */
+    public BuildState offer(Said said, String request) {
+        return addToChat(ChatEntry.Kind.INFO, said, new ChatEntry.Offer(ChatMode.BUILD, request, false));
+    }
+
     /** A line of the conversation, scrubbed of the credentials. */
     public BuildState addToChat(ChatEntry.Kind kind, Said said) {
         synchronized (lock) {

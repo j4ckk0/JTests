@@ -310,6 +310,25 @@ class JTestsApiTest {
     }
 
     @Test
+    void sendsADocumentToAModelOnTheInternetOnlyOnceTheUserLetsIt() throws Exception {
+        workOnATest(List.of(), click("Orders", "Open the orders"));
+        Map<?, ?> none = (Map<?, ?>) json(DocumentsApi.DOCUMENTS + "?site=shop", null);
+        assertEquals(false, none.get("askFirst"), "no model on the internet chosen");
+        assertEquals(List.of(), none.get("documents"));
+        json(JTestsApi.MODEL, "{\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"apiKey\":\"sk-ant-secret\"}");
+        assertEquals(true, ((Map<?, ?>) json(DocumentsApi.DOCUMENTS + "?site=shop", null)).get("askFirst"));
+        HttpResponse<String> refused = send(DocumentsApi.READ, "{\"site\":\"shop\",\"file\":\"manual.md\",\"content\":\"# Orders\\nOpen the orders.\"}");
+        assertEquals(409, refused.statusCode());
+        assertTrue(refused.body().contains("on the internet"), refused.body());
+
+        assertEquals(false, ((Map<?, ?>) json(DocumentsApi.ALLOW_REMOTE, "{\"site\":\"shop\",\"allowed\":true}")).get("askFirst"));
+        HttpResponse<String> pdf = send(DocumentsApi.READ, "{\"site\":\"shop\",\"file\":\"manual.pdf\",\"content\":\"%PDF\"}");
+        assertEquals(409, pdf.statusCode());
+        assertTrue(pdf.body().contains("text, Markdown or HTML"), pdf.body());
+        assertEquals(409, send(DocumentsApi.BUILD, "{\"site\":\"shop\",\"document\":\"Manual\",\"proposal\":0}").statusCode(), "no such document");
+    }
+
+    @Test
     void tellsTheTestsJTestsCanShowAndAMapThatStoppedAtTheLogin() throws Exception {
         workOnATest(List.of(), click("Orders", "Open the orders"));
         application.workbench().workspace().writeSource("shop", "ByHand", "class ByHand {}");

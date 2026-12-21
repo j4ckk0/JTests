@@ -49,6 +49,8 @@ import org.jtools.jtests.core.port.ModelSettingsStore;
 import org.jtools.jtests.core.prompt.PagePrompt;
 import org.jtools.jtests.core.sitemap.SiteMap;
 import org.jtools.jtests.core.sitemap.SiteMaps;
+import org.jtools.jtests.core.document.Documents;
+import org.jtools.jtests.core.document.ProposedTest;
 import org.jtools.jtests.core.variant.Variants;
 import org.jtools.jtests.core.workbench.RunRecord;
 import org.jtools.jtests.core.workbench.SavedTest;
@@ -82,6 +84,9 @@ public final class JTests {
     private final OwnAddress ownAddress;
     private final SiteMaps siteMaps;
     private final Variants variants;
+    private final Documents documents;
+    /** Where the user's answers outlive the program: whether documents may be sent to a model on the internet. */
+    private final ModelSettingsStore settingsStore;
     /** The test Build worked on for each site, this session only: a restart opens Build on no test. */
     private final Map<String, String> chatTests = new ConcurrentHashMap<>();
 
@@ -96,6 +101,8 @@ public final class JTests {
         this.conversation = new Conversation(build, this::keepTest, this::editSaved, siteId -> workbench.sites().login(siteId), ownAddress::refuseItself);
         this.siteMaps = new SiteMaps(workbench.workspace(), browsers, modelChoice::model, Clock.systemDefaultZone());
         this.variants = new Variants(browsers, workbench.sites(), workbench.library());
+        this.documents = new Documents(workbench.workspace(), workbench.sites(), workbench.library(), modelChoice::model);
+        this.settingsStore = settingsStore;
         build.useSiteMaps(new BuildMaps() {
             @Override
             public SiteMap forPrompt(String siteId) { return mapForTheModel(siteId); }
@@ -141,6 +148,36 @@ public final class JTests {
     public void playVariants(String siteId, String testName) {
         ownAddress.refuseItself(workbench.sites().require(siteId).url());
         variants.start(siteId, testName);
+    }
+
+    public Documents documents() { return documents; }
+
+    /**
+     * Starts reading a document to propose tests of the site from it: refused, before anything is sent, while the
+     * model chosen is on the internet and the user has not let documents be sent to it.
+     */
+    public String readDocument(String siteId, String fileName, String content) {
+        if (documentsAskFirst()) throw new JTestsException(Said.of("documents.askRemote"));
+        return documents.start(siteId, fileName, content);
+    }
+
+    /** Whether a document would be sent to a model on the internet the user has not let documents be sent to. */
+    public boolean documentsAskFirst() {
+        return modelChoice.modelSettings().provider().isRemote() && !settingsStore.documentsMaySend();
+    }
+
+    /** Lets documents be sent to a model on the internet, or no longer. */
+    public void letDocumentsSend(boolean allowed) { settingsStore.letDocumentsSend(allowed); }
+
+    /**
+     * Has Build make a test a document proposed: a new test of the site, named for its request, which is put in the
+     * chat's message box for the user to read and send. Saved, it goes in the document's suite.
+     */
+    public BuildState buildProposal(String siteId, String document, int index) {
+        ProposedTest proposal = documents.toBuild(siteId, document, index);
+        createTest(siteId, proposal.test());
+        chatTests.put(siteId, proposal.test());
+        return build.offer(Said.of("documents.offer", document), proposal.request());
     }
 
     /** Starts analysing the site, out of sight, logged in with the site's login given this session when its page asks for one. */
@@ -247,6 +284,7 @@ public final class JTests {
     private void keepTest(BuildSession.TestToSave test) {
         workbench.library().save(test.siteId(), test.test());
         chatTests.put(test.siteId(), test.test().className());
+        documents.testSaved(test.siteId(), test.test().className());
     }
 
     /** Saves the test Build works on as it stands, then edits its saved steps — the chat's edit —: its plan as saved now. */
@@ -388,5 +426,6 @@ public final class JTests {
         build.close();
         siteMaps.close();
         variants.close();
+        documents.close();
     }
 }
