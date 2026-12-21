@@ -199,7 +199,7 @@ class VariantPlayerTest {
                         new org.jtools.jtests.core.port.Browser.OutlineLink(2, "Partner", "https://other.example/", "https://other.example/", true),
                         new org.jtools.jtests.core.port.Browser.OutlineLink(3, "Hidden", "/hidden", "https://bank.example/hidden", false)));
         assertEquals(List.of("link \"Orders\"", "button \"Save\"", "tab \"Savings\""),
-                VariantPlayer.choices(outline, origin).stream().map(step -> step.target().describe()).toList(),
+                RandomWalks.choices(outline, origin).stream().map(step -> step.target().describe()).toList(),
                 "never what deletes, whatever its name starts with, nor a box or a switch a page of settings keeps at once");
     }
 
@@ -213,9 +213,9 @@ class VariantPlayerTest {
         org.jtools.jtests.core.port.Browser.PageOutline page = new org.jtools.jtests.core.port.Browser.PageOutline("https://bank.example/transfer", 200, "Bank",
                 List.of(), List.of(), List.of(search, transfer), List.of(), List.of());
         Target reference = Target.of(Target.Kind.LABEL, "Reference");
-        assertTrue(VariantPlayer.sendsWithEnter(page, reference, Target.role("button", "Send")));
-        assertFalse(VariantPlayer.sendsWithEnter(page, reference, Target.role("button", "Back")), "a button that does not send the form");
-        assertFalse(VariantPlayer.sendsWithEnter(page, reference, Target.role("button", "Go")), "another form's");
+        assertTrue(RouteVariants.sendsWithEnter(page, reference, Target.role("button", "Send")));
+        assertFalse(RouteVariants.sendsWithEnter(page, reference, Target.role("button", "Back")), "a button that does not send the form");
+        assertFalse(RouteVariants.sendsWithEnter(page, reference, Target.role("button", "Go")), "another form's");
     }
 
     @Test
@@ -228,7 +228,7 @@ class VariantPlayerTest {
         reactions.put(1, comes);
         for (int number = 2; number <= 7; number++) reactions.put(number, number % 2 == 0 ? comes : stays);
         // the first page (-1), then steps 2, 4 and 6 reached pages (indexes 0, 2, 4): three walks, the first, one near it, the last
-        assertEquals(List.of(-1, 0, 4), VariantPlayer.walksFrom(new VariantPlayer.Base(plan, Map.of(), reactions)));
+        assertEquals(List.of(-1, 0, 4), RandomWalks.walksFrom(new VariantPlayer.Base(plan, Map.of(), reactions)));
     }
 
     @Test

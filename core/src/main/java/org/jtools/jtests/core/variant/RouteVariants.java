@@ -27,6 +27,7 @@ import java.util.Map;
 
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
+import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.port.Browser.FieldLimits;
 import org.jtools.jtests.core.port.Browser.PageReaction;
 import org.jtools.jtests.core.sitemap.PageKey;
@@ -123,5 +124,17 @@ public final class RouteVariants {
             if (after == null || after.status() != 0) return null;
         }
         return null;
+    }
+
+    /**
+     * Whether the Enter key in that field sends the form that button sends: a form of the page holds the field, and the
+     * button is the one that sends it — not a button that goes elsewhere by a script, nor another form's.
+     */
+    static boolean sendsWithEnter(Browser.PageOutline outline, Target field, Target button) {
+        if (field == null || field.text() == null || button == null || button.text() == null) return false;
+        String sends = "button \"" + button.text().replace('"', '\'') + "\"";
+        String named = " \"" + field.text().replace('"', '\'') + "\"";
+        return outline.forms().stream().anyMatch(form -> sends.equals(form.submit())
+                && form.fields().stream().anyMatch(each -> each.control().endsWith(named)));
     }
 }
