@@ -83,6 +83,12 @@ class StepNumberingTest {
         assertEquals("ajoute à l'étape 7 une vérif que le total est affiché",
                 StepNumbering.numbered("ajoute à l'étape du paiement une vérif que le total est affiché", shop(), 2), "the check to add kept");
         assertEquals("", StepNumbering.numbered("once more, open the cart", shop(), 2), "once more names no step");
+        assertEquals("j'aimerais que l'étape 7 confirme que le total est affiché",
+                StepNumbering.numbered("j'aimerais que l'étape du paiement confirme que le total est affiché", shop(), 2), "what the step is asked kept");
+        assertEquals("move step 4 before step 6", StepNumbering.numbered("move the step that opens the cart before the checkout step", shop(), 2),
+                "a name of several words kept whole when its first word alone names another step");
+        assertEquals("supprime l'étape 7", StepNumbering.numbered("supprime l'étape du paiement par carte bancaire", shop(), 2).replaceAll(" par.*", ""),
+                "no clause after it: the name as before");
     }
 
     @Test

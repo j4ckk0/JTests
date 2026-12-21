@@ -164,7 +164,10 @@ public final class StepNumbering {
                     partial |= !StepWords.words(words).isEmpty();
                     continue;
                 }
-                spans.add(new int[] {start, end});
+                // "l'étape d'arrivée confirme que le champ contient …": only the words that already name the step are
+                // its name, what follows them is kept
+                int nameEnd = pattern == THE_X_STEP ? end : found.start(1) + shortestName(words, named, steps);
+                spans.add(new int[] {start, nameEnd});
                 names.add((pattern == L_ETAPE ? "l'étape " : "step ") + (first + named));
             }
         }
@@ -296,6 +299,23 @@ public final class StepNumbering {
         return Optional.of(numbered.isEmpty() || !(ChatCommand.read(numbered) instanceof ChatCommand.Explain explain) ? new ChatCommand.ShowSteps()
                 : explain);
     }
+
+    /**
+     * The length of the shortest start of {@code words}, word by word, that names the same step as all of them, the
+     * {@code named}th: "arrivée" of "arrivée confirme que le champ contient Paris", "montant" of "montant une vérif que …".
+     */
+    private static int shortestName(String words, int named, List<PlanStep> steps) {
+        // only before a clause of its own: "… du virement" stays the name's, "… confirme que …" is what is asked
+        if (!A_CLAUSE.matcher(words).find()) return words.length();
+        Matcher word = Pattern.compile("(?U)\\S+").matcher(words);
+        while (word.find()) {
+            if (word.end() < words.length() && StepWords.namedBest(words.substring(0, word.end()), steps) == named) return word.end();
+        }
+        return words.length();
+    }
+
+    /** A clause that says what is asked, not a step's name: "… que le champ contient …", "… that the total shows …". */
+    private static final Pattern A_CLAUSE = Pattern.compile("(?U)(?<!\\p{L})(?:que|qu['’]|that|whether)(?!\\p{L})");
 
     /**
      * The indexes of every step that has a word of each name these words join by "and": "the checkout and the payment"
