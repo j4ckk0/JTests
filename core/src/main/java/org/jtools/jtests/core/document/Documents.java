@@ -137,7 +137,7 @@ public final class Documents {
                 for (String request : ProposalPrompt.read(sites.login(siteId).scrub(answer))) {
                     // once each, and never a test the site has already
                     if (proposals.size() < MOST_PROPOSALS && known.add(plain(request))) {
-                        proposals.add(new ProposedTest(request, part.getFirst().heading(), false, ""));
+                        proposals.add(new ProposedTest(request, headings(part), false, ""));
                     }
                 }
                 done++;
@@ -256,14 +256,22 @@ public final class Documents {
         return candidate;
     }
 
-    /** The document's parts, each of its sections in order, as many as {@code most} characters take; a longer section alone. */
+    /** A part small enough to be merged with the next section, whose model's answer would say little alone. */
+    static final int SMALL_PART = 600;
+
+    /**
+     * The document's parts, each of its sections in order: a part ends where a heading does, once it holds
+     * {@link #SMALL_PART} characters — a small model keeps to the section it reads —, and never goes past {@code most};
+     * a longer section alone, cut.
+     */
     static List<List<Passage>> parts(List<Passage> sections, int most) {
         List<List<Passage>> parts = new ArrayList<>();
         List<Passage> part = new ArrayList<>();
         int length = 0;
         for (Passage section : sections) {
             int size = section.quoted().length() + 1;
-            if (!part.isEmpty() && length + size > most) {
+            boolean newHeading = !part.isEmpty() && !part.getLast().heading().equals(section.heading());
+            if (!part.isEmpty() && (length + size > most || newHeading && length >= SMALL_PART)) {
                 parts.add(part);
                 part = new ArrayList<>();
                 length = 0;
@@ -273,6 +281,11 @@ public final class Documents {
         }
         if (!part.isEmpty()) parts.add(part);
         return parts;
+    }
+
+    /** What a part is about: its headings, each once, in their order — "Logging in · The basket". */
+    static String headings(List<Passage> part) {
+        return String.join(" · ", part.stream().map(Passage::heading).filter(heading -> !heading.isBlank()).distinct().toList());
     }
 
     /** A file's name without its folder nor its extension: {@code User manual} for {@code docs/User manual.md}. */
@@ -285,7 +298,8 @@ public final class Documents {
 
     /** Where a request goes from what the user does to what the site should show: "…, and check that", "… et vérifier". */
     private static final java.util.regex.Pattern THEN_CHECK = java.util.regex.Pattern.compile(
-            "(?iu)[,;:]?\\s+(and\\s+(then\\s+)?(check|verify|see|make sure)|then\\s+(check|verify)|et\\s+(puis\\s+)?(v[ée]rifier|voir|s'assurer)|puis\\s+v[ée]rifier)\\b.*");
+            "(?iu)(,?\\s+and\\s+(then\\s+)?(check(?!\\s+out)|verify|see|make sure)|,?\\s+then\\s+(check|verify)|\\s*[.:;]\\s+(and\\s+|et\\s+)?(check|verify|v[ée]rifier)"
+            + "|,?\\s+et\\s+(puis\\s+)?(v[ée]rifier|voir|s'assurer)|,?\\s+puis\\s+v[ée]rifier)\\b.*");
 
     /**
      * The words that name a request's test: what the user does, its first six words —

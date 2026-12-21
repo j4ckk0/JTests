@@ -178,18 +178,27 @@ class DocumentsTest {
         assertEquals("Log in with a wrong password", Documents.shortened("Log in with a wrong password and check that an error is shown"));
         assertEquals("Vider le panier", Documents.shortened("Vider le panier et vérifier qu'il est vide"));
         assertEquals("Open the orders", Documents.shortened("Open the orders, then check the last one"));
+        assertEquals("Taper un mot et appuyer sur", Documents.shortened("Taper un mot et appuyer sur Entrée. Vérifier que les produits s'affichent."));
+        assertEquals("Pay and check out", Documents.shortened("Pay and check out"));
     }
 
     @Test
     void readsTheModelsListTolerantly() {
-        assertEquals(List.of("Se connecter avec un mauvais mot de passe et vérifier le message d'erreur", "Vider le panier et vérifier qu'il est vide"),
+        assertEquals(List.of("Se connecter avec un mauvais mot de passe et vérifier le message d'erreur", "Vider le panier et vérifier qu'il est vide",
+                        "Fermer le panier et vérifier qu'il est fermé", "Je vérifie que la page Profil affiche mon nom"),
                 ProposalPrompt.read("""
                         <think>Le document parle de connexion.</think>
                         Voici les tests :
                         - **Se connecter avec un mauvais mot de passe et vérifier le message d'erreur**
                         * "Vider le panier et vérifier qu'il est vide"
                         - ok
+                        - - Fermer le panier et vérifier qu'il est fermé
+                        - Je vérifie que la page Profil affiche mon nom
+                        - Je ne peux pas proposer d'autre test
                         - Vider le panier et vérifier qu'il est vide"""));
         assertEquals(List.of(), ProposalPrompt.read("- none"));
+        assertEquals(List.of("Cancel the transfer and check that the site says \"Transfer cancelled\"", "Open the bills and check the list"),
+                ProposalPrompt.read("- Cancel the transfer and check that the site says \"Transfer cancelled\"\n- \"Open the bills and check the list\""),
+                "the closing quote of a message kept; quotes around the whole line taken off");
     }
 }
