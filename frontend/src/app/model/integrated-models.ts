@@ -1,21 +1,24 @@
-import { Component, inject, output } from '@angular/core';
+import { Component, computed, inject, output } from '@angular/core';
 import { TextPipe } from '@jtools/web';
 import { ApiService, ModelState } from '../api.service';
 import { ModelStateService } from '../model-state.service';
+import { CheckAll, CheckedItems, ticked } from '../shared/checked-items';
 import { DeleteButton } from '../shared/delete-button';
 import { DialogsService } from '../shared/dialogs.service';
+import { TextCountPipe } from '../shared/text-count';
 import { ViewCall } from '../shared/view-call';
 import { IntegratedModelsService } from './integrated-models.service';
+import { tap } from 'rxjs';
 
 /**
  * The integrated models: those JTests runs itself with llama.cpp, nothing leaving the computer — downloaded from their
  * authors, imported from a model pack or a GGUF file of the user's own, or carried beside the program. Each can be
- * chosen, or removed; a download or an import under way shows how far it is, and Download a model… and Import a
+ * chosen, or removed — several at once, ticked —; a download or an import under way shows how far it is, and Download a model… and Import a
  * model… open their dialogs (File ▸ too).
  */
 @Component({
   selector: 'app-integrated-models',
-  imports: [DeleteButton, TextPipe],
+  imports: [CheckAll, DeleteButton, TextPipe, TextCountPipe],
   template: `
     <section class="panel stack" [attr.aria-label]="'model.integratedTitle' | t">
       <h2>{{ 'model.integratedTitle' | t }}</h2>
@@ -29,10 +32,17 @@ import { IntegratedModelsService } from './integrated-models.service';
       </p>
       @if (models.list(); as list) {
         @if (list.models.length) {
+          <app-check-all [items]="checks" />
           <table class="list">
             <tbody>
               @for (model of list.models; track model.name) {
                 <tr>
+                  <td class="check">
+                    @if (!model.carried) {
+                      <input type="checkbox" [attr.aria-label]="'list.choose' | t: model.name" [checked]="checks.has(model.name)"
+                             (change)="checks.check(model.name, ticked($event))" />
+                    }
+                  </td>
                   <td>
                     <strong>{{ model.name }}</strong>
                     @if (model.name === list.chosen) {
@@ -56,6 +66,16 @@ import { IntegratedModelsService } from './integrated-models.service';
               }
             </tbody>
           </table>
+          @if (checks.count(); as count) {
+            <div class="bulk stack-tight" [attr.aria-label]="'model.chosenLabel' | t">
+              <strong>{{ 'model.chosen' | tn: count }}</strong>
+              <div class="row">
+                <app-delete-button [what]="count === 1 ? ('delete.model' | t: checks.keys()[0]) : ('model.deleteMany' | tn: count)"
+                                   [consequence]="(count === 1 ? 'model.deleteConsequence' : 'model.deleteManyConsequence') | t"
+                                   [disabled]="!!call.busy() || models.importing()" (confirmed)="removeChecked()" />
+              </div>
+            </div>
+          }
         } @else {
           <p class="muted">{{ 'model.noIntegrated' | t }}</p>
         }
@@ -78,6 +98,9 @@ import { IntegratedModelsService } from './integrated-models.service';
     </section>
   `,
   styles: `
+    td.check {
+      width: 1.5rem;
+    }
     td.actions {
       text-align: right;
       white-space: nowrap;
@@ -92,6 +115,9 @@ export class IntegratedModelsPanel {
   /** The model in use after Use it or Delete here: the view shows it as the provider chosen. */
   readonly changed = output<ModelState>();
   protected readonly call = new ViewCall();
+  /** The models that can be deleted: those of the user's own, never one carried beside the program. */
+  protected readonly checks = new CheckedItems(computed(() => (this.models.list()?.models ?? []).filter((model) => !model.carried).map((model) => model.name)));
+  protected readonly ticked = ticked;
 
   constructor() {
     this.models.refresh();
@@ -109,10 +135,19 @@ export class IntegratedModelsPanel {
   protected remove(name: string): void {
     this.call.send('model.removing', this.api.removeIntegratedModel(name), (list) => {
       this.models.show(list);
-      this.api.model().subscribe((model) => {
-        this.modelState.current.set(model);
-        this.changed.emit(model);
-      });
+      this.showModelInUse();
+    });
+  }
+
+  /** The models ticked, one after the other: each answer is the list as it is now. */
+  protected removeChecked(): void {
+    this.checks.deleteChecked(this.call, (name) => this.api.removeIntegratedModel(name).pipe(tap((list) => this.models.show(list))), () => this.showModelInUse());
+  }
+
+  private showModelInUse(): void {
+    this.api.model().subscribe((model) => {
+      this.modelState.current.set(model);
+      this.changed.emit(model);
     });
   }
 }

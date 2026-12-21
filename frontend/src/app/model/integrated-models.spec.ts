@@ -79,4 +79,23 @@ describe('IntegratedModelsPanel', () => {
     expect(TestBed.inject(DialogsService).open()).toEqual({ kind: 'import-model' });
     fixture.destroy();
   });
+
+  it('deletes every model ticked, never one carried beside the program', async () => {
+    const carried = { name: 'Carried.gguf', size: 1_000, licence: '/opt/jtests/llm/LICENSE', carried: true };
+    const { page, http, fixture } = await shown({ ...LIST, models: [...LIST.models, carried] });
+    expect(page.querySelectorAll('td.check input').length, 'the carried one has no box').toBe(2);
+    page.querySelector<HTMLInputElement>('app-check-all input')!.click();
+    fixture.detectChanges();
+    expect(page.querySelector('.bulk')?.textContent).toContain('2 chosen');
+    ([...page.querySelectorAll('.bulk button')].find((b) => b.textContent?.trim() === 'Delete') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(page.querySelector('.confirm')?.textContent).toContain('Delete 2 models? Their files and their licences go.');
+    ([...page.querySelectorAll('.confirm button')].find((b) => b.textContent?.trim() === 'Delete') as HTMLButtonElement).click();
+    http.expectOne((request) => request.url === 'api/model/integrated/remove' && request.body.name === 'Mine-Q4.gguf').flush({ ...LIST, models: [LIST.models[1], carried] });
+    http.expectOne((request) => request.url === 'api/model/integrated/remove' && request.body.name === 'Qwen3-1.7B-Q8_0.gguf').flush({ ...LIST, chosen: '', models: [carried] });
+    http.expectOne('api/model').flush(MODEL);
+    fixture.detectChanges();
+    expect(page.querySelectorAll('tr').length).toBe(1);
+    expect(page.querySelector('.bulk')).toBeNull();
+  });
 });

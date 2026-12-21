@@ -27,9 +27,9 @@ section as the notes.
 - **A user manual** ([doc/USER-MANUAL.md](https://github.com/j4ckk0/JTests/blob/main/doc/USER-MANUAL.md), also
   *Help ▸ User manual…*): what to do, task by task, from installing JTests to running its tests in a CI job. The user
   guide stays the reference.
-- **Every list can be ticked, all at once too**: Suites, Sites, Runs and Demos, as Tests already could, each with a box
-  that ticks every row shown. Tick some to delete them in one go, and in Suites to export them; a site that still has
-  tests is refused, the sites before it deleted, the list read again. A run ended can be deleted, from the list or its
+- **Every list can be ticked, all at once too**: Suites, Sites, Runs, Demos and the integrated models, as Tests
+  already could, each with a box that ticks every row shown. Tick some to delete them in one go, and in Suites to
+  export them; a site that still has tests is refused, the sites before it deleted, the list read again. A run ended can be deleted, from the list or its
   page, its screenshots with it; one under way cannot. A document's proposals can be chosen all at once.
 - **Stop on a run under way stops its JVM and its browser too**: it was marked stopped, but its tests went on in their
   browser until their end.
