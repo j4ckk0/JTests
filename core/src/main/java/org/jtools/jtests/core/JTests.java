@@ -23,6 +23,7 @@ package org.jtools.jtests.core;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
+import java.net.URI;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -32,25 +33,27 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.jtools.jtests.core.build.BuildMaps;
 import org.jtools.jtests.core.build.BuildSession;
 import org.jtools.jtests.core.build.BuildState;
+import org.jtools.jtests.core.build.ChatEntry;
 import org.jtools.jtests.core.build.ChatMode;
 import org.jtools.jtests.core.build.Conversation;
 import org.jtools.jtests.core.build.chat.ChatCommand;
+import org.jtools.jtests.core.document.Documents;
+import org.jtools.jtests.core.document.ProposedTest;
 import org.jtools.jtests.core.integrated.IntegratedModels;
-import org.jtools.jtests.core.movie.MovieFolder;
 import org.jtools.jtests.core.movie.Ffmpeg;
 import org.jtools.jtests.core.movie.FfmpegChoice;
+import org.jtools.jtests.core.movie.MovieFolder;
 import org.jtools.jtests.core.movie.MovieFormat;
 import org.jtools.jtests.core.plan.PlanEdit;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.port.Browsers;
 import org.jtools.jtests.core.port.LanguageModels;
+import org.jtools.jtests.core.port.ModelSettings;
 import org.jtools.jtests.core.port.ModelSettingsStore;
 import org.jtools.jtests.core.prompt.PagePrompt;
 import org.jtools.jtests.core.sitemap.SiteMap;
 import org.jtools.jtests.core.sitemap.SiteMaps;
-import org.jtools.jtests.core.document.Documents;
-import org.jtools.jtests.core.document.ProposedTest;
 import org.jtools.jtests.core.variant.Variants;
 import org.jtools.jtests.core.workbench.RunRecord;
 import org.jtools.jtests.core.workbench.SavedTest;
@@ -161,9 +164,26 @@ public final class JTests {
         return documents.start(siteId, fileName, content);
     }
 
-    /** Whether a document would be sent to a model on the internet the user has not let documents be sent to. */
+    /**
+     * Whether a document would leave this computer for a model the user has not let documents go to: Claude, or a
+     * server — Ollama, OpenAI-compatible — at another computer's address.
+     */
     public boolean documentsAskFirst() {
-        return modelChoice.modelSettings().provider().isRemote() && !settingsStore.documentsMaySend();
+        return !settingsStore.documentsMaySend() && elsewhere(modelChoice.modelSettings());
+    }
+
+    private static boolean elsewhere(ModelSettings settings) {
+        return switch (settings.provider()) {
+            case NONE, EMBEDDED -> false;
+            case CLAUDE -> true;
+            case OLLAMA, OPENAI_COMPATIBLE -> {
+                try {
+                    yield !ThisComputer.isHost(URI.create(settings.url()).getHost());
+                } catch (IllegalArgumentException unreadable) {
+                    yield true;
+                }
+            }
+        };
     }
 
     /** Lets documents be sent to a model on the internet, or no longer. */
@@ -176,7 +196,6 @@ public final class JTests {
     public BuildState buildProposal(String siteId, String document, int index) {
         ProposedTest proposal = documents.toBuild(siteId, document, index);
         createTest(siteId, proposal.test());
-        chatTests.put(siteId, proposal.test());
         return build.offer(Said.of("documents.offer", document), proposal.request());
     }
 
@@ -284,7 +303,8 @@ public final class JTests {
     private void keepTest(BuildSession.TestToSave test) {
         workbench.library().save(test.siteId(), test.test());
         chatTests.put(test.siteId(), test.test().className());
-        documents.testSaved(test.siteId(), test.test().className());
+        // a document's suite that cannot take the test says so: the test is saved all the same
+        documents.testSaved(test.siteId(), test.test().className()).forEach(said -> build.addToChat(ChatEntry.Kind.PROBLEM, said));
     }
 
     /** Saves the test Build works on as it stands, then edits its saved steps — the chat's edit —: its plan as saved now. */

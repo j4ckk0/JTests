@@ -123,13 +123,13 @@ public final class Documents {
     }
 
     private void read(String siteId, String name, String file, List<List<Passage>> parts, LanguageModel model, StoppableWork job) {
-        Set<String> known = new HashSet<>();
-        for (SavedTest test : library.tests(siteId)) known.add(plain(test.request()));
         List<ProposedTest> proposals = new ArrayList<>();
         Said note = Said.NOTHING;
         int done = 0;
         readings.put(siteId, new Reading(name, true, 0, parts.size(), Said.NOTHING));
         try {
+            Set<String> known = new HashSet<>();
+            for (SavedTest test : library.tests(siteId)) known.add(plain(test.request()));
             for (List<Passage> part : parts) {
                 if (job.stopAsked() || proposals.size() >= MOST_PROPOSALS) break;
                 String answer = job.waitFor(() -> model.answer(ProposalPrompt.of(part)));
@@ -143,26 +143,42 @@ public final class Documents {
                 done++;
                 readings.put(siteId, new Reading(name, true, done, parts.size(), Said.NOTHING));
             }
+            if (job.stopAsked()) note = Said.of("documents.stopped");
+            int unread = parts.size() - done;
+            if (note.isEmpty() && proposals.isEmpty()) note = Said.of("documents.nothingProposed");
+            else if (note.isEmpty() && unread > 0) note = Said.of("documents.enough", MOST_PROPOSALS, unread);
+            if (!proposals.isEmpty()) {
+                synchronized (records) {
+                    workspace.writeDocumentRecord(siteId, name, new DocumentTests(name, file, proposals, unread).json());
+                }
+            }
         } catch (StoppableWork.Stopped stopped) {
             note = Said.of("documents.stopped");
+            keepWhatWasProposed(siteId, name, file, proposals, parts.size() - done);
         } catch (ModelException failed) {
             note = Said.of("documents.modelFailed", sites.login(siteId).scrub(String.valueOf(failed.getMessage())));
+            keepWhatWasProposed(siteId, name, file, proposals, parts.size() - done);
         } catch (RuntimeException failed) {
             note = Said.of("documents.failed", sites.login(siteId).scrub(String.valueOf(failed.getMessage())));
             LOG.warning(() -> "the reading of a document of " + siteId + " stopped: " + failed.getClass().getSimpleName());
+        } finally {
+            // whatever happened, the reading is over: the page offers to read again
+            readings.put(siteId, new Reading(name, false, done, parts.size(), note));
         }
-        if (note.isEmpty() && job.stopAsked()) note = Said.of("documents.stopped");
-        int unread = parts.size() - done;
-        if (note.isEmpty() && proposals.isEmpty()) note = Said.of("documents.nothingProposed");
-        else if (note.isEmpty() && unread > 0) note = Said.of("documents.enough", MOST_PROPOSALS, unread);
-        if (!proposals.isEmpty()) {
+        int proposed = proposals.size(), read = done;
+        LOG.info(() -> "a document of " + siteId + " read by " + model.describe() + ": " + read + " parts, " + proposed + " tests proposed");
+    }
+
+    /** The tests proposed until a reading stopped short, kept; nothing when there are none, or they cannot be written. */
+    private void keepWhatWasProposed(String siteId, String name, String file, List<ProposedTest> proposals, int unread) {
+        if (proposals.isEmpty()) return;
+        try {
             synchronized (records) {
                 workspace.writeDocumentRecord(siteId, name, new DocumentTests(name, file, proposals, unread).json());
             }
+        } catch (RuntimeException unwritten) {
+            LOG.warning(() -> "the tests proposed from a document of " + siteId + " could not be kept: " + unwritten.getClass().getSimpleName());
         }
-        readings.put(siteId, new Reading(name, false, done, parts.size(), note));
-        int proposed = proposals.size(), read = done;
-        LOG.info(() -> "a document of " + siteId + " read by " + model.describe() + ": " + read + " parts, " + proposed + " tests proposed");
     }
 
     /** Stops the site's reading under way: the tests proposed until then are kept. */
@@ -204,25 +220,32 @@ public final class Documents {
 
     /**
      * A test Build saved: when a document proposed it, it goes in the document's suite, made with it when there is
-     * none — once; nothing else.
+     * none — once; nothing else. Why a suite could not take it — its name taken by a test since, its class not
+     * compiled —, for the chat to say: the test stays saved.
      */
-    public void testSaved(String siteId, String testName) {
+    public List<Said> testSaved(String siteId, String testName) {
+        List<Said> refused = new ArrayList<>();
         synchronized (records) {
             for (String name : workspace.documentNames(siteId)) {
                 DocumentTests document = find(siteId, name);
                 if (document.proposals().stream().noneMatch(proposal -> proposal.test().equals(testName))) continue;
-                TestSuite suite = library.suites(siteId).stream().filter(one -> one.name().equals(name)).findFirst().orElse(null);
-                String title = Said.of("documents.suiteTitle", document.file()).english();
-                if (suite == null) {
-                    library.createSuite(siteId, name, title, List.of(testName));
-                } else if (!suite.tests().contains(testName)) {
-                    List<String> tests = new ArrayList<>(suite.tests());
-                    tests.add(testName);
-                    library.saveSuite(siteId, name, suite.title(), tests);
+                try {
+                    TestSuite suite = library.suites(siteId).stream().filter(one -> one.name().equals(name)).findFirst().orElse(null);
+                    String title = Said.of("documents.suiteTitle", document.file()).english();
+                    if (suite == null) {
+                        library.createSuite(siteId, name, title, List.of(testName));
+                    } else if (!suite.tests().contains(testName)) {
+                        List<String> tests = new ArrayList<>(suite.tests());
+                        tests.add(testName);
+                        library.saveSuite(siteId, name, suite.title(), tests);
+                    }
+                    LOG.info(() -> "test " + siteId + "/" + testName + " put in the suite of its document " + name);
+                } catch (JTestsException notTaken) {
+                    refused.add(Said.of("documents.notInSuite", testName, name, notTaken.said().english()));
                 }
-                LOG.info(() -> "test " + siteId + "/" + testName + " put in the suite of its document " + name);
             }
         }
+        return refused;
     }
 
     /** Forgets what was proposed from a document; the tests built from it, and its suite, stay. */

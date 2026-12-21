@@ -313,13 +313,17 @@ class JTestsApiTest {
     void sendsADocumentToAModelOnTheInternetOnlyOnceTheUserLetsIt() throws Exception {
         workOnATest(List.of(), click("Orders", "Open the orders"));
         Map<?, ?> none = (Map<?, ?>) json(DocumentsApi.DOCUMENTS + "?site=shop", null);
-        assertEquals(false, none.get("askFirst"), "no model on the internet chosen");
+        assertEquals(false, none.get("askFirst"), "no model chosen");
+        json(JTestsApi.MODEL, "{\"provider\":\"ollama\",\"url\":\"http://127.0.0.1:11434\",\"model\":\"qwen3:1.7b\",\"apiKey\":\"\"}");
+        assertEquals(false, ((Map<?, ?>) json(DocumentsApi.DOCUMENTS + "?site=shop", null)).get("askFirst"), "an Ollama on this computer");
+        json(JTestsApi.MODEL, "{\"provider\":\"ollama\",\"url\":\"http://gpu.example:11434\",\"model\":\"qwen3:1.7b\",\"apiKey\":\"\"}");
+        assertEquals(true, ((Map<?, ?>) json(DocumentsApi.DOCUMENTS + "?site=shop", null)).get("askFirst"), "an Ollama on another computer");
         assertEquals(List.of(), none.get("documents"));
         json(JTestsApi.MODEL, "{\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"apiKey\":\"sk-ant-secret\"}");
         assertEquals(true, ((Map<?, ?>) json(DocumentsApi.DOCUMENTS + "?site=shop", null)).get("askFirst"));
         HttpResponse<String> refused = send(DocumentsApi.READ, "{\"site\":\"shop\",\"file\":\"manual.md\",\"content\":\"# Orders\\nOpen the orders.\"}");
         assertEquals(409, refused.statusCode());
-        assertTrue(refused.body().contains("on the internet"), refused.body());
+        assertTrue(refused.body().contains("not on this computer"), refused.body());
 
         assertEquals(false, ((Map<?, ?>) json(DocumentsApi.ALLOW_REMOTE, "{\"site\":\"shop\",\"allowed\":true}")).get("askFirst"));
         HttpResponse<String> pdf = send(DocumentsApi.READ, "{\"site\":\"shop\",\"file\":\"manual.pdf\",\"content\":\"%PDF\"}");

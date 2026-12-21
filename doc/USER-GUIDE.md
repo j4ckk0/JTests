@@ -264,7 +264,8 @@ New* nor *Delete*: a run starts from *Run*, and *Stop* ends one under way.
 
 **A suite from a document** (*Suites* ▸ *From a document…*): give JTests a user manual or a specification of the
 site, as a text, Markdown or HTML file (save a PDF or a Word document as one of them first). The language model reads it
-part by part — a part per heading, the site's login taken out of it first — and proposes the tests a tester would make
+part by part — a part per heading, the site's login taken out of it first when you gave it this session (give it
+before, if the document prints a test account) — and proposes the tests a tester would make
 of what it says, each as a request: *Log in with a wrong password and check that “Wrong username or password” is shown*.
 It leaves out what a user does not do on a page: the company, prices, the law, how fast the site is. You tick the
 proposals to keep, and **Build it** opens Build on a new test, named after what the user does, with the request in the
@@ -272,7 +273,8 @@ message box: read it, change it if you like, and send it. As Build saves each on
 named after the file (*BankManual*, titled *From Bank manual.md*). The proposals are kept in the workspace until you
 *Forget* them; the document itself is never kept, nor logged. A small model proposes fewer tests, and sometimes one
 step alone or the same test twice: what you tick is what is built. A larger model — Qwen2.5 7B, Claude — proposes
-better. A model on the internet (Claude) is sent the document's text: JTests asks once before the first.
+better. A model that is not on this computer — Claude, or a server at another address — is sent the document's text:
+JTests asks once before the first.
 
 ![A run beside the list of runs: each step's result; for a step that failed, why, and the page when it failed](images/run.png)
 

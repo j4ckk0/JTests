@@ -157,6 +157,15 @@ class DocumentsTest {
         assertEquals(List.of("PayWithAnExpiredCard"), suite.tests(), "once, and only what the document proposed");
         assertEquals("From Tea shop manual.md", suite.title());
         assertEquals("builtAlready", assertThrows(JTestsException.class, () -> documents.toBuild(shop.id(), name, 3)).said().key().substring(10));
+
+        // a test named as the document since: its suite cannot be made, and saying so is all
+        ProposedTest first = documents.toBuild(shop.id(), name, 0);
+        workbench.library().deleteSuite(shop.id(), name);
+        workbench.library().save(shop.id(), new TestPlan(name, "Taken", URI.create("https://shop.example/"), null, List.of(), false, null,
+                List.of(PlanStep.of(new BrowserStep(StepAction.CLICK, Target.role("button", "Pay"), null, "Pay")))));
+        workbench.library().save(shop.id(), new TestPlan(first.test(), first.request(), URI.create("https://shop.example/"), null, List.of(), false, null,
+                List.of(PlanStep.of(new BrowserStep(StepAction.CLICK, Target.role("button", "Log in"), null, "Log in")))));
+        assertEquals(List.of("documents.notInSuite"), documents.testSaved(shop.id(), first.test()).stream().map(said -> said.key()).toList());
     }
 
     @Test
@@ -164,10 +173,10 @@ class DocumentsTest {
         List<Passage> page = DocumentText.sections("guide.html", """
                 <html><head><title>Guide</title><script>steal()</script></head><body><nav>Home | Shop</nav>
                 <h1>Guide</h1><h2>Paying &amp; refunds</h2><p>Pay with a card.<br>Refunds take 3&nbsp;days.</p>
-                <ul><li>Card</li><li>Voucher</li></ul><div hidden>secret</div></body></html>""");
+                <ul><li>Card</li><li>Voucher</li></ul><div hidden>secret</div><p class="overflow-hidden">Kept <input type="hidden" name="t">too</p></body></html>""");
         assertEquals("Paying & refunds", page.getFirst().heading());
         String all = page.stream().map(Passage::quoted).reduce("", String::concat);
-        assertTrue(all.contains("Pay with a card.") && all.contains("Refunds take 3 days.") && all.contains("Voucher"), all);
+        assertTrue(all.contains("Pay with a card.") && all.contains("Refunds take 3 days.") && all.contains("Voucher") && all.contains("Kept too"), all);
         assertFalse(all.contains("steal") || all.contains("Home | Shop") || all.contains("secret"), all);
         assertEquals("documents.format", assertThrows(JTestsException.class, () -> DocumentText.sections("manual.pdf", "%PDF")).said().key());
         assertEquals("documents.empty", assertThrows(JTestsException.class, () -> DocumentText.sections("empty.md", "  \n")).said().key());
