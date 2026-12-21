@@ -143,6 +143,15 @@ public interface Browser extends AutoCloseable {
         }
     }
 
+    /**
+     * Whether the first element the target finds holds exactly that value — a field what was typed in it, a list the
+     * option chosen —, never what it holds: a field that keeps fewer characters than were typed ({@code maxlength}) does
+     * not.
+     */
+    default boolean holds(Target target, String value) throws BrowserException {
+        throw new BrowserException("This browser cannot tell what a field holds.");
+    }
+
     /** How the page took the last steps ({@link PageReaction}): what a variant of a test is told by. */
     default PageReaction reaction() throws BrowserException {
         throw new BrowserException("This browser cannot tell how the page took a step.");

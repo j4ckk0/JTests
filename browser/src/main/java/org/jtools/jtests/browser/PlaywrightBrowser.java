@@ -235,6 +235,13 @@ public final class PlaywrightBrowser implements Browser {
     }
 
     @Override
+    public boolean holds(Target target, String value) throws BrowserException {
+        return onOwner(() -> (Boolean) locator(target).first().evaluate(
+                "(e, value) => e.tagName === 'SELECT' ? [...e.selectedOptions].some((o) => (o.label || o.text).trim() === value || o.value === value) : e.value === value",
+                value));
+    }
+
+    @Override
     public Browser.PageReaction reaction() throws BrowserException {
         return onOwner(() -> reactions.read(page));
     }
