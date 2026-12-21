@@ -246,6 +246,7 @@ final class WorkbenchApi {
         out.put("name", site.name());
         out.put("url", site.url());
         out.put("loginSet", sites.hasLogin(site.id()));
+        out.put("variantsMaySend", site.variantsMaySend());
         return out;
     }
 

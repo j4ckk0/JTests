@@ -286,6 +286,30 @@ class JTestsApiTest {
     }
 
     @Test
+    void playsATestsVariantsOnlyOnceTheSiteLetsThemSendItsForms() throws Exception {
+        workOnATest(List.of(), click("Orders", "Open the orders"));
+        Map<?, ?> before = (Map<?, ?>) json(VariantsApi.VARIANTS + "?site=shop", null);
+        assertEquals(false, before.get("mayPlay"));
+        assertEquals(List.of(), before.get("outcomes"));
+        HttpResponse<String> refused = send(VariantsApi.PLAY, "{\"site\":\"shop\",\"test\":\"OrderTea\"}");
+        assertEquals(409, refused.statusCode());
+        assertTrue(refused.body().contains("say first whether they may"), refused.body());
+
+        assertEquals(true, ((Map<?, ?>) json(VariantsApi.ALLOW, "{\"site\":\"shop\",\"allowed\":true}")).get("mayPlay"));
+        assertEquals(true, ((Map<?, ?>) ((List<?>) json(WorkbenchApi.SITES, null)).getFirst()).get("variantsMaySend"), "kept with the site");
+        json(VariantsApi.PLAY, "{\"site\":\"shop\",\"test\":\"OrderTea\"}");
+        Map<?, ?> ended = (Map<?, ?>) json(VariantsApi.VARIANTS + "?site=shop", null);
+        for (int wait = 0; wait < 100 && Boolean.TRUE.equals(ended.get("running")); wait++) {
+            Thread.sleep(50);
+            ended = (Map<?, ?>) json(VariantsApi.VARIANTS + "?site=shop", null);
+        }
+        assertEquals(false, ended.get("running"));
+        assertEquals("OrderTea", ended.get("test"));
+        assertTrue(ended.get("note").toString().contains("no browser in this test"), ended.toString());
+        assertEquals(409, send(VariantsApi.KEEP, "{\"site\":\"shop\",\"variant\":\"OrderTeaLimit01\",\"check\":0}").statusCode());
+    }
+
+    @Test
     void tellsTheTestsJTestsCanShowAndAMapThatStoppedAtTheLogin() throws Exception {
         workOnATest(List.of(), click("Orders", "Open the orders"));
         application.workbench().workspace().writeSource("shop", "ByHand", "class ByHand {}");

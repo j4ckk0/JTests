@@ -75,6 +75,7 @@ public final class JTestsApi {
         WorkbenchApi.endpoints(server, application);
         DemosApi.endpoints(server, application);
         FfmpegApi.endpoints(server, application);
+        VariantsApi.endpoints(server, application);
         ModelChoice modelChoice = application.modelChoice();
         IntegratedModels integrated = modelChoice.integrated();
         return server
