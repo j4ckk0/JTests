@@ -336,7 +336,7 @@ export interface DocumentTests {
   proposals: ProposedTest[];
 }
 
-/** A site's documents: whether one would first be let go to a model on the internet, the reading under way or the last, and what was proposed. */
+/** A site's documents: whether one would first be let go to a model not on this computer, the reading under way or the last, and what was proposed. */
 export interface DocumentsAnswer {
   site: string;
   askFirst: boolean;
@@ -357,6 +357,10 @@ export interface VariantOutcome {
   /** The changed step as the list shows it: "Type the amount → “5000”". */
   caption: string;
   verdict: 'same' | 'differs' | 'step_not_done' | 'check_failed' | 'not_entered' | 'unsure' | 'broke';
+  /** Whether it is a finding: the site took it otherwise than the test, or a page of it had an error. */
+  found: boolean;
+  /** How it may be kept as a test: whole, with one of its checks, or not. */
+  keep: 'whole' | 'check' | 'none';
   at: number;
   why: string;
   base: PageReaction | null;
@@ -638,7 +642,7 @@ export class ApiService {
     return this.http.post<DocumentsAnswer>('api/documents/stop', { site });
   }
 
-  /** Lets documents be sent to a model on the internet, or no longer. */
+  /** Lets documents be sent to a model not on this computer, or no longer. */
   allowRemoteDocuments(site: string, allowed: boolean): Observable<DocumentsAnswer> {
     return this.http.post<DocumentsAnswer>('api/documents/allow-remote', { site, allowed });
   }

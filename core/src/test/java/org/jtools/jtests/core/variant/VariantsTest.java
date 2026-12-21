@@ -21,8 +21,10 @@ package org.jtools.jtests.core.variant;
  */
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
 import java.util.List;
@@ -73,7 +75,7 @@ class VariantsTest {
     void keepsAWalkThatBrokeNothingAsTheClicksItMadeAndAWayThatWorksWholeButNeverOneThatFailed() {
         Outcome walked = new Outcome(new Variant("PayRentStep2Random", 2, Variant.Family.RANDOM, "random", VARIANT), Verdict.SAME, 3, null, null, "", List.of(), List.of());
         assertEquals(VARIANT, Variants.keptPlan(walked, -1));
-        Outcome broke = new Outcome(walked.variant(), Verdict.BROKE, 3, null, null, "", List.of(), List.of("Page served with status 500: /helpdesk"));
+        Outcome broke = new Outcome(walked.variant(), Verdict.BROKE, 3, null, null, "", List.of(), List.of("GET /helpdesk → 500"));
         assertEquals("variants.walkBroke", assertThrows(JTestsException.class, () -> Variants.keptPlan(broke, 0)).said().key());
         Variant direct = new Variant("PayRentStep2DirectAddress", 2, Variant.Family.ROUTE, "direct_address", VARIANT);
         assertEquals(VARIANT, Variants.keptPlan(new Outcome(direct, Verdict.SAME, 2, null, null, "", List.of(), List.of()), -1));
@@ -89,5 +91,21 @@ class VariantsTest {
         assertEquals(VARIANT, Variants.keptPlan(outcome(Verdict.SAME, 4), -1));
         assertThrows(JTestsException.class, () -> Variants.keptPlan(outcome(Verdict.NOT_ENTERED, 2), 0));
         assertThrows(JTestsException.class, () -> Variants.keptPlan(outcome(Verdict.DIFFERS, 3), 1), "no such check");
+    }
+
+    @Test
+    void saysWhichVariantsAreFindingsAndHowEachMayBeKept() {
+        assertTrue(outcome(Verdict.DIFFERS, 3).found());
+        assertEquals(VariantPlayer.Keeping.WITH_A_CHECK, outcome(Verdict.DIFFERS, 3).keeping());
+        assertFalse(outcome(Verdict.SAME, 4).found());
+        assertEquals(VariantPlayer.Keeping.WHOLE, outcome(Verdict.SAME, 4).keeping());
+        assertFalse(outcome(Verdict.NOT_ENTERED, 2).found(), "a value not entered says nothing");
+        assertEquals(VariantPlayer.Keeping.NO, outcome(Verdict.NOT_ENTERED, 2).keeping());
+        Variant direct = new Variant("PayRentStep2DirectAddress", 2, Variant.Family.ROUTE, "direct_address", VARIANT);
+        Outcome notTaken = new Outcome(direct, Verdict.NOT_ENTERED, 2, null, null, "", List.of(), List.of());
+        assertTrue(notTaken.found(), "another way the site does not take is a finding");
+        assertEquals(VariantPlayer.Keeping.NO, notTaken.keeping());
+        Outcome erred = new Outcome(direct, Verdict.SAME, 2, null, null, "", List.of(), List.of("GET /api/receipt → 500"));
+        assertTrue(erred.found(), "an error is a finding whatever the verdict");
     }
 }

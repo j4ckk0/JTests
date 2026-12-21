@@ -120,11 +120,11 @@ final class VariantsApi {
         out.put("played", play.played());
         out.put("of", play.of());
         out.put("note", play.note().in(language));
-        out.put("outcomes", play.outcomes().stream().map(VariantsApi::outcome).toList());
+        out.put("outcomes", play.outcomes().stream().map(outcome -> outcome(outcome, language)).toList());
         return out;
     }
 
-    private static Map<String, Object> outcome(Outcome outcome) {
+    private static Map<String, Object> outcome(Outcome outcome, Locale language) {
         Map<String, Object> out = Json.obj();
         out.put("name", outcome.variant().className());
         int changed = outcome.variant().stepNumber();
@@ -139,8 +139,14 @@ final class VariantsApi {
                 ? plan.steps().subList(Math.min(index, plan.steps().size()), plan.steps().size()).stream().map(step -> step.action().caption()).toList()
                 : List.of());
         out.put("verdict", outcome.verdict().name().toLowerCase(Locale.ROOT));
+        out.put("found", outcome.found());
+        out.put("keep", switch (outcome.keeping()) {
+            case WHOLE -> "whole";
+            case WITH_A_CHECK -> "check";
+            case NO -> "none";
+        });
         out.put("at", outcome.stepNumber());
-        out.put("why", outcome.why());
+        out.put("why", outcome.why().in(language));
         out.put("base", reaction(outcome.base()));
         out.put("seen", reaction(outcome.seen()));
         List<Map<String, Object>> checks = outcome.checks().stream().map(check -> ApiSteps.step(check, outcome.stepNumber())).toList();

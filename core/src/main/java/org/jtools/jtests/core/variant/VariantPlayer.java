@@ -89,13 +89,46 @@ public final class VariantPlayer {
      * there and not on the base's page, to choose from: what a test of that variant would verify; and the errors its
      * pages had that the base's had not, up to there.
      */
-    public record Outcome(Variant variant, Verdict verdict, int stepNumber, PageReaction base, PageReaction seen, String why,
+    public record Outcome(Variant variant, Verdict verdict, int stepNumber, PageReaction base, PageReaction seen, Said why,
             List<BrowserStep> checks, List<String> errors) {
+        /** One whose why is the browser's message as it is: empty for none. */
+        public Outcome(Variant variant, Verdict verdict, int stepNumber, PageReaction base, PageReaction seen, String why,
+                List<BrowserStep> checks, List<String> errors) {
+            this(variant, verdict, stepNumber, base, seen, why.isEmpty() ? Said.NOTHING : Said.asIs(why), checks, errors);
+        }
+
         public Outcome {
             checks = List.copyOf(checks);
             errors = List.copyOf(errors);
         }
+
+        /**
+         * Whether it is a finding: the site took the variant otherwise than the base — another way to a step that does not
+         * work, a click that broke it —, or one of its pages had an error the base's had not. Unsure, or a value that could
+         * not be entered, says nothing.
+         */
+        public boolean found() {
+            if (!errors.isEmpty()) return true;
+            return switch (verdict) {
+                case SAME, UNSURE -> false;
+                case NOT_ENTERED -> variant.family() == Variant.Family.ROUTE;
+                case DIFFERS, STEP_NOT_DONE, CHECK_FAILED, BROKE -> true;
+            };
+        }
+
+        /**
+         * How it may be kept as a test: whole, taken as the base; cut at its step with one of its checks, a limit value
+         * the site took otherwise; not at all — what says nothing, a way or a walk to report rather than to test.
+         */
+        public Keeping keeping() {
+            if (verdict == Verdict.SAME) return Keeping.WHOLE;
+            boolean saysSomething = verdict != Verdict.UNSURE && verdict != Verdict.NOT_ENTERED;
+            return variant.family() == Variant.Family.LIMIT && saysSomething && !checks.isEmpty() ? Keeping.WITH_A_CHECK : Keeping.NO;
+        }
     }
+
+    /** How a variant played may be kept as a test of its own ({@link Outcome#keeping}). */
+    public enum Keeping { WHOLE, WITH_A_CHECK, NO }
 
     /** The base played: its fields' limits and how the page took each step, by step number. */
     public record Base(TestPlan plan, Map<Integer, FieldLimits> limits, Map<Integer, PageReaction> reactions) {
@@ -204,7 +237,7 @@ public final class VariantPlayer {
             try {
                 job.waitFor(() -> open(browser, plan));
             } catch (BrowserException failed) {
-                return compared.outcome(variant, Verdict.UNSURE, TestPlan.OPEN_STEP, null, null, login.scrub(failed.getMessage()), List.of());
+                return compared.outcome(variant, Verdict.UNSURE, TestPlan.OPEN_STEP, null, null, Said.asIs(login.scrub(failed.getMessage())), List.of());
             }
             for (int index = 0; index < plan.steps().size(); index++) {
                 int number = plan.stepNumber(index);
@@ -213,13 +246,13 @@ public final class VariantPlayer {
                 if (number == changed && RouteVariants.KEYBOARD.equals(variant.kind())) {
                     BrowserStep button = base.plan().steps().get(index).action();
                     if (!RouteVariants.sendsWithEnter(job.waitFor(browser::outline), step.action().target(), button.target())) {
-                        return compared.outcome(variant, Verdict.UNSURE, number, expected, null, "The field is not in the form that button sends", List.of());
+                        return compared.outcome(variant, Verdict.UNSURE, number, expected, null, Said.of("variants.notInForm"), List.of());
                     }
                 }
                 try {
                     job.waitFor(() -> perform(browser, step.action()));
                 } catch (BrowserException failed) {
-                    String why = login.scrub(failed.getMessage());
+                    Said why = Said.asIs(login.scrub(failed.getMessage()));
                     if (number < changed) return compared.outcome(variant, Verdict.UNSURE, number, expected, null, why, List.of());
                     // a value the field would not take says nothing of the site; another way that cannot be taken is a way that does not work
                     if (number == changed && variant.family() == Variant.Family.LIMIT) {
@@ -230,12 +263,12 @@ public final class VariantPlayer {
                 }
                 if (number == changed && changedAction.action() == StepAction.FILL
                         && !job.waitFor(() -> browser.holds(changedAction.target(), changedAction.value()))) {
-                    return compared.outcome(variant, Verdict.NOT_ENTERED, number, expected, null, "", List.of());
+                    return compared.outcome(variant, Verdict.NOT_ENTERED, number, expected, null, Said.NOTHING, List.of());
                 }
                 PageReaction seen = scrubbed(job.waitFor(browser::reaction));
                 if (number >= changed) compared.seen(expected, seen);
                 if (number >= changed && expected != null && !compared.samePage(expected, seen)) {
-                    return compared.outcome(variant, Verdict.DIFFERS, number, expected, seen, "", checks(browser, job, expected, seen, changedAction.target()));
+                    return compared.outcome(variant, Verdict.DIFFERS, number, expected, seen, Said.NOTHING, checks(browser, job, expected, seen, changedAction.target()));
                 }
                 if (step.expected() != null) {
                     try {
@@ -246,13 +279,13 @@ public final class VariantPlayer {
                                 && step.expected().value().contains(baseValue);
                         if (!echo) {
                             Verdict verdict = number < changed ? Verdict.UNSURE : Verdict.CHECK_FAILED;
-                            return compared.outcome(variant, verdict, number, expected, seen, login.scrub(failed.getMessage()),
+                            return compared.outcome(variant, verdict, number, expected, seen, Said.asIs(login.scrub(failed.getMessage())),
                                     verdict == Verdict.UNSURE ? List.of() : checks(browser, job, expected, seen, changedAction.target()));
                         }
                     }
                 }
             }
-            return compared.outcome(variant, Verdict.SAME, plan.stepNumber(plan.steps().size() - 1), null, null, "", List.of());
+            return compared.outcome(variant, Verdict.SAME, plan.stepNumber(plan.steps().size() - 1), null, null, Said.NOTHING, List.of());
         } finally {
             browser.close();
         }
@@ -286,7 +319,7 @@ public final class VariantPlayer {
                 }
                 seen = job.waitFor(browser::reaction);
             } catch (BrowserException failed) {
-                return compared.outcome(RandomWalks.walk(plan, name, first, steps), Verdict.UNSURE, first - 1, null, null, login.scrub(failed.getMessage()), List.of());
+                return compared.outcome(RandomWalks.walk(plan, name, first, steps), Verdict.UNSURE, first - 1, null, null, Said.asIs(login.scrub(failed.getMessage())), List.of());
             }
             int taken = steps.size();
             // what was clicked on a page, which kept it — a form the browser would not send —, is not clicked there again
@@ -315,15 +348,15 @@ public final class VariantPlayer {
                 here.add(chosen);
                 steps.add(PlanStep.of(chosen));
                 seen = compared.seen(known, scrubbed(job.waitFor(browser::reaction)));
-                if (seen.status() >= 400) compared.error("Page served with status " + seen.status() + ": " + pathOf(seen.url()));
+                if (seen.status() >= 400) compared.error("GET " + pathOf(seen.url()) + " → " + seen.status());
                 if (compared.hasErrors()) {
-                    return compared.outcome(RandomWalks.walk(plan, name, first, steps), Verdict.BROKE, plan.stepNumber(steps.size() - 1), null, seen, "", List.of());
+                    return compared.outcome(RandomWalks.walk(plan, name, first, steps), Verdict.BROKE, plan.stepNumber(steps.size() - 1), null, seen, Said.NOTHING, List.of());
                 }
                 // off the site, nothing is the site's: the walk ends
                 if (PageKey.of(plan.origin(), seen.url()) == null) break;
             }
             if (steps.size() == taken) return null;
-            return compared.outcome(RandomWalks.walk(plan, name, first, steps), Verdict.SAME, plan.stepNumber(steps.size() - 1), null, seen, "", List.of());
+            return compared.outcome(RandomWalks.walk(plan, name, first, steps), Verdict.SAME, plan.stepNumber(steps.size() - 1), null, seen, Said.NOTHING, List.of());
         } finally {
             browser.close();
         }
@@ -403,7 +436,7 @@ public final class VariantPlayer {
 
         boolean hasErrors() { return !errors.isEmpty(); }
 
-        Outcome outcome(Variant variant, Verdict verdict, int stepNumber, PageReaction base, PageReaction seen, String why, List<BrowserStep> checks) {
+        Outcome outcome(Variant variant, Verdict verdict, int stepNumber, PageReaction base, PageReaction seen, Said why, List<BrowserStep> checks) {
             return new Outcome(variant, verdict, stepNumber, base, seen, why, checks, List.copyOf(errors));
         }
     }

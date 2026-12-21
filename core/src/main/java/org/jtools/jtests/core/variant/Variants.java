@@ -144,7 +144,7 @@ public final class Variants {
         List<TestSuite> suites = library.suites(siteId);
         TestSuite existing = suites.stream().filter(s -> s.name().equals(suite)).findFirst().orElse(null);
         if (existing == null) {
-            library.createSuite(siteId, suite, play.testName() + "'s variants", List.of(saved.name()));
+            library.createSuite(siteId, suite, Said.of("variants.suiteTitle", play.testName()).english(), List.of(saved.name()));
         } else if (!existing.tests().contains(saved.name())) {
             List<String> tests = new ArrayList<>(existing.tests());
             tests.add(saved.name());
@@ -169,14 +169,15 @@ public final class Variants {
     static TestPlan keptPlan(Outcome outcome, int check) {
         TestPlan plan = outcome.variant().plan();
         Verdict verdict = outcome.verdict();
-        if (verdict == Verdict.SAME) return plan;
-        if (verdict == Verdict.UNSURE || verdict == Verdict.NOT_ENTERED && outcome.variant().family() == Variant.Family.LIMIT) {
-            throw new JTestsException(Said.of("variants.saysNothing"));
+        switch (outcome.keeping()) {
+            case WHOLE -> {
+                return plan;
+            }
+            case NO -> throw new JTestsException(whyNotKept(outcome));
+            case WITH_A_CHECK -> {
+                if (check < 0 || check >= outcome.checks().size()) throw new JTestsException(Said.of("variants.chooseACheck"));
+            }
         }
-        // another way to a step the site does not take, a click that broke it: to be reported, not kept as a test of what the site should do
-        if (outcome.variant().family() == Variant.Family.ROUTE) throw new JTestsException(Said.of("variants.wayDoesNotWork"));
-        if (outcome.variant().family() == Variant.Family.RANDOM) throw new JTestsException(Said.of("variants.walkBroke"));
-        if (check < 0 || check >= outcome.checks().size()) throw new JTestsException(Said.of("variants.chooseACheck"));
         BrowserStep chosen = outcome.checks().get(check);
         int at = outcome.stepNumber() - plan.firstStepNumber();
         List<PlanStep> steps = new ArrayList<>(plan.steps().subList(0, verdict == Verdict.STEP_NOT_DONE ? at : at + 1));
@@ -184,6 +185,19 @@ public final class Variants {
         if (verdict == Verdict.STEP_NOT_DONE) steps.add(PlanStep.of(chosen));
         else steps.set(at, new PlanStep(steps.get(at).action(), chosen));
         return new TestPlan(plan.className(), plan.request(), plan.url(), plan.origin(), plan.loginSteps(), plan.loginByHand(), plan.start(), steps);
+    }
+
+    /** Why a variant cannot be kept as a test. */
+    private static Said whyNotKept(Outcome outcome) {
+        if (outcome.verdict() == Verdict.UNSURE || outcome.verdict() == Verdict.NOT_ENTERED && outcome.variant().family() == Variant.Family.LIMIT) {
+            return Said.of("variants.saysNothing");
+        }
+        // another way to a step the site does not take, a click that broke it: to be reported, not kept as a test of what the site should do
+        return switch (outcome.variant().family()) {
+            case ROUTE -> Said.of("variants.wayDoesNotWork");
+            case RANDOM -> Said.of("variants.walkBroke");
+            case LIMIT -> Said.of("variants.chooseACheck");
+        };
     }
 
     /** The program's end: every play stopped; each closes its browser as it ends. */

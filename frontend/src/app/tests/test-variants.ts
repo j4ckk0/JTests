@@ -6,34 +6,33 @@ import { CallStatus } from '../shared/call-status';
 import { readAgainWhile } from '../shared/poll';
 import { ViewCall } from '../shared/view-call';
 
-/** Each verdict's words and badge, as the server says it, for a limit value; another way reads as {@link ROUTE_VERDICT}. */
-const VERDICT: Record<VariantOutcome['verdict'], { text: string; badge: string }> = {
-  same: { text: 'variants.same', badge: 'passed' },
-  differs: { text: 'variants.differs', badge: 'failed' },
-  step_not_done: { text: 'variants.stepNotDone', badge: 'failed' },
-  check_failed: { text: 'variants.checkFailed', badge: 'failed' },
-  not_entered: { text: 'variants.notEntered', badge: '' },
-  unsure: { text: 'variants.unsure', badge: '' },
-  broke: { text: 'variants.broke', badge: 'failed' },
+/** Each verdict's words for a limit value; another way reads as {@link ROUTE_VERDICT}, a random walk as {@link RANDOM_VERDICT}. */
+const VERDICT: Record<VariantOutcome['verdict'], string> = {
+  same: 'variants.same',
+  differs: 'variants.differs',
+  step_not_done: 'variants.stepNotDone',
+  check_failed: 'variants.checkFailed',
+  not_entered: 'variants.notEntered',
+  unsure: 'variants.unsure',
+  broke: 'variants.broke',
 };
 
 /** Another way to a step should be taken as the test: taken otherwise, it does not work. */
-const ROUTE_VERDICT: Record<VariantOutcome['verdict'], { text: string; badge: string }> = {
-  same: { text: 'variants.routeWorks', badge: 'passed' },
-  differs: { text: 'variants.routeFails', badge: 'failed' },
-  step_not_done: { text: 'variants.routeFails', badge: 'failed' },
-  check_failed: { text: 'variants.routeFails', badge: 'failed' },
-  not_entered: { text: 'variants.routeFails', badge: 'failed' },
-  unsure: { text: 'variants.unsure', badge: '' },
-  broke: { text: 'variants.routeFails', badge: 'failed' },
+const ROUTE_VERDICT: Record<VariantOutcome['verdict'], string> = {
+  same: 'variants.routeWorks',
+  differs: 'variants.routeFails',
+  step_not_done: 'variants.routeFails',
+  check_failed: 'variants.routeFails',
+  not_entered: 'variants.routeFails',
+  unsure: 'variants.unsure',
+  broke: 'variants.routeFails',
 };
 
 /** Random clicks should break nothing. */
-const RANDOM_VERDICT: Record<VariantOutcome['verdict'], { text: string; badge: string }> = {
+const RANDOM_VERDICT: Record<VariantOutcome['verdict'], string> = {
   ...ROUTE_VERDICT,
-  same: { text: 'variants.nothingBroke', badge: 'passed' },
-  broke: { text: 'variants.broke', badge: 'failed' },
-  unsure: { text: 'variants.unsure', badge: '' },
+  same: 'variants.nothingBroke',
+  broke: 'variants.broke',
 };
 
 /**
@@ -82,7 +81,7 @@ const RANDOM_VERDICT: Record<VariantOutcome['verdict'], { text: string; badge: s
                 <div class="row">
                   <span class="number">{{ outcome.step }}</span>
                   <span class="grow">{{ outcome.family === 'random' ? ('variants.walk' | tn: outcome.walk.length) : outcome.caption }}</span>
-                  <span class="badge {{ outcome.errors.length ? 'failed' : verdict(outcome).badge }}">{{ verdict(outcome).text | t: outcome.at }}</span>
+                  <span class="badge {{ badge(outcome) }}">{{ verdict(outcome) | t: outcome.at }}</span>
                 </div>
                 @if (outcome.walk.length) {
                   <ol class="seen muted walk">
@@ -119,9 +118,9 @@ const RANDOM_VERDICT: Record<VariantOutcome['verdict'], { text: string; badge: s
                 @if (outcome.why) {
                   <p class="muted small">{{ outcome.why }}</p>
                 }
-                @if (outcome.verdict === 'same') {
+                @if (outcome.keep === 'whole') {
                   <button type="button" class="secondary" (click)="keep(outcome, -1)" [disabled]="!!call.busy()">{{ 'variants.keep' | t }}</button>
-                } @else if (outcome.checks.length && outcome.family === 'limit') {
+                } @else if (outcome.keep === 'check') {
                   <div class="checks">
                     @for (check of outcome.checks; track $index) {
                       <label class="inline">
@@ -212,9 +211,14 @@ export class TestVariants {
   /** The check chosen for each variant, by its name: the first that held, until another is chosen. */
   private readonly choices = signal<Record<string, number>>({});
 
-  /** How the verdict reads: a limit's, or another way's. */
-  protected verdict(outcome: VariantOutcome): { text: string; badge: string } {
+  /** How the verdict reads: a limit's, another way's, or a walk's. */
+  protected verdict(outcome: VariantOutcome): string {
     return (outcome.family === 'route' ? ROUTE_VERDICT : outcome.family === 'random' ? RANDOM_VERDICT : VERDICT)[outcome.verdict];
+  }
+
+  /** A finding fails, a variant taken as the test passes, what says nothing has neither. */
+  protected badge(outcome: VariantOutcome): string {
+    return outcome.found ? 'failed' : outcome.verdict === 'same' ? 'passed' : '';
   }
 
   /** Whether the play shown is this test's: the site's last play may be another test's. */
@@ -223,8 +227,7 @@ export class TestVariants {
   }
 
   protected differing(): number {
-    return this.play()?.outcomes.filter((outcome) => ['differs', 'step_not_done', 'check_failed'].includes(outcome.verdict)
-      || (outcome.family === 'route' && outcome.verdict === 'not_entered') || outcome.verdict === 'broke' || outcome.errors.length).length ?? 0;
+    return this.play()?.outcomes.filter((outcome) => outcome.found).length ?? 0;
   }
 
   constructor() {

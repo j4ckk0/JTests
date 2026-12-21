@@ -6,7 +6,7 @@ import { TestVariants } from './test-variants';
 
 const NOT_ALLOWED: VariantsPlay = { site: 'bank', mayPlay: false, test: '', running: false, played: 0, of: 0, note: '', outcomes: [] };
 const DAILY_LIMIT: VariantOutcome = {
-  name: 'PayRentStep3Max', step: 3, family: 'limit', kind: 'max', walk: [], caption: 'Type the amount → “5000”', verdict: 'differs', at: 5, why: '',
+  name: 'PayRentStep3Max', step: 3, family: 'limit', kind: 'max', walk: [], caption: 'Type the amount → “5000”', verdict: 'differs', found: true, keep: 'check', at: 5, why: '',
   base: null,
   seen: { url: 'https://bank.example/transfer', status: 422, title: 'Transfer', headings: ['New transfer'], messages: ['Above your daily limit of 1000.'],
     invalidFields: [], dialogs: [], scriptErrors: [], failedRequests: [] },
@@ -66,9 +66,9 @@ describe('TestVariants', () => {
 
   it('reads another way to a step the other way round: taken as the test, it works; otherwise it does not, and is not kept', async () => {
     const works: VariantOutcome = { ...DAILY_LIMIT, name: 'PayRentStep2DirectAddress', step: 2, family: 'route', kind: 'direct_address',
-      caption: 'Open a new transfer → /transfer', verdict: 'same', checks: [] };
+      caption: 'Open a new transfer → /transfer', verdict: 'same', found: false, keep: 'whole', checks: [] };
     const fails: VariantOutcome = { ...DAILY_LIMIT, name: 'PayABillStep2DirectAddress', step: 2, family: 'route', kind: 'direct_address',
-      caption: 'Open the bills → /bills', verdict: 'differs', at: 2 };
+      caption: 'Open the bills → /bills', verdict: 'differs', found: true, keep: 'none', at: 2 };
     const { page } = await shown({ ...NOT_ALLOWED, mayPlay: true, test: 'PayRent', outcomes: [works, fails] });
     const items = [...page.querySelectorAll('.outcomes > li')];
     expect(items[0].textContent).toContain('Works this way too');
@@ -78,11 +78,11 @@ describe('TestVariants', () => {
 
   it('lists the clicks of a random walk and says where it broke the site', async () => {
     const broke: VariantOutcome = { ...DAILY_LIMIT, name: 'FloorStep2Random', step: 2, family: 'random', kind: 'random', caption: 'Click “Help desk”',
-      walk: ['Click “Help desk”'], verdict: 'broke', at: 2, checks: [], errors: ['Page served with status 500: /helpdesk'] };
+      walk: ['Click “Help desk”'], verdict: 'broke', found: true, keep: 'none', at: 2, checks: [], errors: ['GET /helpdesk → 500'] };
     const { page } = await shown({ ...NOT_ALLOWED, mayPlay: true, test: 'PayRent', outcomes: [broke] });
     expect(page.textContent).toContain('1 random click');
     expect(page.textContent).toContain('Broke the site at step 2');
-    expect(page.textContent).toContain('Not in the test: Page served with status 500: /helpdesk');
+    expect(page.textContent).toContain('Not in the test: GET /helpdesk → 500');
     expect(page.querySelector('.outcomes button')).toBeNull();
   });
 

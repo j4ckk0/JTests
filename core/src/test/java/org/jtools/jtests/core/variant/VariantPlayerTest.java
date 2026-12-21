@@ -174,7 +174,7 @@ class VariantPlayerTest {
         VariantPlayer.Outcome outcome = played(step -> step.caption().equals("Done"));
         assertEquals(VariantPlayer.Verdict.STEP_NOT_DONE, outcome.verdict());
         assertEquals(5, outcome.stepNumber(), "opening 1, the login 2, the reference 3, Continue 4, Done 5");
-        assertTrue(outcome.why().contains("Done failed"));
+        assertTrue(outcome.why().english().contains("Done failed"));
     }
 
     @Test
