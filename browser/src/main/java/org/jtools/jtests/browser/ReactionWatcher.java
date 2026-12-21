@@ -113,12 +113,28 @@ final class ReactionWatcher {
      */
     private static boolean sameSite(Page page, com.microsoft.playwright.Request request) {
         try {
-            java.net.URI to = java.net.URI.create(request.url()), from = java.net.URI.create(page.url());
-            return java.util.Objects.equals(to.getScheme(), from.getScheme()) && java.util.Objects.equals(to.getHost(), from.getHost())
-                    && to.getPort() == from.getPort();
+            return sameSite(java.net.URI.create(page.url()).getHost(), java.net.URI.create(request.url()).getHost());
         } catch (IllegalArgumentException unreadable) {
             return false;
         }
+    }
+
+    /**
+     * Whether two hosts are one site's: the same, or under the same domain — its API at {@code api.shop.example} for its
+     * pages at {@code www.shop.example}. A site's error wrongly kept costs little: the test's own errors are left out.
+     */
+    static boolean sameSite(String page, String request) {
+        if (page == null || request == null) return false;
+        if (page.equalsIgnoreCase(request)) return true;
+        // an address by its number has no domain
+        if (page.matches("[0-9.:\\[\\]]+") || request.matches("[0-9.:\\[\\]]+")) return false;
+        return domain(page).equalsIgnoreCase(domain(request));
+    }
+
+    /** A host's last two labels: {@code shop.example} for {@code www.shop.example}. */
+    private static String domain(String host) {
+        String[] labels = host.split("\\.");
+        return labels.length <= 2 ? host : labels[labels.length - 2] + "." + labels[labels.length - 1];
     }
 
     /** A request by its method and path, never its query: {@code POST /api/transfers}. */

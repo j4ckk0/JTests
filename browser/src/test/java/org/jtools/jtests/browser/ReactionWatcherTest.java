@@ -21,6 +21,7 @@ package org.jtools.jtests.browser;
  */
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -98,5 +99,13 @@ class ReactionWatcherTest {
                 browser.close();
             }
         }
+    }
+
+    @Test
+    void takesTheSitesOtherHostsForItsOwnAndNeverAnotherSites() {
+        assertTrue(ReactionWatcher.sameSite("www.shop.example", "api.shop.example"), "the site's API on its own host");
+        assertTrue(ReactionWatcher.sameSite("127.0.0.1", "127.0.0.1"));
+        assertFalse(ReactionWatcher.sameSite("www.shop.example", "ads.tracker.example"));
+        assertFalse(ReactionWatcher.sameSite("127.0.0.1", "127.0.0.2"), "two addresses by number are two sites");
     }
 }

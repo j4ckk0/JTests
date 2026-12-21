@@ -70,6 +70,21 @@ class VariantsTest {
     }
 
     @Test
+    void keepsAWalkThatBrokeNothingAsTheClicksItMadeAndAWayThatWorksWholeButNeverOneThatFailed() {
+        Outcome walked = new Outcome(new Variant("PayRentStep2Random", 2, Variant.Family.RANDOM, "random", VARIANT), Verdict.SAME, 3, null, null, "", List.of(), List.of());
+        assertEquals(VARIANT, Variants.keptPlan(walked, -1));
+        Outcome broke = new Outcome(walked.variant(), Verdict.BROKE, 3, null, null, "", List.of(), List.of("Page served with status 500: /helpdesk"));
+        assertEquals("variants.walkBroke", assertThrows(JTestsException.class, () -> Variants.keptPlan(broke, 0)).said().key());
+        Variant direct = new Variant("PayRentStep2DirectAddress", 2, Variant.Family.ROUTE, "direct_address", VARIANT);
+        assertEquals(VARIANT, Variants.keptPlan(new Outcome(direct, Verdict.SAME, 2, null, null, "", List.of(), List.of()), -1));
+        assertEquals("variants.wayDoesNotWork",
+                assertThrows(JTestsException.class, () -> Variants.keptPlan(new Outcome(direct, Verdict.DIFFERS, 2, null, null, "", List.of(LIMIT), List.of()), 0)).said().key());
+        assertEquals("variants.saysNothing",
+                assertThrows(JTestsException.class, () -> Variants.keptPlan(new Outcome(direct, Verdict.UNSURE, 2, null, null, "", List.of(), List.of()), 0)).said().key(),
+                "a way not tried says nothing, rather than that it does not work");
+    }
+
+    @Test
     void keepsAVariantTheSiteTookAsTheBaseWholeAndRefusesOneThatSaysNothing() {
         assertEquals(VARIANT, Variants.keptPlan(outcome(Verdict.SAME, 4), -1));
         assertThrows(JTestsException.class, () -> Variants.keptPlan(outcome(Verdict.NOT_ENTERED, 2), 0));
