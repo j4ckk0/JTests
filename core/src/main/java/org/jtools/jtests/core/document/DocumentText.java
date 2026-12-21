@@ -44,8 +44,8 @@ public final class DocumentText {
 
     private static final Pattern DROPPED = Pattern.compile(
             "(?is)<!--.*?-->|<(script|style|head|template|noscript|svg|nav|footer)\\b[^>]*>.*?</\\1\\s*>"
-            // an element with the attribute hidden, never a class or a type that says it: overflow-hidden, type="hidden"
-            + "|<([a-z][a-z0-9]*)\\b[^>]*?\\shidden(?=[\\s>/=])[^>]*>.*?</\\2\\s*>");
+            // an element with the attribute hidden — a quoted value read whole, so never a class or a title that says it
+            + "|<([a-z][a-z0-9]*)\\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*?\\shidden(?=[\\s>/=])(?:[^>\"']|\"[^\"]*\"|'[^']*')*>.*?</\\2\\s*>");
     private static final Pattern HEADING = Pattern.compile("(?is)<h([1-6])\\b[^>]*>(.*?)</h\\1\\s*>");
     private static final Pattern ITEM = Pattern.compile("(?i)<li\\b[^>]*>");
     private static final Pattern BREAK = Pattern.compile("(?i)</?(p|div|br|tr|table|ul|ol|section|article|main|dl|dt|dd|blockquote|pre|header|aside|figure)\\b[^>]*>");

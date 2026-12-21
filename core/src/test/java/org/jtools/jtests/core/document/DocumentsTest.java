@@ -173,10 +173,10 @@ class DocumentsTest {
         List<Passage> page = DocumentText.sections("guide.html", """
                 <html><head><title>Guide</title><script>steal()</script></head><body><nav>Home | Shop</nav>
                 <h1>Guide</h1><h2>Paying &amp; refunds</h2><p>Pay with a card.<br>Refunds take 3&nbsp;days.</p>
-                <ul><li>Card</li><li>Voucher</li></ul><div hidden>secret</div><p class="overflow-hidden">Kept <input type="hidden" name="t">too</p></body></html>""");
+                <ul><li>Card</li><li>Voucher</li></ul><div hidden>secret</div><p class="overflow-hidden">Kept <input type="hidden" name="t">too</p><p class="x hidden y z" title="see hidden fees">Also kept</p><p data-x='a hidden b' hidden>gone</p></body></html>""");
         assertEquals("Paying & refunds", page.getFirst().heading());
         String all = page.stream().map(Passage::quoted).reduce("", String::concat);
-        assertTrue(all.contains("Pay with a card.") && all.contains("Refunds take 3 days.") && all.contains("Voucher") && all.contains("Kept too"), all);
+        assertTrue(all.contains("Pay with a card.") && all.contains("Refunds take 3 days.") && all.contains("Voucher") && all.contains("Kept too") && all.contains("Also kept") && !all.contains("gone"), all);
         assertFalse(all.contains("steal") || all.contains("Home | Shop") || all.contains("secret"), all);
         assertEquals("documents.format", assertThrows(JTestsException.class, () -> DocumentText.sections("manual.pdf", "%PDF")).said().key());
         assertEquals("documents.empty", assertThrows(JTestsException.class, () -> DocumentText.sections("empty.md", "  \n")).said().key());
