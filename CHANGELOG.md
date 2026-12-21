@@ -18,6 +18,10 @@ section as the notes.
   or HTML file, read by the language model, which proposes the tests a tester would make of what it says. Tick those
   to keep; *Build it* opens Build on each, its request in the message box; each built goes in the document's suite.
   A model not on this computer (Claude, or a server at another address) is sent the document only once you let it.
+- **The other views refuse in French too**: what Tests, Suites, Runs, Sites, the exports and imports and the
+  integrated models refuse is said in the page's language, as Build's chat is. The terminal's commands stay in English.
+- **A random click never on the login**: the monkey test's random walks leave alone a link or a button whose name shows
+  the site's login, which their steps would carry to the page.
 - **A greyed Demo says why** it waits (a message JTests works on, a showing, no test chosen, no actions yet), and Build
   reads its state again when you come back to the page.
 - **Getting a model**: JTests comes without one. The simplest is Ollama (https://ollama.com/download) running

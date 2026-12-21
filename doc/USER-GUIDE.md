@@ -216,10 +216,10 @@ installs nothing in it: no extension, no change to your profile (Playwright star
 
 The page speaks English or French: your browser's language, or the one you choose in *Settings ▸ Language*, which JTests
 keeps. The chat speaks it too: what JTests says there, reads back, refuses, and the demo's messages, in the language
-chosen, the chat's earlier lines included once you change it. Some words stay as they came: a step's caption, which the
-language model writes, in English; the action and element a step names (*click link "Orders"*); what the browser says
-when a step fails (*Timeout 5000ms exceeded*); and the other views' messages from the server — a run's output, a report,
-a refusal outside Build — are in English for now.
+chosen, the chat's earlier lines included once you change it, and so does what the other views refuse. Some words stay
+as they came: a step's caption, which the language model or JTests writes, in English; the action and element a step
+names (*click link "Orders"*); what the browser says when a step fails (*Timeout 5000ms exceeded*); and a run's output,
+its report and the site map's notes, in English for now.
 
 The archives are not signed: Windows may warn about `JTests.exe` (*More info ▸ Run anyway*).
 
