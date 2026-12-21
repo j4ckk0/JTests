@@ -84,7 +84,7 @@ final class RandomWalks {
         return spread.stream().distinct().toList();
     }
 
-    /** What a walk may click on that page: its links to the site's pages and its buttons, none that leaves the session or deletes. */
+    /** What a walk may click on that page: its links to the site's pages, its buttons and tabs, none that leaves the session or deletes. */
     static List<BrowserStep> choices(Browser.PageOutline outline, URI origin) {
         List<BrowserStep> choices = new ArrayList<>();
         for (Browser.OutlineLink link : outline.links()) {

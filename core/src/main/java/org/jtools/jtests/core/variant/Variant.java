@@ -23,9 +23,10 @@ package org.jtools.jtests.core.variant;
 import org.jtools.jtests.core.plan.TestPlan;
 
 /**
- * A variant of a test: the test with one step changed — its class name, the changed step's number, the family of
- * change it belongs to and its kind ({@code max}, {@code too_long}, {@code direct_address}…), and its plan, the base's
- * with that step alone changed.
+ * A variant of a test: the test with one step changed, or a random walk from one of its pages — its class name, the
+ * changed step's number (a walk's first click's), the family of change it belongs to and its kind ({@code max},
+ * {@code too_long}, {@code direct_address}, {@code random}…), and its plan: the base's with that step alone changed,
+ * or the steps a walk took.
  */
 public record Variant(String className, int stepNumber, Family family, String kind, TestPlan plan) {
 

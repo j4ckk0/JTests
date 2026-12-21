@@ -106,9 +106,9 @@ final class VariantsApi {
 
     /**
      * A site's play: whether its variants may send its forms, the test played, under way or not, how many of how many,
-     * why it stopped short, and each variant played — its name, the step it changes and how, how the site took it and
-     * at which step, the base's page there and its own, why a step failed, the checks that held there, and the errors
-     * its pages had that the base's had not.
+     * why it stopped short, and each variant played — its name, the step it changes and how (a walk's clicks), how the
+     * site took it and at which step, whether it is a finding and how it may be kept, the base's page there and its
+     * own, why a step failed, the checks that held there, and the errors its pages had that the base's had not.
      */
     static Map<String, Object> play(JTests application, Site site, Locale language) {
         Variants.Play play = application.variants().play(site.id());
@@ -133,7 +133,7 @@ final class VariantsApi {
         out.put("kind", outcome.variant().kind());
         TestPlan plan = outcome.variant().plan();
         int index = changed - plan.firstStepNumber();
-        // a random walk's steps are those it took, from its first: none when the page offered nothing to click
+        // a random walk's steps are those it took, from its first: none when it could not reach the page it starts from
         out.put("caption", index < plan.steps().size() ? plan.steps().get(index).action().caption() : "");
         out.put("walk", outcome.variant().family() == Variant.Family.RANDOM
                 ? plan.steps().subList(Math.min(index, plan.steps().size()), plan.steps().size()).stream().map(step -> step.action().caption()).toList()

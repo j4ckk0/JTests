@@ -128,8 +128,9 @@ public final class Variants {
      * Keeps a variant the site played this session as a test of its own, in the suite of its base's variants ({@code
      * <Base>Variants}, made when it has none): cut at the step where the site took it otherwise, which then verifies
      * the check chosen among those that held there ({@code check}, its place in {@link Outcome#checks}); whole, as the
-     * site took it as the base, for one it took the same ({@code check} ignored). Refused for a variant whose value
-     * could not be entered, or whose play said nothing.
+     * site took it as the base, for one it took the same ({@code check} ignored). Refused for a variant that says
+     * nothing, for a way or a walk the site failed (to report, not to test), and when a test of its name verifies
+     * something else.
      */
     public SavedTest keep(String siteId, String variantName, int check) {
         Play play = play(siteId);

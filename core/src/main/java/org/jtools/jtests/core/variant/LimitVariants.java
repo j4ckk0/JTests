@@ -86,7 +86,7 @@ public final class LimitVariants {
         return new TestPlan(name, base.request(), base.url(), base.origin(), base.loginSteps(), base.loginByHand(), base.start(), steps);
     }
 
-    /** "Type the reference → “aaaaaaaaaaaaaaaaaaaa…” (19 characters)", "… → (empty)": what the step does now, as the list shows it. */
+    /** "Type the reference → “aaaaaaaaaaaaaaaaaaaa…” (25 characters)", "… → (empty)": what the variant's step does, as the list shows it. */
     static String captionFor(BrowserStep action, String value) {
         String shown = value.length() > 24 ? value.substring(0, 20) + "…" : value;
         String added = value.isEmpty() ? " → (empty)" : " → “" + shown + "”" + (value.length() > 24 ? " (" + value.length() + " characters)" : "");

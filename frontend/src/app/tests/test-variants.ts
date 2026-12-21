@@ -37,8 +37,9 @@ const RANDOM_VERDICT: Record<VariantOutcome['verdict'], string> = {
 
 /**
  * The monkey test of the test shown: its variants — each typing a limit value in one of its fields, going another way
- * to one of its steps, or clicking at random from a page it reaches — played out of sight, once the user let the site's variants send its forms; how the site took each; a variant kept as a test of its
- * own, with the check chosen where the site took it otherwise. The server decides all of it.
+ * to one of its steps, or clicking at random from a page it reaches — played out of sight, once the user let the
+ * site's variants send its forms; how the site took each; a variant kept as a test of its own, with the check chosen
+ * where the site took it otherwise. The server decides all of it.
  */
 @Component({
   selector: 'app-test-variants',

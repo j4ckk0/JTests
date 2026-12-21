@@ -178,7 +178,7 @@ export interface ModelState {
   provider: Provider;
   url: string;
   model: string;
-  /** Whether what it is asked leaves this computer. */
+  /** Whether it is a service on the internet: Claude. */
   remote: boolean;
   apiKeySet: boolean;
   ready: boolean;
@@ -348,7 +348,7 @@ export interface DocumentsAnswer {
 export interface VariantOutcome {
   name: string;
   step: number;
-  /** A limit value in a field, which the site may take otherwise; or another way to the step, which it should take as the test. */
+  /** A limit value in a field, which the site may take otherwise; another way to the step, which it should take as the test; or random clicks, which should break nothing. */
   family: 'limit' | 'route' | 'random';
   /** What it tries: empty, max, above_max, too_long, other_option…; direct_address, keyboard; random. */
   kind: string;
@@ -522,9 +522,10 @@ export interface PageDom {
 
 /**
  * The page's only door to the server's business: one method per endpoint it calls of the API (JTestsApi, BuildApi,
- * WorkbenchApi and DemosApi on the server); the endpoints every program has — api/about, api/settings, api/quit — are
- * @jtools/web's ProgramApiService. The page decides nothing — it shows what these answer and sends what the user
- * asks. The paths are relative to the page's base href, so the page works under any prefix the server is given.
+ * WorkbenchApi, DemosApi, FfmpegApi, VariantsApi and DocumentsApi on the server); the endpoints every program has —
+ * api/about, api/settings, api/quit — are @jtools/web's ProgramApiService. The page decides nothing — it shows what
+ * these answer and sends what the user asks. The paths are relative to the page's base href, so the page works under
+ * any prefix the server is given.
  */
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -623,7 +624,7 @@ export class ApiService {
     return this.http.post<SiteMapView>('api/sites/map/notes', { site, notes });
   }
 
-  // the monkey test: a test's variants
+  // the monkey test (a test's variants), and the suites from documents
 
   variants(site: string): Observable<VariantsPlay> {
     return this.http.get<VariantsPlay>('api/variants', { params: { site } });

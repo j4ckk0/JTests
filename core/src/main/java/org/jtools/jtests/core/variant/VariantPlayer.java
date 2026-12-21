@@ -52,16 +52,12 @@ import org.jtools.jtests.core.step.Target;
 
 /**
  * Plays a test and its variants out of sight, each in a browser of its own, logged in anew with the test's own login
- * steps: the base first, which must pass from end to end — the fields' limits read just before each step that types or
- * chooses, and how the page took each step —, then each variant, step by step, until the site takes it otherwise than
- * the base. What tells it, first, is a step that can no longer be done or a check that no longer holds; before that,
- * a page that is not the base's stops it at once, without waiting for the next step to time out — another page of the
- * site ({@link PageKey}: an id or a query is the same page), status, title or headings, the value typed and the numbers
- * in them aside: a page that says back what was typed, or counts, is the same page. The messages a page shows are kept
- * to be seen, never compared. Where the site took it otherwise, the texts it showed that the base's page did not are
- * offered as checks, each verified there first. Whatever the verdict, the errors the variant's pages had that the
- * base's had not — a script's, a request the server refused — are kept: a site may take a value as it should, and fail
- * behind. Every text read of the site is scrubbed of the login.
+ * steps: the base first, which must pass from end to end and records the fields' limits and how the page took each
+ * step; then each variant, step by step, until the site takes it otherwise than the base — a step or a check that
+ * fails, or before that a page not the base's ({@link Comparison}), which stops it without waiting for a time-out —;
+ * then the random walks ({@link #wander}). The errors a variant's pages had that the base's had not are kept whatever
+ * the verdict: a site may take a value as it should, and fail behind. Every text read of the site is scrubbed of the
+ * login.
  */
 public final class VariantPlayer {
 
@@ -71,7 +67,7 @@ public final class VariantPlayer {
         SAME,
         /** Another page than the base's, after the step said: the site took the value otherwise. */
         DIFFERS,
-        /** A step after the changed one could no longer be done: the site did not go on as with the base. */
+        /** The changed step, or one after it, could not be done: the site did not go on as with the base. */
         STEP_NOT_DONE,
         /** A check of the test no longer held. */
         CHECK_FAILED,
@@ -157,10 +153,10 @@ public final class VariantPlayer {
     }
 
     /**
-     * Plays the base, then each of its variants — its limit values ({@link LimitVariants}), then its other routes
-     * ({@link RouteVariants}) —, the job's stop asked looked at between plays: the variants played until then are
-     * answered. Refused for a test logged in by hand, which nobody logs in out of sight, and for a base that fails: its
-     * variants would say nothing.
+     * Plays the base, then each of its variants — its limit values ({@link LimitVariants}), its other routes
+     * ({@link RouteVariants}), then its random walks ({@link #wander}) —, the job's stop asked looked at between plays:
+     * the variants played until then are answered. Refused for a test logged in by hand, which nobody logs in out of
+     * sight, for one that types a login none was given for, and for a base that fails: its variants would say nothing.
      */
     public List<Outcome> playVariants(TestPlan plan, StoppableWork job, Progress progress) throws BrowserException {
         Base base = playBase(plan, job);
@@ -293,11 +289,12 @@ public final class VariantPlayer {
 
     /**
      * A random walk: the base's steps up to {@code from} (its index; -1 for the test's first page), then up to
-     * {@link #WALK} clicks, each on a link of the site or a button the page shows, chosen at random — never a way out
-     * of the session nor one that deletes or undoes ({@link SiteMapper#risky}) —, until one brings an error: a page
-     * served with an error status, a script's error, a request the server refused. A variant made of the steps it took,
-     * named and seeded by where it starts: the same walk each time the test is the same. It ends where the site does, or
-     * where nothing is left to click; null when it could click nothing at all, which says nothing.
+     * {@link RandomWalks#WALK} clicks, each on a link of the site or a button the page shows, chosen at random ({@link
+     * RandomWalks#choices}) — never a way out of the session ({@link SiteMapper#risky}) nor one that deletes or undoes —,
+     * until one brings an error: a page served with an error status, a script's error, a request the server refused. A
+     * variant made of the steps it took, named and seeded by where it starts: the same walk each time the test is the
+     * same. It ends where the site does, or where nothing is left to click; null when it could click nothing at all,
+     * which says nothing.
      */
     public Outcome wander(Base base, int from, StoppableWork job) throws BrowserException {
         TestPlan plan = base.plan();
