@@ -212,4 +212,10 @@ class DocumentsTest {
                 ProposalPrompt.read("- Cancel the transfer and check that the site says \"Transfer cancelled\"\n- \"Open the bills and check the list\""),
                 "the closing quote of a message kept; quotes around the whole line taken off");
     }
+
+    @Test
+    void readsAVeryLongTagWithoutRunningOutOfStack() {
+        String tag = "<div " + "x".repeat(200_000) + " data-y=\"" + "z".repeat(100_000) + "\">Kept</div><p hidden>gone</p>";
+        assertEquals("<div " + "x".repeat(200_000) + " data-y=\"" + "z".repeat(100_000) + "\">Kept</div> ", DocumentText.withoutHidden(tag));
+    }
 }

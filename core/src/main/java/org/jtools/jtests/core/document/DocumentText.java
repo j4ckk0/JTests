@@ -43,9 +43,12 @@ public final class DocumentText {
     public static final int MOST_CHARS = 2_000_000;
 
     private static final Pattern DROPPED = Pattern.compile(
-            "(?is)<!--.*?-->|<(script|style|head|template|noscript|svg|nav|footer)\\b[^>]*>.*?</\\1\\s*>"
-            // an element with the attribute hidden — a quoted value read whole, so never a class or a title that says it
-            + "|<([a-z][a-z0-9]*)\\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*?\\shidden(?=[\\s>/=])(?:[^>\"']|\"[^\"]*\"|'[^']*')*>.*?</\\2\\s*>");
+            "(?is)<!--.*?-->|<(script|style|head|template|noscript|svg|nav|footer)\\b[^>]*>.*?</\\1\\s*>");
+    /** An opening tag, its attributes whole: a quoted value is read at once, so a long tag costs no deep recursion. */
+    private static final Pattern OPENING = Pattern.compile("(?i)<([a-z][a-z0-9]*)\\b((?:[^>\"']++|\"[^\"]*+\"|'[^']*+')*+)>");
+    private static final Pattern QUOTED = Pattern.compile("\"[^\"]*+\"|'[^']*+'");
+    /** The attribute hidden, once quoted values are out: never a class or a title that says it. */
+    private static final Pattern HIDDEN = Pattern.compile("(?i)\\shidden(?=[\\s/=]|$)");
     private static final Pattern HEADING = Pattern.compile("(?is)<h([1-6])\\b[^>]*>(.*?)</h\\1\\s*>");
     private static final Pattern ITEM = Pattern.compile("(?i)<li\\b[^>]*>");
     private static final Pattern BREAK = Pattern.compile("(?i)</?(p|div|br|tr|table|ul|ol|section|article|main|dl|dt|dd|blockquote|pre|header|aside|figure)\\b[^>]*>");
@@ -76,7 +79,7 @@ public final class DocumentText {
 
     /** An HTML page as the Markdown {@link Passages} reads: its headings as headings, its list items as items, its text. */
     static String markdownOf(String html) {
-        String text = DROPPED.matcher(html).replaceAll(" ");
+        String text = withoutHidden(DROPPED.matcher(html).replaceAll(" "));
         Matcher heading = HEADING.matcher(text);
         StringBuilder out = new StringBuilder();
         while (heading.find()) {
@@ -119,5 +122,23 @@ public final class DocumentText {
         }
         entity.appendTail(out);
         return out.toString();
+    }
+
+    /** The HTML without its hidden elements: each to its first closing tag of the same name; a void one, its tag alone. */
+    static String withoutHidden(String html) {
+        StringBuilder out = new StringBuilder();
+        Matcher tag = OPENING.matcher(html);
+        int from = 0;
+        while (tag.find(from)) {
+            if (!HIDDEN.matcher(QUOTED.matcher(tag.group(2)).replaceAll(" ")).find()) {
+                out.append(html, from, tag.end());
+                from = tag.end();
+                continue;
+            }
+            Matcher closing = Pattern.compile("(?i)</" + Pattern.quote(tag.group(1)) + "\\s*>").matcher(html);
+            out.append(html, from, tag.start()).append(' ');
+            from = closing.find(tag.end()) ? closing.end() : tag.end();
+        }
+        return out.append(html, from, html.length()).toString();
     }
 }
