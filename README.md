@@ -19,9 +19,16 @@ Java code (JUnit 5 and Playwright) that is yours, runs anywhere, and plays back 
    the step in a browser out of sight and checks its expected result there. Change steps in the chat (*remove steps
    5 to 8*, *move step 4 before step 2*) or with their buttons.
 3. **It shows it, and runs it.** **Demo** plays the test in a browser window, each step pointed at and explained: a
-   living user guide. **Test** runs it as a CI job would, one result per step, with a screenshot and a bug report
-   (Markdown) when a step fails. Tests are grouped into suites.
-4. **It exports it**:
+   living user guide, which *Demos* films as a GIF, MP4 or WebM movie. **Test** runs it as a CI job would, one result
+   per step, with a screenshot and a bug report (Markdown) when a step fails. Tests are grouped into suites.
+4. **It tries what the test does not.** A test's **variants** play it again out of sight: in each field it types in,
+   the values at its limits and past them; a link's page opened by its address, a form sent with Enter; random clicks
+   on the site's links and buttons until a page breaks. Each says how the site took it, and the one worth keeping
+   becomes a test.
+5. **It proposes tests from a document.** Give it the site's user manual or a specification (text, Markdown, HTML):
+   the model reads it part by part and proposes the tests a tester would make of it. Tick those worth building; each
+   is built in the chat, and goes in the document's suite.
+6. **It exports it**:
    - as a **JTests file**, for another JTests — another computer, another environment;
    - as a **Maven or Gradle project**, to open in IntelliJ IDEA or Eclipse, or run in your build;
    - as a **Playwright Test project in TypeScript**, to run with `npx playwright test`;
@@ -45,7 +52,8 @@ Know that:
 - a small model on your processor guides simple flows and misses elements at times; online, Claude does much better,
   and what JTests reads of the site then goes to Anthropic ([language models](doc/MODELS.md));
 - a login JTests cannot fill (single sign-on, a second factor, a captcha) is done by hand, in a browser window;
-- a test that changes data changes it wherever it runs, production included;
+- a test that changes data changes it wherever it runs, production included, and so do its variants, which send
+  forms with other values: JTests asks once for each site before they do;
 - you should test only sites you are entitled to automate.
 
 ## Quick start
@@ -74,7 +82,7 @@ Know that:
    (https://console.anthropic.com/settings/keys); what JTests reads of the site then goes to Anthropic. Which model
    suits your computer: [language models](doc/MODELS.md).
 4. *Sites ▸ + New site*, and give its login for the session. In **Build**: *Analyse the site*, create a test, and
-   say what it should do.
+   say what it should do. [The user manual](doc/USER-MANUAL.md) goes on from there, task by task.
 
 No site to try it on? [Practice sites](doc/PRACTICE-SITES.md).
 
@@ -83,7 +91,10 @@ No site to try it on? [Practice sites](doc/PRACTICE-SITES.md).
 - A site's login stays in JTests' memory: never on disk, in a log, a model's prompt or a test.
 - The model is sent what you ask and what the page shows — never a password. With a model on your computer, nothing
   leaves it.
-- Your tests, the sites' maps and the runs are files in `~/.jtests/workspace`, yours to read, version and edit.
+- A document you propose tests from is sent to the model part by part, the site's login taken out of it, and never
+  kept. To a model not on this computer, only once you let documents go to it.
+- Your tests, the sites' maps, the runs and the tests proposed are files in `~/.jtests/workspace`, yours to read,
+  version and edit.
 
 All of it, in detail: [the user guide](doc/USER-GUIDE.md#your-data).
 
@@ -91,6 +102,7 @@ All of it, in detail: [the user guide](doc/USER-GUIDE.md#your-data).
 
 | | |
 |---|---|
+| [User manual](doc/USER-MANUAL.md) | what to do, task by task: install, a model, a site, a first test, demos and movies, runs, suites, a suite from a document, variants, export, troubleshooting |
 | [User guide](doc/USER-GUIDE.md) | the modes, the chat's commands, each view, the workspace, export and import, command-line options, how it works |
 | [Language models](doc/MODELS.md) | which model suits your computer, where to get it, how to import one |
 | [Practice sites](doc/PRACTICE-SITES.md) | sites made for practising test automation, and the small shop a clone serves |

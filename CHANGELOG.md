@@ -21,6 +21,9 @@ section as the notes.
 - **The other views refuse in French too**: what Tests, Suites, Runs, Sites, Demos and the language model refuse when
   you ask is said in the page's language, as Build's chat is. Still in English: the notes of work under way (a model's
   import or download, a site map's analysis, a test left out of an import) and the terminal's commands.
+- **A user manual** ([doc/USER-MANUAL.md](https://github.com/j4ckk0/JTests/blob/main/doc/USER-MANUAL.md), also
+  *Help ▸ User manual…*): what to do, task by task, from installing JTests to running its tests in a CI job. The user
+  guide stays the reference.
 - **A greyed Demo says why** it waits (a message JTests works on, a showing, no test chosen, no actions yet), and Build
   reads its state again when you come back to the page.
 - **Getting a model**: JTests comes without one. The simplest is Ollama (https://ollama.com/download) running

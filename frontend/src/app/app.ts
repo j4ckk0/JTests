@@ -28,6 +28,7 @@ export class App {
   protected readonly stopped = signal(false);
   protected readonly dialogs = inject(DialogsService);
   /** Where to get a language model, and JTests' own downloads: pages on GitHub, for a distribution carries no doc/. */
+  protected readonly manualPage = 'https://github.com/j4ckk0/JTests/blob/main/doc/USER-MANUAL.md';
   protected readonly modelsPage = 'https://github.com/j4ckk0/JTests/blob/main/doc/MODELS.md';
   protected readonly releasesPage = 'https://github.com/j4ckk0/JTests/releases';
   /** Each third-party component JTests, a model pack or a ready-to-run suite carries: its source, its licence. */

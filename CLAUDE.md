@@ -1,7 +1,7 @@
 # JTests — orientation for Claude
 
-The documentation is `README.md` (what JTests is for, a quick start), `doc/USER-GUIDE.md` (each mode and view, the
-workspace, export and import), `doc/BUILDING.md` (build, externals, packaging) and `doc/ARCHITECTURE.md` (modules, API,
+The documentation is `README.md` (what JTests is for, a quick start), `doc/USER-MANUAL.md` (what to do, task by
+task, for a user), `doc/USER-GUIDE.md` (the reference: each mode and view, the workspace, export and import), `doc/BUILDING.md` (build, externals, packaging) and `doc/ARCHITECTURE.md` (modules, API,
 where a feature goes). This project is built on JToolsFramework 1.8.0 (https://github.com/j4ckk0/JToolsFramework): its
 `doc/CONCEPTS.md` holds the conventions every project on it keeps.
 
