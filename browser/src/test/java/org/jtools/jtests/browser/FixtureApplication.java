@@ -48,6 +48,8 @@ public final class FixtureApplication implements AutoCloseable {
     /** The port it serves when started on its own. */
     public static final int DEFAULT_PORT = 18080;
     private static final String SESSION = "session=ok";
+    /** The transfer page's daily limit: below what its Amount field allows, as a bank's may be. */
+    static final int DAILY_LIMIT = 1000;
 
     private final HttpServer server;
     /** Every request it answered, "METHOD /path", in order: what a test checks it was, or was not, asked. */
@@ -96,17 +98,24 @@ public final class FixtureApplication implements AutoCloseable {
             } else {
                 page(exchange, "Login", loginForm("Wrong login or password."));
             }
+        } else if (path.equals("/transfer") && exchange.getRequestMethod().equals("POST")) {
+            // the bank takes what the field allows up to its daily limit only: what a variant of the test finds out
+            Map<String, String> form = form(exchange);
+            double amount = Double.parseDouble(form.getOrDefault("amount", "0"));
+            if (amount > DAILY_LIMIT) page(exchange, 422, "Transfer", "<h1>New transfer</h1><p role=\"alert\">Above your daily limit of " + DAILY_LIMIT + ".</p>");
+            else page(exchange, "Transfer sent", "<h1>Transfer sent</h1><p role=\"status\">" + escape(form.get("reference")) + " is on its way.</p>");
         } else if (path.equals("/transfer")) {
             // open without a login and linked from nowhere, as /showing: fields that say what they accept, for the limit values of a test's variants
             page(exchange, "Transfer", """
                     <h1>New transfer</h1>
-                    <form method="post" action="/orders">
-                      <label for="payee">Payee</label> <select id="payee"><option>Flat 4B rent</option><option>Water</option><option>Gas</option></select>
-                      <label for="amount">Amount</label> <input id="amount" type="number" min="1" max="5000" step="0.01" required>
-                      <label for="reference">Reference</label> <input id="reference" minlength="2" maxlength="18" required>
-                      <label for="postcode">Postcode</label> <input id="postcode" pattern="[0-9]{5}">
+                    <form method="post" action="/transfer">
+                      <label for="payee">Payee</label> <select id="payee" name="payee"><option>Flat 4B rent</option><option>Water</option><option>Gas</option></select>
+                      <label for="amount">Amount</label> <input id="amount" name="amount" type="number" min="1" max="5000" step="0.01" required>
+                      <label for="reference">Reference</label> <input id="reference" name="reference" minlength="2" maxlength="18" required>
+                      <label for="postcode">Postcode</label> <input id="postcode" name="postcode" pattern="[0-9]{5}">
                       <label for="card">Card</label> <input id="card" autocomplete="cc-number">
                       <button type="submit">Continue</button>
+                      <button type="button" onclick="console.error('Transfer cancelled'); if (confirm('Cancel this transfer?')) location = '/transfer'">Cancel</button>
                     </form>""");
         } else if (path.equals("/showing")) {
             // linked from nowhere, so that the site map never sees it, and open without a login: what "Let me show you" records
@@ -230,10 +239,14 @@ public final class FixtureApplication implements AutoCloseable {
     }
 
     private static void page(HttpExchange exchange, String title, String body) throws IOException {
+        page(exchange, 200, title, body);
+    }
+
+    private static void page(HttpExchange exchange, int status, String title, String body) throws IOException {
         byte[] html = ("<!doctype html><html><head><meta charset=\"utf-8\"><title>" + title + "</title></head><body>"
                 + body + "</body></html>").getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", "text/html; charset=utf-8");
-        exchange.sendResponseHeaders(200, html.length);
+        exchange.sendResponseHeaders(status, html.length);
         exchange.getResponseBody().write(html);
         exchange.close();
     }

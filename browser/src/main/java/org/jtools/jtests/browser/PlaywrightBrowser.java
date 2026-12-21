@@ -90,6 +90,8 @@ public final class PlaywrightBrowser implements Browser {
     static final int FILM_QUALITY = 85;
     /** How the site's analysis moves about the page, and the writes it stops. */
     private final SiteExplorer explorer = new SiteExplorer();
+    /** What the page did that it does not show: the status it was served with, its dialogs, its scripts' errors. */
+    private final ReactionWatcher reactions = new ReactionWatcher();
 
     /** Whether the browser has a window the user sees: launched visible, and not always out of sight. */
     private boolean windowed;
@@ -157,6 +159,7 @@ public final class PlaywrightBrowser implements Browser {
                         : new com.microsoft.playwright.Browser.NewContextOptions().setViewportSize(null)).setServiceWorkers(serviceWorkers));
                 opened.page = context.newPage();
                 opened.page.setDefaultTimeout(TIMEOUT_MS);
+                opened.reactions.watch(opened.page);
                 opened.windowed = !headless;
                 return null;
             });
@@ -229,6 +232,11 @@ public final class PlaywrightBrowser implements Browser {
     @Override
     public Browser.FieldLimits limits(Target target) throws BrowserException {
         return onOwner(() -> FieldReader.limits(locator(target).first()));
+    }
+
+    @Override
+    public Browser.PageReaction reaction() throws BrowserException {
+        return onOwner(() -> reactions.read(page));
     }
 
     @Override

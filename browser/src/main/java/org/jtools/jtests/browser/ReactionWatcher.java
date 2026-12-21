@@ -1,0 +1,99 @@
+package org.jtools.jtests.browser;
+
+/*-
+ * #%L
+ * JTests browser
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import com.microsoft.playwright.Page;
+
+import org.jtools.jtests.core.port.Browser.PageReaction;
+
+/**
+ * Follows what a page does that its content does not keep — the status of each page it is served, the dialogs it
+ * opens, the errors its scripts write — and reads, when asked, what it shows of how it took a step. Every event comes
+ * on the browser's owner thread, as the calls that read them do.
+ */
+final class ReactionWatcher {
+
+    /** At most this many of each kind of event kept between two readings: a page that loops writes no more. */
+    static final int KEPT = 20;
+    /** A text of the page cut to this many characters: a message, not a page. */
+    static final int TEXT_LENGTH = 200;
+
+    private static final String SCRIPT = """
+            (length) => {
+              const shown = (e) => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length) && getComputedStyle(e).visibility !== 'hidden';
+              const text = (e) => (e.innerText || e.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, length);
+              const unique = (list) => [...new Set(list.filter((t) => t))].slice(0, 10);
+              const nameOf = (e) => (e.labels && e.labels.length ? text(e.labels[0]) : '') || e.getAttribute('aria-label')
+                || e.getAttribute('placeholder') || e.name || e.id || e.tagName.toLowerCase();
+              const wrong = (e) => e.matches(':invalid') || e.getAttribute('aria-invalid') === 'true';
+              return {
+                title: document.title.slice(0, length),
+                headings: unique([...document.querySelectorAll('h1, h2')].filter(shown).map(text)),
+                messages: unique([...document.querySelectorAll('[role=alert], [role=status], [aria-live=assertive], [aria-live=polite], output')]
+                  .filter(shown).map(text)),
+                invalid: unique([...document.querySelectorAll('input, select, textarea')].filter((e) => shown(e) && wrong(e))
+                  .map((e) => nameOf(e) + (e.validationMessage ? ': ' + e.validationMessage.slice(0, length) : ''))),
+              };
+            }
+            """;
+
+    private int status;
+    private final List<String> dialogs = new ArrayList<>();
+    private final List<String> scriptErrors = new ArrayList<>();
+
+    /** Follows that page from now on. A dialog is dismissed, as Playwright does when nobody listens. */
+    void watch(Page page) {
+        page.onResponse(response -> {
+            if (response.request().isNavigationRequest() && response.frame() == page.mainFrame()) status = response.status();
+        });
+        page.onDialog(dialog -> {
+            keep(dialogs, dialog.message());
+            dialog.dismiss();
+        });
+        page.onConsoleMessage(message -> {
+            if ("error".equals(message.type())) keep(scriptErrors, message.text());
+        });
+        page.onPageError(error -> keep(scriptErrors, error));
+    }
+
+    /** What the page shows now, and what it did since last asked; forgotten once read. */
+    PageReaction read(Page page) {
+        Map<?, ?> read = (Map<?, ?>) page.evaluate(SCRIPT, TEXT_LENGTH);
+        PageReaction reaction = new PageReaction(page.url(), status, (String) read.get("title"), texts(read.get("headings")),
+                texts(read.get("messages")), texts(read.get("invalid")), List.copyOf(dialogs), List.copyOf(scriptErrors));
+        status = 0;
+        dialogs.clear();
+        scriptErrors.clear();
+        return reaction;
+    }
+
+    private static void keep(List<String> events, String text) {
+        if (events.size() < KEPT) events.add(text == null ? "" : text.length() > TEXT_LENGTH ? text.substring(0, TEXT_LENGTH) : text);
+    }
+
+    private static List<String> texts(Object list) {
+        return list instanceof List<?> items ? items.stream().map(String::valueOf).toList() : List.of();
+    }
+}
