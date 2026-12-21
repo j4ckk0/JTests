@@ -165,8 +165,10 @@ export class SuiteFromDocument {
 
   /** Build is asked to make that proposal: a new test, its request put in Build's message box; the page goes there. */
   protected build(document: DocumentTests, index: number): void {
-    this.call.send('documents.building', this.api.buildProposal(this.selection.selectedId(), document.name, index), () => {
-      this.draft.chosen.set(document.proposals[index].test || this.draft.chosen());
+    this.call.send('documents.building', this.api.buildProposal(this.selection.selectedId(), document.name, index), (answer) => {
+      // the test's name is the server's, given as it made the test
+      const made = answer.documents.find((one) => one.name === document.name)?.proposals[index];
+      if (made?.test) this.draft.chosen.set(made.test);
       this.draft.message.set(document.proposals[index].request);
       this.draft.chatMode.set('build');
       void this.router.navigate(['/build']);

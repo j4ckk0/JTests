@@ -89,9 +89,11 @@ describe('SuiteFromDocument', () => {
     button('Build it')?.click();
     const built = http.expectOne('api/documents/build');
     expect(built.request.body).toEqual({ site: 'shop', document: 'TeaShopManual', proposal: 0 });
-    built.flush(MANUAL);
+    built.flush({ ...MANUAL, documents: [{ ...MANUAL.documents[0], proposals: MANUAL.documents[0].proposals.map((proposal, place) =>
+      place === 0 ? { ...proposal, test: 'LogInWithAWrongPassword', built: true } : proposal) }] });
     await harness.fixture.whenStable();
     expect(TestBed.inject(Router).url).toBe('/build');
+    expect(TestBed.inject(BuildDraftService).chosen(), 'the test made, chosen in Build').toBe('LogInWithAWrongPassword');
     expect(TestBed.inject(BuildDraftService).message(), 'in Build\'s message box').toBe('Log in with a wrong password and check that an error is shown');
   });
 });
