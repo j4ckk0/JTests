@@ -36,6 +36,7 @@ import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.document.DocumentTests;
+import org.jtools.jtests.core.document.DocumentText;
 import org.jtools.jtests.core.document.Documents;
 import org.jtools.jtests.core.workbench.SavedTest;
 import org.jtools.jtests.core.workbench.Site;
@@ -51,7 +52,7 @@ final class DocumentsApi {
     private static final Logger LOG = Logger.getLogger(DocumentsApi.class.getName());
 
     static final String DOCUMENTS = WebServer.API + "/documents";
-    /** {@code {"site", "file", "content"}}: the document read, its file's name and text. */
+    /** {@code ?site=…&file=…}, the file as it is for body: the document read — a PDF, a Word file are no text. */
     static final String READ = WebServer.API + "/documents/read";
     static final String STOP = WebServer.API + "/documents/stop";
     /** {@code {"site", "allowed"}}: whether documents may be sent to a model not on this computer. */
@@ -69,9 +70,11 @@ final class DocumentsApi {
         Documents documents = application.documents();
         server.get(DOCUMENTS, answer(ex -> ex.query("site", ""), application))
                 .post(READ, answer(ex -> {
-                    Map<String, Object> body = ex.jsonObject();
-                    application.readDocument(text(body, "site"), text(body, "file"), text(body, "content"));
-                    return text(body, "site");
+                    String site = ex.query("site", "");
+                    // read no further than the largest file JTests reads: the request says nothing it must be believed on
+                    byte[] file = ex.getRequestBody().readNBytes(DocumentText.MOST_BYTES + 1);
+                    application.readDocument(site, ex.query("file", ""), file);
+                    return site;
                 }, application))
                 .post(STOP, answer(ex -> {
                     String site = text(ex.jsonObject(), "site");
@@ -124,7 +127,8 @@ final class DocumentsApi {
     }
 
     /**
-     * A site's documents: whether one would go to a model not on this computer the user has not let it go to, the reading
+     * A site's documents: whether one would go to a model not on this computer the user has not let it go to, whether
+     * the site was analysed — its map is what the model names the site's pages and buttons from —, the reading
      * under way or the last — the document, how many parts of how many, why it stopped short —, and what was proposed
      * from each document — its file, how many parts were left unread, whether its suite is made, and each test
      * proposed: its request, the part it comes from, whether it is chosen, its test's name, and whether that test is built.
@@ -136,6 +140,8 @@ final class DocumentsApi {
         Map<String, Object> out = Json.obj();
         out.put("site", site.id());
         out.put("askFirst", application.documentsAskFirst());
+        // the model names the site's pages, links and buttons from its map: an analysed site's proposals are better
+        out.put("siteAnalysed", !application.siteMaps().forPrompt(site).analysedAt().isEmpty());
         Map<String, Object> read = Json.obj();
         read.put("document", reading.document());
         read.put("running", reading.running());

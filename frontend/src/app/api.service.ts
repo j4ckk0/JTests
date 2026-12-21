@@ -340,6 +340,8 @@ export interface DocumentTests {
 export interface DocumentsAnswer {
   site: string;
   askFirst: boolean;
+  /** Whether the site was analysed: the model reads its map, to name its pages, links and buttons as the site does. */
+  siteAnalysed: boolean;
   reading: { document: string; running: boolean; done: number; of: number; note: string };
   documents: DocumentTests[];
 }
@@ -634,9 +636,12 @@ export class ApiService {
     return this.http.get<DocumentsAnswer>('api/documents', { params: { site } });
   }
 
-  /** Starts reading a document, its file's name and its text, to propose tests of the site from it. */
-  readDocument(site: string, file: string, content: string): Observable<DocumentsAnswer> {
-    return this.http.post<DocumentsAnswer>('api/documents/read', { site, file, content });
+  /** Starts reading a document, its file sent as it is — a PDF or a Word file is no text —, to propose tests of the site from it. */
+  readDocument(site: string, file: File): Observable<DocumentsAnswer> {
+    return this.http.post<DocumentsAnswer>('api/documents/read', file, {
+      params: { site, file: file.name },
+      headers: { 'Content-Type': 'application/octet-stream' },
+    });
   }
 
   stopDocument(site: string): Observable<DocumentsAnswer> {

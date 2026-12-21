@@ -65,6 +65,7 @@
     <playwright.version>1.65.2</playwright.version>
     <anthropic.version>3.17.0</anthropic.version>
     <xz.version>1.12</xz.version>
+    <pdfbox.version>3.0.8</pdfbox.version>
   </properties>
 
   <dependencyManagement>
@@ -136,6 +137,11 @@
         <groupId>org.tukaani</groupId>
         <artifactId>xz</artifactId>
         <version>${xz.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.pdfbox</groupId>
+        <artifactId>pdfbox</artifactId>
+        <version>${pdfbox.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>

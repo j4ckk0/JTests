@@ -25,9 +25,10 @@ Java code (JUnit 5 and Playwright) that is yours, runs anywhere, and plays back 
    the values at its limits and past them; a link's page opened by its address, a form sent with Enter; random clicks
    on the site's links and buttons until a page breaks. Each says how the site took it, and the one worth keeping
    becomes a test.
-5. **It proposes tests from a document.** Give it the site's user manual or a specification (text, Markdown, HTML):
-   the model reads it part by part and proposes the tests a tester would make of it. Tick those worth building; each
-   is built in the chat, and goes in the document's suite.
+5. **It proposes tests from a document.** Give it the site's user manual or a specification (Word, LibreOffice
+   Writer, PDF, text, Markdown, HTML): the model reads it part by part, with the site's map, and proposes the tests a
+   tester would make of it, naming the site's pages, buttons and fields as the site does. Tick those worth building;
+   each is built in the chat, and goes in the document's suite.
 6. **It exports it**:
    - as a **JTests file**, for another JTests — another computer, another environment;
    - as a **Maven or Gradle project**, to open in IntelliJ IDEA or Eclipse, or run in your build;
@@ -117,7 +118,9 @@ All of it, in detail: [the user guide](doc/USER-GUIDE.md#your-data).
 holds their licence texts in `licences/`, `jre/legal/` and `node/LICENSE`.
 
 - **In `jtests.jar`**: JToolsFramework, Playwright for Java, Anthropic's Java SDK and their dependencies (Apache
-  License 2.0 or MIT); XZ for Java (0BSD), which reads the FFmpeg archive JTests downloads; the page's Angular (MIT), RxJS (Apache License 2.0) and tslib (0BSD); JUnit 5, to compile and
+  License 2.0 or MIT); XZ for Java (0BSD), which reads the FFmpeg archive JTests downloads; Apache PDFBox (Apache License 2.0, with the
+  Liberation Sans font under the SIL Open Font License and Adobe's font data under their terms) and Commons Logging
+  (Apache License 2.0), which read a PDF a suite is made from; the page's Angular (MIT), RxJS (Apache License 2.0) and tslib (0BSD); JUnit 5, to compile and
   run the saved tests (Eclipse Public License 2.0, carried unmodified, its source at
   https://github.com/junit-team/junit5).
 - **Beside it**: a Java runtime (Eclipse Temurin, GPL v2 with the "Classpath" exception) and Node.js (MIT).
@@ -139,7 +142,8 @@ holds their licence texts in `licences/`, `jre/legal/` and `node/LICENSE`.
   llama.cpp's, cpp-httplib's and nlohmann/json's (MIT), BoringSSL's (Apache License 2.0), written beside the server.
 
 This is not legal advice: for a commercial distribution, have a lawyer read the terms. Playwright, Claude, Google
-Chrome, Microsoft Edge, FFmpeg, VLC, Ollama, Qwen, llama.cpp, GitHub, Hugging Face, Node.js, npm, TypeScript, IntelliJ IDEA, Eclipse, Maven, Gradle and the other product names here
+Chrome, Microsoft Edge, FFmpeg, VLC, Ollama, Qwen, llama.cpp, GitHub, Hugging Face, Node.js, npm, TypeScript, IntelliJ IDEA, Eclipse, Maven, Gradle, Microsoft Word,
+LibreOffice, Apache PDFBox, Adobe and the other product names here
 are trademarks of their respective owners. JTests is not affiliated with, nor endorsed by, any of them.
 
 ## Licence

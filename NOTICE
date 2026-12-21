@@ -23,6 +23,15 @@ https://github.com/microsoft/playwright-java. Its driver-bundle (a Node.js for e
 Anthropic Java SDK 3.17.0 (com.anthropic:anthropic-java, -core, -client-okhttp) — Maven Central — Apache License 2.0
 (and MIT for the contributions its LICENSE-MIT names) — https://github.com/anthropics/anthropic-sdk-java
 
+Apache PDFBox 3.0.8 (org.apache.pdfbox: pdfbox, pdfbox-io, fontbox) — Maven Central — Apache License 2.0 —
+https://pdfbox.apache.org — reads the text of a PDF a suite is made from. Copyright 2002-2026 The Apache Software
+Foundation; based on the original PDFBox project, Copyright (c) 2002-2007 www.pdfbox.org (BSD). Its LICENSE and NOTICE
+(licences/pdfbox/, licences/fontbox/, licences/pdfbox-io/) name what it carries with its own terms, as it carries it:
+the Adobe Glyph List and Zapf Dingbats Glyph List, the Adobe Font Metrics of the PDF Core 14 fonts and Adobe's CMaps
+(Adobe's terms, reproduced there), the Liberation Sans font (SIL Open Font License 1.1, carried within the software,
+never sold by itself), parts of TwelveMonkeys ImageIO (BSD), Unicode's BidiMirroring data (Unicode licence) and an ICC
+colour profile (CC0, public domain). JTests runs it on the user's computer only, never sending a document anywhere.
+
 JUnit 5.12.2 — to compile and run the saved tests (org.junit.jupiter: junit-jupiter, -api, -engine, -params;
 org.junit.platform 1.12.2: junit-platform-commons, -engine, -launcher, -suite, -suite-api, -suite-commons,
 -suite-engine) — Maven Central — Eclipse Public License 2.0 — https://junit.org/junit5/
@@ -52,6 +61,7 @@ Their dependencies, from Maven Central:
   SLF4J API 2.0.16 (org.slf4j)                                         MIT License
   XZ for Java 1.12 (org.tukaani:xz) — https://tukaani.org/xz/java.html  BSD Zero Clause License (0BSD): reads the
                                                                        FFmpeg build's .tar.xz JTests downloads
+  Apache Commons Logging 1.4.0 (commons-logging), PDFBox's               Apache License 2.0
 
 What those artifacts carry inside them, each with its licence file in licences/:
   jackson-core: FastDoubleParser and fast_float (MIT) — META-INF/FastDoubleParser-LICENSE, thirdparty-LICENSE

@@ -103,7 +103,8 @@ public final class JTests {
         this.conversation = new Conversation(build, this::keepTest, this::editSaved, siteId -> workbench.sites().login(siteId), ownAddress::refuseItself);
         this.siteMaps = new SiteMaps(workbench.workspace(), browsers, modelChoice::model, Clock.systemDefaultZone());
         this.variants = new Variants(browsers, workbench.sites(), workbench.library());
-        this.documents = new Documents(workbench.workspace(), workbench.sites(), workbench.library(), modelChoice::model);
+        this.documents = new Documents(workbench.workspace(), workbench.sites(), workbench.library(), modelChoice::model,
+                siteId -> site(siteId).isPresent() ? siteMaps.markdown(siteId) : "");
         this.settingsStore = settingsStore;
         build.useSiteMaps(new BuildMaps() {
             @Override
@@ -158,7 +159,7 @@ public final class JTests {
      * Starts reading a document to propose tests of the site from it: refused, before anything is sent, while the
      * model chosen is not on this computer and the user has not let documents be sent to it.
      */
-    public String readDocument(String siteId, String fileName, String content) {
+    public String readDocument(String siteId, String fileName, byte[] content) {
         if (documentsAskFirst()) throw new JTestsException(Said.of("documents.askRemote"));
         return documents.start(siteId, fileName, content);
     }

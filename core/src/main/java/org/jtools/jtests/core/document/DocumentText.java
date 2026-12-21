@@ -20,6 +20,7 @@ package org.jtools.jtests.core.document;
  * #L%
  */
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -32,15 +33,20 @@ import org.jtools.jtests.core.prompt.Passages.Passage;
 
 /**
  * A document a suite is proposed from — a user manual, a specification — read as its sections, each under its
- * headings: a text, Markdown, or an HTML page saved from a browser. Its text only: an HTML page's scripts, styles and
- * hidden parts are dropped, nothing it links to is fetched, nothing in it is run.
+ * headings: a text, Markdown, an HTML page saved from a browser, a Word or Writer document ({@link OfficeText}), a PDF
+ * ({@link PdfText}). Its text only: what a reader does not see is dropped, nothing it links to is fetched, nothing in
+ * it is run.
  */
 public final class DocumentText {
 
     /** The files read, by their extension. */
-    public static final List<String> EXTENSIONS = List.of("txt", "md", "markdown", "html", "htm");
+    public static final List<String> EXTENSIONS = List.of("txt", "md", "markdown", "html", "htm", "docx", "odt", "pdf");
     /** The longest document read: a manual of some hundred pages. */
     public static final int MOST_CHARS = 2_000_000;
+    /** The largest file read: a manual's PDF with its pictures. */
+    public static final int MOST_BYTES = 50_000_000;
+    /** Word's and Writer's older formats, which JTests does not read: saved as .docx or .odt first. */
+    private static final List<String> OLDER_OFFICE = List.of("doc", "rtf", "wpd", "sxw", "pages");
 
     private static final Pattern DROPPED = Pattern.compile(
             "(?is)<!--.*?-->|<(script|style|head|template|noscript|svg|nav|footer)\\b[^>]*>.*?</\\1\\s*>");
@@ -58,16 +64,39 @@ public final class DocumentText {
 
     private DocumentText() {}
 
-    /** The document's sections, read as its file's extension says; refused for another kind of file, an empty one, a too long one. */
-    public static List<Passage> sections(String fileName, String content) {
+    /**
+     * The document's text as Markdown, read as its file's extension says; refused for another kind of file, an empty
+     * one, a too large or too long one, one that cannot be read.
+     */
+    public static String markdown(String fileName, byte[] file) {
         String extension = extension(fileName);
+        if (OLDER_OFFICE.contains(extension)) throw new JTestsException(Said.of("documents.olderFormat", extension));
         if (!EXTENSIONS.contains(extension)) throw new JTestsException(Said.of("documents.format", String.join(", ", EXTENSIONS)));
-        if (content == null || content.isBlank()) throw new JTestsException(Said.of("documents.empty"));
-        if (content.length() > MOST_CHARS) throw new JTestsException(Said.of("documents.tooLong", MOST_CHARS / 1_000_000));
-        String markdown = extension.startsWith("htm") ? markdownOf(content) : content;
+        if (file == null || file.length == 0) throw new JTestsException(Said.of("documents.empty"));
+        if (file.length > MOST_BYTES) throw new JTestsException(Said.of("documents.tooLarge", MOST_BYTES / 1_000_000));
+        String markdown = switch (extension) {
+            case "docx" -> OfficeText.ofDocx(file);
+            case "odt" -> OfficeText.ofOdt(file);
+            case "pdf" -> PdfText.of(file);
+            case "html", "htm" -> markdownOf(decoded(file));
+            default -> decoded(file);
+        };
+        if (markdown.isBlank()) throw new JTestsException(Said.of("documents.empty"));
+        if (markdown.length() > MOST_CHARS) throw new JTestsException(Said.of("documents.tooLong", MOST_CHARS / 1_000_000));
+        return markdown;
+    }
+
+    /** A document's sections, each under its headings, from its Markdown; refused when none holds any text. */
+    public static List<Passage> sections(String markdown) {
         List<Passage> sections = Passages.ofMarkdown(markdown).stream().filter(section -> !section.text().isBlank()).toList();
         if (sections.isEmpty()) throw new JTestsException(Said.of("documents.empty"));
         return sections;
+    }
+
+    /** A text file's characters: UTF-8, as text editors and browsers save them, a byte order mark left out. */
+    private static String decoded(byte[] file) {
+        String text = new String(file, StandardCharsets.UTF_8);
+        return text.startsWith("\uFEFF") ? text.substring(1) : text;
     }
 
     /** A file's extension, in small letters: {@code md} for {@code Guide.MD}; empty when it has none. */

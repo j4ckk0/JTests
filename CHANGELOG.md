@@ -14,9 +14,12 @@ section as the notes.
   form sent with Enter. And it clicks at random on the site's links and buttons, none named like Log out or Delete nor
   showing the site's login, until a page breaks. A variant is kept as a test of its own, in the suite of the test's variants. The variants send the site's
   forms: JTests asks once for each site.
-- **A suite from a document** (*Suites* ▸ *From a document…*): a user manual or a specification, as a text, Markdown
-  or HTML file, read by the language model, which proposes the tests a tester would make of what it says. Tick those
-  to keep; *Build it* opens Build on each, its request in the message box; each built goes in the document's suite.
+- **A suite from a document** (*Suites* ▸ *From a document…*): a user manual or a specification, as a Word (.docx),
+  LibreOffice Writer (.odt), PDF, text, Markdown or HTML file, read by the language model with the site's map, which
+  proposes the tests a tester would make of what it says, naming the site's pages, links, buttons and fields as the
+  site does. Word's and Writer's hidden text, deleted revisions and comments are left out; a PDF is read with Apache
+  PDFBox (Apache License 2.0), its bookmarks as headings; a scanned or locked PDF is refused, saying why. Tick the
+  proposals to keep; *Build it* opens Build on each, its request in the message box; each built goes in the document's suite.
   A model not on this computer (Claude, or a server at another address) is sent the document only once you let it.
 - **The other views refuse in French too**: what Tests, Suites, Runs, Sites, Demos and the language model refuse when
   you ask is said in the page's language, as Build's chat is. Still in English: the notes of work under way (a model's

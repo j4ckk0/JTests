@@ -12,7 +12,7 @@ import { SuiteFromDocument } from './suite-from-document';
 import { Suites } from './suites';
 
 const NOTHING: DocumentsAnswer = {
-  site: 'shop', askFirst: false, reading: { document: '', running: false, done: 0, of: 0, note: '' }, documents: [],
+  site: 'shop', askFirst: false, siteAnalysed: true, reading: { document: '', running: false, done: 0, of: 0, note: '' }, documents: [],
 };
 const MANUAL: DocumentsAnswer = {
   ...NOTHING,
@@ -67,6 +67,31 @@ describe('SuiteFromDocument', () => {
     allowed.flush(NOTHING);
     harness.detectChanges();
     expect(button('Choose a document…')).toBeDefined();
+  });
+
+  it('sends the file chosen as it is, its name and the site beside it', async () => {
+    const { harness, http, page } = await opened(NOTHING);
+    const picker = page.querySelector('input[type=file]') as HTMLInputElement;
+    expect(picker.accept).toContain('.pdf');
+    const pdf = new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], 'Bank manual.pdf', { type: 'application/pdf' });
+    Object.defineProperty(picker, 'files', { value: [pdf] });
+    picker.dispatchEvent(new Event('change'));
+    const read = http.expectOne((request) => request.url === 'api/documents/read');
+    expect(read.request.body).toBe(pdf);
+    expect(read.request.params.get('site')).toBe('shop');
+    expect(read.request.params.get('file')).toBe('Bank manual.pdf');
+    expect(read.request.headers.get('Content-Type')).toBe('application/octet-stream');
+    read.flush({ ...NOTHING, reading: { document: 'BankManual', running: true, done: 0, of: 3, note: '' } });
+    harness.detectChanges();
+    expect(page.textContent).toContain('Reading BankManual');
+  });
+
+  it('asks to analyse the site first when it has no map, the model naming its pages from it', async () => {
+    expect((await opened({ ...NOTHING, siteAnalysed: false })).page.querySelector('.hint')?.textContent).toContain('has not been analysed yet');
+  });
+
+  it('says nothing of the map once the site is analysed', async () => {
+    expect((await opened(NOTHING)).page.querySelector('.hint')).toBeNull();
   });
 
   it('says how many parts of a stopped document were left unread', async () => {

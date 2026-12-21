@@ -39,6 +39,7 @@ import org.jtools.framework.server.WebServer;
 import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.document.DocumentText;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.Browser.BrowserException;
 import org.jtools.jtests.core.port.ModelSettingsStore;
@@ -99,6 +100,12 @@ class JTestsApiTest {
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(server.url() + path.substring(1)));
         if (jsonBody != null) request.POST(HttpRequest.BodyPublishers.ofString(jsonBody)).header("Content-Type", "application/json");
         return http.send(request.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    /** A file sent as it is, as the page sends a document. */
+    private HttpResponse<String> sendFile(String path, byte[] file) throws Exception {
+        return http.send(HttpRequest.newBuilder(URI.create(server.url() + path.substring(1))).POST(HttpRequest.BodyPublishers.ofByteArray(file))
+                .header("Content-Type", "application/octet-stream").build(), HttpResponse.BodyHandlers.ofString());
     }
 
     private Object json(String path, String jsonBody) throws Exception {
@@ -334,14 +341,17 @@ class JTestsApiTest {
         assertEquals(List.of(), none.get("documents"));
         json(JTestsApi.MODEL, "{\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"apiKey\":\"sk-ant-secret\"}");
         assertEquals(true, ((Map<?, ?>) json(DocumentsApi.DOCUMENTS + "?site=shop", null)).get("askFirst"));
-        HttpResponse<String> refused = send(DocumentsApi.READ, "{\"site\":\"shop\",\"file\":\"manual.md\",\"content\":\"# Orders\\nOpen the orders.\"}");
+        HttpResponse<String> refused = sendFile(DocumentsApi.READ + "?site=shop&file=manual.md", "# Orders\nOpen the orders.".getBytes(StandardCharsets.UTF_8));
         assertEquals(409, refused.statusCode());
         assertTrue(refused.body().contains("not on this computer"), refused.body());
 
         assertEquals(false, ((Map<?, ?>) json(DocumentsApi.ALLOW_REMOTE, "{\"site\":\"shop\",\"allowed\":true}")).get("askFirst"));
-        HttpResponse<String> pdf = send(DocumentsApi.READ, "{\"site\":\"shop\",\"file\":\"manual.pdf\",\"content\":\"%PDF\"}");
-        assertEquals(409, pdf.statusCode());
-        assertTrue(pdf.body().contains("text, Markdown or HTML"), pdf.body());
+        HttpResponse<String> sheet = sendFile(DocumentsApi.READ + "?site=shop&file=figures.xlsx", new byte[] {'P', 'K', 3, 4});
+        assertEquals(409, sheet.statusCode());
+        assertTrue(sheet.body().contains("Word (.docx), LibreOffice Writer (.odt) or PDF"), sheet.body());
+        HttpResponse<String> large = sendFile(DocumentsApi.READ + "?site=shop&file=manual.pdf", new byte[DocumentText.MOST_BYTES + 10]);
+        assertEquals(409, large.statusCode());
+        assertTrue(large.body().contains("larger than JTests reads"), large.body());
         assertEquals(409, send(DocumentsApi.BUILD, "{\"site\":\"shop\",\"document\":\"Manual\",\"proposal\":0}").statusCode(), "no such document");
     }
 

@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -124,8 +125,8 @@ class DocumentsTest {
         Documents documents = new Documents(workbench.workspace(), workbench.sites(), workbench.library(), () -> answering(
                 "Here are the tests:\n- Log in with a wrong password and check that \"Wrong username or password\" is shown\n- Log in as alice.tester and check the home page",
                 "1. Add a box of tea to the basket and check that the badge counts 1\n2) Add two boxes of tea and check that the badge counts 2",
-                "- Pay with an expired card and check that \"Card expired\" is shown\n- Add two boxes of tea and check that the badge counts 2"));
-        String name = documents.start(shop.id(), "docs/Tea shop manual.md", MANUAL);
+                "- Pay with an expired card and check that \"Card expired\" is shown\n- Add two boxes of tea and check that the badge counts 2"), site -> "");
+        String name = documents.start(shop.id(), "docs/Tea shop manual.md", MANUAL.getBytes(StandardCharsets.UTF_8));
         assertEquals("TeaShopManual", name);
         Documents.Reading read = waitFor(documents, shop.id());
         assertFalse(read.running());
@@ -170,7 +171,7 @@ class DocumentsTest {
 
     @Test
     void readsATextMarkdownOrAnHtmlPageAndNothingElse() {
-        List<Passage> page = DocumentText.sections("guide.html", """
+        List<Passage> page = sections("guide.html", """
                 <html><head><title>Guide</title><script>steal()</script></head><body><nav>Home | Shop</nav>
                 <h1>Guide</h1><h2>Paying &amp; refunds</h2><p>Pay with a card.<br>Refunds take 3&nbsp;days.</p>
                 <ul><li>Card</li><li>Voucher</li></ul><div hidden>secret</div><p class="overflow-hidden">Kept <input type="hidden" name="t">too</p><p class="x hidden y z" title="see hidden fees">Also kept</p><p data-x='a hidden b' hidden>gone</p></body></html>""");
@@ -178,8 +179,56 @@ class DocumentsTest {
         String all = page.stream().map(Passage::quoted).reduce("", String::concat);
         assertTrue(all.contains("Pay with a card.") && all.contains("Refunds take 3 days.") && all.contains("Voucher") && all.contains("Kept too") && all.contains("Also kept") && !all.contains("gone"), all);
         assertFalse(all.contains("steal") || all.contains("Home | Shop") || all.contains("secret"), all);
-        assertEquals("documents.format", assertThrows(JTestsException.class, () -> DocumentText.sections("manual.pdf", "%PDF")).said().key());
-        assertEquals("documents.empty", assertThrows(JTestsException.class, () -> DocumentText.sections("empty.md", "  \n")).said().key());
+        assertEquals("documents.format", assertThrows(JTestsException.class, () -> sections("figures.xlsx", "PK")).said().key());
+        assertEquals("documents.olderFormat", assertThrows(JTestsException.class, () -> sections("manual.doc", "\u00D0\u00CF")).said().key());
+        assertEquals("documents.unreadable", assertThrows(JTestsException.class, () -> sections("manual.pdf", "%PDF")).said().key());
+        assertEquals("documents.empty", assertThrows(JTestsException.class, () -> sections("empty.md", "  \n")).said().key());
+        assertEquals("Guide", sections("guide.md", "\uFEFF## Guide\n\nPay with a card.").getFirst().heading(), "a byte order mark is no text");
+    }
+
+    private static List<Passage> sections(String fileName, String text) {
+        return DocumentText.sections(DocumentText.markdown(fileName, text.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
+    void givesTheModelTheSitesMapPagesAPartNamesNeverItsLogin() throws Exception {
+        String map = """
+                # Site map — https://shop.example
+
+                A tea shop: its teas, a basket, an account. Log in as alice.tester.
+
+                ## Pages
+
+                ### /basket
+                - Title: Your basket
+                - Buttons and fields: button "Empty the basket", button "Pay"
+
+                ### /contact
+                - Title: Write to us
+                """;
+        List<String> questions = new ArrayList<>();
+        LanguageModel roomy = new LanguageModel() {
+            @Override
+            public String answer(ModelRequest request) {
+                questions.add(request.question());
+                return "- Add a box of tea to the basket and check that the badge counts 1";
+            }
+
+            @Override
+            public String describe() { return "scripted"; }
+
+            @Override
+            public int maxPageChars() { return 6_000; }
+        };
+        Documents documents = new Documents(workbench.workspace(), workbench.sites(), workbench.library(), () -> roomy,
+                site -> site.equals(shop.id()) ? map : "");
+        documents.start(shop.id(), "Tea shop manual.md", MANUAL.getBytes(StandardCharsets.UTF_8));
+        waitFor(documents, shop.id());
+        String question = String.join("\n", questions);
+        assertTrue(question.contains("<<<MAP") && question.contains("A tea shop: its teas") && question.contains("button \"Empty the basket\""), question);
+        assertFalse(question.contains("/contact"), "a page the part does not name: " + question);
+        assertFalse(question.contains("alice.tester") || question.contains("s3cret-Pa55"), question);
+        assertTrue(question.indexOf("MAP>>>") < question.indexOf("The document's part"), "the part last: " + question);
     }
 
     @Test

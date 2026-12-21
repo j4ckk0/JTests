@@ -1,11 +1,10 @@
 import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { TextPipe, TextsService } from '@jtools/web';
+import { TextPipe } from '@jtools/web';
 import { ApiService, DocumentTests, DocumentsAnswer } from '../api.service';
 import { BuildDraftService } from '../build/build-draft.service';
 import { CallStatus } from '../shared/call-status';
 import { DeleteButton } from '../shared/delete-button';
-import { readText } from '../shared/download';
 import { readAgainWhile } from '../shared/poll';
 import { TextCountPipe } from '../shared/text-count';
 import { ViewCall } from '../shared/view-call';
@@ -13,9 +12,10 @@ import { SiteSelectionService } from '../site-selection.service';
 import { SuitesState } from './suites';
 
 /**
- * A suite from a document — a user manual, a specification, as a text, Markdown or HTML file —: the document read by
- * the language model, which proposes the tests a tester would make of it; those chosen built one by one in Build, each
- * going into the document's suite as it is saved. The server decides all of it; the page reads the file, and shows.
+ * A suite from a document — a user manual, a specification, as a Word, Writer, PDF, text, Markdown or HTML file —: the
+ * document read by the language model, with the site's map, which proposes the tests a tester would make of it; those
+ * chosen built one by one in Build, each going into the document's suite as it is saved. The server decides all of it,
+ * reading the file too; the page sends the file as it is, and shows.
  */
 @Component({
   selector: 'app-suite-from-document',
@@ -38,12 +38,15 @@ import { SuitesState } from './suites';
             <a routerLink="/model">{{ 'documents.chooseLocal' | t }}</a>
           </div>
         } @else {
+          @if (!answer.siteAnalysed) {
+            <p class="hint">{{ 'documents.analyseFirst' | t }} <a routerLink="/build">{{ 'documents.analyseWhere' | t }}</a></p>
+          }
           <div class="row">
             <button type="button" (click)="picker.click()" [disabled]="!!call.busy()">{{ 'documents.choose' | t }}</button>
             <span class="muted small">{{ 'documents.formats' | t }}</span>
           </div>
         }
-        <input #picker type="file" accept=".txt,.md,.markdown,.html,.htm,text/plain,text/markdown,text/html" hidden
+        <input #picker type="file" accept=".txt,.md,.markdown,.html,.htm,.docx,.odt,.pdf,text/plain,text/markdown,text/html,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text" hidden
                [attr.aria-label]="'documents.fileLabel' | t" (change)="read(picker)" />
         @if (answer.reading.note) {
           <p class="muted">{{ answer.reading.note }}</p>
@@ -99,6 +102,11 @@ import { SuitesState } from './suites';
       padding: 0.5rem 0.75rem;
       border-left: 3px solid var(--error-text);
     }
+    .hint {
+      margin: 0;
+      padding: 0.5rem 0.75rem;
+      border-left: 3px solid var(--border);
+    }
     .document {
       padding: 0.75rem;
       border: 1px solid var(--border);
@@ -124,7 +132,6 @@ export class SuiteFromDocument {
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
   private readonly state = inject(SuitesState);
-  private readonly texts = inject(TextsService);
   private readonly draft = inject(BuildDraftService);
   protected readonly selection = inject(SiteSelectionService);
   protected readonly call = new ViewCall();
@@ -145,15 +152,12 @@ export class SuiteFromDocument {
     );
   }
 
-  /** A file chosen: its text read here and sent; the picker emptied, so that the same file can be chosen again. */
+  /** A file chosen: sent as it is, the server reading it; the picker emptied, so that the same file can be chosen again. */
   protected read(picker: HTMLInputElement): void {
     const file = picker.files?.[0];
     picker.value = '';
     if (!file) return;
-    readText(file).then(
-      (text) => this.call.send('documents.sending', this.api.readDocument(this.selection.selectedId(), file.name, text), (answer) => this.answer.set(answer)),
-      () => this.call.fail(this.texts.t('import.unreadable', file.name)),
-    );
+    this.call.send('documents.sending', this.api.readDocument(this.selection.selectedId(), file), (answer) => this.answer.set(answer));
   }
 
   protected stop(): void {

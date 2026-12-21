@@ -213,22 +213,26 @@ suite.
 
 Give JTests the site's user manual or a specification. The model proposes the tests a tester would make of it.
 
-1. In **Suites**, click **From a document…**, then **Choose a document…**. It takes a text, Markdown or HTML file.
-   Save a PDF or a Word document as one of those first.
-2. The model reads it part by part. *Part 3 of 16* shows how far it is, and **Stop** keeps what was proposed until
+1. **Analyse the site first** (task 4): the model reads the site's map with the document, and names the pages, links,
+   buttons and fields as the site does.
+2. In **Suites**, click **From a document…**, then **Choose a document…**. It takes a Word (.docx), LibreOffice
+   Writer (.odt), PDF, text, Markdown or HTML file. Save an older Word file (.doc) as .docx first; for a scanned PDF,
+   make its text readable first (OCR).
+3. The model reads it part by part. *Part 3 of 16* shows how far it is, and **Stop** keeps what was proposed until
    then. The document then says how many of its parts were not read.
-3. Each proposal is a request in plain words, under the heading it came from: *Log in with a wrong password and check
+4. Each proposal is a request in plain words, under the heading it came from: *Log in with a wrong password and check
    that "Wrong username or password" is shown*. Tick those worth building.
-4. **Build it** opens Build on a new test, named after what the user does, with the request in the message box. Read
+5. **Build it** opens Build on a new test, named after what the user does, with the request in the message box. Read
    it, change it if you like, and click **Send**.
-5. Each test you build goes in the document's suite, named after the file: *BankManual*, titled *From Bank manual.md*.
+6. Each test you build goes in the document's suite, named after the file: *BankManual*, titled *From Bank manual.md*.
 
 ![A suite from a document: the tests proposed from a bank's manual, each under the heading it came from](images/suite-from-document.png)
 
 On a local model without a graphics card, each part takes a few minutes: a long manual takes the better part of an
-hour. Stop when you have enough; the proposals are kept until you click **Forget**. The document itself is never kept, nor logged. A small model
-proposes fewer tests, and sometimes a step alone or the same test twice; what you tick is what gets built. A larger
-model proposes better.
+hour. Stop when you have enough; the proposals are kept until you click **Forget**. The document itself is never
+kept, nor logged. A small model proposes fewer tests, and sometimes a step alone, the same test twice, or a check of
+what a page lists rather than of what the document says; what you tick is what gets built. A larger model proposes
+better.
 
 If the site's login was given this session, it is taken out of the document before the model reads it. If the
 document prints a test account, give the login first. A model that is not on this computer (Claude, or a server at

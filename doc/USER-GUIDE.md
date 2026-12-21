@@ -265,10 +265,16 @@ New* nor *Delete*: a run starts from *Run*, and *Stop* ends one under way.
 | **Language model** | An integrated model — *Download a model…* (llama.cpp and Qwen3-1.7B, fetched from their authors) or *Import a model…* (llama.cpp's release archive, then a GGUF model, each downloaded by you, by its path on this computer), then *Use it* or *Delete* —; Ollama (its address and a model); a server (its address, model and key); or Claude (`claude-opus-5-5`, your API key). |
 
 **A suite from a document** (*Suites* ▸ *From a document…*): give JTests a user manual or a specification of the
-site, as a text, Markdown or HTML file (save a PDF or a Word document as one of them first). The language model reads it
-part by part — a part per heading, the site's login taken out of it first when you gave it this session (give it
-before, if the document prints a test account) — and proposes the tests a tester would make
-of what it says, each as a request: *Log in with a wrong password and check that “Wrong username or password” is shown*.
+site, as a Word (.docx), LibreOffice Writer (.odt), PDF, text, Markdown or HTML file. An older Word file (.doc) or an
+RTF is saved as .docx or .odt first; a scanned PDF, its text made readable first (OCR); a PDF locked by a password, or
+whose author forbids copying its text, is refused. JTests reads what a reader sees: a Word or Writer document's hidden
+text, deleted revisions, comments and notes are left out, a PDF's bookmarks are its headings (else its pages). The
+language model reads it part by part — a part per heading, the site's login taken out of it first when you gave it
+this session (give it before, if the document prints a test account) —, with the site's map: what the site is, and
+the pages the part names, so that the tests name its pages, links, buttons and fields as the site does (analyse the
+site first: the page says so when it is not). It proposes the tests a tester would make of what the document says —
+never of what the map alone shows —, each as a request: *Log in with a wrong password and check that “Wrong username
+or password” is shown*.
 It leaves out what a user does not do on a page: the company, prices, the law, how fast the site is. You tick the
 proposals to keep, and **Build it** opens Build on a new test, named after what the user does, with the request in the
 message box: read it, change it if you like, and send it. As Build saves each one, it goes in the document's suite,

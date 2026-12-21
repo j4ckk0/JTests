@@ -27,6 +27,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
 
@@ -37,6 +38,7 @@ import org.jtools.jtests.core.SiteJobs;
 import org.jtools.jtests.core.StoppableWork;
 import org.jtools.jtests.core.port.LanguageModel.ModelException;
 import org.jtools.jtests.core.port.LanguageModel;
+import org.jtools.jtests.core.prompt.Passages;
 import org.jtools.jtests.core.prompt.Passages.Passage;
 import org.jtools.jtests.core.prompt.ProposalPrompt;
 import org.jtools.jtests.core.script.JavaNames;
@@ -59,6 +61,8 @@ public final class Documents {
 
     /** The most a part of a document takes, whatever the model would take: a small model's context, and its speed. */
     static final int PART_CHARS = 6_000;
+    /** The most of the site's map given with a part — the pages its words name, after what the site is —, and never more than a third of the room. */
+    static final int MOST_MAP = 2_500;
     /** The most tests proposed from one document: more than a person builds, fewer than the model could list. */
     static final int MOST_PROPOSALS = 40;
 
@@ -74,15 +78,18 @@ public final class Documents {
     private final Sites sites;
     private final TestLibrary library;
     private final Supplier<LanguageModel> models;
+    private final Function<String, String> maps;
     private final Map<String, Reading> readings = new ConcurrentHashMap<>();
     private final SiteJobs jobs = new SiteJobs("document");
     private final Object records = new Object();
 
-    public Documents(Workspace workspace, Sites sites, TestLibrary library, Supplier<LanguageModel> models) {
+    /** {@code maps}: a site's map as its file says it, the user's notes with it; empty when it has none. */
+    public Documents(Workspace workspace, Sites sites, TestLibrary library, Supplier<LanguageModel> models, Function<String, String> maps) {
         this.workspace = workspace;
         this.sites = sites;
         this.library = library;
         this.models = models;
+        this.maps = maps;
     }
 
     /** The site's reading under way, or its last this session; {@link Reading#NONE} before any. */
@@ -97,15 +104,15 @@ public final class Documents {
     }
 
     /**
-     * Starts reading a document, its text as the file holds it: refused for a file it cannot read ({@link DocumentText}),
+     * Starts reading a document, its file as it is: refused for a file it cannot read ({@link DocumentText}),
      * while the site reads one already, and without a model. The site's login is taken out of it before the model reads
      * it — a manual may print a test account's. Its name is the file's, made a class name, and another's when that one is
      * taken by a test, a suite or another document of the site.
      */
-    public String start(String siteId, String fileName, String content) {
+    public String start(String siteId, String fileName, byte[] content) {
         sites.require(siteId);
         Credentials login = sites.login(siteId);
-        List<Passage> sections = DocumentText.sections(fileName, login.scrub(content));
+        List<Passage> sections = DocumentText.sections(login.scrub(DocumentText.markdown(fileName, content)));
         LanguageModel model = models.get();
         String name;
         synchronized (readings) {
@@ -113,15 +120,30 @@ public final class Documents {
             name = freeName(siteId, JavaNames.fromWords(baseName(fileName)));
             readings.put(siteId, new Reading(name, true, 0, 0, Said.NOTHING));
         }
-        List<List<Passage>> parts = parts(sections, Math.min(PART_CHARS, model.maxPageChars()));
+        // the site's map, for the model to name the site's pages, buttons and fields as the site does: room taken from the part
+        String map = maps.apply(siteId);
+        List<Passage> mapPages = map == null || map.isBlank() ? List.of() : Passages.ofSiteMap(login.scrub(map));
+        int room = Math.min(PART_CHARS, model.maxPageChars());
+        int mapRoom = mapPages.isEmpty() ? 0 : Math.min(MOST_MAP, room / 3);
+        List<List<Passage>> parts = parts(sections, room - mapRoom);
         // the file's name, never the folders it was in on the user's computer
         String path = fileName.strip().replace('\\', '/');
         String file = login.scrub(path.substring(path.lastIndexOf('/') + 1));
-        jobs.start(siteId, Said.of("documents.stopped").english(), job -> read(siteId, name, file, parts, model, job));
+        jobs.start(siteId, Said.of("documents.stopped").english(), job -> read(siteId, name, file, parts, new MapPages(mapPages, mapRoom), model, job));
         return name;
     }
 
-    private void read(String siteId, String name, String file, List<List<Passage>> parts, LanguageModel model, StoppableWork job) {
+    /** The site's map's pages, and how much of them goes with a part. */
+    private record MapPages(List<Passage> pages, int room) {
+        /** What the site is, then the pages this part's words name, each under its address: never in brackets, which a model copies. */
+        String forPart(List<Passage> part) {
+            if (pages.isEmpty()) return "";
+            return String.join("\n\n", Passages.chosen(Passages.text(part), pages, 1, room).stream()
+                    .map(page -> page.heading().isEmpty() ? page.text() : "Page " + page.heading() + ":\n" + page.text()).toList());
+        }
+    }
+
+    private void read(String siteId, String name, String file, List<List<Passage>> parts, MapPages map, LanguageModel model, StoppableWork job) {
         List<ProposedTest> proposals = new ArrayList<>();
         Said note = Said.NOTHING;
         int done = 0;
@@ -131,7 +153,9 @@ public final class Documents {
             for (SavedTest test : library.tests(siteId)) known.add(plain(test.request()));
             for (List<Passage> part : parts) {
                 if (job.stopAsked() || proposals.size() >= MOST_PROPOSALS) break;
-                String answer = job.waitFor(() -> model.answer(ProposalPrompt.of(part)));
+                // what the site is, then the map's pages this part's words name
+                String partMap = map.forPart(part);
+                String answer = job.waitFor(() -> model.answer(ProposalPrompt.of(part, partMap)));
                 // what is kept and shown never holds the site's login, whatever the model says
                 for (String request : ProposalPrompt.read(sites.login(siteId).scrub(answer))) {
                     // once each, and never a test the site has already

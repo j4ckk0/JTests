@@ -21,6 +21,11 @@
       <groupId>org.tukaani</groupId>
       <artifactId>xz</artifactId>
     </dependency>
+    <!-- reads the text of a PDF a suite is made from (core/document) -->
+    <dependency>
+      <groupId>org.apache.pdfbox</groupId>
+      <artifactId>pdfbox</artifactId>
+    </dependency>
   </dependencies>
 
   <build>
