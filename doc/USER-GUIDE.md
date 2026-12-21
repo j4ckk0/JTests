@@ -146,6 +146,24 @@ a map that reached every page its links lead to, an address it does not know is 
 
 JTests also lists your tests with their last result, groups them into suites, and follows each run live.
 
+**Variants, the monkey test** (*Tests* ▸ a test ▸ *Variants*) plays a test again out of sight, once for each value worth
+trying in each field it types in or list it chooses from, read from what the field says it accepts: empty, spaces,
+the shortest and longest allowed and one character past them (1,000 characters when it sets no limit), accents and
+emoji, quotes and `<b>`; for a number its minimum and maximum and one step past them, zero, a negative, a value
+between two steps; for a date its bounds and a day past them; a wrong e-mail, address or phone number; a value its
+pattern refuses; a list's other choices. It never varies the login, a password, a one-time code, a card's number or a
+file. Each variant is the test with that one value changed, and stops at the first step where the site takes it
+otherwise than the test: another page (its address, status, title or headings), a step that can no longer be done, a
+check that no longer holds. The page then says what the site showed there — its messages, the fields it or the
+browser refused, a dialog, a script's error — and offers the checks that held there, each verified first, such as
+*“Above your daily limit of 1000.” is shown*. **Keep as a test** saves that variant cut at that step, verifying the
+check you chose, in the suite *<Test>Variants*; a variant the site took as the test is kept whole. A value the field
+would not take as it is (a `maxlength` cuts it) says nothing of the site, and is marked so.
+The variants send the site's forms with what they type, and the site may keep it — a transfer of 5,000, a name of
+1,000 characters: JTests asks once for each site whether they may, and keeps your answer with the site (asked again
+when its address changes). Play them on a test site, or with a test account. A test logged in by hand has no
+variants: nobody can log in out of sight.
+
 ## Download
 
 The releases are on [the Releases page](https://github.com/j4ckk0/JTests/releases). Each archive is a folder to

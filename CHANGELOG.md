@@ -5,6 +5,14 @@ section as the notes.
 
 ## 1.7.0
 
+- **Variants, the monkey test** (*Tests* ▸ a test ▸ *Variants*): the test played again out of sight with the values worth
+  trying in each of its fields, read from what each field accepts — empty, too short or too long, its bounds and just
+  past them, a wrong format, a list's other choices; never the login, a password or a card's number —, each stopped
+  where the site takes it otherwise than the test, with what the site showed there and the checks that held, verified
+  first. A variant is kept as a test of its own, in the suite of the test's variants. The variants send the site's
+  forms: JTests asks once for each site.
+- **A greyed Demo says why** it waits (a message JTests works on, a showing, no test chosen, no actions yet), and Build
+  reads its state again when you come back to the page.
 - **Getting a model**: JTests comes without one. The simplest is Ollama (https://ollama.com/download) running
   `qwen3:1.7b`. Without Ollama, *File ▸ Download a model…* fetches llama.cpp and Qwen3-1.7B from their authors; or
   download them yourself and import them, in this order (*File ▸ Import a model…*): llama.cpp's archive for your
