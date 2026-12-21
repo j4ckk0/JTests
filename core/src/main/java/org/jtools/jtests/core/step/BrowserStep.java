@@ -41,7 +41,8 @@ public record BrowserStep(StepAction action, Target target, String value, String
         if (action.needsTarget() != (target != null)) {
             throw new IllegalArgumentException(action.jsonName() + (action.needsTarget() ? " needs a target" : " takes no target"));
         }
-        if (action.needsValue() && (value == null || value.isEmpty())) {
+        // a fill may empty its field — a test's variant does —, never leave its value out
+        if (action.needsValue() && (value == null || value.isEmpty() && action != StepAction.FILL)) {
             throw new IllegalArgumentException(action.jsonName() + " needs a value");
         }
         if (!action.needsValue()) value = null;

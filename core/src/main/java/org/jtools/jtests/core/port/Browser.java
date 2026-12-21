@@ -105,6 +105,25 @@ public interface Browser extends AutoCloseable {
     /** How many elements of the page the target finds: a step is proposed only when it finds exactly one. */
     int count(Target target) throws BrowserException;
 
+    /**
+     * What a field accepts, as the page itself says it, for the limit values a variant of a test types there: its
+     * control ({@code textbox}, {@code spinbutton}, {@code combobox}…), its input type ({@code number}, {@code email}…,
+     * empty for text), whether it is required, its {@code min}, {@code max} and {@code step} (empty when it has none), its
+     * {@code minlength} and {@code maxlength} (-1 when it has none), its {@code pattern}, and a list's options. Whether it
+     * is secret — a password, a one-time code, a card's number, a file —, which no variant ever types in.
+     */
+    record FieldLimits(String control, String type, boolean required, String min, String max, String step, int minLength, int maxLength,
+            String pattern, List<String> options, boolean secret) {
+        public FieldLimits {
+            options = List.copyOf(options);
+        }
+    }
+
+    /** The limits of the first element the target finds ({@link FieldLimits}). */
+    default FieldLimits limits(Target target) throws BrowserException {
+        throw new BrowserException("This browser cannot read a field's limits.");
+    }
+
     /** Draws a frame around the step's element, its caption beside it, numbered; a {@code navigate} shows its caption alone. */
     void highlight(BrowserStep step, int number) throws BrowserException;
 

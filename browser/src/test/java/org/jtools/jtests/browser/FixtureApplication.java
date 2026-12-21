@@ -96,6 +96,18 @@ public final class FixtureApplication implements AutoCloseable {
             } else {
                 page(exchange, "Login", loginForm("Wrong login or password."));
             }
+        } else if (path.equals("/transfer")) {
+            // open without a login and linked from nowhere, as /showing: fields that say what they accept, for the limit values of a test's variants
+            page(exchange, "Transfer", """
+                    <h1>New transfer</h1>
+                    <form method="post" action="/orders">
+                      <label for="payee">Payee</label> <select id="payee"><option>Flat 4B rent</option><option>Water</option><option>Gas</option></select>
+                      <label for="amount">Amount</label> <input id="amount" type="number" min="1" max="5000" step="0.01" required>
+                      <label for="reference">Reference</label> <input id="reference" minlength="2" maxlength="18" required>
+                      <label for="postcode">Postcode</label> <input id="postcode" pattern="[0-9]{5}">
+                      <label for="card">Card</label> <input id="card" autocomplete="cc-number">
+                      <button type="submit">Continue</button>
+                    </form>""");
         } else if (path.equals("/showing")) {
             // linked from nowhere, so that the site map never sees it, and open without a login: what "Let me show you" records
             page(exchange, "Showing", """

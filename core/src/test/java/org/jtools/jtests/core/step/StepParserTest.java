@@ -39,6 +39,18 @@ class StepParserTest {
     }
 
     @Test
+    void takesAFieldEmptiedFromAPlanNeverFromAModel() throws Exception {
+        String emptied = "{\"action\":\"fill\",\"target\":{\"by\":\"label\",\"name\":\"Reference\"},\"value\":\"\",\"caption\":\"Empty the reference\"}";
+        assertThrows(InvalidStepException.class, () -> parse(emptied), "a model's fill types something");
+        BrowserStep stored = StepParser.stored((java.util.Map<?, ?>) org.jtools.framework.support.Json.parse(emptied), ORIGIN);
+        assertEquals(StepAction.FILL, stored.action());
+        assertEquals("", stored.value(), "a variant of a test empties the field");
+        assertThrows(InvalidStepException.class, () -> StepParser.stored((java.util.Map<?, ?>) org.jtools.framework.support.Json.parse(
+                "{\"action\":\"select\",\"target\":{\"by\":\"label\",\"name\":\"Payee\"},\"value\":\"\",\"caption\":\"Choose nothing\"}"), ORIGIN),
+                "only a fill may be empty");
+    }
+
+    @Test
     void readsAStepFromTheJsonInTheAnswer() throws Exception {
         NextStep next = parse("Sure!\n```json\n{\"action\":\"click\",\"target\":{\"by\":\"role\",\"role\":\"button\",\"name\":\"Save\"},\"caption\":\"Save it\"}\n```");
         BrowserStep step = assertInstanceOf(NextStep.Proposed.class, next).step();

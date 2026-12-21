@@ -52,7 +52,9 @@ public final class StepParser {
     private static final Pattern KEY = Pattern.compile("[A-Za-z0-9]+(\\+[A-Za-z0-9]+)*");
     /** The longest explanation a step may have: a sentence or two. */
     public static final int MAX_CAPTION = 300;
-    private static final int MAX_TEXT = 500, MAX_VALUE = 2000;
+    private static final int MAX_TEXT = 500;
+    /** The longest value a step may type: a plan holds no more. */
+    public static final int MAX_VALUE = 2000;
     private static final String DONE = "done";
     /** The closed sets, as the model is told them when it strays: from the enums, so that they never drift. */
     private static final String ACTIONS = Arrays.stream(StepAction.values()).map(StepAction::jsonName).collect(Collectors.joining(", "));
@@ -65,19 +67,20 @@ public final class StepParser {
      * field by field. A {@code navigate} must stay on the application's origin.
      */
     public static NextStep parse(String answer, URI applicationOrigin) throws InvalidStepException {
-        return fromJson(jsonObjectIn(answer), applicationOrigin);
+        return fromJson(jsonObjectIn(answer), applicationOrigin, false);
     }
 
     /**
      * A step stored in a plan, or one the user showed, read with the very checks a model's answer goes through: a
-     * file, or a page's words, is not trusted either.
+     * file, or a page's words, is not trusted either. One thing more is allowed than of a model: a {@code fill} with an
+     * empty value, which empties the field — what a test's variant tries, never a step a model proposes.
      */
     public static BrowserStep stored(Map<?, ?> json, URI applicationOrigin) throws InvalidStepException {
-        if (fromJson(json, applicationOrigin) instanceof NextStep.Proposed(BrowserStep step)) return step;
+        if (fromJson(json, applicationOrigin, true) instanceof NextStep.Proposed(BrowserStep step)) return step;
         throw new InvalidStepException("A plan's step is an action, not \"done\".");
     }
 
-    private static NextStep fromJson(Map<?, ?> json, URI applicationOrigin) throws InvalidStepException {
+    private static NextStep fromJson(Map<?, ?> json, URI applicationOrigin, boolean emptyFill) throws InvalidStepException {
         String actionName = string(json, "action", 40);
         if (actionName == null) throw new InvalidStepException("The answer has no \"action\".");
         if (DONE.equals(actionName)) {
@@ -98,7 +101,7 @@ public final class StepParser {
         if (caption == null || caption.isBlank()) throw new InvalidStepException("The step has no \"caption\" for the user.");
         Target target = action.needsTarget() ? target(json.get("target")) : null;
         String value = urlAsTarget != null ? urlAsTarget : action.needsValue() ? string(json, "value", MAX_VALUE) : null;
-        if (action.needsValue() && (value == null || value.isEmpty())) {
+        if (action.needsValue() && (value == null || value.isEmpty()) && !(emptyFill && action == StepAction.FILL && "".equals(value))) {
             throw new InvalidStepException("A \"" + action.jsonName() + "\" step needs a \"value\".");
         }
         if (action == StepAction.PRESS && !KEY.matcher(value).matches()) {

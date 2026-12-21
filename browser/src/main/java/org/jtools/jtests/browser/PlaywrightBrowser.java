@@ -227,6 +227,11 @@ public final class PlaywrightBrowser implements Browser {
     }
 
     @Override
+    public Browser.FieldLimits limits(Target target) throws BrowserException {
+        return onOwner(() -> FieldReader.limits(locator(target).first()));
+    }
+
+    @Override
     public void highlight(BrowserStep step, int number) throws BrowserException {
         onOwner(() -> {
             StepHighlighter.draw(page, step.target() == null ? null : locator(step.target()).first(), number, step.caption());
