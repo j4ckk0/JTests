@@ -110,7 +110,7 @@ public final class JTestsApi {
         out.put("provider", model.provider().jsonName());
         out.put("url", model.url());
         out.put("model", model.model());
-        out.put("remote", model.provider().isRemote());
+        out.put("remote", model.provider().isOnlineService());
         out.put("apiKeySet", modelChoice.apiKeySet());
         out.put("ready", modelChoice.ready());
         out.put("embedded", modelChoice.offers(ModelSettings.Provider.EMBEDDED));

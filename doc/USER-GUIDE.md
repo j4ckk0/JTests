@@ -323,9 +323,9 @@ integrated model*, to *Use it* or *Delete*. [MODELS.md](MODELS.md) says more.
   its analysis kept of each (address, title, headings, buttons and fields, links). For a question asked in *Ask a
   question*: the question, the page open's address and accessibility tree, the site's map's pages the question names
   (with your notes), and passages of this guide. For a suite from a document: the document's text, part by part, the
-site's login taken out of it — to a model on the internet only once you let documents go to it. The table above says where it goes. A Claude API key stays in memory only (or is read from `ANTHROPIC_API_KEY`).
+site's login taken out of it — to a model not on this computer only once you let documents go to it. The table above says where it goes. A Claude API key stays in memory only (or is read from `ANTHROPIC_API_KEY`).
 - **What JTests keeps**: the sites, their maps (`site.md`) and tests in its workspace (below; never a login); your choice of model —
-  provider, address, model, never the key —, and whether documents may go to a model on the internet, in your Java user preferences (`org/jtools/jtests/model`); its log in
+  provider, address, model, never the key —, and whether documents may go to a model not on this computer, in your Java user preferences (`org/jtools/jtests/model`); its log in
   `~/.jtests/logs/`; the port and its other settings in `jtests.ini` beside the program and in the *Settings* menu;
   the ready-to-run suites you export and the demos' movies in `~/.jtests/exports/` (`exports/` beside the
   `--workspace` given), never a login; the models you import, with their licences, in `~/.jtests/llm/` (`llm/` beside the `--workspace` given); the FFmpeg you chose or downloaded for the movies in `~/.jtests/ffmpeg/`.

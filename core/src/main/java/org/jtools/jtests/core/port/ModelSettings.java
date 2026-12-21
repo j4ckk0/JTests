@@ -20,9 +20,12 @@ package org.jtools.jtests.core.port;
  * #L%
  */
 
+import java.net.URI;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+
+import org.jtools.jtests.core.ThisComputer;
 
 /**
  * Which language model JTests asks, as the user set it: none until they choose; an integrated one, which JTests runs
@@ -50,8 +53,26 @@ public record ModelSettings(Provider provider, String url, String model, String 
             return Optional.empty();
         }
 
-        /** Whether what this provider is sent leaves the user's computer for a service on the internet. */
-        public boolean isRemote() { return this == CLAUDE; }
+        /** Whether this provider is a service on the internet, whatever its address: Claude. */
+        public boolean isOnlineService() { return this == CLAUDE; }
+    }
+
+    /**
+     * Whether what the model is sent leaves this computer: for a service on the internet, or a server — Ollama,
+     * OpenAI-compatible — at another computer's address (an address that cannot be read, too).
+     */
+    public boolean leavesThisComputer() {
+        return switch (provider) {
+            case NONE, EMBEDDED -> false;
+            case CLAUDE -> true;
+            case OLLAMA, OPENAI_COMPATIBLE -> {
+                try {
+                    yield !ThisComputer.isHost(URI.create(url).getHost());
+                } catch (IllegalArgumentException | NullPointerException unreadable) {
+                    yield true;
+                }
+            }
+        };
     }
 
     /** Ollama's address on this computer, its own default. */

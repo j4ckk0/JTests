@@ -44,7 +44,7 @@ import org.jtools.jtests.core.workbench.TestSuite;
 /**
  * The routes of the suites proposed from documents: a document read — its text, as the page read its file —, the
  * reading followed and stopped, the tests proposed chosen, one built in Build, a document forgotten; whether a
- * document must be let go to a model on the internet first. Each answers the site's documents, its sentences in the
+ * document must be let go to a model not on this computer first. Each answers the site's documents, its sentences in the
  * page's language.
  */
 final class DocumentsApi {
@@ -54,7 +54,7 @@ final class DocumentsApi {
     /** {@code {"site", "file", "content"}}: the document read, its file's name and text. */
     static final String READ = WebServer.API + "/documents/read";
     static final String STOP = WebServer.API + "/documents/stop";
-    /** {@code {"site", "allowed"}}: documents may be sent to a model on the internet, or no longer. */
+    /** {@code {"site", "allowed"}}: whether documents may be sent to a model not on this computer. */
     static final String ALLOW_REMOTE = WebServer.API + "/documents/allow-remote";
     /** {@code {"site", "document", "chosen": [places]}}: the proposals to build. */
     static final String CHOOSE = WebServer.API + "/documents/choose";
@@ -124,7 +124,7 @@ final class DocumentsApi {
     }
 
     /**
-     * A site's documents: whether one would go to a model on the internet the user has not let it go to, the reading
+     * A site's documents: whether one would go to a model not on this computer the user has not let it go to, the reading
      * under way or the last — the document, how many parts of how many, why it stopped short —, and what was proposed
      * from each document — its file, how many parts were left unread, whether its suite is made, and each test
      * proposed: its request, the part it comes from, whether it is chosen, its test's name, and whether that test is built.

@@ -28,8 +28,8 @@ import org.jtools.jtests.core.port.ModelSettingsStore;
 
 /**
  * The model settings in the user's preferences (java.util.prefs: the node {@code org/jtools/jtests/model}, or the
- * one the system property {@value #NODE_PROPERTY} names — the tests'): provider, address, model. Never the API key,
- * which JTests keeps in memory.
+ * one the system property {@value #NODE_PROPERTY} names — the tests'): provider, address, model, and whether documents
+ * may be sent to a model not on this computer. Never the API key, which JTests keeps in memory.
  */
 final class PreferencesModelSettingsStore implements ModelSettingsStore {
 

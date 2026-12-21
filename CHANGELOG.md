@@ -17,7 +17,7 @@ section as the notes.
 - **A suite from a document** (*Suites* ▸ *From a document…*): a user manual or a specification, as a text, Markdown
   or HTML file, read by the language model, which proposes the tests a tester would make of what it says. Tick those
   to keep; *Build it* opens Build on each, its request in the message box; each built goes in the document's suite.
-  A model on the internet is sent the document only once you let it.
+  A model not on this computer (Claude, or a server at another address) is sent the document only once you let it.
 - **A greyed Demo says why** it waits (a message JTests works on, a showing, no test chosen, no actions yet), and Build
   reads its state again when you come back to the page.
 - **Getting a model**: JTests comes without one. The simplest is Ollama (https://ollama.com/download) running

@@ -23,7 +23,6 @@ package org.jtools.jtests.core;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
-import java.net.URI;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -49,7 +48,6 @@ import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.port.Browsers;
 import org.jtools.jtests.core.port.LanguageModels;
-import org.jtools.jtests.core.port.ModelSettings;
 import org.jtools.jtests.core.port.ModelSettingsStore;
 import org.jtools.jtests.core.prompt.PagePrompt;
 import org.jtools.jtests.core.sitemap.SiteMap;
@@ -88,7 +86,7 @@ public final class JTests {
     private final SiteMaps siteMaps;
     private final Variants variants;
     private final Documents documents;
-    /** Where the user's answers outlive the program: whether documents may be sent to a model on the internet. */
+    /** Where the user's answers outlive the program: whether documents may be sent to a model not on this computer. */
     private final ModelSettingsStore settingsStore;
     /** The test Build worked on for each site, this session only: a restart opens Build on no test. */
     private final Map<String, String> chatTests = new ConcurrentHashMap<>();
@@ -157,7 +155,7 @@ public final class JTests {
 
     /**
      * Starts reading a document to propose tests of the site from it: refused, before anything is sent, while the
-     * model chosen is on the internet and the user has not let documents be sent to it.
+     * model chosen is not on this computer and the user has not let documents be sent to it.
      */
     public String readDocument(String siteId, String fileName, String content) {
         if (documentsAskFirst()) throw new JTestsException(Said.of("documents.askRemote"));
@@ -169,24 +167,10 @@ public final class JTests {
      * server — Ollama, OpenAI-compatible — at another computer's address.
      */
     public boolean documentsAskFirst() {
-        return !settingsStore.documentsMaySend() && elsewhere(modelChoice.modelSettings());
+        return !settingsStore.documentsMaySend() && modelChoice.modelSettings().leavesThisComputer();
     }
 
-    private static boolean elsewhere(ModelSettings settings) {
-        return switch (settings.provider()) {
-            case NONE, EMBEDDED -> false;
-            case CLAUDE -> true;
-            case OLLAMA, OPENAI_COMPATIBLE -> {
-                try {
-                    yield !ThisComputer.isHost(URI.create(settings.url()).getHost());
-                } catch (IllegalArgumentException unreadable) {
-                    yield true;
-                }
-            }
-        };
-    }
-
-    /** Lets documents be sent to a model on the internet, or no longer. */
+    /** Lets documents be sent to a model not on this computer, or no longer. */
     public void letDocumentsSend(boolean allowed) { settingsStore.letDocumentsSend(allowed); }
 
     /**

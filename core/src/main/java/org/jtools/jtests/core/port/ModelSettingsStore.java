@@ -30,7 +30,7 @@ public interface ModelSettingsStore {
 
     void save(ModelSettings settingsWithoutKey);
 
-    /** Whether the user let documents be sent to a model on the internet — asked once, before the first. */
+    /** Whether the user let documents be sent to a model not on this computer — asked once, before the first. */
     boolean documentsMaySend();
 
     void letDocumentsSend(boolean allowed);
