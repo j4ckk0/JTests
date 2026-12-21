@@ -317,6 +317,33 @@ export interface PageReaction {
   failedRequests: string[];
 }
 
+
+/** A test proposed from a document: its request, the part it comes from, whether it is chosen, its test once Build was asked it, and whether that test is built. */
+export interface ProposedTest {
+  request: string;
+  section: string;
+  chosen: boolean;
+  test: string;
+  built: boolean;
+}
+
+/** What was proposed from a document: its name (its suite's), its file, the parts left unread, whether its suite is made. */
+export interface DocumentTests {
+  name: string;
+  file: string;
+  partsUnread: number;
+  suite: boolean;
+  proposals: ProposedTest[];
+}
+
+/** A site's documents: whether one would first be let go to a model on the internet, the reading under way or the last, and what was proposed. */
+export interface DocumentsAnswer {
+  site: string;
+  askFirst: boolean;
+  reading: { document: string; running: boolean; done: number; of: number; note: string };
+  documents: DocumentTests[];
+}
+
 /** A variant of a test played: the step it changes and how, how the site took it, and at which step. */
 export interface VariantOutcome {
   name: string;
@@ -596,6 +623,39 @@ export class ApiService {
 
   variants(site: string): Observable<VariantsPlay> {
     return this.http.get<VariantsPlay>('api/variants', { params: { site } });
+  }
+
+  documents(site: string): Observable<DocumentsAnswer> {
+    return this.http.get<DocumentsAnswer>('api/documents', { params: { site } });
+  }
+
+  /** Starts reading a document, its file's name and its text, to propose tests of the site from it. */
+  readDocument(site: string, file: string, content: string): Observable<DocumentsAnswer> {
+    return this.http.post<DocumentsAnswer>('api/documents/read', { site, file, content });
+  }
+
+  stopDocument(site: string): Observable<DocumentsAnswer> {
+    return this.http.post<DocumentsAnswer>('api/documents/stop', { site });
+  }
+
+  /** Lets documents be sent to a model on the internet, or no longer. */
+  allowRemoteDocuments(site: string, allowed: boolean): Observable<DocumentsAnswer> {
+    return this.http.post<DocumentsAnswer>('api/documents/allow-remote', { site, allowed });
+  }
+
+  /** The proposals of a document to build: those at these places. */
+  chooseProposals(site: string, document: string, chosen: number[]): Observable<DocumentsAnswer> {
+    return this.http.post<DocumentsAnswer>('api/documents/choose', { site, document, chosen });
+  }
+
+  /** A new test in Build for that proposal, its request offered in the message box. */
+  buildProposal(site: string, document: string, proposal: number): Observable<DocumentsAnswer> {
+    return this.http.post<DocumentsAnswer>('api/documents/build', { site, document, proposal });
+  }
+
+  /** Forgets what was proposed from a document; its tests and its suite stay. */
+  deleteDocument(site: string, document: string): Observable<DocumentsAnswer> {
+    return this.http.post<DocumentsAnswer>('api/documents/delete', { site, document });
   }
 
   /** Lets the site's variants send its forms, or no longer. */

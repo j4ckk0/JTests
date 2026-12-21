@@ -10,6 +10,7 @@ import { SiteMap } from './sites/site-map';
 import { Sites } from './sites/sites';
 import { SuiteDetail } from './suites/suite-detail';
 import { Suites } from './suites/suites';
+import { SuiteFromDocument } from './suites/suite-from-document';
 import { TestDetail } from './tests/test-detail';
 import { Tests } from './tests/tests';
 
@@ -39,6 +40,7 @@ export const routes: Routes = [
     title: 'title.suites',
     children: [
       { path: '', component: SuiteDetail },
+      { path: 'document', component: SuiteFromDocument },
       { path: ':name', component: SuiteDetail },
     ],
   },

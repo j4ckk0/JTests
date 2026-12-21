@@ -1,0 +1,177 @@
+import { Component, effect, inject, signal, untracked } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { TextPipe, TextsService } from '@jtools/web';
+import { ApiService, DocumentTests, DocumentsAnswer } from '../api.service';
+import { CallStatus } from '../shared/call-status';
+import { DeleteButton } from '../shared/delete-button';
+import { readText } from '../shared/download';
+import { readAgainWhile } from '../shared/poll';
+import { ViewCall } from '../shared/view-call';
+import { SiteSelectionService } from '../site-selection.service';
+import { SuitesState } from './suites';
+
+/**
+ * A suite from a document — a user manual, a specification, as a text, Markdown or HTML file —: the document read by
+ * the language model, which proposes the tests a tester would make of it; those chosen built one by one in Build, each
+ * going into the document's suite as it is saved. The server decides all of it; the page reads the file, and shows.
+ */
+@Component({
+  selector: 'app-suite-from-document',
+  imports: [RouterLink, CallStatus, DeleteButton, TextPipe],
+  template: `
+    <section class="panel stack">
+      <h2>{{ 'documents.title' | t }}</h2>
+      <p class="muted">{{ 'documents.what' | t }}</p>
+      @if (answer(); as answer) {
+        @if (answer.reading.running) {
+          <div class="row">
+            <span class="badge running">{{ 'documents.reading' | t: answer.reading.document }}</span>
+            <span>{{ answer.reading.of ? ('documents.progress' | t: answer.reading.done : answer.reading.of) : '' }}</span>
+            <button type="button" class="secondary" (click)="stop()" [disabled]="!!call.busy()">{{ 'documents.stop' | t }}</button>
+          </div>
+        } @else if (answer.askFirst) {
+          <p class="warning">{{ 'documents.remoteWarning' | t }}</p>
+          <div class="row">
+            <button type="button" (click)="allowRemote()" [disabled]="!!call.busy()">{{ 'documents.allowRemote' | t }}</button>
+            <a routerLink="/model">{{ 'documents.chooseLocal' | t }}</a>
+          </div>
+        } @else {
+          <div class="row">
+            <button type="button" (click)="picker.click()" [disabled]="!!call.busy()">{{ 'documents.choose' | t }}</button>
+            <span class="muted small">{{ 'documents.formats' | t }}</span>
+          </div>
+        }
+        <input #picker type="file" accept=".txt,.md,.markdown,.html,.htm,text/plain,text/markdown,text/html" hidden
+               [attr.aria-label]="'documents.fileLabel' | t" (change)="read(picker)" />
+        @if (answer.reading.note) {
+          <p class="muted">{{ answer.reading.note }}</p>
+        }
+        @for (document of answer.documents; track document.name) {
+          <article class="document stack">
+            <div class="row">
+              <h3 class="grow">{{ document.name }} <span class="muted small">{{ document.file }}</span></h3>
+              @if (document.suite) {
+                <a [routerLink]="['/suites', document.name]">{{ 'documents.suite' | t }}</a>
+              }
+              <app-delete-button [what]="'documents.deleteWhat' | t: document.name" [consequence]="'documents.deleteConsequence' | t"
+                                 [label]="'documents.forget' | t" [disabled]="!!call.busy()" (confirmed)="forget(document)" />
+            </div>
+            <ol class="proposals">
+              @for (proposal of document.proposals; track $index) {
+                <li class="row">
+                  @if (proposal.built) {
+                    <span class="badge passed">{{ 'documents.built' | t }}</span>
+                  } @else {
+                    <input type="checkbox" [checked]="proposal.chosen" [attr.aria-label]="'documents.chooseIt' | t: proposal.request"
+                           (change)="choose(document, $index, $any($event.target).checked)" [disabled]="!!call.busy()" />
+                  }
+                  <span class="grow">
+                    {{ proposal.request }}
+                    @if (proposal.section) {
+                      <span class="muted small">· {{ proposal.section }}</span>
+                    }
+                  </span>
+                  @if (proposal.built) {
+                    <a [routerLink]="['/tests', proposal.test]">{{ proposal.test }}</a>
+                  } @else if (proposal.chosen) {
+                    <button type="button" class="secondary" (click)="build(document, $index)" [disabled]="!!call.busy()">{{ 'documents.build' | t }}</button>
+                  }
+                </li>
+              }
+            </ol>
+          </article>
+        }
+      }
+      <app-call-status [call]="call" />
+    </section>
+  `,
+  styles: `
+    h2, h3 {
+      margin: 0;
+    }
+    .warning {
+      margin: 0;
+      padding: 0.5rem 0.75rem;
+      border-left: 3px solid var(--error-text);
+    }
+    .document {
+      padding: 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    .proposals {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+    .small {
+      font-size: 0.85rem;
+    }
+  `,
+})
+export class SuiteFromDocument {
+  private readonly api = inject(ApiService);
+  private readonly router = inject(Router);
+  private readonly state = inject(SuitesState);
+  private readonly texts = inject(TextsService);
+  protected readonly selection = inject(SiteSelectionService);
+  protected readonly call = new ViewCall();
+  protected readonly answer = signal<DocumentsAnswer | undefined>(undefined);
+
+  constructor() {
+    effect(() => {
+      const site = this.selection.selectedId();
+      untracked(() => {
+        if (site) this.api.documents(site).subscribe((answer) => this.answer.set(answer));
+      });
+    });
+    // while a document is read, how far the reading is is read again
+    readAgainWhile(
+      () => !!this.answer()?.reading.running,
+      () => this.api.documents(this.selection.selectedId()).subscribe((answer) => this.answer.set(answer)),
+      1500,
+    );
+  }
+
+  /** A file chosen: its text read here and sent; the picker emptied, so that the same file can be chosen again. */
+  protected read(picker: HTMLInputElement): void {
+    const file = picker.files?.[0];
+    picker.value = '';
+    if (!file) return;
+    readText(file).then(
+      (text) => this.call.send('documents.sending', this.api.readDocument(this.selection.selectedId(), file.name, text), (answer) => this.answer.set(answer)),
+      () => this.call.fail(this.texts.t('import.unreadable', file.name)),
+    );
+  }
+
+  protected stop(): void {
+    this.call.send('documents.stopping', this.api.stopDocument(this.selection.selectedId()), (answer) => this.answer.set(answer));
+  }
+
+  protected allowRemote(): void {
+    this.call.send('documents.allowing', this.api.allowRemoteDocuments(this.selection.selectedId(), true), (answer) => this.answer.set(answer));
+  }
+
+  /** A proposal chosen or no longer: the document's choice as it now stands is kept. */
+  protected choose(document: DocumentTests, index: number, chosen: boolean): void {
+    const places = document.proposals.map((proposal, place) => (place === index ? chosen : proposal.chosen) ? place : -1).filter((place) => place >= 0);
+    this.call.send('documents.choosing', this.api.chooseProposals(this.selection.selectedId(), document.name, places), (answer) => this.answer.set(answer));
+  }
+
+  /** Build is asked to make that proposal: a new test, its request in the message box; the page goes there. */
+  protected build(document: DocumentTests, index: number): void {
+    this.call.send('documents.building', this.api.buildProposal(this.selection.selectedId(), document.name, index), () => {
+      void this.router.navigate(['/build']);
+    });
+  }
+
+  protected forget(document: DocumentTests): void {
+    this.call.send('documents.forgetting', this.api.deleteDocument(this.selection.selectedId(), document.name), (answer) => {
+      this.answer.set(answer);
+      this.state.load(this.selection.selectedId());
+    });
+  }
+}

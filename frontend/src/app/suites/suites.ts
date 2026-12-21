@@ -59,6 +59,7 @@ export class SuitesState {
               <li class="empty">{{ (state.suites().length ? 'suites.noMatch' : 'suites.none') | t }}</li>
             }
           </ul>
+          <a class="from-document" routerLink="/suites/document" routerLinkActive="chosen">{{ 'documents.open' | t }}</a>
           @if (state.call.error(); as error) {
             <p class="error" role="alert">{{ error }}</p>
           }
