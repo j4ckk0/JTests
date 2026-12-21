@@ -42,7 +42,10 @@ public enum StepAction {
     HOVER(true, false),
     /** Opens a URL of the application's own origin: the value is that URL. */
     NAVIGATE(false, true),
-    /** A check: the element is visible. What makes steps a test — each is verified live before it is recorded. */
+    /**
+     * A check: the element is visible. What makes steps a test — each is verified live before it is recorded, but one
+     * the user asks for, which may be the defect the test finds.
+     */
     EXPECT_VISIBLE(true, false),
     /** A check: the element contains the value's text. */
     EXPECT_TEXT(true, true);

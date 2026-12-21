@@ -132,7 +132,7 @@ final class ShowingRecorder {
               };
               const field = (e) => e && (e.tagName === 'TEXTAREA' || e.isContentEditable
                 || (e.tagName === 'INPUT' && !['submit', 'button', 'reset', 'image', 'checkbox', 'radio', 'file', 'hidden'].includes(e.type)));
-              // a password, a one-time code, a card's number — one shown as text once typed too: never sent
+              // a password, a one-time code, a card's details — one shown as text once typed too: never sent
               const secret = (e) => e.__jtestsSecret || e.type === 'password'
                 || /password|one-time-code|cc-/.test(e.getAttribute('autocomplete') || '')
                 || /pass|pwd|otp|cvc|cvv/i.test((e.getAttribute('name') || '') + ' ' + (e.id || ''));

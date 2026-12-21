@@ -32,9 +32,10 @@ import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 
 /**
- * A long text cut into passages — the user guide by its headings and paragraphs, a site's map by its pages — and the
- * passages a question's words name, as many as a model's prompt can take. Words are compared by their first letters,
- * accents aside, so that a French question finds an English passage when the words are near ("exporter", "export").
+ * A long text cut into passages — the user guide or a document by its headings and paragraphs, a site's map by its
+ * pages — and the passages a question's words name, as many as a model's prompt can take. Words are compared by their
+ * first letters, accents aside, so that a French question finds an English passage when the words are near
+ * ("exporter", "export").
  */
 public final class Passages {
 

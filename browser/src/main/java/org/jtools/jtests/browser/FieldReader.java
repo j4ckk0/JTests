@@ -30,7 +30,7 @@ import org.jtools.jtests.core.port.Browser.FieldLimits;
 /**
  * What a field accepts, read from the element itself: the attributes the page gives it ({@code type}, {@code required},
  * {@code min}, {@code max}, {@code step}, {@code minlength}, {@code maxlength}, {@code pattern}) and a list's options —
- * never its value. A field is secret as "Let me show you" holds one: a password, a one-time code, a card's number, and
+ * never its value. A field is secret as "Let me show you" holds one: a password, a one-time code, a card's details, and
  * a file too.
  */
 final class FieldReader {

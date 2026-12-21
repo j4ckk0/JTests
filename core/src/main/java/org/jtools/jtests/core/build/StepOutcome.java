@@ -64,8 +64,8 @@ public sealed interface StepOutcome {
     record Added(PlanStep step, int number, String landing, String failsNow) implements StepOutcome {}
 
     /**
-     * The check held on the page: it is step {@code number}'s expected result. {@code failsNow} why a check the user
-     * asked for does not hold on the site now — kept all the same —; empty when it holds.
+     * The check kept as step {@code number}'s expected result: it held on the page, or the user asked for it —
+     * {@code failsNow} then why it does not hold on the site now —; {@code failsNow} empty when it holds.
      */
     record Checked(BrowserStep check, int number, String failsNow) implements CheckResult {}
 

@@ -117,7 +117,7 @@ public final class MovieFolder implements AutoCloseable {
         return file;
     }
 
-    /** Deletes a movie written: refused while it is being converted, or written from. */
+    /** Deletes a movie written: refused while a conversion reads or writes it. */
     public void delete(String name) {
         Path file = file(name);
         Conversion now = conversion;

@@ -47,7 +47,7 @@ final class DemosApi {
     static final String DEMOS = WebServer.API + "/demos";
     static final String DELETE = WebServer.API + "/demos/delete";
     static final String CONVERT = WebServer.API + "/demos/convert";
-    /** A movie: played in the page, a part of it at a time as a video element asks; downloaded with {@code download=1}. */
+    /** A movie: played in the page, a part of it at a time as a video element asks; downloaded when asked with {@code download}. */
     static final String FILE = WebServer.API + "/demos/file";
     private static final Pattern RANGE = Pattern.compile("bytes=(\\d*)-(\\d*)");
 

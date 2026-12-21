@@ -837,7 +837,7 @@ public final class BuildSession {
                 before = browser.snapshot();
                 draft.pageBefore(site.scrub(before.ariaTree()));
                 pagesSeen().saw(before.url(), site.scrub(before.ariaTree()));
-                // a check the line asks for is kept failing; another check that fails is refused, the model asked again
+                // a check the line asks for is kept even when it does not hold; anything else that fails is refused
                 playWhileBuilding(browser, draft.proposal(), draft.proposal().action().isCheck() && ChatReader.asksToVerify(draft.goal()));
             } catch (BrowserException failure) {
                 throw site.failure(failure);
@@ -913,7 +913,7 @@ public final class BuildSession {
     /**
      * The check on offer tried on the page: it joins the last step when it holds — and when it does not, the model is
      * told why and asked for another, never more than {@link TestDraft#MAX_EXPECTED_TRIES} times: the step is then kept
-     * without one.
+     * without one. A check the user asked for joins it all the same, with why it does not hold.
      */
     StepOutcome.CheckResult performCheck() {
         synchronized (lock) {
@@ -1178,7 +1178,8 @@ public final class BuildSession {
     }
 
     /**
-     * The test's steps played from where the login left the browser; a step that fails stops there. A site that
+     * The test's steps played from where the login left the browser; an action that fails stops there, a check that
+     * does not hold is noted and stepped over ({@link #playWhileBuilding(Browser, PlanStep)}). A site that
      * answers on another origin of its own than the test's — its address moved, then redirected — has the test follow
      * it first: the model's steps are checked against the origin it answers on, and the plan must agree with them.
      */

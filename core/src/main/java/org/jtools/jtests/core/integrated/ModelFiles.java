@@ -29,7 +29,7 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Arrays;
 import java.util.Locale;
 
-/** What an integrated model's files need wherever they come from — an import, a download, a pack built: a GGUF recognised, modes, names, sizes. */
+/** What an integrated model's files need wherever they come from — an import, a download: a GGUF recognised, modes, names, sizes. */
 final class ModelFiles {
 
     private static final byte[] GGUF_MAGIC = {'G', 'G', 'U', 'F'};

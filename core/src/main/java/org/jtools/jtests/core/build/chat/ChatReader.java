@@ -386,7 +386,8 @@ public final class ChatReader {
     /**
      * What the message asks. A step named by its place — "the second step", "la troisième étape" — is the list's: a
      * question about it is answered, a change of it is {@link Unclear}, numbered then said back for a yes
-     * (StepNumbering), as the user may count their own steps only.
+     * (StepNumbering), as the user may count their own steps only. A step's edit that names a second step after "and"
+     * is {@link Unclear} too: two edits, the model's to read.
      */
     static ChatCommand read(String message) {
         ChatCommand asSaid = readAsSaid(message);

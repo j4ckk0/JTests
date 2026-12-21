@@ -26,7 +26,7 @@ import java.util.Objects;
  * What JTests asks a language model: its instructions, the question, — for a screenshot's analysis — the page as a
  * PNG image, which only a model that reads images can answer, and the most tokens its answer may take. That cap stops
  * a small model that writes on without end: such an answer is refused long before the time allowed runs out,
- * instead of holding the chat until then. Each prompt sets it far above the longest answer it asks for.
+ * instead of holding the chat until then. It is set far above the longest answer a prompt asks for.
  */
 public record ModelRequest(String system, String question, byte[] screenshotPng, int answerTokens) {
 

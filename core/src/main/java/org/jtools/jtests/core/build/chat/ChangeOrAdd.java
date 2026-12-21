@@ -166,7 +166,8 @@ public final class ChangeOrAdd {
     /**
      * Whether a sentence read as steps to add may be a change of the steps it has: something moved to the start or
      * the end; or, naming a step of the test by its words, something put before or after it, done again, put
-     * "instead of" it, its check not wanted, or done after it ("put the search before the login"). Never on a test
+     * "instead of" it, its check not wanted, or done after it ("put the search before the login"); or naming one as a
+     * step, whatever it asks of it ("the payee step"). Never on a test
      * with no step of its own yet, nor for several steps asked at once.
      */
     public static boolean mayBeAChange(String sentence, List<PlanStep> steps) {

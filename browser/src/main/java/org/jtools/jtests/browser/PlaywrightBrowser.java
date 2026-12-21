@@ -90,7 +90,7 @@ public final class PlaywrightBrowser implements Browser {
     static final int FILM_QUALITY = 85;
     /** How the site's analysis moves about the page, and the writes it stops. */
     private final SiteExplorer explorer = new SiteExplorer();
-    /** What the page did that it does not show: the status it was served with, its dialogs, its scripts' errors. */
+    /** What the page did that it does not show: the status it was served with, its dialogs, its scripts' errors, its own site's failed requests. */
     private final ReactionWatcher reactions = new ReactionWatcher();
 
     /** Whether the browser has a window the user sees: launched visible, and not always out of sight. */

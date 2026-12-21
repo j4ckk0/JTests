@@ -30,8 +30,8 @@ import org.jtools.jtests.core.port.Browser.PageReaction;
 
 /**
  * Follows what a page does that its content does not keep — the status of each page it is served, the dialogs it
- * opens, the errors its scripts write — and reads, when asked, what it shows of how it took a step. Every event comes
- * on the browser's owner thread, as the calls that read them do.
+ * opens, the errors its scripts write, its own site's requests that fail — and reads, when asked, what it shows of how
+ * it took a step. Every event comes on the browser's owner thread, as the calls that read them do.
  */
 final class ReactionWatcher {
 
@@ -121,7 +121,7 @@ final class ReactionWatcher {
 
     /**
      * Whether two hosts are one site's: the same, or under the same domain — its API at {@code api.shop.example} for its
-     * pages at {@code www.shop.example}. A site's error wrongly kept costs little: the test's own errors are left out.
+     * pages at {@code www.shop.example}. A site's error wrongly kept costs little: one the test's own pages also have is not counted against a variant.
      */
     static boolean sameSite(String page, String request) {
         if (page == null || request == null) return false;

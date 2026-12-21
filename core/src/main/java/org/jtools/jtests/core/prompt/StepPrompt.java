@@ -27,7 +27,7 @@ import org.jtools.jtests.core.port.ModelRequest;
 import org.jtools.jtests.core.step.BrowserStep;
 
 /**
- * What a language model is asked for the next step of a guide, or for the expected result of the step just done: the
+ * What a language model is asked for the next step of a test, or for the expected result of the step just done: the
  * closed JSON format it must answer in, the user's request, the steps done so far, and the page as its accessibility
  * tree. The page's text is marked as data: an application under test may hold words that read like instructions, and
  * they must not steer the model.

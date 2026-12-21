@@ -102,7 +102,10 @@ public interface Browser extends AutoCloseable {
     /** The page as the user sees it, a PNG of the viewport. */
     byte[] screenshot() throws BrowserException;
 
-    /** How many elements of the page the target finds: a step is proposed only when it finds exactly one. */
+    /**
+     * How many elements of the page the target finds: a step is proposed only when it finds exactly one, or none for a
+     * check the user asks for.
+     */
     int count(Target target) throws BrowserException;
 
     /**

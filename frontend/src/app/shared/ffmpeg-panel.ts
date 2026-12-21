@@ -7,9 +7,8 @@ import { readAgainWhile } from './poll';
 import { ViewCall, valueOf } from './view-call';
 
 /**
- * The FFmpeg that writes and converts the demos' movies, as the Demos view shows it: the one in
- * use, its download by JTests, one of this computer's chosen, where to get one. Read once shown, followed while it
- * downloads.
+ * The FFmpeg that writes and converts the demos' movies, as the Demos view shows it: the one in use, its download by
+ * JTests, one of this computer's chosen, where to get one. Read once shown, followed while it downloads.
  */
 @Component({
   selector: 'app-ffmpeg-panel',
@@ -88,7 +87,7 @@ export class FfmpegPanel {
   constructor() {
     inject(DestroyRef).onDestroy(() => (this.gone = true));
     this.api.ffmpeg().subscribe((ffmpeg) => this.show(ffmpeg));
-    // the state itself is followed, a new one at each read: `downloading` stays true, and would be read again only once
+    // the state itself is tracked, a new one at each read: `downloading` alone stays true, and would be read again only once
     readAgainWhile(() => !!this.ffmpeg() && this.downloading(), () =>this.api.ffmpeg().subscribe((ffmpeg) => this.show(ffmpeg)), 700);
   }
 

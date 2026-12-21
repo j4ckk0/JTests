@@ -52,9 +52,9 @@ import org.jtools.jtests.core.prompt.PagePrompt;
 /**
  * Build's endpoints: the test it works on — a saved one chosen, or a new one named —; the conversation, each
  * message a change of the steps or what the test should do, every change saved; the step buttons' changes, each the
- * command itself ({@link ChatCommand}), never a sentence; Demo and its movie (the FFmpeg that writes one: {@link FfmpegApi}); the page
- * read or analysed. Each of Build's actions answers the whole Build state ({@link #state}), which the page reads again
- * while JTests works; its refusals are {@link #chat}'s.
+ * command itself ({@link ChatCommand}), never a sentence; Demo and its movie (the FFmpeg that writes one:
+ * {@link FfmpegApi}); the page read or analysed. Each of Build's actions answers the whole Build state ({@link #state}),
+ * which the page reads again while JTests works; its refusals are {@link #chat}'s.
  */
 final class BuildApi {
 

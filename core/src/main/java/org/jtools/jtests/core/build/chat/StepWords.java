@@ -331,7 +331,7 @@ public final class StepWords {
                 || droppedE(one, other) || droppedE(other, one)));
     }
 
-    /** "choosing" for "choose", "typing" for "type": a stem of three letters or more, the verb that word plus "e". */
+    /** "choosing" for "choose", "typing" for "type": a stem of three letters or more, the verb that stem plus "e". */
     private static boolean droppedE(String gerund, String verb) {
         return gerund.endsWith("ing") && gerund.length() >= 6 && verb.equals(gerund.substring(0, gerund.length() - 3) + "e");
     }
