@@ -209,8 +209,8 @@ api/       JTestsApi, BuildApi, WorkbenchApi: the HTTP API over core
 frontend/  the Angular page: build/, tests/, suites/, runs/, sites/, model/ (src/app/api.service.ts: the API's mirror)
 app/       Launcher: the program; ProgramFiles: what a ready-to-run suite carries of it; src/assembly: the
            distributions and the model packs
-doc/       USER-GUIDE.md (each mode and view, the workspace, export and import, the options), BUILDING.md (this
-           page), ARCHITECTURE.md (the modules, the API, where a feature goes), COMPONENTS.md (what a distribution and
+doc/       USER-MANUAL.md (task by task, for a user), USER-GUIDE.md (each mode and view, the workspace, export
+           and import, the options), BUILDING.md (this page), ARCHITECTURE.md (the modules, the API, where a feature goes), COMPONENTS.md (what a distribution and
            a model pack carry), MODELS.md (the models to download, and their import), PRACTICE-SITES.md (sites to try
            JTests on)
 ```

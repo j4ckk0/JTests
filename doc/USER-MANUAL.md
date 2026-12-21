@@ -66,8 +66,8 @@ few seconds to a minute or two for each step, and misses an element now and then
    **Use for this session**.
 
 JTests keeps the login **in memory only**: never on disk, in a test or in what the model reads. Give it again each
-time you start JTests. A test that logs in writes `{{username}}` and `{{password}}` in place of the login, and reads
-them from the site, or from `JTESTS_USERNAME` and `JTESTS_PASSWORD` when it runs elsewhere.
+time you start JTests. A test that logs in never holds the login: in JTests, it uses the one given for the session;
+elsewhere, it reads `JTESTS_USERNAME` and `JTESTS_PASSWORD`.
 
 A site whose login JTests cannot fill (single sign-on, a second factor, a captcha) is logged into by hand. JTests
 opens a browser window, you log in there, then click **I am logged in**.
@@ -155,15 +155,16 @@ Passwords, one-time codes and card numbers are never recorded: the test logs in 
 
 Above the message box, choose **Ask a question** instead of *Build the test*, then ask: *where do I change my
 address?*, *what does the Orders page show?*. JTests answers from the page open, the site's map and this
-documentation. It adds no step. When the answer suggests one, the chat offers **Do it in Build the test** or **Make
-it a check**.
+documentation. It adds no step. An answer about what the site shows may come with **Make it a check**, which adds
+that check to the test. A change asked here, such as *remove step 3*, is offered back with **Do it in Build the
+test**.
 
 ## 9. Play a test as a demo
 
 **Demo**, under *4. The actions*, plays the test in a browser window. Each step is pointed at and explained before it
 is done, like a living user guide.
 
-- **Pause** stops before the next step. **Next** does one step, and **Play all** goes on.
+- **Pause**, then **Next**, goes one step at a time. **Play all** goes on.
 - *Pause before each action* sets the pace.
 - A demo stops at a check that does not hold, as a run does.
 
@@ -224,7 +225,8 @@ Give JTests the site's user manual or a specification. The model proposes the te
 
 ![A suite from a document: the tests proposed from a bank's manual, each under the heading it came from](images/suite-from-document.png)
 
-The proposals are kept until you click **Forget**. The document itself is never kept, nor logged. A small model
+On a local model without a graphics card, each part takes a few minutes: a long manual takes the better part of an
+hour. Stop when you have enough; the proposals are kept until you click **Forget**. The document itself is never kept, nor logged. A small model
 proposes fewer tests, and sometimes a step alone or the same test twice; what you tick is what gets built. A larger
 model proposes better.
 

@@ -1,6 +1,7 @@
 # JTests — user guide
 
-How JTests works, view by view, and everything it keeps or sends. The [README](../README.md) says what JTests is for.
+How JTests works, view by view, and everything it keeps or sends. The [README](../README.md) says what JTests is for;
+[the user manual](USER-MANUAL.md) says what to do, task by task.
 
 ## Its three modes
 
