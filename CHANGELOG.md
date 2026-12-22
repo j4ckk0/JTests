@@ -14,7 +14,8 @@ section as the notes.
   form sent with Enter. And it clicks at random on the site's links and buttons, none named like Log out or Delete nor
   showing the site's login, until a page breaks. A variant is kept as a test of its own, in the suite of the test's variants. The variants send the site's
   forms: JTests asks once for each site.
-- **Tests from a document** (*Documents*, in the menu): a user manual or a specification, as a Word (.docx),
+- **Tests from a document** (*Documents*, in the menu, a list of the documents read beside the one opened, as Suites
+  is; *+ Add a document* reads another): a user manual or a specification, as a Word (.docx),
   LibreOffice Writer (.odt), PDF, text, Markdown or HTML file, read by the language model with the site's map, which
   proposes the tests a tester would make of what it says — each its actions in order, from the site's first page
   after the login, Build making a step of each; no test of the login itself —, naming the site's pages, links, buttons and fields as the
@@ -26,8 +27,10 @@ section as the notes.
   actions out.
   A model not on this computer (Claude, or a server at another address) is sent the document only once you let it.
 - **The other views refuse in French too**: what Tests, Suites, Runs, Sites, Demos and the language model refuse when
-  you ask is said in the page's language, as Build's chat is. Still in English: the notes of work under way (a model's
-  import or download, a site map's analysis, a test left out of an import) and the terminal's commands.
+  you ask is said in the page's language, as Build's chat is, and so is why a run ended (stopped, skipped, no test
+  ran), kept with the run. Still in English: the notes of work under way (a model's import or download, a site map's
+  analysis, a test left out of an import), the details of a damaged model pack, javac's diagnostics and the
+  terminal's commands.
 - **A user manual** ([doc/USER-MANUAL.md](https://github.com/j4ckk0/JTests/blob/main/doc/USER-MANUAL.md), also
   *Help ▸ User manual…*): what to do, task by task, from installing JTests to running its tests in a CI job. The user
   guide stays the reference.
@@ -52,8 +55,8 @@ section as the notes.
   - the model's answer is refused, and the model asked again, when it goes to the page already shown (*go to the lamp
     page* where there is none), when it is captioned as an earlier step that does something else, and when it ticks
     what is no checkbox (*check that the cart counts 1* read as a tick of the cart's button);
-  - why a check does not hold is said in the page's language: its element is not on the page, its text is another,
-    it is hidden; a check asked as a step's expected result that does not hold is said so, never *verified*;
+  - why a check does not hold is said in the page's language: its element is not on the page, or several are, its
+    text is another, it is hidden; a check asked as a step's expected result that does not hold is said so, never *verified*;
   - a step that goes to an address showing a blank page is said so, as one showing a page not found is, in the page's
     language too, and the site's map does not learn that page;
   - a CSS selector the model writes that the browser cannot read is refused and asked again: it stopped the work;
