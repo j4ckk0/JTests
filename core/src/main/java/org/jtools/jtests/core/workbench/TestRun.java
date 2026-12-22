@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.jtools.jtests.core.Credentials;
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.port.TestExecutor;
 
 /**
@@ -51,7 +52,7 @@ public final class TestRun implements TestExecutor.Listener {
     private RunStatus status = RunStatus.RUNNING;
     private String running = "";
     private String endedAt = "";
-    private String error = "";
+    private Said error = Said.NOTHING;
     /** The run's JVM, once started: stopped with the run. */
     private TestExecutor.Execution execution;
 
@@ -98,7 +99,7 @@ public final class TestRun implements TestExecutor.Listener {
     }
 
     /** Stops the run under way, its JVM and what it started with it; false if it had ended already. */
-    synchronized boolean cancel(String why) {
+    synchronized boolean cancel(Said why) {
         if (status != RunStatus.RUNNING) return false;
         // taken before end(), which lets go of it
         TestExecutor.Execution started = execution;
@@ -108,11 +109,11 @@ public final class TestRun implements TestExecutor.Listener {
     }
 
     /** Ends the run — the first end told is the one kept: a run stopped stays stopped, whatever its JVM does after. */
-    synchronized void end(RunStatus ended, String why) {
+    synchronized void end(RunStatus ended, Said why) {
         if (status != RunStatus.RUNNING) return;
         execution = null;
         status = ended;
-        error = why == null ? "" : credentials.scrub(why);
+        error = why == null ? Said.NOTHING : why.scrubbed(credentials::scrub);
         running = "";
         endedAt = Instant.now().toString();
     }

@@ -32,6 +32,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import org.jtools.framework.server.Answer;
@@ -232,10 +233,10 @@ final class WorkbenchApi {
                     library.deleteSuite(text(body, "site"), text(body, "name"));
                     return Map.of("ok", true);
                 })
-                .get(RUNS, ex -> runs.list(ex.query("site", "")).stream().map(run -> run(run, false)).toList())
+                .get(RUNS, ex -> runs.list(ex.query("site", "")).stream().map(run -> run(run, false, ex.language())).toList())
                 .get(RUN, ex -> {
                     String site = ex.query("site", ""), id = ex.query("id", "");
-                    Map<String, Object> run = run(runs.find(site, id), true);
+                    Map<String, Object> run = run(runs.find(site, id), true, ex.language());
                     run.put("screenshots", runs.screenshots(site, id));
                     withEvidence(run, site, runs.failures(site, id), runs);
                     return run;
@@ -258,7 +259,7 @@ final class WorkbenchApi {
                 })
                 .post(RUN_START, ex -> {
                     Map<String, Object> body = ex.jsonObject();
-                    return run(runs.start(text(body, "site"), texts(body, "tests"), text(body, "suite"), flag(body, "watch")).record(), true);
+                    return run(runs.start(text(body, "site"), texts(body, "tests"), text(body, "suite"), flag(body, "watch")).record(), true, ex.language());
                 })
                 .post(RUN_CANCEL, ex -> {
                     runs.cancel(text(ex.jsonObject(), "id"));
@@ -426,7 +427,7 @@ final class WorkbenchApi {
     }
 
     /** A run, with its results and output only in {@code detail}: a list of runs shows their summaries. */
-    static Map<String, Object> run(RunRecord run, boolean detail) {
+    static Map<String, Object> run(RunRecord run, boolean detail, Locale language) {
         Map<String, Object> out = Json.obj();
         out.put("id", run.id());
         out.put("site", run.siteId());
@@ -437,7 +438,7 @@ final class WorkbenchApi {
         out.put("startedAt", run.startedAt());
         out.put("endedAt", run.endedAt());
         out.put("running", run.running());
-        out.put("error", run.error());
+        out.put("error", run.error().in(language));
         out.put("passed", run.passed());
         out.put("failed", run.failed());
         out.put("skipped", run.skipped());

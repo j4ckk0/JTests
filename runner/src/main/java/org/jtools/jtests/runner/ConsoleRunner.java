@@ -42,6 +42,7 @@ import java.util.stream.Stream;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.FailureSummary;
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.port.TestExecutor.TestOutcome;
 import org.jtools.jtests.core.port.TestExecutor.TestResult;
 import org.jtools.jtests.core.script.TestEnvironment;
@@ -123,11 +124,12 @@ public final class ConsoleRunner {
             out.println("The tests could not run: " + error);
         }
         List<TestResult> results = console.results();
+        // the terminal and the report of a ready-to-run suite are in English
         RunRecord run = new RunRecord(Workspace.newRunId(), "", title, channel.isEmpty() ? "chromium" : channel, classes,
-                RunStatus.PASSED, startedAt, Instant.now().toString(), "", error, results, List.of());
+                RunStatus.PASSED, startedAt, Instant.now().toString(), "", Said.asIs(error), results, List.of());
         RunStatus status = status(run);
         if (status == RunStatus.ERROR && error.isEmpty()) error = "No test ran: are the classes in tests/classes?";
-        run = new RunRecord(run.id(), "", title, run.browser(), classes, status, startedAt, run.endedAt(), "", error, results, List.of());
+        run = new RunRecord(run.id(), "", title, run.browser(), classes, status, startedAt, run.endedAt(), "", Said.asIs(error), results, List.of());
 
         Path report = reports.resolve(REPORT);
         Files.writeString(report, login.scrub(RunReport.markdown(run, site, Map.of(), RunEvidence.failures(reports, run))), StandardCharsets.UTF_8);

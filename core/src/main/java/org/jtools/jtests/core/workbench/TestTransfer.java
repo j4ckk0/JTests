@@ -288,10 +288,7 @@ public final class TestTransfer {
     private List<TestPlan> plans(Site site, List<SavedTest> tests) {
         List<String> withoutPlan = tests.stream().filter(test -> !test.demoable()).map(SavedTest::name).toList();
         if (!withoutPlan.isEmpty()) {
-            throw new JTestsException(String.join(", ", withoutPlan) + (withoutPlan.size() == 1 ? " has" : " have")
-                    + " no plan that says what " + (withoutPlan.size() == 1 ? "it does" : "they do")
-                    + " (Java written or edited by hand, or saved without its plan): JTests writes in TypeScript only the tests it wrote from their plan. "
-                    + "Leave " + (withoutPlan.size() == 1 ? "it" : "them") + " out, or export a Maven or Gradle project.");
+            throw new JTestsException(Said.count("transfer.noPlanForPlaywright", withoutPlan.size(), String.join(", ", withoutPlan)));
         }
         return tests.stream().map(test -> library.plan(site.id(), test.name())).toList();
     }

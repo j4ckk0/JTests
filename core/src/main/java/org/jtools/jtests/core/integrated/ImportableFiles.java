@@ -33,6 +33,7 @@ import java.util.Locale;
 import java.util.stream.Stream;
 
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.Said;
 
 /**
  * The folders and files of this computer, for the import's chooser: a page cannot give a file's path — a browser hides
@@ -74,7 +75,7 @@ public final class ImportableFiles {
                 }
             }
         } catch (IOException | SecurityException unreadable) {
-            throw new JTestsException(folder + " cannot be read: " + unreadable.getMessage());
+            throw new JTestsException(Said.of("models.unreadable", folder.toString(), Said.asIs(String.valueOf(unreadable.getMessage()))));
         }
         Path parent = folder.getParent();
         List<String> roots = Arrays.stream(File.listRoots()).map(File::getPath).toList();

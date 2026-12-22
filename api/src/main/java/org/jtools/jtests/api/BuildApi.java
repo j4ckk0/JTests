@@ -37,9 +37,9 @@ import org.jtools.framework.server.Answer;
 import org.jtools.framework.server.Exchange;
 import org.jtools.framework.server.WebServer;
 import org.jtools.framework.support.Json;
-import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.build.BuildState;
 import org.jtools.jtests.core.build.ChatEntry;
 import org.jtools.jtests.core.build.ChatMode;
@@ -113,7 +113,8 @@ final class BuildApi {
                 }))
                 .get(NAME, ex -> {
                     Map<String, Object> out = Json.obj();
-                    out.put("refusal", application.nameRefusal(ex.query("site", ""), ex.query("name", "")));
+                    Said refusal = application.nameRefusal(ex.query("site", ""), ex.query("name", ""));
+                    out.put("refusal", refusal == null ? null : refusal.in(ex.language()));
                     return out;
                 })
                 .post(SAY, chat(ex -> {
@@ -136,7 +137,7 @@ final class BuildApi {
                 .post(STOP, chat(ex -> application.stopWork()))
                 .get(LAST_RUN, ex -> {
                     Map<String, Object> out = Json.obj();
-                    out.put("run", application.lastRun().map(run -> WorkbenchApi.run(run, true)).orElse(null));
+                    out.put("run", application.lastRun().map(run -> WorkbenchApi.run(run, true, ex.language())).orElse(null));
                     return out;
                 })
                 // {"pauseMs": 2000, "movie": "gif"}, both optional: the movie filmed from the demo's start, written once it ends

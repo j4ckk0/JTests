@@ -32,8 +32,13 @@ public interface TraceViewer extends AutoCloseable {
 
     /** The viewer where none was given (the tests' workbenches): it shows no trace, and says so. */
     TraceViewer NONE = trace -> {
-        throw new IOException("No trace viewer in this program.");
+        throw new Missing();
     };
+
+    /** This program carries no viewer: JTests says so in the page's language. */
+    final class Missing extends IOException {
+        public Missing() { super("No trace viewer in this program."); }
+    }
 
     /** The address where the viewer shows that trace, from this computer only. */
     URI show(Path trace) throws IOException;

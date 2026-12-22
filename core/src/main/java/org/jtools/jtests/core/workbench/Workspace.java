@@ -65,6 +65,9 @@ public final class Workspace {
     private static final Pattern SCREENSHOT = Pattern.compile("[A-Za-z_$][A-Za-z0-9_$]{0,99}-step-[0-9]{1,3}\\.png");
     private static final DateTimeFormatter RUN_TIME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
     private static final String JAVA = ".java", JSON = ".json";
+    /** What a name checked is the name of, said in a refusal. */
+    private static final Said A_CLASS = Said.of("workspace.a.class"), A_RUN = Said.of("workspace.a.run"),
+            A_SCREENSHOT = Said.of("workspace.a.screenshot"), A_SITE = Said.of("workspace.a.site"), A_TEST = Said.of("workspace.a.test");
     private static final String TESTS = "tests", SUITES = "suites", RUNS = "runs", DOCUMENTS = "documents";
 
     private final Path root;
@@ -142,7 +145,7 @@ public final class Workspace {
     public Path javaFolder(String siteId) { return site(siteId).resolve("java"); }
 
     /** The folder a run, or a save's compile check, compiles into; removed once it is done. */
-    public Path compileFolder(String siteId, String runId) { return site(siteId).resolve("build").resolve(checked(RUN_ID, runId, "run")); }
+    public Path compileFolder(String siteId, String runId) { return site(siteId).resolve("build").resolve(checked(RUN_ID, runId, A_RUN)); }
 
     /** Every class of the site's Java folder, by name. */
     public List<String> javaClasses(String siteId) {
@@ -264,7 +267,7 @@ public final class Workspace {
 
     public void writeRun(RunRecord run) {
         Map<String, Object> json = RunJson.of(run);
-        write(site(run.siteId()).resolve(RUNS).resolve(checked(RUN_ID, run.id(), "run") + JSON), Json.write(json));
+        write(site(run.siteId()).resolve(RUNS).resolve(checked(RUN_ID, run.id(), A_RUN) + JSON), Json.write(json));
     }
 
     /**
@@ -272,7 +275,7 @@ public final class Workspace {
      * log. Made when asked for.
      */
     public Path runFolder(String siteId, String runId) {
-        Path folder = site(siteId).resolve(RUNS).resolve(checked(RUN_ID, runId, "run"));
+        Path folder = site(siteId).resolve(RUNS).resolve(checked(RUN_ID, runId, A_RUN));
         try {
             Files.createDirectories(folder);
         } catch (IOException failed) {
@@ -283,7 +286,7 @@ public final class Workspace {
 
     /** The screenshots a run's failed steps left, by name: {@code OrderTea-step-3.png}. */
     public List<String> runScreenshots(String siteId, String runId) {
-        Path folder = site(siteId).resolve(RUNS).resolve(checked(RUN_ID, runId, "run"));
+        Path folder = site(siteId).resolve(RUNS).resolve(checked(RUN_ID, runId, A_RUN));
         if (!Files.isDirectory(folder)) return List.of();
         try (Stream<Path> files = Files.list(folder)) {
             return files.map(file -> file.getFileName().toString()).filter(name -> SCREENSHOT.matcher(name).matches()).sorted().toList();
@@ -294,7 +297,7 @@ public final class Workspace {
 
     /** A screenshot of a run, by its name: refused for a name that is not one. */
     public byte[] runScreenshot(String siteId, String runId, String name) {
-        Path file = site(siteId).resolve(RUNS).resolve(checked(RUN_ID, runId, "run")).resolve(checked(SCREENSHOT, name, "screenshot"));
+        Path file = site(siteId).resolve(RUNS).resolve(checked(RUN_ID, runId, A_RUN)).resolve(checked(SCREENSHOT, name, A_SCREENSHOT));
         if (!Files.exists(file)) throw new JTestsException(Said.of("workspace.noScreenshot", name));
         try {
             return Files.readAllBytes(file);
@@ -305,7 +308,7 @@ public final class Workspace {
 
     /** What a run's failed tests left where they failed: their screenshots, traces, what the browser told (RunEvidence). */
     public Map<String, RunEvidence.Failure> runFailures(String siteId, RunRecord run) {
-        return RunEvidence.failures(site(siteId).resolve(RUNS).resolve(checked(RUN_ID, run.id(), "run")), run);
+        return RunEvidence.failures(site(siteId).resolve(RUNS).resolve(checked(RUN_ID, run.id(), A_RUN)), run);
     }
 
     /** What runs that never ended left unscrubbed — the program quit during them —, deleted: at the program's start. */
@@ -321,14 +324,14 @@ public final class Workspace {
 
     /** The trace a run's failed test left, scrubbed: refused when it left none. */
     public Path runTrace(String siteId, String runId, String testClass) {
-        Path file = site(siteId).resolve(RUNS).resolve(checked(RUN_ID, runId, "run")).resolve(checked(CLASS_NAME, testClass, "test") + RunEvidence.TRACE);
+        Path file = site(siteId).resolve(RUNS).resolve(checked(RUN_ID, runId, A_RUN)).resolve(checked(CLASS_NAME, testClass, A_TEST) + RunEvidence.TRACE);
         if (!Files.isRegularFile(file)) throw new JTestsException(Said.of("workspace.noTrace", testClass));
         return file;
     }
 
     /** Removes a run: its record and what its tests left, its screenshots, traces and browser logs. A run the workspace never kept is refused. */
     public void deleteRun(String siteId, String runId) {
-        Path record = site(siteId).resolve(RUNS).resolve(checked(RUN_ID, runId, "run") + JSON);
+        Path record = site(siteId).resolve(RUNS).resolve(checked(RUN_ID, runId, A_RUN) + JSON);
         if (!Files.exists(record)) throw new JTestsException(Said.of("runs.noRun", runId));
         deleteTree(site(siteId).resolve(RUNS).resolve(runId));
         delete(record);
@@ -349,7 +352,7 @@ public final class Workspace {
 
     /** A run the workspace kept, by its id: its file read alone, however many runs came after it. */
     public Optional<RunRecord> run(String siteId, String runId) {
-        return object(site(siteId).resolve(RUNS).resolve(checked(RUN_ID, runId, "run") + JSON)).map(json -> RunJson.read(siteId, json));
+        return object(site(siteId).resolve(RUNS).resolve(checked(RUN_ID, runId, A_RUN) + JSON)).map(json -> RunJson.read(siteId, json));
     }
 
     public static boolean isRunId(String id) { return id != null && RUN_ID.matcher(id).matches(); }
@@ -371,14 +374,14 @@ public final class Workspace {
         }
     }
 
-    private Path site(String siteId) { return root.resolve("sites").resolve(checked(SITE_ID, siteId, "site")); }
+    private Path site(String siteId) { return root.resolve("sites").resolve(checked(SITE_ID, siteId, A_SITE)); }
 
     private Path javaFile(String siteId, String className) {
-        return javaFolder(siteId).resolve(checked(CLASS_NAME, className, "class") + JAVA);
+        return javaFolder(siteId).resolve(checked(CLASS_NAME, className, A_CLASS) + JAVA);
     }
 
     private Path recordFile(String siteId, String folder, String name) {
-        return site(siteId).resolve(folder).resolve(checked(CLASS_NAME, name, "class") + JSON);
+        return site(siteId).resolve(folder).resolve(checked(CLASS_NAME, name, A_CLASS) + JSON);
     }
 
     /** A file's JSON object, if the file is there and holds one. */
@@ -388,7 +391,7 @@ public final class Workspace {
 
     private static String text(Object value) { return value == null ? "" : String.valueOf(value); }
 
-    private static String checked(Pattern pattern, String name, String what) {
+    private static String checked(Pattern pattern, String name, Said what) {
         if (name == null || !pattern.matcher(name).matches()) throw new JTestsException(Said.of("workspace.badName", name, what));
         return name;
     }

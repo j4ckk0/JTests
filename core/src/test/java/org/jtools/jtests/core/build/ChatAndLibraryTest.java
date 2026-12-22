@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.net.URI;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import org.jtools.jtests.core.Credentials;
@@ -131,8 +132,10 @@ class ChatAndLibraryTest {
         JTests jtests = new JTests(visible -> new BuildSessionTest.FakeBrowser(), settings -> CLICK_ORDERS, ModelSettingsStore.inMemory(), workbench);
         jtests.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
         Site site = workbench.sites().save("", "Shop", "https://app.example/home");
-        assertEquals("\"orderTea\" is not a name JTests can use: a capital letter, then letters and digits (OrderTea, LoginSmoke2).",
-                jtests.nameRefusal(site.id(), "orderTea"));
+        assertEquals("“orderTea” is not a name JTests can use: a capital letter, then letters and digits (OrderTea, LoginSmoke2).",
+                jtests.nameRefusal(site.id(), "orderTea").english());
+        assertEquals("« orderTea » n’est pas un nom que JTests peut prendre : une majuscule, puis des lettres et des chiffres (CommanderDuThe, Connexion2).",
+                jtests.nameRefusal(site.id(), "orderTea").in(Locale.FRENCH), "said in the page's language");
 
         jtests.createTest(site.id(), "OpenOrders");
         assertTrue(workbench.library().tests(site.id()).isEmpty(), "nothing kept, nor the site opened, before the chat says what it does");

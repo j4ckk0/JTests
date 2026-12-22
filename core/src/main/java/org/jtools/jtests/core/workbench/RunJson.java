@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.jtools.framework.support.Json;
+import org.jtools.jtests.core.SaidJson;
 import org.jtools.jtests.core.port.TestExecutor.TestOutcome;
 import org.jtools.jtests.core.port.TestExecutor.TestResult;
 
@@ -47,7 +48,9 @@ final class RunJson {
         json.put("startedAt", run.startedAt());
         json.put("endedAt", run.endedAt());
         json.put("running", run.running());
-        json.put("error", run.error());
+        // the English words for a reader of the file, the sentence for JTests, which says it in the page's language
+        json.put("error", run.error().english());
+        json.put("errorSaid", SaidJson.write(run.error()));
         // the counts, which the record computes, are kept too: the file reads on its own
         json.put("passed", run.passed());
         json.put("failed", run.failed());
@@ -79,7 +82,7 @@ final class RunJson {
                 .toList() : List.of();
         return new RunRecord(text(json.get("id")), siteId, text(json.get("title")), text(json.get("browser")), texts(json.get("classes")),
                 RunStatus.fromJsonName(text(json.get("status"))), text(json.get("startedAt")), text(json.get("endedAt")),
-                text(json.get("running")), text(json.get("error")), results, texts(json.get("output")));
+                text(json.get("running")), SaidJson.read(json.get("errorSaid"), text(json.get("error"))), results, texts(json.get("output")));
     }
 
     private static String text(Object value) { return value == null ? "" : String.valueOf(value); }

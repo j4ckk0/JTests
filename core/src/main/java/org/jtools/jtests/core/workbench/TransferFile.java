@@ -116,19 +116,19 @@ record TransferFile(String jtests, String exportedAt, String siteName, String si
 
     /** A JTests file's text, checked as a whole: refused, with why, when it is not one, or holds what JTests would not import. */
     static TransferFile read(String text) {
-        if (text == null || text.isBlank()) throw refused("the file is empty.");
-        if (text.length() > MAX_CHARACTERS) throw refused("it is larger than a JTests file can be (" + MAX_CHARACTERS / 1_000_000 + " MB).");
+        if (text == null || text.isBlank()) throw refused(Said.of("transfer.empty"));
+        if (text.length() > MAX_CHARACTERS) throw refused(Said.of("transfer.tooLarge", MAX_CHARACTERS / 1_000_000));
         Object parsed;
         try {
             parsed = Json.parse(text.strip());
         } catch (IllegalArgumentException | StackOverflowError notJson) {
-            throw refused("it is not JSON.");
+            throw refused(Said.of("transfer.notJson"));
         }
         if (!(parsed instanceof Map<?, ?> json) || !FORMAT.equals(json.get("format"))) {
-            throw refused("it does not say \"format\": \"" + FORMAT + "\".");
+            throw refused(Said.of("transfer.notTheFormat", FORMAT));
         }
         if (!(json.get("formatVersion") instanceof Number version) || version.doubleValue() != Math.rint(version.doubleValue()) || version.intValue() < 1) {
-            throw refused("its \"formatVersion\" is not a version.");
+            throw refused(Said.of("transfer.noVersion"));
         }
         if (version.intValue() > VERSION) {
             throw new JTestsException(Said.of("transfer.fileNewer", version.intValue(), VERSION));
@@ -138,54 +138,54 @@ record TransferFile(String jtests, String exportedAt, String siteName, String si
         List<TransferredTest> tests = new ArrayList<>();
         for (Object item : list(json, "tests")) {
             TransferredTest test = test(item);
-            if (!names.add(test.name())) throw refused("it holds two tests named " + test.name() + ".");
+            if (!names.add(test.name())) throw refused(Said.of("transfer.twoTests", test.name()));
             tests.add(test);
         }
         List<TestSuite> suites = new ArrayList<>();
         for (Object item : list(json, "suites")) {
             TestSuite suite = suite(item);
-            if (!names.add(suite.name())) throw refused("it holds two tests or suites named " + suite.name() + ".");
+            if (!names.add(suite.name())) throw refused(Said.of("transfer.twoNamed", suite.name()));
             suites.add(suite);
         }
-        if (tests.isEmpty() && suites.isEmpty()) throw refused("it holds no test nor suite.");
+        if (tests.isEmpty() && suites.isEmpty()) throw refused(Said.of("transfer.nothing"));
         return new TransferFile(string(json.get("jtests")), string(json.get("exportedAt")), string(site.get("name")), string(site.get("url")), tests, suites);
     }
 
     private static TransferredTest test(Object item) {
-        if (!(item instanceof Map<?, ?> test)) throw refused("a test is not an object.");
-        String name = name(test.get("name"), "test");
+        if (!(item instanceof Map<?, ?> test)) throw refused(Said.of("transfer.testNotAnObject"));
+        String name = name(test.get("name"), Said.of("transfer.aTest"));
         String request = string(test.get("request")), created = string(test.get("created"));
         Object kind = test.get("kind");
         if (PLAN.equals(kind)) {
-            if (!(test.get("plan") instanceof Map<?, ?> plan)) throw refused("the test " + name + " has no plan.");
+            if (!(test.get("plan") instanceof Map<?, ?> plan)) throw refused(Said.of("transfer.noPlan", name));
             try {
                 return TransferredTest.ofPlan(name, request, created, PlanJson.read(name, request, plan));
             } catch (InvalidStepException | RuntimeException notAPlan) {
-                throw refused("the plan of " + name + " is not one JTests can take: " + notAPlan.getMessage());
+                throw refused(Said.of("transfer.badPlan", name, notAPlan.getMessage()));
             }
         }
         if (JAVA.equals(kind)) {
-            if (!(test.get("source") instanceof String source) || source.isBlank()) throw refused("the test " + name + " has no Java source.");
+            if (!(test.get("source") instanceof String source) || source.isBlank()) throw refused(Said.of("transfer.noSource", name));
             return TransferredTest.ofJava(name, request, created, source, string(test.get("note")));
         }
-        throw refused("the test " + name + " is neither a plan nor Java (its \"kind\").");
+        throw refused(Said.of("transfer.noKind", name));
     }
 
     private static TestSuite suite(Object item) {
-        if (!(item instanceof Map<?, ?> suite)) throw refused("a suite is not an object.");
-        String name = name(suite.get("name"), "suite");
+        if (!(item instanceof Map<?, ?> suite)) throw refused(Said.of("transfer.suiteNotAnObject"));
+        String name = name(suite.get("name"), Said.of("transfer.aSuite"));
         List<String> tests = new ArrayList<>();
-        if (suite.get("tests") instanceof List<?> listed) for (Object test : listed) tests.add(name(test, "test of the suite " + name));
-        if (tests.isEmpty()) throw refused("the suite " + name + " has no test.");
+        if (suite.get("tests") instanceof List<?> listed) for (Object test : listed) tests.add(name(test, Said.of("transfer.aTestOf", name)));
+        if (tests.isEmpty()) throw refused(Said.of("transfer.emptySuite", name));
         String title = string(suite.get("title")).strip();
         return new TestSuite(name, title.isEmpty() ? name : title, tests);
     }
 
     /** A test's or a suite's name, as JTests takes it for a class ({@link JavaNames}). */
-    private static String name(Object value, String what) {
+    private static String name(Object value, Said what) {
         String name = value instanceof String given ? given : null;
-        String refusal = JavaNames.refusal(name);
-        if (refusal != null) throw refused("the name of a " + what + ": " + refusal);
+        Said refusal = JavaNames.refusal(name);
+        if (refusal != null) throw refused(Said.of("transfer.badName", what, refusal));
         return name;
     }
 
@@ -193,12 +193,12 @@ record TransferFile(String jtests, String exportedAt, String siteName, String si
         Object value = json.get(key);
         if (value == null) return List.of();
         if (value instanceof List<?> list) return list;
-        throw refused("its \"" + key + "\" is not a list.");
+        throw refused(Said.of("transfer.notAList", key));
     }
 
     private static String string(Object value) { return value instanceof String text ? text : ""; }
 
-    private static JTestsException refused(String why) {
+    private static JTestsException refused(Said why) {
         return new JTestsException(Said.of("transfer.notAFile", why));
     }
 }

@@ -223,7 +223,7 @@ public final class JTests {
     private void continueTest(String siteId, String from, String name, String request) {
         Site site = workbench.sites().require(siteId);
         ownAddress.refuseItself(site.url());
-        String refusal = nameRefusal(site.id(), name);
+        Said refusal = nameRefusal(site.id(), name);
         if (refusal != null) throw new JTestsException(refusal);
         if (workbench.library().tests(site.id()).stream().noneMatch(saved -> saved.name().equals(from) && saved.demoable())) {
             throw new JTestsException(Said.of("documents.noStepsToContinue", from));
@@ -300,7 +300,7 @@ public final class JTests {
     }
 
     /** Why that name cannot be a new test of the site — not a class name, or a test's or suite's already —; null when it can. */
-    public String nameRefusal(String siteId, String name) {
+    public Said nameRefusal(String siteId, String name) {
         return workbench.library().nameRefusal(siteId, name);
     }
 
@@ -308,7 +308,7 @@ public final class JTests {
     public BuildState createTest(String siteId, String name) {
         Site site = workbench.sites().require(siteId);
         ownAddress.refuseItself(site.url());
-        String refusal = nameRefusal(site.id(), name);
+        Said refusal = nameRefusal(site.id(), name);
         if (refusal != null) throw new JTestsException(refusal);
         return build.createTest(site.id(), site.url(), name.strip());
     }

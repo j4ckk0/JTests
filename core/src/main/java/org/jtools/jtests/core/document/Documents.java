@@ -388,7 +388,7 @@ public final class Documents {
                     }
                     LOG.info(() -> "test " + siteId + "/" + testName + " put in the suite of its document " + name);
                 } catch (JTestsException notTaken) {
-                    refused.add(Said.of("documents.notInSuite", testName, name, notTaken.said().english()));
+                    refused.add(Said.of("documents.notInSuite", testName, name, notTaken.said()));
                 }
             }
         }

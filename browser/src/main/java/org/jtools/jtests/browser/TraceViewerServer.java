@@ -70,7 +70,7 @@ public final class TraceViewerServer implements TraceViewer {
     @Override
     public synchronized URI show(Path trace) throws IOException {
         if (TraceViewerServer.class.getClassLoader().getResource(VIEWER + "index.html") == null) {
-            throw new IOException("Playwright's Trace Viewer is not in this program.");
+            throw new TraceViewer.Missing();
         }
         if (server == null) start();
         Path file = trace.toAbsolutePath().normalize();

@@ -111,12 +111,11 @@ record LlamaCppRelease(String build, String platform, String archive, String sha
         if (fileName.equals(wanted.archive())) return wanted;
         for (LlamaCppRelease other : releases) {
             if (fileName.equals(other.archive())) {
-                throw new JTestsException(fileName + " is llama.cpp for " + shown(other.platform()) + ", and this JTests runs on "
-                        + shown(wanted.platform()) + ": download " + wanted.archive() + " from " + wanted.page() + ".");
+                throw new JTestsException(Said.of("models.llamaOtherPlatform", fileName, shown(other.platform()), shown(wanted.platform()),
+                        wanted.archive(), wanted.page()));
             }
         }
-        throw new JTestsException(fileName + " is not the llama.cpp JTests installs, build " + wanted.build() + ": download "
-                + wanted.archive() + " from " + wanted.page() + ".");
+        throw new JTestsException(Said.of("models.llamaNotTheBuild", fileName, wanted.build(), wanted.archive(), wanted.page()));
     }
 
     /** One of the licence texts JTests carries for this build. */

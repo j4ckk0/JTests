@@ -27,9 +27,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
+import org.jtools.framework.support.Json;
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.port.TestExecutor.TestOutcome;
 import org.jtools.jtests.core.port.TestExecutor.TestResult;
 import org.jtools.jtests.core.plan.TestPlan;
@@ -83,7 +88,7 @@ class WorkspaceTest {
                 run.results().get(1), "a result of 1.0.0: no test method");
         assertEquals(Optional.of(TestOutcome.FAILED), run.outcomeOf("OrderCoffee"));
         // a test that logs in by hand, run without a window: its site opened, then nothing more run
-        RunRecord byHand = new RunRecord("20261209-100000-cd34", "shop", "ByHand", "chrome", List.of("ByHand"), RunStatus.PASSED, "", "", "", "",
+        RunRecord byHand = new RunRecord("20261209-100000-cd34", "shop", "ByHand", "chrome", List.of("ByHand"), RunStatus.PASSED, "", "", "", Said.NOTHING,
                 List.of(new TestResult("ByHand", "step01", "1. Open", TestOutcome.PASSED, 10, "", ""),
                         new TestResult("ByHand", "step02", "2. Log in by hand", TestOutcome.ABORTED, 1, "logs in by hand", ""),
                         new TestResult("ByHand", "step03", "3. Open the orders", TestOutcome.ABORTED, 1, "Not run: step 2 did not pass.", "")),
@@ -93,13 +98,13 @@ class WorkspaceTest {
         assertEquals(1, byHand.skipped(), "counted as not run");
         assertEquals(RunStatus.SKIPPED, byHand.statusWithoutFailure());
         RunRecord withTea = new RunRecord("20261209-100000-ef56", "shop", "Tea and ByHand", "chrome", List.of("OrderTea", "ByHand"),
-                RunStatus.RUNNING, "", "", "", "", java.util.stream.Stream.concat(
+                RunStatus.RUNNING, "", "", "", Said.NOTHING, java.util.stream.Stream.concat(
                         java.util.stream.Stream.of(new TestResult("OrderTea", "step01", "1. Open", TestOutcome.PASSED, 10, "", "")),
                         byHand.results().stream()).toList(), List.of());
         assertEquals(RunStatus.SKIPPED, withTea.statusWithoutFailure(), "a test passed, another did not run: not passed");
-        assertEquals(RunStatus.PASSED, new RunRecord("r", "shop", "Tea", "chrome", List.of("OrderTea"), RunStatus.RUNNING, "", "", "", "",
+        assertEquals(RunStatus.PASSED, new RunRecord("r", "shop", "Tea", "chrome", List.of("OrderTea"), RunStatus.RUNNING, "", "", "", Said.NOTHING,
                 withTea.results().subList(0, 1), List.of()).statusWithoutFailure());
-        assertEquals(RunStatus.ERROR, new RunRecord("r", "shop", "None", "chrome", List.of("None"), RunStatus.RUNNING, "", "", "", "",
+        assertEquals(RunStatus.ERROR, new RunRecord("r", "shop", "None", "chrome", List.of("None"), RunStatus.RUNNING, "", "", "", Said.NOTHING,
                 List.of(), List.of()).statusWithoutFailure(), "none ran");
         assertEquals("", run.browser(), "a run of 1.0.0 did not say its browser");
         assertEquals(List.of("a line"), run.output());
@@ -131,7 +136,7 @@ class WorkspaceTest {
     void writesWhatItReads(@TempDir Path folder) {
         Workspace workspace = new Workspace(folder);
         RunRecord run = new RunRecord("20261206-100000-ab12", "shop", "Orders", "chrome", List.of("Orders"), RunStatus.PASSED,
-                "2026-12-06T10:00:00Z", "2026-12-06T10:00:09Z", "", "",
+                "2026-12-06T10:00:00Z", "2026-12-06T10:00:09Z", "", Said.NOTHING,
                 List.of(new TestResult("OrderTea", "step02", "2. Order tea", TestOutcome.PASSED, 812, null, null)), List.of("a line"));
         workspace.writeRun(run);
         assertEquals(List.of(run), workspace.runs("shop", 10));
@@ -142,5 +147,25 @@ class WorkspaceTest {
         assertEquals(2, workspace.testRecord("shop", "OrderTea").orElseThrow().checks());
         workspace.writeSuite("shop", new TestSuite("Orders", "Every order", List.of("OrderTea")));
         assertTrue(workspace.suiteNames("shop").contains("Orders"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void keepsWhyARunEndedAsASentenceSaidInThePagesLanguageAndReadsAnOlderRecordsWordsAsTheyAre(@TempDir Path folder) throws Exception {
+        Workspace workspace = new Workspace(folder);
+        RunRecord skipped = new RunRecord("20261206-100000-ab12", "shop", "Orders", "chrome", List.of("Orders"), RunStatus.SKIPPED,
+                "2026-12-06T10:00:00Z", "2026-12-06T10:00:09Z", "", Said.of("runs.someSkipped", 1, 3), List.of(), List.of());
+        workspace.writeRun(skipped);
+        Said kept = workspace.run("shop", skipped.id()).orElseThrow().error();
+        assertEquals("1 des 3 tests n’ont pas tourné : une exécution ne réussit que si chacun de ses tests a réussi.", kept.in(Locale.FRENCH));
+
+        // a record JTests 1.6.0 wrote: its English words, no sentence
+        Path record = folder.resolve("sites/shop/runs/" + skipped.id() + ".json");
+        Map<String, Object> older = new LinkedHashMap<>((Map<String, Object>) Json.parse(Files.readString(record)));
+        older.remove("errorSaid");
+        older.put("error", "Ein Test lief nicht.");
+        Files.writeString(record, Json.write(older));
+        assertEquals("Ein Test lief nicht.", workspace.run("shop", skipped.id()).orElseThrow().error().in(Locale.FRENCH),
+                "the words of a record without its sentence, as they are");
     }
 }

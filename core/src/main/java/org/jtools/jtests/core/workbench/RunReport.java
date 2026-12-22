@@ -54,7 +54,7 @@ public final class RunReport {
         StringBuilder md = new StringBuilder();
         md.append("# Test report: ").append(OneLine.of(run.title())).append("\n\n");
         md.append("**Result: ").append(verdict(run)).append("**");
-        if (!run.error().isEmpty()) md.append(": ").append(OneLine.of(run.error()));
+        if (!run.error().isEmpty()) md.append(": ").append(OneLine.of(run.error().english()));
         md.append("\n\n");
         md.append("| | |\n|---|---|\n");
         md.append("| Site | ").append(OneLine.cell(site.name())).append(" (").append(OneLine.cell(site.url())).append(") |\n");

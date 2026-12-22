@@ -23,6 +23,7 @@ package org.jtools.jtests.core.workbench;
 import java.util.List;
 import java.util.Optional;
 
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.port.TestExecutor.TestOutcome;
 import org.jtools.jtests.core.port.TestExecutor.TestResult;
 
@@ -32,12 +33,13 @@ import org.jtools.jtests.core.port.TestExecutor.TestResult;
  * {@code endedAt} and {@code error} are empty while it runs; {@code running} names the test method under way.
  */
 public record RunRecord(String id, String siteId, String title, String browser, List<String> classes, RunStatus status, String startedAt,
-                        String endedAt, String running, String error, List<TestResult> results, List<String> output) {
+                        String endedAt, String running, Said error, List<TestResult> results, List<String> output) {
 
     public RunRecord {
         classes = List.copyOf(classes);
         results = List.copyOf(results);
         output = List.copyOf(output);
+        if (error == null) error = Said.NOTHING;
     }
 
     /** The tests that passed: a test is its class, whose steps each give a result. */

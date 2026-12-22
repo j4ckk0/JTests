@@ -42,6 +42,7 @@ import java.util.logging.Logger;
 
 import org.jtools.jtests.core.FileTrees;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.Sha256;
 import org.jtools.jtests.core.Versions;
 import org.jtools.jtests.core.Platform;
@@ -156,9 +157,7 @@ final class PackImport {
             job.copy(in, OutputStream.nullOutputStream(), digest, "Checking " + archive.getFileName(), Files.size(archive));
         }
         if (!Sha256.hex(digest).equals(release.sha256())) {
-            throw new JTestsException(archive.getFileName() + " is not llama.cpp's " + release.build()
-                    + " archive as its release publishes it: its SHA-256 differs. It is damaged or was changed: download it again from "
-                    + release.page() + ".");
+            throw new JTestsException(Said.of("models.llamaChanged", archive.getFileName().toString(), release.build(), release.page()));
         }
     }
 

@@ -95,7 +95,7 @@ final class ModelDownload {
         try {
             response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
         } catch (IOException unreachable) {
-            throw new JTestsException(address.getHost() + " cannot be reached (" + why(unreachable) + "): is this computer on the internet?");
+            throw new JTestsException(Said.of("models.unreachable", address.getHost(), Said.asIs(why(unreachable))));
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new ModelInstall.Cancelled();
@@ -103,8 +103,7 @@ final class ModelDownload {
         try (InputStream in = response.body()) {
             checkSafe(response.uri());
             if (response.statusCode() != 200) {
-                throw new JTestsException(address.getHost() + " answered " + response.statusCode() + " for " + target.getFileName()
-                        + ": try again later.");
+                throw new JTestsException(Said.of("models.answered", address.getHost(), String.valueOf(response.statusCode()), target.getFileName().toString()));
             }
             long total = size > 0 ? size : response.headers().firstValueAsLong("Content-Length").orElse(0);
             MessageDigest digest = Sha256.digest();

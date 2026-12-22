@@ -194,8 +194,10 @@ public final class RunScheduler {
         Path trace = workspace.runTrace(siteId, id, testClass);
         try {
             return traceViewer.show(trace);
+        } catch (TraceViewer.Missing missing) {
+            throw new JTestsException(Said.of("runs.noTraceViewer", Said.of("runs.traceViewerMissing")));
         } catch (IOException failed) {
-            throw new JTestsException(Said.of("runs.noTraceViewer", failed.getMessage()));
+            throw new JTestsException(Said.of("runs.noTraceViewer", Said.asIs(String.valueOf(failed.getMessage()))));
         }
     }
 
@@ -204,7 +206,7 @@ public final class RunScheduler {
     /** Stops the run under way, its browser with it. */
     public void cancel(String id) {
         TestRun live = current;
-        if (live == null || !live.id().equals(id) || !live.cancel("Stopped by the user.")) throw new JTestsException(Said.of("runs.notUnderWay"));
+        if (live == null || !live.id().equals(id) || !live.cancel(Said.of("runs.stopped"))) throw new JTestsException(Said.of("runs.notUnderWay"));
     }
 
     /**
@@ -225,7 +227,7 @@ public final class RunScheduler {
     /** The program's end: a run under way is stopped, the trace viewer closed. */
     void close() {
         TestRun live = current;
-        if (live != null) live.cancel("JTests stopped.");
+        if (live != null) live.cancel(Said.of("runs.programStopped"));
         traceViewer.close();
     }
 
@@ -254,21 +256,24 @@ public final class RunScheduler {
             // each end below is kept only if the run is still under way: a stop, told first, stays
             if (!passed || ran.failed() > 0) run.end(RunStatus.FAILED, null);
             else switch (ran.statusWithoutFailure()) {
-                case ERROR -> run.end(RunStatus.ERROR, "No test ran: is it a JUnit test class, with a @Test method?");
-                case SKIPPED -> run.end(RunStatus.SKIPPED, ran.passed() == 0 ? "Every test was skipped."
-                        : ran.skipped() + " of " + ran.testClasses().size() + " tests did not run: a run passes only when each of its tests did.");
+                case ERROR -> run.end(RunStatus.ERROR, Said.of("runs.noTestRan"));
+                case SKIPPED -> run.end(RunStatus.SKIPPED, ran.passed() == 0 ? Said.of("runs.allSkipped")
+                        : Said.of("runs.someSkipped", ran.skipped(), ran.testClasses().size()));
                 default -> run.end(RunStatus.PASSED, null);
             }
+        } catch (JTestsException refused) {
+            run.end(RunStatus.ERROR, refused.said());
         } catch (TestExecutionException | RuntimeException failed) {
-            run.end(RunStatus.ERROR, failed.getMessage());
+            // javac's diagnostics, a JVM's: words JTests did not write
+            run.end(RunStatus.ERROR, Said.asIs(String.valueOf(failed.getMessage())));
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
-            run.end(RunStatus.CANCELLED, "Interrupted.");
+            run.end(RunStatus.CANCELLED, Said.of("runs.interrupted"));
         } finally {
             // a run stopped or failed to start: what it left, scrubbed all the same
             publishEvidence(run);
             // whatever happened, the run is no longer under way: the next one can start
-            run.end(RunStatus.ERROR, "The run ended without a result.");
+            run.end(RunStatus.ERROR, Said.of("runs.noResult"));
             // the record first: a build folder that will not go must not cost the run its record
             try {
                 workspace.writeRun(run.record());

@@ -242,8 +242,11 @@ public record ModelPack(String jtests, String platform, Model model, LlamaCpp ll
         return out;
     }
 
-    /** A file that is no model pack, or not one JTests can import: why, for the person. */
+    /**
+     * A file that is no model pack, or not one JTests can import: why, for the person. The why is a detail of the archive's
+     * format, in English as a tool's diagnostics are; the sentence around it is in the page's language.
+     */
     static JTestsException refused(String why) {
-        return new JTestsException(Said.of("integrated.notAPack", why));
+        return new JTestsException(Said.of("integrated.notAPack", Said.asIs(why)));
     }
 }

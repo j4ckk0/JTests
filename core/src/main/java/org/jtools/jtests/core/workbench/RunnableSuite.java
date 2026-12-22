@@ -112,33 +112,33 @@ final class RunnableSuite {
      * libraries only with the texts their licences ask to go with them. Says each part missing, and where it was looked for.
      */
     static void check(RunnableParts parts) {
-        List<String> missing = new ArrayList<>();
+        List<Said> missing = new ArrayList<>();
         Platform platform = parts.platform();
-        need(missing, parts.javaHome() == null ? null : parts.javaHome().resolve(platform.isWindows() ? "bin/java.exe" : "bin/java"), "the Java runtime");
-        need(missing, parts.javaHome() == null ? null : parts.javaHome().resolve("legal/java.base/LICENSE"), "the Java runtime's licence");
-        need(missing, parts.node(), "Node.js");
-        need(missing, parts.nodeLicence(), "Node.js' licence");
-        need(missing, parts.programJar(), "JTests' jar");
-        need(missing, parts.licence(), "JTests' licence");
-        need(missing, parts.notice(), "JTests' NOTICE");
-        if (parts.licenceFolders().isEmpty()) missing.add("the licences of the libraries in JTests' jar");
+        need(missing, parts.javaHome() == null ? null : parts.javaHome().resolve(platform.isWindows() ? "bin/java.exe" : "bin/java"), "runnable.javaRuntime");
+        need(missing, parts.javaHome() == null ? null : parts.javaHome().resolve("legal/java.base/LICENSE"), "runnable.javaLicence");
+        need(missing, parts.node(), "runnable.node");
+        need(missing, parts.nodeLicence(), "runnable.nodeLicence");
+        need(missing, parts.programJar(), "runnable.jar");
+        need(missing, parts.licence(), "runnable.licence");
+        need(missing, parts.notice(), "runnable.notice");
+        if (parts.licenceFolders().isEmpty()) missing.add(Said.of("runnable.libraryLicences"));
         for (Path folder : parts.licenceFolders()) {
-            if (!Files.isDirectory(folder)) missing.add("the licences of the libraries in JTests' jar (" + folder + ")");
+            if (!Files.isDirectory(folder)) missing.add(Said.of("runnable.at", Said.of("runnable.libraryLicences"), folder.toString()));
         }
         if (!parts.licenceFolders().isEmpty() && parts.licenceFolders().stream().noneMatch(folder -> Files.isRegularFile(folder.resolve("README.md")))) {
-            missing.add("licences/README.md, which says which licence is where");
+            missing.add(Said.of("runnable.licencesReadme"));
         }
         if (parts.programJar() != null && !parts.programJar().getFileName().toString().endsWith(".jar")) {
-            missing.add("JTests' jar (" + parts.programJar() + " is not one: JTests runs from its classes)");
+            missing.add(Said.of("runnable.notAJar", parts.programJar().toString()));
         }
         if (!missing.isEmpty()) {
-            throw new JTestsException(Said.of("transfer.runnableLacks", String.join("; ", missing)));
+            throw new JTestsException(Said.of("transfer.runnableLacks", Said.joined("; ", missing)));
         }
     }
 
-    private static void need(List<String> missing, Path file, String what) {
-        if (file == null) missing.add(what);
-        else if (!Files.isRegularFile(file)) missing.add(what + " (" + file + ")");
+    private static void need(List<Said> missing, Path file, String what) {
+        if (file == null) missing.add(Said.of(what));
+        else if (!Files.isRegularFile(file)) missing.add(Said.of("runnable.at", Said.of(what), file.toString()));
     }
 
     /** Writes the archive into {@code file}: the parts, the compiled {@code classes}, the Java, the launcher, the README. */

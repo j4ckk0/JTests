@@ -205,7 +205,7 @@ final class Commands {
         for (String test : record.testClasses()) {
             out.println("  " + record.outcomeOf(test).map(Commands::said).orElse("not run") + "  " + test);
         }
-        if (!record.error().isEmpty()) out.println(record.error());
+        if (!record.error().isEmpty()) out.println(record.error().english());
         out.println(record.status().jsonName() + ": " + record.passed() + " passed, " + record.failed() + " failed, " + record.skipped() + " not run; report: "
                 + workspace.runFolder(site.id(), runId));
         return record.status() == RunStatus.PASSED ? OK : record.status() == RunStatus.ERROR ? CANNOT_RUN : FAILED;

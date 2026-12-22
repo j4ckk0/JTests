@@ -25,6 +25,8 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import org.jtools.jtests.core.Said;
+
 /**
  * The names of saved tests and suites: each is a Java class and a file of the workspace, so a name is a plain Java
  * identifier — a capital letter, then letters and digits, nothing that could name a folder — and none of the classes
@@ -43,12 +45,10 @@ public final class JavaNames {
 
     private JavaNames() {}
 
-    /** Whether a name can be a saved test's or suite's: say why not, or nothing. */
-    public static String refusal(String name) {
-        if (name == null || !CLASS_NAME.matcher(name).matches()) {
-            return "\"" + name + "\" is not a name JTests can use: a capital letter, then letters and digits (OrderTea, LoginSmoke2).";
-        }
-        if (TAKEN.contains(name)) return "\"" + name + "\" is the name of a class the tests use: choose another.";
+    /** Whether a name can be a saved test's or suite's: why not, in the page's language, or nothing. */
+    public static Said refusal(String name) {
+        if (name == null || !CLASS_NAME.matcher(name).matches()) return Said.of("names.notAClassName", String.valueOf(name));
+        if (TAKEN.contains(name)) return Said.of("names.classTaken", name);
         return null;
     }
 

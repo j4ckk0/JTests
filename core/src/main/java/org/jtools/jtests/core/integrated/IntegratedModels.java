@@ -171,14 +171,14 @@ public final class IntegratedModels implements AutoCloseable {
         if (importer.state().status() == ModelInstall.Status.RUNNING) throw new JTestsException(Said.of("integrated.importUnderWay"));
         IntegratedModel model = models().stream().filter(one -> one.name().equals(name)).findFirst()
                 .orElseThrow(() -> new JTestsException(Said.of("integrated.noSuchModel", name)));
-        if (model.carried()) throw new JTestsException(model.name() + " comes with this JTests: it cannot be removed.");
+        if (model.carried()) throw new JTestsException(Said.of("models.carried", model.name()));
         try {
             change(() -> {
                 Files.deleteIfExists(model.file());
                 Files.deleteIfExists(licenceOf(model.file()));
             });
         } catch (IOException failed) {
-            throw new JTestsException(model.name() + " could not be removed: " + failed.getMessage());
+            throw new JTestsException(Said.of("models.notRemoved", model.name(), Said.asIs(String.valueOf(failed.getMessage()))));
         }
     }
 

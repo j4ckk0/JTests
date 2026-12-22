@@ -40,6 +40,7 @@ import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
 import org.jtools.jtests.core.Credentials;
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.port.TestExecutor.TestOutcome;
 import org.jtools.jtests.core.port.TestExecutor.TestResult;
 import org.jtools.jtests.core.script.TestEnvironment;
@@ -129,7 +130,7 @@ class RunEvidenceTest {
         assertTrue(Files.exists(run.resolve("OrderTea-trace.zip")));
 
         RunRecord record = new RunRecord("20261222-100000-ab12", "shop", "OrderTea, Handwritten", "chromium", List.of("OrderTea", "Handwritten"),
-                RunStatus.FAILED, "", "", "", "", List.of(
+                RunStatus.FAILED, "", "", "", Said.NOTHING, List.of(
                 new TestResult("OrderTea", "step05", "5. Save it", TestOutcome.FAILED, 10, "failed", null),
                 new TestResult("Handwritten", "ordersAreShown", "ordersAreShown()", TestOutcome.FAILED, 10, "failed", null)), List.of());
         assertEquals(List.of("OrderTea"), List.copyOf(RunEvidence.failures(run, record).keySet()), "a test written by hand has no step to show it under");

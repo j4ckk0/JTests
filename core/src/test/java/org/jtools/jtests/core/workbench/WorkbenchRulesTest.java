@@ -36,6 +36,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.port.TestExecutor;
 import org.jtools.jtests.core.plan.PlanEdit;
 import org.jtools.jtests.core.plan.TestPlan;
@@ -380,7 +381,7 @@ class WorkbenchRulesTest {
             @Override
             public void cancel() { killed.set(true); }
         });
-        assertTrue(run.cancel("Stopped by the user."));
+        assertTrue(run.cancel(Said.of("runs.stopped")));
         assertTrue(killed.get(), "its JVM, and the browser it started, stopped");
         assertEquals(RunStatus.CANCELLED, run.status());
     }
@@ -388,7 +389,7 @@ class WorkbenchRulesTest {
     @Test
     void stopsARunWhoseJvmStartsAfterTheStop() {
         TestRun run = new TestRun("20261206-120000-abcd", "shop", "OrderTea", "chromium", List.of("OrderTea"), Credentials.none());
-        assertTrue(run.cancel("Stopped by the user."));
+        assertTrue(run.cancel(Said.of("runs.stopped")));
         AtomicBoolean killed = new AtomicBoolean();
         run.attach(new TestExecutor.Execution() {
             @Override

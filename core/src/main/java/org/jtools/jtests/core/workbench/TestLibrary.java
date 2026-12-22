@@ -94,8 +94,7 @@ public final class TestLibrary {
      */
     public TestPlan plan(String siteId, String name) {
         Site site = sites.require(siteId);
-        TestRecord record = workspace.testRecord(siteId, name).orElseThrow(() -> new JTestsException(
-                "The test " + name + " was written by hand: it has no plan to show."));
+        TestRecord record = workspace.testRecord(siteId, name).orElseThrow(() -> new JTestsException(Said.of("library.writtenByHand", name)));
         if (record.plan() == null) throw new JTestsException(Said.of("library.noPlan", name));
         if (editedByHand(siteId, name, record)) {
             throw new JTestsException(Said.of("library.editedByHand", name));
@@ -153,13 +152,13 @@ public final class TestLibrary {
      * already —; null when it can. The one rule for a new name: the page asks it as the name is typed, and a new test
      * or suite is saved only under a name it accepts.
      */
-    public String nameRefusal(String siteId, String name) {
+    public Said nameRefusal(String siteId, String name) {
         String className = name == null ? "" : name.strip();
-        String refusal = JavaNames.refusal(className);
+        Said refusal = JavaNames.refusal(className);
         if (refusal != null) return refusal;
         boolean taken = tests(siteId).stream().anyMatch(test -> test.name().equals(className))
                 || suites(siteId).stream().anyMatch(suite -> suite.name().equals(className));
-        return taken ? "This site already has a test or suite named " + className + "." : null;
+        return taken ? Said.of("library.nameTaken", className) : null;
     }
 
     /**
@@ -189,7 +188,7 @@ public final class TestLibrary {
      */
     private SavedTest add(String siteId, TestPlan test) {
         String name = test.className();
-        String refusal = nameRefusal(siteId, name);
+        Said refusal = nameRefusal(siteId, name);
         if (refusal != null) throw new JTestsException(refusal);
         writeFromPlan(siteId, test, null);
         LOG.info(() -> "test saved: " + siteId + "/" + name);
@@ -235,7 +234,7 @@ public final class TestLibrary {
     private String previousSource(String siteId, String name) {
         if (isSuite(siteId, name)) throw new JTestsException(Said.of("library.suiteNamed", name));
         if (workspace.hasClass(siteId, name)) return workspace.source(siteId, name);
-        String refusal = nameRefusal(siteId, name);
+        Said refusal = nameRefusal(siteId, name);
         if (refusal != null) throw new JTestsException(refusal);
         return null;
     }
@@ -331,7 +330,7 @@ public final class TestLibrary {
      */
     public TestSuite createSuite(String siteId, String name, String title, List<String> tests) {
         synchronized (lock) {
-            String refusal = nameRefusal(siteId, name);
+            Said refusal = nameRefusal(siteId, name);
             if (refusal != null) throw new JTestsException(refusal);
             return saveSuite(siteId, name, title, tests);
         }
@@ -341,7 +340,7 @@ public final class TestLibrary {
     public TestSuite saveSuite(String siteId, String name, String title, List<String> tests) {
         synchronized (lock) {
             sites.require(siteId);
-            String refusal = JavaNames.refusal(name);
+            Said refusal = JavaNames.refusal(name);
             if (refusal != null) throw new JTestsException(refusal);
             boolean replacing = workspace.suiteNames(siteId).contains(name);
             if (!replacing && workspace.hasClass(siteId, name)) throw new JTestsException(Said.of("library.testNamed", name));
@@ -380,7 +379,7 @@ public final class TestLibrary {
         } catch (TestExecutionException failed) {
             if (previous == null) workspace.deleteClass(siteId, name);
             else workspace.writeSource(siteId, name, previous);
-            throw new JTestsException(name + " does not compile:\n" + failed.getMessage());
+            throw new JTestsException(Said.of("library.doesNotCompile", name, Said.asIs(String.valueOf(failed.getMessage()))));
         } finally {
             Workspace.deleteTree(check);
         }
