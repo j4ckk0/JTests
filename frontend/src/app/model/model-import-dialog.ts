@@ -8,8 +8,9 @@ import { IntegratedModelsService } from './integrated-models.service';
 
 /**
  * File ▸ Import a model…, and Language model's Import a model…: a file of this computer named by its path, typed or
- * found in the folders the server lists — the server reads it from the disk, a model weighs gigabytes —, then the
- * import as it goes, which Cancel stops. It goes on when the dialog is closed: Language model shows it too.
+ * found with Browse in the folders the server lists — from the path typed, else the downloads folder; the server reads
+ * the file from the disk, a model weighs gigabytes —, then the import as it goes, which Cancel stops. It goes on when
+ * the dialog is closed: Language model shows it too.
  */
 @Component({
   selector: 'app-model-import-dialog',
@@ -38,7 +39,7 @@ import { IntegratedModelsService } from './integrated-models.service';
                  placeholder="/home/you/Downloads/Qwen3-1.7B-Q8_0.gguf" />
         </label>
         <div class="row">
-          <button type="button" class="secondary" (click)="browse(folder()?.folder ?? '')" [disabled]="!!browsing.busy()">{{ 'modelImport.browse' | t }}</button>
+          <button type="button" class="secondary" (click)="browse(path())" [disabled]="!!browsing.busy()">{{ 'modelImport.browse' | t }}</button>
           @if (call.busy() ?? browsing.busy(); as doing) {
             <span class="busy">{{ doing | t }}</span>
           }
@@ -138,9 +139,9 @@ export class ModelImportDialog {
 
   constructor() {
     this.models.refresh();
-    this.browse('');
   }
 
+  /** The folders the server lists from that path — a file's folder, the nearest one above a path typed in part. */
   protected browse(folder: string): void {
     this.browsing.send('modelImport.reading', this.api.importableFiles(folder), (listing) => this.folder.set(listing));
   }

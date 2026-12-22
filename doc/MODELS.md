@@ -74,7 +74,8 @@ missing, JTests says which as the model starts.
 ### Importing a model
 
 In JTests, *File ▸ Import a model…* (or *Import a model…* in *Language model*): type the file's path, or find it with *Browse…*, which lists the folders
-of this computer and the files JTests can import, from your *Downloads* folder on. Then *Import*. JTests reads the file
+of this computer and the files JTests can import, from the folder of the path typed, else from your downloads folder
+(the one your desktop names, *Téléchargements* on a French Linux). Then *Import*. JTests reads the file
 where it is: a model weighs gigabytes, and never goes through the page.
 
 - **llama.cpp's release archive** is checked whole against its release's SHA-256 before anything of it is kept. Then

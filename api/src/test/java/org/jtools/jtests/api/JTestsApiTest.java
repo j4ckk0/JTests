@@ -754,6 +754,7 @@ class JTestsApiTest {
                 List.of(file.get("name"), file.get("path"), file.get("kind"), ((Number) file.get("size")).longValue()));
         assertEquals(1, ((List<?>) files.get("files")).size());
         assertEquals(folder.toString(), files.get("parent"));
-        assertEquals(409, send(JTestsApi.INTEGRATED_FILES + "?folder=" + java.net.URLEncoder.encode(mine.toString(), StandardCharsets.UTF_8), null).statusCode());
+        Map<?, ?> ofTheFile = (Map<?, ?>) json(JTestsApi.INTEGRATED_FILES + "?folder=" + java.net.URLEncoder.encode(mine.toString(), StandardCharsets.UTF_8), null);
+        assertEquals(folder.resolve("Downloads").toString(), ofTheFile.get("folder"), "a file named: its folder shown");
     }
 }

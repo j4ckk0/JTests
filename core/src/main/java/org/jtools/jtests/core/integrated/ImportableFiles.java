@@ -30,6 +30,8 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.jtools.jtests.core.JTestsException;
@@ -53,12 +55,14 @@ public final class ImportableFiles {
     /** A file JTests can import: its name, whole path, size and kind. */
     public record Item(String name, String path, long size, ModelInstall.Kind kind) {}
 
+    /** The downloads folder's line in the desktop's {@code user-dirs.dirs}: {@code XDG_DOWNLOAD_DIR="$HOME/Downloads"}. */
+    private static final Pattern XDG_DOWNLOAD = Pattern.compile("XDG_DOWNLOAD_DIR=\"([^\"]+)\"");
     /** The most a folder shows of each: enough for a downloads folder. */
     static final int MAX = 500;
 
     private ImportableFiles() {}
 
-    /** A folder of this computer; none named, the user's downloads, else their home folder. */
+    /** A folder of this computer, as {@link #folder} finds it from what is named. */
     static Listing list(String named) {
         Path folder = folder(named);
         List<Folder> folders = new ArrayList<>();
@@ -82,20 +86,44 @@ public final class ImportableFiles {
         return new Listing(folder.toString(), parent == null ? "" : parent.toString(), roots, folders, files);
     }
 
+    /**
+     * The folder to show: none named, the user's downloads; a file named, the folder it is in; a path that does not
+     * exist, the nearest folder above it that does — a path typed in part opens where it can.
+     */
     private static Path folder(String named) {
-        if (named == null || named.isBlank()) {
-            Path home = Path.of(System.getProperty("user.home"));
-            Path downloads = home.resolve("Downloads");
-            return Files.isDirectory(downloads) ? downloads : home;
-        }
+        if (named == null || named.isBlank()) return downloads(Path.of(System.getProperty("user.home")));
         Path folder;
         try {
             folder = Path.of(named.strip()).toAbsolutePath().normalize();
         } catch (InvalidPathException notAPath) {
-            throw new JTestsException(named + " is not a folder of this computer.");
+            throw new JTestsException(Said.of("models.notAFolder", named.strip()));
         }
-        if (!Files.isDirectory(folder)) throw new JTestsException(folder + " is not a folder of this computer.");
+        while (folder != null && !Files.isDirectory(folder)) folder = folder.getParent();
+        if (folder == null) throw new JTestsException(Said.of("models.notAFolder", named.strip()));
         return folder;
+    }
+
+    /**
+     * The user's downloads folder: the one the desktop names on Linux ({@code XDG_DOWNLOAD_DIR} in
+     * {@code ~/.config/user-dirs.dirs}, "Téléchargements" on a French one), else {@code Downloads}, else the home folder.
+     */
+    static Path downloads(Path home) {
+        Path named = home.resolve(".config/user-dirs.dirs");
+        if (Files.isRegularFile(named)) {
+            try {
+                for (String line : Files.readAllLines(named)) {
+                    Matcher download = XDG_DOWNLOAD.matcher(line.strip());
+                    if (!download.matches()) continue;
+                    String path = download.group(1);
+                    Path folder = path.startsWith("$HOME") ? home.resolve(path.substring("$HOME".length()).replaceFirst("^/+", "")) : Path.of(path);
+                    if (Files.isDirectory(folder)) return folder;
+                }
+            } catch (IOException | InvalidPathException unreadable) {
+                // the desktop's names unread: the usual folder then
+            }
+        }
+        Path downloads = home.resolve("Downloads");
+        return Files.isDirectory(downloads) ? downloads : home;
     }
 
     private static long size(Path file) {

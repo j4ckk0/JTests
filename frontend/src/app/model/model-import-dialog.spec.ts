@@ -15,7 +15,7 @@ describe('ModelImportDialog', () => {
     TestBed.configureTestingModule({ imports: [ModelImportDialog], providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] }),
   );
 
-  /** The dialog open, the models listed and the downloads folder read. */
+  /** The dialog open, the models listed, then Browse clicked: the downloads folder read. */
   async function opened(folder: object) {
     TestBed.inject(DialogsService).importModel();
     const fixture = TestBed.createComponent(ModelImportDialog);
@@ -23,13 +23,16 @@ describe('ModelImportDialog', () => {
     const http = TestBed.inject(HttpTestingController);
     http.expectOne('api/model/integrated').flush(EMPTY);
     http.match('api/model').forEach((request) => request.flush(MODEL));
+    const page = fixture.nativeElement as HTMLElement;
+    const button = (text: string) => [...page.querySelectorAll('button')].find((b) => b.textContent?.trim() === text) as HTMLButtonElement | undefined;
+    http.expectNone((request) => request.url === 'api/model/integrated/files');
+    expect(page.querySelector('.chooser'), 'no folder shown before Browse').toBeNull();
+    button('Browse…')?.click();
     const downloads = http.expectOne((request) => request.url === 'api/model/integrated/files');
-    expect(downloads.request.params.get('folder'), 'the downloads folder first').toBe('');
+    expect(downloads.request.params.get('folder'), 'nothing typed: the downloads folder').toBe('');
     downloads.flush(folder);
     await fixture.whenStable();
     fixture.detectChanges();
-    const page = fixture.nativeElement as HTMLElement;
-    const button = (text: string) => [...page.querySelectorAll('button')].find((b) => b.textContent?.trim() === text) as HTMLButtonElement | undefined;
     return { fixture, http, page, button };
   }
 
@@ -63,6 +66,16 @@ describe('ModelImportDialog', () => {
     http.expectOne('api/model').flush(MODEL);
     fixture.detectChanges();
     expect(page.textContent).toContain('Import cancelled: nothing of it was kept.');
+  });
+
+  it('browses from the path typed', async () => {
+    const { fixture, http, page, button } = await opened({ folder: '/home/me', parent: '/home', roots: ['/'], folders: [], files: [] });
+    const input = page.querySelector('input[name="model-file"]') as HTMLInputElement;
+    input.value = '/home/me/Téléchargements/Qwen';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    button('Browse…')?.click();
+    expect(http.expectOne((request) => request.url === 'api/model/integrated/files').request.params.get('folder')).toBe('/home/me/Téléchargements/Qwen');
   });
 
   it('types a path and says why an import is refused', async () => {

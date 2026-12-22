@@ -132,6 +132,20 @@ class IntegratedModelsTest {
                 listing.files().stream().map(file -> file.name() + " " + file.kind()).toList());
         assertEquals(downloads.resolve("pack.tar.gz").toString(), listing.files().get(1).path());
         assertFalse(listing.roots().isEmpty());
-        assertThrows(JTestsException.class, () -> ImportableFiles.list(downloads.resolve("photo.png").toString()));
+        assertEquals(downloads.toString(), ImportableFiles.list(downloads.resolve("photo.png").toString()).folder(), "a file named: its folder");
+        assertEquals(downloads.toString(), ImportableFiles.list(downloads.resolve("models/not-yet/Qwen").toString()).folder(),
+                "a path typed in part: the nearest folder above it that exists");
+    }
+
+    @Test
+    void opensTheDownloadsFolderTheDesktopNamesInItsLanguage() throws Exception {
+        Path home = Files.createDirectories(temp.resolve("home"));
+        assertEquals(home, ImportableFiles.downloads(home), "no downloads folder: the home folder");
+        Files.createDirectories(home.resolve("Downloads"));
+        assertEquals(home.resolve("Downloads"), ImportableFiles.downloads(home));
+        Path french = Files.createDirectories(home.resolve("Téléchargements"));
+        Files.createDirectories(home.resolve(".config"));
+        Files.writeString(home.resolve(".config/user-dirs.dirs"), "# written by xdg-user-dirs-update\nXDG_DESKTOP_DIR=\"$HOME/Bureau\"\nXDG_DOWNLOAD_DIR=\"$HOME/Téléchargements\"\n");
+        assertEquals(french, ImportableFiles.downloads(home), "the one the desktop names");
     }
 }

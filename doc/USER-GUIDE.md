@@ -335,7 +335,7 @@ the SHA-256 of the file JTests was tried with — a file changed since is refuse
 licences. It shows how far it is, and *Cancel* stops it.
 
 **Importing a model**: *File ▸ Import a model…* (or *Import a model…* in *Language model*) takes a file of this computer by its path, typed or found
-with *Browse…* — JTests reads it from the disk, never through the page:
+with *Browse…* — from the folder of the path typed, else from your downloads folder —; JTests reads it from the disk, never through the page:
 
 - **llama.cpp's release archive**, first and once — build b10896, `llama-b10896-bin-ubuntu-x64.tar.gz` on Linux,
   `llama-b10896-bin-win-cpu-x64.zip` on Windows, from https://github.com/ggml-org/llama.cpp/releases/tag/b10896:
