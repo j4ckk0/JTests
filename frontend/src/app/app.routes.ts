@@ -2,7 +2,8 @@ import { Routes } from '@angular/router';
 import { Build } from './build/build';
 import { DemoDetail } from './demos/demo-detail';
 import { Demos } from './demos/demos';
-import { DocumentsView } from './documents/documents';
+import { DocumentDetail } from './documents/document-detail';
+import { Documents } from './documents/documents';
 import { ModelView } from './model/model-view';
 import { RunDetail } from './runs/run-detail';
 import { Runs } from './runs/runs';
@@ -45,8 +46,16 @@ export const routes: Routes = [
       { path: ':name', component: SuiteDetail },
     ],
   },
-  // the documents read for the site, each with the tests proposed from it, to tick and build
-  { path: 'documents', component: DocumentsView, title: 'title.documents' },
+  // the documents read for the site, and beside them the one chosen (or "new" to add one), its proposed tests to tick and build
+  {
+    path: 'documents',
+    component: Documents,
+    title: 'title.documents',
+    children: [
+      { path: '', component: DocumentDetail },
+      { path: ':name', component: DocumentDetail },
+    ],
+  },
   // the list, and beside it the run chosen
   {
     path: 'runs',

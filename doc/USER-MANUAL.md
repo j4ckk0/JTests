@@ -232,12 +232,12 @@ Give JTests the site's user manual or a specification. The model proposes the te
 
 1. **Analyse the site first** (task 4): the model reads the site's map with the document, and names the pages, links,
    buttons and fields as the site does.
-2. In **Documents** (in the menu, after Suites), **1. Add a document**: click **Choose a document…**. Your documents
-   and their proposals stay there, to come back to. It takes a Word (.docx), LibreOffice Writer (.odt), PDF, text, Markdown or HTML file. Save
+2. In **Documents** (in the menu, after Suites), click **+ Add a document**, then **Choose a document…**. Your
+   documents stay in the list on the left, to come back to: click one to see its proposals on the right. It takes a Word (.docx), LibreOffice Writer (.odt), PDF, text, Markdown or HTML file. Save
    an older Word file (.doc) as .docx first; for a scanned PDF, make its text readable first (OCR).
 3. The model reads it part by part. *Part 3 of 16* shows how far it is, and **Stop** keeps what was proposed until
-   then. The document then says how many of its parts were not read.
-4. **2. Tick the tests you want**. Each proposal is a test's actions in order, under the heading it came from: *Click
+   then. Once read, the document is shown, and says how many of its parts were not read.
+4. **1. Tick the tests you want**. Each proposal is a test's actions in order, under the heading it came from: *Click
    Add to cart on the Backpack; click the cart; click Checkout and check that "Checkout: Your Information" is shown*.
    Each test starts on the site's first page after the login, which JTests does itself: there is no test of the
    login among them (a wrong password, for instance).
@@ -245,19 +245,20 @@ Give JTests the site's user manual or a specification. The model proposes the te
    Click **Edit** on the proposal: add the missing actions, one per line, and save. Or choose in **Starts after** a
    saved test that gets there (*AddToCart*): Build plays its steps first, then adds the proposal's. A small model (under
    7B, such as qwen3:1.7b) leaves out the most, and the page says so: qwen2.5:7b in Ollama, or Claude, does better.
-5. **3. Build them**: click **Build the 4 chosen tests**. Build opens on the first one and makes it at once, a step for
+5. **2. Build them**: click **Build the 4 chosen tests**. Build opens on the first one and makes it at once, a step for
    each action. Above the message box, it says *Test 1 of the 4 chosen from Bank manual.md*. Give the site's login
    first when it asks for one: Build waits for it.
 6. When Build is done, check the test's steps (change them in the chat if you like), then click **Build the next
    test**. After the last one, Build says *Every test chosen is built* and links to the suite. A test Build could not
    make is offered again at the end: **Build the ones left**.
 7. Each test you build goes in the document's suite, named after the file: *BankManual*, titled *From Bank manual.md*.
-   **Back to the document** returns to Documents, to tick more.
+   **Back to the document** returns to the document in Documents, to tick more.
 
-![Documents: the tests proposed from a specification, each its actions in order under the heading it came from, built one after the other](images/documents.png)
+![Documents: the documents read in a list, and beside it the one chosen, its tests proposed each as its actions in order under the heading it came from](images/documents.png)
 
 On a local model without a graphics card, each part takes a few minutes: a long manual takes the better part of an
-hour. Stop when you have enough; the proposals are kept until you click **Forget**. The document itself is never
+hour. Stop when you have enough; the proposals are kept until you click **Forget the proposals** (on the document, or
+on the documents checked in the list). The document itself is never
 kept, nor logged. A small model proposes fewer tests, and sometimes a step alone, the same test twice, or a check of
 what a page lists rather than of what the document says; what you tick is what gets built. A larger model proposes
 better.

@@ -105,7 +105,7 @@ describe('Build', () => {
     const bar = page.querySelector('.from-document')!;
     expect(bar.textContent?.replace(/\s+/g, ' ')).toContain('Test 1 of the 3 chosen from Tea shop manual.md');
     expect(bar.textContent).toContain('Next: Empty the basket');
-    expect(bar.querySelector('a[href="/documents"]')?.textContent?.trim()).toBe('Back to the document');
+    expect(bar.querySelector('a[href="/documents/TeaShopManual"]')?.textContent?.trim()).toBe('Back to the document');
     button(page, 'Build the next test')!.click();
     const next = http.expectOne('api/chat/from-document');
     expect(next.request.body).toEqual({ site: 'shop', document: 'TeaShopManual', after: 'OrderTea' });
