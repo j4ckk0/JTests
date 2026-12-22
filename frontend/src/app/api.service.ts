@@ -499,6 +499,11 @@ export interface FailureEvidence {
   pageTitle: string;
   /** Its screenshot's name, for {@link ApiService.screenshotUrl}; null when it left none. */
   screenshot: string | null;
+  /**
+   * Whether its trace and what the browser told were kept: `kept`, scrubbed; `pending`, until the run ends; `none`,
+   * a run from before JTests kept them, or a test that does not write them.
+   */
+  recording: 'kept' | 'pending' | 'none';
   /** Whether it left a trace: the steps after the login up to this one, scrubbed of the login. */
   trace: boolean;
   /** Console errors and warnings, page errors, requests failed or refused, each with the step it came in. */

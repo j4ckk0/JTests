@@ -63,7 +63,19 @@ import { RunsState } from './runs';
                     <a [routerLink]="['/tests', result.testClass]">{{ result.testClass }}</a>
                     <div class="muted">{{ result.displayName }}</div>
                   }
-                  @if (result.evidence; as evidence) {
+                  @if (!result.evidence && result.message) {
+                    <details>
+                      <summary class="error">{{ result.summary }}</summary>
+                      <pre class="code">{{ result.trace ?? result.message }}</pre>
+                    </details>
+                  }
+                </td>
+                <td><span class="badge {{ result.status }}">{{ resultStatus[result.status] ? (resultStatus[result.status] | t) : result.status }}</span></td>
+                <td class="muted">{{ (result.durationMs / 1000).toFixed(1) }} s</td>
+              </tr>
+              @if (result.evidence; as evidence) {
+                <tr class="evidence-row">
+                  <td colspan="3">
                     <section class="evidence stack" [attr.aria-label]="'runs.evidence' | t">
                       <dl class="facts">
                         @if (evidence.expected) {
@@ -87,7 +99,11 @@ import { RunsState } from './runs';
                           <figcaption class="muted">{{ 'runs.screenshotCaption' | t: name }}</figcaption>
                         </figure>
                       }
-                      @if (evidence.trace) {
+                      @if (evidence.recording === 'pending') {
+                        <p class="muted">{{ 'runs.evidencePending' | t }}</p>
+                      } @else if (evidence.recording === 'none') {
+                        <p class="muted">{{ 'runs.evidenceNone' | t }}</p>
+                      } @else if (evidence.trace) {
                         <div class="row">
                           <button type="button" class="secondary" (click)="showTrace(result.testClass)" [disabled]="!!call.busy()">{{ 'runs.showTrace' | t }}</button>
                           <a class="button secondary" [href]="traceUrl(result.testClass)" [download]="result.testClass + '-trace.zip'">{{ 'runs.downloadTrace' | t }}</a>
@@ -96,39 +112,34 @@ import { RunsState } from './runs';
                       } @else {
                         <p class="muted">{{ 'runs.noTrace' | t }}</p>
                       }
-                      @if (evidence.told.length) {
-                        <details>
-                          <summary>{{ 'runs.told' | tn: evidence.told.length }}</summary>
-                          <table class="list told">
-                            <tbody>
-                              @for (line of evidence.told; track $index) {
-                                <tr>
-                                  <td class="muted">{{ 'runs.toldStep' | t: line.step }}</td>
-                                  <td><code>{{ line.kind }}</code></td>
-                                  <td><pre class="code">{{ line.text }}</pre></td>
-                                </tr>
-                              }
-                            </tbody>
-                          </table>
-                        </details>
-                      } @else {
-                        <p class="muted">{{ 'runs.toldNothing' | t }}</p>
+                      @if (evidence.recording === 'kept') {
+                        @if (evidence.told.length) {
+                          <details>
+                            <summary>{{ 'runs.told' | tn: evidence.told.length }}</summary>
+                            <table class="list told">
+                              <tbody>
+                                @for (line of evidence.told; track $index) {
+                                  <tr>
+                                    <td class="muted">{{ 'runs.toldStep' | t: line.step }}</td>
+                                    <td><code>{{ line.kind }}</code></td>
+                                    <td><pre class="code">{{ line.text }}</pre></td>
+                                  </tr>
+                                }
+                              </tbody>
+                            </table>
+                          </details>
+                        } @else {
+                          <p class="muted">{{ 'runs.toldNothing' | t }}</p>
+                        }
                       }
                       <details>
                         <summary>{{ 'runs.javaTrace' | t }}</summary>
                         <pre class="code">{{ result.trace ?? result.message }}</pre>
                       </details>
                     </section>
-                  } @else if (result.message) {
-                    <details>
-                      <summary class="error">{{ result.summary }}</summary>
-                      <pre class="code">{{ result.trace ?? result.message }}</pre>
-                    </details>
-                  }
-                </td>
-                <td><span class="badge {{ result.status }}">{{ resultStatus[result.status] ? (resultStatus[result.status] | t) : result.status }}</span></td>
-                <td class="muted">{{ (result.durationMs / 1000).toFixed(1) }} s</td>
-              </tr>
+                  </td>
+                </tr>
+              }
             } @empty {
               <tr><td colspan="3" class="muted">{{ (run.status === 'running' ? 'runs.noneEnded' : 'runs.noneRan') | t }}</td></tr>
             }
@@ -182,8 +193,10 @@ import { RunsState } from './runs';
     .report {
       margin-top: 1rem;
     }
+    .evidence-row td {
+      border-top: none;
+    }
     .evidence {
-      margin-top: 0.5rem;
       padding: 0.75rem;
       border: 1px solid var(--border);
       border-radius: 6px;

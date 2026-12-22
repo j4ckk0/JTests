@@ -65,11 +65,25 @@ public final class RunEvidence {
     /** A line the browser told: during which step, what kind (console.error, page.error, request.failed, response.404), what. */
     public record Told(int step, String kind, String text) {}
 
+    /** Whether a failed test's trace and browser log are there to show: each case says something else to the user. */
+    public enum Recording {
+        /** Kept, scrubbed: its browser log, and its trace when its steps after the login had begun. */
+        KEPT,
+        /** Written, but kept only once the run has ended and they are scrubbed: a suite still running. */
+        PENDING,
+        /** None: a run from before JTests kept them, a test that does not write them, or its browser gone. */
+        NONE;
+
+        public String jsonName() { return name().toLowerCase(java.util.Locale.ROOT); }
+    }
+
     /**
      * What a failed test left: its step, the names of its screenshot and its trace when it left them (null
-     * otherwise), the page's address and title when it failed (empty when unknown), what the browser told until then.
+     * otherwise), whether its browser log and trace were kept, the page's address and title when it failed (empty
+     * when unknown), what the browser told until then.
      */
-    public record Failure(String testClass, int step, String screenshot, String trace, String pageUrl, String pageTitle, List<Told> told) {}
+    public record Failure(String testClass, int step, String screenshot, String trace, Recording recording, String pageUrl, String pageTitle,
+                          List<Told> told) {}
 
     /**
      * Scrubs what the run's tests left in its {@value #RAW} folder into the run's folder, then deletes that folder: a
@@ -137,6 +151,9 @@ public final class RunEvidence {
         forms.putIfAbsent(json(secret), placeholder);
         forms.putIfAbsent(encoded, placeholder);
         forms.putIfAbsent(encoded.replace("+", "%20"), placeholder);
+        // as a page's script encodes it in an address: encodeURIComponent leaves these as they are
+        forms.putIfAbsent(encoded.replace("+", "%20").replace("%21", "!").replace("%27", "'").replace("%28", "(").replace("%29", ")")
+                .replace("%7E", "~"), placeholder);
         forms.putIfAbsent(base64(secret), placeholder);
         forms.putIfAbsent(secret, placeholder);
     }
@@ -193,8 +210,11 @@ public final class RunEvidence {
         Map<String, Failure> failures = new LinkedHashMap<>();
         for (TestResult result : run.results()) {
             String testClass = result.testClass();
-            if (result.outcome() != TestOutcome.FAILED || failures.containsKey(testClass) || !JavaNames.CLASS_NAME.matcher(testClass).matches()) continue;
-            failures.put(testClass, failure(folder, testClass, JUnitTestWriter.stepNumber(result.testMethod())));
+            int step = JUnitTestWriter.stepNumber(result.testMethod());
+            // a test written by hand has no step: what it left is not JTests' to say
+            if (result.outcome() != TestOutcome.FAILED || step == 0 || failures.containsKey(testClass)
+                    || !JavaNames.CLASS_NAME.matcher(testClass).matches()) continue;
+            failures.put(testClass, failure(folder, testClass, step));
         }
         return failures;
     }
@@ -217,8 +237,21 @@ public final class RunEvidence {
                 // a log that cannot be read: the failure goes without what the browser told
             }
         }
+        Recording recording = Files.isRegularFile(log) ? Recording.KEPT : Files.isDirectory(runFolder.resolve(RAW)) ? Recording.PENDING : Recording.NONE;
         return new Failure(testClass, step, Files.isRegularFile(runFolder.resolve(screenshot)) ? screenshot : null,
-                Files.isRegularFile(runFolder.resolve(trace)) ? trace : null, url, title, List.copyOf(told));
+                Files.isRegularFile(runFolder.resolve(trace)) ? trace : null, recording, url, title, List.copyOf(told));
+    }
+
+    /** The raw files of runs that never ended — the program quit during them —: unscrubbed, they are deleted. */
+    static void deleteUnended(Path runs) {
+        if (!Files.isDirectory(runs)) return;
+        try (Stream<Path> folders = Files.list(runs)) {
+            for (Path folder : folders.toList()) {
+                if (Files.isDirectory(folder.resolve(RAW))) Workspace.deleteTree(folder.resolve(RAW));
+            }
+        } catch (IOException failed) {
+            throw new UncheckedIOException(failed);
+        }
     }
 
     /** The lines a test wrote, each its step, its kind and its text on one line; a line of another form is left out. */

@@ -121,7 +121,8 @@ public final class JUnitTestWriter {
         source.append("//   ").append(TestEnvironment.CHANNEL).append("=chrome|msedge   this computer's browser rather than Playwright's Chromium\n");
         source.append("//   ").append(TestEnvironment.REPORT_DIR).append("=<folder>   where a failed step leaves a screenshot of the page\n");
         source.append("//   ").append(TestEnvironment.EVIDENCE_DIR).append("=<folder>   where it leaves its trace and what the browser told:\n");
-        source.append("//       they hold what the site showed, its cookies included: JTests scrubs the login from them\n");
+        source.append("//       they hold what the site showed, its cookies included; JTests scrubs the login when it runs the test,\n");
+        source.append("//       nothing does elsewhere\n");
         source.append("""
                 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
@@ -224,8 +225,12 @@ public final class JUnitTestWriter {
                         String evidence = System.getenv("%s");
                         boolean kept = evidence != null && !evidence.isBlank();
                         if (kept && !tracing && number >= TRACED_FROM) {
-                            context.tracing().start(new Tracing.StartOptions().setScreenshots(true).setSnapshots(true));
-                            tracing = true;
+                            try {
+                                context.tracing().start(new Tracing.StartOptions().setScreenshots(true).setSnapshots(true));
+                                tracing = true;
+                            } catch (RuntimeException noTrace) {
+                                // the trace is an aid: the step runs without it
+                            }
                         }
                         try {
                             body.run();

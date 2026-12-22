@@ -126,7 +126,14 @@ public final class Launcher {
     }
 
     private static JTests application() {
-        Workbench workbench = new Workbench(new Workspace(workspace), new JUnitTestExecutor(), Launcher::testEnvironment, ProgramFiles::find);
+        Workspace files = new Workspace(workspace);
+        // the page's program starts with no run under way: a raw folder left is a run it quit during, never scrubbed
+        try {
+            files.deleteUnendedRunFiles();
+        } catch (RuntimeException left) {
+            Logger.getLogger(Launcher.class.getName()).warning(() -> "the raw files of runs that never ended are left: " + left.getMessage());
+        }
+        Workbench workbench = new Workbench(files, new JUnitTestExecutor(), Launcher::testEnvironment, ProgramFiles::find);
         workbench.useTraceViewer(new TraceViewerServer());
         return new JTests(browsers(), MODELS, new PreferencesModelSettingsStore(), workbench);
     }

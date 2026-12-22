@@ -104,7 +104,8 @@ final class WorkbenchApi {
 
     /**
      * Each failed step's evidence beside its result: what it expected, the page's address and title when it failed,
-     * what the browser told, its screenshot's name and whether it left a trace (RunEvidence); the run's screenshots
+     * what the browser told, its screenshot's name, whether its trace and log were kept and whether it left a trace
+     * (RunEvidence); the run's screenshots
      * left are those no step shows.
      */
     private static void withEvidence(Map<String, Object> run, String site, Map<String, RunEvidence.Failure> failures, RunScheduler runs) {
@@ -118,6 +119,7 @@ final class WorkbenchApi {
             evidence.put("pageUrl", failure.pageUrl());
             evidence.put("pageTitle", failure.pageTitle());
             evidence.put("screenshot", failure.screenshot());
+            evidence.put("recording", failure.recording().jsonName());
             evidence.put("trace", failure.trace() != null);
             evidence.put("told", failure.told().stream().map(told -> {
                 Map<String, Object> line = Json.obj();

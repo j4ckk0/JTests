@@ -40,6 +40,8 @@ import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
 import org.jtools.jtests.core.Credentials;
+import org.jtools.jtests.core.port.TestExecutor.TestOutcome;
+import org.jtools.jtests.core.port.TestExecutor.TestResult;
 import org.jtools.jtests.core.step.BrowserStep;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -66,6 +68,11 @@ class RunEvidenceTest {
         String alone = Base64.getEncoder().encodeToString("p\"ss w0rd".getBytes(StandardCharsets.UTF_8));
         assertEquals("token " + BrowserStep.PASSWORD, scrubbed("token " + alone), "in base64");
         assertEquals("Welcome, " + BrowserStep.USERNAME, scrubbed("Welcome, ann marie"));
+        Credentials bang = new Credentials("ann", "P@ss w0rd!(1)");
+        assertEquals("q=" + BrowserStep.PASSWORD, new String(RunEvidence.scrub("q=P%40ss%20w0rd!(1)".getBytes(StandardCharsets.UTF_8), bang),
+                StandardCharsets.UTF_8), "as a page's script encodes it, encodeURIComponent");
+        assertEquals("q=" + BrowserStep.PASSWORD, new String(RunEvidence.scrub("q=P%40ss+w0rd%21%281%29".getBytes(StandardCharsets.UTF_8), bang),
+                StandardCharsets.UTF_8), "as a form sends it");
         byte[] untouched = "nothing of the login".getBytes(StandardCharsets.UTF_8);
         assertArrayEquals(untouched, RunEvidence.scrub(untouched, LOGIN));
         assertEquals("ab", new String(RunEvidence.scrub("ab".getBytes(StandardCharsets.UTF_8), new Credentials("ab", "cd")), StandardCharsets.UTF_8),
@@ -74,7 +81,9 @@ class RunEvidenceTest {
 
     @Test
     void publishesTheTracesAndLogsScrubbedAndDeletesWhatWasRaw(@TempDir Path run) throws Exception {
+        assertEquals(RunEvidence.Recording.NONE, RunEvidence.failure(run, "OrderTea", 5).recording(), "a run from before JTests kept them");
         Path raw = Files.createDirectories(run.resolve(RunEvidence.RAW));
+        assertEquals(RunEvidence.Recording.PENDING, RunEvidence.failure(run, "OrderTea", 5).recording(), "a run under way");
         Map<String, String> entries = new LinkedHashMap<>();
         entries.put("trace.trace", "{\"type\":\"before\",\"params\":{\"value\":\"ann marie\"}}");
         entries.put("resources/0123abcd.html", "<p>Welcome, ann marie</p>");
@@ -102,11 +111,28 @@ class RunEvidenceTest {
         assertEquals("Orders", failure.pageTitle());
         assertEquals("OrderTea-trace.zip", failure.trace());
         assertNull(failure.screenshot(), "none was taken");
+        assertEquals(RunEvidence.Recording.KEPT, failure.recording());
         assertEquals(List.of(new RunEvidence.Told(3, "console.error", "Uncaught TypeError: x is null\n    at app.js:4"),
                 new RunEvidence.Told(4, "response.500", "POST https://shop.example/orders")), failure.told());
 
         RunEvidence.publish(run, LOGIN);   // once more: nothing left to do
         assertTrue(Files.exists(run.resolve("OrderTea-trace.zip")));
+
+        RunRecord record = new RunRecord("20261222-100000-ab12", "shop", "OrderTea, Handwritten", "chromium", List.of("OrderTea", "Handwritten"),
+                RunStatus.FAILED, "", "", "", "", List.of(
+                new TestResult("OrderTea", "step05", "5. Save it", TestOutcome.FAILED, 10, "failed", null),
+                new TestResult("Handwritten", "ordersAreShown", "ordersAreShown()", TestOutcome.FAILED, 10, "failed", null)), List.of());
+        assertEquals(List.of("OrderTea"), List.copyOf(RunEvidence.failures(run, record).keySet()), "a test written by hand has no step to show it under");
+    }
+
+    @Test
+    void deletesWhatRunsThatNeverEndedLeftRaw(@TempDir Path runs) throws Exception {
+        Path unended = Files.createDirectories(runs.resolve("20261222-100000-ab12").resolve(RunEvidence.RAW));
+        Files.writeString(unended.resolve("OrderTea-browser.log"), "5\tpage.title\tWelcome, ann marie");
+        Files.writeString(runs.resolve("20261222-100000-ab12").resolve("OrderTea-step-5.png"), "a picture");
+        RunEvidence.deleteUnended(runs);
+        assertFalse(Files.exists(unended));
+        assertTrue(Files.exists(runs.resolve("20261222-100000-ab12").resolve("OrderTea-step-5.png")), "the rest of the run stays");
     }
 
     private static byte[] zip(Map<String, String> entries) throws Exception {

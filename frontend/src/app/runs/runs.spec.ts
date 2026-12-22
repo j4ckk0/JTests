@@ -101,7 +101,7 @@ describe('Runs', () => {
       waitingFor: 'locator("[role=status]")', trace: 'org.opentest4j.AssertionFailedError: at OrderTea.step05',
       evidence: {
         expected: 'It is saved (expect text "Order saved: Tea")', pageUrl: 'http://shop.test/orders', pageTitle: 'Orders',
-        screenshot: 'OrderTea-step-5.png', trace: true,
+        screenshot: 'OrderTea-step-5.png', recording: 'kept', trace: true,
         told: [{ step: 4, kind: 'response.500', text: 'POST http://shop.test/orders' }],
       },
     };
@@ -128,5 +128,16 @@ describe('Runs', () => {
     expect(tab.location.href).toBe('http://127.0.0.1:40123/index.html?trace=x');
     expect(tab.opener).toBeNull();
     open.mockRestore();
+
+    // a run from before JTests kept them: neither "no trace" nor "the browser told nothing", which would not be so
+    const old = { ...failed, evidence: { ...failed.evidence, recording: 'none', trace: false, told: [], pageUrl: '', pageTitle: '' } };
+    await harness.navigateByUrl('/runs/20261201-100000-zz99');
+    http.expectOne((request) => request.url === 'api/runs/one').flush({ ...ENDED, id: '20261201-100000-zz99', results: [old], output: [] });
+    harness.detectChanges();
+    const none = page.querySelector('.evidence')!.textContent!;
+    expect(none).toContain('No trace nor browser log for this step');
+    expect(none).not.toContain('No trace: the failure came');
+    expect(none).not.toContain('The browser told nothing');
+    expect(none).toContain('The text was not "Order saved: Tea"');
   });
 });

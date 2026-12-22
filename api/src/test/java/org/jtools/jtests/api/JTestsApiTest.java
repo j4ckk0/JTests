@@ -526,6 +526,7 @@ class JTestsApiTest {
             assertEquals("https://shop.example/orders", evidence.get("pageUrl"));
             assertEquals("Orders of " + BrowserStep.USERNAME, evidence.get("pageTitle"), "scrubbed of the login");
             assertEquals(true, evidence.get("trace"));
+            assertEquals("kept", evidence.get("recording"));
             assertEquals(List.of(Map.of("step", 2L, "kind", "response.500", "text", "GET https://shop.example/api/orders")), evidence.get("told"));
             assertEquals("The orders are shown (expect_visible text \"Orders\")", evidence.get("expected"), "as the report says it");
             assertEquals(null, ((Map<?, ?>) ((List<?>) run.get("results")).get(0)).get("evidence"), "a step passed left nothing");

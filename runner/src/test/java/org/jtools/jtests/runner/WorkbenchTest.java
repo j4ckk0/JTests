@@ -41,6 +41,10 @@ import java.util.stream.Stream;
 
 import org.jtools.jtests.browser.FixtureApplication;
 import org.jtools.jtests.browser.PlaywrightInstallation;
+import org.jtools.jtests.browser.TraceViewerServer;
+import com.microsoft.playwright.Page;
+import com.microsoft.playwright.Playwright;
+import com.microsoft.playwright.assertions.PlaywrightAssertions;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.TestExecutor.TestOutcome;
@@ -168,6 +172,15 @@ class WorkbenchTest {
             }
             assertTrue(entries.contains("trace.trace"), entries.toString());
             assertTrue(holdsTheUsername, "the home page shows the username: the trace's snapshot of it is scrubbed, not empty");
+            // the scrubbed trace still opens in Playwright's Trace Viewer, its actions listed
+            try (TraceViewerServer viewer = new TraceViewerServer();
+                 Playwright playwright = Playwright.create(new Playwright.CreateOptions().setEnv(PlaywrightInstallation.find().environment()))) {
+                URI shown = viewer.show(workbench.workspace().runTrace(site.id(), suite.id(), "OrderCoffee"));
+                Page viewed = playwright.chromium().launch().newPage();
+                viewed.navigate(shown.toString());
+                PlaywrightAssertions.assertThat(viewed.getByText("Save").first()).isVisible();
+                assertFalse(viewed.content().contains(FixtureApplication.USERNAME), "nor in what the viewer shows");
+            }
             assertTrue(report.contains("## OrderTea: passed"), report);
             assertFalse(report.contains(FixtureApplication.PASSWORD), "never the password");
 

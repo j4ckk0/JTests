@@ -305,6 +305,17 @@ public final class Workspace {
         return RunEvidence.failures(site(siteId).resolve(RUNS).resolve(checked(RUN_ID, run.id(), "run")), run);
     }
 
+    /** What runs that never ended left unscrubbed — the program quit during them —, deleted: at the program's start. */
+    public void deleteUnendedRunFiles() {
+        Path sites = root.resolve("sites");
+        if (!Files.isDirectory(sites)) return;
+        try (Stream<Path> folders = Files.list(sites)) {
+            for (Path site : folders.toList()) RunEvidence.deleteUnended(site.resolve(RUNS));
+        } catch (IOException failed) {
+            throw new UncheckedIOException(failed);
+        }
+    }
+
     /** The trace a run's failed test left, scrubbed: refused when it left none. */
     public Path runTrace(String siteId, String runId, String testClass) {
         Path file = site(siteId).resolve(RUNS).resolve(checked(RUN_ID, runId, "run")).resolve(checked(CLASS_NAME, testClass, "test") + RunEvidence.TRACE);
