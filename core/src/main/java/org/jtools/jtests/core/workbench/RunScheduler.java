@@ -274,7 +274,7 @@ public final class RunScheduler {
             run.end(RunStatus.ERROR, refused.said());
         } catch (TestExecutionException | RuntimeException failed) {
             // javac's diagnostics, a JVM's: words JTests did not write
-            run.end(RunStatus.ERROR, Said.asIs(String.valueOf(failed.getMessage())));
+            run.end(RunStatus.ERROR, failed.getMessage() == null ? Said.NOTHING : Said.asIs(failed.getMessage()));
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             run.end(RunStatus.CANCELLED, Said.of("runs.interrupted"));
