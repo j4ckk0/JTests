@@ -5,7 +5,7 @@ section as the notes.
 
 ## 1.7.0
 
-- **Variants, the monkey test** (*Tests* ▸ a test ▸ *Variants*): the test played again out of sight with the values worth
+- **The monkey test** (*Tests* ▸ a test ▸ *Monkey test*): the test played again out of sight with the values worth
   trying in each of its fields, read from what each field accepts — empty, too short or too long, its bounds and just
   past them, a wrong format, a list's other choices; never the login, a password or a card's number —, each stopped
   where the site takes it otherwise than the test, with what the site showed there and the checks that held, verified

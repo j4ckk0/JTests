@@ -17,7 +17,7 @@ JTests keeps or sends.
 11. [Run tests and read the results](#11-run-tests-and-read-the-results)
 12. [Group tests into a suite](#12-group-tests-into-a-suite)
 13. [Make a suite from a document](#13-make-a-suite-from-a-document)
-14. [Try other ways through a test: its variants](#14-try-other-ways-through-a-test-its-variants)
+14. [Try other ways through a test: the monkey test](#14-try-other-ways-through-a-test-the-monkey-test)
 15. [Export tests, import them, run them elsewhere](#15-export-tests-import-them-run-them-elsewhere)
 16. [Run tests from a terminal or a CI job](#16-run-tests-from-a-terminal-or-a-ci-job)
 17. [Keep your data to yourself](#17-keep-your-data-to-yourself)
@@ -244,9 +244,9 @@ document prints a test account, give the login first. A model that is not on thi
 another address) would be sent the document's text, so JTests asks once first: **Let documents be sent to it**, or
 **Choose a model on this computer**.
 
-## 14. Try other ways through a test: its variants
+## 14. Try other ways through a test: the monkey test
 
-Once a test passes, its variants (the monkey test) use the site in ways the test does not:
+Once a test passes, the monkey test plays variants of it that use the site in ways the test does not:
 - **limit values**: in each field the test types in, what the field accepts at its edges and past them: empty, too
   short or too long, its bounds and one step past, a wrong format, the list's other choices. Never the login, a
   password or a card's details.
@@ -256,7 +256,7 @@ Once a test passes, its variants (the monkey test) use the site in ways the test
   *Log out*, nor anything named like *Delete*, *Cancel* or *Close the account*, nor a link showing the login.
 
 To play them:
-1. In **Tests**, choose the test. Under **Variants**, click **Allow sending this site's forms, then play the variants**. Variants
+1. In **Tests**, choose the test. Under **Monkey test**, click **Allow sending this site's forms, then play the monkey test**. Variants
    type and send what the test does not, so JTests asks this once for each site. Test on a site you may change,
    never production.
 2. JTests plays the test itself first, out of sight, reading its fields' limits. Then it plays each variant: *Variant

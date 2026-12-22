@@ -153,7 +153,7 @@ a map that reached every page its links lead to, an address it does not know is 
 
 JTests also lists your tests with their last result, groups them into suites, and follows each run live.
 
-**Variants, the monkey test** (*Tests* ▸ a test ▸ *Variants*) plays a test again out of sight, in three ways.
+**The monkey test** (*Tests* ▸ a test ▸ *Monkey test*) plays variants of a test out of sight, in three ways.
 
 **Limit values**: once for each value worth trying in each field it types in or list it chooses from, read from what
 the field says it accepts: empty, spaces, the shortest and longest allowed and one character past them (1,000

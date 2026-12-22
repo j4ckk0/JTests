@@ -21,7 +21,7 @@ Java code (JUnit 5 and Playwright) that is yours, runs anywhere, and plays back 
 3. **It shows it, and runs it.** **Demo** plays the test in a browser window, each step pointed at and explained: a
    living user guide, which *Demos* films as a GIF, MP4 or WebM movie. **Test** runs it as a CI job would, one result
    per step, with a screenshot and a bug report (Markdown) when a step fails. Tests are grouped into suites.
-4. **It tries what the test does not.** A test's **variants** play it again out of sight: in each field it types in,
+4. **It tries what the test does not.** The **monkey test** plays variants of a test out of sight: in each field it types in,
    the values at its limits and past them; a link's page opened by its address, a form sent with Enter; random clicks
    on the site's links and buttons until a page breaks. Each says how the site took it, and the one worth keeping
    becomes a test.
@@ -53,7 +53,7 @@ Know that:
 - a small model on your processor guides simple flows and misses elements at times; online, Claude does much better,
   and what JTests reads of the site then goes to Anthropic ([language models](doc/MODELS.md));
 - a login JTests cannot fill (single sign-on, a second factor, a captcha) is done by hand, in a browser window;
-- a test that changes data changes it wherever it runs, production included, and so do its variants, which send
+- a test that changes data changes it wherever it runs, production included, and so does its monkey test, whose variants send
   forms with other values: JTests asks once for each site before they do;
 - you should test only sites you are entitled to automate.
 

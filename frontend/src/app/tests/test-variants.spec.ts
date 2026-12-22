@@ -38,8 +38,8 @@ describe('TestVariants', () => {
   it('warns that the variants send the site\'s forms, and plays them once the user lets them', async () => {
     const { page, http } = await shown(NOT_ALLOWED);
     expect(page.textContent).toContain('the site may keep what they do');
-    expect(button(page, 'Play the variants')).toBeUndefined();
-    button(page, "Allow sending this site's forms, then play the variants")?.click();
+    expect(button(page, 'Play the monkey test')).toBeUndefined();
+    button(page, "Allow sending this site's forms, then play the monkey test")?.click();
     const allowed = http.expectOne('api/variants/allow');
     expect(allowed.request.body).toEqual({ site: 'bank', allowed: true });
     allowed.flush({ ...NOT_ALLOWED, mayPlay: true });
