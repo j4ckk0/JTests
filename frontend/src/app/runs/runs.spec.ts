@@ -67,7 +67,7 @@ describe('Runs', () => {
     expect(page.querySelector('.bulk')?.textContent).toContain('2 chosen');
     ([...page.querySelectorAll('.bulk button')].find((b) => b.textContent?.trim() === 'Delete') as HTMLButtonElement).click();
     harness.detectChanges();
-    expect(page.querySelector('.confirm')?.textContent).toContain('Delete 2 runs? Their screenshots go too');
+    expect(page.querySelector('.confirm')?.textContent).toContain('Delete 2 runs? Their screenshots and traces go too');
     ([...page.querySelectorAll('.confirm button')].find((b) => b.textContent?.trim() === 'Delete') as HTMLButtonElement).click();
     http.expectOne((request) => request.url === 'api/runs/delete' && request.body.site === 'shop' && request.body.id === ENDED.id).flush({});
     http.expectOne((request) => request.url === 'api/runs/delete' && request.body.site === 'shop' && request.body.id === OLDER.id).flush({});
@@ -87,5 +87,46 @@ describe('Runs', () => {
     http.expectOne((request) => request.url === 'api/runs').flush([RUNNING]);
     await harness.fixture.whenStable();
     expect(TestBed.inject(Router).url).toBe('/runs');
+  });
+
+  it('shows under a failed step why it failed: the facts, the page then, what the browser told, its trace', async () => {
+    TestBed.inject(SiteSelectionService);
+    const http = answerSharedState();
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/runs/' + ENDED.id);
+    http.expectOne((request) => request.url === 'api/runs').flush([ENDED]);
+    const failed = {
+      testClass: 'OrderTea', step: 5, displayName: '5. Save it', status: 'failed', durationMs: 5000,
+      message: 'Locator expected to have text "Order saved: Tea"', summary: 'The text was not "Order saved: Tea"',
+      waitingFor: 'locator("[role=status]")', trace: 'org.opentest4j.AssertionFailedError: at OrderTea.step05',
+      evidence: {
+        expected: 'It is saved (expect text "Order saved: Tea")', pageUrl: 'http://shop.test/orders', pageTitle: 'Orders',
+        screenshot: 'OrderTea-step-5.png', trace: true,
+        told: [{ step: 4, kind: 'response.500', text: 'POST http://shop.test/orders' }],
+      },
+    };
+    http.expectOne((request) => request.url === 'api/runs/one').flush({ ...ENDED, results: [failed], output: [], screenshots: [] });
+    harness.detectChanges();
+    const page = harness.routeNativeElement!;
+    const evidence = page.querySelector('.evidence')!;
+    expect(evidence.textContent).toContain('ExpectedIt is saved (expect text "Order saved: Tea")');
+    expect(evidence.textContent).toContain('What happenedThe text was not "Order saved: Tea"');
+    expect(evidence.textContent).toContain('The page thenOrders · http://shop.test/orders');
+    expect(evidence.textContent).toContain("What the browser told (1 line)");
+    expect(evidence.textContent).toContain('POST http://shop.test/orders');
+    expect(evidence.querySelector('img')?.getAttribute('src')).toContain('name=OrderTea-step-5.png');
+    expect(evidence.querySelector('a[download="OrderTea-trace.zip"]')?.getAttribute('href')).toBe(
+      'api/runs/trace?site=shop&id=' + ENDED.id + '&test=OrderTea');
+
+    const tab = { opener: {}, location: { href: '' }, close: () => undefined } as unknown as Window;
+    const open = vi.spyOn(window, 'open').mockReturnValue(tab);
+    ([...evidence.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Show the trace') as HTMLButtonElement).click();
+    const shown = http.expectOne('api/runs/trace/show');
+    expect(shown.request.body).toEqual({ site: 'shop', id: ENDED.id, test: 'OrderTea' });
+    shown.flush({ url: 'http://127.0.0.1:40123/index.html?trace=x' });
+    expect(open).toHaveBeenCalledWith('', '_blank');
+    expect(tab.location.href).toBe('http://127.0.0.1:40123/index.html?trace=x');
+    expect(tab.opener).toBeNull();
+    open.mockRestore();
   });
 });

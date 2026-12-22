@@ -44,8 +44,10 @@ import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.script.JUnitTestWriter;
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.sitemap.SiteMap;
 import org.jtools.jtests.core.sitemap.SiteMaps;
+import org.jtools.jtests.core.workbench.RunEvidence;
 import org.jtools.jtests.core.workbench.RunRecord;
 import org.jtools.jtests.core.workbench.RunScheduler;
 import org.jtools.jtests.core.workbench.SavedTest;
@@ -95,8 +97,42 @@ final class WorkbenchApi {
     static final String RUN_DELETE = WebServer.API + "/runs/delete";
     static final String RUN_REPORT = WebServer.API + "/runs/report";
     static final String RUN_SCREENSHOT = WebServer.API + "/runs/screenshot";
+    static final String RUN_TRACE = WebServer.API + "/runs/trace";
+    static final String RUN_TRACE_SHOW = WebServer.API + "/runs/trace/show";
 
     private WorkbenchApi() {}
+
+    /**
+     * Each failed step's evidence beside its result: what it expected, the page's address and title when it failed,
+     * what the browser told, its screenshot's name and whether it left a trace (RunEvidence); the run's screenshots
+     * left are those no step shows.
+     */
+    private static void withEvidence(Map<String, Object> run, String site, Map<String, RunEvidence.Failure> failures, RunScheduler runs) {
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> results = (List<Map<String, Object>>) run.get("results");
+        for (Map<String, Object> result : results) {
+            RunEvidence.Failure failure = failures.get((String) result.get("testClass"));
+            if (failure == null || !"failed".equals(result.get("status")) || !Integer.valueOf(failure.step()).equals(result.get("step"))) continue;
+            Map<String, Object> evidence = Json.obj();
+            evidence.put("expected", runs.expected(site, failure.testClass(), failure.step()));
+            evidence.put("pageUrl", failure.pageUrl());
+            evidence.put("pageTitle", failure.pageTitle());
+            evidence.put("screenshot", failure.screenshot());
+            evidence.put("trace", failure.trace() != null);
+            evidence.put("told", failure.told().stream().map(told -> {
+                Map<String, Object> line = Json.obj();
+                line.put("step", told.step());
+                line.put("kind", told.kind());
+                line.put("text", told.text());
+                return line;
+            }).toList());
+            result.put("evidence", evidence);
+        }
+        // the screenshots shown under their step are not shown again below the steps
+        @SuppressWarnings("unchecked")
+        List<String> screenshots = (List<String>) run.get("screenshots");
+        run.put("screenshots", screenshots.stream().filter(name -> failures.values().stream().noneMatch(failure -> name.equals(failure.screenshot()))).toList());
+    }
 
     static void endpoints(WebServer server, JTests application) {
         Workbench workbench = application.workbench();
@@ -200,12 +236,25 @@ final class WorkbenchApi {
                     String site = ex.query("site", ""), id = ex.query("id", "");
                     Map<String, Object> run = run(runs.find(site, id), true);
                     run.put("screenshots", runs.screenshots(site, id));
+                    withEvidence(run, site, runs.failures(site, id), runs);
                     return run;
                 })
                 // the bug report, to read or save as a .md file beside its screenshots
                 .get(RUN_REPORT, ex -> Answer.bytes("text/markdown; charset=utf-8",
                         runs.report(ex.query("site", ""), ex.query("id", "")).getBytes(StandardCharsets.UTF_8)))
                 .get(RUN_SCREENSHOT, ex -> Answer.bytes("image/png", runs.screenshot(ex.query("site", ""), ex.query("id", ""), ex.query("name", ""))))
+                // a failed test's trace, scrubbed of the login, to open with Playwright's Trace Viewer
+                .get(RUN_TRACE, ex -> {
+                    String test = ex.query("test", "");
+                    return Answer.bytes("application/zip", runs.trace(ex.query("site", ""), ex.query("id", ""), test))
+                            .withHeader("Content-Disposition", "attachment; filename=\"" + test + "-trace.zip\"");
+                })
+                // the viewer is on this computer: a page opened from elsewhere could not reach it
+                .post(RUN_TRACE_SHOW, ex -> {
+                    if (!ex.fromThisComputer()) throw new JTestsException(Said.of("runs.traceElsewhere"));
+                    Map<String, Object> body = ex.jsonObject();
+                    return Map.of("url", runs.showTrace(text(body, "site"), text(body, "id"), text(body, "test")).toString());
+                })
                 .post(RUN_START, ex -> {
                     Map<String, Object> body = ex.jsonObject();
                     return run(runs.start(text(body, "site"), texts(body, "tests"), text(body, "suite"), flag(body, "watch")).record(), true);

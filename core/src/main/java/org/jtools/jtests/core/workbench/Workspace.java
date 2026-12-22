@@ -300,7 +300,19 @@ public final class Workspace {
         }
     }
 
-    /** Removes a run: its record and what its tests left, the screenshots. A run the workspace never kept is refused. */
+    /** What a run's failed tests left where they failed: their screenshots, traces, what the browser told (RunEvidence). */
+    public Map<String, RunEvidence.Failure> runFailures(String siteId, RunRecord run) {
+        return RunEvidence.failures(site(siteId).resolve(RUNS).resolve(checked(RUN_ID, run.id(), "run")), run);
+    }
+
+    /** The trace a run's failed test left, scrubbed: refused when it left none. */
+    public Path runTrace(String siteId, String runId, String testClass) {
+        Path file = site(siteId).resolve(RUNS).resolve(checked(RUN_ID, runId, "run")).resolve(checked(CLASS_NAME, testClass, "test") + RunEvidence.TRACE);
+        if (!Files.isRegularFile(file)) throw new JTestsException(Said.of("workspace.noTrace", testClass));
+        return file;
+    }
+
+    /** Removes a run: its record and what its tests left, its screenshots, traces and browser logs. A run the workspace never kept is refused. */
     public void deleteRun(String siteId, String runId) {
         Path record = site(siteId).resolve(RUNS).resolve(checked(RUN_ID, runId, "run") + JSON);
         if (!Files.exists(record)) throw new JTestsException(Said.of("runs.noRun", runId));

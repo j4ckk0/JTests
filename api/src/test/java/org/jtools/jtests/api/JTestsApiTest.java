@@ -40,6 +40,7 @@ import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.document.DocumentText;
+import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.Browser.BrowserException;
 import org.jtools.jtests.core.port.ModelSettingsStore;
@@ -47,6 +48,7 @@ import org.jtools.jtests.core.port.TestExecutor;
 import org.jtools.jtests.core.sitemap.SiteMap;
 import org.jtools.jtests.core.sitemap.SiteMapMarkdown;
 import org.jtools.jtests.core.step.BrowserStep;
+import org.jtools.jtests.core.script.TestEnvironment;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 import org.jtools.jtests.core.workbench.RunnableParts;
@@ -464,6 +466,93 @@ class JTestsApiTest {
         return new RunnableParts(Platform.LINUX_X64, dist.resolve("jre"), dist.resolve("node/node"), dist.resolve("node/LICENSE"),
                 dist.resolve("jtests.jar"), "org.jtools.jtests.runner.ConsoleRunner", dist.resolve("LICENSE"), dist.resolve("NOTICE"),
                 List.of(dist.resolve("licences")));
+    }
+
+    /** An executor whose run fails at step 2, leaving what a test of JTests leaves: a trace and a browser log, raw. */
+    static final class FailingExecutor implements TestExecutor {
+        @Override
+        public void compile(Path sources, List<String> classNames, Path classes) {}
+
+        @Override
+        public Execution start(Path classes, List<String> classNames, Map<String, String> environment, Listener listener) {
+            try {
+                Path raw = Files.createDirectories(Path.of(environment.get(TestEnvironment.EVIDENCE_DIR)));
+                java.io.ByteArrayOutputStream zip = new java.io.ByteArrayOutputStream();
+                try (java.util.zip.ZipOutputStream entries = new java.util.zip.ZipOutputStream(zip)) {
+                    entries.putNextEntry(new java.util.zip.ZipEntry("trace.trace"));
+                    entries.write("{\"snapshot\":\"Welcome, ann.tester\"}".getBytes(StandardCharsets.UTF_8));
+                }
+                Files.write(raw.resolve("SeeOrders-trace.zip"), zip.toByteArray());
+                Files.writeString(raw.resolve("SeeOrders-browser.log"), "2\tpage.url\thttps://shop.example/orders\n2\tpage.title\tOrders of ann.tester\n"
+                        + "2\tresponse.500\tGET https://shop.example/api/orders\n");
+            } catch (java.io.IOException failed) {
+                throw new java.io.UncheckedIOException(failed);
+            }
+            listener.testFinished(new TestResult("SeeOrders", "step01", "1. Open https://shop.example/", TestOutcome.PASSED, 10, null, null));
+            listener.testFinished(new TestResult("SeeOrders", "step02", "2. Open the orders", TestOutcome.FAILED, 10,
+                    "Locator expected to be visible", "org.opentest4j.AssertionFailedError: at SeeOrders.step02"));
+            return new Execution() {
+                @Override
+                public boolean await() { return false; }
+
+                @Override
+                public void cancel() {}
+            };
+        }
+    }
+
+    @Test
+    void answersWhatAFailedStepLeftScrubbedAndItsTraceToDownload(@TempDir Path other) throws Exception {
+        JTests failing = new JTests(visible -> { throw new BrowserException("no browser in this test"); },
+                settings -> { throw new AssertionError("no model is asked"); }, ModelSettingsStore.inMemory(),
+                new Workbench(new Workspace(other), new FailingExecutor(), Map::of));
+        WebServer served = JTestsApi.endpoints(new WebServer(), failing).start("127.0.0.1", 0);
+        try {
+            failing.workbench().sites().save("", "Shop", "https://shop.example/");
+            failing.workbench().sites().setLogin("shop", "ann.tester", "s3cret-Pa55");
+            failing.workbench().library().save("shop", new TestPlan("SeeOrders", "See the orders", URI.create("https://shop.example/"), null, List.of(),
+                    false, null, List.of(new PlanStep(new BrowserStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders"),
+                            new BrowserStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.TEXT, "Orders"), null, "The orders are shown")))));
+            String id = failing.workbench().runs().start("shop", List.of("SeeOrders"), null, false).id();
+            String one = served.url() + WorkbenchApi.RUN.substring(1) + "?site=shop&id=" + id;
+            Map<?, ?> run = Map.of();
+            for (int i = 0; i < 200; i++) {
+                run = (Map<?, ?>) Json.parse(http.send(HttpRequest.newBuilder(URI.create(one)).build(), HttpResponse.BodyHandlers.ofString()).body());
+                if (!"running".equals(run.get("status"))) break;
+                Thread.sleep(20);
+            }
+            Map<?, ?> step2 = (Map<?, ?>) ((List<?>) run.get("results")).get(1);
+            Map<?, ?> evidence = (Map<?, ?>) step2.get("evidence");
+            assertEquals("https://shop.example/orders", evidence.get("pageUrl"));
+            assertEquals("Orders of " + BrowserStep.USERNAME, evidence.get("pageTitle"), "scrubbed of the login");
+            assertEquals(true, evidence.get("trace"));
+            assertEquals(List.of(Map.of("step", 2L, "kind", "response.500", "text", "GET https://shop.example/api/orders")), evidence.get("told"));
+            assertEquals("The orders are shown (expect_visible text \"Orders\")", evidence.get("expected"), "as the report says it");
+            assertEquals(null, ((Map<?, ?>) ((List<?>) run.get("results")).get(0)).get("evidence"), "a step passed left nothing");
+
+            HttpResponse<byte[]> trace = http.send(HttpRequest.newBuilder(URI.create(served.url() + WorkbenchApi.RUN_TRACE.substring(1)
+                    + "?site=shop&id=" + id + "&test=SeeOrders")).build(), HttpResponse.BodyHandlers.ofByteArray());
+            assertEquals(200, trace.statusCode());
+            assertEquals("application/zip", trace.headers().firstValue("Content-Type").orElse(""));
+            String entries = new String(trace.body(), StandardCharsets.ISO_8859_1);
+            try (java.util.zip.ZipInputStream zip = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(trace.body()))) {
+                zip.getNextEntry();
+                entries = new String(zip.readAllBytes(), StandardCharsets.UTF_8);
+            }
+            assertEquals("{\"snapshot\":\"Welcome, " + BrowserStep.USERNAME + "\"}", entries);
+
+            HttpResponse<String> shown = http.send(HttpRequest.newBuilder(URI.create(served.url() + WorkbenchApi.RUN_TRACE_SHOW.substring(1)))
+                    .POST(HttpRequest.BodyPublishers.ofString("{\"site\":\"shop\",\"id\":\"" + id + "\",\"test\":\"SeeOrders\"}"))
+                    .header("Content-Type", "application/json").build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(409, shown.statusCode(), "no viewer in this program");
+            assertTrue(shown.body().contains("cannot be shown here"), shown.body());
+            HttpResponse<String> none = http.send(HttpRequest.newBuilder(URI.create(served.url() + WorkbenchApi.RUN_TRACE.substring(1)
+                    + "?site=shop&id=" + id + "&test=../SeeOrders")).build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(409, none.statusCode(), "a name that is no test's: " + none.body());
+        } finally {
+            served.close();
+            failing.close();
+        }
     }
 
     @Test

@@ -93,6 +93,9 @@ class JUnitTestWriterTest {
         assertTrue(source.contains("    @Order(3)\n    @DisplayName(\"3. Open the orders\")\n    void step03() {"), "the request's steps follow it");
         assertTrue(source.contains("Assumptions.assumeTrue(stoppedAt == 0"), "a step after one that did not pass is not run");
         assertTrue(source.contains("System.getenv(\"JTESTS_REPORT_DIR\")"), "a failure leaves a screenshot where the run asks");
+        assertTrue(source.contains("System.getenv(\"JTESTS_EVIDENCE_DIR\")"), "and its trace and browser log where JTests asks");
+        assertTrue(source.contains("static final int TRACED_FROM = 3;"), "the trace begins after the login: its typing is never in it");
+        assertTrue(source.contains("context.onConsoleMessage(") && source.contains("context.onResponse("), "what the browser tells is kept");
         assertTrue(source.contains("assertThat(page.locator(\"input[type=password]:visible\")).hasCount(0);"), "the login is waited for");
         assertTrue(source.contains("// A test written by JTests: Save an order */ evil();\n"), "the request stays on its comment line");
         assertFalse(source.contains("page.pause()"));
@@ -125,6 +128,7 @@ class JUnitTestWriterTest {
                 List.of(new BrowserStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders"))));
         assertTrue(clicks.contains("page.navigate(SITE_URL);"));
         assertFalse(clicks.contains("onTheSite"), "no helper a test does not use");
+        assertTrue(clicks.contains("static final int TRACED_FROM = 1;"), "no login: the trace begins with the site opened");
     }
 
     @Test

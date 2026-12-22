@@ -122,8 +122,19 @@ It works in three modes, from one page, **Build**:
   before you share it. A demo is filmed 20 minutes at most.
 - **Test**: runs the test as its JUnit class in a JVM of its own, as CI would — quickly, without highlights —, **one
   result per step**. A failure
-  leaves a screenshot of the page and a **bug report** in Markdown: passed or not, the failing step, what was
-  expected and what happened, the steps to reproduce, the stack trace, the site and the browser.
+  leaves, under the step that failed: what it expected and what happened, what the browser was waiting for, the page's
+  address and title then, a screenshot of the page, what the browser told until then (console errors and warnings,
+  page errors, requests that failed or answered 400 and above — their method and address, never their content), the
+  Java stack trace, and the **trace** of its steps after the login, up to this one: **Show the trace** opens it in
+  Playwright's Trace Viewer (each action, the page before and after it, the console, the network), **Download the
+  trace** saves it (`npx playwright show-trace <file>` opens it elsewhere). The opening and the login are never
+  recorded: a failure there leaves no trace. The viewer is Playwright's own, served by JTests on `127.0.0.1` on a port
+  of its own, so that the site's pages it shows never run on JTests' page; it opens from this computer only. JTests
+  scrubs the login from the trace and the logs before showing them — as typed, escaped in JSON, encoded in an address
+  or a form, in base64 —; the trace keeps the rest of what the site showed and sent, its cookies included, and a
+  screenshot shows the page as it was. And a **bug report** in Markdown: passed or not, the failing step, what was
+  expected and what happened, the steps to reproduce, the page then, what the browser told, the trace's file, the
+  stack trace, the site and the browser.
 
 **Analyse the site** maps a site once, for the model to know its pages: JTests logs in out of sight with the login
 given for the session and follows the site's links, four links or buttons deep. It opens menus, tabs and lists for
@@ -368,7 +379,8 @@ sites/<site>/site.md             the site's map, with your notes for the model �
 sites/<site>/suites/<Name>.json  a suite: its title, its tests in order — its .java is written from it
 sites/<site>/documents/<Name>.json  the tests proposed from a document: their requests, which you chose, which were built — never the document
 sites/<site>/runs/<id>.json      each run: its results, the end of its output — scrubbed of the login
-sites/<site>/runs/<id>/          a run's screenshots, one per failed step
+sites/<site>/runs/<id>/          what a run's failed tests left: a screenshot per failed step, <Test>-trace.zip and
+                                 <Test>-browser.log, scrubbed of the login (raw/ holds them, as written, until the run ends)
 ```
 
 ### Running the saved tests elsewhere

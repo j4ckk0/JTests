@@ -1,5 +1,6 @@
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { tap } from 'rxjs';
 import { TextPipe } from '@jtools/web';
 import { ApiService, Run } from '../api.service';
 import { CodeView } from '../shared/code-view';
@@ -13,8 +14,9 @@ import { readEveryWhile } from '../shared/poll';
 import { RunsState } from './runs';
 
 /**
- * One run: each step's result as it comes, the failures' messages and traces, the screenshot of a page where a step
- * failed, the output, and its bug report to read or save; stopped while under way, deleted once ended.
+ * One run: each step's result as it comes; under a failed step, what it left — what was expected and what happened,
+ * the page then, its screenshot, its trace for Playwright's Trace Viewer, what the browser told, the Java stack
+ * trace —; the output, and its bug report to read or save; stopped while under way, deleted once ended.
  */
 @Component({
   selector: 'app-run-detail',
@@ -61,7 +63,63 @@ import { RunsState } from './runs';
                     <a [routerLink]="['/tests', result.testClass]">{{ result.testClass }}</a>
                     <div class="muted">{{ result.displayName }}</div>
                   }
-                  @if (result.message) {
+                  @if (result.evidence; as evidence) {
+                    <section class="evidence stack" [attr.aria-label]="'runs.evidence' | t">
+                      <dl class="facts">
+                        @if (evidence.expected) {
+                          <dt>{{ 'runs.expected' | t }}</dt>
+                          <dd>{{ evidence.expected }}</dd>
+                        }
+                        <dt>{{ 'runs.happened' | t }}</dt>
+                        <dd class="error">{{ result.summary }}</dd>
+                        @if (result.waitingFor) {
+                          <dt>{{ 'runs.waitingFor' | t }}</dt>
+                          <dd><code>{{ result.waitingFor }}</code></dd>
+                        }
+                        @if (evidence.pageUrl) {
+                          <dt>{{ 'runs.pageThen' | t }}</dt>
+                          <dd>{{ evidence.pageTitle || ('runs.untitled' | t) }} · <code>{{ evidence.pageUrl }}</code></dd>
+                        }
+                      </dl>
+                      @if (evidence.screenshot; as name) {
+                        <figure>
+                          <a [href]="screenshot(name)" [download]="name"><img [src]="screenshot(name)" [alt]="'runs.screenshotAlt' | t: name.replace('.png', '')" /></a>
+                          <figcaption class="muted">{{ 'runs.screenshotCaption' | t: name }}</figcaption>
+                        </figure>
+                      }
+                      @if (evidence.trace) {
+                        <div class="row">
+                          <button type="button" class="secondary" (click)="showTrace(result.testClass)" [disabled]="!!call.busy()">{{ 'runs.showTrace' | t }}</button>
+                          <a class="button secondary" [href]="traceUrl(result.testClass)" [download]="result.testClass + '-trace.zip'">{{ 'runs.downloadTrace' | t }}</a>
+                        </div>
+                        <p class="muted">{{ 'runs.traceHint' | t }}</p>
+                      } @else {
+                        <p class="muted">{{ 'runs.noTrace' | t }}</p>
+                      }
+                      @if (evidence.told.length) {
+                        <details>
+                          <summary>{{ 'runs.told' | tn: evidence.told.length }}</summary>
+                          <table class="list told">
+                            <tbody>
+                              @for (line of evidence.told; track $index) {
+                                <tr>
+                                  <td class="muted">{{ 'runs.toldStep' | t: line.step }}</td>
+                                  <td><code>{{ line.kind }}</code></td>
+                                  <td><pre class="code">{{ line.text }}</pre></td>
+                                </tr>
+                              }
+                            </tbody>
+                          </table>
+                        </details>
+                      } @else {
+                        <p class="muted">{{ 'runs.toldNothing' | t }}</p>
+                      }
+                      <details>
+                        <summary>{{ 'runs.javaTrace' | t }}</summary>
+                        <pre class="code">{{ result.trace ?? result.message }}</pre>
+                      </details>
+                    </section>
+                  } @else if (result.message) {
                     <details>
                       <summary class="error">{{ result.summary }}</summary>
                       <pre class="code">{{ result.trace ?? result.message }}</pre>
@@ -124,6 +182,30 @@ import { RunsState } from './runs';
     .report {
       margin-top: 1rem;
     }
+    .evidence {
+      margin-top: 0.5rem;
+      padding: 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+    .facts {
+      display: grid;
+      grid-template-columns: max-content 1fr;
+      gap: 0.25rem 1rem;
+      margin: 0;
+    }
+    .facts dt {
+      font-weight: 600;
+    }
+    .facts dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+    .told pre {
+      margin: 0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
     .report h2 {
       margin: 0;
     }
@@ -163,6 +245,22 @@ export class RunDetail {
 
   protected screenshot(name: string): string {
     return this.api.screenshotUrl(this.selection.selectedId(), this.id()!, name);
+  }
+
+  protected traceUrl(test: string): string {
+    return this.api.traceUrl(this.selection.selectedId(), this.id()!, test);
+  }
+
+  /** The trace in Playwright's Trace Viewer, in a tab of its own: opened at the click, so that no blocker stops it. */
+  protected showTrace(test: string): void {
+    const tab = window.open('', '_blank');
+    // a refusal leaves no empty tab behind
+    const shown = this.api.showTrace(this.selection.selectedId(), this.id()!, test).pipe(tap({ error: () => tab?.close() }));
+    this.call.send('runs.showingTrace', shown, ({ url }) => {
+      if (!tab) return;
+      tab.opener = null;
+      tab.location.href = url;
+    });
   }
 
   protected remove(id: string): void {

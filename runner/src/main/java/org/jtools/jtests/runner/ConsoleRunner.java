@@ -45,6 +45,7 @@ import org.jtools.jtests.core.FailureSummary;
 import org.jtools.jtests.core.port.TestExecutor.TestOutcome;
 import org.jtools.jtests.core.port.TestExecutor.TestResult;
 import org.jtools.jtests.core.script.TestEnvironment;
+import org.jtools.jtests.core.workbench.RunEvidence;
 import org.jtools.jtests.core.workbench.RunRecord;
 import org.jtools.jtests.core.workbench.RunReport;
 import org.jtools.jtests.core.workbench.RunStatus;
@@ -129,7 +130,7 @@ public final class ConsoleRunner {
         run = new RunRecord(run.id(), "", title, run.browser(), classes, status, startedAt, run.endedAt(), "", error, results, List.of());
 
         Path report = reports.resolve(REPORT);
-        Files.writeString(report, login.scrub(RunReport.markdown(run, site, Map.of(), screenshots(reports))), StandardCharsets.UTF_8);
+        Files.writeString(report, login.scrub(RunReport.markdown(run, site, Map.of(), RunEvidence.failures(reports, run))), StandardCharsets.UTF_8);
         long steps = results.size();
         out.println();
         out.println(run.testClasses().size() + (run.testClasses().size() == 1 ? " test: " : " tests: ") + run.passed() + " passed, "
@@ -155,12 +156,6 @@ public final class ConsoleRunner {
                 String name = file.getFileName().toString();
                 if (testClasses.stream().anyMatch(test -> name.matches(Pattern.quote(test) + "-step-[0-9]+\\.png"))) Files.delete(file);
             }
-        }
-    }
-
-    private static List<String> screenshots(Path reports) throws IOException {
-        try (Stream<Path> files = Files.list(reports)) {
-            return files.map(file -> file.getFileName().toString()).filter(name -> name.endsWith(".png")).sorted().toList();
         }
     }
 

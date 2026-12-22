@@ -33,22 +33,24 @@ import org.jtools.jtests.core.plan.PlanStep;
 
 /**
  * A run's report, in Markdown, to hand over as a bug report: passed or not, then for each failed test the step that
- * failed, what was expected and what happened, the steps to reproduce it, the page's screenshot, the stack
- * trace; and the run's site, browser and times. Every text in it comes from the run, which is scrubbed of the site's
- * login; a screenshot shows the page as it was, which cannot be.
+ * failed, what was expected and what happened, the steps to reproduce it, the page's address, title and screenshot,
+ * what the browser told, its trace's file, the stack trace; and the run's site, browser and times. Every text in it
+ * comes from the run, which is scrubbed of the site's login; a screenshot shows the page as it was, which cannot be.
  */
 public final class RunReport {
 
     /** The output's last lines the report keeps: where a failure is usually told. */
     static final int OUTPUT_LINES = 40;
+    /** What the browser told that the report keeps of a failed test: its last lines. */
+    static final int TOLD_LINES = 30;
 
     private RunReport() {}
 
     /**
      * The report of {@code run}, made on {@code site}; {@code plans} the plans of its tests, by class, when they have
-     * one; {@code screenshots} the names of the pictures its failed steps left, beside the report.
+     * one; {@code failures} what its failed tests left, by class (RunEvidence), beside the report.
      */
-    public static String markdown(RunRecord run, Site site, Map<String, TestPlan> plans, List<String> screenshots) {
+    public static String markdown(RunRecord run, Site site, Map<String, TestPlan> plans, Map<String, RunEvidence.Failure> failures) {
         StringBuilder md = new StringBuilder();
         md.append("# Test report: ").append(OneLine.of(run.title())).append("\n\n");
         md.append("**Result: ").append(verdict(run)).append("**");
@@ -67,7 +69,7 @@ public final class RunReport {
                 md.append("## ").append(testClass).append(": ").append(outcome == TestOutcome.PASSED ? "passed" : "not run").append("\n\n");
                 continue;
             }
-            failure(md, run, testClass, plans.get(testClass), screenshots);
+            failure(md, run, testClass, plans.get(testClass), failures.get(testClass));
         }
         if (!run.output().isEmpty()) {
             List<String> output = run.output();
@@ -78,7 +80,7 @@ public final class RunReport {
         return md.toString();
     }
 
-    private static void failure(StringBuilder md, RunRecord run, String testClass, TestPlan plan, List<String> screenshots) {
+    private static void failure(StringBuilder md, RunRecord run, String testClass, TestPlan plan, RunEvidence.Failure left) {
         List<TestResult> results = run.results().stream().filter(result -> result.testClass().equals(testClass)).toList();
         TestResult failed = results.stream().filter(result -> result.outcome() == TestOutcome.FAILED).findFirst().orElseThrow();
         int number = JUnitTestWriter.stepNumber(failed.testMethod());
@@ -107,14 +109,47 @@ public final class RunReport {
             }
         }
         md.append('\n');
-        String picture = testClass + "-step-" + number + ".png";
-        if (number > 0 && screenshots.contains(picture)) {
-            md.append("![The page when step ").append(number).append(" failed](").append(picture).append(")\n\n");
-            md.append("_The screenshot shows the page as it was: what it displayed is not scrubbed._\n\n");
-        }
+        if (left != null) evidence(md, number, left);
         if (failed.trace() != null && !failed.trace().isBlank()) {
             md.append("<details><summary>Stack trace</summary>\n\n```\n").append(failed.trace().strip()).append("\n```\n\n</details>\n\n");
         }
+    }
+
+    private static void evidence(StringBuilder md, int number, RunEvidence.Failure left) {
+        if (!left.pageUrl().isEmpty()) {
+            md.append("**The page then:** `").append(code(left.pageUrl())).append('`');
+            if (!left.pageTitle().isEmpty()) md.append(", titled `").append(code(left.pageTitle())).append('`');
+            md.append("\n\n");
+        }
+        if (left.screenshot() != null) {
+            md.append("![The page when step ").append(number).append(" failed](").append(left.screenshot()).append(")\n\n");
+            md.append("_The screenshot shows the page as it was: what it displayed is not scrubbed._\n\n");
+        }
+        if (!left.told().isEmpty()) {
+            List<RunEvidence.Told> told = left.told();
+            md.append("**What the browser told** (console errors and warnings, page errors, requests failed or refused)");
+            if (told.size() > TOLD_LINES) md.append(", its last ").append(TOLD_LINES).append(" lines");
+            md.append("\n\n```\n");
+            for (RunEvidence.Told line : told.subList(Math.max(0, told.size() - TOLD_LINES), told.size())) {
+                md.append("step ").append(line.step()).append("  ").append(line.kind()).append("  ").append(fenced(OneLine.of(line.text()))).append('\n');
+            }
+            md.append("```\n\n");
+        }
+        if (left.trace() != null) {
+            md.append("**Trace:** `").append(left.trace()).append("`, the steps after the login up to this one, for Playwright's Trace Viewer")
+                    .append(" (`npx playwright show-trace ").append(left.trace()).append("`). It holds the pages as the site showed them,")
+                    .append(" its cookies included; JTests scrubbed the login from it.\n\n");
+        }
+    }
+
+    /** A site's text inside a code span: a backtick would end it. */
+    private static String code(String text) {
+        return OneLine.of(text).replace('`', '\'');
+    }
+
+    /** A site's text inside a fenced block: three backticks would end it. */
+    private static String fenced(String text) {
+        return text.replace("```", "'''");
     }
 
     private static Optional<PlanStep> planStep(TestPlan plan, int number) {

@@ -26,10 +26,17 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayInputStream;
 import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import java.util.stream.Stream;
 
 import org.jtools.jtests.browser.FixtureApplication;
@@ -44,6 +51,7 @@ import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 import org.jtools.jtests.core.workbench.SavedTest;
 import org.jtools.jtests.core.workbench.Site;
+import org.jtools.jtests.core.workbench.RunEvidence;
 import org.jtools.jtests.core.workbench.RunRecord;
 import org.jtools.jtests.core.workbench.RunStatus;
 import org.jtools.jtests.core.workbench.TestRun;
@@ -131,6 +139,35 @@ class WorkbenchTest {
             assertTrue(report.contains("1. Open "), report);
             assertTrue(report.contains("5. Save it (`click button \"Save\"`): expected It is saved **← fails here**"), report);
             assertTrue(report.contains("![The page when step 5 failed](OrderCoffee-step-5.png)"), report);
+            assertTrue(report.contains("**The page then:** `" + application.url("/orders")), report);
+            assertTrue(report.contains("**Trace:** `OrderCoffee-trace.zip`"), report);
+
+            // what the failed test left: its trace from step 3, the page then, scrubbed; nothing raw is left
+            RunEvidence.Failure failure = workbench.runs().failures(site.id(), suite.id()).get("OrderCoffee");
+            assertEquals(5, failure.step());
+            assertEquals("OrderCoffee-step-5.png", failure.screenshot());
+            assertEquals("OrderCoffee-trace.zip", failure.trace());
+            assertTrue(failure.pageUrl().startsWith(application.url("/orders").toString()), failure.pageUrl());
+            assertEquals("Orders", failure.pageTitle());
+            assertFalse(Files.exists(workbench.workspace().runFolder(site.id(), suite.id()).resolve(RunEvidence.RAW)), "the raw files are gone");
+            assertFalse(workbench.runs().failures(site.id(), suite.id()).containsKey("OrderTea"), "a test passed leaves nothing");
+            List<String> entries = new ArrayList<>();
+            boolean holdsTheUsername = false;
+            try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(workbench.runs().trace(site.id(), suite.id(), "OrderCoffee")))) {
+                for (ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
+                    entries.add(entry.getName());
+                    String text = new String(zip.readAllBytes(), StandardCharsets.ISO_8859_1);
+                    for (String secret : List.of(FixtureApplication.USERNAME, FixtureApplication.PASSWORD)) {
+                        for (String form : List.of(secret, URLEncoder.encode(secret, StandardCharsets.UTF_8),
+                                Base64.getEncoder().encodeToString(secret.getBytes(StandardCharsets.UTF_8)))) {
+                            assertFalse(text.contains(form), entry.getName() + " holds " + form);
+                        }
+                    }
+                    holdsTheUsername |= text.contains(BrowserStep.USERNAME);
+                }
+            }
+            assertTrue(entries.contains("trace.trace"), entries.toString());
+            assertTrue(holdsTheUsername, "the home page shows the username: the trace's snapshot of it is scrubbed, not empty");
             assertTrue(report.contains("## OrderTea: passed"), report);
             assertFalse(report.contains(FixtureApplication.PASSWORD), "never the password");
 
@@ -140,8 +177,8 @@ class WorkbenchTest {
             assertEquals(3, workbench.runs().list(site.id()).size(), "the refused login's, the tea's, the suite's");
 
             try (Stream<Path> files = Files.walk(folder)) {
-                // the text files: a failed step's screenshot is a picture
-                for (Path file : files.filter(Files::isRegularFile).filter(file -> !file.toString().endsWith(".png")).toList()) {
+                // the text files: a failed step's screenshot is a picture, its trace a zip (read above)
+                for (Path file : files.filter(Files::isRegularFile).filter(file -> !file.toString().endsWith(".png") && !file.toString().endsWith(".zip")).toList()) {
                     assertFalse(Files.readString(file).contains(FixtureApplication.PASSWORD), "no password in " + file);
                 }
             }

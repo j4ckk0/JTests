@@ -20,7 +20,8 @@ Java code (JUnit 5 and Playwright) that is yours, runs anywhere, and plays back 
    5 to 8*, *move step 4 before step 2*) or with their buttons.
 3. **It shows it, and runs it.** **Demo** plays the test in a browser window, each step pointed at and explained: a
    living user guide, which *Demos* films as a GIF, MP4 or WebM movie. **Test** runs it as a CI job would, one result
-   per step, with a screenshot and a bug report (Markdown) when a step fails. Tests are grouped into suites.
+   per step; a step that fails leaves a screenshot, its trace for Playwright's Trace Viewer, what the browser told and
+   a bug report (Markdown). Tests are grouped into suites.
 4. **It tries what the test does not.** The **monkey test** plays variants of a test out of sight: in each field it types in,
    the values at its limits and past them; a link's page opened by its address, a form sent with Enter; random clicks
    on the site's links and buttons until a page breaks. Each says how the site took it, and the one worth keeping
@@ -118,7 +119,8 @@ All of it, in detail: [the user guide](doc/USER-GUIDE.md#your-data).
 holds their licence texts in `licences/`, `jre/legal/` and `node/LICENSE`.
 
 - **In `jtests.jar`**: JToolsFramework, Playwright for Java, Anthropic's Java SDK and their dependencies (Apache
-  License 2.0 or MIT); XZ for Java (0BSD), which reads the FFmpeg archive JTests downloads; Apache PDFBox (Apache License 2.0, with the
+  License 2.0 or MIT) — Playwright's driver jar carries its Trace Viewer, which JTests serves unmodified, on this
+  computer, to show a failed test's trace; XZ for Java (0BSD), which reads the FFmpeg archive JTests downloads; Apache PDFBox (Apache License 2.0, with the
   Liberation Sans font under the SIL Open Font License and Adobe's font data under their terms) and Commons Logging
   (Apache License 2.0), which read a PDF a suite is made from; the page's Angular (MIT), RxJS (Apache License 2.0) and tslib (0BSD); JUnit 5, to compile and
   run the saved tests (Eclipse Public License 2.0, carried unmodified, its source at

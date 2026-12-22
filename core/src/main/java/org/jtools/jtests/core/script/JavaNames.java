@@ -39,7 +39,7 @@ public final class JavaNames {
             "PlaywrightAssertions", "Path", "Test", "Order", "MethodOrderer", "TestInstance", "TestMethodOrder", "BeforeAll",
             "AfterAll", "DisplayName", "Assumptions", "TestAbortedException", "Suite", "SuiteDisplayName", "SelectClasses",
             "String", "System", "Double", "Object", "Math", "Integer", "Boolean", "Override", "Exception", "RuntimeException",
-            "Error", "Runnable", "Thread", "Class", "Record", "Enum");
+            "Error", "Runnable", "Thread", "Class", "Record", "Enum", "IOException", "Files", "ArrayList", "List", "Tracing");
 
     private JavaNames() {}
 

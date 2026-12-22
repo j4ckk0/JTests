@@ -55,6 +55,9 @@ public final class TestRun implements TestExecutor.Listener {
     /** The run's JVM, once started: stopped with the run. */
     private TestExecutor.Execution execution;
 
+    /** The login it was given: what its tests leave is scrubbed of it. */
+    Credentials credentials() { return credentials; }
+
     TestRun(String id, String siteId, String title, String browser, List<String> classes, Credentials credentials) {
         this.id = id;
         this.siteId = siteId;

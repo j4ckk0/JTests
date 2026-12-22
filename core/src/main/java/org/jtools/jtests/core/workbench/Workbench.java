@@ -27,6 +27,7 @@ import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.OwnAddress;
 import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.port.TestExecutor;
+import org.jtools.jtests.core.port.TraceViewer;
 
 /**
  * The user's work on their sites, in one {@link Workspace}: the {@link Sites} and their logins, the {@link TestLibrary}
@@ -79,6 +80,9 @@ public final class Workbench {
     /** The tests and suites exported — a JTests file, a Maven or Gradle project, a ready-to-run suite — and a JTests file imported. */
     public TestTransfer transfer() { return transfer; }
 
-    /** The program's end: a run under way is stopped. */
+    /** Playwright's Trace Viewer, where a failed test's trace is shown: the program's (none until it is given). */
+    public void useTraceViewer(TraceViewer viewer) { runs.useTraceViewer(viewer); }
+
+    /** The program's end: a run under way is stopped, the trace viewer closed. */
     public void close() { runs.close(); }
 }

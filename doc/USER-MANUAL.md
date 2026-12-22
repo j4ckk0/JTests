@@ -190,12 +190,24 @@ browsers: convert it to WebM for a web page.
 - **Several tests:** in **Tests**, tick them and click **Run 3**. Tick *watch* to see the browser, slowed down.
 - **A suite:** in **Suites**, choose it and click **Run**.
 
-**Runs** shows each run, newest first. The run chosen fills in live: each step's result as it ends, then, for a step
-that failed, its message, its trace and a screenshot of the page. **Bug report** ▸ **Write it** writes the failure
-as a Markdown report, ready to paste into an issue tracker. **Stop** ends a run under way, its browser with it.
+**Runs** shows each run, newest first. The run chosen fills in live: each step's result as it ends. Under a step that
+failed, JTests says why:
+- **what it expected and what happened**, what the browser was waiting for, and **the page then**: its title and
+  address;
+- **a screenshot** of the page;
+- **Show the trace**: Playwright's Trace Viewer opens in a tab, on the steps after the login up to this one. Click an
+  action to see the page before and after it, its console and its network. **Download the trace** keeps the file. A
+  failure while opening the site or logging in has no trace: those steps are never recorded;
+- **what the browser told**: console errors and warnings, page errors, requests that failed or were refused, each
+  with the step it came in;
+- **the Java stack trace**.
+
+The login is scrubbed from all of it. The trace and the screenshot keep what the site showed: look at them before you
+share them. **Bug report** ▸ **Write it** writes the failure as a Markdown report, ready to paste into an issue
+tracker. **Stop** ends a run under way, its browser with it.
 
 To clear old runs, tick them in the list (the box above the list ticks them all) and click **Delete**, or click
-**Delete** on a run's page. Their screenshots go with them. Suites, Sites, Demos and the integrated models are cleared the same way; a site
+**Delete** on a run's page. Their screenshots and traces go with them. Suites, Sites, Demos and the integrated models are cleared the same way; a site
 that still has tests or suites is kept, and says so.
 
 A step after a failed one is *not run*. A check marked *fails on the site* fails each run until the site does it.

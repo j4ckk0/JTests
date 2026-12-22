@@ -31,6 +31,7 @@ import org.jtools.framework.app.WebApp;
 import org.jtools.jtests.api.JTestsApi;
 import org.jtools.jtests.browser.PlaywrightBrowser;
 import org.jtools.jtests.browser.PlaywrightInstallation;
+import org.jtools.jtests.browser.TraceViewerServer;
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.port.Browser;
@@ -126,6 +127,7 @@ public final class Launcher {
 
     private static JTests application() {
         Workbench workbench = new Workbench(new Workspace(workspace), new JUnitTestExecutor(), Launcher::testEnvironment, ProgramFiles::find);
+        workbench.useTraceViewer(new TraceViewerServer());
         return new JTests(browsers(), MODELS, new PreferencesModelSettingsStore(), workbench);
     }
 

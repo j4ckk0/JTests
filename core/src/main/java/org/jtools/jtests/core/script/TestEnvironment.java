@@ -48,6 +48,11 @@ public final class TestEnvironment {
     public static final String CHANNEL = "JTESTS_BROWSER_CHANNEL";
     /** The folder where a step that fails leaves a screenshot of the page: the run's, in the workspace. */
     public static final String REPORT_DIR = "JTESTS_REPORT_DIR";
+    /**
+     * The folder where a test that fails leaves its trace and what the browser told, as they were: JTests' own runs
+     * only, which scrub them of the login once the run has ended (RunEvidence) and show them only then.
+     */
+    public static final String EVIDENCE_DIR = "JTESTS_EVIDENCE_DIR";
     /** The pause between actions of a watched run: slow enough to follow each step. */
     public static final String WATCHED_SLOW_MO = "500";
 
@@ -70,13 +75,15 @@ public final class TestEnvironment {
 
     /**
      * A run's: the browser's part, the site's address now ({@code siteUrl}: the tests go there, wherever they were
-     * made), the login when the tests read it ({@link Credentials#none()} otherwise), watched or not, and the folder
-     * its failures' screenshots go to.
+     * made), the login when the tests read it ({@link Credentials#none()} otherwise), watched or not, the folder its
+     * failures' screenshots go to, and the one their traces and browser logs go to before they are scrubbed.
      */
-    public static Map<String, String> forRun(Map<String, String> browser, String siteUrl, Credentials login, boolean watch, Path reports) {
+    public static Map<String, String> forRun(Map<String, String> browser, String siteUrl, Credentials login, boolean watch,
+                                             Path reports, Path evidence) {
         Map<String, String> environment = new HashMap<>(browser);
         environment.put(SITE_URL, siteUrl);
         environment.put(REPORT_DIR, reports.toAbsolutePath().toString());
+        environment.put(EVIDENCE_DIR, evidence.toAbsolutePath().toString());
         if (!login.isEmpty()) {
             environment.put(USERNAME, login.username());
             environment.put(PASSWORD, login.password());

@@ -51,6 +51,8 @@ public final class JUnitTestWriter {
     public static final long LOGIN_GONE_FOR_MS = 1_500;
     private static final Pattern PLACEHOLDER = Pattern.compile(Pattern.quote(BrowserStep.USERNAME) + "|" + Pattern.quote(BrowserStep.PASSWORD));
     private static final String BODY = "        ";
+    /** What the browser told that a failed test keeps: its last lines. */
+    static final int TOLD_LINES = 200;
     private static final Pattern STEP_METHOD = Pattern.compile("step(\\d+)");
     /** How a navigate to a page of the site starts: its path on the site's origin, wherever the site is. */
     private static final String TO_A_PAGE_OF_THE_SITE = "page.navigate(onTheSite(";
@@ -61,7 +63,8 @@ public final class JUnitTestWriter {
      * The test class: a browser opened once for the class, then one test per step, in order — opening the site
      * (step 1), the login when there is one (step 2), then the plan's steps — each named after its step. A step that
      * fails leaves a screenshot of the page in {@value TestEnvironment#REPORT_DIR}, when the run gives one, and the
-     * steps after it are not run. The site is where {@value TestEnvironment#SITE_URL} says, else at the address the
+     * steps after it are not run; in {@value TestEnvironment#EVIDENCE_DIR}, when JTests runs it, the trace of its steps
+     * after the login and what the browser told: its address and title then, console errors, requests refused. The site is where {@value TestEnvironment#SITE_URL} says, else at the address the
      * test was made with; each navigate to one of its pages is that page's path on the site's origin.
      */
     public static String write(TestPlan test) {
@@ -117,16 +120,23 @@ public final class JUnitTestWriter {
         source.append("//   ").append(TestEnvironment.HEADLESS).append("=false   to watch it; ").append(TestEnvironment.SLOW_MO).append("=" + TestEnvironment.WATCHED_SLOW_MO + " to watch it slowly\n");
         source.append("//   ").append(TestEnvironment.CHANNEL).append("=chrome|msedge   this computer's browser rather than Playwright's Chromium\n");
         source.append("//   ").append(TestEnvironment.REPORT_DIR).append("=<folder>   where a failed step leaves a screenshot of the page\n");
+        source.append("//   ").append(TestEnvironment.EVIDENCE_DIR).append("=<folder>   where it leaves its trace and what the browser told:\n");
+        source.append("//       they hold what the site showed, its cookies included: JTests scrubs the login from them\n");
         source.append("""
                 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
+                import java.io.IOException;
+                import java.nio.file.Files;
                 import java.nio.file.Path;
+                import java.util.ArrayList;
+                import java.util.List;
 
                 import com.microsoft.playwright.Browser;
                 import com.microsoft.playwright.BrowserContext;
                 import com.microsoft.playwright.BrowserType;
                 import com.microsoft.playwright.Page;
                 import com.microsoft.playwright.Playwright;
+                import com.microsoft.playwright.Tracing;
                 import com.microsoft.playwright.options.AriaRole;
                 import org.junit.jupiter.api.AfterAll;
                 import org.junit.jupiter.api.Assumptions;
@@ -145,7 +155,11 @@ public final class JUnitTestWriter {
         source.append("@TestMethodOrder(MethodOrderer.OrderAnnotation.class)\n");
         source.append("class ").append(test.className()).append(" {\n\n");
         source.append("    /** The site's address: ").append(TestEnvironment.SITE_URL).append(" when it is set, else the address the test was made with. */\n");
-        source.append("    static final String SITE_URL = siteUrl(").append(literal(test.url().toString())).append(");\n\n");
+        source.append("    static final String SITE_URL = siteUrl(").append(literal(test.url().toString())).append(");\n");
+        source.append("    /** The first step its trace records: the login's typing is never in it. */\n");
+        source.append("    static final int TRACED_FROM = ").append(test.hasLogin() ? TestPlan.LOGIN_STEP + 1 : TestPlan.OPEN_STEP).append(";\n");
+        source.append("    /** What the browser told that a failure keeps: the last lines. */\n");
+        source.append("    static final int TOLD_LINES = ").append(TOLD_LINES).append(";\n\n");
         source.append("""
                     Playwright playwright;
                     Browser browser;
@@ -153,6 +167,12 @@ public final class JUnitTestWriter {
                     Page page;
                     /** The step that did not pass: the steps after it are not run. */
                     int stoppedAt;
+                    /** The step under way: what the browser tells is told of it. */
+                    int running;
+                    /** Whether the trace is recording. */
+                    boolean tracing;
+                    /** What the browser told, each line its step, its kind and its text. */
+                    final List<String> told = new ArrayList<>();
 
                     @BeforeAll
                     void openTheBrowser() {
@@ -163,6 +183,14 @@ public final class JUnitTestWriter {
                                 .setSlowMo(slowMo == null || slowMo.isBlank() ? 0 : Double.parseDouble(slowMo))
                                 .setChannel(System.getenv("%s")));
                         context = browser.newContext();
+                        context.onConsoleMessage(message -> {
+                            if ("error".equals(message.type()) || "warning".equals(message.type())) told("console." + message.type(), message.text());
+                        });
+                        context.onWebError(error -> told("page.error", error.error()));
+                        context.onRequestFailed(request -> told("request.failed", request.method() + " " + request.url() + " " + request.failure()));
+                        context.onResponse(response -> {
+                            if (response.status() >= 400) told("response." + response.status(), response.request().method() + " " + response.url());
+                        });
                         page = context.newPage();
                 """.formatted(TestEnvironment.SLOW_MO, TestEnvironment.HEADLESS, TestEnvironment.CHANNEL));
         source.append("""
@@ -186,9 +214,19 @@ public final class JUnitTestWriter {
         }
         source.append("""
 
-                    /** Runs a step, unless one before it did not pass; a failure leaves a screenshot of the page, when asked for. */
+                    /**
+                     * Runs a step, unless one before it did not pass; a failure leaves a screenshot of the page, its trace
+                     * and what the browser told, when asked for.
+                     */
                     void step(int number, Runnable body) {
                         Assumptions.assumeTrue(stoppedAt == 0, "Not run: step " + stoppedAt + " did not pass.");
+                        running = number;
+                        String evidence = System.getenv("%s");
+                        boolean kept = evidence != null && !evidence.isBlank();
+                        if (kept && !tracing && number >= TRACED_FROM) {
+                            context.tracing().start(new Tracing.StartOptions().setScreenshots(true).setSnapshots(true));
+                            tracing = true;
+                        }
                         try {
                             body.run();
                         } catch (TestAbortedException skipped) {
@@ -205,8 +243,51 @@ public final class JUnitTestWriter {
                                     // the page is gone with the failure: the report goes without its picture
                                 }
                             }
+                            if (kept) leaveEvidence(Path.of(evidence), number);
                             throw failure;
                         }
+                    }
+
+                    /** The trace up to the failed step, and what the browser told: its address and title then first. */
+                    void leaveEvidence(Path folder, int number) {
+                        String name = getClass().getSimpleName();
+                        try {
+                            Files.createDirectories(folder);
+                        } catch (IOException unmade) {
+                            return;
+                        }
+                        if (tracing) {
+                            tracing = false;
+                            try {
+                                context.tracing().stop(new Tracing.StopOptions().setPath(folder.resolve(name + "-trace.zip")));
+                            } catch (RuntimeException noTrace) {
+                                // the browser is gone with the failure: the report goes without its trace
+                            }
+                        }
+                        List<String> lines = new ArrayList<>();
+                        try {
+                            lines.add(number + "\\tpage.url\\t" + oneLine(page.url()));
+                            lines.add(number + "\\tpage.title\\t" + oneLine(page.title()));
+                        } catch (RuntimeException gone) {
+                            // the page is gone: what the browser told before stays
+                        }
+                        lines.addAll(told);
+                        try {
+                            Files.write(folder.resolve(name + "-browser.log"), lines);
+                        } catch (IOException unwritten) {
+                            // the report goes without what the browser told
+                        }
+                    }
+
+                    void told(String kind, String text) {
+                        if (told.size() >= TOLD_LINES) told.remove(0);
+                        told.add(running + "\\t" + kind + "\\t" + oneLine(text));
+                    }
+
+                    /** A text on one line, at most 2,000 characters: a backslash doubled, a line break said as a backslash and n. */
+                    static String oneLine(String text) {
+                        String line = String.valueOf(text).replace("\\\\", "\\\\\\\\").replace("\\r", "").replace("\\n", "\\\\n").replace('\\t', ' ');
+                        return line.length() > 2000 ? line.substring(0, 2000) + "…" : line;
                     }
 
                     /** %s when it is set, else {@code madeWith}: the address the test was made with. */
@@ -214,7 +295,7 @@ public final class JUnitTestWriter {
                         String given = System.getenv("%s");
                         return given == null || given.isBlank() ? madeWith : given.strip();
                     }
-                """.formatted(TestEnvironment.REPORT_DIR, TestEnvironment.SITE_URL, TestEnvironment.SITE_URL));
+                """.formatted(TestEnvironment.EVIDENCE_DIR, TestEnvironment.REPORT_DIR, TestEnvironment.SITE_URL, TestEnvironment.SITE_URL));
         if (steps.stream().anyMatch(step -> step.lines().stream().anyMatch(line -> line.startsWith(TO_A_PAGE_OF_THE_SITE)))) {
             source.append(onTheSite(test));
         }

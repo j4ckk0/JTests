@@ -18,7 +18,9 @@ JToolsFramework 1.8.0 (jtools-support, jtools-server, jtools-app, @jtools/web) �
 
 Playwright for Java 1.65.2 (com.microsoft.playwright:playwright, :driver — the driver jar carries playwright-core,
 its JavaScript, with its own NOTICE and ThirdPartyNotices.txt) — Maven Central — Apache License 2.0 —
-https://github.com/microsoft/playwright-java. Its driver-bundle (a Node.js for every platform) is left out.
+https://github.com/microsoft/playwright-java. Its driver-bundle (a Node.js for every platform) is left out. The
+driver jar's Trace Viewer (driver/package/lib/vite/traceViewer/, part of playwright-core, Apache License 2.0) is
+served unmodified by JTests, on 127.0.0.1, to show a failed test's trace.
 
 Anthropic Java SDK 3.17.0 (com.anthropic:anthropic-java, -core, -client-okhttp) — Maven Central — Apache License 2.0
 (and MIT for the contributions its LICENSE-MIT names) — https://github.com/anthropics/anthropic-sdk-java

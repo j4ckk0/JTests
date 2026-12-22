@@ -486,6 +486,23 @@ export interface TestResult {
   /** What the browser was waiting for when it failed, as Playwright's call log says it; empty when it says none. */
   waitingFor: string | null;
   trace: string | null;
+  /** What the step left where it failed, the server's reading of the run's files; only on a failed step. */
+  evidence?: FailureEvidence;
+}
+
+/** What a failed step left: the facts of the run, the page then, what the browser told, its screenshot and trace. */
+export interface FailureEvidence {
+  /** What the step expected, as its plan says: its caption and its check; empty when it expected nothing. */
+  expected: string;
+  /** The page's address and title when the step failed; empty when the browser was gone. */
+  pageUrl: string;
+  pageTitle: string;
+  /** Its screenshot's name, for {@link ApiService.screenshotUrl}; null when it left none. */
+  screenshot: string | null;
+  /** Whether it left a trace: the steps after the login up to this one, scrubbed of the login. */
+  trace: boolean;
+  /** Console errors and warnings, page errors, requests failed or refused, each with the step it came in. */
+  told: { step: number; kind: string; text: string }[];
 }
 
 export type RunStatus = 'running' | 'passed' | 'failed' | 'cancelled' | 'skipped' | 'error';
@@ -789,6 +806,16 @@ export class ApiService {
   /** The address of a screenshot a run's failed step left, for an image or a link. */
   screenshotUrl(site: string, id: string, name: string): string {
     return `api/runs/screenshot?site=${encodeURIComponent(site)}&id=${encodeURIComponent(id)}&name=${encodeURIComponent(name)}`;
+  }
+
+  /** The address of a failed test's trace, to download. */
+  traceUrl(site: string, id: string, test: string): string {
+    return `api/runs/trace?site=${encodeURIComponent(site)}&id=${encodeURIComponent(id)}&test=${encodeURIComponent(test)}`;
+  }
+
+  /** Where Playwright's Trace Viewer shows a failed test's trace: an address on this computer, of its own origin. */
+  showTrace(site: string, id: string, test: string): Observable<{ url: string }> {
+    return this.http.post<{ url: string }>('api/runs/trace/show', { site, id, test });
   }
 
   cancelRun(id: string): Observable<unknown> {

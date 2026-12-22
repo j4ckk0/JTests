@@ -20,6 +20,10 @@ package org.jtools.jtests.core.workbench;
  * #L%
  */
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.URI;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -35,6 +39,7 @@ import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.TestExecutor.TestExecutionException;
 import org.jtools.jtests.core.port.TestExecutor;
+import org.jtools.jtests.core.port.TraceViewer;
 import org.jtools.jtests.core.script.TestEnvironment;
 
 /**
@@ -56,6 +61,7 @@ public final class RunScheduler {
     private volatile TestRun current;
     /** The run whose thread has not yet written its record: deleting it then would be undone by that write. */
     private volatile String recording = "";
+    private volatile TraceViewer traceViewer = TraceViewer.NONE;
 
     RunScheduler(Workspace workspace, TestExecutor executor, Sites sites, TestLibrary library,
                  Supplier<Map<String, String>> browserEnvironment, OwnAddress ownAddress, Object lock) {
@@ -94,8 +100,9 @@ public final class RunScheduler {
             if (logsIn && login.isEmpty()) throw new JTestsException(Said.of("runs.loginFirst", site.name()));
             String id = Workspace.newRunId();
             Map<String, String> browser = browserEnvironment.get();
+            Path folder = workspace.runFolder(siteId, id);
             Map<String, String> environment = TestEnvironment.forRun(browser, site.url(), logsIn ? login : Credentials.none(), watch,
-                    workspace.runFolder(siteId, id));
+                    folder, folder.resolve(RunEvidence.RAW));
             String title = ofSuite ? workspace.suite(siteId, suite).title() : String.join(", ", classes);
             TestRun run = new TestRun(id, siteId, title, browser.getOrDefault(TestEnvironment.CHANNEL, "chromium"), classes, login);
             current = run;
@@ -132,7 +139,7 @@ public final class RunScheduler {
         for (String testClass : run.testClasses()) {
             workspace.testRecord(siteId, testClass).map(TestRecord::plan).ifPresent(plan -> plans.put(testClass, plan));
         }
-        return RunReport.markdown(run, sites.require(siteId), plans, screenshots(siteId, id));
+        return RunReport.markdown(run, sites.require(siteId), plans, failures(siteId, id));
     }
 
     /** The names of the screenshots a run's failed steps left. */
@@ -146,6 +153,51 @@ public final class RunScheduler {
         sites.require(siteId);
         return workspace.runScreenshot(siteId, id, name);
     }
+
+    /**
+     * What each failed test of a run left where it failed: its screenshot, its trace, the page's address and title,
+     * what the browser told (RunEvidence), by test class. Its trace and logs once the run has ended and they are
+     * scrubbed; the screenshots at once.
+     */
+    public Map<String, RunEvidence.Failure> failures(String siteId, String id) {
+        return workspace.runFailures(siteId, find(siteId, id));
+    }
+
+    /**
+     * What a test's step expected, as its plan says now: its caption and its check, as the report says them; empty
+     * for a step with no expected result, a test written by hand, or one no longer kept.
+     */
+    public String expected(String siteId, String testClass, int step) {
+        return workspace.testRecord(siteId, testClass).map(TestRecord::plan).map(plan -> {
+            int index = step - plan.firstStepNumber();
+            if (index < 0 || index >= plan.steps().size() || plan.steps().get(index).expected() == null) return "";
+            var expected = plan.steps().get(index).expected();
+            return expected.caption() + " (" + expected.describe() + ")";
+        }).orElse("");
+    }
+
+    /** The trace a run's failed test left, scrubbed, as a zip: for Playwright's Trace Viewer. */
+    public byte[] trace(String siteId, String id, String testClass) {
+        sites.require(siteId);
+        try {
+            return Files.readAllBytes(workspace.runTrace(siteId, id, testClass));
+        } catch (IOException failed) {
+            throw new UncheckedIOException(failed);
+        }
+    }
+
+    /** Where Playwright's Trace Viewer shows the trace a run's failed test left: an address on this computer. */
+    public URI showTrace(String siteId, String id, String testClass) {
+        sites.require(siteId);
+        Path trace = workspace.runTrace(siteId, id, testClass);
+        try {
+            return traceViewer.show(trace);
+        } catch (IOException failed) {
+            throw new JTestsException(Said.of("runs.noTraceViewer", failed.getMessage()));
+        }
+    }
+
+    void useTraceViewer(TraceViewer viewer) { this.traceViewer = viewer; }
 
     /** Stops the run under way, its browser with it. */
     public void cancel(String id) {
@@ -168,10 +220,20 @@ public final class RunScheduler {
         }
     }
 
-    /** The program's end: a run under way is stopped. */
+    /** The program's end: a run under way is stopped, the trace viewer closed. */
     void close() {
         TestRun live = current;
         if (live != null) live.cancel("JTests stopped.");
+        traceViewer.close();
+    }
+
+    /** A run's traces and browser logs, scrubbed of the login it was given: before then, nothing shows them. */
+    private void publishEvidence(TestRun run) {
+        try {
+            RunEvidence.publish(workspace.runFolder(run.siteId(), run.id()), run.credentials());
+        } catch (RuntimeException unscrubbed) {
+            LOG.warning(() -> "run " + run.id() + "'s traces and browser logs not kept: " + unscrubbed.getMessage());
+        }
     }
 
     private void execute(TestRun run, List<String> classes, Map<String, String> environment) {
@@ -182,6 +244,8 @@ public final class RunScheduler {
             TestExecutor.Execution started = executor.start(build, classes, environment, run);
             run.attach(started);
             boolean passed = started.await();
+            // before the run ends: the page reads its failures once more when it sees the end, and finds them there
+            publishEvidence(run);
             RunRecord ran = run.record();
             // each end below is kept only if the run is still under way: a stop, told first, stays
             if (!passed || ran.failed() > 0) run.end(RunStatus.FAILED, null);
@@ -197,6 +261,8 @@ public final class RunScheduler {
             Thread.currentThread().interrupt();
             run.end(RunStatus.CANCELLED, "Interrupted.");
         } finally {
+            // a run stopped or failed to start: what it left, scrubbed all the same
+            publishEvidence(run);
             // the record first: a build folder that will not go must not cost the run its record
             try {
                 workspace.writeRun(run.record());

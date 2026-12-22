@@ -31,6 +31,13 @@ section as the notes.
   already could, each with a box that ticks every row shown. Tick some to delete them in one go, and in Suites to
   export them; a site that still has tests is refused, the sites before it deleted, the list read again. A run ended can be deleted, from the list or its
   page, its screenshots with it; one under way cannot. A document's proposals can be chosen all at once.
+- **What a failed step leaves**, under it in **Runs** and in the bug report: what it expected and what happened, the
+  page's address and title then, its screenshot, what the browser told until then (console errors and warnings, page
+  errors, requests failed or refused, each with its step), the Java stack trace, and the **trace** of the steps after
+  the login up to it, shown in Playwright's Trace Viewer on this computer (an origin of its own, never JTests' page's)
+  or downloaded. The login is never recorded, and JTests scrubs it from the trace and the logs — as typed, in JSON, in
+  an address, in base64 — before anything shows them; the trace keeps the pages as the site showed them, its cookies
+  included. A ready-to-run suite's runs leave their screenshots only.
 - **Build's chat**:
   - a check of what an element is called for a screen reader — the cart button's *Cart, empty* — checks that label,
     which holds only while the cart says so: it was read as the button's text, which it is not, and failed for ever,
