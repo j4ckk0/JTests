@@ -256,14 +256,14 @@ Once a test passes, its variants (the monkey test) use the site in ways the test
   *Log out*, nor anything named like *Delete*, *Cancel* or *Close the account*, nor a link showing the login.
 
 To play them:
-1. In **Tests**, choose the test. Under **Variants**, click **Let them send this site's forms, and play**. Variants
+1. In **Tests**, choose the test. Under **Variants**, click **Allow sending this site's forms, then play the variants**. Variants
    type and send what the test does not, so JTests asks this once for each site. Test on a site you may change,
    never production.
 2. JTests plays the test itself first, out of sight, reading its fields' limits. Then it plays each variant: *Variant
    7 of 22*. **Stop** keeps those played.
-3. Each variant says how the site took it: *Taken as the test*, *Not the test's page at step 5*, *Works this way
+3. Each variant says how the site took it: *Same reaction as with the test*, *Not the test's page at step 5*, *Works this way
    too*, *Does not work this way, at step 2*, *Broke the site at step 3*. Under it come what the site showed there:
-   a field refused, a message, an error status, and errors the test itself never meets (*Not in the test: GET
+   a field refused, a message, an error status, and errors the test itself never meets (*Error not in the test: GET
    /api/receipt → 500*).
 4. **Keep as a test** makes a variant a test of its own, in the suite *BankRentVariants*. Where the site took a value
    otherwise, first choose the check that the new test verifies among those that held there.

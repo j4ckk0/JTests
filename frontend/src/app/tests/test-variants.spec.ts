@@ -37,9 +37,9 @@ describe('TestVariants', () => {
 
   it('warns that the variants send the site\'s forms, and plays them once the user lets them', async () => {
     const { page, http } = await shown(NOT_ALLOWED);
-    expect(page.textContent).toContain('the site may keep what they did');
+    expect(page.textContent).toContain('the site may keep what they do');
     expect(button(page, 'Play the variants')).toBeUndefined();
-    button(page, "Let them send this site's forms, and play")?.click();
+    button(page, "Allow sending this site's forms, then play the variants")?.click();
     const allowed = http.expectOne('api/variants/allow');
     expect(allowed.request.body).toEqual({ site: 'bank', allowed: true });
     allowed.flush({ ...NOT_ALLOWED, mayPlay: true });
@@ -82,7 +82,7 @@ describe('TestVariants', () => {
     const { page } = await shown({ ...NOT_ALLOWED, mayPlay: true, test: 'PayRent', outcomes: [broke] });
     expect(page.textContent).toContain('1 random click');
     expect(page.textContent).toContain('Broke the site at step 2');
-    expect(page.textContent).toContain('Not in the test: GET /helpdesk → 500');
+    expect(page.textContent).toContain('Error not in the test: GET /helpdesk → 500');
     expect(page.querySelector('.outcomes button')).toBeNull();
   });
 
