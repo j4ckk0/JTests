@@ -24,14 +24,9 @@ import java.net.URI;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
@@ -43,7 +38,6 @@ import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.WebAddress;
 import org.jtools.jtests.core.build.chat.ChatCommand;
 import org.jtools.jtests.core.build.chat.ChatReader;
-import org.jtools.jtests.core.build.chat.EditAnswer;
 import org.jtools.jtests.core.movie.Ffmpeg;
 import org.jtools.jtests.core.movie.MovieFormat;
 import org.jtools.jtests.core.plan.PlanStep;
@@ -106,12 +100,8 @@ public final class BuildSession {
     private final MapLearner learner;
     /** The pages this session has seen, to tell where a navigation landed. */
     private PagesSeen pagesSeen;
-    /**
-     * The checks that did not hold when Build last did them, and why: kept all the same — the test says what the site
-     * should do, and fails there until it does — and stepped over, a check never changing the page. Each is forgotten
-     * once it holds, all of them once another test is worked on.
-     */
-    private final Map<BrowserStep, Said> failingChecks = new HashMap<>();
+    /** The checks that did not hold when Build last did them, and why ({@link FailingChecks}). */
+    private final FailingChecks failingChecks;
 
     /** {@code models} gives the model the user chose, or refuses when there is none. */
     public BuildSession(Browsers browsers, Supplier<LanguageModel> models) {
@@ -123,6 +113,7 @@ public final class BuildSession {
             return talking == null || now == null ? Credentials.none() : talking.loginOf(now.siteId());
         });
         this.learner = new MapLearner(site);
+        this.failingChecks = new FailingChecks(site::scrub);
         this.models = models;
         this.demo = new DemoControl(lock, site, said -> message = said, this::publish);
         publish();
@@ -148,7 +139,7 @@ public final class BuildSession {
             endShowing();
             demo.end();
             draft.clear();
-            failingChecks.clear();
+            failingChecks.forget();
             openSite(siteId, WebAddress.parse(address), siteLogin, false);
             LOG.info(() -> "connected to " + site.origin() + ": " + site.connection().jsonName());
             return publish();
@@ -193,7 +184,7 @@ public final class BuildSession {
             endShowing();
             demo.end();
             draft.clear();
-            failingChecks.clear();
+            failingChecks.forget();
             URI url = WebAddress.parse(address);
             try {
                 openSite(siteId, url, siteLogin, false);
@@ -229,7 +220,7 @@ public final class BuildSession {
             endShowing();
             demo.end();
             draft.load(siteId, plan);
-            failingChecks.clear();
+            failingChecks.forget();
             ready = false;
             afterLogin = AfterLogin.NOTHING;
             message = Said.NOTHING;
@@ -564,45 +555,17 @@ public final class BuildSession {
     }
 
     /**
-     * The change of the steps a sentence asks, read by the model ({@link EditPrompt}) and checked against the test
-     * ({@link EditAnswer}): none when the model reads no single edit in it. A refused answer is asked again with the
-     * reason, {@value StepAsker#ATTEMPTS} times at most (fewer when the model repeats itself). The model is told only
-     * the test's steps, scrubbed; the browser is not used and nothing is changed: the edit is said back first.
+     * The change of the test's steps a sentence asks, as the model reads it ({@link EditReader}), told the test's steps
+     * as they stand, scrubbed; the browser is not used. Read without the lock.
      */
     Optional<ChatCommand> translate(String sentence) {
         BuildState now = state;
         try {
-            return readEdit(models.get(), site.scrub(sentence), site.scrub(EditPrompt.steps(now.firstStepNumber(), now.steps())), now.firstStepNumber(),
+            return EditReader.read(models.get(), site.scrub(sentence), site.scrub(EditPrompt.steps(now.firstStepNumber(), now.steps())), now.firstStepNumber(),
                     now.firstStepNumber() + now.steps().size() - 1);
         } catch (ModelException failure) {
             throw site.failure(failure);
         }
-    }
-
-    /**
-     * The edit {@code model} reads in a sentence, told the test's {@code steps} as {@link EditPrompt#steps} writes them,
-     * scrubbed, numbered {@code first} to {@code last}: {@link #translate} itself, with no session — what the chat
-     * corpus' model run asks too.
-     */
-    static Optional<ChatCommand> readEdit(LanguageModel model, String sentence, String steps, int first, int last) throws ModelException {
-        String feedback = "", reason = "";
-        Set<String> refused = new HashSet<>();
-        int tries = 0;
-        for (int attempt = 1; attempt <= StepAsker.ATTEMPTS; attempt++) {
-            tries = attempt;
-            String answer = model.answer(EditPrompt.of(sentence, steps, feedback));
-            try {
-                return EditAnswer.read(answer, first, last);
-            } catch (InvalidStepException invalid) {
-                reason = invalid.getMessage();
-                feedback = EditPrompt.refused(answer, reason);
-                String why = reason;
-                LOG.info(() -> "edit refused: " + why);
-                // told why, a small model often says the same again: asking once more would only make the user wait
-                if (!refused.add(answer.replaceAll("\\s+", ""))) break;
-            }
-        }
-        throw new JTestsException(Said.of("session.noEdit", tries, reason));
     }
 
     /** The steps taken out put back after the one that replaced the first of them. */
@@ -733,7 +696,7 @@ public final class BuildSession {
             demo.end();
             site.clearHighlightQuietly();
             draft.clear();
-            failingChecks.clear();
+            failingChecks.forget();
             ready = false;
             afterLogin = AfterLogin.NOTHING;
             message = Said.NOTHING;
@@ -843,7 +806,7 @@ public final class BuildSession {
                 throw site.failure(failure);
             }
             Said landing = draft.proposal().action() == StepAction.NAVIGATE ? landing(browser) : Said.NOTHING;
-            Said failsNow = failingChecks.getOrDefault(draft.proposal(), Said.NOTHING);
+            Said failsNow = failingChecks.of(draft.proposal());
             draft.accept();
             publish();
             return new StepOutcome.Added(draft.last(), stepNumber(draft.steps().size() - 1), landing, failsNow);
@@ -870,47 +833,15 @@ public final class BuildSession {
         if (keptFailing) {
             try {
                 browser.perform(statement);
-                failingChecks.remove(statement);
+                failingChecks.held(statement);
             } catch (BrowserException doesNotHold) {
-                failingChecks.put(statement, whyItFails(browser, statement));
+                failingChecks.failed(browser, statement);
                 return;
             }
         } else {
             browser.perform(statement);
         }
         learner.after(draft.siteId(), browser, from, statement);
-    }
-
-    /**
-     * Why a check does not hold, in the page's language: its element is not on the page, or several are, which a check
-     * cannot tell apart; its text is another, or it is not shown. Scrubbed of the site's login, as all the page's words are.
-     */
-    private Said whyItFails(Browser browser, BrowserStep check) {
-        int found;
-        try {
-            found = check.target() == null ? 1 : browser.count(check.target());
-        } catch (BrowserException unread) {
-            found = -1;
-        }
-        String element = check.target() == null ? "" : site.scrub(check.target().describe());
-        if (found == 0) return Said.of("session.checkAbsent", element);
-        if (found > 1) return Said.of("session.checkSeveral", element, found);
-        if (found < 0) return Said.of("session.checkUnread", element);
-        if (check.action() == StepAction.EXPECT_TEXT) return Said.of("session.checkTextDiffers", element, site.scrub(check.value()));
-        return Said.of("session.checkHidden", element);
-    }
-
-    /** The steps whose check did not hold when Build last did it, by number, and why. */
-    private Map<Integer, Said> failingSteps(TestPlan test) {
-        Map<Integer, Said> failing = new LinkedHashMap<>();
-        if (failingChecks.isEmpty()) return failing;
-        for (int i = 0; i < test.steps().size(); i++) {
-            for (BrowserStep statement : test.steps().get(i).statements()) {
-                Said why = failingChecks.get(statement);
-                if (why != null) failing.putIfAbsent(test.stepNumber(i), why);
-            }
-        }
-        return failing;
     }
 
     /** The pages seen on the site of this session: those of another are forgotten. */
@@ -948,8 +879,7 @@ public final class BuildSession {
             } catch (BrowserException doesNotHold) {
                 if (draft.isCheckAsked()) {
                     // the check the user asked for says what the site should do: kept as asked, never another found instead
-                    Said why = whyItFails(browser, check);
-                    failingChecks.put(check, why);
+                    Said why = failingChecks.failed(browser, check);
                     draft.acceptExpected();
                     publish();
                     return new StepOutcome.Checked(check, number, why);
@@ -960,7 +890,7 @@ public final class BuildSession {
                 publish();
                 return again ? new StepOutcome.NotHeld(message) : new StepOutcome.NoExpected(message);
             }
-            failingChecks.remove(check);
+            failingChecks.held(check);
             draft.acceptExpected();
             publish();
             return new StepOutcome.Checked(check, number, Said.NOTHING);
@@ -1261,7 +1191,7 @@ public final class BuildSession {
         URI address = draft.hasTest() ? draft.url() : site.url();
         state = new BuildState(draft.hasTest() ? draft.siteId() : site.siteId(), site.connection(), address == null ? "" : address.toString(), message,
                 draft.testName(), draft.request(), login, test.steps(), test.firstStepNumber(), test.checks(), source, ready,
-                demo.state(), site.isShown(), chat.entries(), conversationBusy(), showing, demo.movie(), failingSteps(test));
+                demo.state(), site.isShown(), chat.entries(), conversationBusy(), showing, demo.movie(), failingChecks.steps(test));
         return state;
     }
 }

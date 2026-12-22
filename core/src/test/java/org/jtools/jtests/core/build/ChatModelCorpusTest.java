@@ -65,7 +65,7 @@ import org.junit.jupiter.api.io.TempDir;
  * What the chat says back for the changes of the steps a model reads — the chat corpus' sentences it sends to the
  * model ({@code chat-corpus-model.tsv}), and changes said to a hotel's test ({@code chat-model-hotel.tsv}) —, each
  * asked several times of a real model, as the product asks it: routed as {@link ChatCorpusTest} does, its steps named
- * by their numbers (StepNumbering), read by {@link BuildSession#readEdit} and said back by
+ * by their numbers (StepNumbering), read by {@link EditReader#read} and said back by
  * {@link CommandCheck#readBack}. Each run is one of: right — the edit expected, said back —; wrong, said back
  * undoubted — a yes would do it —; wrong but doubted; none — no edit said back —; missed — taken as steps to add. A
  * sentence the chat asks about (a change, or steps to add?) is answered "a change", its route marked {@code ask:}. Off by default, it needs a model: {@code -Djtests.corpus.model=qwen2.5:7b}, with
@@ -183,7 +183,7 @@ class ChatModelCorpusTest {
                         } else {
                             String question = routed.asked();
                             try {
-                                read = BuildSession.readEdit(model, question, EditPrompt.steps(test.first(), test.steps()), test.first(),
+                                read = EditReader.read(model, question, EditPrompt.steps(test.first(), test.steps()), test.first(),
                                         test.first() + test.steps().size() - 1);
                             } catch (JTestsException noEdit) {
                                 read = Optional.empty();
