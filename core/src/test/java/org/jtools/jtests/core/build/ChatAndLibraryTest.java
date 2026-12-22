@@ -51,6 +51,7 @@ import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 import org.jtools.jtests.core.workbench.Site;
+import org.jtools.jtests.core.workbench.SavedTest;
 import org.jtools.jtests.core.workbench.Workbench;
 import org.jtools.jtests.core.workbench.Workspace;
 import org.junit.jupiter.api.Test;
@@ -1621,6 +1622,104 @@ class ChatAndLibraryTest {
         List<String> said = lines(done);
         int undone = said.indexOf("USER cancel");
         assertTrue(undone > 0 && said.subList(undone, said.size()).contains("USER Show the orders"), "step 3 taken back, then the message taken: " + said);
+        jtests.close();
+    }
+
+    /** A model slow on its next answers once {@code slow} is set, until {@code release} is counted down: a message sent meanwhile is enqueued. */
+    private static LanguageModel slowClicks(java.util.concurrent.atomic.AtomicBoolean slow, java.util.concurrent.CountDownLatch release) {
+        return new LanguageModel() {
+            @Override
+            public String answer(ModelRequest request) throws ModelException {
+                if (slow.get()) {
+                    try {
+                        release.await(5, java.util.concurrent.TimeUnit.SECONDS);
+                    } catch (InterruptedException stopped) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
+                return CLICK_ORDERS.answer(request);
+            }
+
+            @Override
+            public String describe() { return "fake"; }
+        };
+    }
+
+    @Test
+    void keepsNoTestWithNothingInItOnceItsFirstOrderIsUndone(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        JTests jtests = new JTests(visible -> new BuildSessionTest.FakeBrowser(), settings -> CLICK_ORDERS, ModelSettingsStore.inMemory(), workbench);
+        jtests.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+        jtests.createTest(site.id(), "OpenOrders");
+        jtests.chat("Open the orders");
+        awaitEnd(jtests);
+        assertEquals(List.of("OpenOrders"), workbench.library().tests(site.id()).stream().map(SavedTest::name).toList());
+
+        jtests.chat("undo");
+        assertEquals(List.of(), workbench.library().tests(site.id()), "nothing in it: not kept");
+        assertEquals("OpenOrders", jtests.state().testName(), "Build still on the new test");
+        jtests.chat("Open the orders");
+        awaitEnd(jtests);
+        assertEquals(List.of("OpenOrders"), workbench.library().tests(site.id()).stream().map(SavedTest::name).toList(), "saved again with its step");
+        jtests.close();
+    }
+
+    @Test
+    void forgetsTheMessagesHeldForATestWhenAnotherIsOpened(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicBoolean slow = new java.util.concurrent.atomic.AtomicBoolean();
+        JTests jtests = new JTests(visible -> new BuildSessionTest.FakeBrowser(), settings -> slowClicks(slow, release), ModelSettingsStore.inMemory(), workbench);
+        jtests.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+        jtests.createTest(site.id(), "OpenOrders");
+        jtests.chat("Open the orders");
+        int oneMessage = awaitEnd(jtests).steps().size();
+        slow.set(true);
+        jtests.chat("Open them again");
+        jtests.chat("Show the orders");
+        slow.set(false);
+        release.countDown();
+        assertTrue(lines(awaitEnd(jtests)).stream().anyMatch(line -> line.contains("waits for your answer")), "held");
+
+        jtests.createTest(site.id(), "OtherOrders");
+        jtests.chat("Open the orders");
+        BuildState other = awaitEnd(jtests);
+        Thread.sleep(300);
+        other = awaitEnd(jtests);
+        assertEquals("OtherOrders", other.testName());
+        assertEquals(oneMessage, other.steps().size(), "only its own message built: " + lines(other));
+        assertTrue(lines(other).stream().noneMatch(line -> line.contains("Show the orders")), "the first test's message forgotten: " + lines(other));
+        jtests.close();
+    }
+
+    @Test
+    void takesTheMessagesHeldEvenWhenTheAnswerIsRefused(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicBoolean slow = new java.util.concurrent.atomic.AtomicBoolean();
+        JTests jtests = new JTests(visible -> new BuildSessionTest.FakeBrowser(), settings -> slowClicks(slow, release), ModelSettingsStore.inMemory(), workbench);
+        jtests.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+        jtests.createTest(site.id(), "OpenOrders");
+        jtests.chat("Open the orders");
+        awaitEnd(jtests);
+        slow.set(true);
+        jtests.chat("Open them again");
+        jtests.chat("Show the orders");
+        slow.set(false);
+        release.countDown();
+        assertTrue(lines(awaitEnd(jtests)).stream().anyMatch(line -> line.contains("waits for your answer")), "held");
+
+        // an answer that cannot be done: refused, and the message that waited is taken all the same
+        assertThrows(JTestsException.class, () -> jtests.chat("remove step 9"));
+        BuildState done = awaitEnd(jtests);
+        for (int i = 0; i < 100 && done.chat().stream().noneMatch(line -> line.text().equals("Show the orders")); i++) {
+            Thread.sleep(20);
+            done = awaitEnd(jtests);
+        }
+        assertTrue(lines(done).contains("USER Show the orders"), "the message held taken: " + lines(done));
         jtests.close();
     }
 

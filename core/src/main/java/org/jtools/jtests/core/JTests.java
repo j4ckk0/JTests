@@ -335,12 +335,23 @@ public final class JTests {
     /** Stops Build's builder at once, its enqueued messages dropped. */
     public BuildState stopWork() { return conversation.stop(); }
 
-    /** Saves the test Build works on as it stands; the site's test in Build from now on. */
+    /**
+     * Saves the test Build works on as it stands; the site's test in Build from now on. A test with nothing in it — its
+     * first order undone — is not kept: deleted when no suite names it, and never put in a document's suite.
+     */
     private void keepTest(BuildSession.TestToSave test) {
-        workbench.library().save(test.siteId(), test.test());
-        chatTests.put(test.siteId(), test.test().className());
+        TestPlan plan = test.test();
+        chatTests.put(test.siteId(), plan.className());
+        if (plan.steps().isEmpty() && plan.loginSteps().isEmpty()) {
+            boolean saved = workbench.library().tests(test.siteId()).stream().anyMatch(one -> one.name().equals(plan.className()));
+            boolean inASuite = workbench.library().suites(test.siteId()).stream().anyMatch(suite -> suite.tests().contains(plan.className()));
+            if (inASuite) workbench.library().save(test.siteId(), plan);
+            else if (saved) workbench.library().deleteTest(test.siteId(), plan.className());
+            return;
+        }
+        workbench.library().save(test.siteId(), plan);
         // a document's suite that cannot take the test says so: the test is saved all the same
-        documents.testSaved(test.siteId(), test.test().className()).forEach(said -> build.addToChat(ChatEntry.Kind.PROBLEM, said));
+        documents.testSaved(test.siteId(), plan.className()).forEach(said -> build.addToChat(ChatEntry.Kind.PROBLEM, said));
     }
 
     /** Saves the test Build works on as it stands, then edits its saved steps — the chat's edit —: its plan as saved now. */

@@ -576,12 +576,14 @@ public final class Conversation {
     boolean isBusy() { return working || draining; }
 
     /**
-     * The message that waited for the site's login forgotten, and the orders to undo: the session works on another
-     * test, its chat begun again.
+     * The messages waiting — for the site's login, for the builder, for an answer — forgotten, and the orders to undo:
+     * the session works on another test, its chat begun again.
      */
     void forgetTheWaiting() {
         waitingForLogin = null;
         heldFor = 0;
+        // messages held for the test left are about that test, never the next one
+        queued.clear();
         proposed = null;
         choosing = null;
         history.forget();
@@ -806,16 +808,28 @@ public final class Conversation {
             done = session.addToChat(Kind.INFO, Said.of("chat.enqueuedGoOn"));
         } else {
             ChatCommand answer = command instanceof ChatCommand.No && proposed == null ? new ChatCommand.Undo() : command;
-            done = take(answer, message, chosen);
+            try {
+                done = take(answer, message, chosen);
+            } catch (JTestsException refused) {
+                // the answer refused still ends the hold: the messages waiting are taken, then the refusal is said
+                takeTheHeld();
+                throw refused;
+            }
         }
         if (working) return done;
+        takeTheHeld();
+        return session.publishAgain();
+    }
+
+    /** The messages held until the user answered, taken now that the builder is free. */
+    private void takeTheHeld() {
+        if (working) return;
         draining = true;
         try {
             takeTheEnqueued();
         } finally {
             draining = false;
         }
-        return session.publishAgain();
     }
 
     /**
