@@ -2,7 +2,7 @@ import { Component, ElementRef, computed, effect, inject, signal, untracked, vie
 import { RouterLink } from '@angular/router';
 import { TextPipe, TextsService } from '@jtools/web';
 import { Observable, Subject, debounceTime, switchMap } from 'rxjs';
-import { ApiService, BuildState, ChatMode, ChatOffer, Run, SavedTest, TestResult } from '../api.service';
+import { ApiService, BuildState, ChatMode, ChatOffer, DocumentQueue, Run, SavedTest, TestResult } from '../api.service';
 import { ModelStateService } from '../model-state.service';
 import { DeleteButton } from '../shared/delete-button';
 import { DialogsService } from '../shared/dialogs.service';
@@ -12,6 +12,7 @@ import { SiteSelectionService } from '../site-selection.service';
 import { BuildDraftService } from './build-draft.service';
 import { BUILD_RUN, OUTCOME } from '../shared/status-texts';
 import { readAgainOnReturn, readAgainWhile } from '../shared/poll';
+import { TextCountPipe } from '../shared/text-count';
 
 /**
  * Build, on one screen: the web site, its login and its map; the test — chosen, or a new one named —; the
@@ -21,7 +22,7 @@ import { readAgainOnReturn, readAgainWhile } from '../shared/poll';
  */
 @Component({
   selector: 'app-build',
-  imports: [RouterLink, SiteMapStatus, DeleteButton, TextPipe],
+  imports: [RouterLink, SiteMapStatus, DeleteButton, TextPipe, TextCountPipe],
   templateUrl: './build.html',
   styleUrl: './build.css',
 })
@@ -47,6 +48,8 @@ export class Build {
   protected readonly tests = signal<SavedTest[]>([]);
   /** Why the new test's name cannot be used, as the server says; null when it can. */
   protected readonly nameRefusal = signal<string | null>(null);
+  /** Where the test stands among those chosen from its document, to build the next one; null when no document proposed it. */
+  protected readonly queue = signal<DocumentQueue | null>(null);
   /** The test's last run, when it ran the test as it is now: what the list marks on each action. */
   protected readonly run = signal<Run | null>(null);
   private readonly names = new Subject<string>();
@@ -106,7 +109,14 @@ export class Build {
   private readonly composer = viewChild<ElementRef<HTMLTextAreaElement>>('composer');
 
   constructor() {
-    this.call.send('common.loading', this.api.buildState(), (state) => this.show(state));
+    // opened from a document's tests: the first chosen not built is made at once, else Build's state is read
+    const fromDocument = this.draft.fromDocument();
+    this.draft.fromDocument.set('');
+    this.call.send(
+      fromDocument ? 'build.startingFromDocument' : 'common.loading',
+      fromDocument ? this.api.buildFromDocument(this.selection.selectedId(), fromDocument, '') : this.api.buildState(),
+      (state) => this.show(state),
+    );
     // the site's tests, listed for the site chosen in the work bar, once Build's state is known — and again once
     // File ▸ Import tests… brought some
     effect(() => {
@@ -130,7 +140,28 @@ export class Build {
     });
     // a refused call may have changed the state all the same: it is read again
     effect(() => {
-      if (this.call.error()) untracked(() => this.api.buildState().subscribe((state) => this.show(state)));
+      if (this.call.error()) untracked(() => this.api.buildState().subscribe((state) => this.adopt(state)));
+    });
+    // Build done with its work: the site's tests are listed again, a new test saved meanwhile no longer "new"
+    let wasWorking = false;
+    effect(() => {
+      const working = !!this.state()?.working;
+      if (wasWorking && !working) untracked(() => this.loadTests(this.selection.selectedId()));
+      wasWorking = working;
+    });
+    // where the test stands among those chosen from its document: read again when the test changes, and when Build
+    // has done its work on it — not while it polls
+    let queueKey = '';
+    effect(() => {
+      const state = this.state();
+      const key = state?.testName ? `${state.site}|${state.testName}|${state.working ? '…' : state.steps.length}` : '';
+      if (key === queueKey) return;
+      queueKey = key;
+      if (!key) this.queue.set(null);
+      else untracked(() => this.api.documentQueue(state!.site, state!.testName).subscribe({
+        next: (queue) => this.queue.set(queue.document ? queue : null),
+        error: () => this.queue.set(null),
+      }));
     });
     // while JTests builds the test, plays its demo or takes the steps the user shows, the state is read again: the
     // conversation and the list grow
@@ -313,6 +344,18 @@ export class Build {
     });
   }
 
+  /** The next test chosen from the test's document: made, and its request sent to Build at once. */
+  protected buildNextFromDocument(): void {
+    const queue = this.queue();
+    const state = this.state();
+    if (!queue?.document || !state) return;
+    this.chatCall('build.startingFromDocument', this.api.buildFromDocument(this.selection.selectedId(), queue.document, state.testName), (now) => {
+      this.chosen.set(now.testName);
+      this.run.set(null);
+      this.selected.set(null);
+    });
+  }
+
   /** A line's offer taken: the chat switched to its mode, then its text sent there, or put in the message box to read first. */
   protected takeOffer(offer: ChatOffer): void {
     this.chatMode.set(offer.mode);
@@ -386,5 +429,11 @@ export class Build {
 
   protected show(state: BuildState): void {
     this.state.set(state);
+  }
+
+  /** The state as the server has it after a refused call: a test it made meanwhile — a document's — is the one chosen. */
+  private adopt(state: BuildState): void {
+    this.show(state);
+    if (state.testName && state.site === this.selection.selectedId()) this.chosen.set(state.testName);
   }
 }

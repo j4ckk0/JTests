@@ -68,6 +68,8 @@ final class BuildApi {
     static final String TEST = WebServer.API + "/chat/test";
     static final String SITE = WebServer.API + "/chat/site";
     static final String CREATE = WebServer.API + "/chat/create";
+    /** {@code {"site", "document", "after"}}: a new test, the next chosen from the document, built at once. */
+    static final String FROM_DOCUMENT = WebServer.API + "/chat/from-document";
     static final String NAME = WebServer.API + "/chat/name";
     static final String SAY = WebServer.API + "/chat/say";
     static final String STEP_REMOVE = WebServer.API + "/chat/steps/remove";
@@ -104,6 +106,10 @@ final class BuildApi {
                 .post(CREATE, chat(ex -> {
                     Map<String, Object> body = ex.jsonObject();
                     return application.createTest(text(body, "site"), text(body, "name"));
+                }))
+                .post(FROM_DOCUMENT, chat(ex -> {
+                    Map<String, Object> body = ex.jsonObject();
+                    return application.buildFromDocument(text(body, "site"), text(body, "document"), text(body, "after"));
                 }))
                 .get(NAME, ex -> {
                     Map<String, Object> out = Json.obj();

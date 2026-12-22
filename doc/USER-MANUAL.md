@@ -232,18 +232,22 @@ Give JTests the site's user manual or a specification. The model proposes the te
 
 1. **Analyse the site first** (task 4): the model reads the site's map with the document, and names the pages, links,
    buttons and fields as the site does.
-2. In **Suites**, click **From a document…**, then **Choose a document…**. It takes a Word (.docx), LibreOffice
-   Writer (.odt), PDF, text, Markdown or HTML file. Save an older Word file (.doc) as .docx first; for a scanned PDF,
-   make its text readable first (OCR).
+2. In **Suites**, click **New suite from a document…**. The page has three steps. **1. Choose the document**: click
+   **Choose a document…**. It takes a Word (.docx), LibreOffice Writer (.odt), PDF, text, Markdown or HTML file. Save
+   an older Word file (.doc) as .docx first; for a scanned PDF, make its text readable first (OCR).
 3. The model reads it part by part. *Part 3 of 16* shows how far it is, and **Stop** keeps what was proposed until
    then. The document then says how many of its parts were not read.
-4. Each proposal is a request in plain words, under the heading it came from: *Log in with a wrong password and check
-   that "Wrong username or password" is shown*. Tick those worth building.
-5. **Build it** opens Build on a new test, named after what the user does, with the request in the message box. Read
-   it, change it if you like, and click **Send**.
-6. Each test you build goes in the document's suite, named after the file: *BankManual*, titled *From Bank manual.md*.
+4. **2. Tick the tests you want**. Each proposal is a request in plain words, under the heading it came from: *Log in
+   with a wrong password and check that "Wrong username or password" is shown*.
+5. **3. Build them**: click **Build the 4 chosen tests**. Build opens on the first one and makes it at once. Above the
+   message box, it says *Test 1 of the 4 chosen from Bank manual.md*.
+6. When Build is done, check the test's steps (change them in the chat if you like), then click **Build the next
+   test**. After the last one, Build says *Every test chosen is built* and links to the suite. A test Build could not
+   make is offered again at the end: **Build the ones left**.
+7. Each test you build goes in the document's suite, named after the file: *BankManual*, titled *From Bank manual.md*.
+   **Back to the document** returns to the proposals, to tick more.
 
-![A suite from a document: the tests proposed from a bank's manual, each under the heading it came from](images/suite-from-document.png)
+![Tests from a document: the tests proposed from a manual, under the heading each came from, two ticked to build](images/suite-from-document.png)
 
 On a local model without a graphics card, each part takes a few minutes: a long manual takes the better part of an
 hour. Stop when you have enough; the proposals are kept until you click **Forget**. The document itself is never

@@ -334,3 +334,9 @@ code {
   flex-direction: column;
   gap: 0.35rem;
 }
+
+.from-document {
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--accent);
+  background: var(--background);
+}

@@ -59,7 +59,7 @@ describe('SuiteFromDocument', () => {
 
   it('asks once before a document goes to a model on the internet', async () => {
     const { harness, http, page, button } = await opened({ ...NOTHING, askFirst: true });
-    expect(page.textContent).toContain("the document's text will be sent to it");
+    expect(page.textContent).toContain("the document's text would be sent to it");
     expect(button('Choose a document…')).toBeUndefined();
     button('Let documents be sent to it')?.click();
     const allowed = http.expectOne('api/documents/allow-remote');
@@ -87,7 +87,7 @@ describe('SuiteFromDocument', () => {
   });
 
   it('asks to analyse the site first when it has no map, the model naming its pages from it', async () => {
-    expect((await opened({ ...NOTHING, siteAnalysed: false })).page.querySelector('.hint')?.textContent).toContain('has not been analysed yet');
+    expect((await opened({ ...NOTHING, siteAnalysed: false })).page.querySelector('.hint')?.textContent).toContain('Analyse the site first');
   });
 
   it('says nothing of the map once the site is analysed', async () => {
@@ -104,11 +104,13 @@ describe('SuiteFromDocument', () => {
     expect((await opened(MANUAL)).page.querySelector('.unread')).toBeNull();
   });
 
-  it('shows the tests proposed, keeps the choice, and opens Build on one to build', async () => {
+  it('shows the tests proposed, keeps the choice, and opens Build on the document, which makes the chosen ones in turn', async () => {
     const { harness, http, page, button } = await opened(MANUAL);
+    expect([...page.querySelectorAll('h3, h4')].map((heading) => heading.textContent?.trim()))
+      .toEqual(['1. Choose the document', 'TeaShopManual Tea shop manual.md', '2. Tick the tests you want', '3. Build them']);
     const rows = [...page.querySelectorAll('.proposals > li')];
-    expect(rows.map((row) => row.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
-      'Log in with a wrong password and check that an error is shown · Logging inBuild it',
+    expect(rows.map((row) => row.textContent?.replace(/\s+/g, ' ').trim()), 'no button on a line: a tick is the choice').toEqual([
+      'Log in with a wrong password and check that an error is shown · Logging in',
       'Built Pay with an expired card and check that "Card expired" is shown · PayingPayWithAnExpiredCard',
       'Empty the basket and check that it is empty · The basket',
     ]);
@@ -118,18 +120,31 @@ describe('SuiteFromDocument', () => {
     boxes[1].click();
     const chosen = http.expectOne('api/documents/choose');
     expect(chosen.request.body, 'the built one stays chosen').toEqual({ site: 'shop', document: 'TeaShopManual', chosen: [0, 1, 2] });
-    chosen.flush(MANUAL);
+    const two = { ...MANUAL, documents: [{ ...MANUAL.documents[0], proposals: MANUAL.documents[0].proposals.map((proposal) => ({ ...proposal, chosen: true })) }] };
+    chosen.flush(two);
     harness.detectChanges();
 
-    button('Build it')?.click();
-    const built = http.expectOne('api/documents/build');
-    expect(built.request.body).toEqual({ site: 'shop', document: 'TeaShopManual', proposal: 0 });
-    built.flush({ ...MANUAL, documents: [{ ...MANUAL.documents[0], proposals: MANUAL.documents[0].proposals.map((proposal, place) =>
-      place === 0 ? { ...proposal, test: 'LogInWithAWrongPassword', built: true } : proposal) }] });
+    expect(button('Build the chosen test'), 'the built one not counted').toBeUndefined();
+    button('Build the 2 chosen tests')!.click();
     await harness.fixture.whenStable();
+    http.expectNone('api/documents/build');
     expect(TestBed.inject(Router).url).toBe('/build');
-    expect(TestBed.inject(BuildDraftService).chosen(), 'the test made, chosen in Build').toBe('LogInWithAWrongPassword');
-    expect(TestBed.inject(BuildDraftService).message(), 'in Build\'s message box').toBe('Log in with a wrong password and check that an error is shown');
+    const draft = TestBed.inject(BuildDraftService);
+    expect(draft.fromDocument(), 'Build makes its first chosen not built').toBe('TeaShopManual');
+    expect(draft.message(), 'nothing left to send in the message box').toBe('');
+  });
+
+  it('asks for a tick before Build', async () => {
+    const none = { ...MANUAL, documents: [{ ...MANUAL.documents[0], proposals: MANUAL.documents[0].proposals.map((proposal) => ({ ...proposal, chosen: proposal.built })) }] };
+    expect((await opened(none)).page.textContent).toContain('Tick at least one test above.');
+  });
+
+  it('says when every test proposed is built', async () => {
+    const built = { ...MANUAL, documents: [{ ...MANUAL.documents[0], proposals: [MANUAL.documents[0].proposals[1]] }] };
+    const { page, button } = await opened(built);
+    expect(page.textContent).toContain('Every test proposed is built.');
+    expect([...page.querySelectorAll('button')].some((b) => b.textContent?.includes('chosen test'))).toBe(false);
+    expect(button('Choose a document…')).toBeDefined();
   });
 
   it('chooses every proposal not built yet at once, or none, a built one staying as it is', async () => {

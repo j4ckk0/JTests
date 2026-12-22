@@ -346,6 +346,21 @@ export interface DocumentsAnswer {
   documents: DocumentTests[];
 }
 
+/**
+ * Where the test in Build stands among those chosen from its document: the document (its suite's name) and its file,
+ * whether its suite is made, the test's place (position of of), the next one's request — empty when none comes after
+ * it —, and how many chosen are not built but for this one. No document when none proposed the test.
+ */
+export interface DocumentQueue {
+  document?: string;
+  file: string;
+  suite: boolean;
+  position: number;
+  of: number;
+  next: string;
+  unbuilt: number;
+}
+
 /** A variant of a test played: the step it changes and how, how the site took it, and at which step. */
 export interface VariantOutcome {
   name: string;
@@ -685,9 +700,9 @@ export class ApiService {
     return this.http.post<DocumentsAnswer>('api/documents/choose', { site, document, chosen });
   }
 
-  /** A new test in Build for that proposal, its request offered in the message box. */
-  buildProposal(site: string, document: string, proposal: number): Observable<DocumentsAnswer> {
-    return this.http.post<DocumentsAnswer>('api/documents/build', { site, document, proposal });
+  /** Where a test stands among those chosen from its document; no document when none proposed it. */
+  documentQueue(site: string, test: string): Observable<DocumentQueue> {
+    return this.http.get<DocumentQueue>('api/documents/queue', { params: { site, test } });
   }
 
   /** Forgets what was proposed from a document; its tests and its suite stay. */
@@ -858,6 +873,14 @@ export class ApiService {
   /** A new test of the site, under that name. */
   createTest(site: string, name: string): Observable<BuildState> {
     return this.http.post<BuildState>('api/chat/create', { site, name });
+  }
+
+  /**
+   * A new test, the next chosen from the document after the test {@code after} — the first not built when empty or
+   * none comes after it —, its request sent to Build at once.
+   */
+  buildFromDocument(site: string, document: string, after: string): Observable<BuildState> {
+    return this.http.post<BuildState>('api/chat/from-document', { site, document, after });
   }
 
   /** Why that name cannot be a new test or suite of the site; null when it can. */

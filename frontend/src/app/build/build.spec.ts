@@ -78,6 +78,76 @@ describe('Build', () => {
     expect(button(page, 'Keep')).toBeUndefined();
   });
 
+  it('opens on the next test chosen from a document, made and sent at once', async () => {
+    TestBed.inject(SiteSelectionService);
+    const http = answerSharedState();
+    const draft = TestBed.inject(BuildDraftService);
+    draft.fromDocument.set('TeaShopManual');
+    const fixture = TestBed.createComponent(Build);
+    fixture.detectChanges();
+    const started = http.expectOne('api/chat/from-document');
+    expect(started.request.body).toEqual({ site: 'shop', document: 'TeaShopManual', after: '' });
+    expect(draft.fromDocument(), 'once').toBe('');
+    http.expectNone('api/chat');
+    started.flush({ ...STATE, testName: 'LogInWithAWrongPassword', working: true, steps: [] });
+    await fixture.whenStable();
+    http.match((request) => request.url === 'api/tests').forEach((request) => request.flush([ORDER_TEA]));
+    expect(draft.chosen(), 'the test made, chosen').toBe('LogInWithAWrongPassword');
+    const queue = http.expectOne((request) => request.url === 'api/documents/queue');
+    expect(queue.request.params.get('test')).toBe('LogInWithAWrongPassword');
+  });
+
+  it('says where a test chosen from a document stands, and builds the next one once Build is done', async () => {
+    const { page, http, fixture } = await shown(STATE);
+    http.expectOne((request) => request.url === 'api/documents/queue')
+      .flush({ document: 'TeaShopManual', file: 'Tea shop manual.md', suite: true, position: 1, of: 3, next: 'Empty the basket', unbuilt: 2 });
+    fixture.detectChanges();
+    const bar = page.querySelector('.from-document')!;
+    expect(bar.textContent?.replace(/\s+/g, ' ')).toContain('Test 1 of the 3 chosen from Tea shop manual.md');
+    expect(bar.textContent).toContain('Next: Empty the basket');
+    expect(bar.querySelector('a[href="/suites/document"]')?.textContent?.trim()).toBe('Back to the document');
+    button(page, 'Build the next test')!.click();
+    const next = http.expectOne('api/chat/from-document');
+    expect(next.request.body).toEqual({ site: 'shop', document: 'TeaShopManual', after: 'OrderTea' });
+    next.flush({ ...STATE, testName: 'EmptyTheBasket', working: true });
+    await fixture.whenStable();
+    expect(TestBed.inject(BuildDraftService).chosen()).toBe('EmptyTheBasket');
+  });
+
+  it('waits for Build before the next test, and says when every test chosen is built', async () => {
+    const { page, http, fixture } = await shown({ ...STATE, working: true });
+    http.expectOne((request) => request.url === 'api/documents/queue')
+      .flush({ document: 'TeaShopManual', file: 'Tea shop manual.md', suite: true, position: 1, of: 2, next: 'Empty the basket', unbuilt: 1 });
+    fixture.detectChanges();
+    expect(button(page, 'Build the next test')!.disabled, 'Build works on this one').toBe(true);
+
+    const last = await shown(STATE);
+    last.http.match((request) => request.url === 'api/documents/queue')
+      .forEach((request) => request.flush({ document: 'TeaShopManual', file: 'Tea shop manual.md', suite: true, position: 2, of: 2, next: '', unbuilt: 0 }));
+    last.fixture.detectChanges();
+    const bar = last.page.querySelector('.from-document')!;
+    expect(bar.textContent).toContain('Every test chosen is built.');
+    expect(bar.querySelector('a[href="/suites/TeaShopManual"]')?.textContent?.trim()).toBe('Open the suite');
+  });
+
+  it('lists the tests again once Build is done, a new test saved meanwhile no longer new', async () => {
+    const { page, http, fixture } = await shown({ ...STATE, testName: 'EmptyTheBasket', working: true }, [ORDER_TEA]);
+    const tests = () => page.querySelectorAll('select')[1].textContent;
+    expect(tests()).toContain('EmptyTheBasket (new)');
+    fixture.componentInstance['show']({ ...STATE, testName: 'EmptyTheBasket', working: false });
+    await fixture.whenStable();
+    http.match((request) => request.url === 'api/tests').forEach((request) => request.flush([ORDER_TEA, { ...ORDER_TEA, name: 'EmptyTheBasket' }]));
+    fixture.detectChanges();
+    expect(tests()).not.toContain('(new)');
+  });
+
+  it('shows nothing of documents for a test none proposed', async () => {
+    const { page, http, fixture } = await shown(STATE);
+    http.expectOne((request) => request.url === 'api/documents/queue').flush({});
+    fixture.detectChanges();
+    expect(page.querySelector('.from-document')).toBeNull();
+  });
+
   it('sends what the test should do to the chat', async () => {
     const { page, http, fixture } = await shown(STATE);
     const box = page.querySelector('.composer textarea') as HTMLTextAreaElement;

@@ -25,6 +25,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
@@ -238,6 +239,79 @@ public final class Documents {
             workspace.writeDocumentRecord(siteId, name, document.with(index, named).json());
             return named;
         }
+    }
+
+    /**
+     * Where a test stands among those chosen from its document, for Build to offer the next one: the document, its
+     * file, the test's place among the chosen ({@code position} of {@code of}), the next chosen proposal not built
+     * after it ({@code next}, its place in the document, -1 when none, and its request), and how many chosen ones are
+     * not built, but for this one — those before it when none comes after.
+     */
+    public record InQueue(String document, String file, int position, int of, int next, String nextRequest, int unbuilt) {}
+
+    /** Where the test stands among those chosen from the document that proposed it; empty when none did. */
+    public Optional<InQueue> queueOf(String siteId, String testName) {
+        if (testName == null || testName.isEmpty()) return Optional.empty();
+        synchronized (records) {
+            for (String name : workspace.documentNames(siteId)) {
+                DocumentTests document = find(siteId, name);
+                List<ProposedTest> proposals = document.proposals();
+                int here = -1;
+                for (int index = 0; index < proposals.size() && here < 0; index++) {
+                    if (proposals.get(index).test().equals(testName)) here = index;
+                }
+                if (here < 0) continue;
+                Set<String> built = builtTests(siteId);
+                int position = 0;
+                int of = 0;
+                int next = -1;
+                int unbuilt = 0;
+                for (int index = 0; index < proposals.size(); index++) {
+                    ProposedTest proposal = proposals.get(index);
+                    if (!proposal.chosen() && index != here) continue;
+                    of++;
+                    if (index <= here) position++;
+                    if (index == here || built.contains(proposal.test())) continue;
+                    unbuilt++;
+                    if (index > here && next < 0) next = index;
+                }
+                return Optional.of(new InQueue(name, document.file(), position, of, next, next < 0 ? "" : proposals.get(next).request(), unbuilt));
+            }
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * The place of the proposal to build next of those chosen from the document: the first not built after the
+     * proposal of the test {@code after}, else the first not built — so that one Build cannot make leaves the way on.
+     */
+    public int nextToBuild(String siteId, String name, String after) {
+        synchronized (records) {
+            DocumentTests document = find(siteId, name);
+            List<ProposedTest> proposals = document.proposals();
+            Set<String> built = builtTests(siteId);
+            built.add(after == null ? "" : after);
+            built.remove("");
+            int from = 0;
+            for (int index = 0; index < proposals.size(); index++) {
+                if (built.contains(after) && proposals.get(index).test().equals(after)) from = index + 1;
+            }
+            for (int pass = 0; pass < 2; pass++) {
+                for (int index = pass == 0 ? from : 0; index < (pass == 0 ? proposals.size() : from); index++) {
+                    ProposedTest proposal = proposals.get(index);
+                    if (proposal.chosen() && !built.contains(proposal.test())) return index;
+                }
+            }
+            throw new JTestsException(Said.of("documents.noneToBuild", document.file()));
+        }
+    }
+
+    /** The site's tests saved: a proposal whose test is among them is built. */
+    private Set<String> builtTests(String siteId) {
+        Set<String> built = new HashSet<>();
+        library.tests(siteId).forEach(test -> built.add(test.name()));
+        built.remove("");
+        return built;
     }
 
     /**

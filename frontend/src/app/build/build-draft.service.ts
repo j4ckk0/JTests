@@ -14,6 +14,8 @@ export class BuildDraftService {
   readonly message = signal('');
   /** The pause before each step of a demo played to its end. */
   readonly playPause = signal(2000);
+  /** The document whose chosen tests Build starts on when it opens, its first not built; empty for none. */
+  readonly fromDocument = signal('');
   /** What the chat's message is for: the test built, or a question answered. Kept for the session. */
   readonly chatMode = signal<ChatMode>('build');
 }

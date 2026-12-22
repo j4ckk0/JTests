@@ -157,6 +157,11 @@ class DocumentsTest {
         TestSuite suite = workbench.library().suites(shop.id()).stream().filter(one -> one.name().equals(name)).findFirst().orElseThrow();
         assertEquals(List.of("PayWithAnExpiredCard"), suite.tests(), "once, and only what the document proposed");
         assertEquals("From Tea shop manual.md", suite.title());
+        assertEquals(new Documents.InQueue(name, "Tea shop manual.md", 2, 2, -1, "", 1), documents.queueOf(shop.id(), toBuild.test()).orElseThrow(),
+                "the last chosen: none after it, the first not built yet");
+        assertEquals(0, documents.nextToBuild(shop.id(), name, toBuild.test()), "none after it: the first not built, before it");
+        assertEquals(0, documents.nextToBuild(shop.id(), name, ""));
+        assertTrue(documents.queueOf(shop.id(), "AddTea").isEmpty(), "a test no document proposed");
         assertEquals("builtAlready", assertThrows(JTestsException.class, () -> documents.toBuild(shop.id(), name, 3)).said().key().substring(10));
 
         // a test named as the document since: its suite cannot be made, and saying so is all

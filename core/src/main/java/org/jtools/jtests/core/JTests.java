@@ -176,13 +176,17 @@ public final class JTests {
     public void letDocumentsSend(boolean allowed) { settingsStore.letDocumentsSend(allowed); }
 
     /**
-     * Has Build make a test a document proposed: a new test of the site, named for its request, which the chat
-     * quotes — the page puts it in the message box, for the user to read and send. Saved, it goes in the document's suite.
+     * Has Build make the next test chosen from a document — the first not built after the test {@code after}, else
+     * the first not built —: a new test of the site, named for its request, which Build is asked at once. Saved, it
+     * goes in the document's suite. The request is the model's: it is taken as what the test should do, never read
+     * for an order, which "undo" or "remove step 3" would be.
      */
-    public BuildState buildProposal(String siteId, String document, int index) {
-        ProposedTest proposal = documents.toBuild(siteId, document, index);
+    public BuildState buildFromDocument(String siteId, String document, String after) {
+        ProposedTest proposal = documents.toBuild(siteId, document, documents.nextToBuild(siteId, document, after));
         createTest(siteId, proposal.test());
-        return build.addToChat(ChatEntry.Kind.INFO, Said.of("documents.offer", document, proposal.request()));
+        documents.queueOf(siteId, proposal.test()).ifPresent(place -> build.addToChat(ChatEntry.Kind.INFO,
+                Said.of("documents.startingTest", place.position(), place.of(), place.file())));
+        return conversation.take(new ChatCommand.Build(proposal.request()));
     }
 
     /** Starts analysing the site, out of sight, logged in with the site's login given this session when its page asks for one. */

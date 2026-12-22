@@ -12,6 +12,8 @@ import { valueOf } from './view-call';
       <div class="row">
         <h2>{{ title() }}</h2>
         <span class="grow"></span>
+        <!-- another way to make one, beside the create button: Suites' from a document -->
+        <ng-content select="[panel-action]" />
         @if (newLabel()) {
           <button type="button" (click)="create.emit()">{{ newLabel() }}</button>
         }

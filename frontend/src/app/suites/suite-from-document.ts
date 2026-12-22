@@ -12,10 +12,10 @@ import { SiteSelectionService } from '../site-selection.service';
 import { SuitesState } from './suites';
 
 /**
- * A suite from a document — a user manual, a specification, as a Word, Writer, PDF, text, Markdown or HTML file —: the
- * document read by the language model, with the site's map, which proposes the tests a tester would make of it; those
- * chosen built one by one in Build, each going into the document's suite as it is saved. The server decides all of it,
- * reading the file too; the page sends the file as it is, and shows.
+ * Tests from a document — a user manual, a specification, as a Word, Writer, PDF, text, Markdown or HTML file —, in
+ * three steps: the document read by the language model, with the site's map, which proposes tests of it; the user
+ * ticks those to make; Build makes them one after the other, starting on the first, each going into the document's
+ * suite as it is saved. The server decides all of it, reading the file too; the page sends the file as it is, and shows.
  */
 @Component({
   selector: 'app-suite-from-document',
@@ -25,32 +25,35 @@ import { SuitesState } from './suites';
       <h2>{{ 'documents.title' | t }}</h2>
       <p class="muted">{{ 'documents.what' | t }}</p>
       @if (answer(); as answer) {
-        @if (answer.reading.running) {
-          <div class="row">
-            <span class="badge running">{{ 'documents.reading' | t: answer.reading.document }}</span>
-            <span>{{ answer.reading.of ? ('documents.progress' | t: answer.reading.done : answer.reading.of) : '' }}</span>
-            <button type="button" class="secondary" (click)="stop()" [disabled]="!!call.busy()">{{ 'documents.stop' | t }}</button>
-          </div>
-        } @else if (answer.askFirst) {
-          <p class="warning">{{ 'documents.remoteWarning' | t }}</p>
-          <div class="row">
-            <button type="button" (click)="allowRemote()" [disabled]="!!call.busy()">{{ 'documents.allowRemote' | t }}</button>
-            <a routerLink="/model">{{ 'documents.chooseLocal' | t }}</a>
-          </div>
-        } @else {
-          @if (!answer.siteAnalysed) {
-            <p class="hint">{{ 'documents.analyseFirst' | t }} <a routerLink="/build">{{ 'documents.analyseWhere' | t }}</a></p>
+        <div class="step stack-tight">
+          <h3>{{ 'documents.stepChoose' | t }}</h3>
+          @if (answer.reading.running) {
+            <div class="row">
+              <span class="badge running">{{ 'documents.reading' | t: answer.reading.document }}</span>
+              <span>{{ answer.reading.of ? ('documents.progress' | t: answer.reading.done : answer.reading.of) : '' }}</span>
+              <button type="button" class="secondary" (click)="stop()" [disabled]="!!call.busy()">{{ 'documents.stop' | t }}</button>
+            </div>
+          } @else if (answer.askFirst) {
+            <p class="warning">{{ 'documents.remoteWarning' | t }}</p>
+            <div class="row">
+              <button type="button" (click)="allowRemote()" [disabled]="!!call.busy()">{{ 'documents.allowRemote' | t }}</button>
+              <a routerLink="/model">{{ 'documents.chooseLocal' | t }}</a>
+            </div>
+          } @else {
+            @if (!answer.siteAnalysed) {
+              <p class="hint">{{ 'documents.analyseFirst' | t }} <a routerLink="/build">{{ 'documents.analyseWhere' | t }}</a></p>
+            }
+            <div class="row">
+              <button type="button" (click)="picker.click()" [disabled]="!!call.busy()">{{ 'documents.choose' | t }}</button>
+              <span class="muted small">{{ 'documents.formats' | t }}</span>
+            </div>
           }
-          <div class="row">
-            <button type="button" (click)="picker.click()" [disabled]="!!call.busy()">{{ 'documents.choose' | t }}</button>
-            <span class="muted small">{{ 'documents.formats' | t }}</span>
-          </div>
-        }
-        <input #picker type="file" accept=".txt,.md,.markdown,.html,.htm,.docx,.odt,.pdf,text/plain,text/markdown,text/html,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text" hidden
-               [attr.aria-label]="'documents.fileLabel' | t" (change)="read(picker)" />
-        @if (answer.reading.note) {
-          <p class="muted">{{ answer.reading.note }}</p>
-        }
+          <input #picker type="file" accept=".txt,.md,.markdown,.html,.htm,.docx,.odt,.pdf,text/plain,text/markdown,text/html,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text" hidden
+                 [attr.aria-label]="'documents.fileLabel' | t" (change)="read(picker)" />
+          @if (answer.reading.note) {
+            <p class="muted">{{ answer.reading.note }}</p>
+          }
+        </div>
         @for (document of answer.documents; track document.name) {
           <article class="document stack">
             <div class="row">
@@ -64,36 +67,50 @@ import { SuitesState } from './suites';
             @if (document.partsUnread) {
               <p class="muted small unread">{{ 'documents.unread' | tn: document.partsUnread }}</p>
             }
-            @if (toBuild(document).length > 1) {
-              <label class="inline muted all">
-                <input type="checkbox" [checked]="allChosen(document)" (change)="chooseAll(document, $any($event.target).checked)"
-                       [attr.aria-label]="'list.chooseAll' | t" [disabled]="!!call.busy()" />
-                {{ 'list.all' | t }}
-              </label>
-            }
-            <ol class="proposals">
-              @for (proposal of document.proposals; track $index) {
-                <li class="row">
-                  @if (proposal.built) {
-                    <span class="badge passed">{{ 'documents.built' | t }}</span>
-                  } @else {
-                    <input type="checkbox" [checked]="proposal.chosen" [attr.aria-label]="'documents.chooseIt' | t: proposal.request"
-                           (change)="choose(document, $index, $any($event.target).checked)" [disabled]="!!call.busy()" />
-                  }
-                  <span class="grow">
-                    {{ proposal.request }}
-                    @if (proposal.section) {
-                      <span class="muted small">· {{ proposal.section }}</span>
-                    }
-                  </span>
-                  @if (proposal.built) {
-                    <a [routerLink]="['/tests', proposal.test]">{{ proposal.test }}</a>
-                  } @else if (proposal.chosen) {
-                    <button type="button" class="secondary" (click)="build(document, $index)" [disabled]="!!call.busy()">{{ 'documents.build' | t }}</button>
-                  }
-                </li>
+            <div class="step stack-tight">
+              <h4>{{ 'documents.stepTick' | t }}</h4>
+              @if (toBuild(document).length > 1) {
+                <label class="inline muted all">
+                  <input type="checkbox" [checked]="allChosen(document)" (change)="chooseAll(document, $any($event.target).checked)"
+                         [attr.aria-label]="'list.chooseAll' | t" [disabled]="!!call.busy()" />
+                  {{ 'list.all' | t }}
+                </label>
               }
-            </ol>
+              <ol class="proposals">
+                @for (proposal of document.proposals; track $index) {
+                  <li class="row">
+                    @if (proposal.built) {
+                      <span class="badge passed">{{ 'documents.built' | t }}</span>
+                    } @else {
+                      <input type="checkbox" [checked]="proposal.chosen" [attr.aria-label]="'documents.chooseIt' | t: proposal.request"
+                             (change)="choose(document, $index, $any($event.target).checked)" [disabled]="!!call.busy()" />
+                    }
+                    <span class="grow">
+                      {{ proposal.request }}
+                      @if (proposal.section) {
+                        <span class="muted small">· {{ proposal.section }}</span>
+                      }
+                    </span>
+                    @if (proposal.built) {
+                      <a [routerLink]="['/tests', proposal.test]">{{ proposal.test }}</a>
+                    }
+                  </li>
+                }
+              </ol>
+            </div>
+            <div class="step stack-tight">
+              <h4>{{ 'documents.stepBuild' | t }}</h4>
+              @if (chosenLeft(document); as left) {
+                <div class="row">
+                  <button type="button" (click)="build(document)" [disabled]="!!call.busy() || !!answer.reading.running">{{ 'documents.buildChosen' | tn: left }}</button>
+                  <span class="muted small grow">{{ 'documents.buildHint' | t }}</span>
+                </div>
+              } @else if (toBuild(document).length) {
+                <p class="muted small">{{ 'documents.tickFirst' | t }}</p>
+              } @else {
+                <p class="muted small">{{ 'documents.allBuilt' | t }}</p>
+              }
+            </div>
           </article>
         }
       }
@@ -101,8 +118,11 @@ import { SuitesState } from './suites';
     </section>
   `,
   styles: `
-    h2, h3 {
+    h2, h3, h4 {
       margin: 0;
+    }
+    .step > h3, .step > h4 {
+      font-size: 1rem;
     }
     .warning {
       margin: 0;
@@ -196,16 +216,16 @@ export class SuiteFromDocument {
     this.call.send('documents.choosing', this.api.chooseProposals(this.selection.selectedId(), document.name, places), (answer) => this.answer.set(answer));
   }
 
-  /** Build is asked to make that proposal: a new test, its request put in Build's message box; the page goes there. */
-  protected build(document: DocumentTests, index: number): void {
-    this.call.send('documents.building', this.api.buildProposal(this.selection.selectedId(), document.name, index), (answer) => {
-      // the test's name is the server's, given as it made the test
-      const made = answer.documents.find((one) => one.name === document.name)?.proposals[index];
-      if (made?.test) this.draft.chosen.set(made.test);
-      this.draft.message.set(document.proposals[index].request);
-      this.draft.chatMode.set('build');
-      void this.router.navigate(['/build']);
-    });
+  /** How many proposals are chosen and not built yet: those Build makes, one after the other. */
+  protected chosenLeft(document: DocumentTests): number {
+    return document.proposals.filter((proposal) => proposal.chosen && !proposal.built).length;
+  }
+
+  /** Build opened on the document: the server makes its first chosen test not built, and sends its request at once. */
+  protected build(document: DocumentTests): void {
+    this.draft.fromDocument.set(document.name);
+    this.draft.chatMode.set('build');
+    void this.router.navigate(['/build']);
   }
 
   protected forget(document: DocumentTests): void {

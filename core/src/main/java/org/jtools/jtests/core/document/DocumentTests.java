@@ -58,7 +58,7 @@ public record DocumentTests(String name, String file, List<ProposedTest> proposa
         return json;
     }
 
-    /** As written in the workspace; a request read there is a proposal again, which the user reads before Build is asked it. */
+    /** As written in the workspace; a request read there is a proposal again, which the user ticks before Build is asked it. */
     static DocumentTests of(String name, Map<?, ?> json) {
         List<ProposedTest> proposals = json.get("proposals") instanceof List<?> list ? list.stream().filter(Map.class::isInstance)
                 .map(Map.class::cast).map(one -> new ProposedTest(text(one.get("request")), text(one.get("section")),

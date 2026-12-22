@@ -59,8 +59,8 @@ final class DocumentsApi {
     static final String ALLOW_REMOTE = WebServer.API + "/documents/allow-remote";
     /** {@code {"site", "document", "chosen": [places]}}: the proposals to build. */
     static final String CHOOSE = WebServer.API + "/documents/choose";
-    /** {@code {"site", "document", "proposal": place}}: a new test in Build, its request offered in the message box. */
-    static final String BUILD = WebServer.API + "/documents/build";
+    /** {@code ?site=&test=}: where a test stands among those chosen from its document; {@code {}} when none proposed it. */
+    static final String QUEUE = WebServer.API + "/documents/queue";
     /** {@code {"site", "document"}}: what was proposed from it forgotten; its tests and its suite stay. */
     static final String DELETE = WebServer.API + "/documents/delete";
 
@@ -93,12 +93,16 @@ final class DocumentsApi {
                     documents.choose(text(body, "site"), text(body, "document"), chosen);
                     return text(body, "site");
                 }, application))
-                .post(BUILD, answer(ex -> {
-                    Map<String, Object> body = ex.jsonObject();
-                    int proposal = body.get("proposal") instanceof Number number ? number.intValue() : -1;
-                    application.buildProposal(text(body, "site"), text(body, "document"), proposal);
-                    return text(body, "site");
-                }, application))
+                .get(QUEUE, ex -> {
+                    try {
+                        Site site = application.workbench().sites().require(ex.query("site", ""));
+                        return documents.queueOf(site.id(), ex.query("test", "")).map(place -> queue(place, application, site)).orElse(Json.obj());
+                    } catch (JTestsException refused) {
+                        Map<String, Object> out = Json.obj();
+                        out.put("error", refused.said().in(ex.language()));
+                        return Answer.json(409, out);
+                    }
+                })
                 .post(DELETE, answer(ex -> {
                     Map<String, Object> body = ex.jsonObject();
                     documents.delete(text(body, "site"), text(body, "document"));
@@ -150,6 +154,23 @@ final class DocumentsApi {
         read.put("note", reading.note().in(language));
         out.put("reading", read);
         out.put("documents", application.documents().list(site.id()).stream().map(document -> document(document, tests, suites)).toList());
+        return out;
+    }
+
+    /**
+     * Where a test stands among those chosen from its document: the document and its file, whether its suite is made,
+     * the test's place ({@code position} of {@code of}), the next one's request (empty when none comes after it), and
+     * how many chosen are not built but for this one.
+     */
+    private static Map<String, Object> queue(Documents.InQueue place, JTests application, Site site) {
+        Map<String, Object> out = Json.obj();
+        out.put("document", place.document());
+        out.put("file", place.file());
+        out.put("suite", application.workbench().library().suites(site.id()).stream().anyMatch(suite -> suite.name().equals(place.document())));
+        out.put("position", place.position());
+        out.put("of", place.of());
+        out.put("next", place.nextRequest());
+        out.put("unbuilt", place.unbuilt());
         return out;
     }
 

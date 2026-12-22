@@ -84,6 +84,33 @@
             <button type="button" (click)="confirmLoggedIn()" [disabled]="!!call.busy()">{{ 'build.loggedIn' | t }}</button>
           </div>
         }
+        @if (onChosenTest() && queue(); as queue) {
+          <!-- a test chosen from a document: where it stands among them, and the next one, once Build is done with it -->
+          <div class="from-document stack-tight" role="group" [attr.aria-label]="'build.fromDocumentLabel' | t">
+            <div class="row">
+              <strong class="grow">{{ 'build.fromDocument' | t: queue.position : queue.of : queue.file }}</strong>
+              <a routerLink="/suites/document">{{ 'build.backToDocument' | t }}</a>
+            </div>
+            @if (queue.next) {
+              <div class="row">
+                <span class="grow">{{ 'build.nextIs' | t: queue.next }}</span>
+                <button type="button" (click)="buildNextFromDocument()" [disabled]="!!call.busy() || building()">{{ 'build.buildNext' | t }}</button>
+              </div>
+            } @else if (queue.unbuilt) {
+              <div class="row">
+                <span class="grow">{{ 'build.unbuiltLeft' | tn: queue.unbuilt }}</span>
+                <button type="button" class="secondary" (click)="buildNextFromDocument()" [disabled]="!!call.busy() || building()">{{ 'build.buildLeft' | t }}</button>
+              </div>
+            } @else {
+              <div class="row">
+                <span class="grow">{{ 'build.allBuilt' | t }}</span>
+                @if (queue.suite) {
+                  <a [routerLink]="['/suites', queue.document]">{{ 'build.openSuite' | t }}</a>
+                }
+              </div>
+            }
+          </div>
+        }
         <form class="composer" (submit)="$event.preventDefault(); canSend() && send()">
           <!-- what the message is for: the server reads it with the message; a question changes nothing -->
           <div class="chat-mode" role="radiogroup" [attr.aria-label]="'build.chatMode' | t">

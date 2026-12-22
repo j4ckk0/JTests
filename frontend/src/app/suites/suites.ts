@@ -51,6 +51,7 @@ export class SuitesState {
       <app-list-detail>
         <app-list-panel list [title]="'suites.title' | t" [newLabel]="'suites.new' | t" [filterLabel]="'suites.filter' | t" [filterable]="state.suites().length > 8" [(filter)]="filter"
                         (create)="create()">
+          <button panel-action type="button" class="secondary" routerLink="/suites/document">{{ 'documents.open' | t }}</button>
           <app-check-all [items]="checks" />
           <ul class="items">
             @for (suite of shown(); track suite.name) {
@@ -78,7 +79,6 @@ export class SuitesState {
             </div>
           }
           <app-call-status [call]="call" />
-          <a class="from-document" routerLink="/suites/document" routerLinkActive="chosen">{{ 'documents.open' | t }}</a>
           @if (state.call.error(); as error) {
             <p class="error" role="alert">{{ error }}</p>
           }

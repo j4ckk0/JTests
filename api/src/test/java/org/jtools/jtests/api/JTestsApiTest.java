@@ -354,7 +354,40 @@ class JTestsApiTest {
         HttpResponse<String> large = sendFile(DocumentsApi.READ + "?site=shop&file=manual.pdf", new byte[DocumentText.MOST_BYTES + 10]);
         assertEquals(409, large.statusCode());
         assertTrue(large.body().contains("larger than JTests reads"), large.body());
-        assertEquals(409, send(DocumentsApi.BUILD, "{\"site\":\"shop\",\"document\":\"Manual\",\"proposal\":0}").statusCode(), "no such document");
+        assertEquals(409, send(BuildApi.FROM_DOCUMENT, "{\"site\":\"shop\",\"document\":\"Manual\",\"after\":\"\"}").statusCode(), "no such document");
+    }
+
+    @Test
+    void buildsTheTestsChosenFromADocumentOneAfterTheOtherAndSaysWhereEachStands() throws Exception {
+        workOnATest(List.of(), click("Orders", "Open the orders"));
+        application.workbench().workspace().writeDocumentRecord("shop", "Manual", Map.of("file", "manual.md", "partsUnread", 0, "proposals", List.of(
+                Map.of("request", "Open the orders and check the list", "section", "Orders", "chosen", true, "test", ""),
+                Map.of("request", "Undo", "section", "Orders", "chosen", false, "test", ""),
+                Map.of("request", "Remove step 3", "section", "Tea", "chosen", true, "test", ""))));
+        assertEquals(Map.of(), json(DocumentsApi.QUEUE + "?site=shop&test=OrderTea", null), "a test no document proposed");
+
+        // no model chosen: the test is made all the same, Build saying what it waits for, as for a request typed
+        HttpResponse<String> first = send(BuildApi.FROM_DOCUMENT, "{\"site\":\"shop\",\"document\":\"Manual\",\"after\":\"\"}");
+        assertEquals(409, first.statusCode(), first.body());
+        Map<?, ?> state = (Map<?, ?>) json(BuildApi.STATE, null);
+        String made = (String) state.get("testName");
+        assertTrue(made.startsWith("OpenTheOrders"), made);
+        assertTrue(((List<?>) state.get("chat")).contains(Map.of("kind", "info", "text", "Test 1 of the 2 chosen from manual.md: JTests builds it now.")), state.toString());
+        Map<?, ?> place = (Map<?, ?>) json(DocumentsApi.QUEUE + "?site=shop&test=" + made, null);
+        assertEquals("Manual", place.get("document"));
+        assertEquals(1, ((Number) place.get("position")).intValue());
+        assertEquals(2, ((Number) place.get("of")).intValue());
+        assertEquals("Remove step 3", place.get("next"), "the next chosen, an unticked one passed by");
+        assertEquals(1, ((Number) place.get("unbuilt")).intValue());
+
+        // the next one: a request that reads like an order is what the test should do, never done as one
+        send(BuildApi.FROM_DOCUMENT, "{\"site\":\"shop\",\"document\":\"Manual\",\"after\":\"" + made + "\"}");
+        Map<?, ?> second = (Map<?, ?>) json(BuildApi.STATE, null);
+        assertTrue(((String) second.get("testName")).startsWith("RemoveStep"), second.get("testName").toString());
+        assertTrue(((List<?>) second.get("chat")).contains(Map.of("kind", "info", "text", "Test 2 of the 2 chosen from manual.md: JTests builds it now.")), second.toString());
+        Map<?, ?> last = (Map<?, ?>) json(DocumentsApi.QUEUE + "?site=shop&test=" + second.get("testName"), null);
+        assertEquals("", last.get("next"), "none after the last");
+        assertEquals(1, ((Number) last.get("unbuilt")).intValue(), "the first is not built: nothing was saved of it");
     }
 
     @Test
