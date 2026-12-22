@@ -48,6 +48,7 @@ import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.port.Browsers;
 import org.jtools.jtests.core.port.LanguageModels;
+import org.jtools.jtests.core.port.ModelSettings;
 import org.jtools.jtests.core.port.ModelSettingsStore;
 import org.jtools.jtests.core.prompt.PagePrompt;
 import org.jtools.jtests.core.prompt.ProposalPrompt;
@@ -173,6 +174,24 @@ public final class JTests {
         return !settingsStore.documentsMaySend() && modelChoice.modelSettings().leavesThisComputer();
     }
 
+    /**
+     * Whether the model chosen is a small one — fewer than 7 billion parameters, as its name says (qwen3:1.7b,
+     * Qwen3-1.7B-Q8_0.gguf) —: it leaves actions out of the tests it proposes from a document. Unknown: not small.
+     */
+    public boolean documentsModelSmall() {
+        ModelSettings chosen = modelChoice.modelSettings();
+        String name = switch (chosen.provider()) {
+            case EMBEDDED -> modelChoice.chosenIntegrated();
+            case OLLAMA, OPENAI_COMPATIBLE -> chosen.model();
+            default -> "";
+        };
+        java.util.regex.Matcher size = SIZE_IN_NAME.matcher(name);
+        return size.find() && Double.parseDouble(size.group(1)) < 7;
+    }
+
+    /** A model's size in its name: "1.7b", "-7B-", "3b". */
+    private static final java.util.regex.Pattern SIZE_IN_NAME = java.util.regex.Pattern.compile("(?i)(?<![\\d.])(\\d+(?:\\.\\d+)?)\\s*b(?![a-z])");
+
     /** Lets documents be sent to a model not on this computer, or no longer. */
     public void letDocumentsSend(boolean allowed) { settingsStore.letDocumentsSend(allowed); }
 
@@ -181,14 +200,39 @@ public final class JTests {
      * the first not built —: a new test of the site, named for its request, which Build is asked at once. Saved, it
      * goes in the document's suite. Its actions, between semicolons, are sent one per line: Build makes a step of
      * each. The request is the model's: it is taken as what the test should do, never read for an order, which "undo"
-     * or "remove step 3" would be.
+     * or "remove step 3" would be. A proposal that starts after a saved test begins as a copy of its steps, which
+     * Build plays before it adds the proposal's.
      */
     public BuildState buildFromDocument(String siteId, String document, String after) {
         ProposedTest proposal = documents.toBuild(siteId, document, documents.nextToBuild(siteId, document, after));
-        createTest(siteId, proposal.test());
+        if (proposal.after().isEmpty()) {
+            createTest(siteId, proposal.test());
+        } else {
+            continueTest(siteId, proposal.after(), proposal.test(), proposal.request());
+        }
         documents.queueOf(siteId, proposal.test()).ifPresent(place -> build.addToChat(ChatEntry.Kind.INFO,
                 Said.of("documents.startingTest", place.position(), place.of(), place.file())));
         return conversation.take(new ChatCommand.Build(String.join("\n", ProposalPrompt.actions(proposal.request()))));
+    }
+
+    /**
+     * A new test that starts as a copy of a saved one — its login and its steps —, chosen in Build: what is asked next
+     * is added after them. A test written or changed by hand has no steps to copy: refused.
+     */
+    private void continueTest(String siteId, String from, String name, String request) {
+        Site site = workbench.sites().require(siteId);
+        ownAddress.refuseItself(site.url());
+        // a change of test waits for the builder: refused before the copy is saved, not after
+        if (build.state().working()) throw new JTestsException(Said.of("chat.stillWorking"));
+        String refusal = nameRefusal(site.id(), name);
+        if (refusal != null) throw new JTestsException(refusal);
+        if (workbench.library().tests(site.id()).stream().noneMatch(saved -> saved.name().equals(from) && saved.demoable())) {
+            throw new JTestsException(Said.of("documents.noStepsToContinue", from));
+        }
+        TestPlan earlier = workbench.library().plan(site.id(), from);
+        workbench.library().save(site.id(), new TestPlan(name, request, earlier.url(), earlier.origin(), earlier.loginSteps(),
+                earlier.loginByHand(), earlier.start(), earlier.steps()));
+        chooseTest(site.id(), name);
     }
 
     /** Starts analysing the site, out of sight, logged in with the site's login given this session when its page asks for one. */

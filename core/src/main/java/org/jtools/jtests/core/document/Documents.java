@@ -161,7 +161,7 @@ public final class Documents {
                 for (String request : ProposalPrompt.read(sites.login(siteId).scrub(answer))) {
                     // once each, and never a test the site has already
                     if (proposals.size() < MOST_PROPOSALS && known.add(plain(request))) {
-                        proposals.add(new ProposedTest(request, headings(part), false, ""));
+                        proposals.add(new ProposedTest(request, headings(part), false, "", ""));
                     }
                 }
                 done++;
@@ -219,6 +219,45 @@ public final class Documents {
             }
             workspace.writeDocumentRecord(siteId, name, document.json());
             return document;
+        }
+    }
+
+    /** The longest request the user may give a proposal: several actions, each of a few words. */
+    static final int LONGEST_EDIT = 1000;
+
+    /**
+     * A proposal's request as the user changed it — the actions it missed, its words —: one action per line becomes
+     * actions between semicolons. A proposal built already keeps the request it was built from.
+     */
+    public DocumentTests edit(String siteId, String name, int index, String request) {
+        String actions = request == null ? "" : String.join("; ", request.strip().lines().map(String::strip).filter(line -> !line.isEmpty()).toList());
+        if (actions.isEmpty()) throw new JTestsException(Said.of("documents.emptyRequest"));
+        if (actions.length() > LONGEST_EDIT) throw new JTestsException(Said.of("documents.longRequest", LONGEST_EDIT));
+        return change(siteId, name, index, proposal -> proposal.asking(actions));
+    }
+
+    /**
+     * The saved test a proposal starts after — Build plays its steps first, then the proposal's actions —, empty for
+     * the site's first page. A test written by hand, or edited by hand since, has no steps Build can play: refused.
+     */
+    public DocumentTests startAfter(String siteId, String name, int index, String after) {
+        String test = after == null ? "" : after.strip();
+        if (!test.isEmpty() && library.tests(siteId).stream().noneMatch(saved -> saved.name().equals(test) && saved.demoable())) {
+            throw new JTestsException(Said.of("documents.noStepsToContinue", test));
+        }
+        return change(siteId, name, index, proposal -> proposal.starting(test));
+    }
+
+    /** A proposal not built yet, changed and kept. */
+    private DocumentTests change(String siteId, String name, int index, java.util.function.UnaryOperator<ProposedTest> change) {
+        synchronized (records) {
+            DocumentTests document = find(siteId, name);
+            if (index < 0 || index >= document.proposals().size()) throw new JTestsException(Said.of("documents.noSuchProposal"));
+            ProposedTest proposal = document.proposals().get(index);
+            if (builtTests(siteId).contains(proposal.test())) throw new JTestsException(Said.of("documents.builtAlready", proposal.test()));
+            DocumentTests changed = document.with(index, change.apply(proposal));
+            workspace.writeDocumentRecord(siteId, name, changed.json());
+            return changed;
         }
     }
 

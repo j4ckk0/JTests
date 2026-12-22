@@ -59,6 +59,10 @@ final class DocumentsApi {
     static final String ALLOW_REMOTE = WebServer.API + "/documents/allow-remote";
     /** {@code {"site", "document", "chosen": [places]}}: the proposals to build. */
     static final String CHOOSE = WebServer.API + "/documents/choose";
+    /** {@code {"site", "document", "proposal": place, "request"}}: a proposal's request as the user changed it. */
+    static final String EDIT = WebServer.API + "/documents/edit";
+    /** {@code {"site", "document", "proposal": place, "after": test}}: the saved test a proposal starts after; empty for the site's first page. */
+    static final String AFTER = WebServer.API + "/documents/after";
     /** {@code ?site=&test=}: where a test stands among those chosen from its document; {@code {}} when none proposed it. */
     static final String QUEUE = WebServer.API + "/documents/queue";
     /** {@code {"site", "document"}}: what was proposed from it forgotten; its tests and its suite stay. */
@@ -103,11 +107,26 @@ final class DocumentsApi {
                         return Answer.json(409, out);
                     }
                 })
+                .post(EDIT, answer(ex -> {
+                    Map<String, Object> body = ex.jsonObject();
+                    documents.edit(text(body, "site"), text(body, "document"), place(body), text(body, "request"));
+                    return text(body, "site");
+                }, application))
+                .post(AFTER, answer(ex -> {
+                    Map<String, Object> body = ex.jsonObject();
+                    documents.startAfter(text(body, "site"), text(body, "document"), place(body), text(body, "after"));
+                    return text(body, "site");
+                }, application))
                 .post(DELETE, answer(ex -> {
                     Map<String, Object> body = ex.jsonObject();
                     documents.delete(text(body, "site"), text(body, "document"));
                     return text(body, "site");
                 }, application));
+    }
+
+    /** The place of the proposal a call names; -1, refused, when it names none. */
+    private static int place(Map<String, Object> body) {
+        return body.get("proposal") instanceof Number number ? number.intValue() : -1;
     }
 
     /** What a call on a site's documents does: the site whose documents are answered after it. */
@@ -144,6 +163,10 @@ final class DocumentsApi {
         Map<String, Object> out = Json.obj();
         out.put("site", site.id());
         out.put("askFirst", application.documentsAskFirst());
+        // a small model leaves actions out of the tests it proposes: the page says so, and which models do better
+        out.put("smallModel", application.documentsModelSmall());
+        // the tests a proposal can start after: those whose steps Build can play
+        out.put("continuable", application.workbench().library().tests(site.id()).stream().filter(SavedTest::demoable).map(SavedTest::name).toList());
         // the model names the site's pages, links and buttons from its map: an analysed site's proposals are better
         out.put("siteAnalysed", !application.siteMaps().forPrompt(site).analysedAt().isEmpty());
         Map<String, Object> read = Json.obj();
@@ -188,6 +211,7 @@ final class DocumentsApi {
             one.put("chosen", proposal.chosen());
             one.put("test", proposal.test());
             one.put("built", tests.contains(proposal.test()));
+            one.put("after", proposal.after());
             return one;
         }).toList());
         return out;

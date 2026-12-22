@@ -21,7 +21,9 @@ section as the notes.
   site does. Word's and Writer's hidden text, deleted revisions and comments are left out; a PDF is read with Apache
   PDFBox (Apache License 2.0), its bookmarks as headings; a scanned or locked PDF is refused, saying why. Tick the
   proposals to keep, then *Build the N chosen tests*: Build makes the first at once, then offers *Build the next test*
-  once it is done, until every one chosen is built; each goes in the document's suite.
+  once it is done, until every one chosen is built; each goes in the document's suite. *Edit* adds the actions a
+  model left out; *Starts after* begins a test with the steps of a saved one; a model under 7B is said to leave
+  actions out.
   A model not on this computer (Claude, or a server at another address) is sent the document only once you let it.
 - **The other views refuse in French too**: what Tests, Suites, Runs, Sites, Demos and the language model refuse when
   you ask is said in the page's language, as Build's chat is. Still in English: the notes of work under way (a model's

@@ -299,7 +299,10 @@ after the login: *Click Add to cart on the Backpack; click the cart; click Check
 Information” is shown*. Build makes a step of each action, the check going with the last. JTests logs in itself
 before each test, so no test of the login is proposed (a wrong password, for instance), and a login written as a
 test's first action is taken off. It leaves out what a user does not do on a page: the company, prices, the law, how fast the site is. You tick the
-proposals to keep, then click **Build the N chosen tests**: Build opens on a new test, named after what the user does,
+proposals to keep — **Edit** on one not built yet changes its actions (one per line: the ones the model left out)
+and **Starts after**, a saved test whose steps Build plays first (one written or changed by hand cannot be); with a
+model under 7B, the page says it leaves actions out, and that qwen2.5:7b or Claude does better —, then click **Build
+the N chosen tests**: Build opens on a new test, named after what the user does,
 and sends its actions at once, one per line. Above the message box, Build says where the test stands (*Test 1 of the 4 chosen from
 Bank manual.md*); once it is done, **Build the next test** makes the next one, and the last says when every one chosen
 is built, with a link to the suite; a test Build could not make is left, and offered again at the end (**Build the

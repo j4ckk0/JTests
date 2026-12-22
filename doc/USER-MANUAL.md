@@ -241,6 +241,10 @@ Give JTests the site's user manual or a specification. The model proposes the te
    Add to cart on the Backpack; click the cart; click Checkout and check that "Checkout: Your Information" is shown*.
    Each test starts on the site's first page after the login, which JTests does itself: there is no test of the
    login among them (a wrong password, for instance).
+   A model often leaves out the actions that lead to what a test checks (*Click Remove* with nothing in the cart).
+   Click **Edit** on the proposal: add the missing actions, one per line, and save. Or choose in **Starts after** a
+   saved test that gets there (*AddToCart*): Build plays its steps first, then adds the proposal's. A small model (under
+   7B, such as qwen3:1.7b) leaves out the most, and the page says so: qwen2.5:7b in Ollama, or Claude, does better.
 5. **3. Build them**: click **Build the 4 chosen tests**. Build opens on the first one and makes it at once, a step for
    each action. Above the message box, it says *Test 1 of the 4 chosen from Bank manual.md*. Give the site's login
    first when it asks for one: Build waits for it.

@@ -11,16 +11,16 @@ import { routes } from '../app.routes';
 import { DocumentsView } from './documents';
 
 const NOTHING: DocumentsAnswer = {
-  site: 'shop', askFirst: false, siteAnalysed: true, reading: { document: '', running: false, done: 0, of: 0, note: '' }, documents: [],
+  site: 'shop', askFirst: false, siteAnalysed: true, smallModel: false, continuable: ['AddToCart'], reading: { document: '', running: false, done: 0, of: 0, note: '' }, documents: [],
 };
 const MANUAL: DocumentsAnswer = {
   ...NOTHING,
   reading: { document: 'TeaShopManual', running: false, done: 3, of: 3, note: '' },
   documents: [{
     name: 'TeaShopManual', file: 'Tea shop manual.md', partsUnread: 0, suite: true, proposals: [
-      { request: 'Log in with a wrong password and check that an error is shown', section: 'Logging in', chosen: true, test: '', built: false },
-      { request: 'Pay with an expired card and check that "Card expired" is shown', section: 'Paying', chosen: true, test: 'PayWithAnExpiredCard', built: true },
-      { request: 'Empty the basket and check that it is empty', section: 'The basket', chosen: false, test: '', built: false },
+      { request: 'Log in with a wrong password and check that an error is shown', section: 'Logging in', chosen: true, test: '', built: false, after: '' },
+      { request: 'Pay with an expired card and check that "Card expired" is shown', section: 'Paying', chosen: true, test: 'PayWithAnExpiredCard', built: true, after: '' },
+      { request: 'Empty the basket and check that it is empty', section: 'The basket', chosen: false, test: '', built: false, after: '' },
     ],
   }],
 };
@@ -107,10 +107,10 @@ describe('DocumentsView', () => {
     expect([...page.querySelectorAll('h3, h4')].map((heading) => heading.textContent?.trim()))
       .toEqual(['1. Add a document', 'TeaShopManual Tea shop manual.md', '2. Tick the tests you want', '3. Build them']);
     const rows = [...page.querySelectorAll('.proposals > li')];
-    expect(rows.map((row) => row.textContent?.replace(/\s+/g, ' ').trim()), 'no button on a line: a tick is the choice').toEqual([
-      'Log in with a wrong password and check that an error is shown · Logging in',
+    expect(rows.map((row) => row.textContent?.replace(/\s+/g, ' ').trim()), 'a tick is the choice; Edit on those not built').toEqual([
+      'Log in with a wrong password and check that an error is shown · Logging inEdit',
       'Built Pay with an expired card and check that "Card expired" is shown · PayingPayWithAnExpiredCard',
-      'Empty the basket and check that it is empty · The basket',
+      'Empty the basket and check that it is empty · The basketEdit',
     ]);
     expect(page.querySelector('a[href="/suites/TeaShopManual"]')).not.toBeNull();
 
@@ -143,6 +143,46 @@ describe('DocumentsView', () => {
     expect(page.textContent).toContain('Every test proposed is built.');
     expect([...page.querySelectorAll('button')].some((b) => b.textContent?.includes('chosen test'))).toBe(false);
     expect(button('Choose a document…')).toBeDefined();
+  });
+
+  it('edits a proposal not built yet: its actions one per line, and the test it starts after', async () => {
+    const { harness, http, page, button } = await opened(MANUAL);
+    const edits = [...page.querySelectorAll('.proposals button')].map((b) => b.textContent?.trim());
+    expect(edits, 'a built one is not edited').toEqual(['Edit', 'Edit']);
+    button('Edit')!.click();
+    harness.detectChanges();
+    const box = page.querySelector('.editing textarea') as HTMLTextAreaElement;
+    expect(box.value).toBe('Log in with a wrong password and check that an error is shown');
+    box.value = 'Click Add to cart on the Backpack\nclick the cart and check that the Backpack is listed';
+    box.dispatchEvent(new Event('input'));
+    const after = page.querySelector('.editing select') as HTMLSelectElement;
+    expect([...after.options].map((option) => option.textContent?.trim())).toEqual(["the site's first page", 'AddToCart']);
+    after.value = 'AddToCart';
+    after.dispatchEvent(new Event('change'));
+    harness.detectChanges();
+    button('Save')!.click();
+    const edited = http.expectOne('api/documents/edit');
+    expect(edited.request.body).toEqual({ site: 'shop', document: 'TeaShopManual', proposal: 0,
+      request: 'Click Add to cart on the Backpack\nclick the cart and check that the Backpack is listed' });
+    edited.flush(MANUAL);
+    const started = http.expectOne('api/documents/after');
+    expect(started.request.body).toEqual({ site: 'shop', document: 'TeaShopManual', proposal: 0, after: 'AddToCart' });
+    started.flush({ ...MANUAL, documents: [{ ...MANUAL.documents[0], proposals: MANUAL.documents[0].proposals.map((proposal, place) =>
+      place === 0 ? { ...proposal, request: 'Click Add to cart on the Backpack; click the cart and check that the Backpack is listed', after: 'AddToCart' } : proposal) }] });
+    harness.detectChanges();
+    expect(page.querySelector('.editing')).toBeNull();
+    expect(page.querySelector('.proposals > li')?.textContent?.replace(/\s+/g, ' ')).toContain('click the cart and check that the Backpack is listed · Logging in · after AddToCart');
+  });
+
+  it('says a small model leaves actions out, and where to choose another', async () => {
+    const { page } = await opened({ ...MANUAL, smallModel: true });
+    const hint = page.querySelector('.small-model')!;
+    expect(hint.textContent).toContain('The model chosen is a small one');
+    expect(hint.querySelector('a[href="/model"]')).not.toBeNull();
+  });
+
+  it('says nothing of the model when it is not a small one', async () => {
+    expect((await opened(MANUAL)).page.querySelector('.small-model')).toBeNull();
   });
 
   it('chooses every proposal not built yet at once, or none, a built one staying as it is', async () => {

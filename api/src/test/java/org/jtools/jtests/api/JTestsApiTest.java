@@ -392,6 +392,35 @@ class JTestsApiTest {
     }
 
     @Test
+    void startsATestChosenFromADocumentAfterASavedOneWithItsStepsAndSaysWhenTheModelIsSmall() throws Exception {
+        workOnATest(List.of(), click("Orders", "Open the orders"), click("Tea", "Choose the tea"));
+        application.workbench().workspace().writeDocumentRecord("shop", "Manual", Map.of("file", "manual.md", "partsUnread", 0, "proposals", List.of(
+                Map.of("request", "Click Pay and check that the order is paid", "section", "Paying", "chosen", true, "test", ""))));
+        Map<?, ?> documents = (Map<?, ?>) json(DocumentsApi.DOCUMENTS + "?site=shop", null);
+        assertEquals(List.of("OrderTea"), documents.get("continuable"));
+        assertEquals(false, documents.get("smallModel"), "no model chosen");
+
+        Map<?, ?> edited = (Map<?, ?>) json(DocumentsApi.EDIT, "{\"site\":\"shop\",\"document\":\"Manual\",\"proposal\":0,\"request\":\"Click Basket\\nclick Pay and check that the order is paid\"}");
+        Map<?, ?> after = (Map<?, ?>) json(DocumentsApi.AFTER, "{\"site\":\"shop\",\"document\":\"Manual\",\"proposal\":0,\"after\":\"OrderTea\"}");
+        Map<?, ?> proposal = (Map<?, ?>) ((List<?>) ((Map<?, ?>) ((List<?>) after.get("documents")).getFirst()).get("proposals")).getFirst();
+        assertEquals("Click Basket; click Pay and check that the order is paid", proposal.get("request"), edited.toString());
+        assertEquals("OrderTea", proposal.get("after"));
+
+        // no model chosen: refused, but the test is made all the same, starting with the steps of the test it follows
+        assertEquals(409, send(BuildApi.FROM_DOCUMENT, "{\"site\":\"shop\",\"document\":\"Manual\",\"after\":\"\"}").statusCode());
+        Map<?, ?> state = (Map<?, ?>) json(BuildApi.STATE, null);
+        assertTrue(((String) state.get("testName")).startsWith("ClickBasket"), state.get("testName").toString());
+        assertEquals(List.of("Open the orders", "Choose the tea"), captions(state), "OrderTea's steps first");
+
+        json(JTestsApi.MODEL, "{\"provider\":\"ollama\",\"url\":\"http://127.0.0.1:11434\",\"model\":\"qwen3:1.7b\",\"apiKey\":\"\"}");
+        assertEquals(true, ((Map<?, ?>) json(DocumentsApi.DOCUMENTS + "?site=shop", null)).get("smallModel"));
+        json(JTestsApi.MODEL, "{\"provider\":\"ollama\",\"url\":\"http://127.0.0.1:11434\",\"model\":\"qwen2.5:7b\",\"apiKey\":\"\"}");
+        assertEquals(false, ((Map<?, ?>) json(DocumentsApi.DOCUMENTS + "?site=shop", null)).get("smallModel"));
+        json(JTestsApi.MODEL, "{\"provider\":\"ollama\",\"url\":\"http://127.0.0.1:11434\",\"model\":\"llama3.2:3b-instruct\",\"apiKey\":\"\"}");
+        assertEquals(true, ((Map<?, ?>) json(DocumentsApi.DOCUMENTS + "?site=shop", null)).get("smallModel"));
+    }
+
+    @Test
     void tellsTheTestsJTestsCanShowAndAMapThatStoppedAtTheLogin() throws Exception {
         workOnATest(List.of(), click("Orders", "Open the orders"));
         application.workbench().workspace().writeSource("shop", "ByHand", "class ByHand {}");

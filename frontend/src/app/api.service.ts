@@ -325,6 +325,8 @@ export interface ProposedTest {
   chosen: boolean;
   test: string;
   built: boolean;
+  /** The saved test it starts after, whose steps Build plays first; empty for the site's first page. */
+  after: string;
 }
 
 /** What was proposed from a document: its name (its suite's), its file, the parts left unread, whether its suite is made. */
@@ -342,6 +344,10 @@ export interface DocumentsAnswer {
   askFirst: boolean;
   /** Whether the site was analysed: the model reads its map, to name its pages, links and buttons as the site does. */
   siteAnalysed: boolean;
+  /** Whether the model chosen is a small one, which leaves actions out of the tests it proposes. */
+  smallModel: boolean;
+  /** The site's tests a proposal can start after: those whose steps Build can play. */
+  continuable: string[];
   reading: { document: string; running: boolean; done: number; of: number; note: string };
   documents: DocumentTests[];
 }
@@ -699,6 +705,16 @@ export class ApiService {
   /** The proposals of a document to build: those at these places. */
   chooseProposals(site: string, document: string, chosen: number[]): Observable<DocumentsAnswer> {
     return this.http.post<DocumentsAnswer>('api/documents/choose', { site, document, chosen });
+  }
+
+  /** A proposal's request as the user changed it: its actions, one per line or between semicolons. */
+  editProposal(site: string, document: string, proposal: number, request: string): Observable<DocumentsAnswer> {
+    return this.http.post<DocumentsAnswer>('api/documents/edit', { site, document, proposal, request });
+  }
+
+  /** The saved test a proposal starts after; empty for the site's first page. */
+  proposalAfter(site: string, document: string, proposal: number, after: string): Observable<DocumentsAnswer> {
+    return this.http.post<DocumentsAnswer>('api/documents/after', { site, document, proposal, after });
   }
 
   /** Where a test stands among those chosen from its document; no document when none proposed it. */

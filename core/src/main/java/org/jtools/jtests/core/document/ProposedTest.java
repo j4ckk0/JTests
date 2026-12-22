@@ -21,18 +21,25 @@ package org.jtools.jtests.core.document;
  */
 
 /**
- * A test proposed from a document: its request, as Build is asked a test; the heading of the part of the document it
- * comes from; whether the user chose to build it; and the test's name once Build was asked to make it, empty before.
+ * A test proposed from a document: its request, as Build is asked a test — the model's, or the user's once edited —;
+ * the heading of the part of the document it comes from; whether the user chose to build it; the test's name once
+ * Build was asked to make it, empty before; and the saved test it starts after — whose steps Build plays first —, empty
+ * for the site's first page.
  */
-public record ProposedTest(String request, String section, boolean chosen, String test) {
+public record ProposedTest(String request, String section, boolean chosen, String test, String after) {
 
     public ProposedTest {
         request = request == null ? "" : request;
         section = section == null ? "" : section;
         test = test == null ? "" : test;
+        after = after == null ? "" : after;
     }
 
-    ProposedTest choosing(boolean chosen) { return new ProposedTest(request, section, chosen, test); }
+    ProposedTest choosing(boolean chosen) { return new ProposedTest(request, section, chosen, test, after); }
 
-    ProposedTest named(String test) { return new ProposedTest(request, section, chosen, test); }
+    ProposedTest named(String test) { return new ProposedTest(request, section, chosen, test, after); }
+
+    ProposedTest asking(String request) { return new ProposedTest(request, section, chosen, test, after); }
+
+    ProposedTest starting(String after) { return new ProposedTest(request, section, chosen, test, after); }
 }

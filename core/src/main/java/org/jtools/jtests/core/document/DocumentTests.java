@@ -53,6 +53,7 @@ public record DocumentTests(String name, String file, List<ProposedTest> proposa
             one.put("section", proposal.section());
             one.put("chosen", proposal.chosen());
             one.put("test", proposal.test());
+            one.put("after", proposal.after());
             return one;
         }).toList());
         return json;
@@ -62,7 +63,7 @@ public record DocumentTests(String name, String file, List<ProposedTest> proposa
     static DocumentTests of(String name, Map<?, ?> json) {
         List<ProposedTest> proposals = json.get("proposals") instanceof List<?> list ? list.stream().filter(Map.class::isInstance)
                 .map(Map.class::cast).map(one -> new ProposedTest(text(one.get("request")), text(one.get("section")),
-                        Boolean.TRUE.equals(one.get("chosen")), text(one.get("test"))))
+                        Boolean.TRUE.equals(one.get("chosen")), text(one.get("test")), text(one.get("after"))))
                 .filter(one -> !one.request().isBlank()).toList() : List.of();
         int unread = json.get("partsUnread") instanceof Number number ? number.intValue() : 0;
         return new DocumentTests(name, text(json.get("file")), proposals, unread);
