@@ -1,12 +1,47 @@
 # JTests
 
-**Browser tests and step-by-step demos of any web site, written by describing them in a chat: from the site alone,
-without its source code, and with nothing installed on it.**
+**Describe a test in plain words. JTests writes it, runs it, and plays it back as a guided demo.**
 
-JTests reads a web site as its users see it and, with a language model, turns what you describe into a test: plain
-Java code (JUnit 5 and Playwright) that is yours, runs anywhere, and plays back slowly as a guided demo for a person.
+You tell it what to do — *“log in”*, *“add the backpack to the cart”*, *“check the cart shows 1 item”* — and JTests,
+with a language model, finds each element on the live page, does the step in a browser and checks it. What you get is
+an ordinary **JUnit 5 + Playwright** test, yours to keep, edit and run anywhere — for any web site, without its source
+code and with nothing installed on it.
+
+Free and open source (Apache 2.0) · Linux and Windows · runs on your computer, with a model on your computer or
+Claude online · English and French.
+
+**[⬇ Download the latest release](https://github.com/j4ckk0/JTests/releases/latest)** — unpack, start, and your
+browser opens it ([Quick start](#quick-start)).
 
 ![Build: the site and its map, the test, the chat that built it, and its actions](doc/images/build.png)
+
+## From a sentence to a test
+
+You say, in Build's chat:
+
+```text
+add the backpack to the cart
+check the cart shows 1 item
+```
+
+JTests finds the button and the cart on the page, does the step out of sight, checks it, and writes:
+
+```java
+@Test
+@Order(2)
+@DisplayName("2. Add the backpack to the cart")
+void step02() {
+    step(2, () -> {
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Add the backpack to the cart").setExact(true)).first().click();
+        // expected: The cart shows 1 item
+        assertThat(page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Cart").setExact(true)).first()).containsText("1");
+    });
+}
+```
+
+One test per step, run in order; the login read from the environment, never written in the code. Change it by
+talking — *“remove steps 5 to 8”*, *“move step 4 before step 2”*, *« supprime l’étape 3 »* — or export
+it as a Maven or Gradle project, a Playwright Test project in TypeScript, or a suite that runs on its own in a CI job.
 
 ## What it does
 
