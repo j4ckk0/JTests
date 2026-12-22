@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { Build } from './build/build';
 import { DemoDetail } from './demos/demo-detail';
 import { Demos } from './demos/demos';
+import { DocumentsView } from './documents/documents';
 import { ModelView } from './model/model-view';
 import { RunDetail } from './runs/run-detail';
 import { Runs } from './runs/runs';
@@ -10,7 +11,6 @@ import { SiteMap } from './sites/site-map';
 import { Sites } from './sites/sites';
 import { SuiteDetail } from './suites/suite-detail';
 import { Suites } from './suites/suites';
-import { SuiteFromDocument } from './suites/suite-from-document';
 import { TestDetail } from './tests/test-detail';
 import { Tests } from './tests/tests';
 
@@ -33,6 +33,8 @@ export const routes: Routes = [
       { path: ':name', component: TestDetail },
     ],
   },
+  // the suite-from-document page's old address
+  { path: 'suites/document', redirectTo: 'documents' },
   // the list, and beside it the suite chosen (or "new"): the list outlives the choice
   {
     path: 'suites',
@@ -40,10 +42,11 @@ export const routes: Routes = [
     title: 'title.suites',
     children: [
       { path: '', component: SuiteDetail },
-      { path: 'document', component: SuiteFromDocument },
       { path: ':name', component: SuiteDetail },
     ],
   },
+  // the documents read for the site, each with the tests proposed from it, to tick and build
+  { path: 'documents', component: DocumentsView, title: 'title.documents' },
   // the list, and beside it the run chosen
   {
     path: 'runs',

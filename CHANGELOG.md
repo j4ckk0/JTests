@@ -14,9 +14,10 @@ section as the notes.
   form sent with Enter. And it clicks at random on the site's links and buttons, none named like Log out or Delete nor
   showing the site's login, until a page breaks. A variant is kept as a test of its own, in the suite of the test's variants. The variants send the site's
   forms: JTests asks once for each site.
-- **Tests from a document** (*Suites* ▸ *New suite from a document…*): a user manual or a specification, as a Word (.docx),
+- **Tests from a document** (*Documents*, in the menu): a user manual or a specification, as a Word (.docx),
   LibreOffice Writer (.odt), PDF, text, Markdown or HTML file, read by the language model with the site's map, which
-  proposes the tests a tester would make of what it says, naming the site's pages, links, buttons and fields as the
+  proposes the tests a tester would make of what it says — each its actions in order, from the site's first page
+  after the login, Build making a step of each; no test of the login itself —, naming the site's pages, links, buttons and fields as the
   site does. Word's and Writer's hidden text, deleted revisions and comments are left out; a PDF is read with Apache
   PDFBox (Apache License 2.0), its bookmarks as headings; a scanned or locked PDF is refused, saying why. Tick the
   proposals to keep, then *Build the N chosen tests*: Build makes the first at once, then offers *Build the next test*

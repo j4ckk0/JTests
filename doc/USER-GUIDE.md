@@ -278,13 +278,14 @@ the rows checked that the filter shows, never to one it hides.
 |---|---|
 | **Build** | 1. The site: its login for the session, *Open the site* in a new tab, its map (*Analyse the site*). 2. The test: chosen, or created. 3. The chat: what the test should do, a step per line, or a change of its steps; JTests says what it does, and *Stop* stops it; *Let me show you* beside *Send*; *Build the test* or *Ask a question* above the message box. 4. The actions: select one to edit, move, change or delete it; *Demo*, *Movie* and *Test*. |
 | **Tests** | The site's tests, each with its last result; *+ New test* (built in Build). Check some to *Run* them, *Make a suite of them*, *Export…* or *Delete* them; *Import tests…* (as *File ▸ Import tests…*). The test chosen beside the list: *Run*, *Open in Build*, *Export…*, *Delete*; the suites that run it; its plan to edit (reorder, explain, delete a step, drop an expected result); its Java source, with Copy and Download. |
-| **Suites** | The suites; *+ New suite* (a name, which the server checks as it is typed — a Java class —, a title, tests picked and ordered); *New suite from a document…* (below). Check some to *Export…* or *Delete* them. The suite chosen beside the list: *Run*, *Export…* (its tests with it), *Delete*; its title and tests, *Save*; its JUnit class. |
+| **Suites** | The suites; *+ New suite* (a name, which the server checks as it is typed — a Java class —, a title, tests picked and ordered); a document's tests come from *Documents* (below). Check some to *Export…* or *Delete* them. The suite chosen beside the list: *Run*, *Export…* (its tests with it), *Delete*; its title and tests, *Save*; its JUnit class. |
+| **Documents** | The documents read for the site, each with its proposals: *1. Add a document* (*Choose a document…*), *2. Tick the tests you want*, *3. Build them* (*Build the N chosen tests*); *Open the suite*, *Forget the proposals* (below). |
 | **Runs** | The runs, newest first, each with its result. Check some to *Delete* them, their screenshots with them (a run under way has no box). The run chosen beside the list, live: each step's result as it ends, a failure's message, trace and screenshot, the output, the bug report (Markdown); *Stop* while under way, *Delete* once ended. A test whose last result was a run deleted shows the run before it. |
 | **Demos** | The demos' movies in the exports folder, newest first, every site's — those of the site in use marked. Check some to *Delete* them. The movie chosen beside the list: played in the page (an MP4 without H.264 cannot be, in a web browser: download it, or convert it), *Download*, *Delete*, *Convert to another format* (GIF, MP4 or WebM, written beside it by FFmpeg), and FFmpeg's panel. *+ New demo*: a test of the site, its format (GIF, or MP4 and WebM with FFmpeg) and its pace, then *Play and film*: the demo is played in a browser window and filmed — *Stop* ends it there —, its movie opened once written. |
 | **Sites** | The sites, the one in use marked; *+ New site*. Check some to *Delete* them: a site with tests or suites is refused, those before it deleted. The site chosen beside the list: *Use this site*, *Open the site*, *Delete*; its name and address; its login for the session (give, change or forget it); its map — analyse it, and *See it*: the pages and your notes for the model. |
 | **Language model** | An integrated model — *Download a model…* (llama.cpp and Qwen3-1.7B, fetched from their authors) or *Import a model…* (llama.cpp's release archive, then a GGUF model, each downloaded by you, by its path on this computer), then *Use it* or *Delete*, or tick several to delete them at once (one carried beside the program has no box) —; Ollama (its address and a model); a server (its address, model and key); or Claude (`claude-opus-5-5`, your API key). |
 
-**Tests from a document** (*Suites* ▸ *New suite from a document…*): give JTests a user manual or a specification of the
+**Documents**: tests from a document. Under *Documents* in the menu, give JTests a user manual or a specification of the
 site, as a Word (.docx), LibreOffice Writer (.odt), PDF, text, Markdown or HTML file. An older Word file (.doc) or an
 RTF is saved as .docx or .odt first; a scanned PDF, its text made readable first (OCR); a PDF locked by a password, or
 whose author forbids copying its text, is refused. JTests reads what a reader sees: a Word or Writer document's hidden
@@ -293,11 +294,13 @@ language model reads it part by part — a part per heading, the site's login ta
 this session (give it before, if the document prints a test account) —, with the site's map: what the site is, and
 the pages the part names, so that the tests name its pages, links, buttons and fields as the site does (analyse the
 site first: the page says so when it is not). It proposes the tests a tester would make of what the document says —
-never of what the map alone shows —, each as a request: *Log in with a wrong password and check that “Wrong username
-or password” is shown*.
-It leaves out what a user does not do on a page: the company, prices, the law, how fast the site is. You tick the
+never of what the map alone shows —, each as its actions in order, between semicolons, from the site's first page
+after the login: *Click Add to cart on the Backpack; click the cart; click Checkout and check that “Checkout: Your
+Information” is shown*. Build makes a step of each action, the check going with the last. JTests logs in itself
+before each test, so no test of the login is proposed (a wrong password, for instance), and a login written as a
+test's first action is taken off. It leaves out what a user does not do on a page: the company, prices, the law, how fast the site is. You tick the
 proposals to keep, then click **Build the N chosen tests**: Build opens on a new test, named after what the user does,
-and sends its request at once. Above the message box, Build says where the test stands (*Test 1 of the 4 chosen from
+and sends its actions at once, one per line. Above the message box, Build says where the test stands (*Test 1 of the 4 chosen from
 Bank manual.md*); once it is done, **Build the next test** makes the next one, and the last says when every one chosen
 is built, with a link to the suite; a test Build could not make is left, and offered again at the end (**Build the
 ones left**). As Build saves each one, it goes in the document's suite,

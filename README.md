@@ -28,8 +28,8 @@ Java code (JUnit 5 and Playwright) that is yours, runs anywhere, and plays back 
    becomes a test.
 5. **It proposes tests from a document.** Give it the site's user manual or a specification (Word, LibreOffice
    Writer, PDF, text, Markdown, HTML): the model reads it part by part, with the site's map, and proposes the tests a
-   tester would make of it, naming the site's pages, buttons and fields as the site does. Tick those worth building;
-   each is built in the chat, and goes in the document's suite.
+   tester would make of it, naming the site's pages, buttons and fields as the site does. Tick those worth building
+   in *Documents*: Build makes them one after the other, and each goes in the document's suite.
 6. **It exports it**:
    - as a **JTests file**, for another JTests — another computer, another environment;
    - as a **Maven or Gradle project**, to open in IntelliJ IDEA or Eclipse, or run in your build;

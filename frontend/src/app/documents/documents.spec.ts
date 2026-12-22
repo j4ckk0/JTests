@@ -7,9 +7,8 @@ import { DocumentsAnswer } from '../api.service';
 import { BuildDraftService } from '../build/build-draft.service';
 import { SiteSelectionService } from '../site-selection.service';
 import { answerSharedState } from '../testing';
-import { SuiteDetail } from './suite-detail';
-import { SuiteFromDocument } from './suite-from-document';
-import { Suites } from './suites';
+import { routes } from '../app.routes';
+import { DocumentsView } from './documents';
 
 const NOTHING: DocumentsAnswer = {
   site: 'shop', askFirst: false, siteAnalysed: true, reading: { document: '', running: false, done: 0, of: 0, note: '' }, documents: [],
@@ -26,13 +25,13 @@ const MANUAL: DocumentsAnswer = {
   }],
 };
 
-describe('SuiteFromDocument', () => {
+describe('DocumentsView', () => {
   beforeEach(() =>
     TestBed.configureTestingModule({
       providers: [
         provideRouter(
           [
-            { path: 'suites', component: Suites, children: [{ path: '', component: SuiteDetail }, { path: 'document', component: SuiteFromDocument }, { path: ':name', component: SuiteDetail }] },
+            { path: 'documents', component: DocumentsView },
             { path: 'build', children: [] },
           ],
           withComponentInputBinding(),
@@ -47,9 +46,7 @@ describe('SuiteFromDocument', () => {
     TestBed.inject(SiteSelectionService);
     const http = answerSharedState();
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/suites/document');
-    http.expectOne((request) => request.url === 'api/suites').flush([]);
-    http.expectOne((request) => request.url === 'api/tests').flush([]);
+    await harness.navigateByUrl('/documents');
     http.expectOne((request) => request.url === 'api/documents').flush(answer);
     harness.detectChanges();
     const page = harness.routeNativeElement!;
@@ -106,8 +103,9 @@ describe('SuiteFromDocument', () => {
 
   it('shows the tests proposed, keeps the choice, and opens Build on the document, which makes the chosen ones in turn', async () => {
     const { harness, http, page, button } = await opened(MANUAL);
+    expect(page.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Documents of The shop');
     expect([...page.querySelectorAll('h3, h4')].map((heading) => heading.textContent?.trim()))
-      .toEqual(['1. Choose the document', 'TeaShopManual Tea shop manual.md', '2. Tick the tests you want', '3. Build them']);
+      .toEqual(['1. Add a document', 'TeaShopManual Tea shop manual.md', '2. Tick the tests you want', '3. Build them']);
     const rows = [...page.querySelectorAll('.proposals > li')];
     expect(rows.map((row) => row.textContent?.replace(/\s+/g, ' ').trim()), 'no button on a line: a tick is the choice').toEqual([
       'Log in with a wrong password and check that an error is shown · Logging in',
@@ -153,5 +151,14 @@ describe('SuiteFromDocument', () => {
     expect(all.checked, 'not every one chosen').toBe(false);
     all.click();
     expect(http.expectOne('api/documents/choose').request.body).toEqual({ site: 'shop', document: 'TeaShopManual', chosen: [0, 1, 2] });
+  });
+});
+
+describe('the Documents view in the page', () => {
+  it('takes the old address of the document page there', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()] });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/suites/document');
+    expect(TestBed.inject(Router).url).toBe('/documents');
   });
 });

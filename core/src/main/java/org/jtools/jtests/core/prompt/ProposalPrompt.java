@@ -32,23 +32,31 @@ import org.jtools.jtests.core.port.ModelRequest;
 /**
  * What a language model is asked to propose tests from a document — a user manual, a specification —: a part of it,
  * its sections under their headings, and the tests a person would make of what it says a user does on the web site and
- * should see. Its answer is data: each line one test's request, in the words Build is asked a test in, which the user
- * reads, ticks and builds — never a step, never run.
+ * should see, each from the site's first page after the sign-in — Build signs in itself, so the sign-in is no test
+ * of them. Its answer is data: each line one test's request, its actions in order and separated by semicolons — Build
+ * makes a step of each —, in the words Build is asked a test in, which the user reads, ticks and builds — never run.
  */
 public final class ProposalPrompt {
 
     /** The most tests asked of one part of a document. */
     public static final int MOST_PER_PART = 8;
-    /** The shortest and longest request kept: a few words, a long sentence. */
-    static final int SHORTEST = 12, LONGEST = 220;
+    /** The shortest and longest request kept: a few words, a procedure of several actions. */
+    static final int SHORTEST = 12, LONGEST = 400;
     /** About twice the longest answer asked for. */
     static final int ANSWER_TOKENS = 900;
 
     static final String SYSTEM = """
             You read part of a document that describes a web site: its user manual or its specification. List the \
             tests a tester would make of the site from it. Each test is one whole thing a user does on the site, from \
-            its start to what the site then shows, written as: <what the user does> and check that <what the site \
-            shows>. Never one field or one click alone: the steps of a procedure make one test. Each rule the part \
+            its start to what the site then shows, written as its actions in order, separated by semicolons, the \
+            last one followed by what the site then shows: <action>; <action>; <last action> and check that <what the \
+            site shows>. Each action is one click, one field typed in or one choice, with what it acts on, as: click \
+            <the link or button>, type <a value> in <the field>, choose <an option> in <the list>. The check goes with \
+            the last action, never alone. Never one field or one click alone: \
+            the steps of a procedure make one test. Before each test, JTests opens the site and signs in itself: each \
+            test starts on the site's first page after the sign-in and holds every action that leads to what it \
+            checks — what to add, open or fill first —, never the sign-in; propose no test of signing in or out with \
+            a password. Each rule the part \
             states — a limit, a refusal, an error message, a confirmation — is a test of its own, with the words the \
             site shows when the part quotes them. Only what this part says the site does: never a page, a field, a \
             product or a rule it does not name; nothing about the company, its history, its offices, prices or the \
@@ -63,8 +71,48 @@ public final class ProposalPrompt {
             part describes nothing a user does on the site.
             """.formatted(MOST_PER_PART);
 
+    /** A part that is only a check: it is the expected result of the action before it. */
+    private static final Pattern CHECK_ALONE = Pattern.compile("(?iu)^(?:(?:and|then|et|puis)\\s+)?(?:check|verify|vérifie|vérifier)\\b");
+
+    /**
+     * The actions of a request, in order: its parts between semicolons, but those inside quotes — a message the site
+     * shows may hold one —, a part that is only a check joined to the action before it. A request without any is one
+     * action, as Build takes a line.
+     */
+    public static List<String> actions(String request) {
+        List<String> actions = new ArrayList<>();
+        StringBuilder action = new StringBuilder();
+        boolean quoted = false;
+        for (int i = 0; i < request.length(); i++) {
+            char c = request.charAt(i);
+            if (c == '"' || c == '“' || c == '”' || c == '«' || c == '»') quoted = c == '"' ? !quoted : c == '“' || c == '«';
+            if (c == ';' && !quoted) {
+                if (!action.toString().isBlank()) actions.add(action.toString().strip());
+                action.setLength(0);
+            } else {
+                action.append(c);
+            }
+        }
+        if (!action.toString().isBlank()) actions.add(action.toString().strip());
+        List<String> joined = new ArrayList<>();
+        for (String part : actions) {
+            if (joined.isEmpty() || !CHECK_ALONE.matcher(part).find()) {
+                joined.add(part);
+                continue;
+            }
+            String check = part.replaceFirst("(?iu)^(?:and|then|et|puis)\\s+", "");
+            boolean french = check.toLowerCase(Locale.ROOT).startsWith("vérif");
+            joined.set(joined.size() - 1, joined.getLast() + (french ? " et " : " and ") + check);
+        }
+        return joined;
+    }
+
     /** A line that is a test's request, its marks taken off: "- ", "* ", "1. ", "1) ", "- - ". */
     private static final Pattern MARK = Pattern.compile("^\\s*(?:(?:[-*•]|\\d{1,2}[.)])\\s+)+");
+    /** A test of the sign-in, which Build does itself before each test: not proposed. */
+    private static final Pattern SIGN_IN_TEST = Pattern.compile("(?iu)(?<!\\{\\{)\\b(?:passwords?|mots? de passe|user ?names?|noms? d[’']utilisateur|identifiants?)\\b");
+    /** A sign-in written as the test's first action: Build does it itself. */
+    private static final Pattern SIGN_IN_FIRST = Pattern.compile("(?iu)^(?:log ?in|sign ?in|se connecter|connectez-vous)\\b[^;\"“«]{0,60};\\s*");
     /** What a model says around its list rather than in it. */
     private static final Pattern ABOUT_THE_LIST = Pattern.compile(
             "(?iu)^(here (are|is)|voici|tests?\\s*:|none\\b|aucun|the document|le document|i (can|cannot|could|do not|don't)|je (ne|n'|n’))");
@@ -103,10 +151,11 @@ public final class ProposalPrompt {
         }
         // what a small model reads last, it follows: the form of a test, and that a procedure's steps make one
         question.append(french
-                ? "\nThe document is in French: write each test in French, as: <ce que fait l'utilisateur, toutes ses étapes en une phrase> et vérifier que <ce que le site affiche>."
-                : "\nWrite each test as: <what the user does, all its steps in one sentence> and check that <what the site shows>.");
+                ? "\nThe document is in French: write each test in French, as: <action>; <action>; <dernière action> et vérifier que <ce que le site affiche>."
+                : "\nWrite each test as: <action>; <action>; <last action> and check that <what the site shows>.");
         question.append("\nA procedure's numbered steps make one test, not one each.");
-        if (!map.isBlank()) question.append("\nCall the links, buttons and fields a test uses as the map does, and no others; each test in one short sentence.");
+        question.append("\nEach test starts on the site's first page after the sign-in, with every action that leads to what it checks; never the sign-in itself.");
+        if (!map.isBlank()) question.append("\nCall the links, buttons and fields a test uses as the map does, and no others.");
         question.append("\nThe tests, one per line:");
         return ModelRequest.text(SYSTEM, question.toString(), ANSWER_TOKENS);
     }
@@ -141,6 +190,9 @@ public final class ProposalPrompt {
                 request = request.substring(1, request.length() - 1).strip();
             }
             if (!marked && requests.isEmpty() && request.endsWith(":")) continue;
+            if (SIGN_IN_TEST.matcher(request).find()) continue;
+            request = SIGN_IN_FIRST.matcher(request).replaceFirst("");
+            if (!request.isEmpty()) request = Character.toUpperCase(request.charAt(0)) + request.substring(1);
             if (request.length() < SHORTEST || ABOUT_THE_LIST.matcher(request).find()) continue;
             if (request.length() > LONGEST) request = request.substring(0, request.lastIndexOf(' ', LONGEST) > 0 ? request.lastIndexOf(' ', LONGEST) : LONGEST) + "…";
             if (seen.add(request.toLowerCase(Locale.ROOT)) && requests.size() < MOST_PER_PART) requests.add(request);

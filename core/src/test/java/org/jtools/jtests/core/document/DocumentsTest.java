@@ -123,7 +123,8 @@ class DocumentsTest {
     @Test
     void proposesTestsFromEachPartOnceEachNeverTheSitesOwnNorItsLoginAndBuildsThemIntoTheDocumentsSuite() throws Exception {
         Documents documents = new Documents(workbench.workspace(), workbench.sites(), workbench.library(), () -> answering(
-                "Here are the tests:\n- Log in with a wrong password and check that \"Wrong username or password\" is shown\n- Log in as alice.tester and check the home page",
+                "Here are the tests:\n- Log in with a wrong password and check that \"Wrong username or password\" is shown\n"
+                        + "- Log in as alice.tester; open the profile and check that it names alice.tester\n- Open the profile; click Edit and check that the form is shown",
                 "1. Add a box of tea to the basket and check that the badge counts 1\n2) Add two boxes of tea and check that the badge counts 2",
                 "- Pay with an expired card and check that \"Card expired\" is shown\n- Add two boxes of tea and check that the badge counts 2"), site -> "");
         String name = documents.start(shop.id(), "docs/Tea shop manual.md", MANUAL.getBytes(StandardCharsets.UTF_8));
@@ -137,12 +138,13 @@ class DocumentsTest {
 
         DocumentTests proposed = documents.list(shop.id()).getFirst();
         assertEquals("Tea shop manual.md", proposed.file());
-        assertEquals(List.of("Log in with a wrong password and check that \"Wrong username or password\" is shown",
-                "Log in as {{username}} and check the home page",
+        assertEquals(List.of("Open the profile and check that it names {{username}}",
+                "Open the profile; click Edit and check that the form is shown",
                 "Add two boxes of tea and check that the badge counts 2",
                 "Pay with an expired card and check that \"Card expired\" is shown"),
                 proposed.proposals().stream().map(ProposedTest::request).toList(),
-                "what the model says around its list left out, the site's own test and a test proposed twice once");
+                "what the model says around its list left out, the site's own test, a test proposed twice once, a test of the sign-in "
+                        + "and a sign-in written first: Build signs in itself");
         assertEquals("Logging in", proposed.proposals().getFirst().section());
 
         documents.choose(shop.id(), name, List.of(0, 3));
@@ -249,7 +251,7 @@ class DocumentsTest {
 
     @Test
     void readsTheModelsListTolerantly() {
-        assertEquals(List.of("Se connecter avec un mauvais mot de passe et vérifier le message d'erreur", "Vider le panier et vérifier qu'il est vide",
+        assertEquals(List.of("Vider le panier et vérifier qu'il est vide",
                         "Fermer le panier et vérifier qu'il est fermé", "Je vérifie que la page Profil affiche mon nom"),
                 ProposalPrompt.read("""
                         <think>Le document parle de connexion.</think>
@@ -262,9 +264,26 @@ class DocumentsTest {
                         - Je ne peux pas proposer d'autre test
                         - Vider le panier et vérifier qu'il est vide"""));
         assertEquals(List.of(), ProposalPrompt.read("- none"));
+        assertEquals(List.of("Click Logout and check that the sign-in page is shown"), ProposalPrompt.read(
+                "- Type \"standard_user\" in the username field; click Login and check that Products is shown\n- Log in; click Logout and check that the sign-in page is shown"),
+                "Build signs in itself: no test of it, and no sign-in as a first action");
         assertEquals(List.of("Cancel the transfer and check that the site says \"Transfer cancelled\"", "Open the bills and check the list"),
                 ProposalPrompt.read("- Cancel the transfer and check that the site says \"Transfer cancelled\"\n- \"Open the bills and check the list\""),
                 "the closing quote of a message kept; quotes around the whole line taken off");
+    }
+
+    @Test
+    void splitsARequestIntoItsActionsButNotInsideTheQuotesOfAMessage() {
+        assertEquals(List.of("Open the orders", "type Tea in Product", "click Save and check that \"Order saved; thanks\" is shown"),
+                ProposalPrompt.actions("Open the orders; type Tea in Product ;click Save and check that \"Order saved; thanks\" is shown"));
+        assertEquals(List.of("Ouvrir les commandes", "cliquer sur Enregistrer et vérifier que « Commande ; enregistrée » s’affiche"),
+                ProposalPrompt.actions("Ouvrir les commandes ; ; cliquer sur Enregistrer et vérifier que « Commande ; enregistrée » s’affiche"));
+        assertEquals(List.of("Open the orders, type Tea and check the list"), ProposalPrompt.actions("Open the orders, type Tea and check the list"),
+                "a request written before: one action, as Build takes a line");
+        assertEquals(List.of("Click the cart", "click Add to cart and check that the badge shows 2"),
+                ProposalPrompt.actions("Click the cart; click Add to cart; check that the badge shows 2;"), "a check alone is the last action's");
+        assertEquals(List.of("Cliquer sur Commandes et vérifier que la liste s’affiche"),
+                ProposalPrompt.actions("Cliquer sur Commandes ; puis vérifier que la liste s’affiche"));
     }
 
     @Test

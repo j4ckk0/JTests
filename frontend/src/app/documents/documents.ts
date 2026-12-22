@@ -9,21 +9,23 @@ import { readAgainWhile } from '../shared/poll';
 import { TextCountPipe } from '../shared/text-count';
 import { ViewCall } from '../shared/view-call';
 import { SiteSelectionService } from '../site-selection.service';
-import { SuitesState } from './suites';
 
 /**
- * Tests from a document — a user manual, a specification, as a Word, Writer, PDF, text, Markdown or HTML file —, in
- * three steps: the document read by the language model, with the site's map, which proposes tests of it; the user
+ * The Documents view: the documents read for the site — a user manual, a specification, as a Word, Writer, PDF, text,
+ * Markdown or HTML file —, each with the tests proposed from it, in three steps: the document read by the language model, with the site's map, which proposes tests of it; the user
  * ticks those to make; Build makes them one after the other, starting on the first, each going into the document's
  * suite as it is saved. The server decides all of it, reading the file too; the page sends the file as it is, and shows.
  */
 @Component({
-  selector: 'app-suite-from-document',
+  selector: 'app-documents',
   imports: [RouterLink, CallStatus, DeleteButton, TextPipe, TextCountPipe],
   template: `
+    <h1>{{ 'documents.title' | t }} @if (selection.site(); as site) { <span class="muted">{{ 'documents.ofSite' | t: site.name }}</span> }</h1>
+    @if (!selection.site()) {
+      <p class="panel">{{ 'documents.noSite' | t }} <a routerLink="/sites">{{ 'nav.sites' | t }}</a>.</p>
+    } @else {
     <section class="panel stack">
-      <h2>{{ 'documents.title' | t }}</h2>
-      <p class="muted">{{ 'documents.what' | t }}</p>
+      <p class="muted what">{{ 'documents.what' | t }}</p>
       @if (answer(); as answer) {
         <div class="step stack-tight">
           <h3>{{ 'documents.stepChoose' | t }}</h3>
@@ -116,10 +118,14 @@ import { SuitesState } from './suites';
       }
       <app-call-status [call]="call" />
     </section>
+    }
   `,
   styles: `
-    h2, h3, h4 {
+    h3, h4, .what {
       margin: 0;
+    }
+    section {
+      max-width: 60rem;
     }
     .step > h3, .step > h4 {
       font-size: 1rem;
@@ -155,10 +161,9 @@ import { SuitesState } from './suites';
     }
   `,
 })
-export class SuiteFromDocument {
+export class DocumentsView {
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
-  private readonly state = inject(SuitesState);
   private readonly draft = inject(BuildDraftService);
   protected readonly selection = inject(SiteSelectionService);
   protected readonly call = new ViewCall();
@@ -229,9 +234,6 @@ export class SuiteFromDocument {
   }
 
   protected forget(document: DocumentTests): void {
-    this.call.send('documents.forgetting', this.api.deleteDocument(this.selection.selectedId(), document.name), (answer) => {
-      this.answer.set(answer);
-      this.state.load(this.selection.selectedId());
-    });
+    this.call.send('documents.forgetting', this.api.deleteDocument(this.selection.selectedId(), document.name), (answer) => this.answer.set(answer));
   }
 }

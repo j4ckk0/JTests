@@ -50,6 +50,7 @@ import org.jtools.jtests.core.port.Browsers;
 import org.jtools.jtests.core.port.LanguageModels;
 import org.jtools.jtests.core.port.ModelSettingsStore;
 import org.jtools.jtests.core.prompt.PagePrompt;
+import org.jtools.jtests.core.prompt.ProposalPrompt;
 import org.jtools.jtests.core.sitemap.SiteMap;
 import org.jtools.jtests.core.sitemap.SiteMaps;
 import org.jtools.jtests.core.variant.Variants;
@@ -178,15 +179,16 @@ public final class JTests {
     /**
      * Has Build make the next test chosen from a document — the first not built after the test {@code after}, else
      * the first not built —: a new test of the site, named for its request, which Build is asked at once. Saved, it
-     * goes in the document's suite. The request is the model's: it is taken as what the test should do, never read
-     * for an order, which "undo" or "remove step 3" would be.
+     * goes in the document's suite. Its actions, between semicolons, are sent one per line: Build makes a step of
+     * each. The request is the model's: it is taken as what the test should do, never read for an order, which "undo"
+     * or "remove step 3" would be.
      */
     public BuildState buildFromDocument(String siteId, String document, String after) {
         ProposedTest proposal = documents.toBuild(siteId, document, documents.nextToBuild(siteId, document, after));
         createTest(siteId, proposal.test());
         documents.queueOf(siteId, proposal.test()).ifPresent(place -> build.addToChat(ChatEntry.Kind.INFO,
                 Said.of("documents.startingTest", place.position(), place.of(), place.file())));
-        return conversation.take(new ChatCommand.Build(proposal.request()));
+        return conversation.take(new ChatCommand.Build(String.join("\n", ProposalPrompt.actions(proposal.request()))));
     }
 
     /** Starts analysing the site, out of sight, logged in with the site's login given this session when its page asks for one. */

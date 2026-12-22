@@ -89,7 +89,7 @@
           <div class="from-document stack-tight" role="group" [attr.aria-label]="'build.fromDocumentLabel' | t">
             <div class="row">
               <strong class="grow">{{ 'build.fromDocument' | t: queue.position : queue.of : queue.file }}</strong>
-              <a routerLink="/suites/document">{{ 'build.backToDocument' | t }}</a>
+              <a routerLink="/documents">{{ 'build.backToDocument' | t }}</a>
             </div>
             @if (queue.next) {
               <div class="row">
