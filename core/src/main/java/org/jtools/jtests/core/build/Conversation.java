@@ -96,8 +96,9 @@ public final class Conversation {
     /** The user's messages sent while the builder works, in order, each with what it asks: taken once it has finished. */
     private final Queue<Enqueued> queued = new ConcurrentLinkedQueue<>();
     /**
-     * The step the chat asked the user about — an element with none of their words, a check kept that fails — while
-     * messages were waiting: they wait for the answer, never built on a step the user may take back. 0 for none.
+     * The step the chat asked the user about — an element with none of their words, a page it went to that looks wrong,
+     * a check kept that fails — while messages were waiting: they wait for the answer, never built on a step the user
+     * may take back. 0 for none.
      */
     private volatile int heldFor;
     /**
@@ -794,7 +795,8 @@ public final class Conversation {
 
     /**
      * The user's answer about the step the waiting messages are held for: yes goes on with them; undo, or no, takes
-     * that step back, then goes on; any other message is the answer, taken first. The messages then follow, in order.
+     * back the last order — every step it added, not that one alone —, then goes on; any other message is the answer,
+     * taken first. The messages then follow, in order.
      */
     private BuildState answerTheHold(ChatCommand command, Said message, boolean chosen) {
         heldFor = 0;

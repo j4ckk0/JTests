@@ -64,8 +64,9 @@ public final class JUnitTestWriter {
      * (step 1), the login when there is one (step 2), then the plan's steps — each named after its step. A step that
      * fails leaves a screenshot of the page in {@value TestEnvironment#REPORT_DIR}, when the run gives one, and the
      * steps after it are not run; in {@value TestEnvironment#EVIDENCE_DIR}, when JTests runs it, the trace of its steps
-     * after the login and what the browser told: its address and title then, console errors, requests refused. The site is where {@value TestEnvironment#SITE_URL} says, else at the address the
-     * test was made with; each navigate to one of its pages is that page's path on the site's origin.
+     * after the login and what the browser told: its address and title then, console errors, requests refused. The
+     * site is where {@value TestEnvironment#SITE_URL} says, else at the address the test was made with; each navigate
+     * to one of its pages is that page's path on the site's origin.
      */
     public static String write(TestPlan test) {
         List<TestStep> steps = new ArrayList<>();

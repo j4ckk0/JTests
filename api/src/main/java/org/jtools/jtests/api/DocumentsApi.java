@@ -43,10 +43,10 @@ import org.jtools.jtests.core.workbench.Site;
 import org.jtools.jtests.core.workbench.TestSuite;
 
 /**
- * The routes of the suites proposed from documents: a document read — its text, as the page read its file —, the
- * reading followed and stopped, the tests proposed chosen, one built in Build, a document forgotten; whether a
- * document must be let go to a model not on this computer first. Each answers the site's documents, its sentences in the
- * page's language.
+ * The routes of the suites proposed from documents: a document read — its file as it is —, the reading followed and
+ * stopped, the tests proposed chosen, edited and started after a saved test, where a test stands among those chosen,
+ * a document forgotten; whether a document must be let go to a model not on this computer first. Each answers the
+ * site's documents, its sentences in the page's language. Build makes the chosen tests: {@link BuildApi#FROM_DOCUMENT}.
  */
 final class DocumentsApi {
     private static final Logger LOG = Logger.getLogger(DocumentsApi.class.getName());
@@ -151,10 +151,11 @@ final class DocumentsApi {
 
     /**
      * A site's documents: whether one would go to a model not on this computer the user has not let it go to, whether
-     * the site was analysed — its map is what the model names the site's pages and buttons from —, the reading
-     * under way or the last — the document, how many parts of how many, why it stopped short —, and what was proposed
-     * from each document — its file, how many parts were left unread, whether its suite is made, and each test
-     * proposed: its request, the part it comes from, whether it is chosen, its test's name, and whether that test is built.
+     * the model chosen is a small one, the tests a proposal can start after, whether the site was analysed — its map is
+     * what the model names the site's pages and buttons from —, the reading under way or the last — the document, how
+     * many parts of how many, why it stopped short —, and what was proposed from each document — its file, how many
+     * parts were left unread, whether its suite is made, and each test proposed: its request, the part it comes from,
+     * whether it is chosen, its test's name, whether that test is built, and the saved test it starts after.
      */
     static Map<String, Object> documents(JTests application, Site site, Locale language) {
         Documents.Reading reading = application.documents().reading(site.id());

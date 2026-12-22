@@ -60,10 +60,12 @@ final class TestBuilder {
     private final Consumer<TestToSave> keep;
     /** The model's summary when it last said the request was fulfilled: why nothing was added for a thing asked. */
     private String fulfilled;
-    /** The last step the chat asked the user about — a doubt of its element, a check kept that fails —; 0 for none. */
     private int awaitsAnswer;
 
-    /** The last step whose doubt the chat said, for the user to answer before the messages waiting are taken; 0 for none. */
+    /**
+     * The last step the chat asked the user about — its element, the page it went to, a check kept that fails —, for
+     * the user to answer before the messages waiting are taken; 0 for none.
+     */
     int awaitsAnswer() { return awaitsAnswer; }
 
     TestBuilder(BuildSession session, StoppableWork job, Consumer<TestToSave> keep) {

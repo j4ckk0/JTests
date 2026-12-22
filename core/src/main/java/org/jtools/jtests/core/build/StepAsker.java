@@ -167,7 +167,7 @@ final class StepAsker {
         if (expecting && !step.action().isCheck()) {
             throw new InvalidStepException("An expected result is a check: expect_visible or expect_text, not " + step.action().jsonName() + ".");
         }
-        // a navigate that leaves the browser where it is does nothing, unless the request names that page, or home
+        // a navigate that leaves the browser where it is does nothing, unless the request names that page, or it is the test's first page
         if (!expecting && step.action() == StepAction.NAVIGATE && samePage(step.value(), currentUrl) && !samePage(step.value(), firstPage)
                 && !namesThePage(goal, step.value())) {
             throw new InvalidStepException("The browser is on " + step.value() + " already: navigating there changes nothing. Do on this page what "

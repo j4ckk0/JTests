@@ -123,7 +123,8 @@ final class ReactionWatcher {
 
     /**
      * Whether two hosts are one site's: the same, or under the same domain — its API at {@code api.shop.example} for its
-     * pages at {@code www.shop.example}. A site's error wrongly kept costs little: one the test's own pages also have is not counted against a variant.
+     * pages at {@code www.shop.example}. A site's error wrongly kept costs little: one the test's own pages also have
+     * is not counted against a variant.
      */
     static boolean sameSite(String page, String request) {
         if (page == null || request == null) return false;

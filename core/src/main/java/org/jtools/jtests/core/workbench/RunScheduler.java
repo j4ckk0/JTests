@@ -206,7 +206,7 @@ public final class RunScheduler {
     }
 
     /**
-     * Deletes a run the workspace kept, its screenshots with it; a run under way, or ending, is refused. The tests whose
+     * Deletes a run the workspace kept, what its tests left with it; a run under way, or ending, is refused. The tests whose
      * last result it was then show the run before it.
      */
     public void delete(String siteId, String id) {

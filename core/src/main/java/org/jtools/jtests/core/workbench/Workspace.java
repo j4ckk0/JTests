@@ -267,7 +267,10 @@ public final class Workspace {
         write(site(run.siteId()).resolve(RUNS).resolve(checked(RUN_ID, run.id(), "run") + JSON), Json.write(json));
     }
 
-    /** A run's folder: what its tests leave there, a failed step's screenshot of the page. Made when asked for. */
+    /**
+     * A run's folder: what its tests leave there — a failed step's screenshot, and once scrubbed its trace and browser
+     * log. Made when asked for.
+     */
     public Path runFolder(String siteId, String runId) {
         Path folder = site(siteId).resolve(RUNS).resolve(checked(RUN_ID, runId, "run"));
         try {

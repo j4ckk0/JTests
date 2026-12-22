@@ -71,7 +71,7 @@ public final class RunEvidence {
         KEPT,
         /** Written, but kept only once the run has ended and they are scrubbed: a suite still running. */
         PENDING,
-        /** None: a run from before JTests kept them, a test that does not write them, or its browser gone. */
+        /** None: a run from before JTests kept them, a test that does not write them, or files not written or not scrubbed. */
         NONE;
 
         public String jsonName() { return name().toLowerCase(java.util.Locale.ROOT); }

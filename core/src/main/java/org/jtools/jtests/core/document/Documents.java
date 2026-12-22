@@ -323,7 +323,8 @@ public final class Documents {
 
     /**
      * The place of the proposal to build next of those chosen from the document: the first not built after the
-     * proposal of the test {@code after}, else the first not built — so that one Build cannot make leaves the way on.
+     * proposal of the test {@code after}, else the first not built. The test {@code after} counts as built even when
+     * it is not saved, so that one Build could not make does not hold up the others.
      */
     public int nextToBuild(String siteId, String name, String after) {
         synchronized (records) {

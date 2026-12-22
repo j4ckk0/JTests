@@ -105,8 +105,7 @@ final class WorkbenchApi {
     /**
      * Each failed step's evidence beside its result: what it expected, the page's address and title when it failed,
      * what the browser told, its screenshot's name, whether its trace and log were kept and whether it left a trace
-     * (RunEvidence); the run's screenshots
-     * left are those no step shows.
+     * (RunEvidence); the run's screenshots left are those no step shows.
      */
     private static void withEvidence(Map<String, Object> run, String site, Map<String, RunEvidence.Failure> failures, RunScheduler runs) {
         @SuppressWarnings("unchecked")

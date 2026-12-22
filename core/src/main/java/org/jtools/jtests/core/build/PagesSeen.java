@@ -62,8 +62,8 @@ final class PagesSeen {
 
     /**
      * What is wrong with the page a navigation landed on, as the chat says it: its address shows a page not found, a
-     * blank page, or the same page as /home; nothing when nothing is, or when it is the site's root or the test's
-     * first page, which so many sites show at two addresses. The page is not kept: it may not be done drawing.
+     * blank page, or the same page as /home — never said of the site's root or the test's first page, which so many
+     * sites show at two addresses —; nothing when nothing is. The page is not kept: it may not be done drawing.
      */
     synchronized Said landing(String address, String title, String outline, String firstPage) {
         String key = PageKey.of(origin, address);

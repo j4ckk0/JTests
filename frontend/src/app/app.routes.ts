@@ -34,7 +34,7 @@ export const routes: Routes = [
       { path: ':name', component: TestDetail },
     ],
   },
-  // the suite-from-document page's old address
+  // a link to /suites/document opens Documents
   { path: 'suites/document', redirectTo: 'documents' },
   // the list, and beside it the suite chosen (or "new"): the list outlives the choice
   {

@@ -107,11 +107,11 @@ public final class ProposalPrompt {
         return joined;
     }
 
-    /** A line that is a test's request, its marks taken off: "- ", "* ", "1. ", "1) ", "- - ". */
+    /** The marks before a test's request on its line, taken off: "- ", "* ", "1. ", "1) ", "- - ". */
     private static final Pattern MARK = Pattern.compile("^\\s*(?:(?:[-*•]|\\d{1,2}[.)])\\s+)+");
     /**
-     * A test of the sign-in, which Build does itself before each test: one that names the sign-in and types a username
-     * or a password. A form that changes the password, a page that shows the username, stay.
+     * With {@link #SIGN_IN_WORDS}, a test of the sign-in, which Build does itself before each test: one that names the
+     * sign-in and types a username or a password. A form that changes the password, a page that shows the username, stay.
      */
     private static final Pattern SIGN_IN_TEST = Pattern.compile("(?iu)(?<!\\{\\{)\\b(?:passwords?|mots? de passe|user ?names?|noms? d[’']utilisateur|identifiants?)\\b");
     private static final Pattern SIGN_IN_WORDS = Pattern.compile("(?iu)\\b(?:log ?in|login|sign ?in|sign-in|connexion|se connecter|connectez-vous)\\b");

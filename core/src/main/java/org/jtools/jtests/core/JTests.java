@@ -199,9 +199,9 @@ public final class JTests {
      * Has Build make the next test chosen from a document — the first not built after the test {@code after}, else
      * the first not built —: a new test of the site, named for its request, which Build is asked at once. Saved, it
      * goes in the document's suite. Its actions, between semicolons, are sent one per line: Build makes a step of
-     * each. The request is the model's: it is taken as what the test should do, never read for an order, which "undo"
-     * or "remove step 3" would be. A proposal that starts after a saved test begins as a copy of its steps, which
-     * Build plays before it adds the proposal's.
+     * each. The request, the model's or the user's edit, is taken as what the test should do, never read for an
+     * order, which "undo" or "remove step 3" would be. A proposal that starts after a saved test begins as a copy of
+     * its steps, which Build plays before it adds the proposal's.
      */
     public BuildState buildFromDocument(String siteId, String document, String after) {
         ProposedTest proposal = documents.toBuild(siteId, document, documents.nextToBuild(siteId, document, after));
