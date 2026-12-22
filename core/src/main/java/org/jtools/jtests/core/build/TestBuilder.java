@@ -528,6 +528,7 @@ final class TestBuilder {
                     }
                     if (!done.landing().isEmpty()) {
                         say(Kind.INFO, Said.of("builder.goesTo", done.number(), done.landing()));
+                        awaitsAnswer = done.number();
                     }
                     keep.accept(session.testToSave());
                 }

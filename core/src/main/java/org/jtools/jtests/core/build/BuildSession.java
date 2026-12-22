@@ -1094,12 +1094,12 @@ public final class BuildSession {
     }
 
     /**
-     * The test as it stands, steps or none, to undo an order back to it; null with no test, or a new one nothing was
-     * asked of yet: there is nothing to go back to before its first order.
+     * The test as it stands, steps or none, to undo an order back to it — a new test's first order taken back leaves it
+     * new again —; null with no test.
      */
     TestPlan planNow() {
         synchronized (lock) {
-            return !draft.hasTest() || draft.isFresh() ? null : draft.plan();
+            return draft.hasTest() ? draft.plan() : null;
         }
     }
 

@@ -62,6 +62,23 @@ class StepHighlighterTest {
     }
 
     @Test
+    void showsTheCaptionAloneAtOnceForAnElementThePageLacks() throws Exception {
+        try (FixtureApplication application = new FixtureApplication();
+             Browser browser = PlaywrightBrowser.launcher(PlaywrightInstallation.find(), true).launch(false)) {
+            browser.open(application.url("/home"), new Credentials(FixtureApplication.USERNAME, FixtureApplication.PASSWORD));
+            browser.snapshot();
+            byte[] before = browser.screenshot();
+            long start = System.nanoTime();
+            // a check of what the site should show and does not: kept, and highlighted by its caption
+            browser.highlight(new BrowserStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.TEXT, "Your cart is empty"), null, "The cart is empty"), 4);
+            long millis = (System.nanoTime() - start) / 1_000_000;
+            assertTrue(millis < 5_000, "never waits for the element: " + millis + " ms");
+            assertFalse(Arrays.equals(before, browser.screenshot()), "the caption shows");
+            browser.clearHighlight();
+        }
+    }
+
+    @Test
     void filmsThePageWithItsHighlightThenEndsOnThePageAsItIsLeft() throws Exception {
         List<Browser.Frame> frames = new CopyOnWriteArrayList<>();
         try (FixtureApplication application = new FixtureApplication();

@@ -109,6 +109,8 @@ class StepAskerTest {
         assertFalse(StepAsker.samePage("/cart.html", "https://shop.example/inventory.html"));
         assertTrue(StepAsker.namesThePage("go back to the inventory page", "https://shop.example/inventory.html"));
         assertFalse(StepAsker.namesThePage("go to the lamp page", "https://shop.example/inventory.html"), "nothing of the lamp in it");
+        assertFalse(StepAsker.namesThePage("add the Sauce Labs Backpack", "https://www.saucedemo.com/inventory.html"), "the host is not read");
+        assertFalse(StepAsker.namesThePage("open the page again", "https://shop.example/pages/open.html"), "words that name no page");
     }
 
     @Test

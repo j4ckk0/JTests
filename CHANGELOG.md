@@ -38,13 +38,17 @@ section as the notes.
   - when the chat asks about a step (an element with none of your words, a check kept that fails), the messages sent
     meanwhile wait for your answer — *yes* goes on, *undo* takes the step back first —, never built on a step you may
     take back;
-  - a step that would leave the page as it is, where nothing is what you asked (*go to the lamp page*), is not added,
-    the chat saying why; nor is one captioned as an earlier step that does something else;
+  - the model's answer is refused, and the model asked again, when it goes to the page already shown (*go to the lamp
+    page* where there is none), when it is captioned as an earlier step that does something else, and when it ticks
+    what is no checkbox (*check that the cart counts 1* read as a tick of the cart's button);
   - why a check does not hold is said in the page's language: its element is not on the page, its text is another,
     it is hidden; a check asked as a step's expected result that does not hold is said so, never *verified*;
   - a step that goes to an address showing a blank page is said so, as one showing a page not found is, in the page's
     language too, and the site's map does not learn that page;
-  - a CSS selector the model writes that the browser cannot read is refused and asked again: it stopped the work.
+  - a CSS selector the model writes that the browser cannot read is refused and asked again: it stopped the work;
+  - a check of something the page lacks, kept as what the site should do, no longer stops the work after 15 s: its
+    highlight showed its element, and waited for it;
+  - a new test's first message can be undone too, leaving the test new again.
 - **Stop on a run under way stops its JVM and its browser too**: it was marked stopped, but its tests went on in their
   browser until their end.
 - **A greyed Demo says why** it waits (a message JTests works on, a showing, no test chosen, no actions yet), and Build

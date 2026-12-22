@@ -297,6 +297,16 @@ class BuildSessionTest {
     }
 
     @Test
+    void refusesATickOfAButtonAndTakesTheCheckAskedAgain() {
+        // "check that the cart counts 1" read as a tick of the cart's button
+        String tickTheCart = "{\"action\":\"tick\",\"target\":{\"by\":\"role\",\"role\":\"button\",\"name\":\"Orders\"},\"caption\":\"Check\"}";
+        BuildSession session = new BuildSession(visible -> new FakeBrowser(), () -> scripted(tickTheCart, EXPECT_ORDERS));
+        session.newTest("shop", HOME, "CheckTheOrders", "check that the orders are shown", Credentials.none());
+        StepOutcome.Action asked = assertInstanceOf(StepOutcome.Action.class, session.proposeNext());
+        assertEquals(StepAction.EXPECT_VISIBLE, asked.step().action(), "the tick refused, the check answered next taken");
+    }
+
+    @Test
     void keepsACheckStepTheSiteDoesNotPassAndBuildsTheStepsAfterIt() {
         FakeBrowser browser = new FakeBrowser();
         LanguageModel model = scripted(EXPECT_ABSENT, CLICK_ORDERS);

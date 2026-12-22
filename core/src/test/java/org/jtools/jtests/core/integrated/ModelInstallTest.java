@@ -21,6 +21,7 @@ package org.jtools.jtests.core.integrated;
  */
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -66,8 +67,9 @@ class ModelInstallTest {
         models.whenChanging(serverStops::incrementAndGet);
     }
 
+    /** The import started, then its end; a small file may be imported already as its start is told. */
     private ModelInstall.State importing(Path file) throws InterruptedException {
-        assertEquals(ModelInstall.Status.RUNNING, models.startImport(file.toString()).status());
+        assertNotEquals(ModelInstall.Status.IDLE, models.startImport(file.toString()).status(), "started");
         return TestPacks.ended(models);
     }
 

@@ -72,9 +72,11 @@ final class StepHighlighter {
 
     private StepHighlighter() {}
 
+    /** The step's frame and caption; its caption alone when its element is not on the page — a check of what the site lacks. */
     static void draw(Page page, Locator element, int number, String caption) {
         Map<String, Object> step = Map.of("number", number, "caption", caption);
-        if (element != null) element.evaluate(DRAW, step);
+        // never waited for: Playwright would wait its whole timeout for an element that is not there
+        if (element != null && element.count() > 0) element.evaluate(DRAW, step);
         else page.evaluate("step => (" + DRAW + ")(null, step)", step);
     }
 

@@ -199,6 +199,12 @@ final class StepAsker {
                         + ". Click the link or the button that leads where the step goes instead.");
             }
         }
+        // "check that…" read as a tick: a button or a link is no box to tick
+        if ((step.action() == StepAction.TICK || step.action() == StepAction.UNTICK) && step.target() != null
+                && step.target().kind() == Target.Kind.ROLE && !TICKABLE.contains(step.target().role())) {
+            throw new InvalidStepException(step.action().jsonName() + " ticks a checkbox, a radio button or a switch, and "
+                    + step.target().describe() + " is none. To check what the page shows, answer expect_visible or expect_text.");
+        }
         if (step.target() != null && step.action().isCheck()) {
             BrowserStep labelled = byItsLabel(step, browser);
             if (labelled != null) return new NextStep.Proposed(labelled);
@@ -264,11 +270,28 @@ final class StepAsker {
         return one != null && other != null && one.strip().replaceAll("\\s+", " ").equalsIgnoreCase(other.strip().replaceAll("\\s+", " "));
     }
 
-    /** Whether a word of the request, of four letters or more, is in the page's address: "the inventory page", /inventory.html. */
+    /** The roles of what a tick or an untick acts on. */
+    private static final java.util.Set<String> TICKABLE = java.util.Set.of("checkbox", "radio", "switch", "menuitemcheckbox", "menuitemradio");
+
+    /** Words that name no page of their own: "go back to the page", "aller sur la page". */
+    private static final java.util.Set<String> NO_PAGE = java.util.Set.of("page", "pages", "back", "again", "retour", "revenir",
+            "aller", "allez", "open", "ouvrir", "html");
+
+    /**
+     * Whether a word of the request, of four letters or more, is in the page's path: "the inventory page",
+     * /inventory.html. The host is not read: a shop called Sauce sells "Sauce Labs" things on every page.
+     */
     static boolean namesThePage(String request, String address) {
-        String path = address.toLowerCase(java.util.Locale.ROOT);
+        String path;
+        try {
+            path = URI.create(address).getRawPath();
+        } catch (IllegalArgumentException unreadable) {
+            return false;
+        }
+        if (path == null) return false;
+        path = path.toLowerCase(java.util.Locale.ROOT);
         for (String word : request.toLowerCase(java.util.Locale.ROOT).split("[^\\p{L}\\p{N}]+")) {
-            if (word.length() >= 4 && path.contains(word)) return true;
+            if (word.length() >= 4 && !NO_PAGE.contains(word) && path.contains(word)) return true;
         }
         return false;
     }

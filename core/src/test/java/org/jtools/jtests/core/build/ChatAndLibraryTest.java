@@ -1003,7 +1003,7 @@ class ChatAndLibraryTest {
 
     @Test
     void undoesAndRedoesTheOrdersOfTheChatOneByOne(@TempDir Path folder) throws Exception {
-        // the order that began the test, "Open the orders", has nothing before it; "Open them again" added step 3
+        // "Open the orders" began the test, "Open them again" added step 3
         JTests jtests = withTwoSteps(folder);
         jtests.chat("rename step 3: Second");
         assertEquals(List.of("Second"), captions(jtests.chat("remove step 2")));
@@ -1017,7 +1017,11 @@ class ChatAndLibraryTest {
         assertEquals("DONE Undone: Open them again. Say “redo” to do it again.", lines(jtests.chat("annule")).getLast(),
                 "the builder's order undone whole");
         assertEquals(List.of("Open the orders"), captions(jtests.state()));
-        assertTrue(lines(jtests.chat("undo")).getLast().startsWith("INFO Nothing to undo"), "not the order that began the test");
+        assertEquals("DONE Undone: Open the orders. Say “redo” to do it again.", lines(jtests.chat("undo")).getLast(),
+                "the order that began the test: the test new again");
+        assertEquals(List.of(), captions(jtests.state()));
+        assertTrue(lines(jtests.chat("undo")).getLast().startsWith("INFO Nothing to undo"), "nothing before the test began");
+        assertEquals("DONE Redone: Open the orders.", lines(jtests.chat("redo")).getLast());
 
         assertEquals("DONE Redone: Open them again.", lines(jtests.chat("redo")).getLast());
         jtests.chat("redo");

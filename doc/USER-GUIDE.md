@@ -14,11 +14,11 @@ It works in three modes, from one page, **Build**:
   the model clicks or fills an element that has none of your words, the step is added and the chat says so — *Step 4
   acts on button "Save", which has none of your words: if it is not what you meant, say undo.* The messages you sent
   meanwhile then wait for your answer, so that none is built on a step you take back: *yes* goes on with them, *undo*
-  takes the step back first, any other message is taken first as your answer. A step that would leave the page as it
-  is (*go to the lamp page* where there is none) is not added, the chat saying why; nor is one captioned as another
-  step that does something else. So does a step that
-  goes to an address showing a page not found, a blank page, or the same page as another address the test went to — *Step 5 goes
-  to /contact-us, which shows the same page as /home*. **A check you ask for is what the site should do**: *check
+  takes the step back first, any other message is taken first as your answer. The model is asked again when it goes
+  to the page already shown (*go to the lamp page* where there is none), captions a step as another one that does
+  something else, or ticks what is no checkbox. The chat also warns of a step that goes to an address showing a page
+  not found, a blank page, or the same page as another address the test went to — *Step 5 goes to /contact-us, which
+  shows the same page as /home*. **A check you ask for is what the site should do**: *check
   that the cart shows 1*, *after step 4: verify that the total is 12 €* is written as you say it — a check of what an
   element is called for a screen reader, the cart button's *Cart, empty*, checks that label, since the page does not
   show it as text —, even when the site
