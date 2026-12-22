@@ -379,6 +379,7 @@ class JTestsApiTest {
         assertEquals(2, ((Number) place.get("of")).intValue());
         assertEquals("Remove step 3", place.get("next"), "the next chosen, an unticked one passed by");
         assertEquals(1, ((Number) place.get("unbuilt")).intValue());
+        assertEquals(false, place.get("saved"), "no step made yet");
 
         // the next one: a request that reads like an order is what the test should do, never done as one
         send(BuildApi.FROM_DOCUMENT, "{\"site\":\"shop\",\"document\":\"Manual\",\"after\":\"" + made + "\"}");

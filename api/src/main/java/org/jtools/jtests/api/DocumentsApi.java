@@ -160,7 +160,7 @@ final class DocumentsApi {
     /**
      * Where a test stands among those chosen from its document: the document and its file, whether its suite is made,
      * the test's place ({@code position} of {@code of}), the next one's request (empty when none comes after it), and
-     * how many chosen are not built but for this one.
+     * how many chosen are not built but for this one, and whether this one is saved.
      */
     private static Map<String, Object> queue(Documents.InQueue place, JTests application, Site site) {
         Map<String, Object> out = Json.obj();
@@ -171,6 +171,7 @@ final class DocumentsApi {
         out.put("of", place.of());
         out.put("next", place.nextRequest());
         out.put("unbuilt", place.unbuilt());
+        out.put("saved", place.saved());
         return out;
     }
 

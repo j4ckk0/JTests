@@ -100,7 +100,7 @@ describe('Build', () => {
   it('says where a test chosen from a document stands, and builds the next one once Build is done', async () => {
     const { page, http, fixture } = await shown(STATE);
     http.expectOne((request) => request.url === 'api/documents/queue')
-      .flush({ document: 'TeaShopManual', file: 'Tea shop manual.md', suite: true, position: 1, of: 3, next: 'Empty the basket', unbuilt: 2 });
+      .flush({ document: 'TeaShopManual', file: 'Tea shop manual.md', suite: true, position: 1, of: 3, next: 'Empty the basket', unbuilt: 2, saved: true });
     fixture.detectChanges();
     const bar = page.querySelector('.from-document')!;
     expect(bar.textContent?.replace(/\s+/g, ' ')).toContain('Test 1 of the 3 chosen from Tea shop manual.md');
@@ -117,13 +117,13 @@ describe('Build', () => {
   it('waits for Build before the next test, and says when every test chosen is built', async () => {
     const { page, http, fixture } = await shown({ ...STATE, working: true });
     http.expectOne((request) => request.url === 'api/documents/queue')
-      .flush({ document: 'TeaShopManual', file: 'Tea shop manual.md', suite: true, position: 1, of: 2, next: 'Empty the basket', unbuilt: 1 });
+      .flush({ document: 'TeaShopManual', file: 'Tea shop manual.md', suite: true, position: 1, of: 2, next: 'Empty the basket', unbuilt: 1, saved: false });
     fixture.detectChanges();
     expect(button(page, 'Build the next test')!.disabled, 'Build works on this one').toBe(true);
 
     const last = await shown(STATE);
     last.http.match((request) => request.url === 'api/documents/queue')
-      .forEach((request) => request.flush({ document: 'TeaShopManual', file: 'Tea shop manual.md', suite: true, position: 2, of: 2, next: '', unbuilt: 0 }));
+      .forEach((request) => request.flush({ document: 'TeaShopManual', file: 'Tea shop manual.md', suite: true, position: 2, of: 2, next: '', unbuilt: 0, saved: true }));
     last.fixture.detectChanges();
     const bar = last.page.querySelector('.from-document')!;
     expect(bar.textContent).toContain('Every test chosen is built.');
@@ -139,6 +139,24 @@ describe('Build', () => {
     http.match((request) => request.url === 'api/tests').forEach((request) => request.flush([ORDER_TEA, { ...ORDER_TEA, name: 'EmptyTheBasket' }]));
     fixture.detectChanges();
     expect(tests()).not.toContain('(new)');
+  });
+
+  it('offers again the tests chosen it could not make, and claims nothing of a last test not saved', async () => {
+    const left = await shown(STATE);
+    left.http.expectOne((request) => request.url === 'api/documents/queue')
+      .flush({ document: 'TeaShopManual', file: 'Tea shop manual.md', suite: false, position: 3, of: 3, next: '', unbuilt: 1, saved: true });
+    left.fixture.detectChanges();
+    expect(left.page.querySelector('.from-document')?.textContent).toContain('1 test chosen is not built yet.');
+    button(left.page, 'Build the ones left')!.click();
+    expect(left.http.expectOne('api/chat/from-document').request.body).toEqual({ site: 'shop', document: 'TeaShopManual', after: 'OrderTea' });
+
+    const unsaved = await shown(STATE);
+    unsaved.http.match((request) => request.url === 'api/documents/queue')
+      .forEach((request) => request.flush({ document: 'TeaShopManual', file: 'Tea shop manual.md', suite: false, position: 3, of: 3, next: '', unbuilt: 0, saved: false }));
+    unsaved.fixture.detectChanges();
+    const bar = unsaved.page.querySelector('.from-document')!;
+    expect(bar.textContent).toContain('Test 3 of the 3 chosen');
+    expect(bar.textContent).not.toContain('Every test chosen is built.');
   });
 
   it('shows nothing of documents for a test none proposed', async () => {

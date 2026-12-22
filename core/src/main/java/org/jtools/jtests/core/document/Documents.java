@@ -245,9 +245,9 @@ public final class Documents {
      * Where a test stands among those chosen from its document, for Build to offer the next one: the document, its
      * file, the test's place among the chosen ({@code position} of {@code of}), the next chosen proposal not built
      * after it ({@code next}, its place in the document, -1 when none, and its request), and how many chosen ones are
-     * not built, but for this one — those before it when none comes after.
+     * not built, but for this one — those before it when none comes after —; and whether this one is saved.
      */
-    public record InQueue(String document, String file, int position, int of, int next, String nextRequest, int unbuilt) {}
+    public record InQueue(String document, String file, int position, int of, int next, String nextRequest, int unbuilt, boolean saved) {}
 
     /** Where the test stands among those chosen from the document that proposed it; empty when none did. */
     public Optional<InQueue> queueOf(String siteId, String testName) {
@@ -275,7 +275,8 @@ public final class Documents {
                     unbuilt++;
                     if (index > here && next < 0) next = index;
                 }
-                return Optional.of(new InQueue(name, document.file(), position, of, next, next < 0 ? "" : proposals.get(next).request(), unbuilt));
+                return Optional.of(new InQueue(name, document.file(), position, of, next, next < 0 ? "" : proposals.get(next).request(), unbuilt,
+                        built.contains(testName)));
             }
             return Optional.empty();
         }

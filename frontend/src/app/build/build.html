@@ -101,7 +101,8 @@
                 <span class="grow">{{ 'build.unbuiltLeft' | tn: queue.unbuilt }}</span>
                 <button type="button" class="secondary" (click)="buildNextFromDocument()" [disabled]="!!call.busy() || building()">{{ 'build.buildLeft' | t }}</button>
               </div>
-            } @else {
+            } @else if (queue.saved && !building()) {
+              <!-- the last one, saved, Build done with it: only then is every test chosen built -->
               <div class="row">
                 <span class="grow">{{ 'build.allBuilt' | t }}</span>
                 @if (queue.suite) {

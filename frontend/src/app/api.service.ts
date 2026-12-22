@@ -349,7 +349,7 @@ export interface DocumentsAnswer {
 /**
  * Where the test in Build stands among those chosen from its document: the document (its suite's name) and its file,
  * whether its suite is made, the test's place (position of of), the next one's request — empty when none comes after
- * it —, and how many chosen are not built but for this one. No document when none proposed the test.
+ * it —, how many chosen are not built but for this one, and whether this one is saved. No document when none proposed the test.
  */
 export interface DocumentQueue {
   document?: string;
@@ -359,6 +359,7 @@ export interface DocumentQueue {
   of: number;
   next: string;
   unbuilt: number;
+  saved: boolean;
 }
 
 /** A variant of a test played: the step it changes and how, how the site took it, and at which step. */
