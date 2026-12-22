@@ -44,6 +44,7 @@ import org.jtools.jtests.core.script.JavaNames;
 import org.jtools.jtests.core.port.TestExecutor.TestOutcome;
 import org.jtools.jtests.core.port.TestExecutor.TestResult;
 import org.jtools.jtests.core.script.JUnitTestWriter;
+import org.jtools.jtests.core.script.TestEnvironment;
 import org.jtools.jtests.core.step.BrowserStep;
 
 /**
@@ -57,7 +58,7 @@ public final class RunEvidence {
 
     /** The run folder's subfolder the tests write into: never listed, never served. */
     public static final String RAW = "raw";
-    static final String TRACE = "-trace.zip", BROWSER_LOG = "-browser.log";
+    static final String TRACE = TestEnvironment.TRACE, BROWSER_LOG = TestEnvironment.BROWSER_LOG;
     /** The longest a line the browser told is shown: what is past it is cut, once the login is scrubbed. */
     static final int LONGEST_TOLD = 2000;
     /** The kinds of line that say the page when the test failed, rather than something the browser told. */
@@ -155,13 +156,13 @@ public final class RunEvidence {
     private static Map<String, String> forms(Credentials login) {
         Map<String, String> forms = new LinkedHashMap<>();
         // shorter, a credential would replace ordinary words: Credentials.scrub keeps it too
-        if (login.password().length() >= 3) {
-            if (login.username().length() >= 3) {
+        if (login.password().length() >= Credentials.SCRUBBED_FROM_LENGTH) {
+            if (login.username().length() >= Credentials.SCRUBBED_FROM_LENGTH) {
                 forms.put(base64(login.username() + ":" + login.password()), base64(BrowserStep.USERNAME + ":" + BrowserStep.PASSWORD));
             }
             formsOf(login.password(), BrowserStep.PASSWORD, forms);
         }
-        if (login.username().length() >= 3) formsOf(login.username(), BrowserStep.USERNAME, forms);
+        if (login.username().length() >= Credentials.SCRUBBED_FROM_LENGTH) formsOf(login.username(), BrowserStep.USERNAME, forms);
         return forms;
     }
 
@@ -240,7 +241,7 @@ public final class RunEvidence {
 
     /** What a failed test left, read from the run's folder: see {@link Failure}. */
     static Failure failure(Path runFolder, String testClass, int step) {
-        String screenshot = testClass + "-step-" + step + ".png";
+        String screenshot = testClass + TestEnvironment.SCREENSHOT_OF_STEP + step + TestEnvironment.SCREENSHOT;
         String trace = testClass + TRACE;
         Path log = runFolder.resolve(testClass + BROWSER_LOG);
         String url = "", title = "";

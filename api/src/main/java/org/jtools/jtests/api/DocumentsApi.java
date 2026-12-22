@@ -39,7 +39,6 @@ import org.jtools.jtests.core.document.DocumentTests;
 import org.jtools.jtests.core.document.DocumentText;
 import org.jtools.jtests.core.document.Documents;
 import org.jtools.jtests.core.prompt.ProposalPrompt;
-import org.jtools.jtests.core.workbench.SavedTest;
 import org.jtools.jtests.core.workbench.Site;
 import org.jtools.jtests.core.workbench.TestSuite;
 
@@ -160,15 +159,14 @@ final class DocumentsApi {
      */
     static Map<String, Object> documents(JTests application, Site site, Locale language) {
         Documents.Reading reading = application.documents().reading(site.id());
-        Set<String> tests = application.workbench().library().tests(site.id()).stream().map(SavedTest::name).collect(Collectors.toSet());
+        Set<String> tests = application.documents().builtTests(site.id());
         Set<String> suites = application.workbench().library().suites(site.id()).stream().map(TestSuite::name).collect(Collectors.toSet());
         Map<String, Object> out = Json.obj();
         out.put("site", site.id());
         out.put("askFirst", application.documentsAskFirst());
         // a small model leaves actions out of the tests it proposes: the page says so, and which models do better
         out.put("smallModel", application.documentsModelSmall());
-        // the tests a proposal can start after: those whose steps Build can play
-        out.put("continuable", application.workbench().library().tests(site.id()).stream().filter(SavedTest::demoable).map(SavedTest::name).toList());
+        out.put("continuable", application.documents().continuable(site.id()));
         // the model names the site's pages, links and buttons from its map: an analysed site's proposals are better
         out.put("siteAnalysed", !application.siteMaps().forPrompt(site).analysedAt().isEmpty());
         Map<String, Object> read = Json.obj();

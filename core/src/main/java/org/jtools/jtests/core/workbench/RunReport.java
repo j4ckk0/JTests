@@ -87,7 +87,7 @@ public final class RunReport {
         // a step's display name is numbered already: "4. Save it"
         String name = number > 0 ? OneLine.of(failed.displayName()).replaceFirst("^" + number + "\\.\\s*", "") : OneLine.of(failed.displayName());
         md.append("## ").append(testClass).append(": failed").append(number > 0 ? " at step " + number : "").append(": ").append(name).append("\n\n");
-        Optional<PlanStep> step = planStep(plan, number);
+        Optional<PlanStep> step = plan == null ? Optional.empty() : plan.step(number);
         step.map(PlanStep::expected).ifPresent(expected -> md.append("**Expected:** ").append(OneLine.of(expected.caption()))
                 .append(" (`").append(expected.describe()).append("`)\n\n"));
         md.append("**What happened:** ").append(failed.message() == null ? "no message" : OneLine.of(failed.message())).append("\n\n");
@@ -153,11 +153,6 @@ public final class RunReport {
         return text.replace("```", "'''");
     }
 
-    private static Optional<PlanStep> planStep(TestPlan plan, int number) {
-        if (plan == null) return Optional.empty();
-        int index = number - plan.firstStepNumber();
-        return index >= 0 && index < plan.steps().size() ? Optional.of(plan.steps().get(index)) : Optional.empty();
-    }
 
     private static String verdict(RunRecord run) {
         return switch (run.status()) {

@@ -225,7 +225,7 @@ public final class JTests {
         ownAddress.refuseItself(site.url());
         Said refusal = nameRefusal(site.id(), name);
         if (refusal != null) throw new JTestsException(refusal);
-        if (workbench.library().tests(site.id()).stream().noneMatch(saved -> saved.name().equals(from) && saved.demoable())) {
+        if (!documents.continuable(site.id()).contains(from)) {
             throw new JTestsException(Said.of("documents.noStepsToContinue", from));
         }
         TestPlan earlier = workbench.library().plan(site.id(), from);

@@ -38,6 +38,7 @@ import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.OwnAddress;
 import org.jtools.jtests.core.Said;
+import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.TestExecutor.TestExecutionException;
 import org.jtools.jtests.core.port.TestExecutor;
@@ -165,17 +166,25 @@ public final class RunScheduler {
         return workspace.runFailures(siteId, find(siteId, id));
     }
 
+    /** A run as its page shows it ({@link RunDetail}). */
+    public RunDetail detail(String siteId, String id) {
+        RunRecord run = find(siteId, id);
+        Map<String, RunEvidence.Failure> failures = workspace.runFailures(siteId, run);
+        Map<String, String> expected = new HashMap<>();
+        failures.values().forEach(failure -> expected.put(failure.testClass(), expected(siteId, failure.testClass(), failure.step())));
+        // the screenshots shown under their step are not shown again below the steps
+        List<String> others = screenshots(siteId, id).stream()
+                .filter(name -> failures.values().stream().noneMatch(failure -> name.equals(failure.screenshot()))).toList();
+        return new RunDetail(run, failures, expected, others);
+    }
+
     /**
      * What a test's step expected, as its plan says now: its caption and its check, as the report says them; empty
      * for a step with no expected result, a test written by hand, or one no longer kept.
      */
     public String expected(String siteId, String testClass, int step) {
-        return workspace.testRecord(siteId, testClass).map(TestRecord::plan).map(plan -> {
-            int index = step - plan.firstStepNumber();
-            if (index < 0 || index >= plan.steps().size() || plan.steps().get(index).expected() == null) return "";
-            var expected = plan.steps().get(index).expected();
-            return expected.caption() + " (" + expected.describe() + ")";
-        }).orElse("");
+        return workspace.testRecord(siteId, testClass).map(TestRecord::plan).flatMap(plan -> plan.step(step))
+                .map(PlanStep::expected).map(expected -> expected.caption() + " (" + expected.describe() + ")").orElse("");
     }
 
     /** The trace a run's failed test left, scrubbed, as a zip: for Playwright's Trace Viewer. */

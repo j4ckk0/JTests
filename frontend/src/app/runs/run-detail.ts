@@ -106,7 +106,7 @@ import { RunsState } from './runs';
                       } @else if (evidence.trace) {
                         <div class="row">
                           <button type="button" class="secondary" (click)="showTrace(result.testClass)" [disabled]="!!call.busy()">{{ 'runs.showTrace' | t }}</button>
-                          <a class="button secondary" [href]="traceUrl(result.testClass)" [download]="result.testClass + '-trace.zip'">{{ 'runs.downloadTrace' | t }}</a>
+                          <a class="button secondary" [href]="traceUrl(result.testClass)" download>{{ 'runs.downloadTrace' | t }}</a>
                         </div>
                         <p class="muted">{{ 'runs.traceHint' | t }}</p>
                       } @else {

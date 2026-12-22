@@ -24,6 +24,7 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import org.jtools.jtests.core.JTestsException;
@@ -72,6 +73,12 @@ public record TestPlan(String className, String request, URI url, URI origin, Li
      * chat, the browser, the test file and the report show.
      */
     public int stepNumber(int index) { return firstStepNumber() + index; }
+
+    /** Its step of that number ({@link #stepNumber}); none for opening the site, the login, or a number past its last. */
+    public Optional<PlanStep> step(int number) {
+        int index = number - firstStepNumber();
+        return index >= 0 && index < steps.size() ? Optional.of(steps.get(index)) : Optional.empty();
+    }
 
     /** How many checks its steps hold: their expected results, and the steps that are checks themselves. */
     public int checks() {

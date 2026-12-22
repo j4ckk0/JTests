@@ -115,7 +115,7 @@ describe('Runs', () => {
     expect(evidence.textContent).toContain("What the browser told (1 line)");
     expect(evidence.textContent).toContain('POST http://shop.test/orders');
     expect(evidence.querySelector('img')?.getAttribute('src')).toContain('name=OrderTea-step-5.png');
-    expect(evidence.querySelector('a[download="OrderTea-trace.zip"]')?.getAttribute('href')).toBe(
+    expect(evidence.querySelector('a[download][href^="api/runs/trace"]')?.getAttribute('href')).toBe(
       'api/runs/trace?site=shop&id=' + ENDED.id + '&test=OrderTea');
 
     const tab = { opener: {}, location: { href: '' }, close: () => undefined } as unknown as Window;

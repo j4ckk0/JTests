@@ -44,6 +44,7 @@ import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.script.JavaNames;
+import org.jtools.jtests.core.script.TestEnvironment;
 import org.jtools.jtests.core.step.InvalidStepException;
 
 /**
@@ -62,7 +63,8 @@ public final class Workspace {
     /** How many past runs of a site are listed, and searched for a test's last result. */
     static final int RUNS_LISTED = 30;
     /** A failed step's screenshot, as the test class names it: {@code <class>-step-<n>.png}. */
-    private static final Pattern SCREENSHOT = Pattern.compile("[A-Za-z_$][A-Za-z0-9_$]{0,99}-step-[0-9]{1,3}\\.png");
+    private static final Pattern SCREENSHOT = Pattern.compile("[A-Za-z_$][A-Za-z0-9_$]{0,99}" + Pattern.quote(TestEnvironment.SCREENSHOT_OF_STEP)
+            + "[0-9]{1,3}" + Pattern.quote(TestEnvironment.SCREENSHOT));
     private static final DateTimeFormatter RUN_TIME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
     private static final String JAVA = ".java", JSON = ".json";
     /** What a name checked is the name of, said in a refusal. */

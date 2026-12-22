@@ -250,7 +250,7 @@ public final class JUnitTestWriter {
                             if (reports != null && !reports.isBlank()) {
                                 try {
                                     page.screenshot(new Page.ScreenshotOptions()
-                                            .setPath(Path.of(reports, getClass().getSimpleName() + "-step-" + number + ".png")));
+                                            .setPath(Path.of(reports, getClass().getSimpleName() + "%s" + number + "%s")));
                                 } catch (RuntimeException noScreenshot) {
                                     // the page is gone with the failure: the report goes without its picture
                                 }
@@ -271,7 +271,7 @@ public final class JUnitTestWriter {
                         if (tracing) {
                             tracing = false;
                             try {
-                                context.tracing().stop(new Tracing.StopOptions().setPath(folder.resolve(name + "-trace.zip")));
+                                context.tracing().stop(new Tracing.StopOptions().setPath(folder.resolve(name + "%s")));
                             } catch (RuntimeException noTrace) {
                                 // the browser is gone with the failure: the report goes without its trace
                             }
@@ -285,7 +285,7 @@ public final class JUnitTestWriter {
                         }
                         lines.addAll(told);
                         try {
-                            Files.write(folder.resolve(name + "-browser.log"), lines);
+                            Files.write(folder.resolve(name + "%s"), lines);
                         } catch (IOException unwritten) {
                             // the report goes without what the browser told
                         }
@@ -309,7 +309,8 @@ public final class JUnitTestWriter {
                         String given = System.getenv("%s");
                         return given == null || given.isBlank() ? madeWith : given.strip();
                     }
-                """.formatted(TestEnvironment.EVIDENCE_DIR, TestEnvironment.REPORT_DIR, TestEnvironment.SITE_URL, TestEnvironment.SITE_URL));
+                """.formatted(TestEnvironment.EVIDENCE_DIR, TestEnvironment.REPORT_DIR, TestEnvironment.SCREENSHOT_OF_STEP, TestEnvironment.SCREENSHOT,
+                TestEnvironment.TRACE, TestEnvironment.BROWSER_LOG, TestEnvironment.SITE_URL, TestEnvironment.SITE_URL));
         if (steps.stream().anyMatch(step -> step.lines().stream().anyMatch(line -> line.startsWith(TO_A_PAGE_OF_THE_SITE)))) {
             source.append(onTheSite(test));
         }

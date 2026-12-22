@@ -252,7 +252,7 @@ public final class Documents {
      */
     public DocumentTests startAfter(String siteId, String name, int index, String after) {
         String test = after == null ? "" : after.strip();
-        if (!test.isEmpty() && library.tests(siteId).stream().noneMatch(saved -> saved.name().equals(test) && saved.demoable())) {
+        if (!test.isEmpty() && !continuable(siteId).contains(test)) {
             throw new JTestsException(Said.of("documents.noStepsToContinue", test));
         }
         return change(siteId, name, index, proposal -> proposal.starting(test));
@@ -280,8 +280,7 @@ public final class Documents {
             DocumentTests document = find(siteId, name);
             if (index < 0 || index >= document.proposals().size()) throw new JTestsException(Said.of("documents.noSuchProposal"));
             ProposedTest proposal = document.proposals().get(index);
-            boolean built = !proposal.test().isEmpty() && library.tests(siteId).stream().anyMatch(test -> test.name().equals(proposal.test()));
-            if (built) throw new JTestsException(Said.of("documents.builtAlready", proposal.test()));
+            if (builtTests(siteId).contains(proposal.test())) throw new JTestsException(Said.of("documents.builtAlready", proposal.test()));
             String test = proposal.test().isEmpty() || library.nameRefusal(siteId, proposal.test()) != null
                     ? freeName(siteId, JavaNames.fromWords(shortened(proposal.request()))) : proposal.test();
             ProposedTest named = proposal.choosing(true).named(test);
@@ -357,8 +356,13 @@ public final class Documents {
         }
     }
 
+    /** The site's tests a proposal can start after: those whose steps Build can play, which a test written or edited by hand has not. */
+    public List<String> continuable(String siteId) {
+        return library.tests(siteId).stream().filter(SavedTest::demoable).map(SavedTest::name).toList();
+    }
+
     /** The site's tests saved: a proposal whose test is among them is built. */
-    private Set<String> builtTests(String siteId) {
+    public Set<String> builtTests(String siteId) {
         Set<String> built = new HashSet<>();
         library.tests(siteId).forEach(test -> built.add(test.name()));
         built.remove("");

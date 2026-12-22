@@ -32,7 +32,7 @@ import org.jtools.jtests.core.step.BrowserStep;
 public final class Credentials {
 
     /** Shorter than this, a credential is not scrubbed from texts: it would replace ordinary words. */
-    private static final int SCRUBBED_FROM_LENGTH = 3;
+    public static final int SCRUBBED_FROM_LENGTH = 3;
 
     private final String username;
     private final String password;

@@ -43,11 +43,13 @@ import org.jtools.jtests.core.FailureSummary;
 import org.jtools.jtests.core.plan.PlanEdit;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.script.JUnitTestWriter;
+import org.jtools.jtests.core.script.TestEnvironment;
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.sitemap.SiteMap;
 import org.jtools.jtests.core.sitemap.SiteMaps;
+import org.jtools.jtests.core.workbench.RunDetail;
 import org.jtools.jtests.core.workbench.RunEvidence;
 import org.jtools.jtests.core.workbench.RunRecord;
 import org.jtools.jtests.core.workbench.RunScheduler;
@@ -103,37 +105,24 @@ final class WorkbenchApi {
 
     private WorkbenchApi() {}
 
-    /**
-     * Each failed step's evidence beside its result: what it expected, the page's address and title when it failed,
-     * what the browser told, its screenshot's name, whether its trace and log were kept and whether it left a trace
-     * (RunEvidence); the run's screenshots left are those no step shows.
-     */
-    private static void withEvidence(Map<String, Object> run, String site, Map<String, RunEvidence.Failure> failures, RunScheduler runs) {
-        @SuppressWarnings("unchecked")
-        List<Map<String, Object>> results = (List<Map<String, Object>>) run.get("results");
-        for (Map<String, Object> result : results) {
-            RunEvidence.Failure failure = failures.get((String) result.get("testClass"));
-            if (failure == null || !"failed".equals(result.get("status")) || !Integer.valueOf(failure.step()).equals(result.get("step"))) continue;
-            Map<String, Object> evidence = Json.obj();
-            evidence.put("expected", runs.expected(site, failure.testClass(), failure.step()));
-            evidence.put("pageUrl", failure.pageUrl());
-            evidence.put("pageTitle", failure.pageTitle());
-            evidence.put("screenshot", failure.screenshot());
-            evidence.put("recording", failure.recording().jsonName());
-            evidence.put("trace", failure.trace() != null);
-            evidence.put("told", failure.told().stream().map(told -> {
-                Map<String, Object> line = Json.obj();
-                line.put("step", told.step());
-                line.put("kind", told.kind());
-                line.put("text", told.text());
-                return line;
-            }).toList());
-            result.put("evidence", evidence);
-        }
-        // the screenshots shown under their step are not shown again below the steps
-        @SuppressWarnings("unchecked")
-        List<String> screenshots = (List<String>) run.get("screenshots");
-        run.put("screenshots", screenshots.stream().filter(name -> failures.values().stream().noneMatch(failure -> name.equals(failure.screenshot()))).toList());
+    /** What a failed step left, as the run's page shows it under that step. */
+    private static Map<String, Object> evidence(RunDetail.Evidence evidence) {
+        RunEvidence.Failure failure = evidence.failure();
+        Map<String, Object> out = Json.obj();
+        out.put("expected", evidence.expected());
+        out.put("pageUrl", failure.pageUrl());
+        out.put("pageTitle", failure.pageTitle());
+        out.put("screenshot", failure.screenshot());
+        out.put("recording", failure.recording().jsonName());
+        out.put("trace", failure.trace() != null);
+        out.put("told", failure.told().stream().map(told -> {
+            Map<String, Object> line = Json.obj();
+            line.put("step", told.step());
+            line.put("kind", told.kind());
+            line.put("text", told.text());
+            return line;
+        }).toList());
+        return out;
     }
 
     static void endpoints(WebServer server, JTests application) {
@@ -236,9 +225,16 @@ final class WorkbenchApi {
                 .get(RUNS, ex -> runs.list(ex.query("site", "")).stream().map(run -> run(run, false, ex.language())).toList())
                 .get(RUN, ex -> {
                     String site = ex.query("site", ""), id = ex.query("id", "");
-                    Map<String, Object> run = run(runs.find(site, id), true, ex.language());
-                    run.put("screenshots", runs.screenshots(site, id));
-                    withEvidence(run, site, runs.failures(site, id), runs);
+                    RunDetail detail = runs.detail(site, id);
+                    Map<String, Object> run = run(detail.run(), true, ex.language());
+                    run.put("screenshots", detail.otherScreenshots());
+                    @SuppressWarnings("unchecked")
+                    List<Map<String, Object>> results = (List<Map<String, Object>>) run.get("results");
+                    // the results are written in the run's order: each beside the one it was written from
+                    for (int i = 0; i < results.size(); i++) {
+                        Map<String, Object> written = results.get(i);
+                        detail.evidence(detail.run().results().get(i)).ifPresent(evidence -> written.put("evidence", evidence(evidence)));
+                    }
                     return run;
                 })
                 // the bug report, to read or save as a .md file beside its screenshots
@@ -249,7 +245,7 @@ final class WorkbenchApi {
                 .get(RUN_TRACE, ex -> {
                     String test = ex.query("test", "");
                     return Answer.bytes("application/zip", runs.trace(ex.query("site", ""), ex.query("id", ""), test))
-                            .withHeader("Content-Disposition", "attachment; filename=\"" + test + "-trace.zip\"");
+                            .withHeader("Content-Disposition", "attachment; filename=\"" + test + TestEnvironment.TRACE + "\"");
                 })
                 // the viewer is on this computer: a page opened from elsewhere could not reach it
                 .post(RUN_TRACE_SHOW, ex -> {

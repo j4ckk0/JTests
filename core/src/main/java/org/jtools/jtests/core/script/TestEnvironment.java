@@ -55,6 +55,11 @@ public final class TestEnvironment {
     public static final String EVIDENCE_DIR = "JTESTS_EVIDENCE_DIR";
     /** The folder, in the evidence folder, where the browser writes the trace it records: deleted with it, never shown. */
     public static final String TRACES_IN_PROGRESS = "traces-in-progress";
+    /**
+     * How a failed test names what it leaves, after its class: its step's screenshot {@code OrderTea-step-3.png}, its
+     * trace {@code OrderTea-trace.zip}, what the browser told {@code OrderTea-browser.log}.
+     */
+    public static final String SCREENSHOT_OF_STEP = "-step-", SCREENSHOT = ".png", TRACE = "-trace.zip", BROWSER_LOG = "-browser.log";
     /** The pause between actions of a watched run: slow enough to follow each step. */
     public static final String WATCHED_SLOW_MO = "500";
 
