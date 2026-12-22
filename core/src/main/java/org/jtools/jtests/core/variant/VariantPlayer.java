@@ -87,12 +87,6 @@ public final class VariantPlayer {
      */
     public record Outcome(Variant variant, Verdict verdict, int stepNumber, PageReaction base, PageReaction seen, Said why,
             List<BrowserStep> checks, List<String> errors) {
-        /** One whose why is the browser's message as it is: empty for none. */
-        public Outcome(Variant variant, Verdict verdict, int stepNumber, PageReaction base, PageReaction seen, String why,
-                List<BrowserStep> checks, List<String> errors) {
-            this(variant, verdict, stepNumber, base, seen, why.isEmpty() ? Said.NOTHING : Said.asIs(why), checks, errors);
-        }
-
         public Outcome {
             checks = List.copyOf(checks);
             errors = List.copyOf(errors);

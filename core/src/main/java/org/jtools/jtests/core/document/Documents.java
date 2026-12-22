@@ -21,6 +21,7 @@ package org.jtools.jtests.core.document;
  */
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -30,7 +31,9 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import java.util.logging.Logger;
+import java.util.regex.Pattern;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
@@ -66,6 +69,21 @@ public final class Documents {
     static final int MOST_MAP = 2_500;
     /** The most tests proposed from one document: more than a person builds, fewer than the model could list. */
     static final int MOST_PROPOSALS = 40;
+
+    /** The longest request the user may give a proposal: several actions, each of a few words. */
+    static final int LONGEST_EDIT = 1000;
+
+    /** A part small enough to be merged with the next section, whose model's answer would say little alone. */
+    static final int SMALL_PART = 600;
+
+    /** Where a request goes from what the user does to what the site should show: "…, and check that", "… et vérifier". */
+    private static final Pattern THEN_CHECK = Pattern.compile(
+            "(?iu)(,?\\s+and\\s+(then\\s+)?(check(?!\\s+out)|verify|see|make sure)|,?\\s+then\\s+(check|verify)|\\s*[.:;]\\s+(and\\s+|et\\s+)?(check|verify|v[ée]rifier)"
+            + "|,?\\s+et\\s+(puis\\s+)?(v[ée]rifier|voir|s'assurer)|,?\\s+puis\\s+v[ée]rifier)\\b.*");
+
+    /** Who does it, which a model often says first and a test's name does without: "The user", "L'utilisateur", "Je". */
+    private static final Pattern WHO = Pattern.compile(
+            "(?iu)^\\s*(the\\s+user|a\\s+user|user|l['’]utilisateur|un\\s+utilisateur|une\\s+utilisateur|utilisateur|il|elle|je|on)\\s+");
 
     /**
      * A site's reading of a document: under way, with how many of its parts were read of how many; or how it ended —
@@ -230,36 +248,27 @@ public final class Documents {
         }
     }
 
-    /** The longest request the user may give a proposal: several actions, each of a few words. */
-    static final int LONGEST_EDIT = 1000;
-
     /**
-     * A proposal's request as the user changed it — the actions it missed, its words —: one action per line becomes
-     * actions between semicolons. A proposal built already keeps the request it was built from.
+     * A proposal as the user changed it, both kept or neither: its request — the actions it missed, its words; one
+     * action per line becomes actions between semicolons —, and the saved test it starts after — Build plays its
+     * steps first —, empty for the site's first page. A test written or edited by hand has no steps Build can play:
+     * refused. A proposal built already keeps what it was built from.
      */
-    public DocumentTests edit(String siteId, String name, int index, String request) {
+    public DocumentTests edit(String siteId, String name, int index, String request, String after) {
         // the site's login typed in an action is kept as its placeholder, as everywhere else JTests keeps a test
         String typed = request == null ? "" : sites.login(siteId).scrub(request);
         String actions = String.join("; ", typed.strip().lines().map(String::strip).filter(line -> !line.isEmpty()).toList());
         if (actions.isEmpty()) throw new JTestsException(Said.of("documents.emptyRequest"));
         if (actions.length() > LONGEST_EDIT) throw new JTestsException(Said.of("documents.longRequest", LONGEST_EDIT));
-        return change(siteId, name, index, proposal -> proposal.asking(actions));
-    }
-
-    /**
-     * The saved test a proposal starts after — Build plays its steps first, then the proposal's actions —, empty for
-     * the site's first page. A test written by hand, or edited by hand since, has no steps Build can play: refused.
-     */
-    public DocumentTests startAfter(String siteId, String name, int index, String after) {
         String test = after == null ? "" : after.strip();
         if (!test.isEmpty() && !continuable(siteId).contains(test)) {
             throw new JTestsException(Said.of("documents.noStepsToContinue", test));
         }
-        return change(siteId, name, index, proposal -> proposal.starting(test));
+        return change(siteId, name, index, proposal -> proposal.asking(actions).starting(test));
     }
 
     /** A proposal not built yet, changed and kept. */
-    private DocumentTests change(String siteId, String name, int index, java.util.function.UnaryOperator<ProposedTest> change) {
+    private DocumentTests change(String siteId, String name, int index, UnaryOperator<ProposedTest> change) {
         synchronized (records) {
             DocumentTests document = find(siteId, name);
             if (index < 0 || index >= document.proposals().size()) throw new JTestsException(Said.of("documents.noSuchProposal"));
@@ -339,17 +348,18 @@ public final class Documents {
         synchronized (records) {
             DocumentTests document = find(siteId, name);
             List<ProposedTest> proposals = document.proposals();
-            Set<String> built = builtTests(siteId);
-            built.add(after == null ? "" : after);
-            built.remove("");
+            String passed = after == null ? "" : after;
+            // built, or passed over: the test after is either
+            Set<String> done = builtTests(siteId);
+            if (!passed.isEmpty()) done.add(passed);
             int from = 0;
             for (int index = 0; index < proposals.size(); index++) {
-                if (built.contains(after) && proposals.get(index).test().equals(after)) from = index + 1;
+                if (!passed.isEmpty() && proposals.get(index).test().equals(passed)) from = index + 1;
             }
             for (int pass = 0; pass < 2; pass++) {
                 for (int index = pass == 0 ? from : 0; index < (pass == 0 ? proposals.size() : from); index++) {
                     ProposedTest proposal = proposals.get(index);
-                    if (proposal.chosen() && !built.contains(proposal.test())) return index;
+                    if (proposal.chosen() && !done.contains(proposal.test())) return index;
                 }
             }
             throw new JTestsException(Said.of("documents.noneToBuild", document.file()));
@@ -430,9 +440,6 @@ public final class Documents {
         return candidate;
     }
 
-    /** A part small enough to be merged with the next section, whose model's answer would say little alone. */
-    static final int SMALL_PART = 600;
-
     /**
      * The document's parts, each of its sections in order: a part ends where a heading does, once it holds
      * {@link #SMALL_PART} characters — a small model keeps to the section it reads —, and never goes past {@code most};
@@ -470,15 +477,6 @@ public final class Documents {
         return dot > 0 ? name.substring(0, dot) : name;
     }
 
-    /** Where a request goes from what the user does to what the site should show: "…, and check that", "… et vérifier". */
-    private static final java.util.regex.Pattern THEN_CHECK = java.util.regex.Pattern.compile(
-            "(?iu)(,?\\s+and\\s+(then\\s+)?(check(?!\\s+out)|verify|see|make sure)|,?\\s+then\\s+(check|verify)|\\s*[.:;]\\s+(and\\s+|et\\s+)?(check|verify|v[ée]rifier)"
-            + "|,?\\s+et\\s+(puis\\s+)?(v[ée]rifier|voir|s'assurer)|,?\\s+puis\\s+v[ée]rifier)\\b.*");
-
-    /** Who does it, which a model often says first and a test's name does without: "The user", "L'utilisateur", "Je". */
-    private static final java.util.regex.Pattern WHO = java.util.regex.Pattern.compile(
-            "(?iu)^\\s*(the\\s+user|a\\s+user|user|l['’]utilisateur|un\\s+utilisateur|une\\s+utilisateur|utilisateur|il|elle|je|on)\\s+");
-
     /**
      * The words that name a request's test: what the user does, its first six words —
      * "Log in with a wrong password and check…" is LogInWithAWrongPassword.
@@ -486,7 +484,7 @@ public final class Documents {
     static String shortened(String request) {
         String doing = WHO.matcher(THEN_CHECK.matcher(request).replaceFirst("")).replaceFirst("");
         String[] words = (doing.isBlank() ? request : doing).replace("{{username}}", "").replace("{{password}}", "").split("\\s+");
-        return String.join(" ", java.util.Arrays.copyOf(words, Math.min(words.length, 6))).replaceAll("[^\\p{L}\\p{N} ]", " ");
+        return String.join(" ", Arrays.copyOf(words, Math.min(words.length, 6))).replaceAll("[^\\p{L}\\p{N} ]", " ");
     }
 
     /** A request as two requests are compared: small letters, its words alone. */

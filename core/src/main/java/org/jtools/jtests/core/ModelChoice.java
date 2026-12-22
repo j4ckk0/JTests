@@ -25,6 +25,8 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.jtools.jtests.core.port.IntegratedModel;
 import org.jtools.jtests.core.integrated.IntegratedModels;
@@ -42,6 +44,11 @@ import org.jtools.jtests.core.port.ModelSettingsStore;
  * distribution's — are chosen by name and removed through here, so that a removed model is no longer the one chosen.
  */
 public final class ModelChoice {
+
+    /** A model's size in its name: "1.7b", "-7B-", "3b". */
+    private static final Pattern SIZE_IN_NAME = Pattern.compile("(?i)(?<![\\d.])(\\d+(?:\\.\\d+)?)\\s*b(?![a-z])");
+    /** Below this many billion parameters a model is small: it leaves out actions a test needs. */
+    private static final double SMALL_BELOW_BILLIONS = 7;
 
     private final LanguageModels models;
     private final ModelSettingsStore store;
@@ -83,6 +90,21 @@ public final class ModelChoice {
 
     /** The model chosen, without its API key. */
     public ModelSettings modelSettings() { return settings.withApiKey(""); }
+
+    /**
+     * Whether the model chosen is a small one — fewer than 7 billion parameters, as its name says (qwen3:1.7b,
+     * Qwen3-1.7B-Q8_0.gguf) —: a name that says no size is not small.
+     */
+    public boolean isSmall() {
+        ModelSettings chosen = modelSettings();
+        String name = switch (chosen.provider()) {
+            case EMBEDDED -> chosenIntegrated();
+            case OLLAMA, OPENAI_COMPATIBLE -> chosen.model();
+            default -> "";
+        };
+        Matcher size = SIZE_IN_NAME.matcher(name);
+        return size.find() && Double.parseDouble(size.group(1)) < SMALL_BELOW_BILLIONS;
+    }
 
     public boolean apiKeySet() { return !settings.apiKey().isEmpty(); }
 

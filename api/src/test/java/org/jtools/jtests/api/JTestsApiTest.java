@@ -400,9 +400,9 @@ class JTestsApiTest {
         assertEquals(List.of("OrderTea"), documents.get("continuable"));
         assertEquals(false, documents.get("smallModel"), "no model chosen");
 
-        Map<?, ?> edited = (Map<?, ?>) json(DocumentsApi.EDIT, "{\"site\":\"shop\",\"document\":\"Manual\",\"proposal\":0,\"request\":\"Click Basket\\nclick Pay and check that the order is paid\"}");
-        Map<?, ?> after = (Map<?, ?>) json(DocumentsApi.AFTER, "{\"site\":\"shop\",\"document\":\"Manual\",\"proposal\":0,\"after\":\"OrderTea\"}");
-        Map<?, ?> proposal = (Map<?, ?>) ((List<?>) ((Map<?, ?>) ((List<?>) after.get("documents")).getFirst()).get("proposals")).getFirst();
+        Map<?, ?> edited = (Map<?, ?>) json(DocumentsApi.EDIT,
+                "{\"site\":\"shop\",\"document\":\"Manual\",\"proposal\":0,\"request\":\"Click Basket\\nclick Pay and check that the order is paid\",\"after\":\"OrderTea\"}");
+        Map<?, ?> proposal = (Map<?, ?>) ((List<?>) ((Map<?, ?>) ((List<?>) edited.get("documents")).getFirst()).get("proposals")).getFirst();
         assertEquals("Click Basket; click Pay and check that the order is paid", proposal.get("request"), edited.toString());
         assertEquals("OrderTea", proposal.get("after"));
 

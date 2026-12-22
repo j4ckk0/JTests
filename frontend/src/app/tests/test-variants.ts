@@ -74,7 +74,7 @@ const RANDOM_VERDICT: Record<VariantOutcome['verdict'], string> = {
             <p class="muted">{{ play.note }}</p>
           }
           @if (!play.running && play.outcomes.length) {
-            <p class="muted">{{ 'variants.found' | t: play.outcomes.length : differing() }}</p>
+            <p class="muted">{{ 'variants.found' | t: play.outcomes.length : findings() }}</p>
           }
           <ol class="outcomes">
             @for (outcome of play.outcomes; track outcome.name) {
@@ -227,7 +227,7 @@ export class TestVariants {
     return this.play()?.test === this.test();
   }
 
-  protected differing(): number {
+  protected findings(): number {
     return this.play()?.outcomes.filter((outcome) => outcome.found).length ?? 0;
   }
 

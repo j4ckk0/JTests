@@ -1,6 +1,5 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { switchMap } from 'rxjs';
 import { TextPipe } from '@jtools/web';
 import { ApiService, DocumentTests, DocumentsAnswer } from '../api.service';
 import { BuildDraftService } from '../build/build-draft.service';
@@ -55,7 +54,7 @@ import { DocumentsState } from './documents';
               <span class="muted small">{{ 'documents.formats' | t }}</span>
             </div>
           }
-          <input #picker type="file" accept=".txt,.md,.markdown,.html,.htm,.docx,.odt,.pdf,text/plain,text/markdown,text/html,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text" hidden
+          <input #picker type="file" [accept]="accept()" hidden
                  [attr.aria-label]="'documents.fileLabel' | t" (change)="read(picker)" />
           @if (answer.reading.note) {
             <p class="muted">{{ answer.reading.note }}</p>
@@ -251,6 +250,11 @@ export class DocumentDetail {
     this.call.send('documents.sending', this.api.readDocument(this.selection.selectedId(), file), (answer) => this.show(answer));
   }
 
+  /** The file chooser's list: the extensions the server reads. */
+  protected accept(): string {
+    return (this.state.answer()?.accepted ?? []).map((extension) => '.' + extension).join(',');
+  }
+
   protected stop(): void {
     this.call.send('documents.stopping', this.api.stopDocument(this.selection.selectedId()), (answer) => this.show(answer));
   }
@@ -293,14 +297,14 @@ export class DocumentDetail {
     this.editing.set({ document: document.name, index });
   }
 
-  /** The edit kept: the request as typed — the server makes its lines actions —, then the test it starts after. */
+  /** The edit kept, at once: the request as typed — the server makes its lines actions —, and the test it starts after. */
   protected save(document: DocumentTests, index: number): void {
     const site = this.selection.selectedId();
     const request = this.draftText();
     const after = this.draftAfter();
     this.call.send(
       'documents.saving',
-      this.api.editProposal(site, document.name, index, request).pipe(switchMap(() => this.api.proposalAfter(site, document.name, index, after))),
+      this.api.editProposal(site, document.name, index, request, after),
       (answer) => {
         this.show(answer);
         this.editing.set(null);

@@ -348,6 +348,8 @@ export interface DocumentsAnswer {
   siteAnalysed: boolean;
   /** Whether the model chosen is a small one, which leaves actions out of the tests it proposes. */
   smallModel: boolean;
+  /** The files JTests reads, by their extension: txt, md, pdf… */
+  accepted: string[];
   /** The site's tests a proposal can start after: those whose steps Build can play. */
   continuable: string[];
   reading: { document: string; running: boolean; done: number; of: number; note: string };
@@ -710,13 +712,8 @@ export class ApiService {
   }
 
   /** A proposal's request as the user changed it: its actions, one per line or between semicolons. */
-  editProposal(site: string, document: string, proposal: number, request: string): Observable<DocumentsAnswer> {
-    return this.http.post<DocumentsAnswer>('api/documents/edit', { site, document, proposal, request });
-  }
-
-  /** The saved test a proposal starts after; empty for the site's first page. */
-  proposalAfter(site: string, document: string, proposal: number, after: string): Observable<DocumentsAnswer> {
-    return this.http.post<DocumentsAnswer>('api/documents/after', { site, document, proposal, after });
+  editProposal(site: string, document: string, proposal: number, request: string, after: string): Observable<DocumentsAnswer> {
+    return this.http.post<DocumentsAnswer>('api/documents/edit', { site, document, proposal, request, after });
   }
 
   /** Where a test stands among those chosen from its document; no document when none proposed it. */

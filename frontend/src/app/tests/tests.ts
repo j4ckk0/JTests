@@ -3,7 +3,7 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { TextPipe } from '@jtools/web';
 import { ApiService } from '../api.service';
 import { CallStatus } from '../shared/call-status';
-import { CheckAll, CheckedItems, ticked } from '../shared/checked-items';
+import { CheckAll, CheckedItems, showsOneOf, ticked } from '../shared/checked-items';
 import { DeleteButton } from '../shared/delete-button';
 import { DialogsService } from '../shared/dialogs.service';
 import { ListDetail } from '../shared/list-detail';
@@ -138,7 +138,7 @@ export class Tests {
     const site = this.selection.selectedId();
     this.checks.deleteChecked(this.call, (name) => this.api.deleteTest(site, name), (deleted) => {
       this.state.load(site);
-      if (this.state.shown() && deleted.includes(this.state.shown()!)) void this.router.navigate(['/tests']);
+      if (showsOneOf(this.router, deleted.map((name) => ['/tests', name]))) void this.router.navigate(['/tests']);
     });
   }
 }

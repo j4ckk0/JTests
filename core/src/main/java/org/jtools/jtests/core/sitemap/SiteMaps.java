@@ -41,8 +41,8 @@ import org.jtools.jtests.core.StoppableWork;
 import org.jtools.jtests.core.WebAddress;
 import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.port.Browsers;
-import org.jtools.jtests.core.port.LanguageModel.ModelException;
 import org.jtools.jtests.core.port.LanguageModel;
+import org.jtools.jtests.core.port.LanguageModel.ModelException;
 import org.jtools.jtests.core.workbench.Site;
 import org.jtools.jtests.core.workbench.Workspace;
 

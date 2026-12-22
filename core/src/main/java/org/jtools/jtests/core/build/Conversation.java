@@ -29,8 +29,6 @@ import static org.jtools.jtests.core.build.CommandCheck.stepOf;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.Queue;
-import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
@@ -47,6 +45,7 @@ import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.StoppableWork;
 import org.jtools.jtests.core.build.BuildSession.TestToSave;
 import org.jtools.jtests.core.build.ChatEntry.Kind;
+import org.jtools.jtests.core.build.WaitingMessages.Message;
 import org.jtools.jtests.core.build.CommandCheck.ReadBack;
 import org.jtools.jtests.core.build.chat.ChatCommand;
 import org.jtools.jtests.core.build.chat.ChangeOrAdd;
@@ -89,29 +88,24 @@ public final class Conversation {
 
     /** Whether the builder is at work on a message: set as it starts under the session's lock, read and unset without it. */
     private volatile boolean working;
-    /** Whether the messages enqueued are being taken, once the builder has finished: the page still reads the state again meanwhile. */
-    private volatile boolean draining;
     /** The builder's job, a new one each time it is set to work: Stop asks it to stop, and cuts its wait short. */
     private volatile StoppableWork job = new StoppableWork(STOPPED);
-    /** The user's messages sent while the builder works, in order, each with what it asks: taken once it has finished. */
-    private final Queue<Enqueued> queued = new ConcurrentLinkedQueue<>();
     /**
-     * The step the chat asked the user about — an element with none of their words, a page it went to that looks wrong,
-     * a check kept that fails — while messages were waiting: they wait for the answer, never built on a step the user
-     * may take back. 0 for none.
+     * The user's messages sent while the builder works, held when the chat asked about a step — an element with none of
+     * their words, a page it went to that looks wrong, a check kept that fails — until the user answers.
      */
-    private volatile int heldFor;
+    private final WaitingMessages waiting = new WaitingMessages();
     /**
      * The order that stopped for want of the site's login, with its words: taken again once it is given, as it was —
      * never read again from its words, which may not read back as it (several edits) —; null when none waits.
      */
-    private volatile Enqueued waitingForLogin;
+    private volatile Message waitingForLogin;
     /** The test before the user began showing what it does: one undo takes the whole showing back. */
     private volatile TestPlan beforeShowing;
     /** The steps the user has shown since "let me show you": a new test has no plan before them to count from. */
     private final AtomicInteger stepsShown = new AtomicInteger();
     /** The order being taken, with its words: what waits for the login when the builder stops for want of it. */
-    private volatile Enqueued taking;
+    private volatile Message taking;
     /** A change JTests read with the model and said back, and the test as it was then: done on a yes; null when none waits. */
     private volatile Proposal proposed;
     /**
@@ -225,7 +219,7 @@ public final class Conversation {
         if (state.testName().isEmpty()) throw new JTestsException(Said.of("chat.chooseTest"));
         refuseItself.accept(state.url());
         if (working) return enqueue(command, message);
-        if (heldFor > 0 && command.effect() != ChatCommand.Effect.QUESTION) return answerTheHold(command, message, chosen);
+        if (waiting.isHeld() && command.effect() != ChatCommand.Effect.QUESTION) return answerTheHold(command, message, chosen);
         // steps found by the model need one: refused at once, before the site is opened and the test played
         if (needsTheModel(command)) session.requireModel();
         // "what does the borrow step check?": the step its words name explained, else the list shown
@@ -238,7 +232,7 @@ public final class Conversation {
             session.addToChat(Kind.USER, message);
             return session.addToChat(Kind.INFO, Said.of("chat.showingSayDone"));
         }
-        taking = new Enqueued(command, message, null, chosen);
+        taking = new Message(command, message, null, chosen);
         // a change said back waits for its answer: any other message drops it — a question about the steps does not
         Proposal waiting = proposed;
         boolean question = effect == ChatCommand.Effect.QUESTION;
@@ -474,7 +468,7 @@ public final class Conversation {
     record Choice(String sentence, TestPlan plan) {}
 
     /** A change read with the model, waiting for the user's yes, and the test it was read on. */
-    private record Proposal(ChatCommand command, TestPlan plan) {}
+    record Proposal(ChatCommand command, TestPlan plan) {}
 
     /**
      * The edit the model read, said back with the steps it touches, for the user to say yes: refused at once when it
@@ -547,11 +541,7 @@ public final class Conversation {
         now.stop();
         proposed = null;
         choosing = null;
-        heldFor = 0;
-        if (!queued.isEmpty()) {
-            queued.clear();
-            session.addToChatAtOnce(Kind.INFO, Said.of("chat.enqueuedDropped"));
-        }
+        if (waiting.dropAll()) session.addToChatAtOnce(Kind.INFO, Said.of("chat.enqueuedDropped"));
         return session.withTheChatNow();
     }
 
@@ -561,12 +551,12 @@ public final class Conversation {
      */
     public void loginGiven(String siteId) {
         if (!session.testSiteId().equals(siteId) || working) return;
-        Enqueued waiting = waitingForLogin;
+        Message stopped = waitingForLogin;
         waitingForLogin = null;
-        if (waiting == null) return;
+        if (stopped == null) return;
         session.addToChat(Kind.INFO, Said.of("chat.loginGiven"));
         try {
-            take(waiting.command(), waiting.message(), waiting.chosen());
+            take(stopped.command(), stopped.message(), stopped.chosen());
         } catch (JTestsException refused) {
             session.addToChat(Kind.of(refused), refused.said());
         }
@@ -578,7 +568,7 @@ public final class Conversation {
     }
 
     /** Whether the conversation is at work — the builder on a message, or the enqueued ones being taken: the state says so. */
-    boolean isBusy() { return working || draining; }
+    boolean isBusy() { return working || waiting.isDraining(); }
 
     /**
      * The messages waiting — for the site's login, for the builder, for an answer — forgotten, and the orders to undo:
@@ -586,9 +576,8 @@ public final class Conversation {
      */
     void forgetTheWaiting() {
         waitingForLogin = null;
-        heldFor = 0;
         // messages held for the test left are about that test, never the next one
-        queued.clear();
+        waiting.dropAll();
         proposed = null;
         choosing = null;
         history.forget();
@@ -611,14 +600,14 @@ public final class Conversation {
      * say again once it is given.
      */
     private BuildState runBuilder(Said said, Consumer<TestBuilder> task, TestPlan before) {
-        Enqueued asked = taking != null && taking.message().equals(said) ? taking : new Enqueued(ChatCommand.read(said.english()), said, null);
+        Message asked = taking != null && taking.message().equals(said) ? taking : new Message(ChatCommand.read(said.english()), said, null);
         // the builder says why it stopped, a login missing included
         return onTheBuilderThread(said, asked, now -> {
             TestBuilder builder = new TestBuilder(session, now, keep);
             try {
                 task.accept(builder);
             } finally {
-                heldFor = builder.awaitsAnswer();
+                waiting.holdFor(builder.awaitsAnswer());
             }
         }, () -> history.record(before, session.planNow(), said.scrubbed(session::scrub)));
     }
@@ -627,13 +616,13 @@ public final class Conversation {
      * Work on the builder's thread, the conversation working until it ends: {@code asked} taken again once a missing
      * login is given, {@code afterwards} run whatever happened, then the messages enqueued meanwhile taken.
      */
-    private BuildState onTheBuilderThread(Said said, Enqueued asked, Consumer<StoppableWork> work, Runnable afterwards) {
+    private BuildState onTheBuilderThread(Said said, Message asked, Consumer<StoppableWork> work, Runnable afterwards) {
         StoppableWork now = new StoppableWork(STOPPED);
         return onTheBuilderThread(said, asked, now, true, () -> work.accept(now), afterwards);
     }
 
-    /** The work of {@link #onTheBuilderThread(Said, Enqueued, Consumer, Runnable)} under {@code now}; a demo ended first when {@code endTheDemo}. */
-    private BuildState onTheBuilderThread(Said said, Enqueued asked, StoppableWork now, boolean endTheDemo, Runnable work, Runnable afterwards) {
+    /** The work of {@link #onTheBuilderThread(Said, Message, Consumer, Runnable)} under {@code now}; a demo ended first when {@code endTheDemo}. */
+    private BuildState onTheBuilderThread(Said said, Message asked, StoppableWork now, boolean endTheDemo, Runnable work, Runnable afterwards) {
         session.handToTheBuilder(said, () -> {
             working = true;
             job = now;
@@ -649,12 +638,13 @@ public final class Conversation {
                 session.addToChat(Kind.PROBLEM, Said.of("chat.wentWrong", String.valueOf(unexpected.getMessage())));
             } finally {
                 afterwards.run();
-                draining = true;
-                working = false;
+                // draining before the builder is free: the conversation never looks idle in between
                 try {
-                    takeTheEnqueued();
+                    waiting.draining(() -> {
+                        working = false;
+                        takeTheEnqueued();
+                    });
                 } finally {
-                    draining = false;
                     session.publishAgain();
                 }
             }
@@ -669,7 +659,7 @@ public final class Conversation {
      */
     private BuildState startShowing(Said message, TestPlan before) {
         Credentials login = siteLogin();
-        return onTheBuilderThread(message, new Enqueued(new ChatCommand.ShowYou(), message, null), now -> {
+        return onTheBuilderThread(message, new Message(new ChatCommand.ShowYou(), message, null), now -> {
             session.addToChat(Kind.INFO, Said.of("chat.showingOpens"));
             beforeShowing = before;
             stepsShown.set(0);
@@ -737,7 +727,7 @@ public final class Conversation {
 
     /** A question answered on the builder's thread, so that Stop cuts it short and messages sent meanwhile wait: nothing changed, a demo left on. */
     private BuildState ask(Said message, String question) {
-        Enqueued asked = taking != null && taking.message().equals(message) ? taking : new Enqueued(new ChatCommand.Ask(question), message, null);
+        Message asked = taking != null && taking.message().equals(message) ? taking : new Message(new ChatCommand.Ask(question), message, null);
         StoppableWork now = new StoppableWork(STOPPED);
         return onTheBuilderThread(message, asked, now, false, () -> QuestionAnswerer.answer(session, now, question), () -> {});
     }
@@ -755,20 +745,12 @@ public final class Conversation {
         };
     }
 
-    /** A message enqueued: what it asks, and the words the chat shows for it. */
-    private record Enqueued(ChatCommand command, Said message, Proposal answering, boolean chosen) {
-
-        Enqueued(ChatCommand command, Said message, Proposal answering) {
-            this(command, message, answering, false);
-        }
-    }
-
     /**
      * A message sent while the builder works: said in the conversation as enqueued, and taken once it has finished.
      * Never waits for the builder.
      */
     private BuildState enqueue(ChatCommand command, Said message) {
-        queued.add(new Enqueued(command, message, proposed));
+        waiting.add(new Message(command, message, proposed));
         return session.addToChatAtOnce(Kind.QUEUED, Said.of("chat.enqueued", message));
     }
 
@@ -777,12 +759,12 @@ public final class Conversation {
      * chat asked about a step: they then wait for the user's answer ({@link #answerTheHold}).
      */
     private void takeTheEnqueued() {
-        if (heldFor > 0) {
-            if (queued.isEmpty()) heldFor = 0;
-            else session.addToChat(Kind.INFO, Said.count("chat.enqueuedHeld", queued.size(), heldFor));
+        if (waiting.isHeld()) {
+            if (waiting.isEmpty()) waiting.release();
+            else session.addToChat(Kind.INFO, Said.count("chat.enqueuedHeld", waiting.count(), waiting.heldFor()));
             return;
         }
-        for (Enqueued next = queued.poll(); next != null; next = queued.poll()) {
+        for (Message next = waiting.next(); next != null; next = waiting.next()) {
             try {
                 boolean answer = next.command() instanceof ChatCommand.Yes || next.command() instanceof ChatCommand.No;
                 if (answer && next.answering() != proposed) {
@@ -806,7 +788,7 @@ public final class Conversation {
      * taken first. The messages then follow, in order.
      */
     private BuildState answerTheHold(ChatCommand command, Said message, boolean chosen) {
-        heldFor = 0;
+        waiting.release();
         BuildState done;
         if (command instanceof ChatCommand.Yes && proposed == null) {
             session.addToChat(Kind.USER, message);
@@ -829,12 +811,7 @@ public final class Conversation {
     /** The messages held until the user answered, taken now that the builder is free. */
     private void takeTheHeld() {
         if (working) return;
-        draining = true;
-        try {
-            takeTheEnqueued();
-        } finally {
-            draining = false;
-        }
+        waiting.draining(this::takeTheEnqueued);
     }
 
     /**

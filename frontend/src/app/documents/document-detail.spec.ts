@@ -11,7 +11,7 @@ import { DocumentDetail } from './document-detail';
 import { Documents } from './documents';
 
 const NOTHING: DocumentsAnswer = {
-  site: 'shop', askFirst: false, siteAnalysed: true, smallModel: false, continuable: ['AddToCart'], reading: { document: '', running: false, done: 0, of: 0, note: '' }, documents: [],
+  site: 'shop', askFirst: false, siteAnalysed: true, smallModel: false, accepted: ['txt', 'md', 'pdf'], continuable: ['AddToCart'], reading: { document: '', running: false, done: 0, of: 0, note: '' }, documents: [],
 };
 const MANUAL: DocumentsAnswer = {
   ...NOTHING,
@@ -55,7 +55,7 @@ describe('DocumentDetail', () => {
     return { harness, http, page, button };
   }
 
-  it('asks once before a document goes to a model on the internet', async () => {
+  it('asks before the site\'s documents go to a model on the internet, and takes one once they may', async () => {
     const { harness, http, page, button } = await opened({ ...NOTHING, askFirst: true });
     expect(page.textContent).toContain("the document's text would be sent to it");
     expect(button('Choose a document…')).toBeUndefined();
@@ -197,11 +197,8 @@ describe('DocumentDetail', () => {
     button('Save')!.click();
     const edited = http.expectOne('api/documents/edit');
     expect(edited.request.body).toEqual({ site: 'shop', document: 'TeaShopManual', proposal: 0,
-      request: 'Click Add to cart on the Backpack\nclick the cart and check that the Backpack is listed' });
-    edited.flush(MANUAL);
-    const started = http.expectOne('api/documents/after');
-    expect(started.request.body).toEqual({ site: 'shop', document: 'TeaShopManual', proposal: 0, after: 'AddToCart' });
-    started.flush({ ...MANUAL, documents: [{ ...MANUAL.documents[0], proposals: MANUAL.documents[0].proposals.map((proposal, place) =>
+      request: 'Click Add to cart on the Backpack\nclick the cart and check that the Backpack is listed', after: 'AddToCart' });
+    edited.flush({ ...MANUAL, documents: [{ ...MANUAL.documents[0], proposals: MANUAL.documents[0].proposals.map((proposal, place) =>
       place === 0 ? { ...proposal, request: 'Click Add to cart on the Backpack; click the cart and check that the Backpack is listed', after: 'AddToCart' } : proposal) }] });
     harness.detectChanges();
     expect(page.querySelector('.editing')).toBeNull();

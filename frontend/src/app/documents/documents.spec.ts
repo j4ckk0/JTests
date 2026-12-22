@@ -9,7 +9,7 @@ import { SiteSelectionService } from '../site-selection.service';
 import { answerSharedState } from '../testing';
 
 const TWO: DocumentsAnswer = {
-  site: 'shop', askFirst: false, siteAnalysed: true, smallModel: false, continuable: [],
+  site: 'shop', askFirst: false, siteAnalysed: true, smallModel: false, accepted: ['txt', 'pdf'], continuable: [],
   reading: { document: '', running: false, done: 0, of: 0, note: '' },
   documents: [
     { name: 'TeaShopManual', file: 'Tea shop manual.md', partsUnread: 0, suite: false, proposals: [

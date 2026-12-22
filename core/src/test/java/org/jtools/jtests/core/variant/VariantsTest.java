@@ -30,6 +30,7 @@ import java.net.URI;
 import java.util.List;
 
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.step.BrowserStep;
@@ -52,7 +53,7 @@ class VariantsTest {
                     PlanStep.of(new BrowserStep(StepAction.CLICK, Target.role("link", "Done"), null, "Done"))));
 
     private static Outcome outcome(Verdict verdict, int step) {
-        return new Outcome(new Variant("PayRentStep2Max", 2, Variant.Family.LIMIT, "max", VARIANT), verdict, step, null, null, "", List.of(LIMIT), List.of());
+        return new Outcome(new Variant("PayRentStep2Max", 2, Variant.Family.LIMIT, "max", VARIANT), verdict, step, null, null, Said.NOTHING, List.of(LIMIT), List.of());
     }
 
     @Test
@@ -73,16 +74,16 @@ class VariantsTest {
 
     @Test
     void keepsAWalkThatBrokeNothingAsTheClicksItMadeAndAWayThatWorksWholeButNeverOneThatFailed() {
-        Outcome walked = new Outcome(new Variant("PayRentStep2Random", 2, Variant.Family.RANDOM, "random", VARIANT), Verdict.SAME, 3, null, null, "", List.of(), List.of());
+        Outcome walked = new Outcome(new Variant("PayRentStep2Random", 2, Variant.Family.RANDOM, "random", VARIANT), Verdict.SAME, 3, null, null, Said.NOTHING, List.of(), List.of());
         assertEquals(VARIANT, Variants.keptPlan(walked, -1));
-        Outcome broke = new Outcome(walked.variant(), Verdict.BROKE, 3, null, null, "", List.of(), List.of("GET /helpdesk → 500"));
+        Outcome broke = new Outcome(walked.variant(), Verdict.BROKE, 3, null, null, Said.NOTHING, List.of(), List.of("GET /helpdesk → 500"));
         assertEquals("variants.walkBroke", assertThrows(JTestsException.class, () -> Variants.keptPlan(broke, 0)).said().key());
         Variant direct = new Variant("PayRentStep2DirectAddress", 2, Variant.Family.ROUTE, "direct_address", VARIANT);
-        assertEquals(VARIANT, Variants.keptPlan(new Outcome(direct, Verdict.SAME, 2, null, null, "", List.of(), List.of()), -1));
+        assertEquals(VARIANT, Variants.keptPlan(new Outcome(direct, Verdict.SAME, 2, null, null, Said.NOTHING, List.of(), List.of()), -1));
         assertEquals("variants.wayDoesNotWork",
-                assertThrows(JTestsException.class, () -> Variants.keptPlan(new Outcome(direct, Verdict.DIFFERS, 2, null, null, "", List.of(LIMIT), List.of()), 0)).said().key());
+                assertThrows(JTestsException.class, () -> Variants.keptPlan(new Outcome(direct, Verdict.DIFFERS, 2, null, null, Said.NOTHING, List.of(LIMIT), List.of()), 0)).said().key());
         assertEquals("variants.saysNothing",
-                assertThrows(JTestsException.class, () -> Variants.keptPlan(new Outcome(direct, Verdict.UNSURE, 2, null, null, "", List.of(), List.of()), 0)).said().key(),
+                assertThrows(JTestsException.class, () -> Variants.keptPlan(new Outcome(direct, Verdict.UNSURE, 2, null, null, Said.NOTHING, List.of(), List.of()), 0)).said().key(),
                 "a way not tried says nothing, rather than that it does not work");
     }
 
@@ -91,7 +92,7 @@ class VariantsTest {
         assertEquals(VARIANT, Variants.keptPlan(outcome(Verdict.SAME, 4), -1));
         assertThrows(JTestsException.class, () -> Variants.keptPlan(outcome(Verdict.NOT_ENTERED, 2), 0));
         assertThrows(JTestsException.class, () -> Variants.keptPlan(outcome(Verdict.DIFFERS, 3), 1), "no such check");
-        Outcome nothingShown = new Outcome(outcome(Verdict.DIFFERS, 3).variant(), Verdict.DIFFERS, 3, null, null, "", List.of(), List.of());
+        Outcome nothingShown = new Outcome(outcome(Verdict.DIFFERS, 3).variant(), Verdict.DIFFERS, 3, null, null, Said.NOTHING, List.of(), List.of());
         assertEquals("variants.nothingToCheck", assertThrows(JTestsException.class, () -> Variants.keptPlan(nothingShown, 0)).said().key(),
                 "taken otherwise, with nothing to check: never asked to choose a check there is not");
     }
@@ -105,10 +106,10 @@ class VariantsTest {
         assertFalse(outcome(Verdict.NOT_ENTERED, 2).found(), "a value not entered says nothing");
         assertEquals(VariantPlayer.Keeping.NO, outcome(Verdict.NOT_ENTERED, 2).keeping());
         Variant direct = new Variant("PayRentStep2DirectAddress", 2, Variant.Family.ROUTE, "direct_address", VARIANT);
-        Outcome notTaken = new Outcome(direct, Verdict.NOT_ENTERED, 2, null, null, "", List.of(), List.of());
+        Outcome notTaken = new Outcome(direct, Verdict.NOT_ENTERED, 2, null, null, Said.NOTHING, List.of(), List.of());
         assertTrue(notTaken.found(), "another way the site does not take is a finding");
         assertEquals(VariantPlayer.Keeping.NO, notTaken.keeping());
-        Outcome erred = new Outcome(direct, Verdict.SAME, 2, null, null, "", List.of(), List.of("GET /api/receipt → 500"));
+        Outcome erred = new Outcome(direct, Verdict.SAME, 2, null, null, Said.NOTHING, List.of(), List.of("GET /api/receipt → 500"));
         assertTrue(erred.found(), "an error is a finding whatever the verdict");
     }
 }

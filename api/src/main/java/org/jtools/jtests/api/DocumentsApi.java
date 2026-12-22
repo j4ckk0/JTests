@@ -59,10 +59,11 @@ final class DocumentsApi {
     static final String ALLOW_REMOTE = WebServer.API + "/documents/allow-remote";
     /** {@code {"site", "document", "chosen": [places]}}: the proposals to build. */
     static final String CHOOSE = WebServer.API + "/documents/choose";
-    /** {@code {"site", "document", "proposal": place, "request"}}: a proposal's request as the user changed it. */
+    /**
+     * {@code {"site", "document", "proposal": place, "request", "after": test}}: a proposal as the user changed it — its
+     * request, and the saved test it starts after, empty for the site's first page —, both kept or neither.
+     */
     static final String EDIT = WebServer.API + "/documents/edit";
-    /** {@code {"site", "document", "proposal": place, "after": test}}: the saved test a proposal starts after; empty for the site's first page. */
-    static final String AFTER = WebServer.API + "/documents/after";
     /** {@code ?site=&test=}: where a test stands among those chosen from its document; {@code {}} when none proposed it. */
     static final String QUEUE = WebServer.API + "/documents/queue";
     /** {@code {"site", "document"}}: what was proposed from it forgotten; its tests and its suite stay. */
@@ -109,12 +110,7 @@ final class DocumentsApi {
                 })
                 .post(EDIT, answer(ex -> {
                     Map<String, Object> body = ex.jsonObject();
-                    documents.edit(text(body, "site"), text(body, "document"), place(body), text(body, "request"));
-                    return text(body, "site");
-                }, application))
-                .post(AFTER, answer(ex -> {
-                    Map<String, Object> body = ex.jsonObject();
-                    documents.startAfter(text(body, "site"), text(body, "document"), place(body), text(body, "after"));
+                    documents.edit(text(body, "site"), text(body, "document"), place(body), text(body, "request"), text(body, "after"));
                     return text(body, "site");
                 }, application))
                 .post(DELETE, answer(ex -> {
@@ -166,6 +162,8 @@ final class DocumentsApi {
         out.put("askFirst", application.documentsAskFirst());
         // a small model leaves actions out of the tests it proposes: the page says so, and which models do better
         out.put("smallModel", application.documentsModelSmall());
+        // the files JTests reads, by their extension: the page's file chooser offers only those
+        out.put("accepted", DocumentText.EXTENSIONS);
         out.put("continuable", application.documents().continuable(site.id()));
         // the model names the site's pages, links and buttons from its map: an analysed site's proposals are better
         out.put("siteAnalysed", !application.siteMaps().forPrompt(site).analysedAt().isEmpty());

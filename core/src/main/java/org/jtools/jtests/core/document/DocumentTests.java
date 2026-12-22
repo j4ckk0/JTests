@@ -20,6 +20,7 @@ package org.jtools.jtests.core.document;
  * #L%
  */
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -38,7 +39,7 @@ public record DocumentTests(String name, String file, List<ProposedTest> proposa
 
     /** The same, the proposal at that place replaced. */
     DocumentTests with(int index, ProposedTest proposal) {
-        List<ProposedTest> changed = new java.util.ArrayList<>(proposals);
+        List<ProposedTest> changed = new ArrayList<>(proposals);
         changed.set(index, proposal);
         return new DocumentTests(name, file, changed, partsUnread);
     }

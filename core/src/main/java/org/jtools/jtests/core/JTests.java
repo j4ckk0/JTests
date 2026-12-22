@@ -174,23 +174,8 @@ public final class JTests {
         return !settingsStore.documentsMaySend() && modelChoice.modelSettings().leavesThisComputer();
     }
 
-    /**
-     * Whether the model chosen is a small one — fewer than 7 billion parameters, as its name says (qwen3:1.7b,
-     * Qwen3-1.7B-Q8_0.gguf) —: it leaves actions out of the tests it proposes from a document. Unknown: not small.
-     */
-    public boolean documentsModelSmall() {
-        ModelSettings chosen = modelChoice.modelSettings();
-        String name = switch (chosen.provider()) {
-            case EMBEDDED -> modelChoice.chosenIntegrated();
-            case OLLAMA, OPENAI_COMPATIBLE -> chosen.model();
-            default -> "";
-        };
-        java.util.regex.Matcher size = SIZE_IN_NAME.matcher(name);
-        return size.find() && Double.parseDouble(size.group(1)) < 7;
-    }
-
-    /** A model's size in its name: "1.7b", "-7B-", "3b". */
-    private static final java.util.regex.Pattern SIZE_IN_NAME = java.util.regex.Pattern.compile("(?i)(?<![\\d.])(\\d+(?:\\.\\d+)?)\\s*b(?![a-z])");
+    /** Whether the model chosen is a small one ({@link ModelChoice#isSmall}): it leaves actions out of the tests it proposes from a document. */
+    public boolean documentsModelSmall() { return modelChoice.isSmall(); }
 
     /** Lets documents be sent to a model not on this computer, or no longer. */
     public void letDocumentsSend(boolean allowed) { settingsStore.letDocumentsSend(allowed); }
