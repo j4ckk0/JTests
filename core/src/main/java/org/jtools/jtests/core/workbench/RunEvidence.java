@@ -29,6 +29,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -57,6 +58,8 @@ public final class RunEvidence {
     /** The run folder's subfolder the tests write into: never listed, never served. */
     public static final String RAW = "raw";
     static final String TRACE = "-trace.zip", BROWSER_LOG = "-browser.log";
+    /** The longest a line the browser told is shown: what is past it is cut, once the login is scrubbed. */
+    static final int LONGEST_TOLD = 2000;
     /** The kinds of line that say the page when the test failed, rather than something the browser told. */
     static final String PAGE_URL = "page.url", PAGE_TITLE = "page.title";
 
@@ -94,6 +97,8 @@ public final class RunEvidence {
         if (!Files.isDirectory(raw)) return;
         try (Stream<Path> files = Files.list(raw)) {
             for (Path file : files.toList()) {
+                // a trace still being recorded, in its own folder, is deleted with the rest unread
+                if (!Files.isRegularFile(file)) continue;
                 String name = file.getFileName().toString();
                 byte[] bytes = Files.readAllBytes(file);
                 if (name.endsWith(TRACE)) Files.write(runFolder.resolve(name), scrubZip(bytes, login));
@@ -106,17 +111,31 @@ public final class RunEvidence {
         }
     }
 
-    /** A zip with each entry scrubbed, its name kept: a trace names its resources by their hash. */
+    /**
+     * A zip with each entry scrubbed, its name kept: a trace names its resources by their hash. A picture or a font is
+     * copied as it is: it cannot hold the login as text, and a few of its bytes changed would spoil it.
+     */
     static byte[] scrubZip(byte[] zip, Credentials login) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream(zip.length);
         try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(zip)); ZipOutputStream scrubbed = new ZipOutputStream(out)) {
             for (ZipEntry entry = in.getNextEntry(); entry != null; entry = in.getNextEntry()) {
                 scrubbed.putNextEntry(new ZipEntry(entry.getName()));
-                scrubbed.write(scrub(in.readAllBytes(), login));
+                byte[] bytes = in.readAllBytes();
+                scrubbed.write(isPictureOrFont(bytes) ? bytes : scrub(bytes, login));
                 scrubbed.closeEntry();
             }
         }
         return out.toByteArray();
+    }
+
+    /** The first bytes of a JPEG, PNG, GIF, WebP, WOFF or WOFF2 file: what a trace's screenshots and pages' fonts are. */
+    private static final List<byte[]> PICTURES_AND_FONTS = List.of(new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF},
+            new byte[] {(byte) 0x89, 'P', 'N', 'G'}, new byte[] {'G', 'I', 'F', '8'}, new byte[] {'R', 'I', 'F', 'F'},
+            new byte[] {'w', 'O', 'F', 'F'}, new byte[] {'w', 'O', 'F', '2'});
+
+    static boolean isPictureOrFont(byte[] bytes) {
+        return PICTURES_AND_FONTS.stream().anyMatch(magic -> bytes.length >= magic.length
+                && Arrays.equals(bytes, 0, magic.length, magic, 0, magic.length));
     }
 
     /**
@@ -260,7 +279,8 @@ public final class RunEvidence {
         for (String line : lines) {
             String[] parts = line.split("\t", 3);
             if (parts.length < 3 || !parts[0].matches("[0-9]{1,3}")) continue;
-            told.add(new Told(Integer.parseInt(parts[0]), parts[1], unescaped(parts[2])));
+            String text = unescaped(parts[2]);
+            told.add(new Told(Integer.parseInt(parts[0]), parts[1], text.length() > LONGEST_TOLD ? text.substring(0, LONGEST_TOLD) + "…" : text));
         }
         return told;
     }

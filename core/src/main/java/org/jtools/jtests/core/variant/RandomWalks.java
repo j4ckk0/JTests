@@ -64,9 +64,10 @@ final class RandomWalks {
      * out of the session ({@link SiteMapper#risky}): what destroys, empties, undoes or ends something. A button wrongly
      * left costs the walk nothing.
      */
-    static final Pattern DESTROYS = Pattern.compile("(?iu)(^|\\W)(delete|remove|reset|clear|empty|erase|destroy|purge|wipe|cancel|"
+    static final Pattern DESTROYS = Pattern.compile("(?iuU)(^|\\W)(delete|remove|reset|clear|empty|erase|destroy|purge|wipe|cancel|"
             + "unsubscribe|deactivate|disable|revoke|terminate|close\\s+(my\\s+|the\\s+|your\\s+)?account|discard|drop|"
-            + "supprimer|effacer|vider|annuler|r[ée]silier|d[ée]sactiver|r[ée]voquer|d[ée]sabonner|fermer\\s+(mon\\s+|le\\s+|votre\\s+)?compte)(\\W|$)");
+            + "supprimer|effacer|vider|annuler|r[ée]silier|d[ée]sactiver|r[ée]voquer|d[ée]sabonner|fermer\\s+(mon\\s+|le\\s+|votre\\s+)?compte|"
+            + "retirer|enlever|r[ée]initialiser|d[ée]truire|purger)(\\W|$)");
 
     /**
      * Where the random walks start: after the steps that reached a page of their own — the test's first page counted,

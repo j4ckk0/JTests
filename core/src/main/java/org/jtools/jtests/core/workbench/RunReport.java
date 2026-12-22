@@ -138,7 +138,8 @@ public final class RunReport {
         if (left.trace() != null) {
             md.append("**Trace:** `").append(left.trace()).append("`, the steps after the login up to this one, for Playwright's Trace Viewer")
                     .append(" (`npx playwright show-trace ").append(left.trace()).append("`). It holds the pages as the site showed them,")
-                    .append(" its cookies included; JTests scrubbed the login from it.\n\n");
+                    .append(" its cookies included. JTests scrubbed the login from its text; its pictures show the pages as they were:")
+                    .append(" what they displayed is not scrubbed.\n\n");
         }
     }
 

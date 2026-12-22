@@ -121,17 +121,25 @@ public final class Documents {
             name = freeName(siteId, JavaNames.fromWords(baseName(fileName)));
             readings.put(siteId, new Reading(name, true, 0, 0, Said.NOTHING));
         }
-        // the site's map, for the model to name the site's pages, buttons and fields as the site does: room taken from the part
-        String map = maps.apply(siteId);
-        List<Passage> mapPages = map == null || map.isBlank() ? List.of() : Passages.ofSiteMap(login.scrub(map));
-        int room = Math.min(PART_CHARS, model.maxPageChars());
-        int mapRoom = mapPages.isEmpty() ? 0 : Math.min(MOST_MAP, room / 3);
-        List<List<Passage>> parts = parts(sections, room - mapRoom);
-        // the file's name, never the folders it was in on the user's computer
-        String path = fileName.strip().replace('\\', '/');
-        String file = login.scrub(path.substring(path.lastIndexOf('/') + 1));
-        jobs.start(siteId, Said.of("documents.stopped").english(), job -> read(siteId, name, file, parts, new MapPages(mapPages, mapRoom), model, job));
-        return name;
+        try {
+            // the site's map, for the model to name the site's pages, buttons and fields as the site does: room taken from the part
+            String map = maps.apply(siteId);
+            List<Passage> mapPages = map == null || map.isBlank() ? List.of() : Passages.ofSiteMap(login.scrub(map));
+            int room = Math.min(PART_CHARS, model.maxPageChars());
+            int mapRoom = mapPages.isEmpty() ? 0 : Math.min(MOST_MAP, room / 3);
+            List<List<Passage>> parts = parts(sections, room - mapRoom);
+            // the file's name, never the folders it was in on the user's computer
+            String path = fileName.strip().replace('\\', '/');
+            String file = login.scrub(path.substring(path.lastIndexOf('/') + 1));
+            jobs.start(siteId, Said.of("documents.stopped").english(), job -> read(siteId, name, file, parts, new MapPages(mapPages, mapRoom), model, job));
+            return name;
+        } catch (RuntimeException unstarted) {
+            // a reading that could not start leaves the site free to read another
+            synchronized (readings) {
+                readings.put(siteId, Reading.NONE);
+            }
+            throw unstarted;
+        }
     }
 
     /** The site's map's pages, and how much of them goes with a part. */
@@ -230,7 +238,9 @@ public final class Documents {
      * actions between semicolons. A proposal built already keeps the request it was built from.
      */
     public DocumentTests edit(String siteId, String name, int index, String request) {
-        String actions = request == null ? "" : String.join("; ", request.strip().lines().map(String::strip).filter(line -> !line.isEmpty()).toList());
+        // the site's login typed in an action is kept as its placeholder, as everywhere else JTests keeps a test
+        String typed = request == null ? "" : sites.login(siteId).scrub(request);
+        String actions = String.join("; ", typed.strip().lines().map(String::strip).filter(line -> !line.isEmpty()).toList());
         if (actions.isEmpty()) throw new JTestsException(Said.of("documents.emptyRequest"));
         if (actions.length() > LONGEST_EDIT) throw new JTestsException(Said.of("documents.longRequest", LONGEST_EDIT));
         return change(siteId, name, index, proposal -> proposal.asking(actions));

@@ -140,4 +140,23 @@ describe('Runs', () => {
     expect(none).not.toContain('The browser told nothing');
     expect(none).toContain('The text was not "Order saved: Tea"');
   });
+
+  it('reads a stopped run again until the trace of its failure is scrubbed, then stops reading', async () => {
+    TestBed.inject(SiteSelectionService);
+    const http = answerSharedState();
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/runs/' + ENDED.id);
+    http.expectOne((request) => request.url === 'api/runs').flush([ENDED]);
+    const failed = {
+      testClass: 'OrderTea', step: 5, displayName: '5. Save it', status: 'failed', durationMs: 5000, message: 'failed',
+      evidence: { expected: '', pageUrl: '', pageTitle: '', recording: 'pending', trace: false, told: [] },
+    };
+    const stopped = { ...ENDED, status: 'cancelled', results: [failed], output: [], screenshots: [] };
+    http.expectOne((request) => request.url === 'api/runs/one').flush(stopped);
+    await new Promise((done) => setTimeout(done, 1100));
+    const kept = { ...failed, evidence: { ...failed.evidence, recording: 'kept', trace: true } };
+    http.expectOne((request) => request.url === 'api/runs/one').flush({ ...stopped, results: [kept] });
+    await new Promise((done) => setTimeout(done, 1100));
+    http.expectNone((request) => request.url === 'api/runs/one');
+  });
 });

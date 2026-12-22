@@ -249,7 +249,12 @@ export class RunDetail {
         if (site && id) this.load(site, id);
       });
     });
-    readEveryWhile(() => this.run()?.status === 'running', () => this.load(this.selection.selectedId(), this.id()!), 1000);
+    // read again while the run is under way, or while a failure's trace is still being scrubbed: a stopped run's comes after its end
+    readEveryWhile(
+      () => this.run()?.status === 'running' || !!this.run()?.results?.some((result) => result.evidence?.recording === 'pending'),
+      () => this.load(this.selection.selectedId(), this.id()!),
+      1000,
+    );
   }
 
   protected showReport(id: string): void {

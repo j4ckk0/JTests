@@ -180,10 +180,15 @@ public final class JUnitTestWriter {
                     void openTheBrowser() {
                         String slowMo = System.getenv("%s");
                         playwright = Playwright.create();
-                        browser = playwright.chromium().launch(new BrowserType.LaunchOptions()
+                        BrowserType.LaunchOptions options = new BrowserType.LaunchOptions()
                                 .setHeadless(!"false".equals(System.getenv("%s")))
                                 .setSlowMo(slowMo == null || slowMo.isBlank() ? 0 : Double.parseDouble(slowMo))
-                                .setChannel(System.getenv("%s")));
+                                .setChannel(System.getenv("%s"));
+                        // a trace being recorded is written in the evidence folder, never the system's temporary one:
+                        // JTests scrubs that folder, then deletes it, even after a run it killed
+                        String evidence = System.getenv("%s");
+                        if (evidence != null && !evidence.isBlank()) options.setTracesDir(Path.of(evidence, "%s"));
+                        browser = playwright.chromium().launch(options);
                         context = browser.newContext();
                         context.onConsoleMessage(message -> {
                             if ("error".equals(message.type()) || "warning".equals(message.type())) told("console." + message.type(), message.text());
@@ -194,7 +199,8 @@ public final class JUnitTestWriter {
                             if (response.status() >= 400) told("response." + response.status(), response.request().method() + " " + response.url());
                         });
                         page = context.newPage();
-                """.formatted(TestEnvironment.SLOW_MO, TestEnvironment.HEADLESS, TestEnvironment.CHANNEL));
+                """.formatted(TestEnvironment.SLOW_MO, TestEnvironment.HEADLESS, TestEnvironment.CHANNEL,
+                TestEnvironment.EVIDENCE_DIR, TestEnvironment.TRACES_IN_PROGRESS));
         source.append("""
                     }
 
@@ -290,10 +296,12 @@ public final class JUnitTestWriter {
                         told.add(running + "\\t" + kind + "\\t" + oneLine(text));
                     }
 
-                    /** A text on one line, at most 2,000 characters: a backslash doubled, a line break said as a backslash and n. */
+                    /**
+                     * A text on one line, whole — JTests shortens it once the login is scrubbed from it —: a backslash
+                     * doubled, a line break said as a backslash and n.
+                     */
                     static String oneLine(String text) {
-                        String line = String.valueOf(text).replace("\\\\", "\\\\\\\\").replace("\\r", "").replace("\\n", "\\\\n").replace('\\t', ' ');
-                        return line.length() > 2000 ? line.substring(0, 2000) + "…" : line;
+                        return String.valueOf(text).replace("\\\\", "\\\\\\\\").replace("\\r", "").replace("\\n", "\\\\n").replace('\\t', ' ');
                     }
 
                     /** %s when it is set, else {@code madeWith}: the address the test was made with. */

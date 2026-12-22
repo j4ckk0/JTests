@@ -29,6 +29,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
 
@@ -59,8 +61,8 @@ public final class RunScheduler {
     /** The workbench's one lock: a run starts on the tests as they are, none saved or deleted meanwhile. */
     private final Object lock;
     private volatile TestRun current;
-    /** The run whose thread has not yet written its record: deleting it then would be undone by that write. */
-    private volatile String recording = "";
+    /** The runs whose thread has not yet written their record: one stopped may still be ending as the next starts. */
+    private final Set<String> recording = ConcurrentHashMap.newKeySet();
     private volatile TraceViewer traceViewer = TraceViewer.NONE;
 
     RunScheduler(Workspace workspace, TestExecutor executor, Sites sites, TestLibrary library,
@@ -106,7 +108,7 @@ public final class RunScheduler {
             String title = ofSuite ? workspace.suite(siteId, suite).title() : String.join(", ", classes);
             TestRun run = new TestRun(id, siteId, title, browser.getOrDefault(TestEnvironment.CHANNEL, "chromium"), classes, login);
             current = run;
-            recording = id;
+            recording.add(id);
             Thread.ofPlatform().name("jtests-run").daemon().start(() -> execute(run, classes, environment));
             return run;
         }
@@ -213,7 +215,7 @@ public final class RunScheduler {
         synchronized (lock) {
             sites.require(siteId);
             if (!Workspace.isRunId(id)) throw new JTestsException(Said.of("runs.notARun", id));
-            if (recording.equals(id)) throw new JTestsException(Said.of("runs.deleteUnderWay"));
+            if (recording.contains(id)) throw new JTestsException(Said.of("runs.deleteUnderWay"));
             workspace.deleteRun(siteId, id);
             TestRun live = current;
             if (live != null && live.id().equals(id)) current = null;
@@ -231,8 +233,9 @@ public final class RunScheduler {
     private void publishEvidence(TestRun run) {
         try {
             RunEvidence.publish(workspace.runFolder(run.siteId(), run.id()), run.credentials());
-        } catch (RuntimeException unscrubbed) {
-            LOG.warning(() -> "run " + run.id() + "'s traces and browser logs not kept: " + unscrubbed.getMessage());
+        } catch (RuntimeException | OutOfMemoryError unscrubbed) {
+            // a trace too large to scrub is not kept, and the run still ends
+            LOG.warning(() -> "run " + run.id() + "'s traces and browser logs not kept: " + unscrubbed);
         }
     }
 
@@ -244,7 +247,8 @@ public final class RunScheduler {
             TestExecutor.Execution started = executor.start(build, classes, environment, run);
             run.attach(started);
             boolean passed = started.await();
-            // before the run ends: the page reads its failures once more when it sees the end, and finds them there
+            // before the run ends, so the page finds them when it sees the end; a stopped run's come after it, and the page
+            // reads the run again while they are pending
             publishEvidence(run);
             RunRecord ran = run.record();
             // each end below is kept only if the run is still under way: a stop, told first, stays
@@ -263,6 +267,8 @@ public final class RunScheduler {
         } finally {
             // a run stopped or failed to start: what it left, scrubbed all the same
             publishEvidence(run);
+            // whatever happened, the run is no longer under way: the next one can start
+            run.end(RunStatus.ERROR, "The run ended without a result.");
             // the record first: a build folder that will not go must not cost the run its record
             try {
                 workspace.writeRun(run.record());
@@ -275,7 +281,7 @@ public final class RunScheduler {
                 LOG.warning(() -> "run " + run.id() + "'s build left in " + build + ": " + left.getMessage());
             }
             LOG.info(() -> "run " + run.id() + " " + run.status().jsonName());
-            recording = "";
+            recording.remove(run.id());
         }
     }
 }

@@ -411,6 +411,10 @@ class JTestsApiTest {
         Map<?, ?> state = (Map<?, ?>) json(BuildApi.STATE, null);
         assertTrue(((String) state.get("testName")).startsWith("ClickBasket"), state.get("testName").toString());
         assertEquals(List.of("Open the orders", "Choose the tea"), captions(state), "OrderTea's steps first");
+        Map<?, ?> unbuilt = (Map<?, ?>) ((List<?>) ((Map<?, ?>) ((List<?>) ((Map<?, ?>) json(DocumentsApi.DOCUMENTS + "?site=shop", null))
+                .get("documents")).getFirst()).get("proposals")).getFirst();
+        assertEquals(false, unbuilt.get("built"), "not saved before Build made a step of its own: still to build, and to edit");
+        assertEquals(List.of("OrderTea"), application.workbench().library().tests("shop").stream().map(test -> test.name()).toList());
 
         json(JTestsApi.MODEL, "{\"provider\":\"ollama\",\"url\":\"http://127.0.0.1:11434\",\"model\":\"qwen3:1.7b\",\"apiKey\":\"\"}");
         assertEquals(true, ((Map<?, ?>) json(DocumentsApi.DOCUMENTS + "?site=shop", null)).get("smallModel"));

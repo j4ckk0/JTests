@@ -207,6 +207,17 @@ class VariantPlayerTest {
     }
 
     @Test
+    void neverClicksWhatTakesAwayInFrenchEitherAccentsWithinTheWords() {
+        URI origin = URI.create("https://shop.example");
+        org.jtools.jtests.core.port.Browser.PageOutline outline = new org.jtools.jtests.core.port.Browser.PageOutline("https://shop.example/", 200, "Boutique", List.of(), List.of(
+                        "button \"Retirer du panier\"", "button \"Enlever\"", "button \"Réinitialiser l’application\"", "button \"Détruire\"",
+                        "button \"Purger le cache\"", "button \"Prélever\"", "button \"Ajouter au panier\""), List.of());
+        assertEquals(List.of("button \"Prélever\"", "button \"Ajouter au panier\""),
+                RandomWalks.choices(outline, origin, Credentials.none()).stream().map(step -> step.target().describe()).toList(),
+                "an accented letter is part of its word: “Prélever” holds no “lever”, and is clicked");
+    }
+
+    @Test
     void pressesEnterOnlyInAFieldOfTheFormThatButtonSends() {
         org.jtools.jtests.core.port.Browser.OutlineForm search = new org.jtools.jtests.core.port.Browser.OutlineForm("Search",
                 List.of(new org.jtools.jtests.core.port.Browser.OutlineField("searchbox \"Search\"", "search", false)), "button \"Go\"", 0, List.of("button \"Go\""));

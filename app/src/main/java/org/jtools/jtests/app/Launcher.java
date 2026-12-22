@@ -78,7 +78,7 @@ public final class Launcher {
                 // the page's texts, in English and French: Settings ▸ Language
                 .catalogue(JTestsApi.TEXTS)
                 // made once the command line is read: it names the workspace and the browser
-                .endpoints(server -> JTestsApi.endpoints(server, application.updateAndGet(made -> made != null ? made : application())))
+                .endpoints(server -> JTestsApi.endpoints(server, application.updateAndGet(made -> made != null ? made : application(true))))
                 // in the JVM's shutdown: what kills processes first, each on its own — one that fails stops not the rest
                 .onStop(() -> {
                     stopQuietly(MODELS::close);
@@ -107,7 +107,7 @@ public final class Launcher {
         workspace = command.workspace();
         // the program's own messages are the log's, kept off a terminal that shows the command's
         Logger.getLogger("").setLevel(Level.WARNING);
-        JTests application = application();
+        JTests application = application(false);
         Thread closing = Thread.ofPlatform().unstarted(() -> {
             stopQuietly(application::close);
             stopQuietly(MODELS::close);
@@ -125,13 +125,20 @@ public final class Launcher {
         }
     }
 
-    private static JTests application() {
+    /**
+     * The program on the workspace: the page's ({@code page}), or a command's from the terminal, which may run while the
+     * page's program runs a suite on the same workspace.
+     */
+    private static JTests application(boolean page) {
         Workspace files = new Workspace(workspace);
-        // the page's program starts with no run under way: a raw folder left is a run it quit during, never scrubbed
-        try {
-            files.deleteUnendedRunFiles();
-        } catch (RuntimeException left) {
-            Logger.getLogger(Launcher.class.getName()).warning(() -> "the raw files of runs that never ended are left: " + left.getMessage());
+        // the page's program starts with no run under way: a raw folder left is a run it quit during, never scrubbed;
+        // a terminal command leaves them, one of them may be the page's run under way
+        if (page) {
+            try {
+                files.deleteUnendedRunFiles();
+            } catch (RuntimeException left) {
+                Logger.getLogger(Launcher.class.getName()).warning(() -> "the raw files of runs that never ended are left: " + left.getMessage());
+            }
         }
         Workbench workbench = new Workbench(files, new JUnitTestExecutor(), Launcher::testEnvironment, ProgramFiles::find);
         workbench.useTraceViewer(new TraceViewerServer());

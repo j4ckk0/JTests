@@ -172,6 +172,9 @@ class DocumentsTest {
         DocumentTests edited = documents.edit(shop.id(), name, 2, "  Open the shop\n\nAdd two boxes of tea  \nclick the basket and check that the badge counts 2\n");
         assertEquals("Open the shop; Add two boxes of tea; click the basket and check that the badge counts 2", edited.proposals().get(2).request());
         assertEquals("emptyRequest", assertThrows(JTestsException.class, () -> documents.edit(shop.id(), name, 2, " \n ")).said().key().substring(10));
+        assertEquals("Type " + BrowserStep.PASSWORD + " in Current password; click Save and check that it is saved",
+                documents.edit(shop.id(), name, 2, "Type s3cret-Pa55 in Current password\nclick Save and check that it is saved").proposals().get(2).request(),
+                "the site's login typed in an edit is kept as its placeholder");
         assertEquals("longRequest", assertThrows(JTestsException.class, () -> documents.edit(shop.id(), name, 2, "x".repeat(1001))).said().key().substring(10));
         assertEquals("PayWithAnExpiredCard", documents.startAfter(shop.id(), name, 2, "PayWithAnExpiredCard").proposals().get(2).after());
         assertEquals("PayWithAnExpiredCard", documents.list(shop.id()).getFirst().proposals().get(2).after(), "kept in the workspace");

@@ -206,6 +206,11 @@ public final class Conversation {
         return take(command, command.said());
     }
 
+    /** Steps to add, as the program asks them — a proposal's actions —: never asked whether they change a step. */
+    public BuildState takeAsSteps(ChatCommand.Build command) {
+        return take(command, command.said(), true);
+    }
+
     /** What the user asked, and the words the chat shows for it: what they typed, or what they would have typed. */
     private BuildState take(ChatCommand command, Said message) {
         return take(command, message, false);
