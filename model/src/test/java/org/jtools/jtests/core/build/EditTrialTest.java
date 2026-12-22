@@ -77,7 +77,7 @@ class EditTrialTest {
         Path out = Files.createDirectories(Path.of(System.getProperty("basedir", "."), "target", "edit-trial"));
         List<String> scores = new ArrayList<>();
         for (String name : System.getProperty("jtests.trial.model").split(",")) {
-            LanguageModel model = new OpenAiCompatibleModel("Ollama", url, name.strip(), "", true);
+            LanguageModel model = new OpenAiCompatibleModel("Ollama", url, name.strip(), "", true, null);
             for (String set : sets) {
                 List<String> lines = new ArrayList<>();
                 scores.add(name.strip() + " on " + set.strip() + (system == null ? "" : " (" + variant + ")") + ": "

@@ -220,7 +220,7 @@ class BuildTrialTest {
         List<String> scores = new ArrayList<>();
         try (FixtureApplication application = new FixtureApplication()) {
             for (String name : System.getProperty("jtests.trial.model").split(",")) {
-                LanguageModel model = new OpenAiCompatibleModel("Ollama", url, name.strip(), "", true);
+                LanguageModel model = new OpenAiCompatibleModel("Ollama", url, name.strip(), "", true, null);
                 List<String> lines = new ArrayList<>();
                 Map<String, Integer> rightByCase = new LinkedHashMap<>();
                 for (int run = 1; run <= runs; run++) {

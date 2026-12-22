@@ -99,6 +99,12 @@ public final class Workspace {
         return parent == null ? root.resolve("llm") : parent.resolve("llm");
     }
 
+    /** The certificates trusted beyond the Java runtime's, beside the workspace too: {@code ~/.jtests/certificates}. */
+    public Path certificatesFolder() {
+        Path parent = root.getParent();
+        return parent == null ? root.resolve("certificates") : parent.resolve("certificates");
+    }
+
     /** The folder of the FFmpeg chosen or downloaded for the demos' movies, beside the workspace too: {@code ~/.jtests/ffmpeg}. */
     public Path ffmpegFolder() {
         Path parent = root.getParent();

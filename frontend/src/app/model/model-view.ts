@@ -1,17 +1,20 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { TextPipe } from '@jtools/web';
 import { ApiService, ModelState, Provider } from '../api.service';
+import { DialogsService } from '../shared/dialogs.service';
 import { ViewCall, valueOf } from '../shared/view-call';
 import { ModelStateService } from '../model-state.service';
+import { CertificatesPanel } from './certificates-panel';
 import { IntegratedModelsPanel } from './integrated-models';
 
 /**
  * The language model Build asks: none, an integrated one (run on this computer by llama.cpp: downloaded or imported
- * below, or a with-model distribution's), Ollama, a server, or Claude — whose use sends the pages to Anthropic.
+ * below, or a with-model distribution's), Ollama, a server, or Claude — whose use sends the pages to Anthropic. A server
+ * whose certificate this computer does not trust offers to see it, and trust it.
  */
 @Component({
   selector: 'app-model-view',
-  imports: [IntegratedModelsPanel, TextPipe],
+  imports: [CertificatesPanel, IntegratedModelsPanel, TextPipe],
   template: `
     <h1>{{ 'model.title' | t }}</h1>
     <section class="panel stack">
@@ -51,6 +54,11 @@ import { IntegratedModelsPanel } from './integrated-models';
           </div>
           @if (listing.error(); as error) {
             <p class="error" role="alert">{{ error }}</p>
+            @if (untrusted(); as server) {
+              <div class="row">
+                <button type="button" class="secondary" (click)="dialogs.serverCertificate(server)">{{ 'certificate.see' | t }}</button>
+              </div>
+            }
           }
           @if (available(); as models) {
             @if (models.length) {
@@ -86,6 +94,7 @@ import { IntegratedModelsPanel } from './integrated-models';
       }
     </section>
     <app-integrated-models (changed)="adopt($event)" />
+    <app-certificates />
   `,
   styles: `
     .available {
@@ -113,6 +122,7 @@ import { IntegratedModelsPanel } from './integrated-models';
 export class ModelView {
   protected readonly modelState = inject(ModelStateService);
   private readonly api = inject(ApiService);
+  protected readonly dialogs = inject(DialogsService);
   protected readonly call = new ViewCall();
   protected readonly value = valueOf;
   protected readonly provider = signal<Provider>('none');
@@ -123,8 +133,19 @@ export class ModelView {
   /** The models the provider serves, once asked; undefined until then. */
   protected readonly available = signal<string[] | undefined>(undefined);
   protected readonly listing = new ViewCall();
+  /** The server whose certificate is not trusted, when the last listing was refused for it. */
+  protected readonly untrusted = signal<string | undefined>(undefined);
+  private trustedSeen: number;
 
   constructor() {
+    this.trustedSeen = this.dialogs.certificateTrusted();
+    // its certificate trusted: the server is asked again
+    effect(() => {
+      const trusted = this.dialogs.certificateTrusted();
+      if (trusted === this.trustedSeen) return;
+      this.trustedSeen = trusted;
+      untracked(() => this.listModels());
+    });
     this.api.model().subscribe((model) => {
       this.provider.set(model.provider);
       this.url.set(model.url);
@@ -155,11 +176,15 @@ export class ModelView {
     const provider = this.provider();
     if (provider === 'none' || provider === 'embedded') return;
     if (provider !== 'claude' && !this.url().trim()) return;
+    // the server refused before may not be the one asked now
+    this.untrusted.set(undefined);
     this.listing.send(
       'model.asking',
       this.api.availableModels({ provider, url: this.url(), model: '', apiKey: this.apiKey() }, onItsOwn),
       (answer) => {
         if (answer.models) this.available.set(answer.models);
+        this.untrusted.set(answer.untrusted);
+        if (answer.untrusted) this.listing.error.set(answer.error);
       },
     );
   }

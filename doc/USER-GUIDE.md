@@ -350,6 +350,18 @@ with *Browse…* — from the folder of the path typed, else from your downloads
 The import shows how far it is, and *Cancel* stops it, nothing kept. The models imported are listed under *The
 integrated model*, to *Use it* or *Delete*. [MODELS.md](MODELS.md) says more.
 
+**A server over https, and its certificate**: JTests trusts the certificate authorities of the Java runtime it comes
+with, not your system's nor your browser's. A server whose certificate signed itself, or was signed by your company's
+own authority, is refused: listing its models says so, with **See its certificate…**. The dialog shows the certificate
+the server shows — whom it is made for, the names it covers, who signed it, its dates, its SHA-256 fingerprint —, read
+by a handshake alone: nothing is sent to the server, your key least of all. Check the fingerprint with whoever runs the
+server, then **Trust this certificate**: JTests then accepts that very certificate from that server — its host and its
+port —, even if it names another host or is out of date, and no other certificate, from no other server. Claude never
+uses it. Under *Certificates*, in *Language model*, **Import a certificate…** takes a `.pem`, `.crt`, `.cer` or `.der`
+file — one certificate or several —, shows what it holds, then trusts it as an **authority**: every server whose
+certificate it signed is trusted, its host's name checked as usual; Claude trusts it too (a company proxy's). Each
+certificate trusted is listed there, to *Delete*. They are kept in `~/.jtests/certificates/`, which an upgrade keeps.
+
 ## Your data
 
 - **Each site's login** stays in JTests' memory while it runs: it is never written to disk, never logged, never put

@@ -41,4 +41,17 @@ public interface LanguageModel {
 
         public ModelException(String message, Throwable cause) { super(message, cause); }
     }
+
+    /** The model's server shows a certificate this computer does not trust: the user may see it and trust it. */
+    final class UntrustedCertificate extends ModelException {
+        private final String server;
+
+        /** {@code server}: the server's https address, as {@code ServerAddress.origin} writes it. */
+        public UntrustedCertificate(String message, String server, Throwable cause) {
+            super(message, cause);
+            this.server = server;
+        }
+
+        public String server() { return server; }
+    }
 }

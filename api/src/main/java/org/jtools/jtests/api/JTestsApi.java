@@ -31,6 +31,7 @@ import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.ModelChoice;
+import org.jtools.jtests.core.certificate.UntrustedServer;
 import org.jtools.jtests.core.integrated.ImportableFiles;
 import org.jtools.jtests.core.integrated.IntegratedModels;
 import org.jtools.jtests.core.integrated.ModelInstall;
@@ -40,7 +41,8 @@ import org.jtools.jtests.core.port.ModelSettings;
  * JTests's HTTP API: each endpoint reads the request, asks {@link JTests}, and turns its answer into JSON — a
  * translation and nothing more: a rule found here belongs in core. Build's endpoints are {@link BuildApi}'s, the
  * workbench's {@link WorkbenchApi}'s, the Demos view's {@link DemosApi}'s, FFmpeg's {@link FfmpegApi}'s, the monkey
- * test's {@link VariantsApi}'s, the suites from documents' {@link DocumentsApi}'s, the language model's here (a model
+ * test's {@link VariantsApi}'s, the suites from documents' {@link DocumentsApi}'s, the certificates trusted
+ * {@link CertificatesApi}'s, the language model's here (a model
  * to import named by its path on this computer, never sent); their TypeScript mirror is frontend/src/app/api.service.ts.
  * A refusal is {"error"} with 409 (not now) or 400 (malformed). The credentials come in, and never go out; nor does
  * the API key.
@@ -77,6 +79,7 @@ public final class JTestsApi {
         FfmpegApi.endpoints(server, application);
         VariantsApi.endpoints(server, application);
         DocumentsApi.endpoints(server, application);
+        CertificatesApi.endpoints(server, application);
         ModelChoice modelChoice = application.modelChoice();
         IntegratedModels integrated = modelChoice.integrated();
         SaidRoutes.on(server)
@@ -88,9 +91,14 @@ public final class JTestsApi {
                 .post(MODELS_AVAILABLE, ex -> {
                     Map<String, Object> body = ex.jsonObject();
                     // the page asking on its own is told to wait for a click when the key would leave this computer
-                    return modelChoice.availableModels(modelSettings(body), Boolean.TRUE.equals(body.get("unasked")))
-                            .<Map<String, Object>>map(models -> Map.of("models", models))
-                            .orElse(Map.of("askFirst", true));
+                    try {
+                        return modelChoice.availableModels(modelSettings(body), Boolean.TRUE.equals(body.get("unasked")))
+                                .<Map<String, Object>>map(models -> Map.of("models", models))
+                                .orElse(Map.of("askFirst", true));
+                    } catch (UntrustedServer untrusted) {
+                        // the page offers to see the certificate: the server named beside the reason
+                        return Map.of("untrusted", untrusted.origin(), "error", untrusted.said().in(ex.language()));
+                    }
                 })
                 .get(INTEGRATED, ex -> integrated(modelChoice))
                 .post(INTEGRATED_IMPORT, ex -> importState(integrated.startImport(text(ex.jsonObject(), "path"))))

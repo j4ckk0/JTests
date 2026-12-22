@@ -1,6 +1,6 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { DownloadableModel, ModelState, Site } from './api.service';
+import { CertificateFacts, DownloadableModel, ModelState, Site } from './api.service';
 
 /** The answers every view's first requests get in the tests: one site, its login set, a model chosen. */
 export const SITE: Site = { id: 'shop', name: 'The shop', url: 'https://shop.example/', loginSet: true, variantsMaySend: false };
@@ -16,3 +16,15 @@ export function answerSharedState(): HttpTestingController {
   http.match('api/model').forEach((request) => request.flush(MODEL));
   return http;
 }
+
+/** A self-signed certificate made for another host, as a model's server often shows. */
+export const SELF_SIGNED: CertificateFacts = {
+  subject: 'CN=not-this-host',
+  issuer: 'CN=not-this-host',
+  validFrom: '2026-12-22',
+  validUntil: '2027-01-21',
+  expired: false,
+  selfSigned: true,
+  names: ['elsewhere.example'],
+  sha256: 'AB:CD:EF',
+};

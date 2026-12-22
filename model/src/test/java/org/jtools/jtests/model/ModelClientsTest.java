@@ -71,7 +71,7 @@ class ModelClientsTest {
     @Test
     void asksAnOpenAiCompatibleServerWithTheScreenshotAsAnImage() throws Exception {
         String url = serve(200, "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"A login page.\"}}]}");
-        OpenAiCompatibleModel model = new OpenAiCompatibleModel("Ollama", url + "/v1/", "llava", "", true);
+        OpenAiCompatibleModel model = new OpenAiCompatibleModel("Ollama", url + "/v1/", "llava", "", true, null);
         assertEquals("A login page.", model.answer(new ModelRequest("system", "What is it?", PNG)));
         Map<?, ?> sent = (Map<?, ?>) Json.parse(requestBody);
         assertEquals("llava", sent.get("model"));
@@ -83,14 +83,14 @@ class ModelClientsTest {
 
         server.stop(0);
         String other = serve(200, "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"ok\"}}]}");
-        new OpenAiCompatibleModel("The server", other, "m", "", false).answer(new ModelRequest("system", "q", null));
+        new OpenAiCompatibleModel("The server", other, "m", "", false, null).answer(new ModelRequest("system", "q", null));
         assertEquals(null, ((Map<?, ?>) Json.parse(requestBody)).get("reasoning_effort"), "another server is asked as the OpenAI API says");
     }
 
     @Test
     void asksForNoLongerAnAnswerThanTheRequestSaysAndRefusesOneCutThere() throws Exception {
         String url = serve(200, "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"ok\"},\"finish_reason\":\"stop\"}]}");
-        OpenAiCompatibleModel model = new OpenAiCompatibleModel("Ollama", url, "qwen3:1.7b", "", true);
+        OpenAiCompatibleModel model = new OpenAiCompatibleModel("Ollama", url, "qwen3:1.7b", "", true, null);
         assertEquals("ok", model.answer(ModelRequest.text("s", "q", 1_024)));
         assertEquals(1_024L, ((Number) ((Map<?, ?>) Json.parse(requestBody)).get("max_tokens")).longValue());
         model.answer(ModelRequest.text("s", "q"));
@@ -101,7 +101,7 @@ class ModelClientsTest {
         String cut = serve(200, "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"answer\\\": \\\"The menu holds\"},"
                 + "\"finish_reason\":\"length\"}],\"usage\":{\"completion_tokens\":20}}");
         ModelException stopped = assertThrows(ModelException.class,
-                () -> new OpenAiCompatibleModel("Ollama", cut, "qwen3:1.7b", "", true).answer(ModelRequest.text("s", "q", 20)));
+                () -> new OpenAiCompatibleModel("Ollama", cut, "qwen3:1.7b", "", true, null).answer(ModelRequest.text("s", "q", 20)));
         assertTrue(stopped.getMessage().startsWith("Ollama was stopped: its answer ran past the 20 tokens it may take."), stopped.getMessage());
     }
 
@@ -110,13 +110,13 @@ class ModelClientsTest {
         // what Ollama answers on /v1/models
         String url = serve(200, "{\"object\":\"list\",\"data\":[{\"id\":\"qwen2.5:7b\",\"object\":\"model\"},"
                 + "{\"id\":\"llama3.2-vision\",\"object\":\"model\"}]}");
-        assertEquals(List.of("llama3.2-vision", "qwen2.5:7b"), OpenAiCompatibleModel.models("Ollama", url + "/v1", "", true));
+        assertEquals(List.of("llama3.2-vision", "qwen2.5:7b"), OpenAiCompatibleModel.models("Ollama", url + "/v1", "", true, null));
     }
 
     @Test
     void saysWhyAServerListsNoModels() throws Exception {
         String url = serve(401, "{\"error\":{\"message\":\"invalid key\"}}");
-        ModelException refused = assertThrows(ModelException.class, () -> OpenAiCompatibleModel.models("The server", url, "k", false));
+        ModelException refused = assertThrows(ModelException.class, () -> OpenAiCompatibleModel.models("The server", url, "k", false, null));
         assertTrue(refused.getMessage().contains("HTTP 401") && refused.getMessage().contains("invalid key"), refused.getMessage());
     }
 
@@ -126,14 +126,14 @@ class ModelClientsTest {
                 {"data":[{"type":"model","id":"claude-sonnet-5-5","display_name":"Claude Sonnet 5.5","created_at":"2026-01-01T00:00:00Z"},
                          {"type":"model","id":"claude-opus-5-5","display_name":"Claude Opus 5.5","created_at":"2026-01-01T00:00:00Z"}],
                  "has_more":false,"first_id":"claude-sonnet-5-5","last_id":"claude-opus-5-5"}""");
-        assertEquals(List.of("claude-opus-5-5", "claude-sonnet-5-5"), ClaudeModel.models("test-key", url));
+        assertEquals(List.of("claude-opus-5-5", "claude-sonnet-5-5"), ClaudeModel.models("test-key", url, null));
     }
 
     @Test
     void saysWhichModelOllamaLacks() throws Exception {
         String url = serve(404, "{\"error\":{\"message\":\"model not found\"}}");
         ModelException missing = assertThrows(ModelException.class,
-                () -> new OpenAiCompatibleModel("Ollama", url, "qwen", "", true).answer(ModelRequest.text("s", "q")));
+                () -> new OpenAiCompatibleModel("Ollama", url, "qwen", "", true, null).answer(ModelRequest.text("s", "q")));
         assertTrue(missing.getMessage().contains("ollama pull qwen"), missing.getMessage());
     }
 
@@ -143,7 +143,7 @@ class ModelClientsTest {
         String url = serve(400, "{\"error\":{\"message\":\"{\\\"error\\\":{\\\"code\\\":400,\\\"message\\\":\\\"Multimodal data provided, "
                 + "but model does not support multimodal requests.\\\"}}\",\"type\":\"invalid_request_error\"}}");
         ModelException textOnly = assertThrows(ModelException.class,
-                () -> new OpenAiCompatibleModel("Ollama", url, "qwen2.5:3b", "", true).answer(new ModelRequest("s", "q", PNG)));
+                () -> new OpenAiCompatibleModel("Ollama", url, "qwen2.5:3b", "", true, null).answer(new ModelRequest("s", "q", PNG)));
         assertTrue(textOnly.getMessage().startsWith("qwen2.5:3b does not read images"), textOnly.getMessage());
     }
 
@@ -153,7 +153,7 @@ class ModelClientsTest {
                 {"id":"msg_1","type":"message","role":"assistant","model":"claude-opus-5-5",
                  "content":[{"type":"text","text":"{\\"action\\":\\"done\\"}"}],
                  "stop_reason":"end_turn","stop_sequence":null,"usage":{"input_tokens":3,"output_tokens":2}}""");
-        ClaudeModel claude = new ClaudeModel("claude-opus-5-5", "test-key", url);
+        ClaudeModel claude = new ClaudeModel("claude-opus-5-5", "test-key", url, null);
         assertEquals("{\"action\":\"done\"}", claude.answer(new ModelRequest("system", "Next?", PNG)));
         Map<?, ?> sent = (Map<?, ?>) Json.parse(requestBody);
         assertEquals("claude-opus-5-5", sent.get("model"));
@@ -170,7 +170,7 @@ class ModelClientsTest {
                 {"id":"msg_1","type":"message","role":"assistant","model":"claude-haiku-5-5",
                  "content":[{"type":"text","text":"ok"}],"stop_reason":"end_turn","stop_sequence":null,
                  "usage":{"input_tokens":1,"output_tokens":1}}""");
-        new ClaudeModel("claude-haiku-5-5", "test-key", url).answer(ModelRequest.text("s", "q"));
+        new ClaudeModel("claude-haiku-5-5", "test-key", url, null).answer(ModelRequest.text("s", "q"));
         assertFalse(((Map<?, ?>) Json.parse(requestBody)).containsKey("fallbacks"));
     }
 
@@ -182,7 +182,7 @@ class ModelClientsTest {
                  "stop_details":{"type":"refusal","category":null,"explanation":"not this one"},
                  "usage":{"input_tokens":1,"output_tokens":0}}""");
         ModelException declined = assertThrows(ModelException.class,
-                () -> new ClaudeModel("claude-opus-5-5", "test-key", url).answer(ModelRequest.text("s", "q")));
+                () -> new ClaudeModel("claude-opus-5-5", "test-key", url, null).answer(ModelRequest.text("s", "q")));
         assertEquals("Claude declined to answer: not this one", declined.getMessage());
     }
 
@@ -190,7 +190,7 @@ class ModelClientsTest {
     void saysTheKeyWasRefused() throws Exception {
         String url = serve(401, "{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"}}");
         ModelException refused = assertThrows(ModelException.class,
-                () -> new ClaudeModel("claude-opus-5-5", "bad", url).answer(ModelRequest.text("s", "q")));
+                () -> new ClaudeModel("claude-opus-5-5", "bad", url, null).answer(ModelRequest.text("s", "q")));
         assertTrue(refused.getMessage().contains("refused the API key"), refused.getMessage());
     }
 }

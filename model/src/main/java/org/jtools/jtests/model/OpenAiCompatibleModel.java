@@ -27,13 +27,17 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
+import java.security.cert.CertificateException;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import javax.net.ssl.SSLContext;
+
 import org.jtools.framework.support.Json;
+import org.jtools.jtests.core.certificate.ServerAddress;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.ModelRequest;
 
@@ -58,10 +62,14 @@ public final class OpenAiCompatibleModel implements LanguageModel {
     private final URI chatUrl;
     private final String model;
     private final String apiKey;
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+    private final HttpClient http;
 
-    /** {@code name} says what the server is, for the user's messages: Ollama, the server, or the integrated model. */
-    public OpenAiCompatibleModel(String name, String url, String model, String apiKey, boolean ollama) {
+    /**
+     * {@code name} says what the server is, for the user's messages: Ollama, the server, or the integrated model.
+     * {@code tls}: the certificates trusted for an https server; null, the Java runtime's.
+     */
+    public OpenAiCompatibleModel(String name, String url, String model, String apiKey, boolean ollama, SSLContext tls) {
+        this.http = client(tls);
         this.name = name;
         this.ollama = ollama;
         this.chatUrl = URI.create(base(url) + CHAT_ROUTE);
@@ -96,6 +104,7 @@ public final class OpenAiCompatibleModel implements LanguageModel {
             throw new ModelException(name + " does not answer at " + chatUrl.resolve("/") + (ollama
                     ? ": is Ollama started (ollama serve)?" : ": is the server started, and is this its address?"));
         } catch (IOException failed) {
+            if (refusesCertificate(failed)) throw untrusted(name, url(), failed);
             throw new ModelException(name + " could not be reached at " + chatUrl.resolve("/") + ": " + failed.getMessage(), failed);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
@@ -104,16 +113,42 @@ public final class OpenAiCompatibleModel implements LanguageModel {
         return contentOf(response, request);
     }
 
+    private static HttpClient client(SSLContext tls) {
+        HttpClient.Builder client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10));
+        if (tls != null) client.sslContext(tls);
+        return client.build();
+    }
+
+    /** The address the server was given, its chat route left out. */
+    private String url() {
+        String chat = chatUrl.toString();
+        return chat.substring(0, chat.length() - CHAT_ROUTE.length());
+    }
+
+    /** Whether the connection failed for the server's certificate: not trusted, or not made for that host. */
+    static boolean refusesCertificate(Throwable failed) {
+        for (Throwable cause = failed; cause != null; cause = cause.getCause()) {
+            if (cause instanceof CertificateException) return true;
+        }
+        return false;
+    }
+
+    private static UntrustedCertificate untrusted(String name, String url, IOException failed) {
+        String server = ServerAddress.of(url).origin();
+        return new UntrustedCertificate(name + " at " + server + " shows a certificate this computer does not trust: in Language model, list its models to see it,"
+                + " and trust it if it is your server's.", server, failed);
+    }
+
     @Override
     public String describe() { return name + " " + model + " at " + chatUrl.resolve("/"); }
 
     /** The models the server at {@code url} serves, by name, sorted: its OpenAI-compatible {@code /v1/models}, which Ollama answers too. */
-    static List<String> models(String name, String url, String apiKey, boolean ollama) throws ModelException {
+    static List<String> models(String name, String url, String apiKey, boolean ollama, SSLContext tls) throws ModelException {
         URI modelsUrl = URI.create(base(url) + MODELS_ROUTE);
         HttpRequest.Builder get = HttpRequest.newBuilder(modelsUrl).timeout(LIST_TIMEOUT).GET();
         if (!apiKey.isEmpty()) get.header("Authorization", "Bearer " + apiKey);
         HttpResponse<String> response;
-        try (HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()) {
+        try (HttpClient http = client(tls)) {
             response = http.send(get.build(), HttpResponse.BodyHandlers.ofString());
         } catch (HttpTimeoutException slow) {
             throw new ModelException(name + " gave no list of its models within " + LIST_TIMEOUT.toSeconds() + " s.");
@@ -121,6 +156,7 @@ public final class OpenAiCompatibleModel implements LanguageModel {
             throw new ModelException(name + " does not answer at " + modelsUrl.resolve("/") + (ollama
                     ? ": is Ollama started (ollama serve)?" : ": is the server started, and is this its address?"));
         } catch (IOException failed) {
+            if (refusesCertificate(failed)) throw untrusted(name, url, failed);
             throw new ModelException(name + " could not be reached at " + modelsUrl.resolve("/") + ": " + failed.getMessage(), failed);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();

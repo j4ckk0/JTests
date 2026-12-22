@@ -36,6 +36,7 @@ import org.jtools.jtests.core.build.ChatEntry;
 import org.jtools.jtests.core.build.ChatMode;
 import org.jtools.jtests.core.build.Conversation;
 import org.jtools.jtests.core.build.chat.ChatCommand;
+import org.jtools.jtests.core.certificate.TrustedCertificates;
 import org.jtools.jtests.core.document.Documents;
 import org.jtools.jtests.core.document.ProposedTest;
 import org.jtools.jtests.core.integrated.IntegratedModels;
@@ -89,6 +90,8 @@ public final class JTests {
     private final SiteMaps siteMaps;
     private final Variants variants;
     private final Documents documents;
+    /** The certificates the user trusts beyond the Java runtime's, for the models' servers. */
+    private final TrustedCertificates certificates;
     /** Where the user's answers outlive the program: whether documents may be sent to a model not on this computer. */
     private final ModelSettingsStore settingsStore;
     /** The test Build worked on for each site, this session only: a restart opens Build on no test. */
@@ -97,6 +100,8 @@ public final class JTests {
     public JTests(Browsers browsers, LanguageModels models, ModelSettingsStore settingsStore, Workbench workbench) {
         this.workbench = workbench;
         this.ownAddress = workbench.ownAddress();
+        this.certificates = new TrustedCertificates(workbench.workspace().certificatesFolder());
+        models.trust(certificates);
         this.modelChoice = new ModelChoice(models, settingsStore, workbench.sites()::isLogin,
                 new IntegratedModels(workbench.workspace().llmFolder(), IntegratedModels.programFolders()));
         this.build = new BuildSession(browsers, modelChoice::model);
@@ -250,6 +255,9 @@ public final class JTests {
 
     /** The language model the user chose, for the API to show and change. */
     public ModelChoice modelChoice() { return modelChoice; }
+
+    /** The certificates trusted beyond the Java runtime's: Language model's, for a model's server over https. */
+    public TrustedCertificates certificates() { return certificates; }
 
     public Workbench workbench() { return workbench; }
 

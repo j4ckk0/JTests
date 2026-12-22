@@ -51,6 +51,11 @@ JTests keeps your choice.
 **Without Ollama:** *File ▸ Download a model…* fetches llama.cpp and Qwen3-1.7B from their authors, then JTests runs
 them itself.
 
+**A server of your own over https:** choose *A server*, type its address (`https://…`), and list its models. If its
+certificate signed itself, or your company signed it, JTests says it does not trust it: click **See its
+certificate…**, check its fingerprint with whoever runs the server, then **Trust this certificate**. Your company's
+authority can be imported once instead: *Certificates* ▸ **Import a certificate…** ([user guide](USER-GUIDE.md#choosing-a-language-model)).
+
 **Claude, online:** choose *Claude (Anthropic)* and give an API key from your Anthropic account. Claude guides much
 better and faster. What JTests reads of the site is then sent to Anthropic.
 
@@ -352,6 +357,7 @@ All of it in detail: [Your data](USER-GUIDE.md#your-data), in the user guide.
 | *Demo* is greyed | Its tooltip says why: JTests is working, a showing is under way, or there is no step yet. |
 | A run fails at a check marked *fails on the site* | The site does not do what the check asks. It may be a defect, or the check may be wrong: change it in Build. |
 | An MP4 does not play in the page | Download it and play it in VLC, or **Convert** it to WebM. |
+| *… shows a certificate this computer does not trust* | The model's server has a certificate of its own: **See its certificate…**, check its fingerprint with whoever runs the server, then trust it (task 2). |
 | The page says the server stopped | JTests stops 15 seconds after its last page closes. Start it again. |
 | Port 8096 is taken | Start it with `--port 8097`. |
 

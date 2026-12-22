@@ -3,6 +3,17 @@
 What each version brought, newest first: `scripts/linux/release.sh` publishes a version with its "## <version>"
 section as the notes.
 
+## Unreleased
+
+- **A model's server over https with a certificate of its own**: a server refused for its certificate offers
+  **See its certificate…** — whom it is made for, its names, who signed it, its dates, its SHA-256 fingerprint, read
+  by a handshake alone, nothing sent —, and **Trust this certificate** accepts that very certificate from that server
+  only, even when it names another host (a self-signed one). *Language model* ▸ *Certificates* lists the certificates
+  trusted, to delete, and **Import a certificate…** trusts a file's authorities (a company's, a proxy's), Claude
+  included. They are kept in `~/.jtests/certificates/`, which an upgrade keeps.
+- The model import's **Browse…** opens from the folder of the path typed, else from the downloads folder your desktop
+  names (*Téléchargements* on a French Linux), and shows no folder before it is clicked.
+
 ## 1.7.0
 
 - **The monkey test** (*Tests* ▸ a test ▸ *Monkey test*): the test played again out of sight with the values worth

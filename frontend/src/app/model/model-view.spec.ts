@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { DialogsService } from '../shared/dialogs.service';
 import { MODEL } from '../testing';
 import { ModelView } from './model-view';
 
@@ -51,5 +52,41 @@ describe('ModelView', () => {
     const clicked = http.expectOne('api/model/available');
     expect(clicked.request.body.url).toBe('https://models.example/v1');
     expect(clicked.request.body.unasked).toBe(false);
+  });
+
+  it('offers to see the certificate of a server this computer does not trust, and asks it again once trusted', async () => {
+    const fixture = TestBed.createComponent(ModelView);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.match('api/model').forEach((request) => request.flush({ ...MODEL, provider: 'openai-compatible', url: 'https://llm.example:8443/v1' }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    http.expectOne('api/model/available').flush({
+      untrusted: 'https://llm.example:8443',
+      error: 'https://llm.example:8443 shows a certificate this computer does not trust: see it, and trust it if it is your server\'s.',
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.textContent).toContain('shows a certificate this computer does not trust');
+    ([...page.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'See its certificate…') as HTMLButtonElement).click();
+    const dialogs = TestBed.inject(DialogsService);
+    expect(dialogs.open()).toEqual({ kind: 'server-certificate', origin: 'https://llm.example:8443' });
+
+    dialogs.certificateWasTrusted();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(http.expectOne('api/model/available').request.body.url).toBe('https://llm.example:8443/v1');
+
+    // another address, refused for another reason: no certificate of the first server offered
+    const address = page.querySelector('input[placeholder="http://127.0.0.1:11434"]') as HTMLInputElement;
+    address.value = 'https://other.example/v1';
+    address.dispatchEvent(new Event('input'));
+    address.dispatchEvent(new Event('change'));
+    http.expectOne('api/model/available').flush({ error: 'The server could not be reached at https://other.example/' }, { status: 409, statusText: 'Conflict' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page.textContent).toContain('could not be reached');
+    expect([...page.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'See its certificate…')).toBe(false);
   });
 });

@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { MenuBar, ProgramAbout, ProgramApiService, TextPipe, TextsService, apiErrorMessage } from '@jtools/web';
+import { CertificateDialog } from './model/certificate-dialog';
 import { ModelDownloadDialog } from './model/model-download-dialog';
 import { ModelImportDialog } from './model/model-import-dialog';
 import { DialogsService } from './shared/dialogs.service';
@@ -14,7 +15,7 @@ import { ImportTestsDialog } from './transfer/import-tests-dialog';
  * page's texts (api/src/main/resources/…/texts*.properties) in the page's language: `| t`, `| tn` for a count.
  */
 @Component({
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, TextPipe, MenuBar, WorkBar, ExportDialog, ImportTestsDialog, ModelImportDialog, ModelDownloadDialog],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, TextPipe, MenuBar, WorkBar, ExportDialog, ImportTestsDialog, ModelImportDialog, ModelDownloadDialog, CertificateDialog],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',

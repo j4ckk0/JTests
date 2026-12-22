@@ -28,8 +28,9 @@ import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.jtools.jtests.core.port.IntegratedModel;
+import org.jtools.jtests.core.certificate.UntrustedServer;
 import org.jtools.jtests.core.integrated.IntegratedModels;
+import org.jtools.jtests.core.port.IntegratedModel;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.LanguageModel.ModelException;
 import org.jtools.jtests.core.port.LanguageModels;
@@ -175,6 +176,8 @@ public final class ModelChoice {
         }
         try {
             return models.available(asked.withApiKey(keyFor(asked)));
+        } catch (LanguageModel.UntrustedCertificate untrusted) {
+            throw new UntrustedServer(untrusted.server());
         } catch (ModelException failed) {
             throw new JTestsException(failed.getMessage());
         }

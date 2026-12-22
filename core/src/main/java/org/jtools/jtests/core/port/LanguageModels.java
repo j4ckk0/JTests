@@ -23,6 +23,8 @@ package org.jtools.jtests.core.port;
 import java.nio.file.Path;
 import java.util.List;
 
+import org.jtools.jtests.core.certificate.TrustedCertificates;
+
 
 /** Makes the language model the user's settings name: the model module's, given to {@code JTests} by the program. */
 @FunctionalInterface
@@ -38,6 +40,9 @@ public interface LanguageModels {
     default LanguageModel integrated(Path server, IntegratedModel model) {
         throw new IllegalStateException("this program runs no integrated model");
     }
+
+    /** The certificates the user trusts, for the connections to the models made from now on; none given, the Java runtime's alone. */
+    default void trust(TrustedCertificates certificates) {}
 
     /** Stops the integrated model's server, when it runs: before its files are replaced or removed, or another provider chosen. */
     default void stopIntegrated() {}

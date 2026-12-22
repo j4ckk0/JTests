@@ -26,6 +26,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import javax.net.ssl.X509TrustManager;
+
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import com.anthropic.core.JsonValue;
@@ -47,6 +49,7 @@ import com.anthropic.models.beta.messages.BetaStopReason;
 import com.anthropic.models.beta.messages.MessageCreateParams;
 import com.anthropic.models.models.ModelInfo;
 
+import org.jtools.jtests.core.certificate.TrustedCertificates;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.ModelRequest;
 
@@ -68,40 +71,44 @@ public final class ClaudeModel implements LanguageModel, AutoCloseable {
     private final String model;
     private final String apiKey;
     private final String baseUrl;
+    /** The certificates trusted beyond the Java runtime's: a company proxy's authority; null, the runtime's alone. */
+    private final X509TrustManager trust;
     private AnthropicClient client;
 
-    public ClaudeModel(String model, String apiKey) {
-        this(model, apiKey, null);
+    public ClaudeModel(String model, String apiKey, X509TrustManager trust) {
+        this(model, apiKey, null, trust);
     }
 
     /** {@code baseUrl}: another address than Anthropic's, for the tests; null for Anthropic's. */
-    ClaudeModel(String model, String apiKey, String baseUrl) {
+    ClaudeModel(String model, String apiKey, String baseUrl, X509TrustManager trust) {
         this.model = model;
         this.apiKey = apiKey;
         this.baseUrl = baseUrl;
+        this.trust = trust;
     }
 
     /** The client, made at the first question: without credentials the SDK refuses to make one, which the user is told. */
     private synchronized AnthropicClient client() {
-        if (client == null) client = newClient(apiKey, baseUrl);
+        if (client == null) client = newClient(apiKey, baseUrl, trust);
         return client;
     }
 
-    private static AnthropicClient newClient(String apiKey, String baseUrl) {
+    private static AnthropicClient newClient(String apiKey, String baseUrl, X509TrustManager trust) {
         AnthropicOkHttpClient.Builder builder = apiKey.isEmpty() ? AnthropicOkHttpClient.builder().fromEnv() : AnthropicOkHttpClient.builder().apiKey(apiKey);
         if (baseUrl != null) builder.baseUrl(baseUrl);
+        if (trust != null) builder.sslSocketFactory(TrustedCertificates.context(trust).getSocketFactory()).trustManager(trust);
         return builder.build();
     }
 
     /** The Claude models this key may use, by id, sorted: Anthropic's Models API. Only the key goes to Anthropic. */
-    static List<String> models(String apiKey) throws ModelException {
-        return models(apiKey, null);
+    static List<String> models(String apiKey, X509TrustManager trust) throws ModelException {
+        return models(apiKey, null, trust);
     }
 
-    static List<String> models(String apiKey, String baseUrl) throws ModelException {
+    static List<String> models(String apiKey, String baseUrl, X509TrustManager trust) throws ModelException {
         AnthropicClient listing;
         try {
-            listing = newClient(apiKey, baseUrl);
+            listing = newClient(apiKey, baseUrl, trust);
         } catch (NoCredentialsException | CredentialResolutionException noKey) {
             throw new ModelException("Claude needs an API key to list its models: type it, or set ANTHROPIC_API_KEY.", noKey);
         }

@@ -173,6 +173,32 @@ export interface TestLogin {
 
 export type Provider = 'none' | 'embedded' | 'ollama' | 'openai-compatible' | 'claude';
 
+/** What the user reads of a certificate before trusting it; its SHA-256 fingerprint is what its owner can confirm. */
+export interface CertificateFacts {
+  subject: string;
+  issuer: string;
+  /** Days, as 2026-12-22. */
+  validFrom: string;
+  validUntil: string;
+  expired: boolean;
+  selfSigned: boolean;
+  /** The host names and addresses it is made for. */
+  names: string[];
+  sha256: string;
+}
+
+/** A certificate trusted beyond the Java runtime's: a server's own (`server`, its address), or an authority imported from a `file`. */
+export interface TrustedCertificate extends CertificateFacts {
+  server: string;
+  file: string;
+}
+
+/** What a server shows: its address, and its certificates, its own first. */
+export interface ServerCertificates {
+  origin: string;
+  chain: CertificateFacts[];
+}
+
 /** The language model chosen; never its API key, only whether one is set. */
 export interface ModelState {
   provider: Provider;
@@ -596,8 +622,43 @@ export class ApiService {
    * `unasked`, when the page asks on its own: the server answers `askFirst` instead when the key would leave this
    * computer, for that waits for the user's click.
    */
-  availableModels(choice: ModelChoice, unasked = false): Observable<{ models?: string[]; askFirst?: boolean }> {
-    return this.http.post<{ models?: string[]; askFirst?: boolean }>('api/model/available', { ...choice, unasked });
+  /** The models the server lists; `untrusted`, the server's address, when its certificate is not trusted, `error` saying so. */
+  availableModels(choice: ModelChoice, unasked = false): Observable<{ models?: string[]; askFirst?: boolean; untrusted?: string; error?: string }> {
+    return this.http.post<{ models?: string[]; askFirst?: boolean; untrusted?: string; error?: string }>('api/model/available', { ...choice, unasked });
+  }
+
+  certificates(): Observable<{ certificates: TrustedCertificate[] }> {
+    return this.http.get<{ certificates: TrustedCertificate[] }>('api/certificates');
+  }
+
+  /** The certificates the server at that https address shows: read by a handshake alone, nothing sent to it. */
+  serverCertificates(url: string): Observable<ServerCertificates> {
+    return this.http.post<ServerCertificates>('api/certificates/server', { url });
+  }
+
+  /** Trusts that server's certificate: the one shown, by its fingerprint — the server is asked again. */
+  trustServerCertificate(url: string, sha256: string): Observable<{ certificates: TrustedCertificate[] }> {
+    return this.http.post<{ certificates: TrustedCertificate[] }>('api/certificates/trust', { url, sha256 });
+  }
+
+  /** The certificates a file holds, read before they are trusted: the file sent as it is (a DER file is no text). */
+  readCertificates(file: File): Observable<{ certificates: CertificateFacts[] }> {
+    return this.http.post<{ certificates: CertificateFacts[] }>('api/certificates/read', file, {
+      params: { file: file.name },
+      headers: { 'Content-Type': 'application/octet-stream' },
+    });
+  }
+
+  /** Trusts the certificates of a file as authorities. */
+  importCertificates(file: File): Observable<{ certificates: TrustedCertificate[] }> {
+    return this.http.post<{ certificates: TrustedCertificate[] }>('api/certificates/import', file, {
+      params: { file: file.name },
+      headers: { 'Content-Type': 'application/octet-stream' },
+    });
+  }
+
+  removeCertificate(sha256: string): Observable<{ certificates: TrustedCertificate[] }> {
+    return this.http.post<{ certificates: TrustedCertificate[] }>('api/certificates/remove', { sha256 });
   }
 
   integratedModels(): Observable<IntegratedModels> {

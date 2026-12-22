@@ -23,6 +23,10 @@ package org.jtools.jtests.model;
 import java.nio.file.Path;
 import java.util.List;
 
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.X509TrustManager;
+
+import org.jtools.jtests.core.certificate.TrustedCertificates;
 import org.jtools.jtests.core.port.IntegratedModel;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.LanguageModel.ModelException;
@@ -37,6 +41,9 @@ import org.jtools.jtests.core.port.ModelSettings;
  */
 public final class ModelProviders implements LanguageModels, AutoCloseable {
 
+    /** The TLS of the models' servers and of Anthropic, with the certificates the user trusts; null, the Java runtime's. */
+    private volatile SSLContext serversTls;
+    private volatile X509TrustManager servicesTrust;
     private ModelSettings lastSettings;
     private LanguageModel lastModel;
     /** The integrated model asked last, its server running or not. */
@@ -48,15 +55,33 @@ public final class ModelProviders implements LanguageModels, AutoCloseable {
             // the model it replaces lets go of its connections
             if (lastModel instanceof ClaudeModel replaced) replaced.close();
             lastModel = switch (settings.provider()) {
-                case OLLAMA -> new OpenAiCompatibleModel("Ollama", settings.url(), settings.model(), settings.apiKey(), true);
-                case OPENAI_COMPATIBLE -> new OpenAiCompatibleModel("The server", settings.url(), settings.model(), settings.apiKey(), false);
-                case CLAUDE -> new ClaudeModel(settings.model(), settings.apiKey());
+                case OLLAMA -> new OpenAiCompatibleModel("Ollama", settings.url(), settings.model(), settings.apiKey(), true, serversTls);
+                case OPENAI_COMPATIBLE -> new OpenAiCompatibleModel("The server", settings.url(), settings.model(), settings.apiKey(), false, serversTls);
+                case CLAUDE -> new ClaudeModel(settings.model(), settings.apiKey(), servicesTrust);
                 case EMBEDDED -> throw new IllegalArgumentException("the integrated model is made by integrated(server, model)");
                 case NONE -> throw new IllegalArgumentException("no model chosen");
             };
             lastSettings = settings;
         }
         return lastModel;
+    }
+
+    /**
+     * The certificates trusted, read at each handshake. A change of them forgets the model kept: its connections, open
+     * already, were checked before it — the next question opens new ones.
+     */
+    @Override
+    public synchronized void trust(TrustedCertificates certificates) {
+        serversTls = TrustedCertificates.context(certificates.forModelServers());
+        servicesTrust = certificates.forOnlineServices();
+        forgetModel();
+        certificates.onChange(this::forgetModel);
+    }
+
+    private synchronized void forgetModel() {
+        if (lastModel instanceof ClaudeModel replaced) replaced.close();
+        lastModel = null;
+        lastSettings = null;
     }
 
     @Override
@@ -88,9 +113,9 @@ public final class ModelProviders implements LanguageModels, AutoCloseable {
     @Override
     public List<String> available(ModelSettings settings) throws ModelException {
         return switch (settings.provider()) {
-            case OLLAMA -> OpenAiCompatibleModel.models("Ollama", settings.url(), settings.apiKey(), true);
-            case OPENAI_COMPATIBLE -> OpenAiCompatibleModel.models("The server", settings.url(), settings.apiKey(), false);
-            case CLAUDE -> ClaudeModel.models(settings.apiKey());
+            case OLLAMA -> OpenAiCompatibleModel.models("Ollama", settings.url(), settings.apiKey(), true, serversTls);
+            case OPENAI_COMPATIBLE -> OpenAiCompatibleModel.models("The server", settings.url(), settings.apiKey(), false, serversTls);
+            case CLAUDE -> ClaudeModel.models(settings.apiKey(), servicesTrust);
             case NONE, EMBEDDED -> List.of();
         };
     }
