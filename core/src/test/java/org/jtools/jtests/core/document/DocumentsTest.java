@@ -267,6 +267,11 @@ class DocumentsTest {
         assertEquals(List.of("Click Logout and check that the sign-in page is shown"), ProposalPrompt.read(
                 "- Type \"standard_user\" in the username field; click Login and check that Products is shown\n- Log in; click Logout and check that the sign-in page is shown"),
                 "Build signs in itself: no test of it, and no sign-in as a first action");
+        assertEquals(List.of("Open Settings; type a new password in New password; click Save and check that \"Password changed\" is shown",
+                        "Click Sort by; choose Price (low to high) in the sort list and check that the Onesie is first"),
+                ProposalPrompt.read("- Open Settings; type a new password in New password; click Save and check that \"Password changed\" is shown\n"
+                        + "- Click <Sort by>; choose <Price (low to high)> in <the sort list>; <action>; <last action> and check that the Onesie is first"),
+                "a password form that is no sign-in stays; the pattern's placeholders a small model copies are taken off");
         assertEquals(List.of("Cancel the transfer and check that the site says \"Transfer cancelled\"", "Open the bills and check the list"),
                 ProposalPrompt.read("- Cancel the transfer and check that the site says \"Transfer cancelled\"\n- \"Open the bills and check the list\""),
                 "the closing quote of a message kept; quotes around the whole line taken off");

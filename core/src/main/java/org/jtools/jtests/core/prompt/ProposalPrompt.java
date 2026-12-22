@@ -109,8 +109,14 @@ public final class ProposalPrompt {
 
     /** A line that is a test's request, its marks taken off: "- ", "* ", "1. ", "1) ", "- - ". */
     private static final Pattern MARK = Pattern.compile("^\\s*(?:(?:[-*•]|\\d{1,2}[.)])\\s+)+");
-    /** A test of the sign-in, which Build does itself before each test: not proposed. */
+    /**
+     * A test of the sign-in, which Build does itself before each test: one that names the sign-in and types a username
+     * or a password. A form that changes the password, a page that shows the username, stay.
+     */
     private static final Pattern SIGN_IN_TEST = Pattern.compile("(?iu)(?<!\\{\\{)\\b(?:passwords?|mots? de passe|user ?names?|noms? d[’']utilisateur|identifiants?)\\b");
+    private static final Pattern SIGN_IN_WORDS = Pattern.compile("(?iu)\\b(?:log ?in|login|sign ?in|sign-in|connexion|se connecter|connectez-vous)\\b");
+    /** The pattern's placeholders a small model copies as they are: "<action>; <last action>". */
+    private static final Pattern PLACEHOLDER = Pattern.compile("(?iu)<\\s*(?:action|last action|dernière action)\\s*>\\s*;?\\s*");
     /** A sign-in written as the test's first action: Build does it itself. */
     private static final Pattern SIGN_IN_FIRST = Pattern.compile("(?iu)^(?:log ?in|sign ?in|se connecter|connectez-vous)\\b[^;\"“«]{0,60};\\s*");
     /** What a model says around its list rather than in it. */
@@ -190,7 +196,10 @@ public final class ProposalPrompt {
                 request = request.substring(1, request.length() - 1).strip();
             }
             if (!marked && requests.isEmpty() && request.endsWith(":")) continue;
-            if (SIGN_IN_TEST.matcher(request).find()) continue;
+            if (SIGN_IN_TEST.matcher(request).find() && SIGN_IN_WORDS.matcher(request).find()) continue;
+            // the pattern's placeholders copied, and the brackets around what a small model filled in
+            request = PLACEHOLDER.matcher(request).replaceAll("").replaceAll("<([^<>]{1,80})>", "$1")
+                    .replaceAll("(?iu);\\s*(?=(?:and|et)\\s)", " ").strip();
             request = SIGN_IN_FIRST.matcher(request).replaceFirst("");
             if (!request.isEmpty()) request = Character.toUpperCase(request.charAt(0)) + request.substring(1);
             if (request.length() < SHORTEST || ABOUT_THE_LIST.matcher(request).find()) continue;

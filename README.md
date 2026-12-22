@@ -104,7 +104,7 @@ All of it, in detail: [the user guide](doc/USER-GUIDE.md#your-data).
 
 | | |
 |---|---|
-| [User manual](doc/USER-MANUAL.md) | what to do, task by task: install, a model, a site, a first test, demos and movies, runs, suites, a suite from a document, variants, export, troubleshooting |
+| [User manual](doc/USER-MANUAL.md) | what to do, task by task: install, a model, a site, a first test, demos and movies, runs, suites, tests from a document, variants, export, troubleshooting |
 | [User guide](doc/USER-GUIDE.md) | the modes, the chat's commands, each view, the workspace, export and import, command-line options, how it works |
 | [Language models](doc/MODELS.md) | which model suits your computer, where to get it, how to import one |
 | [Practice sites](doc/PRACTICE-SITES.md) | sites made for practising test automation, and the small shop a clone serves |

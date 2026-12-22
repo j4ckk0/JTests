@@ -16,7 +16,7 @@ JTests keeps or sends.
 10. [Film a demo](#10-film-a-demo)
 11. [Run tests and read the results](#11-run-tests-and-read-the-results)
 12. [Group tests into a suite](#12-group-tests-into-a-suite)
-13. [Make a suite from a document](#13-make-a-suite-from-a-document)
+13. [Make tests from a document](#13-make-tests-from-a-document)
 14. [Try other ways through a test: the monkey test](#14-try-other-ways-through-a-test-the-monkey-test)
 15. [Export tests, import them, run them elsewhere](#15-export-tests-import-them-run-them-elsewhere)
 16. [Run tests from a terminal or a CI job](#16-run-tests-from-a-terminal-or-a-ci-job)
@@ -226,7 +226,7 @@ suite.
 
 ![The suites: the list, and beside it the suite chosen, its tests picked and ordered](images/suites.png)
 
-## 13. Make a suite from a document
+## 13. Make tests from a document
 
 Give JTests the site's user manual or a specification. The model proposes the tests a tester would make of it.
 
@@ -250,7 +250,7 @@ Give JTests the site's user manual or a specification. The model proposes the te
 7. Each test you build goes in the document's suite, named after the file: *BankManual*, titled *From Bank manual.md*.
    **Back to the document** returns to Documents, to tick more.
 
-![Tests from a document: the tests proposed from a manual, under the heading each came from, two ticked to build](images/suite-from-document.png)
+![Documents: the tests proposed from a specification, each its actions in order under the heading it came from, built one after the other](images/documents.png)
 
 On a local model without a graphics card, each part takes a few minutes: a long manual takes the better part of an
 hour. Stop when you have enough; the proposals are kept until you click **Forget**. The document itself is never
