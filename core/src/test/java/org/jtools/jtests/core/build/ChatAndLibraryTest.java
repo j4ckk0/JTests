@@ -1562,7 +1562,7 @@ class ChatAndLibraryTest {
         release.countDown();
         BuildState held = awaitEnd(jtests);
         // step 3 acts on none of the words asked: the messages waiting wait for the user's answer
-        assertTrue(lines(held).contains("INFO Your 2 next messages wait for your answer about step 3: say undo to take that step back, or yes to go on with them."),
+        assertTrue(lines(held).contains("INFO Your 2 next messages wait for your answer about step 3: say undo to take back what the message before them added, or yes to go on with them."),
                 String.valueOf(lines(held)));
         assertEquals(2, held.steps().size(), "steps 2 and 3 only: none built on a step the user may take back");
         jtests.chat("yes");
@@ -1610,7 +1610,7 @@ class ChatAndLibraryTest {
         slow.set(false);
         release.countDown();
         BuildState held = awaitEnd(jtests);
-        assertTrue(lines(held).contains("INFO Your next message waits for your answer about step 3: say undo to take that step back, or yes to go on."),
+        assertTrue(lines(held).contains("INFO Your next message waits for your answer about step 3: say undo to take back what the message before it added, or yes to go on."),
                 String.valueOf(lines(held)));
 
         jtests.chat("cancel");

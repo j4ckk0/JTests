@@ -73,6 +73,8 @@ class BuildSessionTest {
         volatile Credentials keptForHand;
         /** The text of an element the page does not have: none finds it, a check of it does not hold. */
         volatile String missing = "";
+        /** A text the page shows twice: a check of it matches two elements. */
+        volatile String twice = "";
 
         @Override
         public Login open(URI url, Credentials credentials) {
@@ -103,7 +105,7 @@ class BuildSessionTest {
         public byte[] screenshot() { return new byte[] {1}; }
 
         @Override
-        public int count(Target target) throws BrowserException { return missing.equals(target.text()) ? 0 : 1; }
+        public int count(Target target) throws BrowserException { return twice.equals(target.text()) ? 2 : missing.equals(target.text()) ? 0 : 1; }
 
         @Override
         public void highlight(BrowserStep step, int number) { highlights.incrementAndGet(); }
@@ -331,6 +333,20 @@ class BuildSessionTest {
         session.newTest("shop", HOME, "Receipt", "check that the receipt is shown", Credentials.none());
         assertInstanceOf(StepOutcome.Action.class, session.proposeNext(), "absent now: it may be the defect the test finds");
         assertEquals("there is no text \"Receipt\" on the page.", assertInstanceOf(StepOutcome.Added.class, session.performProposal()).failsNow().english());
+    }
+
+    @Test
+    void saysACheckMatchesSeveralElementsRatherThanThatItIsHidden() {
+        FakeBrowser browser = new FakeBrowser();
+        browser.missing = "Receipt";
+        String receipt = "{\"action\":\"expect_visible\",\"target\":{\"by\":\"text\",\"text\":\"Receipt\"},\"caption\":\"The receipt is shown\"}";
+        BuildSession session = new BuildSession(visible -> browser, () -> answering(receipt));
+        session.newTest("shop", HOME, "Receipt", "check that the receipt is shown", Credentials.none());
+        session.proposeNext();
+        // the page shows it twice once the step is done: the check fails as Playwright's strict mode makes it
+        browser.twice = "Receipt";
+        assertEquals("the page has 2 of text \"Receipt\": a check needs one element, named so that only it matches.",
+                assertInstanceOf(StepOutcome.Added.class, session.performProposal()).failsNow().english());
     }
 
     @Test

@@ -151,7 +151,7 @@ describe('Sites', () => {
       .flush({ error: 'This site has tests and suites: delete them first.' }, { status: 409, statusText: 'Conflict' });
     http.expectOne('api/sites').flush([BLOG]);
     harness.detectChanges();
-    expect(page.querySelector('.error')?.textContent).toContain('delete them first');
+    expect([...page.querySelectorAll('.error')].map((error) => error.textContent), 'said once').toEqual([expect.stringContaining('delete them first')]);
     expect([...page.querySelectorAll('a.item .item-name')].map((name) => name.textContent?.trim())).toEqual(['The blog']);
     expect(page.querySelector('.bulk')?.textContent, 'the one refused stays checked').toContain('1 chosen');
   });

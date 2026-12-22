@@ -16,11 +16,17 @@ import { SiteSelectionService } from '../site-selection.service';
 @Injectable()
 export class DocumentsState {
   private readonly api = inject(ApiService);
+  private readonly selection = inject(SiteSelectionService);
   readonly answer = signal<DocumentsAnswer | undefined>(undefined);
   readonly call = new ViewCall();
 
   load(site: string): void {
-    this.api.documents(site).subscribe({ next: (answer) => this.answer.set(answer), error: (error) => this.call.fail(error) });
+    this.api.documents(site).subscribe({ next: (answer) => this.adopt(answer), error: (error) => this.call.fail(error) });
+  }
+
+  /** An answer of the server shown — unless it is another site's, come back after the user chose this one. */
+  adopt(answer: DocumentsAnswer): void {
+    if (answer.site === this.selection.selectedId()) this.answer.set(answer);
   }
 
   /** The documents read for the site; none before the server answered. */

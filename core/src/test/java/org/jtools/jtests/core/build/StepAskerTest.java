@@ -26,7 +26,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import java.util.List;
+
 import org.jtools.jtests.core.port.Browser.BrowserException;
+import org.jtools.jtests.core.sitemap.SiteMap;
+import org.jtools.jtests.core.step.NextStep;
 import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.InvalidStepException;
 import org.jtools.jtests.core.step.StepAction;
@@ -125,5 +129,17 @@ class StepAskerTest {
         BrowserStep step = new BrowserStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.CSS, "Cart, 1 items"), null, "The cart counts 1");
         InvalidStepException refused = assertThrows(InvalidStepException.class, () -> StepAsker.counted(step.target(), unreadable));
         assertTrue(refused.getMessage().contains("is no CSS selector the browser can read"), refused.getMessage());
+    }
+
+    @Test
+    void refusesANavigateToThePageTheBrowserIsOnUnlessTheRequestAsksItReloaded() throws Exception {
+        NextStep stay = new NextStep.Proposed(new BrowserStep(StepAction.NAVIGATE, null, "https://shop.example/basket", "Open the basket"));
+        assertThrows(InvalidStepException.class, () -> StepAsker.checked(stay, false, false, null, "", List.of(), 1, SiteMap.NONE,
+                "https://shop.example/", "https://shop.example/basket", "Add the tea and check the badge"));
+        for (String asked : List.of("Reload the page and check the basket still holds the tea", "Rechargez la page et vérifiez le panier",
+                "actualiser la page", "Refresh it")) {
+            assertEquals(stay, StepAsker.checked(stay, false, false, null, "", List.of(), 1, SiteMap.NONE,
+                    "https://shop.example/", "https://shop.example/basket", asked), asked);
+        }
     }
 }

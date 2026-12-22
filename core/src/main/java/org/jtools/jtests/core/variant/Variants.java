@@ -197,7 +197,8 @@ public final class Variants {
         return switch (outcome.variant().family()) {
             case ROUTE -> Said.of("variants.wayDoesNotWork");
             case RANDOM -> Said.of("variants.walkBroke");
-            case LIMIT -> Said.of("variants.chooseACheck");
+            // a value taken otherwise, but nothing the page showed there that a test could check
+            case LIMIT -> Said.of("variants.nothingToCheck");
         };
     }
 

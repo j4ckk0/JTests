@@ -91,6 +91,9 @@ class VariantsTest {
         assertEquals(VARIANT, Variants.keptPlan(outcome(Verdict.SAME, 4), -1));
         assertThrows(JTestsException.class, () -> Variants.keptPlan(outcome(Verdict.NOT_ENTERED, 2), 0));
         assertThrows(JTestsException.class, () -> Variants.keptPlan(outcome(Verdict.DIFFERS, 3), 1), "no such check");
+        Outcome nothingShown = new Outcome(outcome(Verdict.DIFFERS, 3).variant(), Verdict.DIFFERS, 3, null, null, "", List.of(), List.of());
+        assertEquals("variants.nothingToCheck", assertThrows(JTestsException.class, () -> Variants.keptPlan(nothingShown, 0)).said().key(),
+                "taken otherwise, with nothing to check: never asked to choose a check there is not");
     }
 
     @Test

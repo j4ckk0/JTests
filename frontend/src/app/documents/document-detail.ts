@@ -80,6 +80,9 @@ import { DocumentsState } from './documents';
             @if (answer.smallModel) {
               <p class="hint small-model">{{ 'documents.smallModel' | t }} <a routerLink="/model">{{ 'nav.model' | t }}</a></p>
             }
+            @if (answer.reading.note && answer.reading.document === document.name) {
+              <p class="muted reading-note">{{ answer.reading.note }}</p>
+            }
             @if (document.partsUnread) {
               <p class="muted small unread">{{ 'documents.unread' | tn: document.partsUnread }}</p>
             }
@@ -237,7 +240,7 @@ export class DocumentDetail {
 
   /** The answer the server gave to a change: the list and the document shown both read it. */
   private show(answer: DocumentsAnswer): void {
-    this.state.answer.set(answer);
+    this.state.adopt(answer);
   }
 
   /** A file chosen: sent as it is, the server reading it; the picker emptied, so that the same file can be chosen again. */

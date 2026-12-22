@@ -54,9 +54,6 @@ import { SiteSelectionService } from '../site-selection.service';
           </div>
         }
         <app-call-status [call]="call" />
-        @if (call.error(); as error) {
-          <p class="error" role="alert">{{ error }}</p>
-        }
         @if (folder()) {
           <p class="muted">{{ 'sites.folder' | t: folder() }}</p>
         }

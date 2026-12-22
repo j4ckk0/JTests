@@ -59,9 +59,6 @@ import { FORMAT_NAMES, demoLink } from './movie-files';
           </div>
         }
         <app-call-status [call]="call" />
-        @if (call.error(); as error) {
-          <p class="error" role="alert">{{ error }}</p>
-        }
         @if (demos.call.error(); as error) {
           <p class="error" role="alert">{{ error }}</p>
         }

@@ -74,6 +74,12 @@ describe('Documents', () => {
     expect(TestBed.inject(Router).url).toBe('/documents');
   });
 
+  it('never shows the documents of a site the user has left', async () => {
+    const { harness, page } = await opened({ ...TWO, site: 'another' });
+    harness.detectChanges();
+    expect(page.querySelectorAll('.items .item').length, "an answer for another site is not this site's").toBe(0);
+  });
+
   it('takes the old address of the document page there', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/suites/document');

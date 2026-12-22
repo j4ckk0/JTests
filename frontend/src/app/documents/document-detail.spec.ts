@@ -123,6 +123,11 @@ describe('DocumentDetail', () => {
       .toBe('14 parts of the document were not read: no test was proposed from them.');
   });
 
+  it('says on the document why its reading stopped short, as the add panel would have', async () => {
+    const stopped = { ...MANUAL, reading: { ...MANUAL.reading, note: 'Stopped: the tests proposed until then are kept.' } };
+    expect((await opened(stopped)).page.querySelector('.reading-note')?.textContent?.trim()).toBe('Stopped: the tests proposed until then are kept.');
+  });
+
   it('says nothing of unread parts for a document read whole', async () => {
     expect((await opened(MANUAL)).page.querySelector('.unread')).toBeNull();
   });

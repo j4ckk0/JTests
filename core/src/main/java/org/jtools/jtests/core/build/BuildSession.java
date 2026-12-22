@@ -882,18 +882,20 @@ public final class BuildSession {
     }
 
     /**
-     * Why a check does not hold, in the page's language: its element is not on the page, its text is another, or it
-     * is not shown. Scrubbed of the site's login, as all the page's words are.
+     * Why a check does not hold, in the page's language: its element is not on the page, or several are, which a check
+     * cannot tell apart; its text is another, or it is not shown. Scrubbed of the site's login, as all the page's words are.
      */
     private Said whyItFails(Browser browser, BrowserStep check) {
         int found;
         try {
             found = check.target() == null ? 1 : browser.count(check.target());
         } catch (BrowserException unread) {
-            found = 1;
+            found = -1;
         }
         String element = check.target() == null ? "" : site.scrub(check.target().describe());
         if (found == 0) return Said.of("session.checkAbsent", element);
+        if (found > 1) return Said.of("session.checkSeveral", element, found);
+        if (found < 0) return Said.of("session.checkUnread", element);
         if (check.action() == StepAction.EXPECT_TEXT) return Said.of("session.checkTextDiffers", element, site.scrub(check.value()));
         return Said.of("session.checkHidden", element);
     }

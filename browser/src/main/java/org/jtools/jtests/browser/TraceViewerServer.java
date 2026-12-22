@@ -59,10 +59,13 @@ public final class TraceViewerServer implements TraceViewer {
             "svg", "image/svg+xml", "ttf", "font/ttf", "webmanifest", "application/manifest+json", "json", "application/json",
             "png", "image/png");
 
+    private static final String LOOPBACK = "127.0.0.1";
     /** The traces shown, by the name they are served under. */
     private final Map<String, Path> traces = new ConcurrentHashMap<>();
     private final Map<Path, String> names = new ConcurrentHashMap<>();
     private HttpServer server;
+    /** The port the viewer answers on, kept when it starts: a request read during a close finds it still. */
+    private volatile int port;
 
     @Override
     public synchronized URI show(Path trace) throws IOException {
@@ -73,7 +76,7 @@ public final class TraceViewerServer implements TraceViewer {
         Path file = trace.toAbsolutePath().normalize();
         String name = names.computeIfAbsent(file, unnamed -> UUID.randomUUID() + ".zip");
         traces.put(name, file);
-        String origin = "http://127.0.0.1:" + server.getAddress().getPort();
+        String origin = "http://" + LOOPBACK + ":" + port;
         return URI.create(origin + "/index.html?trace=" + URLEncoder.encode(origin + TRACES + name, StandardCharsets.UTF_8));
     }
 
@@ -84,18 +87,19 @@ public final class TraceViewerServer implements TraceViewer {
     }
 
     private void start() throws IOException {
-        server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        // the address the viewer's links name, whichever loopback this computer prefers
+        server = HttpServer.create(new InetSocketAddress(InetAddress.getByName(LOOPBACK), 0), 0);
         server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         server.createContext("/", this::answer);
         server.start();
+        port = server.getAddress().getPort();
     }
 
     private void answer(HttpExchange exchange) throws IOException {
         try (exchange) {
-            int port = server.getAddress().getPort();
             String host = String.valueOf(exchange.getRequestHeaders().getFirst("Host")).toLowerCase(Locale.ROOT);
             // the defence against DNS rebinding: another name for this address is another site's page
-            if (!host.equals("127.0.0.1:" + port) && !host.equals("localhost:" + port)) {
+            if (!host.equals(LOOPBACK + ":" + port) && !host.equals("localhost:" + port)) {
                 send(exchange, 403, "text/plain", "Not this host.".getBytes(StandardCharsets.UTF_8));
                 return;
             }

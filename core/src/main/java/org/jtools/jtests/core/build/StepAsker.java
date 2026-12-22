@@ -22,8 +22,10 @@ package org.jtools.jtests.core.build;
 
 import java.net.URI;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.logging.Logger;
+import java.util.regex.Pattern;
 
 import org.jtools.jtests.core.build.chat.ChatReader;
 import org.jtools.jtests.core.build.chat.StepWords;
@@ -156,7 +158,7 @@ final class StepAsker {
                 + ". Navigate only to one of them, its address exactly as written — or click the link that leads there.";
     }
 
-    private static NextStep checked(NextStep next, boolean expecting, boolean absentAllowed, Browser browser, String tree, List<BrowserStep> done,
+    static NextStep checked(NextStep next, boolean expecting, boolean absentAllowed, Browser browser, String tree, List<BrowserStep> done,
                                     int firstNumber, SiteMap map, String firstPage, String currentUrl, String goal)
             throws InvalidStepException, BrowserException {
         // the parser reads a step or "done": the request fulfilled, which never answers for an expected result
@@ -167,9 +169,10 @@ final class StepAsker {
         if (expecting && !step.action().isCheck()) {
             throw new InvalidStepException("An expected result is a check: expect_visible or expect_text, not " + step.action().jsonName() + ".");
         }
-        // a navigate that leaves the browser where it is does nothing, unless the request names that page, or it is the test's first page
+        // a navigate that leaves the browser where it is does nothing, unless the request names that page, it is the test's
+        // first page, or the request asks the page reloaded — a navigate there is how a step reloads it
         if (!expecting && step.action() == StepAction.NAVIGATE && samePage(step.value(), currentUrl) && !samePage(step.value(), firstPage)
-                && !namesThePage(goal, step.value())) {
+                && !namesThePage(goal, step.value()) && !RELOAD.matcher(goal).find()) {
             throw new InvalidStepException("The browser is on " + step.value() + " already: navigating there changes nothing. Do on this page what "
                     + "the request asks. When nothing on it does, answer {\"action\": \"done\", \"summary\": \"...\"}, the summary saying what the "
                     + "page lacks and what on it comes closest.");
@@ -271,10 +274,13 @@ final class StepAsker {
     }
 
     /** The roles of what a tick or an untick acts on. */
-    private static final java.util.Set<String> TICKABLE = java.util.Set.of("checkbox", "radio", "switch", "menuitemcheckbox", "menuitemradio");
+    /** A request that asks the page loaded again. */
+    private static final Pattern RELOAD = Pattern.compile(
+            "(?iu)\\b(?:reload|refresh|recharg\\w*|actualis\\w*|rafra[iî]ch\\w*)\\b");
+    private static final Set<String> TICKABLE = Set.of("checkbox", "radio", "switch", "menuitemcheckbox", "menuitemradio");
 
     /** Words that name no page of their own: "go back to the page", "aller sur la page". */
-    private static final java.util.Set<String> NO_PAGE = java.util.Set.of("page", "pages", "back", "again", "retour", "revenir",
+    private static final Set<String> NO_PAGE = Set.of("page", "pages", "back", "again", "retour", "revenir",
             "aller", "allez", "open", "ouvrir", "html");
 
     /**
@@ -289,8 +295,8 @@ final class StepAsker {
             return false;
         }
         if (path == null) return false;
-        path = path.toLowerCase(java.util.Locale.ROOT);
-        for (String word : request.toLowerCase(java.util.Locale.ROOT).split("[^\\p{L}\\p{N}]+")) {
+        path = path.toLowerCase(Locale.ROOT);
+        for (String word : request.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")) {
             if (word.length() >= 4 && !NO_PAGE.contains(word) && path.contains(word)) return true;
         }
         return false;
