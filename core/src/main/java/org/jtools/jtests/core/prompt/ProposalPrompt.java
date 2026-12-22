@@ -25,6 +25,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.jtools.jtests.core.port.ModelRequest;
@@ -72,7 +73,8 @@ public final class ProposalPrompt {
             """.formatted(MOST_PER_PART);
 
     /** A part that is only a check: it is the expected result of the action before it. */
-    private static final Pattern CHECK_ALONE = Pattern.compile("(?iu)^(?:(?:and|then|et|puis)\\s+)?(?:check|verify|vérifie|vérifier)\\b");
+    private static final Pattern CHECK_ALONE = Pattern.compile(
+            "(?iu)^(?:(?:and|then|et|puis)\\s+)?(?:(?:check|verify)\\s+(?:that|whether|if)\\b|v[ée]rifi(?:e|er|ez)\\b)");
 
     /**
      * The actions of a request, in order: its parts between semicolons, but those inside quotes — a message the site
@@ -101,7 +103,7 @@ public final class ProposalPrompt {
                 continue;
             }
             String check = part.replaceFirst("(?iu)^(?:and|then|et|puis)\\s+", "");
-            boolean french = check.toLowerCase(Locale.ROOT).startsWith("vérif");
+            boolean french = check.toLowerCase(Locale.ROOT).matches("(?s)v[ée]rif.*");
             joined.set(joined.size() - 1, joined.getLast() + (french ? " et " : " and ") + check);
         }
         return joined;
@@ -117,6 +119,8 @@ public final class ProposalPrompt {
     private static final Pattern SIGN_IN_WORDS = Pattern.compile("(?iu)\\b(?:log ?in|login|sign ?in|sign-in|connexion|se connecter|connectez-vous)\\b");
     /** The pattern's placeholders a small model copies as they are: "<action>; <last action>". */
     private static final Pattern PLACEHOLDER = Pattern.compile("(?iu)<\\s*(?:action|last action|dernière action)\\s*>\\s*;?\\s*");
+    /** Markup a model writes around words — **bold**, *italics*, `code` —, taken off, never the characters of a value. */
+    private static final Pattern EMPHASIS = Pattern.compile("(\\*\\*|\\*|`)(\\S(?:.*?\\S)?)\\1");
     /** A sign-in written as the test's first action: Build does it itself. */
     private static final Pattern SIGN_IN_FIRST = Pattern.compile("(?iu)^(?:log ?in|sign ?in|se connecter|connectez-vous)\\b[^;\"“«]{0,60};\\s*");
     /** What a model says around its list rather than in it. */
@@ -179,8 +183,9 @@ public final class ProposalPrompt {
     }
 
     /**
-     * The requests in a model's answer: each line that reads as one — its mark, quotes and markup taken off —, once
-     * each, the longest cut; never more than {@link #MOST_PER_PART}. What a model says around its list is left out.
+     * The requests in a model's answer: each line that reads as one — its mark, its quotes and the markup around its
+     * words taken off —, once each, a long one kept to the whole actions that fit; never more than
+     * {@link #MOST_PER_PART}. What a model says around its list is left out, and so is a test of the sign-in.
      */
     public static List<String> read(String answer) {
         Set<String> seen = new LinkedHashSet<>();
@@ -190,20 +195,27 @@ public final class ProposalPrompt {
         String text = answer.replaceAll("(?s)<think>.*?</think>", "");
         for (String line : text.split("\\R")) {
             boolean marked = MARK.matcher(line).find();
-            String request = MARK.matcher(line).replaceFirst("").replaceAll("[*_`#]+", "").strip();
+            String request = EMPHASIS.matcher(MARK.matcher(line).replaceFirst("")).replaceAll("$2").replaceFirst("^#+\\s*", "").strip();
             // quotes around the whole line, never the closing quote of a message it names
             if (request.matches("^[\"“«].*[\"”»]$") && request.substring(1, request.length() - 1).matches("[^\"“”«»]*")) {
                 request = request.substring(1, request.length() - 1).strip();
             }
             if (!marked && requests.isEmpty() && request.endsWith(":")) continue;
-            if (SIGN_IN_TEST.matcher(request).find() && SIGN_IN_WORDS.matcher(request).find()) continue;
             // the pattern's placeholders copied, and the brackets around what a small model filled in
             request = PLACEHOLDER.matcher(request).replaceAll("").replaceAll("<([^<>]{1,80})>", "$1")
                     .replaceAll("(?iu);\\s*(?=(?:and|et)\\s)", " ").strip();
-            request = SIGN_IN_FIRST.matcher(request).replaceFirst("");
+            // a plain "Log in;" first is taken off — Build signs in itself —; then a test that still signs in is left out
+            Matcher signIn = SIGN_IN_FIRST.matcher(request);
+            if (signIn.find() && !SIGN_IN_TEST.matcher(signIn.group()).find()) request = request.substring(signIn.end());
+            if (SIGN_IN_TEST.matcher(request).find() && SIGN_IN_WORDS.matcher(request).find()) continue;
             if (!request.isEmpty()) request = Character.toUpperCase(request.charAt(0)) + request.substring(1);
             if (request.length() < SHORTEST || ABOUT_THE_LIST.matcher(request).find()) continue;
-            if (request.length() > LONGEST) request = request.substring(0, request.lastIndexOf(' ', LONGEST) > 0 ? request.lastIndexOf(' ', LONGEST) : LONGEST) + "…";
+            // too long: its whole actions that fit, never one cut in the middle, which would lose its check
+            if (request.length() > LONGEST) {
+                int lastFitting = request.lastIndexOf(';', LONGEST);
+                if (lastFitting < SHORTEST) continue;
+                request = request.substring(0, lastFitting).strip();
+            }
             if (seen.add(request.toLowerCase(Locale.ROOT)) && requests.size() < MOST_PER_PART) requests.add(request);
         }
         return requests;

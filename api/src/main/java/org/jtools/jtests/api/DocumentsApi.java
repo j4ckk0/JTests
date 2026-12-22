@@ -38,6 +38,7 @@ import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.document.DocumentTests;
 import org.jtools.jtests.core.document.DocumentText;
 import org.jtools.jtests.core.document.Documents;
+import org.jtools.jtests.core.prompt.ProposalPrompt;
 import org.jtools.jtests.core.workbench.SavedTest;
 import org.jtools.jtests.core.workbench.Site;
 import org.jtools.jtests.core.workbench.TestSuite;
@@ -213,6 +214,8 @@ final class DocumentsApi {
             one.put("test", proposal.test());
             one.put("built", tests.contains(proposal.test()));
             one.put("after", proposal.after());
+            // its actions as Build takes them, one per line in the edit form: the page never splits a request itself
+            one.put("actions", ProposalPrompt.actions(proposal.request()));
             return one;
         }).toList());
         return out;

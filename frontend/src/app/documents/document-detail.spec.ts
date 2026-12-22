@@ -18,9 +18,9 @@ const MANUAL: DocumentsAnswer = {
   reading: { document: 'TeaShopManual', running: false, done: 3, of: 3, note: '' },
   documents: [{
     name: 'TeaShopManual', file: 'Tea shop manual.md', partsUnread: 0, suite: true, proposals: [
-      { request: 'Log in with a wrong password and check that an error is shown', section: 'Logging in', chosen: true, test: '', built: false, after: '' },
-      { request: 'Pay with an expired card and check that "Card expired" is shown', section: 'Paying', chosen: true, test: 'PayWithAnExpiredCard', built: true, after: '' },
-      { request: 'Empty the basket and check that it is empty', section: 'The basket', chosen: false, test: '', built: false, after: '' },
+      { request: 'Log in with a wrong password and check that an error is shown', section: 'Logging in', chosen: true, test: '', built: false, after: '' , actions: ['Log in with a wrong password and check that an error is shown'] },
+      { request: 'Pay with an expired card and check that "Card expired" is shown', section: 'Paying', chosen: true, test: 'PayWithAnExpiredCard', built: true, after: '' , actions: ['Pay with an expired card and check that "Card expired" is shown'] },
+      { request: 'Empty the basket and check that it is empty', section: 'The basket', chosen: false, test: '', built: false, after: '' , actions: ['Empty the basket and check that it is empty'] },
     ],
   }],
 };
@@ -201,6 +201,16 @@ describe('DocumentDetail', () => {
     harness.detectChanges();
     expect(page.querySelector('.editing')).toBeNull();
     expect(page.querySelector('.proposals > li')?.textContent?.replace(/\s+/g, ' ')).toContain('click the cart and check that the Backpack is listed · Logging in · after AddToCart');
+  });
+
+  it('opens the edit form on the actions the server split, a quoted message whole', async () => {
+    const request = 'Cliquer sur Enregistrer et vérifier que « Commande ; enregistrée » s’affiche';
+    const quoted = { ...MANUAL, documents: [{ ...MANUAL.documents[0], proposals: [
+      { request, section: '', chosen: false, test: '', built: false, after: '', actions: [request] }] }] };
+    const { harness, page, button } = await opened(quoted);
+    button('Edit')!.click();
+    harness.detectChanges();
+    expect((page.querySelector('.editing textarea') as HTMLTextAreaElement).value).toBe(request);
   });
 
   it('says a small model leaves actions out, and where to choose another', async () => {

@@ -285,7 +285,7 @@ export class DocumentDetail {
   /** The edit form opened on a proposal: its actions one per line, as the user adds the missing ones. */
   protected startEditing(document: DocumentTests, index: number): void {
     const proposal = document.proposals[index];
-    this.draftText.set(proposal.request.split(/\s*;\s*/).filter((action) => action).join('\n'));
+    this.draftText.set(proposal.actions.join('\n'));
     this.draftAfter.set(proposal.after);
     this.editing.set({ document: document.name, index });
   }

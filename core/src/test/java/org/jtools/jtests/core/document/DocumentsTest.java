@@ -293,6 +293,26 @@ class DocumentsTest {
     }
 
     @Test
+    void readsAProposalKeepingItsValuesItsPasswordChangesAndItsTicksWhole() {
+        assertEquals(List.of("Type first_name in Search; type #42 in Order and check that the order is shown"),
+                ProposalPrompt.read("- **Type** first_name in Search; type #42 in `Order` and check that the order is shown"),
+                "the markup around words taken off, never a value's characters");
+        assertEquals(List.of("Open Settings; type a new password in New password; click Save and check that it is saved"),
+                ProposalPrompt.read("- Log in; open Settings; type a new password in New password; click Save and check that it is saved"),
+                "a plain sign-in first taken off: a password change stays");
+        assertEquals(List.of(), ProposalPrompt.read("- Log in with a wrong password; check that an error is shown"),
+                "a test of the sign-in itself left out");
+        assertEquals(List.of("Click Sign up", "check I agree to the terms", "click Send and check that a mail is sent"),
+                ProposalPrompt.actions("Click Sign up; check I agree to the terms; click Send; check that a mail is sent"),
+                "ticking a box is an action; only \"check that\" is the expected result of the action before it");
+        assertEquals(List.of("Cliquer sur Vider le panier et vérifiez que le panier est vide"),
+                ProposalPrompt.actions("Cliquer sur Vider le panier; vérifiez que le panier est vide"));
+        String longOne = "Click Products; " + "click Next; ".repeat(40) + "click Last and check that the last page is shown";
+        String kept = ProposalPrompt.read("- " + longOne).getFirst();
+        assertTrue(kept.length() <= 400 && kept.endsWith("click Next"), "whole actions that fit, none cut in the middle: " + kept);
+    }
+
+    @Test
     void splitsARequestIntoItsActionsButNotInsideTheQuotesOfAMessage() {
         assertEquals(List.of("Open the orders", "type Tea in Product", "click Save and check that \"Order saved; thanks\" is shown"),
                 ProposalPrompt.actions("Open the orders; type Tea in Product ;click Save and check that \"Order saved; thanks\" is shown"));

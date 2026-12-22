@@ -13,8 +13,8 @@ const TWO: DocumentsAnswer = {
   reading: { document: '', running: false, done: 0, of: 0, note: '' },
   documents: [
     { name: 'TeaShopManual', file: 'Tea shop manual.md', partsUnread: 0, suite: false, proposals: [
-      { request: 'Empty the basket and check that it is empty', section: '', chosen: false, test: '', built: false, after: '' },
-      { request: 'Pay and check that the order is paid', section: '', chosen: true, test: 'Pay', built: true, after: '' },
+      { request: 'Empty the basket and check that it is empty', section: '', chosen: false, test: '', built: false, after: '' , actions: ['Empty the basket and check that it is empty'] },
+      { request: 'Pay and check that the order is paid', section: '', chosen: true, test: 'Pay', built: true, after: '' , actions: ['Pay and check that the order is paid'] },
     ] },
     { name: 'BankSpec', file: 'bank.pdf', partsUnread: 0, suite: false, proposals: [] },
   ],

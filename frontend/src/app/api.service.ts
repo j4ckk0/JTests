@@ -327,6 +327,8 @@ export interface ProposedTest {
   built: boolean;
   /** The saved test it starts after, whose steps Build plays first; empty for the site's first page. */
   after: string;
+  /** Its actions in order, as Build takes them: the request split by the server, a quoted message whole. */
+  actions: string[];
 }
 
 /** What was proposed from a document: its name (its suite's), its file, the parts left unread, whether its suite is made. */
