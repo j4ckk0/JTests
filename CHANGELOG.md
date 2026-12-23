@@ -23,6 +23,9 @@ section as the notes.
   when no answer can be done. A step moved or inserted “after step 6” goes there, wherever the model put it; and “take
   the 09:12 train instead of the 08:04” changes the step that clicks the 08:04, a value no step types. The model JTests
   downloads gains most on moves and changed steps; on sentences it was never tuned on, the gain is small.
+- The integrated model gives its memory back after 10 minutes without a question — about 3.6 GB with Qwen3-1.7B —, and
+  loads again at the next one, which takes some 15 seconds more. What it keeps of past questions is limited to 1 GB,
+  where llama.cpp's server would take up to 8.
 
 ## 1.7.0
 

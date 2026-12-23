@@ -58,6 +58,13 @@ public final class EmbeddedModel implements LanguageModel, AutoCloseable {
     static final int MAX_PAGE_CHARS = 20_000;
     /** Its context, in tokens: the prompt, the page and the answer. */
     static final int CONTEXT_TOKENS = 16_384;
+    /**
+     * The memory, in MiB, its server may keep what it has read in, beyond the context: an edit's instructions, still
+     * there after a few pages, are not read again, some 15 seconds saved. Without a limit it would grow to 8 GiB.
+     */
+    static final int KEPT_READINGS_MIB = 1_024;
+    /** Without a question for that long, the server lets go of the model, some 3.6 GB; the next question loads it again. */
+    static final Duration IDLE = Duration.ofMinutes(10);
     /** How long the weights may take to load before the model is given up. */
     static final Duration LOAD_TIMEOUT = Duration.ofMinutes(3);
     /** How long a stop waits for the server's process to be gone. */
@@ -178,10 +185,14 @@ public final class EmbeddedModel implements LanguageModel, AutoCloseable {
         return client;
     }
 
-    /** The server's command line: the model, on that port of this computer only, its context, no thinking, no page of its own. */
+    /**
+     * The server's command line: the model, on that port of this computer only, its context, its memory bounded and let
+     * go when idle, no thinking, no page of its own.
+     */
     List<String> command(int port) {
         return new ArrayList<>(List.of(server.toString(), "-m", model.toString(), "--host", "127.0.0.1", "--port", String.valueOf(port),
-                "-c", String.valueOf(CONTEXT_TOKENS), "--reasoning", "off", "--no-webui"));
+                "-c", String.valueOf(CONTEXT_TOKENS), "--cache-ram", String.valueOf(KEPT_READINGS_MIB),
+                "--sleep-idle-seconds", String.valueOf(IDLE.toSeconds()), "--reasoning", "off", "--no-webui"));
     }
 
     /** Waits for the server to have loaded the weights: its /health answers 200 then. */

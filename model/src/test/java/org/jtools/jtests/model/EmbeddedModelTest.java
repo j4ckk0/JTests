@@ -71,7 +71,7 @@ class EmbeddedModelTest {
             LanguageModel a = providers.integrated(integrated.server().orElseThrow(), integrated.resolve("A-Q4.gguf"));
             EmbeddedModel embedded = assertInstanceOf(EmbeddedModel.class, a);
             assertEquals(List.of(server.toString(), "-m", data.resolve("A-Q4.gguf").toString(), "--host", "127.0.0.1", "--port", "4321",
-                    "-c", "16384", "--reasoning", "off", "--no-webui"), embedded.command(4321));
+                    "-c", "16384", "--cache-ram", "1024", "--sleep-idle-seconds", "600", "--reasoning", "off", "--no-webui"), embedded.command(4321));
             assertEquals("the integrated model (A-Q4.gguf, llama.cpp)", a.describe());
             assertSame(a, providers.integrated(server, integrated.resolve("A-Q4.gguf")), "one server for the model, started once");
             assertNotSame(a, providers.integrated(server, integrated.resolve("B-Q8.gguf")), "another model, another server");
