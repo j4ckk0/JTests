@@ -35,6 +35,12 @@ public interface LanguageModel {
     /** How many characters of a page — its accessibility tree, its DOM — the model is given at most. */
     default int maxPageChars() { return 60_000; }
 
+    /**
+     * How many characters a page's accessibility tree and the list of its elements take at most, both together: a step
+     * is asked with the two. Room for each in full, unless the model's context or its speed cannot hold that much.
+     */
+    default int maxTreeAndElementsChars() { return 2 * maxPageChars(); }
+
     /** Why a model gave no answer: unreachable, refused, too slow, unconfigured. Its message is the user's to read. */
     class ModelException extends Exception {
         public ModelException(String message) { super(message); }

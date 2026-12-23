@@ -89,12 +89,12 @@ public final class StepPrompt {
      * The question for the next step: {@code loggedIn} when the test's login, its step 2, is done; {@code firstPage}
      * where the test starts after it — the way back home, which the map may not list —, empty when unknown;
      * {@code changes} ({@link PageChanges}) and {@code siteMap} ({@link SiteMapPrompt}) empty for none;
-     * {@code feedback} why the previous answer was refused, or empty. The tree comes scrubbed of the credentials, and is cut beyond
-     * {@code maxTree} characters, the model told so, to fit its context.
+     * {@code feedback} why the previous answer was refused, or empty. The page comes scrubbed of the credentials; its tree and its
+     * elements take {@code maxPage} characters together at most, cut beyond, the model told so, to fit its context.
      */
     public static ModelRequest next(String request, boolean loggedIn, String firstPage, List<BrowserStep> done, String changes, String siteMap,
-                                    PageSnapshot page, String feedback, int maxTree) {
-        return question(request, loggedIn, firstPage, done, changes, siteMap, page, feedback, maxTree, "");
+                                    PageSnapshot page, String feedback, int maxPage) {
+        return question(request, loggedIn, firstPage, done, changes, siteMap, page, feedback, maxPage, "");
     }
 
     /**
@@ -102,16 +102,16 @@ public final class StepPrompt {
      * ({@code changes}, empty for none), which the test makes after that step. The page is the one the step left.
      */
     public static ModelRequest expectedOf(String request, List<BrowserStep> done, BrowserStep last, String changes, PageSnapshot page,
-                                          String feedback, int maxTree) {
+                                          String feedback, int maxPage) {
         String task = "\nThe step just done: " + last.describe() + " — " + last.caption() + "\n"
                 + "Do not propose the next step. Propose ONE check that proves this step worked, on the page as it is now:\n"
                 + "expect_visible on an element that appeared, or expect_text on a text the page now shows because of it.\n"
                 + "Answer with the JSON of that check only.\n";
-        return question(request, false, "", done, changes, "", page, feedback, maxTree, task);
+        return question(request, false, "", done, changes, "", page, feedback, maxPage, task);
     }
 
     private static ModelRequest question(String request, boolean loggedIn, String firstPage, List<BrowserStep> done, String changes,
-                                         String siteMap, PageSnapshot page, String feedback, int maxTree, String task) {
+                                         String siteMap, PageSnapshot page, String feedback, int maxPage, String task) {
         StringBuilder question = new StringBuilder();
         question.append("Request of the person:\n").append(request.strip()).append("\n\n");
         question.append("Steps done so far:\n");
@@ -131,24 +131,37 @@ public final class StepPrompt {
         }
         question.append("\nCurrent page: ").append(page.title()).append(" — ").append(page.url()).append('\n');
         String tree = page.ariaTree();
-        boolean cut = tree.length() > maxTree;
-        question.append("ARIA snapshot").append(cut ? " (cut after " + maxTree + " characters)" : "").append(":\n")
-                .append("<<<PAGE DATA\n").append(cut ? tree.substring(0, maxTree) : tree).append("\nPAGE DATA>>>\n");
         String elements = page.elements();
+        // half the room each, and what one of the two does not need goes to the other
+        int half = maxPage / 2;
+        String treeShown = wholeLines(tree, Math.max(half, maxPage - elements.length()));
+        String elementsShown = wholeLines(elements, Math.max(half, maxPage - tree.length()));
+        question.append("ARIA snapshot").append(cutNote(tree, treeShown)).append(":\n")
+                .append("<<<PAGE DATA\n").append(treeShown).append("\nPAGE DATA>>>\n");
         List<String> best = elements.isBlank() ? List.of() : ElementMatches.best(request, elements);
         if (!best.isEmpty()) {
             question.append("The elements whose words match the request best (look at these first):\n<<<PAGE DATA\n")
                     .append(String.join("\n", best)).append("\nPAGE DATA>>>\n");
         }
         if (!elements.isBlank()) {
-            boolean elementsCut = elements.length() > maxTree;
-            question.append("Elements you can act on").append(elementsCut ? " (cut after " + maxTree + " characters)" : "").append(":\n")
-                    .append("<<<PAGE DATA\n").append(elementsCut ? elements.substring(0, maxTree) : elements).append("\nPAGE DATA>>>\n");
+            question.append("Elements you can act on").append(cutNote(elements, elementsShown)).append(":\n")
+                    .append("<<<PAGE DATA\n").append(elementsShown).append("\nPAGE DATA>>>\n");
         }
         question.append(task);
         if (!feedback.isEmpty()) {
             question.append("\nYour previous answer was refused: ").append(feedback).append("\nAnswer again.\n");
         }
         return ModelRequest.text(SYSTEM, question.toString(), ANSWER_TOKENS);
+    }
+
+    /** A text's first lines, {@code most} characters at most: half a line could give the model half a selector. */
+    private static String wholeLines(String text, int most) {
+        if (text.length() <= most) return text;
+        int end = text.lastIndexOf('\n', most);
+        return text.substring(0, end > 0 ? end : most);
+    }
+
+    private static String cutNote(String whole, String shown) {
+        return shown.length() < whole.length() ? " (cut after " + shown.length() + " characters)" : "";
     }
 }

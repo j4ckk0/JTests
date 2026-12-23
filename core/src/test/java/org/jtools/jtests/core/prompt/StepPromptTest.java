@@ -20,8 +20,12 @@ package org.jtools.jtests.core.prompt;
  * #L%
  */
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+
+import org.jtools.jtests.core.port.Browser.PageSnapshot;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 import org.junit.jupiter.api.Test;
@@ -33,5 +37,33 @@ class StepPromptTest {
     void namesEveryActionAndEveryKindOfTarget() {
         for (StepAction action : StepAction.values()) assertTrue(StepPrompt.SYSTEM.contains(action.jsonName()), action.jsonName());
         for (Target.Kind kind : Target.Kind.values()) assertTrue(StepPrompt.SYSTEM.contains("\"" + kind.jsonName() + "\""), kind.jsonName());
+    }
+
+    /** A page's tree and its elements share one room: a large page's question must still fit the model's context. */
+    @Test
+    void cutsALargePagesTreeAndElementsTogether() {
+        String tree = "- text: tree\n".repeat(100), elements = "- link \"Tea\" css=#tea\n".repeat(100);
+        String asked = asked(tree, elements, 1_000);
+        assertTrue(shown(asked, "tree").length() + shown(asked, "Tea").length() <= 1_000, asked);
+        assertTrue(shown(asked, "tree").length() > 450 && shown(asked, "Tea").length() > 450, "half the room each");
+        assertTrue(shown(asked, "Tea").strip().endsWith("css=#tea"), "cut between two elements, never inside one");
+        assertTrue(asked.contains("ARIA snapshot (cut after ") && asked.contains("Elements you can act on (cut after "), asked);
+    }
+
+    @Test
+    void givesTheTreeTheRoomTheElementsLeave() {
+        String tree = "- text: tree\n".repeat(70), elements = "- link \"Tea\" css=#tea\n";
+        String asked = asked(tree, elements, 1_000);
+        assertTrue(asked.contains(tree) && asked.contains(elements), asked);
+        assertFalse(asked.contains("cut after"), asked);
+    }
+
+    private static String asked(String tree, String elements, int room) {
+        return StepPrompt.next("Pay", false, "", List.of(), "", "", new PageSnapshot("http://shop/", "Shop", tree, elements), "", room).question();
+    }
+
+    /** The lines of the question with that word. */
+    private static String shown(String asked, String word) {
+        return String.join("\n", asked.lines().filter(line -> line.startsWith("- ") && line.contains(word)).toList());
     }
 }

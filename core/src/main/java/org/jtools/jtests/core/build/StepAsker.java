@@ -90,10 +90,10 @@ final class StepAsker {
             List<BrowserStep> done = PlanStep.statements(draft.steps());
             String changes = draft.pageBefore() == null ? "" : PageChanges.between(draft.pageBefore(), page.ariaTree());
             String answer = model.answer(expecting
-                    ? StepPrompt.expectedOf(draft.goal(), done, draft.last().action(), changes, page, refusal, model.maxPageChars())
+                    ? StepPrompt.expectedOf(draft.goal(), done, draft.last().action(), changes, page, refusal, model.maxTreeAndElementsChars())
                     : StepPrompt.next(draft.goal(), !site.testHasNoLogin(), site.scrub(firstPage), done, changes,
                             SiteMapPrompt.section(map, draft.goal(), page.url()),
-                            page, refusal, model.maxPageChars()));
+                            page, refusal, model.maxTreeAndElementsChars()));
             try {
                 return new Asked(checked(StepParser.parse(answer, site.origin()), expecting, absentAllowed, browser, page.ariaTree(), done,
                         draft.plan().firstStepNumber(), map, firstPage, snapshot.url(), draft.goal()), page.elements());

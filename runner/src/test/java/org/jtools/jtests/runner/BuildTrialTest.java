@@ -207,6 +207,11 @@ class BuildTrialTest {
 
         @Override
         public int maxPageChars() { return model == null ? LanguageModel.super.maxPageChars() : model.maxPageChars(); }
+
+        @Override
+        public int maxTreeAndElementsChars() {
+            return model == null ? LanguageModel.super.maxTreeAndElementsChars() : model.maxTreeAndElementsChars();
+        }
     }
 
     @Test

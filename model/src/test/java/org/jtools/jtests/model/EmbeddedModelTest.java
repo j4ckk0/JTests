@@ -73,6 +73,7 @@ class EmbeddedModelTest {
             assertEquals(List.of(server.toString(), "-m", data.resolve("A-Q4.gguf").toString(), "--host", "127.0.0.1", "--port", "4321",
                     "-c", "16384", "--cache-ram", "1024", "--sleep-idle-seconds", "600", "--reasoning", "off", "--no-webui"), embedded.command(4321));
             assertEquals("the integrated model (A-Q4.gguf, llama.cpp)", a.describe());
+            assertEquals(EmbeddedModel.MAX_PAGE_CHARS, a.maxTreeAndElementsChars(), "a page's tree and elements in one page's room");
             assertSame(a, providers.integrated(server, integrated.resolve("A-Q4.gguf")), "one server for the model, started once");
             assertNotSame(a, providers.integrated(server, integrated.resolve("B-Q8.gguf")), "another model, another server");
         }
@@ -154,7 +155,7 @@ class EmbeddedModelTest {
             LanguageModel model = providers.integrated(integrated.server().orElseThrow(), integrated.resolve(""));
             PageSnapshot page = new PageSnapshot("http://127.0.0.1:8080/home", "Home",
                     "- heading \"Welcome\" [level=1]\n- navigation:\n  - link \"Orders\"\n  - link \"Help\"");
-            String answer = model.answer(StepPrompt.next("Open the orders", false, "", List.of(), "", "", page, "", model.maxPageChars()));
+            String answer = model.answer(StepPrompt.next("Open the orders", false, "", List.of(), "", "", page, "", model.maxTreeAndElementsChars()));
             assertFalse(answer.contains("<think>"), answer);
             NextStep next = StepParser.parse(answer, URI.create("http://127.0.0.1:8080"));
             assertInstanceOf(NextStep.Proposed.class, next, answer);

@@ -54,8 +54,12 @@ import org.jtools.jtests.core.port.ModelRequest;
  */
 public final class EmbeddedModel implements LanguageModel, AutoCloseable {
 
-    /** A small model on a laptop's processor: the page it is given is kept short, for its context and its speed. */
-    static final int MAX_PAGE_CHARS = 20_000;
+    /**
+     * A small model on a laptop's processor: the page it is given is kept short, for its speed more than its context.
+     * A step's question with this much of a dense page is some 8,500 tokens, answered in about two and a half minutes
+     * on a laptop, within the time an answer may take ({@link OpenAiCompatibleModel#TIMEOUT}).
+     */
+    static final int MAX_PAGE_CHARS = 14_000;
     /** Its context, in tokens: the prompt, the page and the answer. */
     static final int CONTEXT_TOKENS = 16_384;
     /**
@@ -111,6 +115,10 @@ public final class EmbeddedModel implements LanguageModel, AutoCloseable {
 
     @Override
     public int maxPageChars() { return MAX_PAGE_CHARS; }
+
+    /** The tree and the elements share the room of one page: each in full, they would not fit its context. */
+    @Override
+    public int maxTreeAndElementsChars() { return MAX_PAGE_CHARS; }
 
     /**
      * Stops the server for good, and what it started — at once: an answer under way then fails, and a question asked
