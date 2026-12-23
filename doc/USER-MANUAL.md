@@ -297,7 +297,7 @@ To play them:
 4. **Keep as a test** makes a variant a test of its own, in the suite *BankRentVariants*. Where the site took a value
    otherwise, first choose the check that the new test verifies among those that held there.
 
-![Variants of a transfer: each value tried, how the site took it, and the checks to keep](images/variants.png)
+![The monkey test of a transfer: each value tried, how the site took it, and the checks to keep](images/monkey-test.png)
 
 ## 15. Export tests, import them, run them elsewhere
 

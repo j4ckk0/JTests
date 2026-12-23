@@ -13,7 +13,18 @@ Claude online · English and French.
 **[⬇ Download the latest release](https://github.com/j4ckk0/JTests/releases/latest)** — unpack, start, and your
 browser opens it ([Quick start](#quick-start)).
 
-![Build: the site and its map, the test, the chat that built it, and its actions](doc/images/build.png)
+<!-- A row wider than the page, GitHub scrolls it sideways: nowrap keeps each cell as wide as its longest legend line,
+     and the picture fills the cell. Each picture opens at full size. -->
+<table><tr>
+<td nowrap valign="top"><a href="doc/images/build.png"><img src="doc/images/build.png" width="780" alt="Build: the site, the test, the chat that built it, and its steps, each passed"></a><br><b>1. Say what to test</b><br>In Build, you type what to do, one request at a time. The chat finds the element<br>on the live page, does the step out of sight and checks it. On the right, the test<br>as it grows: each step with its browser action and its check.</td>
+<td nowrap valign="top"><a href="doc/images/test.png"><img src="doc/images/test.png" width="780" alt="A test and its plan: each step, what it does and what it checks, editable"></a><br><b>2. Keep it, edit it</b><br>Tests lists what you built. Each test keeps your words and a plan: its steps and<br>their checks, editable in place. Run it here, open it again in Build, or export it<br>as an ordinary JUnit 5 + Playwright project.</td>
+<td nowrap valign="top"><a href="doc/images/run.png"><img src="doc/images/run.png" width="780" alt="A failed run: the step that failed, what it waited for, and the page at that moment"></a><br><b>3. See why a run failed</b><br>Runs keeps every run. Here step 6 failed: the test waited for “Transfer #59 is on<br>its way.”, and the page said Transfer 63. Below, the page as it was at that moment,<br>and the trace to replay it.</td>
+<td nowrap valign="top"><a href="doc/images/monkey-test.png"><img src="doc/images/monkey-test.png" width="780" alt="The monkey test: each other value tried, and how the site took it"></a><br><b>4. Let the monkey test try</b><br>The monkey test plays your test again with other values: empty, too long, the limits<br>and just past them, other choices. Each variant says whether the site took it as the<br>test did, or how it refused it. Keep the ones worth a test.</td>
+<td nowrap valign="top"><a href="doc/images/suites.png"><img src="doc/images/suites.png" width="780" alt="A suite: its tests, in order, run together"></a><br><b>5. Group tests in suites</b><br>A suite runs several tests in the order you choose, in the page or from the terminal,<br>and exports as a ready-to-run project.</td>
+<td nowrap valign="top"><a href="doc/images/documents.png"><img src="doc/images/documents.png" width="780" alt="Documents: tests proposed from a document, then built"></a><br><b>6. Start from a document</b><br>Add a spec, user stories or a manual: text, Markdown, HTML, PDF, Word or Writer. The<br>model reads it with the site’s map and proposes tests: tick the ones you want, and<br>Build builds them.</td>
+</tr></table>
+
+<sub>Scroll sideways for more; click a picture to see it at full size.</sub>
 
 ## From a sentence to a test
 
