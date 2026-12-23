@@ -13,6 +13,12 @@ section as the notes.
   included. They are kept in `~/.jtests/certificates/`, which an upgrade keeps.
 - The model import's **Browse…** opens from the folder of the path typed, else from the downloads folder your desktop
   names (*Téléchargements* on a French Linux), and shows no folder before it is clicked.
+- Build's chat reads more changes as changes rather than new steps — “et supprime l’étape 8”, “that’s not what I
+  meant”, “the test should start with…”, “il manque une étape entre…”, a value changed “throughout the test” — and asks
+  first when the model's reading may not be what was said: a step placed away from the start or the end the sentence
+  names (“right after logging in”, “après tout le reste”), or moved to one it never names; several steps read where the
+  words point to one; one step's change for a value said to change everywhere. A new name quoted is kept as written,
+  never translated, and “instead” no longer ends a changed step.
 
 ## 1.7.0
 

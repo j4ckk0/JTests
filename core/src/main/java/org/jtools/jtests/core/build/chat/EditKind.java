@@ -63,6 +63,28 @@ public final class EditKind {
             + "|renomm\\w*|appel\\w*|nomm\\w*|nom|intitul\\w*|libell\\w*|titre\\w*)(?!\\p{L})");
     /** A word about a check: what a check dropped needs the sentence to say. */
     private static final Pattern CHECK_SAID = Pattern.compile("(?<!\\p{L})(?:check\\w*|verif\\w*|expect\\w*|assert\\w*|control\\w*)(?!\\p{L})");
+    /** A value said to change everywhere: what a value replaced does, never one step's edit. */
+    private static final Pattern EVERYWHERE = Pattern.compile("(?<!\\p{L})(?:everywhere|wherever|throughout\\s+the\\s+(?:whole\\s+)?test|in\\s+the\\s+(?:whole|entire)\\s+test"
+            + "|(?:every|each)\\s+time|every\\s+(?!(?:steps?|checks?)(?!\\p{L}))\\S+(?=[^\\n]*\\sin\\s+the\\s+test(?!\\p{L}))|partout|dans\\s+tout\\s+le\\s+test"
+            + "|(?:a\\s+)?chaque\\s+fois)(?!\\p{L})");
+    /** Whether a sentence speaks of a step's name: "rename", "s'appellera", "le titre". */
+    static boolean speaksOfAName(String sentence) {
+        String plain = Normalizer.normalize(sentence, Normalizer.Form.NFD).replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT);
+        return NAMING.matcher(plain).find();
+    }
+
+    /** The test's start, as a sentence says it: right after the login. */
+    private static final Pattern START_SAID = Pattern.compile("(?<!\\p{L})(?:(?:(?:right|just|straight|immediately)\\s+)?after\\s+(?:(?:logging|signing)\\s+in|(?:the\\s+)?login)"
+            + "|(?:(?:juste|tout\\s+de\\s+suite|directement)\\s+)?apres\\s+(?:s'etre\\s+connecte\\w*|la\\s+connexion)|une\\s+fois\\s+connecte\\w*"
+            + "|(?:at|to)\\s+the\\s+(?:very\\s+)?(?:start|beginning|top)|au\\s+(?:tout\\s+)?debut|en\\s+premier|tout\\s+en\\s+haut|(?:very\\s+)?first\\s+thing)(?!\\p{L})");
+    /** The test's end, as a sentence says it: after every other step. */
+    private static final Pattern END_SAID = Pattern.compile("(?<!\\p{L})(?:(?:after|apres)\\s+(?:everything\\s+else|all\\s+the\\s+(?:rest|others|other\\s+steps)|the\\s+rest"
+            + "|tout\\s+le\\s+reste|toutes\\s+les\\s+autres)|(?:to|at)\\s+the\\s+(?:very\\s+)?(?:end|bottom)|(?:tout\\s+)?a\\s+la\\s+(?:toute\\s+)?fin|en\\s+dernier"
+            + "|tout\\s+en\\s+bas|(?:very\\s+)?last\\s+thing)(?!\\p{L})");
+    /** Any word that may name the test's start or end: without one, a step moved there was not asked for there. */
+    private static final Pattern EDGE_SAID = Pattern.compile("(?<!\\p{L})(?:first\\w*|last\\w*|start\\w*|begin\\w*|top|bottom|ends?|ending|front|head"
+            + "|earliest|latest|everything|anything|logging|login|log\\s+in|signing|premier\\w*|derni\\w*|debut|fin|finir|finit|tete|haut|bas"
+            + "|commenc\\w*|termin\\w*|connect\\w*|connexion|avant\\s+tout|tout\\s+le\\s+reste|toutes\\s+les\\s+autres)(?!\\p{L})");
     /** Where a sentence's clauses part: a comma, "and", "then", "et", "puis". */
     private static final Pattern CLAUSES = Pattern.compile("\\s*(?:[,;]|\\s(?:and(?:\\s+then)?|then|et(?:\\s+puis)?|puis)\\s)\\s*");
 
@@ -101,6 +123,12 @@ public final class EditKind {
         String rest = plain.substring(from);
         if (read instanceof ChatCommand.Rename && !NAMING.matcher(plain).find()) return Said.of("kind.noName", kind(read));
         if (!(read instanceof ChatCommand.Several) && editsAsked(rest) > 1) return Said.of("kind.oneOfSeveral");
+        // "every 14/04/2027 in the test should become 21/04/2027" read as one step changed
+        Matcher everywhere = EVERYWHERE.matcher(plain);
+        if ((read instanceof ChatCommand.Change || read instanceof ChatCommand.Rename || read instanceof ChatCommand.Insert || read instanceof ChatCommand.Expect)
+                && everywhere.find()) {
+            return Said.of("kind.doubt", kind(read), asked.substring(everywhere.start(), everywhere.end()));
+        }
         for (Verb verb : VERBS) {
             Matcher start = verb.start().matcher(rest);
             if (!start.lookingAt()) continue;
@@ -111,6 +139,35 @@ public final class EditKind {
             if (verb.kinds().contains(read.getClass())) return Said.NOTHING;
             return Said.of("kind.doubt", kind(read), asked.substring(from, from + start.end()));
         }
+        return Said.NOTHING;
+    }
+
+    /**
+     * Why a step moved or inserted may not be where the sentence says: "right after logging in", "une fois connecté" is
+     * the test's start, step {@code first}; "after everything else", "à la toute fin" its end, after step {@code last}.
+     * A move to the start or the end is doubted too when no word of the sentence may say either. Empty when the
+     * sentence says neither, or both, or the edit puts it there.
+     */
+    public static Said placeDoubt(String sentence, ChatCommand read, int first, int last) {
+        String asked = Normalizer.normalize(sentence.strip(), Normalizer.Form.NFC);
+        String plain = Normalizer.normalize(asked, Normalizer.Form.NFD).replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT).replace('’', '\'');
+        if (plain.length() != asked.length()) return Said.NOTHING;
+        Matcher start = START_SAID.matcher(plain), end = END_SAID.matcher(plain);
+        boolean startSaid = start.find(), endSaid = end.find();
+        // "l'ouverture du site doit aller sur /evenements" read as a move to the start: no word of it says the start
+        if (!startSaid && !endSaid && read instanceof ChatCommand.MoveToEdge && !EDGE_SAID.matcher(plain).find()) return Said.of("kind.noEdge", kind(read));
+        if (startSaid == endSaid) return Said.NOTHING;
+        Boolean atStart = switch (read) {
+            case ChatCommand.MoveToEdge move -> move.start();
+            case ChatCommand.Move move -> move.before() ? move.target() == first ? Boolean.TRUE : null
+                    : move.target() == first - 1 ? Boolean.TRUE : move.target() == last ? Boolean.FALSE : null;
+            case ChatCommand.Insert insert when insert.number() == ChatCommand.Insert.START -> Boolean.TRUE;
+            case ChatCommand.Insert insert -> insert.before() ? insert.number() == first ? Boolean.TRUE : null
+                    : insert.number() == first - 1 ? Boolean.TRUE : insert.number() == last ? Boolean.FALSE : null;
+            default -> Boolean.valueOf(startSaid);
+        };
+        if (startSaid && !Boolean.TRUE.equals(atStart)) return Said.of("kind.notAtStart", kind(read), asked.substring(start.start(), start.end()));
+        if (endSaid && !Boolean.FALSE.equals(atStart)) return Said.of("kind.notAtEnd", kind(read), asked.substring(end.start(), end.end()));
         return Said.NOTHING;
     }
 

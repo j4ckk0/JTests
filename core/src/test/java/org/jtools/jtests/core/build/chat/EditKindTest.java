@@ -98,4 +98,39 @@ class EditKindTest {
                 doubt("drop the payment step", new ChatCommand.DropCheck(List.of(7))));
         assertEquals("", doubt("drop the payment step's verification", new ChatCommand.DropCheck(List.of(7))));
     }
+
+    @Test
+    void doubtsOneStepsEditOfAValueSaidToChangeEverywhere() {
+        assertEquals("I read a step changed, while your sentence says “every 14/04/2027”: if that is not what you meant, say “no”, then say it with the step numbers.",
+                doubt("every 14/04/2027 in the test should become 21/04/2027", new ChatCommand.Change(4, "enter 21/04/2027")));
+        assertFalse(EditKind.doubt("dans tout le test, « Lyon » devient « Nice »", new ChatCommand.Rename(3, "Nice")).isEmpty());
+        assertEquals("", doubt("every 14/04/2027 in the test should become 21/04/2027", new ChatCommand.ReplaceValue("14/04/2027", "21/04/2027")));
+        assertEquals("", doubt("drop every check in the test", new ChatCommand.DropCheck(List.of(5, 6))), "every check: not a value");
+    }
+
+    @Test
+    void doubtsAPlaceReadAwayFromTheStartOrTheEndTheSentenceSays() {
+        // the test's own steps are 3 to 11: its start is before step 3, after the login; its end after step 11
+        assertEquals("I read steps moved, while your sentence says “juste après s'être connecté”, the start of the test, right after the login: if that is not what you meant, say “no”, then say it with the step numbers.",
+                EditKind.placeDoubt("l'étape 8 devrait ouvrir le test, juste après s'être connecté", new ChatCommand.Move(List.of(8), 11, false), 3, 11).english());
+        assertEquals("I read steps moved, while your sentence says “après tout le reste”, the end of the test: if that is not what you meant, say “no”, then say it with the step numbers.",
+                EditKind.placeDoubt("repousse les étapes 3 et 4 après tout le reste", new ChatCommand.Move(List.of(3, 4), 6, false), 3, 11).english());
+        assertTrue(EditKind.placeDoubt("l'étape 8 devrait ouvrir le test, juste après s'être connecté", new ChatCommand.Move(List.of(8), 3, true), 3, 11).isEmpty());
+        assertTrue(EditKind.placeDoubt("une fois connecté, ferme le bandeau", new ChatCommand.Insert(2, false, "ferme le bandeau"), 3, 11).isEmpty(), "after the login");
+        assertTrue(EditKind.placeDoubt("send the child seat to the very bottom", new ChatCommand.MoveToEdge(List.of(7), false), 3, 11).isEmpty());
+        assertTrue(EditKind.placeDoubt("push the seat after everything else", new ChatCommand.Move(List.of(7), 11, false), 3, 11).isEmpty());
+        assertTrue(EditKind.placeDoubt("remove the first thing", new ChatCommand.Remove(List.of(3)), 3, 11).isEmpty(), "no step placed");
+    }
+
+    @Test
+    void doubtsAMoveToAnEdgeTheSentenceNeverNames() {
+        assertEquals("I read steps moved to the start or the end of the test, while your sentence names neither: if that is not what you meant, say “no”, then say it with the step numbers.",
+                EditKind.placeDoubt("l'ouverture du site doit aller sur /evenements", new ChatCommand.MoveToEdge(List.of(4), true), 3, 11).english());
+        assertEquals("I read steps moved to the start or the end of the test, while your sentence names neither: if that is not what you meant, say “no”, then say it with the step numbers.",
+                EditKind.placeDoubt("l'étape des places doit prendre l'orchestre à la place", new ChatCommand.MoveToEdge(List.of(6), true), 3, 11).english());
+        assertTrue(EditKind.placeDoubt("bump the dates up to first", new ChatCommand.MoveToEdge(List.of(4), true), 3, 11).isEmpty());
+        assertTrue(EditKind.placeDoubt("mets la recherche en tête", new ChatCommand.MoveToEdge(List.of(3), true), 3, 11).isEmpty());
+        assertTrue(EditKind.placeDoubt("la déconnexion doit finir le test", new ChatCommand.MoveToEdge(List.of(9), false), 3, 11).isEmpty());
+        assertTrue(EditKind.placeDoubt("l'ouverture du site doit aller sur /evenements", new ChatCommand.Change(4, "aller sur /evenements"), 3, 11).isEmpty(), "not a move");
+    }
 }

@@ -20,6 +20,7 @@ package org.jtools.jtests.core.build;
  * #L%
  */
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -104,5 +105,29 @@ class CommandCheckTest {
     void doubtsACheckDroppedWhenTheSentenceSpeaksOfNoCheck() throws Exception {
         assertTrue(CommandCheck.readBack(shop(), new ChatCommand.DropCheck(List.of(7)), "can you drop the payment at the end").doubted());
         assertFalse(CommandCheck.readBack(shop(), new ChatCommand.DropCheck(List.of(7)), "drop the check of the payment step").doubted());
+    }
+
+    @Test
+    void dropsOnlyTheChecksThereAreWhenEveryStepsIsAsked() throws Exception {
+        CommandCheck.ReadBack back = CommandCheck.readBack(shop(), new ChatCommand.DropCheck(List.of(2, 3, 4, 5, 6, 7)), "no step should check anything any more");
+        List<Integer> dropped = ((ChatCommand.DropCheck) back.proposed()).numbers();
+        assertTrue(dropped.contains(7) && dropped.size() < 6, String.valueOf(dropped));
+        for (int number : dropped) assertNotNull(StepWordsTest.shop().get(number - 2).expected(), "step " + number + " has a check");
+    }
+
+    @Test
+    void readsAStepsNewWordsWithoutTheInsteadTheSentenceSaysThemWith() {
+        assertEquals("choose the dates 20 to 22 April",
+                ((ChatCommand.Change) CommandCheck.withoutInstead(new ChatCommand.Change(4, "choose the dates 20 to 22 April instead"))).instruction());
+        assertEquals("Search for hotels in Paris",
+                ((ChatCommand.Change) CommandCheck.withoutInstead(new ChatCommand.Change(3, "Search for hotels in Paris instead of Lyon."))).instruction());
+        assertEquals("prendre l'orchestre",
+                ((ChatCommand.Change) CommandCheck.withoutInstead(new ChatCommand.Change(6, "prendre l'orchestre à la place"))).instruction());
+        assertEquals("trier par date",
+                ((ChatCommand.Insert) CommandCheck.withoutInstead(new ChatCommand.Insert(3, false, "trier par date plutôt"))).request());
+        assertEquals("use coffee instead of tea in the search box",
+                ((ChatCommand.Change) CommandCheck.withoutInstead(new ChatCommand.Change(3, "use coffee instead of tea in the search box"))).instruction(),
+                "the old value is dropped only when it ends the words");
+        assertEquals("instead", ((ChatCommand.Change) CommandCheck.withoutInstead(new ChatCommand.Change(3, "instead"))).instruction());
     }
 }

@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.jtools.jtests.core.JTestsException;
@@ -71,7 +72,7 @@ final class CommandCheck {
 
     /** The conversation's line, when it proposes an edit the model read in that sentence, on the test as it is: nothing changed. */
     static ReadBack readBack(BuildState state, ChatCommand read, String sentence) {
-        ChatCommand command = withoutWhatCannotBeDone(state, read);
+        ChatCommand command = withoutWhatCannotBeDone(state, withoutInstead(QuotedText.kept(sentence, read, state.steps())));
         if (command == null) {
             return new ReadBack(null, false, Kind.PROBLEM, Said.of("chat.readNoneDoable", read.said(),
                     refusal(state, ((ChatCommand.Several) read).edits().getFirst()), ChatCommand.Unclear.HELP));
@@ -84,6 +85,7 @@ final class CommandCheck {
         if (command instanceof ChatCommand.Insert insert && insert.number() != ChatCommand.Insert.START) named.add(insert.number());
         // another kind of edit than the verb asks first: the steps' words then say nothing more
         Said doubt = EditKind.doubt(sentence, command);
+        if (doubt.isEmpty()) doubt = EditKind.placeDoubt(sentence, command, state.firstStepNumber(), state.firstStepNumber() + state.steps().size() - 1);
         if (doubt.isEmpty()) doubt = StepNumbering.leftOut(sentence, stepsRead(state, command));
         if (doubt.isEmpty()) doubt = StepNumbering.leftOutByWords(sentence, state.steps(), state.firstStepNumber(), stepsRead(state, command));
         if (doubt.isEmpty()) doubt = StepNumbering.fromTheEnd(sentence, state.steps().size(), state.firstStepNumber(), command, stepsRead(state, command));
@@ -109,9 +111,35 @@ final class CommandCheck {
 
     /**
      * Several edits without those that cannot be done — a check of a step that is a check itself —: what is left, one
-     * edit alone when one is; null when none is. Any other edit as it is.
+     * edit alone when one is; null when none is. Checks dropped, only from the steps that have one. Any other edit as it is.
      */
+    /** "instead", "à la place" (of the old value) closing a step's new words: the sentence's, not what the step does. */
+    private static final Pattern INSTEAD = Pattern.compile("(?iU)[\\s,;]+(?:instead(?:\\s+of(?:\\s+\\S+){1,3})?|rather\\s+than(?:\\s+\\S+){1,3}"
+            + "|[aà]\\s+la\\s+place(?:\\s+(?:de|du|des|d['’])\\s*\\S+(?:\\s+\\S+){0,2})?|plut[oô]t(?:\\s+que(?:\\s+\\S+){1,3})?)[\\s.!]*$");
+
+    /** The edit read, its new step's words without the "instead" the sentence says them with. */
+    static ChatCommand withoutInstead(ChatCommand command) {
+        return switch (command) {
+            case ChatCommand.Change change -> new ChatCommand.Change(change.number(), withoutInstead(change.instruction()));
+            case ChatCommand.Insert insert -> new ChatCommand.Insert(insert.number(), insert.before(), withoutInstead(insert.request()));
+            case ChatCommand.Several several -> new ChatCommand.Several(several.edits().stream().map(CommandCheck::withoutInstead).toList());
+            case null, default -> command;
+        };
+    }
+
+    private static String withoutInstead(String words) {
+        if (words == null) return null;
+        String without = INSTEAD.matcher(words).replaceFirst("");
+        return without.isBlank() ? words : without;
+    }
+
     private static ChatCommand withoutWhatCannotBeDone(BuildState state, ChatCommand command) {
+        // "no step should check anything" read as every step's check dropped: those that have one
+        if (command instanceof ChatCommand.DropCheck drop) {
+            List<Integer> checked = drop.numbers().stream().filter(number -> number >= state.firstStepNumber()
+                    && number < state.firstStepNumber() + state.steps().size() && step(state, number).expected() != null).toList();
+            return checked.isEmpty() || checked.size() == drop.numbers().size() ? command : new ChatCommand.DropCheck(checked);
+        }
         if (!(command instanceof ChatCommand.Several several)) return command;
         List<ChatCommand> left = several.edits().stream().filter(edit -> refusal(state, edit) == null).toList();
         return left.isEmpty() ? null : left.size() == 1 ? left.getFirst() : new ChatCommand.Several(left);

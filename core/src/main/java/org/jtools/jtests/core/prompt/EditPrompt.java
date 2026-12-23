@@ -71,6 +71,10 @@ public final class EditPrompt {
               "change the search step: search for coffee instead" -> {"edit": "change", "step": 3, "request": "search for coffee instead"}
               "repeat the basket step" -> {"edit": "duplicate", "steps": [5]}
               "use 'coffee' instead of 'tea' everywhere" -> {"edit": "replace_value", "from": "tea", "to": "coffee"}
+              "every 'tea' in the test should become 'coffee'" -> {"edit": "replace_value", "from": "tea", "to": "coffee"}
+              "the basket step should come right after logging in" -> {"edit": "move", "steps": [5], "to": "start"}
+              "repousse la recherche après tout le reste" -> {"edit": "move", "steps": [3], "to": "end"}
+              "l'étape 4 s'appellera « Ouvrir le thé vert »" -> {"edit": "rename", "step": 4, "caption": "Ouvrir le thé vert"}
               "check the price after steps 4 and 5" -> {"edit": "several", "edits": [{"edit": "check", "step": 4, "request": "the price"}, {"edit": "check", "step": 5, "request": "the price"}]}
               "add a check after every step" -> {"edit": "several", "edits": [{"edit": "check", "step": 3, "request": "what the step did"}, {"edit": "check", "step": 4, "request": "what the step did"}, {"edit": "check", "step": 5, "request": "what the step did"}]}
               "do the whole test twice" -> {"edit": "none", "reason": "Not an edit of the steps."}
@@ -78,7 +82,10 @@ public final class EditPrompt {
             - Use only the numbers of the steps listed: "the first step" is the first one listed, "the last step" the
               last one listed. Find a step by its words: "the payment step" is the step that pays.
             - "remove" deletes whole steps; "drop_check" keeps the steps and drops only their checks.
-            - "before" and "after" as the person says them.
+            - "before" and "after" as the person says them. The test's start is right after logging in: "after logging
+              in", "une fois connecté", "before anything else" mean "to": "start" (or "at": "start"). "After everything
+              else", "après tout le reste", "at the very bottom" mean "to": "end".
+            - A value said to change in every step, or throughout the test, is "replace_value", never one step's change.
             - "request" and "caption" in the person's own words and language, nothing added from the steps; a text the
               person quotes is kept as quoted, never translated.
             - One edit only, or "several" for checks or changes of several steps. When the sentence asks for edits of

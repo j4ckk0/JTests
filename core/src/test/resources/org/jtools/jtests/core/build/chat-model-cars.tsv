@@ -1,0 +1,109 @@
+# Changes said to a car-rental site's test (round 10 held-out set, written from the user guide only).
+# Measured with qwen2.5:7b before any change of round 10, each sentence the model reads asked three times: English 87 of 120
+# readings right, 8 wrong with no doubt, 16 doubted, 9 added as a step; French 79 of 122 right, 7 wrong with no doubt,
+# 27 doubted, 9 added as a step. Read and fixed on in round 10: spent, no longer a held-out measure.
+# The test (a car-rental site, captions in English; steps as the chat lists them): 1 Open the site; 2 Log in; 3 Enter the pick-up location "Lyon Part-Dieu" (types it in "Pick-up location"); 4 Enter the pick-up date 14/04/2027 (types it in "Pick-up date"); 5 Search the cars (clicks "Search"; check "12 cars available"); 6 Choose the Peugeot 208 (clicks "Peugeot 208"; check "39 € a day"); 7 Tick the child seat (ticks the box "Child seat"); 8 Continue to the driver's details (clicks "Continue"); 9 Enter the driver's name "Marie Durand" (types it in "Driver's name"); 10 Book the car (clicks "Book now"; check "Booking confirmed"); 11 Log out.
+# Steps 1 (opening the site) and 2 (the login) are not the test's own: a change of them is refused (none); steps 3 to 11 are the test's own. Only steps 5, 6 and 10 have a check.
+# Notation of expected: alternatives separated by " | "; step numbers as before the change; lists in full, ascending, no spaces; TEXT literal for rename and replace, * (any text) for insert, expect and change; several: A ; B in sentence order. Forms: remove L, removeLast N, removeAfter N, move L before|after N, moveToStart L, moveToEnd L, swap A B (both orders listed), rename N: TEXT, replace OLD -> NEW, change N: *, expect N: *, dropCheck L, insert N before|after: *, insertStart: *, duplicate L, several: ..., none (refused: a step that is not the test's own or does not exist).
+# Reading conventions: a step named by its place is the list's number (the first step = step 1, opening the site; the second step = step 2, the login; both refused as changes). moveToStart and insertStart put a step at the test's start, after the login. A step named by its words alone is that step's number. Rows whose why says ambiguous list every acceptable reading.
+# Columns: id, lang, sentence, expected, why.
+g001	en	get rid of the child seat step, we don't offer it anymore	remove 7	remove, step named by its words
+g002	en	the driver's name step is useless, ditch it	remove 9	remove, step named by its words
+g003	en	take out the search and the Peugeot choice	remove 5,6 | several: remove 5 ; remove 6	remove two steps named by their words
+g004	en	scrap the second-to-last step	remove 10	remove, place: second-to-last is 10
+g005	en	chop off the final two steps	removeLast 2 | remove 10,11	remove the last two
+g006	en	the test should end before the last three steps, cut them	removeLast 3 | remove 9,10,11	remove the last three
+g007	en	keep everything up to the Peugeot choice and throw away the rest	removeAfter 6 | remove 7,8,9,10,11	remove after step 6
+g008	en	once the search is done, nothing more: discard what follows	removeAfter 5 | remove 6,7,8,9,10,11	remove after step 5
+g009	en	the child seat should be ticked only after the driver's name is typed	move 7 after 9	move 7 after 9
+g010	en	bring the driver's name up so it comes right after choosing the Peugeot	move 9 after 6 | move 9 before 7	move 9 next to 6
+g011	en	the child seat should come after Continue, not before	move 7 after 8 | move 8 before 7 | swap 7 8 | swap 8 7	move 7 past 8, the same as a swap
+g012	en	make the child seat the first thing done after logging in	moveToStart 7 | move 7 before 3 | move 7 after 2	to the test's start, after the login
+g013	en	the driver's name should be filled in straight after login	moveToStart 9 | move 9 before 3 | move 9 after 2	to the test's start
+g014	en	send the child seat to the very bottom of the test	moveToEnd 7 | move 7 after 11	to the end
+g015	en	the date entry should be the last thing the test does	moveToEnd 4 | move 4 after 11	to the end
+g016	en	the location and the date are in the wrong order, flip them	swap 3 4 | swap 4 3	swap 3 and 4
+g017	en	exchange the child seat step with the driver's name step	swap 7 9 | swap 9 7	swap two steps named by their words
+g018	en	trade places between step eight and step nine	swap 8 9 | swap 9 8	swap, numbers in words
+g019	en	call step 5 "Search available cars" instead	rename 5: Search available cars	rename with call
+g020	en	the caption of the Peugeot step should read "Pick the Peugeot 208"	rename 6: Pick the Peugeot 208	rename by caption
+g021	en	give the booking step the title "Confirm the booking"	rename 10: Confirm the booking	rename by title
+g022	en	relabel the logout as "Sign out of the account"	rename 11: Sign out of the account	rename the last step
+g023	en	wherever it says "Lyon Part-Dieu", put "Lyon Saint-Exupéry"	replace Lyon Part-Dieu -> Lyon Saint-Exupéry	replace a typed value everywhere
+g024	en	we test with 21/04/2027 now: every 14/04/2027 in the test should become that	replace 14/04/2027 -> 21/04/2027	replace the typed date everywhere
+g025	en	the driver is "Jean Dupont" from now on, not "Marie Durand", throughout the test	replace Marie Durand -> Jean Dupont	replace the typed name throughout
+g026	en	the Peugeot step should pick the Renault Clio rather than the Peugeot	change 6: *	change what step 6 clicks
+g027	en	step 8 ought to press "Next" and not "Continue"	change 8: *	change what step 8 clicks
+g028	en	instead of typing the date, the date step should pick it from the calendar	change 4: *	change how step 4 is done
+g029	en	the search should be launched with Enter, not the button	change 5: *	change step 5's action
+g030	en	the Peugeot step should also verify the total for two days is "78 €"	expect 6: * | insert 6 after: *	ambiguous: step 6 has a check already, also may mean a check of its own after it
+g031	en	have the child seat step confirm the box is really ticked	expect 7: *	a check for step 7
+g032	en	when Continue is clicked, the test should make sure the driver form opens	expect 8: * | insert 8 after: *	ambiguous: step 8's own check or a check of its own after it
+g033	en	the date step needs its own check that the date field shows 14/04/2027	expect 4: *	a check for step 4
+g034	en	I don't care about the price check on the Peugeot step anymore	dropCheck 6	drop step 6's check
+g035	en	the booking step shouldn't verify anything	dropCheck 10	drop step 10's check
+g036	en	forget about verifying the number of cars and the price	dropCheck 5,6 | several: dropCheck 5 ; dropCheck 6	drop the checks of 5 and 6
+g037	en	between the Peugeot step and the child seat step, the test should also open the car's details	insert 6 after: * | insert 7 before: *	insert between 6 and 7
+g038	en	the test should tick "I accept the terms" just before the booking step	insert 10 before: * | insert 9 after: *	insert before 10
+g039	en	slip a step in after the search: click "Show prices"	insert 5 after: * | insert 6 before: *	insert after 5
+g040	en	right after the driver's name step, the test should also fill "0612345678" in "Phone"	insert 9 after: * | insert 10 before: *	insert after 9
+g041	en	in the test, the very first thing after logging in should be switching the site to English	insertStart: * | insert 3 before: * | insert 2 after: *	insert at the test's start
+g042	en	the test must close the promo popup before it even types the location	insertStart: * | insert 3 before: * | insert 2 after: *	insert before 3, the test's start
+g043	en	do the child seat step a second time right after	duplicate 7	duplicate 7
+g044	en	steps 3 and 4 should be done twice in a row	duplicate 3,4	duplicate 3 and 4
+g045	en	call step 3 "Type the agency" and step 4 "Type the date"	several: rename 3: Type the agency ; rename 4: Type the date	two renames
+g046	en	step 5 should make sure only automatic cars are listed, and step 10 that a booking number is shown	several: expect 5: * ; expect 10: *	two step checks
+g047	en	put the child seat after Continue and call it "Add the child seat"	several: move 7 after 8 ; rename 7: Add the child seat | several: swap 7 8 ; rename 7: Add the child seat | several: swap 8 7 ; rename 7: Add the child seat | none	ambiguous: two kinds at once, guide says the forms may be given instead
+g048	en	the login step should use another account	none	step 2 is not the test's own
+g049	en	get rid of whatever comes at step fourteen	none	the test has 11 steps
+g050	en	the opening of the site should go to the French version instead	none	step 1 is not the test's own
+g051	fr	l'étape où on clique sur Continue, on peut s'en passer	remove 8	remove, step named by its words
+g052	fr	plus la peine de taper le lieu de prise en charge, vire cette étape	remove 3	remove, step named by its words
+g053	fr	fais disparaître les étapes 4 et 8	remove 4,8 | several: remove 4 ; remove 8	remove two numbered steps
+g054	fr	l'étape de la Peugeot et celle du siège, on n'en veut plus dans le test	remove 6,7 | several: remove 6 ; remove 7	remove two steps named by their words
+g055	fr	ampute le test de ses quatre dernières étapes	removeLast 4 | remove 8,9,10,11	remove the last four
+g056	fr	élimine la toute dernière étape	removeLast 1 | remove 11	remove the last one
+g057	fr	le test doit s'arrêter une fois le nom du conducteur saisi : coupe tout ce qui suit	removeAfter 9 | remove 10,11	remove after step 9
+g058	fr	à partir de l'étape 5 incluse, on ne garde rien du test	removeAfter 4 | remove 5,6,7,8,9,10,11	remove from step 5 on, i.e. after step 4
+g059	fr	le clic sur Continue doit venir juste après la recherche	move 8 after 5 | move 8 before 6	move 8 next to 5
+g060	fr	fais descendre l'étape 3 sous l'étape 5	move 3 after 5	move 3 below 5
+g061	fr	les étapes 6 et 7 iraient mieux après le nom du conducteur	move 6,7 after 9	move two steps after 9
+g062	fr	commence le test par le choix de la date, avant tout le reste	moveToStart 4 | move 4 before 3 | move 4 after 2 | swap 3 4 | swap 4 3 | move 3 after 4	date first, after the login; same as swapping 3 and 4
+g063	fr	l'étape 8 devrait ouvrir le test, juste après s'être connecté	moveToStart 8 | move 8 before 3 | move 8 after 2	to the test's start, after the login
+g064	fr	le choix de la Peugeot doit se faire tout à la fin du test	moveToEnd 6 | move 6 after 11	to the end
+g065	fr	repousse les étapes 3 et 4 après tout le reste	moveToEnd 3,4 | move 3,4 after 11	two steps to the end
+g066	fr	dans le test, la recherche et le choix de la Peugeot doivent être faits dans l'ordre inverse	swap 5 6 | swap 6 5 | move 5 after 6 | move 6 before 5	swap adjacent 5 and 6
+g067	fr	l'étape 3 prend la place de la 9, et la 9 celle de la 3	swap 3 9 | swap 9 3	swap 3 and 9
+g068	fr	le clic sur Continue et la saisie du nom doivent changer de place	swap 8 9 | swap 9 8 | move 8 after 9 | move 9 before 8	swap adjacent 8 and 9
+g069	fr	baptise l'étape 3 « Saisir l'agence de départ »	rename 3: Saisir l'agence de départ	rename with baptiser
+g070	fr	je voudrais que l'étape 8 s'intitule « Aller au formulaire conducteur »	rename 8: Aller au formulaire conducteur	rename by title
+g071	fr	le nom de l'étape de la date n'est pas clair, donne-lui le titre « Choisir le jour du départ »	rename 4: Choisir le jour du départ	rename by title, step named by its words
+g072	fr	l'étape 11 s'appellera « Fermer la session »	rename 11: Fermer la session	rename the last step
+g073	fr	dans tout le test, « Lyon Part-Dieu » devient « Bordeaux Saint-Jean »	replace Lyon Part-Dieu -> Bordeaux Saint-Jean	replace a typed value everywhere
+g074	fr	à chaque fois que le test utilise le 14/04/2027, prends le 02/05/2027	replace 14/04/2027 -> 02/05/2027	replace the typed date everywhere
+g075	fr	le texte attendu « Booking confirmed » s'écrit désormais « Reservation confirmed » dans tout le test	replace Booking confirmed -> Reservation confirmed	replace a checked text everywhere
+g076	fr	l'étape 3 doit choisir l'agence dans la liste déroulante plutôt que de la taper	change 3: *	change how step 3 is done
+g077	fr	pour réserver, l'étape doit maintenant cliquer sur « Pay at pick-up » au lieu de « Book now »	change 10: *	change what step 10 clicks (a replace leaves clicks)
+g078	fr	à la place de cocher le siège enfant, l'étape 7 doit choisir « Booster seat » dans la liste	change 7: *	change step 7's action
+g079	fr	l'étape de déconnexion doit passer par le menu du compte, pas par le lien direct	change 11: *	change how step 11 is done
+g080	fr	l'étape 3 devrait contrôler que l'agence proposée est bien « Lyon Part-Dieu »	expect 3: *	a check for step 3
+g081	fr	l'étape 9 doit s'assurer qu'aucune erreur ne s'affiche une fois le nom tapé	expect 9: *	a check for step 9
+g082	fr	il faudrait que l'étape 11 confirme qu'on revient sur la page de connexion	expect 11: *	a check for step 11
+g083	fr	à l'étape 8, assure-toi que le titre « Driver details » est visible	expect 8: *	a check for step 8
+g084	fr	le nombre de voitures trouvées peut changer, que l'étape 5 ne le contrôle plus	dropCheck 5	drop step 5's check
+g085	fr	plus aucune étape du test ne doit contrôler quoi que ce soit	dropCheck 5,6,10	drop every check: steps 5, 6 and 10
+g086	fr	la confirmation finale, inutile que l'étape de réservation la contrôle	dropCheck 10	drop step 10's check
+g087	fr	il manque une étape entre la date et la recherche : choisir l'heure « 10:00 »	insert 4 after: * | insert 5 before: *	insert between 4 and 5
+g088	fr	avant l'étape de déconnexion, le test doit télécharger le bon de réservation	insert 11 before: * | insert 10 after: *	insert before 11
+g089	fr	glisse une étape entre la 8 et la 9 : cocher « Young driver »	insert 8 after: * | insert 9 before: *	insert between 8 and 9
+g090	fr	dans le test, juste derrière l'étape 3, il faut choisir l'agence proposée dans la liste	insert 3 after: * | insert 4 before: *	insert after 3
+g091	fr	le test doit commencer par passer la devise en euros, avant même le lieu	insertStart: * | insert 3 before: * | insert 2 after: *	insert at the test's start
+g092	fr	une fois connecté, la première étape du test doit fermer le bandeau d'information	insertStart: * | insert 3 before: * | insert 2 after: *	insert at the test's start, after the login
+g093	fr	dans le test, fais deux fois de suite l'étape de la recherche	duplicate 5	duplicate 5
+g094	fr	les étapes 8 et 9, je veux qu'elles soient jouées une seconde fois à la suite	duplicate 8,9	duplicate 8 and 9
+g095	fr	l'étape 3 s'appellera « Saisir l'agence » et l'étape 11 « Quitter »	several: rename 3: Saisir l'agence ; rename 11: Quitter	two renames
+g096	fr	à l'étape 4, contrôle que la date est acceptée, et à l'étape 7 que le prix augmente	several: expect 4: * ; expect 7: *	two step checks
+g097	fr	l'étape de la recherche doit se lancer avec Entrée et l'étape 8 doit cliquer sur « Next »	several: change 5: * ; change 8: *	two step changes
+g098	fr	l'étape de connexion doit cocher « Se souvenir de moi »	none	step 2 is not the test's own
+g099	fr	l'étape 12 ne doit plus vérifier le prix	none	the test has 11 steps
+g100	fr	la première étape devrait attendre que la page soit chargée	none	the first step is step 1, not the test's own

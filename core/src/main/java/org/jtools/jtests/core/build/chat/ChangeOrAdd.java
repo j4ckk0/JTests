@@ -105,10 +105,17 @@ public final class ChangeOrAdd {
     /** Said before "before" or "after": "right after the search, …", "juste avant de vider la liste, …". */
     private static final Pattern JUST = Pattern.compile("(?U)^(?:right|just|juste|immediately|directly|tout\\s+de\\s+suite|imm[ée]diatement)\\s+(?=(?:before|after|avant|apr[eè]s)(?!\\p{L}))");
     /** A step moved to an edge, or before or after another: "send the search to the end", "remonte « mes réservations » tout en haut". */
-    private static final Pattern MOVING = Pattern.compile("(?U)^(?:move|put|send|bump|place|d[ée]place[rz]?|mets|mettez|mettre|remets|remettez|remettre"
+    private static final Pattern MOVING = Pattern.compile("(?U)^(?:move|put|send|bump|place|bring|push|pull|shift|d[ée]place[rz]?|mets|mettez|mettre|remets|remettez|remettre"
             + "|(?:fais|faites|faire)\\s+passer|passe[rz]?|remonte[rz]?|descend(?:s|ez|re)?)\\s+"
-            + "(.+?)\\s+(?:(?:up\\s+)?(?:to\\s+)?(?:the\\s+)?(?:very\\s+)?(?:top|end|start|beginning|first|last)|tout\\s+en\\s+haut|tout\\s+[àa]\\s+la\\s+fin"
-            + "|[àa]\\s+la\\s+fin|au\\s+d[ée]but|en\\s+premier|en\\s+dernier|(?:to\\s+)?(?:right\\s+|just\\s+|juste\\s+)?(?:before|after|avant|apr[eè]s)\\s+(.+))[\\s.!?]*$");
+            + "(.+?)\\s+(?:(?:up\\s+|down\\s+)?(?:to\\s+)?(?:the\\s+)?(?:very\\s+)?(?:top|end|start|beginning|bottom|first|last)(?:\\s+(?:of|in)\\s+the\\s+test)?"
+            + "|tout\\s+en\\s+haut|tout\\s+en\\s+bas|tout\\s+[àa]\\s+la\\s+fin"
+            + "|[àa]\\s+la\\s+fin|au\\s+d[ée]but|en\\s+premier|en\\s+dernier"
+            // "bring the name up so it comes right after the Peugeot"
+            + "|(?:(?:up|down|forward|back|earlier|later)\\s+)?(?:so\\s+(?:that\\s+)?(?:it|they)\\s+(?:comes?|goes?|is|are)\\s+)?"
+            + "(?:to\\s+)?(?:right\\s+|just\\s+|juste\\s+)?(?:before|after|avant|apr[eè]s)\\s+(.+))[\\s.!?]*$");
+    /** A step named, then where it goes: "le siège enfant, plutôt en dernier", "the search, first instead". */
+    private static final Pattern NAMED_THEN_EDGE = Pattern.compile("(?U)^(.+?),\\s*(?:(?:plut[ôo]t|rather|instead)\\s+)?(?:en\\s+dernier|en\\s+premier|[àa]\\s+la\\s+fin"
+            + "|au\\s+d[ée]but|last|first|at\\s+the\\s+(?:end|start|beginning))(?:\\s+(?:plut[ôo]t|rather|instead))?[\\s.!?]*$");
     /** Two steps swapped: "swap the dates and the search", "inverse la recherche et les dates". */
     private static final Pattern SWAPPING = Pattern.compile("(?U)^(?:swap|switch|flip|exchange|invert|inverse[rz]?|permute[rz]?|[ée]change[rz]?"
             + "|intervertis|intervertissez|intervertir)\\s+(.+)$");
@@ -250,6 +257,8 @@ public final class ChangeOrAdd {
         Matcher moving = MOVING.matcher(lower);
         if (moving.matches() && !A_PLACE_TO_GO.matcher(moving.group(1)).find() && (STEP_WORD.matcher(moving.group(1)).find() || names(moving.group(1), steps))
                 && (moving.group(2) == null || names(moving.group(2), steps))) return true;
+        Matcher edge = NAMED_THEN_EDGE.matcher(lower);
+        if (edge.matches() && (STEP_WORD.matcher(edge.group(1)).find() || names(edge.group(1), steps))) return true;
         Matcher swapping = SWAPPING.matcher(lower);
         // two things swapped — "swap the dates and the search" —, never one set: "switch the filter to Open"
         if (swapping.matches() && TWO_THINGS.matcher(swapping.group(1)).find() && names(swapping.group(1), steps)) return true;

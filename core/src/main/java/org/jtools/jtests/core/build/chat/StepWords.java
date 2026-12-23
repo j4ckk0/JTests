@@ -75,6 +75,10 @@ public final class StepWords {
     private static final Pattern ALL_STEPS = Pattern.compile("(?U)(?<!\\p{L})(?:every|each|all(?:\\s+of)?(?:\\s+the)?|chaque|toutes\\s+les|tous\\s+les)"
             + "\\s+(?:steps?|[ée]tapes?)(?!\\p{L})");
 
+    /** Words that ask for several steps at once: "remove everything to do with the list", "the two list steps". */
+    private static final Pattern SEVERAL_SAID = Pattern.compile("(?U)(?<!\\p{L})(?:steps|[ée]tapes|everything|all|both|every|each|two|three"
+            + "|those|these|them|things|and|or|tout|toutes|tous|deux|trois|ces|celles|ceux|et|ou)(?!\\p{L})|,");
+
     private StepWords() {
     }
 
@@ -110,6 +114,12 @@ public final class StepWords {
             if (best >= 0 && first + best != named.getFirst() && shared(words, steps.get(best)) > shared(words, steps.get(named.getFirst() - first))) {
                 return Said.of("words.fewerThan", named.getFirst(), first + best, captions(steps, first, List.of(first + best)));
             }
+        }
+        if (anyHas && without.isEmpty() && named.size() > 1 && !SEVERAL_SAID.matcher(sentence.toLowerCase(Locale.ROOT)).find()
+                && named.stream().allMatch(number -> number >= first && number < first + steps.size())) {
+            // "make clearing the list the very first thing" read as every step with "list": one has more of the words
+            Said mostly = mostlyOne(colon < 0 ? sentence : sentence.substring(0, colon), steps, first, named);
+            if (!mostly.isEmpty()) return mostly;
         }
         if (!anyHas || without.isEmpty()) return Said.NOTHING;
         if (others.isEmpty()) return Said.count("words.noneOfYours", without.size(), joined(without), captions(steps, first, without));
@@ -249,6 +259,20 @@ public final class StepWords {
     private static long shared(String text, PlanStep step) {
         List<String> stepWords = words(text(step));
         return wordsEach(text).stream().filter(one -> shares(one, stepWords)).count();
+    }
+
+    /**
+     * Why several steps read may not be those meant, when the words name one thing: one step has more of them than
+     * every step read but itself; empty when no step stands out so.
+     */
+    private static Said mostlyOne(String words, List<PlanStep> steps, int first, List<Integer> named) {
+        int best = namedBest(words, steps);
+        if (best < 0) return Said.NOTHING;
+        long most = shared(words, steps.get(best));
+        List<Integer> rest = named.stream().filter(number -> number != first + best).toList();
+        if (!rest.stream().allMatch(number -> shared(words, steps.get(number - first)) < most)) return Said.NOTHING;
+        if (named.contains(first + best)) return Said.of("words.mostlyOne", first + best, captions(steps, first, List.of(first + best)), joined(rest));
+        return Said.of("words.fewerThanMany", joined(named), first + best, captions(steps, first, List.of(first + best)));
     }
 
     /** The index of the one step that has the most of these words; -1 when none has any, or two have as many. */

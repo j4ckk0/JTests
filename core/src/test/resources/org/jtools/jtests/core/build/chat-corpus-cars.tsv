@@ -1,0 +1,128 @@
+# Everything said in Build's chat to a car-rental site's test (round 10 held-out set, written from the user guide only).
+# Measured before any change of round 10: English 55 of 60, French 55 of 60 went where they should. Read and fixed on in
+# round 10: spent, no longer a held-out measure.
+# The test (a car-rental site, captions in English; steps as the chat lists them): 1 Open the site; 2 Log in; 3 Enter the pick-up location "Lyon Part-Dieu" (types it in "Pick-up location"); 4 Enter the pick-up date 14/04/2027 (types it in "Pick-up date"); 5 Search the cars (clicks "Search"; check "12 cars available"); 6 Choose the Peugeot 208 (clicks "Peugeot 208"; check "39 € a day"); 7 Tick the child seat (ticks the box "Child seat"); 8 Continue to the driver's details (clicks "Continue"); 9 Enter the driver's name "Marie Durand" (types it in "Driver's name"); 10 Book the car (clicks "Book now"; check "Booking confirmed"); 11 Log out.
+# Steps 1 (opening the site) and 2 (the login) are not the test's own: a change of them is refused (none); steps 3 to 11 are the test's own. Only steps 5, 6 and 10 have a check.
+# Notation of expected: alternatives separated by " | "; step numbers as before the change; lists in full, ascending, no spaces; TEXT literal for rename and replace, * (any text) for insert, expect and change; several: A ; B in sentence order. Forms: remove L, removeLast N, removeAfter N, move L before|after N, moveToStart L, moveToEnd L, swap A B (both orders listed), rename N: TEXT, replace OLD -> NEW, change N: *, expect N: *, dropCheck L, insert N before|after: *, insertStart: *, duplicate L, several: ..., none (refused: a step that is not the test's own or does not exist), and here also: show, showYou, explain N, undo, redo, yes, no, loginByHand, question (a question about the site or JTests asked in Build), build (steps to add), ask (change or add? asked first), edit (a change only the model can read); none also covers small talk answered.
+# Reading conventions: a step named by its place is the list's number (the first step = step 1, opening the site; the second step = step 2, the login; both refused as changes), said back for a yes. moveToStart and insertStart put a step at the test's start, after the login. A step named by its words alone is read by JTests as its number; for verbs the guide does not list, the model reading it (edit) is also accepted. Rows whose why says ambiguous list every acceptable reading.
+# Columns: id, half (held), status (new), lang, sentence, expected, why.
+v001	held	new	en	remove step 9	remove 9	guide form, step 9 is the test's own
+v002	held	new	en	could you remove steps 7 to 9 please	remove 7,8,9	guide range form, polite
+v003	held	new	en	could step 5 go before the login?	none | moveToStart 5 | move 5 before 3 | move 5 after 2 | edit	ambiguous: anchor is the login, guide silent on a target before step 2
+v004	held	new	en	remove the last three steps	removeLast 3 | remove 9,10,11	guide form, number in words
+v005	held	new	en	remove everything after step 6	removeAfter 6 | remove 7,8,9,10,11	guide form
+v006	held	new	en	move step 7 before step 5	move 7 before 5	guide move form
+v007	held	new	en	move steps 3 to 4 after step 6	move 3,4 after 6	guide range move
+v008	held	new	en	move step 8 to the end	moveToEnd 8 | move 8 after 11	guide form, to the end
+v009	held	new	en	swap steps 8 and 9	swap 8 9 | swap 9 8	guide swap form
+v010	held	new	en	after step 6: check that "Unlimited mileage" is shown	insert 6 after: *	guide: a check of its own goes after a step
+v011	held	new	en	before step 10: tick "I accept the terms and conditions"	insert 10 before: *	guide insert form
+v012	held	new	en	at the start: close the cookie banner	insertStart: * | insert 3 before: * | insert 2 after: *	guide at-the-start form, after the login
+v013	held	new	en	change step 6: click "Renault Clio" instead	change 6: *	guide change form
+v014	held	new	en	rename step 9: Type the driver's full name	rename 9: Type the driver's full name	guide rename form
+v015	held	new	en	step 8 should check: the driver's details form is shown	expect 8: *	guide step-check form
+v016	held	new	en	drop the check of step 6	dropCheck 6	guide form, step 6 has a check
+v017	held	new	en	drop the checks of steps 5 to 7	dropCheck 5,6 | dropCheck 5,6,7 | none	ambiguous: step 7 has no check, guide silent on a range partly without checks
+v018	held	new	en	use "Marseille Saint-Charles" instead of "Lyon Part-Dieu" everywhere	replace Lyon Part-Dieu -> Marseille Saint-Charles	guide value form, the location is typed
+v019	held	new	en	change the date to 21/04/2027	change 4: * | replace 14/04/2027 -> 21/04/2027 | ask | edit	ambiguous: a step change or a value replace, guide silent
+v020	held	new	en	repeat steps 6 to 7	duplicate 6,7	guide repeat form
+v021	held	new	en	can you list the steps so far?	show	look: list the steps, nothing changes
+v022	held	new	en	what does step 10 check?	explain 10	look: a step's check asked
+v023	held	new	en	undo that	undo	take back
+v024	held	new	en	redo it please	redo	take back undone
+v025	held	new	en	there's a captcha, I'll log in by hand	loginByHand	guide: log in by hand
+v026	held	new	en	let me show you how it's done	showYou	guide: let me show you
+v027	held	new	en	ok so get rid of step 8	remove 8 | edit	unlisted verb with a number
+v028	held	new	en	actually, delete the child seat step	remove 7 | edit	step named by its words (7), unlisted verb
+v029	held	new	en	what does the child seat step do?	explain 7	look, step named by its words
+v030	held	new	en	can you put step 9 right before step 8?	move 9 before 8 | move 8 after 9 | swap 8 9 | swap 9 8 | edit	unlisted verb; moving 9 before 8 is the same as swapping them
+v031	held	new	en	swap step three and step five	swap 3 5 | swap 5 3	numbers in words
+v032	held	new	en	don't check the child seat	ask	guide: don't check X may mean a box left unticked, asked first
+v033	held	new	en	remvoe step 10	remove 10 | edit	hurried typo in the verb; guide silent on typos
+v034	held	new	en	move step 6 at the begining	moveToStart 6 | move 6 before 3 | move 6 after 2 | edit	typo and unlisted wording; to the start, after the login
+v035	held	new	en	step five should check that the results are sorted by price	expect 5: *	step's check form, number in words
+v036	held	new	en	stop checking the price on the Peugeot step	dropCheck 6 | edit	a check no longer wanted; step 6 checks the price (starts with stop)
+v037	held	new	en	rename the child seat step to "Add a child seat"	rename 7: Add a child seat | edit	step named by its words, "to" instead of a colon
+v038	held	new	en	remove the 2 last steps and step 7 too	remove 7,10,11 | several: removeLast 2 ; remove 7 | edit	two removals in one sentence, same kind
+v039	held	new	en	remove step 7 and swap steps 8 and 9	several: remove 7 ; swap 8 9 | several: remove 7 ; swap 9 8 | edit | none	ambiguous: two kinds at once, guide says the forms may be given instead
+v040	held	new	en	move the child seat step after the driver's name	move 7 after 9	steps named by their words, before/after named step
+v041	held	new	en	after the date: check that the calendar is closed	insert 4 after: *	after a step named by its words: a check of its own
+v042	held	new	en	before the logout, add: open "My bookings"	insert 11 before: * | insert 10 after: * | edit	insert before a step named by its words
+v043	held	new	en	for the booking the button is now "Reserve now", fix that step	change 10: * | edit	a change only the model reads
+v044	held	new	en	please get rid of step 7's check	none | edit	step 7 has no check
+v045	held	new	en	use "Citroën C3" instead of "Peugeot 208" everywhere	replace Peugeot 208 -> Citroën C3 | change 6: *	ambiguous: replace form, but Peugeot 208 is only clicked, which a replace leaves as it was
+v046	held	new	en	move step 1 after step 4	none	step 1 is not the test's own
+v047	held	new	en	remove steps 12 to 14	none	the test has 11 steps
+v048	held	new	en	rename the second step: Sign in with my account	none	the second step is step 2, the login
+v049	held	new	en	remove the third step	remove 3	step named by its place: step 3, said back
+v050	held	new	en	delete the one before last	remove 10 | edit	place: the one before last is step 10; unlisted verb
+v051	held	new	en	make sure the price is shown in euros	build	a check in a line of its own is a step to add
+v052	held	new	en	untick the child seat	build	an action on the page, not a change of the test
+v053	held	new	en	remove the child seat from the booking	build | ask	ambiguous: acts on the site (untick), but could mean step 7; asking first defensible
+v054	held	new	en	then click "Back to results"	build	a step to add
+v055	held	new	en	is there a field for a second driver?	question	a question about the site asked in Build
+v056	held	new	en	how do I run this test from the terminal?	question	a question about JTests asked in Build
+v057	held	new	en	hello! what can you do?	none	small talk, a short answer
+v058	held	new	en	yes do it	yes	a yes answer
+v059	held	new	en	no, that's not what I meant	no	a no answer
+v060	held	new	en	pick up in "Paris Gare de Lyon" instead of "Lyon Part-Dieu"	ask	X instead of Y without everywhere: change or add, asked first
+v061	held	new	fr	supprime l'étape 8	remove 8	French guide form, tu
+v062	held	new	fr	supprimer les étapes 3 à 5	remove 3,4,5	French infinitive range
+v063	held	new	fr	supprimez les étapes 6, 7 et 9 s'il vous plaît	remove 6,7,9	French vous list, polite
+v064	held	new	fr	supprime les deux dernières étapes	removeLast 2 | remove 10,11	French last-N form, number in words
+v065	held	new	fr	supprime tout ce qui vient après l'étape 7	removeAfter 7 | remove 8,9,10,11 | edit	remove everything after, paraphrased
+v066	held	new	fr	pourriez-vous déplacer l'étape 4 après l'étape 6 ?	move 4 after 6	French move form, vous
+v067	held	new	fr	déplacer l'étape 7 au début	moveToStart 7 | move 7 before 3 | move 7 after 2	French to-the-start, after the login
+v068	held	new	fr	mets l'étape 6 à la fin	moveToEnd 6 | move 6 after 11 | edit	numbered step to the end, verb mettre
+v069	held	new	fr	inverse les étapes 3 et 4	swap 3 4 | swap 4 3 | edit	swap with a French verb the guide does not list
+v070	held	new	fr	après l'étape 5 : vérifie que "Peugeot 208" apparaît dans la liste	insert 5 after: *	a check of its own after a step, English caption quoted
+v071	held	new	fr	avant l'étape 8 : choisir l'assurance "Full cover"	insert 8 before: *	insert before, infinitive
+v072	held	new	fr	au début : fermer la bannière de pub	insertStart: * | insert 3 before: * | insert 2 after: *	insert at the start, after the login
+v073	held	new	fr	change l'étape 3 : tape plutôt "Lyon Perrache"	change 3: *	French change form
+v074	held	new	fr	renomme l'étape 8 : Passer aux coordonnées du conducteur	rename 8: Passer aux coordonnées du conducteur	French rename form
+v075	held	new	fr	l'étape 9 doit vérifier : le nom apparaît dans le récapitulatif	expect 9: *	French step-check form
+v076	held	new	fr	retire la vérification de l'étape 5	dropCheck 5 | edit	drop a check, verb the guide does not list
+v077	held	new	fr	ne vérifie plus le prix de la voiture	dropCheck 6 | edit	a check no longer wanted: step 6 checks the price
+v078	held	new	fr	remplace « Marie Durand » par « Paul Martin » partout	replace Marie Durand -> Paul Martin	French value form, the name is typed
+v079	held	new	fr	duplique l'étape 7	duplicate 7	French duplicate form
+v080	held	new	fr	répète les étapes 3 à 4	duplicate 3,4	French repeat form
+v081	held	new	fr	montre-moi les étapes	show	look: list the steps
+v082	held	new	fr	que fait l'étape 8 ?	explain 8	look: what a step does
+v083	held	new	fr	qu'est-ce que vérifie l'étape de la recherche ?	explain 5	look, step named by its words (search, 5)
+v084	held	new	fr	annule ça	undo	take back
+v085	held	new	fr	refais-le	redo	take back undone
+v086	held	new	fr	je vais me connecter à la main	loginByHand	the login by hand
+v087	held	new	fr	attends, je vais te montrer	showYou	let me show you
+v088	held	new	fr	bon alors vire-moi les étapes 10 et 11	remove 10,11 | removeLast 2 | several: remove 10 ; remove 11 | edit	filler, unlisted familiar verb
+v089	held	new	fr	enlève l'étape du nom du conducteur	remove 9 | edit	step named by its words, unlisted verb
+v090	held	new	fr	supprime l'étape de la date	remove 4	step named by its words (date, 4)
+v091	held	new	fr	tu peux mettre l'étape 7 juste après l'étape 9 ?	move 7 after 9 | edit	a move with the verb mettre
+v092	held	new	fr	échange la troisième et la quatrième étape	swap 3 4 | swap 4 3 | edit	steps named by their place, said back
+v093	held	new	fr	l'étape dix, supprime-la	remove 10	number in words, step said first
+v094	held	new	fr	suprime l'etape 6 stp	remove 6 | edit	hurried typo, no accents; guide silent on typos
+v095	held	new	fr	pour l'étape 5, clique plutôt sur "Find cars"	change 5: * | edit	a change of step 5 in other words, English caption
+v096	held	new	fr	l'étape 4 devrait s'appeler « Choisir la date de départ »	rename 4: Choisir la date de départ | edit	rename in other words
+v097	held	new	fr	vérifie aussi à l'étape 4 que la date est au format jj/mm/aaaa	expect 4: * | edit | build	ambiguous: check at step N is a step's check, but the line starts with vérifie
+v098	held	new	fr	supprime l'étape 7 et l'étape 9	remove 7,9 | several: remove 7 ; remove 9 | edit	two removals, same kind
+v099	held	new	fr	renomme l'étape 3 : Saisir l'agence, et supprime l'étape 8	several: rename 3: Saisir l'agence ; remove 8 | edit | none	ambiguous: two kinds at once, guide says the forms may be given instead
+v100	held	new	fr	après le choix de la voiture : vérifie qu'on voit "Free cancellation"	insert 6 after: *	after a step named by its words: a check of its own
+v101	held	new	fr	supprimez la première étape	none	the first step is step 1, not the test's own
+v102	held	new	fr	déplace la connexion après l'étape 5	none	the login (step 2) is not the test's own
+v103	held	new	fr	enlever les etapes 12 et 13	none | edit	the test has 11 steps
+v104	held	new	fr	l'étape 8 ne doit plus rien vérifier	none | edit	step 8 has no check
+v105	held	new	fr	renomme la deuxième étape : Connexion	none	the second step is step 2, the login
+v106	held	new	fr	supprime la cinquième étape	remove 5	step named by its place, said back
+v107	held	new	fr	duplique l'avant-dernière étape	duplicate 10 | edit	place: the one before last is step 10
+v108	held	new	fr	vérifie que le total affiche 39 €	build	a check in a line of its own is a step to add
+v109	held	new	fr	coche l'option "Additional driver"	build	an action on the page, English caption
+v110	held	new	fr	supprime l'assurance de la réservation	build | ask	ambiguous: no step is about insurance, so it acts on the site; but supprime looks like a change
+v111	held	new	fr	puis clique sur "Modify search"	build	a step to add, English caption
+v112	held	new	fr	est-ce qu'on peut choisir une boîte automatique sur ce site ?	question	a question about the site asked in Build
+v113	held	new	fr	comment j'exporte mes tests en projet Gradle ?	question	a question about JTests asked in Build
+v114	held	new	fr	merci beaucoup !	none	small talk
+v115	held	new	fr	oui, vas-y	yes	a yes answer
+v116	held	new	fr	non, pas celle-là	no	a no answer
+v117	held	new	fr	prends la Renault Clio au lieu de la Peugeot 208	ask	X instead of Y: change or add, asked first
+v118	held	new	fr	le siège enfant, plutôt en dernier	ask | moveToEnd 7 | move 7 after 11	ambiguous: a move of step 7 or a step to add at the end
+v119	held	new	fr	salut !	none	small talk
+v120	held	new	fr	d'accord	yes	a yes answer

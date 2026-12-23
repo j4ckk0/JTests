@@ -63,6 +63,27 @@ public final class QuotedText {
         return Said.NOTHING;
     }
 
+    /**
+     * A step's new name as the sentence quotes it, when the model said it otherwise — « Fermer la session » read as
+     * "Close the session" —: the one text the sentence quotes, after any colon, that no step says already. The edit as
+     * read otherwise.
+     */
+    public static ChatCommand kept(String sentence, ChatCommand read, List<PlanStep> steps) {
+        if (!(read instanceof ChatCommand.Rename rename) || !EditKind.speaksOfAName(sentence)) return read;
+        int colon = sentence.indexOf(':');
+        Matcher quote = QUOTE.matcher(colon < 0 ? sentence : sentence.substring(colon + 1));
+        String only = null;
+        while (quote.find()) {
+            if (only != null) return read;
+            only = quote.group(1) != null ? quote.group(1) : quote.group(2) != null ? quote.group(2) : quote.group(3) != null ? quote.group(3) : quote.group(4);
+        }
+        if (only == null || only.isBlank()) return read;
+        String plain = plain(only);
+        String stepsSay = plain(String.join(" ", steps.stream().map(StepWords::text).toList()));
+        if (plain(rename.caption()).contains(plain) || stepsSay.contains(plain)) return read;
+        return new ChatCommand.Rename(rename.number(), only.strip());
+    }
+
     /** The texts an edit carries: what a step should do or check, its new explanation, a value replaced. */
     private static List<String> texts(ChatCommand read) {
         return switch (read) {

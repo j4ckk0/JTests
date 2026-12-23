@@ -64,7 +64,35 @@ class ChatCorpusTest {
         return List.of(new Corpus("shop", "chat-corpus.tsv", StepWordsTest.shop(), 2), new Corpus("library", "chat-corpus-library.tsv", library(), 3),
                 new Corpus("webmail", "chat-corpus-webmail.tsv", webmail(), 3), new Corpus("helpdesk", "chat-corpus-helpdesk.tsv", helpdesk(), 3),
                 new Corpus("trains", "chat-corpus-trains.tsv", trains(), 3), new Corpus("recipes", "chat-corpus-recipes.tsv", recipes(), 2),
-                new Corpus("concerts", "chat-corpus-concerts.tsv", concerts(), 3), new Corpus("bank", "chat-corpus-bank.tsv", bank(), 3));
+                new Corpus("concerts", "chat-corpus-concerts.tsv", concerts(), 3), new Corpus("bank", "chat-corpus-bank.tsv", bank(), 3),
+                new Corpus("cars", "chat-corpus-cars.tsv", cars(), 3));
+    }
+
+    /**
+     * A car-rental site's steps 3 to 11, after the login: the pick-up location and date typed, the search (checked), the
+     * car chosen (checked), the child seat ticked, the driver's details, the driver's name, the booking (checked), log out.
+     */
+    static List<PlanStep> cars() throws Exception {
+        return List.of(
+                StepWordsTest.step("{\"action\":\"fill\",\"target\":{\"by\":\"role\",\"role\":\"textbox\",\"name\":\"Pick-up location\"},\"value\":\"Lyon Part-Dieu\","
+                        + "\"caption\":\"Enter the pick-up location Lyon Part-Dieu\"}", null),
+                StepWordsTest.step("{\"action\":\"fill\",\"target\":{\"by\":\"role\",\"role\":\"textbox\",\"name\":\"Pick-up date\"},\"value\":\"14/04/2027\","
+                        + "\"caption\":\"Enter the pick-up date 14/04/2027\"}", null),
+                StepWordsTest.step(StepWordsTest.click("button", "Search", "Search the cars"),
+                        "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"12 cars available\"},"
+                        + "\"value\":\"12 cars available\",\"caption\":\"12 cars available\"}"),
+                StepWordsTest.step(StepWordsTest.click("link", "Peugeot 208", "Choose the Peugeot 208"),
+                        "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"39 € a day\"},"
+                        + "\"value\":\"39 € a day\",\"caption\":\"39 € a day\"}"),
+                StepWordsTest.step("{\"action\":\"tick\",\"target\":{\"by\":\"role\",\"role\":\"checkbox\",\"name\":\"Child seat\"},"
+                        + "\"caption\":\"Tick the child seat\"}", null),
+                StepWordsTest.step(StepWordsTest.click("button", "Continue", "Continue to the driver's details"), null),
+                StepWordsTest.step("{\"action\":\"fill\",\"target\":{\"by\":\"role\",\"role\":\"textbox\",\"name\":\"Driver's name\"},\"value\":\"Marie Durand\","
+                        + "\"caption\":\"Enter the driver's name Marie Durand\"}", null),
+                StepWordsTest.step(StepWordsTest.click("button", "Book now", "Book the car"),
+                        "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"Booking confirmed\"},"
+                        + "\"value\":\"Booking confirmed\",\"caption\":\"Booking confirmed\"}"),
+                StepWordsTest.step(StepWordsTest.click("button", "Log out", "Log out"), null));
     }
 
     /**

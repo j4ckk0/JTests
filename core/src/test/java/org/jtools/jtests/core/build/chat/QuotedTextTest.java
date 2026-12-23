@@ -53,4 +53,16 @@ class QuotedTextTest {
                 "before the colon a quote names the step; after it, a text kept without its quotes");
         assertTrue(QuotedText.lost("l'étape 3 ne doit plus vérifier qu'il n'y a pas d'erreur", new ChatCommand.DropCheck(List.of(3)), shop()).isEmpty(), "apostrophes, no quotes");
     }
+
+    @Test
+    void keepsTheNameTheSentenceQuotesWhenTheModelTranslatesIt() throws Exception {
+        assertEquals(new ChatCommand.Rename(4, "Fermer la session"),
+                QuotedText.kept("l'étape 4 s'appellera « Fermer la session »", new ChatCommand.Rename(4, "Close the session"), shop()));
+        ChatCommand two = new ChatCommand.Rename(4, "Close");
+        assertEquals(two, QuotedText.kept("appelle l'étape 4 « Fermer » ou « Quitter »", two, shop()), "two texts quoted: which is unknown");
+        ChatCommand notNamed = new ChatCommand.Rename(4, "Remember me");
+        assertEquals(notNamed, QuotedText.kept("l'étape 4 doit cocher « Se souvenir de moi »", notNamed, shop()), "no name spoken of: left to the doubts");
+        ChatCommand check = new ChatCommand.Expect(4, "Booking confirmed");
+        assertEquals(check, QuotedText.kept("l'étape 4 s'appellera « Réservation confirmée »", check, shop()), "only a rename");
+    }
 }

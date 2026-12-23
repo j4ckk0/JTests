@@ -201,6 +201,26 @@ public class StepWordsTest {
         assertEquals("", doubt("remove the train search", trains(), 3, List.of(6)), "as many words: no doubt");
     }
 
+    /** A recipe's steps 5 to 8, as the round 7 set has them. */
+    private static List<PlanStep> recipeList() throws Exception {
+        return List.of(
+                step(click("button", "Add to list", "Add the ingredients to the shopping list"), null),
+                step(click("link", "Shopping list", "Open the shopping list"), null),
+                step("{\"action\":\"tick\",\"target\":{\"by\":\"role\",\"role\":\"checkbox\",\"name\":\"Tomatoes\"},\"caption\":\"Tick Tomatoes on the list\"}", null),
+                step(click("button", "Clear the list", "Clear the list"), null));
+    }
+
+    @Test
+    void doubtsSeveralStepsReadWhenTheWordsNameOneMoreThanTheOthers() throws Exception {
+        assertEquals("Your words name step 8 (Clear the list) more than the others I read, steps 6 and 7: if you meant only step 8, say “no”, then name the steps by their numbers.",
+                doubt("make clearing the list the very first thing the test does", recipeList(), 5, List.of(6, 7, 8)));
+        assertEquals("Steps 6 and 7 have fewer of your words than step 8 (Clear the list): if you meant it, say “no”, then name the steps by their numbers.",
+                doubt("make clearing the list the very first thing the test does", recipeList(), 5, List.of(6, 7)));
+        assertEquals("", doubt("remove everything to do with the list", recipeList(), 5, List.of(5, 6, 7, 8)), "several asked for");
+        assertEquals("", doubt("move the list steps to the end", recipeList(), 5, List.of(6, 7)), "steps");
+        assertEquals("", doubt("make clearing the list the very first thing the test does", recipeList(), 5, List.of(8)));
+    }
+
     @Test
     void readsLoggingInAndOutAsTwoThingsAndATimeAsAWord() throws Exception {
         assertEquals(-1, StepWords.namedBest("the step that logs in", trains()), "the login is not step 9, Log out");
