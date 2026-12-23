@@ -29,6 +29,7 @@ import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.build.chat.ChatCommand;
 import org.jtools.jtests.core.build.chat.EditAnswer;
+import org.jtools.jtests.core.build.chat.EditKind;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.LanguageModel.ModelException;
 import org.jtools.jtests.core.prompt.EditPrompt;
@@ -45,12 +46,26 @@ final class EditReader {
 
     private EditReader() {}
 
+    /** The edit where the sentence places it by a step's number, when that is one of the test's own steps. */
+    private static ChatCommand placedInTheTest(String sentence, ChatCommand read, int first, int last) {
+        ChatCommand placed = EditKind.placedAsSaid(sentence, read);
+        int beside = switch (placed) {
+            case ChatCommand.Move move -> move.target();
+            case ChatCommand.Insert insert -> insert.number();
+            default -> first;
+        };
+        return beside < first || beside > last ? read : placed;
+    }
+
     /**
      * The edit {@code model} reads in a sentence, told the test's {@code steps} as {@link EditPrompt#steps} writes them,
-     * scrubbed, numbered {@code first} to {@code last}; none when it reads no single edit in it. A refused answer is
-     * asked again with the reason, {@value StepAsker#ATTEMPTS} times at most — fewer when the model repeats itself.
+     * scrubbed; none when it reads no single edit in it. An answer refused — malformed, or an edit that cannot be done
+     * on {@code test} — is asked again with the reason, {@value StepAsker#ATTEMPTS} times at most — fewer when the model
+     * repeats itself. When no answer can be done, the first edit read is given all the same: the chat says why it cannot.
      */
-    static Optional<ChatCommand> read(LanguageModel model, String sentence, String steps, int first, int last) throws ModelException {
+    static Optional<ChatCommand> read(LanguageModel model, String sentence, String steps, BuildState test) throws ModelException {
+        int first = test.firstStepNumber(), last = first + test.steps().size() - 1;
+        ChatCommand notDoable = null;
         String feedback = "", reason = "";
         Set<String> refused = new HashSet<>();
         int tries = 0;
@@ -58,7 +73,13 @@ final class EditReader {
             tries = attempt;
             String answer = model.answer(EditPrompt.of(sentence, steps, feedback));
             try {
-                return EditAnswer.read(answer, first, last);
+                Optional<ChatCommand> read = EditAnswer.read(answer, first, last)
+                        .map(edit -> placedInTheTest(sentence, edit, first, last));
+                if (read.isEmpty()) return Optional.ofNullable(notDoable);
+                String cannot = CommandCheck.toAnswerAgain(test, read.get(), sentence);
+                if (cannot == null) return read;
+                if (notDoable == null) notDoable = read.get();
+                throw new InvalidStepException(cannot);
             } catch (InvalidStepException invalid) {
                 reason = invalid.getMessage();
                 feedback = EditPrompt.refused(answer, reason);
@@ -68,6 +89,7 @@ final class EditReader {
                 if (!refused.add(answer.replaceAll("\\s+", ""))) break;
             }
         }
+        if (notDoable != null) return Optional.of(notDoable);
         throw new JTestsException(Said.of("session.noEdit", tries, reason));
     }
 }

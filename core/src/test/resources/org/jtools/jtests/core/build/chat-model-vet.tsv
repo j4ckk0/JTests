@@ -1,0 +1,110 @@
+# Changes said to a vet clinic's appointment test (round 11 held-out set, written from the user guide only).
+# Measured before any change of round 11, each sentence the model reads asked three times. Qwen3-1.7B Q8_0: English 58 of 98
+# readings right, 10 wrong with no doubt, 8 doubted, 15 answered none, 7 added as a step; French 52 of 96 right, 6 wrong with
+# no doubt, 21 doubted, 9 none, 8 added as a step. qwen2.5:7b: English 81 of 98 right, 5 wrong with no doubt, 5 doubted,
+# 0 none, 7 added as a step; French 64 of 96 right, 1 wrong with no doubt, 16 doubted, 7 none, 8 added as a step.
+# Read and fixed on in round 11: spent, no longer a held-out measure.
+# The test: 1 Open the site; 2 Log in; 3 Choose the clinic Lyon Croix-Rousse (selects it in "Clinic"); 4 Choose the pet Moka (clicks the radio "Moka"); 5 Choose the reason Vaccination (selects it in "Reason"); 6 Search the free slots (clicks "Search"; check "5 slots free"); 7 Choose the slot 12 May 10:30 (clicks "12 May 10:30"; check "Dr Martin"); 8 Type the note "First visit since the move" (types it in "Note"); 9 Tick the SMS reminder (ticks "Send me a reminder by SMS"); 10 Confirm the appointment (clicks "Confirm"; check "Appointment booked"); 11 Log out.
+# Steps 1 (opening the site) and 2 (the login) are not the test's own: a change of them is refused (none); steps 3 to 11 are the test's own; only steps 6, 7 and 10 have a check.
+# Notation: alternatives " | "; step numbers as before the change; lists in full, ascending, no spaces; TEXT literal for rename and replace, * for insert, expect and change; several: A ; B in sentence order. A step named by its place is the list's number (first = 1, second = 2, both none); moveToStart and insertStart put a step after the login; equivalent forms are alternatives.
+# Columns: id, lang, sentence, expected, why.
+v101	en	the SMS thing is useless, get rid of it	remove 9	SMS step named indirectly
+v102	en	drop the note step pls	remove 8	note step by its words
+v103	en	can you remove the last 2 steps, we dont need confirm and logout here	removeLast 2 | remove 10,11	last two by place
+v104	en	delete evrything after the slot choice	removeAfter 7 | remove 8,9,10,11 | removeLast 4	after the slot step, typo
+v105	en	remove steps 8 and 9	remove 8,9	two steps by number
+v106	en	we don't pick the pet anymore, the site does it on its own, so remove that step	remove 4	pet step, indirect
+v107	en	remove the second to last step	remove 10	second-to-last is Confirm
+v108	en	move the SMS reminder before the note	move 9 before 8 | move 8 after 9 | swap 8 9 | swap 9 8	adjacent move equals swap
+v109	en	put the pet choice first, right after loggin in	moveToStart 4 | move 4 before 3 | move 4 after 2 | move 3 after 4 | swap 3 4 | swap 4 3	to the start, typo
+v110	en	swap the clinic and the reason steps	swap 3 5 | swap 5 3	swap by words
+v111	en	type the note at the very end, just before confirming	move 8 before 10 | move 8 after 9 | move 9 before 8 | swap 8 9 | swap 9 8	before Confirm, not to the end
+v112	en	move the reason choice to before the pet	move 5 before 4 | move 4 after 5 | swap 4 5 | swap 5 4	adjacent move equals swap
+v113	en	move step 9 to the end	moveToEnd 9 | move 9 after 11	to the end by number
+v114	en	I'd rather choose the reason first, then the clinic and the pet	moveToStart 5 | move 5 before 3 | move 5 after 2	reason to the start
+v115	en	can you swap 7 and 8	swap 7 8 | swap 8 7 | move 7 after 8 | move 8 before 7	swap by bare numbers
+v116	en	move the note and the reminder before the search	move 8,9 before 6 | move 8,9 after 5	two steps moved together
+v117	en	move the confirmation to the end	moveToEnd 10 | move 10 after 11 | move 11 before 10 | swap 10 11 | swap 11 10	Confirm after Log out
+v118	en	the search step should press Find instead	change 6: *	what step 6 clicks changes
+v119	en	change step 9: untick the SMS box instead	change 9: *	change by number
+v120	en	the pet step should pick Biscuit not Moka	change 4: * | replace Moka -> Biscuit	ambiguous: change of step 4 or a value replaced
+v121	en	for the 10:30 slot, take 14 May 9:00 instead	change 7: * | replace 12 May 10:30 -> 14 May 9:00	ambiguous: change of step 7 or a value replaced
+v122	en	confirm should click 'Book now' now, they renamed the button	change 10: *	click target changes; "renamed" is not a rename
+v123	en	the reminder step should tick "Send me a reminder by email" instead	change 9: *	what step 9 ticks changes
+v124	en	make the logout step open the avatar menu then click Sign out	change 11: *	Log out done otherwise
+v125	en	rename step 6: Look for free slots	rename 6: Look for free slots	rename by number
+v126	en	call the sms step "Ask for an SMS reminder"	rename 9: Ask for an SMS reminder	rename said as "call"
+v127	en	rename the confirm step to Book the appointment	rename 10: Book the appointment	rename by words
+v128	en	the caption of step 7 should read Pick the 10:30 slot	rename 7: Pick the 10:30 slot	caption is the step's name
+v129	en	use Lyon Part-Dieu instead of Lyon Croix-Rousse everywhere	replace Lyon Croix-Rousse -> Lyon Part-Dieu	value everywhere
+v130	en	replace Vaccination with Check-up everywhere	replace Vaccination -> Check-up	value everywhere
+v131	en	it's Dr Bernard now, not Dr Martin, change it everywhere in the test	replace Dr Martin -> Dr Bernard | replace Martin -> Bernard	checked text everywhere
+v132	en	step 4 should check: Moka is selected	expect 4: *	check added to step 4
+v133	en	make the reason step chekc that Vaccination shows in the summary	expect 5: *	check on step 5, typo
+v134	en	no need to check Dr Martin anymore	dropCheck 7	check of step 7 dropped
+v135	en	drop the checks of steps 6 and 7	dropCheck 6,7	two checks dropped
+v136	en	the confirm step doesn't need to verify anything	dropCheck 10	check of step 10 dropped
+v137	en	remove all the checks but keep the steps	dropCheck 6,7,10	every step with a check
+v138	en	after step 5: check the reason shows a 20 min duration	insert 5 after: * | insert 6 before: *	check step of its own
+v139	en	befor confirming, scroll down and tick I agree to the terms	insert 10 before: * | insert 9 after: *	new step before Confirm, typo
+v140	en	at the start: accept the cookies banner	insertStart: * | insert 2 after: * | insert 3 before: *	new step at the start
+v141	en	add a step before logging out: open My appointments	insert 11 before: * | insert 10 after: *	new step before Log out
+v142	en	once the appointment is booked, check that it shows in my appointments list	insert 10 after: * | insert 11 before: * | expect 10: *	ambiguous: a check step after Confirm or Confirm's own check
+v143	en	between the pet and the reason, choose the vet Dr Martin	insert 4 after: * | insert 5 before: *	new step between two
+v144	en	duplicate the search step	duplicate 6	duplicate by words
+v145	en	remove the note and move the sms step to the end	several: remove 8 ; moveToEnd 9 | several: remove 8 ; move 9 after 11	two edits, original numbers
+v146	en	rename step 6 to Find slots and drop its check	several: rename 6: Find slots ; dropCheck 6	two edits on one step
+v147	en	swap the clinic and pet steps, then delete the logout	several: swap 3 4 ; remove 11 | several: swap 4 3 ; remove 11 | several: move 4 before 3 ; remove 11 | several: move 3 after 4 ; remove 11	two edits, original numbers
+v148	en	change the login so it uses the admin account	none	step 2 is not the test's own
+v149	en	remove step 14	none	no step 14
+v150	en	drop the check of the note step	none	step 8 has no check
+v151	fr	on n'a plus besoin du rappel SMS	remove 9	SMS step, indirect
+v152	fr	supprime l'étape de la note	remove 8	note step by its words
+v153	fr	enlève la troisième étape	remove 3	third by place is step 3
+v154	fr	vire tout ce qui suit la recherche des créneaux	removeAfter 6 | remove 7,8,9,10,11 | removeLast 5	everything after the search
+v155	fr	supprimez les deux dernières étapes svp	removeLast 2 | remove 10,11	last two by place
+v156	fr	retire le choix du motif, c'est pré-rempli maintenant	remove 5	reason step, indirect
+v157	fr	supprimer les étapes 4 à 6	remove 4,5,6	range in the infinitive
+v158	fr	mets la note à la toute fin	moveToEnd 8 | move 8 after 11	note to the end
+v159	fr	déplace le rappel SMS avant la note	move 9 before 8 | move 8 after 9 | swap 8 9 | swap 9 8	adjacent move equals swap
+v160	fr	inverse le choix de l'animal et celui du motif	swap 4 5 | swap 5 4 | move 4 after 5 | move 5 before 4	swap by words
+v161	fr	commence par l'animal, avant la clinique	moveToStart 4 | move 4 before 3 | move 4 after 2 | move 3 after 4 | swap 3 4 | swap 4 3	pet to the start
+v162	fr	passe l'étape 9 avant la recherche	move 9 before 6 | move 9 after 5	move by number and words
+v163	fr	échange les étapes 6 et 7	swap 6 7 | swap 7 6 | move 6 after 7 | move 7 before 6	swap by numbers
+v164	fr	la déconnexion doit venir avant la confirmation	move 11 before 10 | move 10 after 11 | moveToEnd 10 | swap 10 11 | swap 11 10	Log out before Confirm
+v165	fr	mettez la note et le rappel juste après le choix de la clinique	move 8,9 after 3 | move 8,9 before 4	two steps moved together
+v166	fr	déplacer l'étape 3 à la fin	moveToEnd 3 | move 3 after 11	to the end, infinitive
+v167	fr	mets le rappel SMS au tout début	moveToStart 9 | move 9 before 3 | move 9 after 2	to the start
+v168	fr	l'étape de recherche doit appuyer sur « Find » à la place	change 6: *	what step 6 clicks changes
+v169	fr	change l'étape 7 : choisir le premier créneau libre	change 7: *	change by number
+v170	fr	la confirmation doit cliquer sur « Book now » au lieu de « Confirm »	change 10: *	click target changes
+v171	fr	l'animal, ce sera Rex et plus Moka	change 4: * | replace Moka -> Rex	ambiguous: change of step 4 or a value replaced
+v172	fr	à l'étape du rappel, il faut cocher l'option e-mail plutôt que SMS	change 9: *	what step 9 ticks changes
+v173	fr	modifie la déconnexion : passer par le menu du compte puis « Log out »	change 11: *	Log out done otherwise
+v174	fr	la note doit être tapée dans le champ « Comment » maintenant	change 8: *	field typed in changes
+v175	fr	renomme l'étape 8 : Write a note for the vet	rename 8: Write a note for the vet	rename by number
+v176	fr	appelle l'étape de la clinique « Pick the Lyon clinic »	rename 3: Pick the Lyon clinic	rename said as "appelle"
+v177	fr	renommer l'étape 11 en Sign out	rename 11: Sign out	rename, infinitive
+v178	fr	le titre de l'étape 5 devrait être Select the visit reason	rename 5: Select the visit reason	title is the step's name
+v179	fr	remplace « Moka » par « Filou » partout	replace Moka -> Filou	value everywhere
+v180	fr	partout où il y a "First visit since the move", mets "Second visit"	replace First visit since the move -> Second visit	typed text everywhere
+v181	fr	utilise Lyon Gerland au lieu de Lyon Croix-Rousse dans tout le test	replace Lyon Croix-Rousse -> Lyon Gerland	value in the whole test
+v182	fr	l'étape 8 doit vérifier : le compteur affiche 26/500	expect 8: *	check added to step 8
+v183	fr	vérifie à l'étape du choix de l'animal que Moka est bien coché	expect 4: *	check at step 4
+v184	fr	ne vérifie plus « 5 slots free », ça change tout le temps	dropCheck 6	check of step 6 dropped
+v185	fr	plus besoin de contrôler que le rdv est réservé	dropCheck 10	check of step 10 dropped
+v186	fr	enlève les vérifs des étapes 6 et 10, garde les étapes	dropCheck 6,10	two checks dropped
+v187	fr	la confirmation devrait aussi vérifier qu'un e-mail de confirmation est annoncé	expect 10: *	check added to step 10
+v188	fr	après l'étape 7 : vérifier que le prix affiché est 45 €	insert 7 after: * | insert 8 before: *	check step of its own
+v189	fr	avant la confirmation, coche « J'accepte les conditions »	insert 10 before: * | insert 9 after: *	new step before Confirm
+v190	fr	tout au début, ferme la bannière des cookies	insertStart: * | insert 2 after: * | insert 3 before: *	new step at the start
+v191	fr	ajoute une étape juste après la connexion : aller sur « Prendre rendez-vous »	insertStart: * | insert 2 after: * | insert 3 before: *	right after the login
+v192	fr	entre la recherche et le choix du créneau, filtre sur « Matin »	insert 6 after: * | insert 7 before: *	new step between two
+v193	fr	avant de se déconnecter, ouvrir « Mes rendez-vous »	insert 11 before: * | insert 10 after: *	new step before Log out
+v194	fr	duplique l'étape du créneau de 10h30	duplicate 7	duplicate by words
+v195	fr	répète les étapes 3 à 5	duplicate 3,4,5	repeat a range
+v196	fr	enlève la vérif de l'étape 7 et renomme-la « Pick the slot »	several: dropCheck 7 ; rename 7: Pick the slot	two edits on one step
+v197	fr	inverse les étapes 4 et 5 puis supprime la 9	several: swap 4 5 ; remove 9 | several: swap 5 4 ; remove 9 | several: move 4 after 5 ; remove 9 | several: move 5 before 4 ; remove 9	two edits, original numbers
+v198	fr	après l'étape 5 : vérifier que la durée est de 20 min, et supprime la déconnexion	several: insert 5 after: * ; remove 11 | several: insert 6 before: * ; remove 11	two edits, original numbers
+v199	fr	la première étape doit ouvrir la page d'accueil en anglais	none	step 1 is not the test's own
+v200	fr	fais tout le test deux fois de suite	none	not an edit of the steps

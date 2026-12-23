@@ -23,6 +23,7 @@ package org.jtools.jtests.core.build.chat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.List;
 
@@ -47,6 +48,33 @@ class EditKindTest {
                 doubt("Échange l'étape du paiement et la première", new ChatCommand.MoveToEdge(List.of(7), true)), "the user's own letters");
         assertEquals("I read a check dropped, while your sentence says “add a check”: if that is not what you meant, say “no”, then say it with the step numbers.",
                 doubt("please add a check after the payment step", new ChatCommand.DropCheck(List.of(7))), "a please first");
+    }
+
+    @Test
+    void putsAnEditWhereTheSentenceSaysByAStepsNumber() {
+        ChatCommand toStart = new ChatCommand.MoveToEdge(List.of(8), true), afterSix = new ChatCommand.Move(List.of(8), 6, false);
+        assertEquals(afterSix, EditKind.placedAsSaid("move logging out to right after step 6", toStart), "\"logging\" out says no start");
+        assertEquals(afterSix, EditKind.placedAsSaid("déplace l'étape 8 juste après l’étape 6", new ChatCommand.Move(List.of(8), 6, true)));
+        assertEquals(new ChatCommand.Insert(6, false, "sort"), EditKind.placedAsSaid("after step 6, sort", new ChatCommand.Insert(6, true, "sort")));
+        assertEquals(new ChatCommand.Insert(2, false, "sort"), EditKind.placedAsSaid("right after step 2, sort", new ChatCommand.Insert(3, false, "sort")));
+        for (String said : List.of("make step 8 the first thing done after step 2", "move step 8 to the start", "put step 8 after steps 4 and 5",
+                "put step 8 after step 4, before step 6", "move step 6 after step 8")) {
+            assertEquals(toStart, EditKind.placedAsSaid(said, toStart), said);
+        }
+    }
+
+    @Test
+    void asksAgainForAPlaceTheSentenceDoesNotSay() {
+        ChatCommand toStart = new ChatCommand.MoveToEdge(List.of(8), true), beforeSix = new ChatCommand.Move(List.of(8), 6, true);
+        assertTrue(EditKind.placeToAnswerAgain("la référence doit passer avant le montant", toStart).contains("in \"before\""));
+        assertTrue(EditKind.placeToAnswerAgain("right after step 6, trie par date", new ChatCommand.Insert(6, true, "trie par date")).contains("says \"after\""));
+        assertTrue(EditKind.placeToAnswerAgain("déplace l'étape 8 après l'étape 6", beforeSix).contains("says \"after\""));
+        assertNull(EditKind.placeToAnswerAgain("make step 8 open the menu", toStart), "no place said: doubted, not asked again");
+        assertNull(EditKind.placeToAnswerAgain("move step 8 before step 6", beforeSix));
+        assertNull(EditKind.placeToAnswerAgain("move step 8 before step 6, not after", beforeSix), "both said: not known which");
+        assertNull(EditKind.placeToAnswerAgain("put step 8 right after logging in", toStart));
+        assertNull(EditKind.placeToAnswerAgain("make step 8 the first thing done after step 2", toStart));
+        assertNull(EditKind.placeToAnswerAgain("after logging in, close the banner", new ChatCommand.Insert(3, true, "close the banner")), "the start, said by the login");
     }
 
     @Test

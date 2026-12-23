@@ -1,0 +1,120 @@
+# Changes said to a museum's ticket test (round 11 second held-out set, written from the user guide only).
+# Measured before and after round 11 without being read, each sentence the model reads asked three times (English 110 readings,
+# French 90). Qwen3-1.7B Q8_0: English 66 right before, 66 after, wrong with no doubt 13 then 15; French 61 right then 65, wrong
+# 3 then 3. qwen2.5:7b: English 69 right then 72, wrong 8 then 7; French 58 right then 57, wrong 4 then 3.
+# Its counts also chose between versions of the round (a longer prompt was dropped on them): the after figures are slightly
+# favourable. To be read in a next round, it is then spent.
+# The test (step numbers as the user sees them):
+# 1 Open the site; 2 Log in; 3 Search for Monet (types "Monet" in "Search exhibitions");
+# 4 Open the exhibition Water Lilies (clicks the link "Water Lilies"; check "Open until 30 June");
+# 5 Choose the date 18 May (clicks "18 May"); 6 Choose 2 adults (selects "2" in "Adults");
+# 7 Tick the audio guide (ticks "Audio guide"); 8 Add the tickets to the order (clicks "Add to order"; check "Order total 34 €");
+# 9 Enter the promo code ART10 (types "ART10" in "Promo code"); 10 Pay the order (clicks "Pay"; check "Payment accepted");
+# 11 Download the tickets (clicks the link "Download tickets"); 12 Log out (clicks "Log out").
+# Steps 1 and 2 are not the test's own: a change of them is refused, none.
+# Notation: alternatives separated by " | "; step numbers as before the change; * is free text, not compared.
+# remove 5,6; removeAfter 8; removeLast 2; move 5,6 after 8; move 9 before 8; moveToStart 7; moveToEnd 5; swap 6 7;
+# rename 5: Exact new name; change 6: *; insert 5 after: *; insert 5 before: *; insertStart: * (right after the login);
+# expect 9: * (the step's check added or changed); dropCheck 4,8; duplicate 6,7; replace Monet -> Renoir (throughout the test);
+# several: A ; B (edits in the sentence's order); none.
+# Columns: id, lang, sentence, expected, why.
+z101	en	get rid of step 7	remove 7	one step removed, by number
+z102	en	Could you take out the promo code step please, we dont need it	remove 9	one step removed, by what it does
+z103	en	steps 6 and 7 can go	remove 6,7	two steps removed, said indirectly
+z104	en	I don't want it to download the tickets anymore	remove 11	the download step is no longer wanted
+z105	en	delete everything that comes after the payment	removeAfter 10 | remove 11,12 | removeLast 2	all after the step that pays
+z106	en	the test should stop once step 8 is done, bin the rest	removeAfter 8 | remove 9,10,11,12 | removeLast 4	all after step 8
+z107	en	drop the last three steps	removeLast 3 | remove 10,11,12 | removeAfter 9	the last ones, counted
+z108	en	lose the last one, logging out isn't needed	remove 12 | removeAfter 11 | removeLast 1	the last step is 12, Log out
+z109	en	the promo code should be entered before the tickets are added to the order	move 9 before 8 | move 8 after 9 | move 8 before 10 | move 9 after 7 | swap 8 9 | swap 9 8	step 9 goes before step 8
+z110	en	put step 5 after step 7	move 5 after 7 | move 5 before 8 | move 6,7 after 4 | move 6,7 before 5	a move after a step, by number
+z111	en	can steps 6 and 7 come before the date is picked?	move 6,7 before 5 | move 5 after 7 | move 5 before 8 | move 6,7 after 4	two steps moved before the date, step 5
+z112	en	mvoe step 7 right to the beginning	moveToStart 7 | move 7 after 2 | move 7 before 3	a move to the start, with a typo
+z113	en	I'd rather download the tickets at the very end, after logging out	moveToEnd 11 | move 11 after 12 | move 12 after 10 | move 12 before 11 | swap 11 12 | swap 12 11	step 11 goes last
+z114	en	send step 9 to the end of the test	moveToEnd 9 | move 9 after 12 | move 10,11,12 after 8 | move 10,11,12 before 9	a move to the end
+z115	en	swap the date and the number of adults	swap 5 6 | move 5 after 6 | move 5 before 7 | move 6 after 4 | move 6 before 5 | swap 6 5	two neighbours swapped, by what they do
+z116	en	steps 4 and 9 need to trade places	swap 4 9 | swap 9 4	two distant steps swapped
+z117	en	call step 5 "Pick a day in May"	rename 5: Pick a day in May	a new name, quoted
+z118	en	step 10 needs a better title: Pay by card	rename 10: Pay by card	a title is the step's name
+z119	en	rename the last step to "Sign out of the museum"	rename 12: Sign out of the museum	the last step is 12
+z120	en	in step 6 choose 3 adults instead	change 6: *	the step selects another number
+z121	en	step 4 should open the Sunflowers exhibition, not Water Lilies	change 4: *	the step clicks another link; a clicked text is no value to replace
+z122	en	Make the audio guide step untick the box rather than tick it	change 7: *	the step does the opposite
+z123	en	pick 21 May for the date, not the 18th	change 5: *	the date step clicks another day
+z124	en	after step 6, choose 1 child as well	insert 6 after: * | insert 7 before: *	a new step after step 6
+z125	en	just before paying, tick the box that accepts the terms of sale	insert 10 before: * | insert 9 after: *	a new step before the payment
+z126	en	we need a step between 8 and 9 that opens the basket	insert 8 after: * | insert 9 before: *	a new step between two
+z127	en	first thing after the login, close the cookie banner	insertStart: * | insert 3 before: * | insert 2 after: *	a new step right after the login
+z128	en	sort the results by date before opening Water Lilies	insert 4 before: * | insert 3 after: *	a new step before step 4, by what it does
+z129	en	add a step once the tickets are downloaded: open My account	insert 11 after: * | insert 12 before: *	a new step after the download
+z130	en	step 3 should check that 5 exhibitions are listed	expect 3: *	a check added to a step without one
+z131	en	when the promo code is entered, make sure the page says "Discount applied"	expect 9: * | insert 9 after: * | insert 10 before: *	the check of step 9, or a check of its own after it
+z132	en	for step 10 the expected result should be "Thank you for your visit"	expect 10: *	the step's check is changed
+z133	en	no need to check the order total any more	dropCheck 8	the order total is the check of step 8
+z134	en	get rid of all the checks but keep the steps	dropCheck 4,8,10	every check there is
+z135	en	do step 9 twice	duplicate 9	one step repeated
+z136	en	repeat steps 6 and 7	duplicate 6,7	two steps repeated
+z137	en	i want the add to order step done a second time right after	duplicate 8	step 8 repeated, by what it does
+z138	en	Use Picasso instead of Monet everywhere	replace Monet -> Picasso	a value replaced throughout
+z139	en	the code is SPRING25 now, not ART10, change it wherever it's used	replace ART10 -> SPRING25	a value replaced throughout, the new one said first
+z140	en	swap Monet for Degas all through the test	replace Monet -> Degas	swap said of a value, not of steps
+z141	en	remove step 7 and rename step 5 to "Choose the day"	several: remove 7 ; rename 5: Choose the day	a removal and a rename
+z142	en	delete the promo code step, and move the date after the adults	several: remove 9 ; move 5 after 6 | several: remove 9 ; move 5 before 7 | several: remove 9 ; move 6 after 4 | several: remove 9 ; move 6 before 5 | several: remove 9 ; swap 5 6 | several: remove 9 ; swap 6 5	a removal and a move
+z143	en	Step 3 should check that results are shown and step 5 that the day is highlighted	several: expect 3: * ; expect 5: *	two checks, one per step
+z144	en	drop the check of step 4, then change step 6 to 4 adults	several: dropCheck 4 ; change 6: *	a check dropped and a step changed
+z145	en	rename step 8 to "Fill the basket" and step 12 to "Leave"	several: rename 8: Fill the basket ; rename 12: Leave	two renames
+z146	en	take out the audio guide, and after paying close the survey popup	several: remove 7 ; insert 10 after: * | several: remove 7 ; insert 11 before: *	a removal and an insertion
+z147	en	remove the login step	none	step 2, the login, is not the test's own
+z148	en	delete step 15	none	there is no step 15
+z149	en	swap the first two steps	none	steps 1 and 2 are not the test's own
+z150	en	how long does the whole test take to run?	none	a question, no edit
+z151	fr	vire l'étape 9	remove 9	one step removed, familiar
+z152	fr	On n'a plus besoin de l'audioguide, tu peux enlever cette étape ?	remove 7	one step removed, by what it does
+z153	fr	supprimez les étapes 5 à 7 svp	remove 5,6,7	a range removed
+z154	fr	enleve la deconnexion	remove 12 | removeAfter 11 | removeLast 1	the log out step, without accents
+z155	fr	efface tout ce qu'il y a après l'étape 6	removeAfter 6 | remove 7,8,9,10,11,12 | removeLast 6	all after step 6
+z156	fr	Le test doit s'arrêter après l'ajout à la commande, supprimez le reste	removeAfter 8 | remove 9,10,11,12 | removeLast 4	all after the step that adds to the order
+z157	fr	retire les deux dernieres etapes	removeLast 2 | remove 11,12 | removeAfter 10	the last ones, without accents
+z158	fr	les 4 dernières étapes, tu peux les jeter	removeLast 4 | remove 9,10,11,12 | removeAfter 8	the last ones, said first
+z159	fr	mets le choix de la date après l'audioguide	move 5 after 7 | move 5 before 8 | move 6,7 after 4 | move 6,7 before 5	step 5 goes after step 7, by what they do
+z160	fr	l'étape 11 devrait se faire avant la 10	move 11 before 10 | move 10 after 11 | move 10 before 12 | move 11 after 9 | swap 10 11 | swap 11 10	a move before a step, indirect
+z161	fr	Déplacez les étapes 8 et 9 avant l'étape 5	move 8,9 before 5 | move 8,9 after 4 | move 5,6,7 after 9 | move 5,6,7 before 10	two steps moved
+z162	fr	passe la case audioguide tout au début, juste après la connexion	moveToStart 7 | move 7 after 2 | move 7 before 3	a move to the start, by what the step does
+z163	fr	renvoie l'étape 4 à la fin du test	moveToEnd 4 | move 4 after 12	a move to the end
+z164	fr	fais passer le code promo en tout dernier	moveToEnd 9 | move 9 after 12 | move 10,11,12 after 8 | move 10,11,12 before 9	a move to the end, by what the step does
+z165	fr	inverse les étapes 7 et 8	swap 7 8 | move 7 after 8 | move 7 before 9 | move 8 after 6 | move 8 before 7 | swap 8 7	two neighbours swapped
+z166	fr	intervertis le choix des adultes et la saisie du code promo	swap 6 9 | swap 9 6	two distant steps swapped, by what they do
+z167	fr	renomme l'étape 3 en « Chercher le peintre »	rename 3: Chercher le peintre	a new name, quoted
+z168	fr	appelle la dernière étape « Quitter la billetterie »	rename 12: Quitter la billetterie	the last step is 12
+z169	fr	l'intitulé de l'étape 8 doit être : Mettre les billets au panier	rename 8: Mettre les billets au panier	the title is the step's name
+z170	fr	a l'etape 5 clique plutot sur le 25 mai	change 5: *	the step clicks another day, without accents
+z171	fr	Finalement il faut 4 adultes, pas 2	change 6: * | replace 2 -> 4	the adults step selects another number; the value replaced does the same
+z172	fr	l'étape 11 doit cliquer sur « Recevoir par e-mail » au lieu de télécharger	change 11: *	the step clicks something else
+z173	fr	modifiez l'étape 10 pour payer avec une carte cadeau	change 10: *	the step pays another way
+z174	fr	apres l'etape 5, choisis le créneau de 14h	insert 5 after: * | insert 6 before: *	a new step after step 5
+z175	fr	Ajoute une étape avant la déconnexion : ouvrir « Mes commandes »	insert 12 before: * | insert 11 after: *	a new step before the log out
+z176	fr	entre la 6 et la 7, il faudrait choisir 1 enfant	insert 6 after: * | insert 7 before: *	a new step between two
+z177	fr	au tout début, refuse les cookies	insertStart: * | insert 3 before: * | insert 2 after: *	a new step at the start
+z178	fr	avant de payer, coche « J'accepte les conditions »	insert 10 before: * | insert 9 after: *	a new step before the payment
+z179	fr	une fois le paiement fait, ferme la fenêtre du questionnaire	insert 10 after: * | insert 11 before: *	a new step after the payment
+z180	fr	l'étape 12 doit vérifier qu'on voit le bouton « Se connecter »	expect 12: *	a check added to a step without one
+z181	fr	à l'étape 8 le total attendu c'est 40 €	expect 8: *	the step's check is changed
+z182	fr	vérifie que la case est bien cochée à l'étape 7	expect 7: *	a check added to step 7, named last
+z183	fr	ne contrôle plus le message du paiement	dropCheck 10	the payment message is the check of step 10
+z184	fr	laisse tomber la vérif de l'étape 4 mais garde l'étape	dropCheck 4	the check goes, the step stays
+z185	fr	refais l'étape 8 une deuxième fois	duplicate 8	one step repeated
+z186	fr	duplique les étapes 5 à 7	duplicate 5,6,7	a range repeated
+z187	fr	il faudrait saisir le code promo deux fois de suite	duplicate 9	step 9 repeated, by what it does
+z188	fr	remplace Monet par Cézanne partout	replace Monet -> Cézanne	a value replaced throughout
+z189	fr	Mettez NOEL10 à la place de ART10 dans tout le test	replace ART10 -> NOEL10	a value replaced throughout, the new one said first
+z190	fr	c'est plus Monet qu'on cherche mais Matisse, corrige partout	replace Monet -> Matisse	a value replaced throughout, spoken style
+z191	fr	supprime l'étape 9 et mets l'étape 7 avant la 5	several: remove 9 ; move 7 before 5 | several: remove 9 ; move 7 after 4 | several: remove 9 ; move 5,6 after 7 | several: remove 9 ; move 5,6 before 8	a removal and a move
+z192	fr	renomme la 4 en « Voir l'expo » et la 10 en « Régler »	several: rename 4: Voir l'expo ; rename 10: Régler	two renames
+z193	fr	enlève la vérification de l'étape 8 et duplique l'étape 9	several: dropCheck 8 ; duplicate 9	a check dropped and a step repeated
+z194	fr	Cherchez Rodin à l'étape 3 et prenez 3 adultes à l'étape 6	several: change 3: * ; change 6: *	two steps changed
+z195	fr	vire le téléchargement des billets, et après le choix de la date choisis l'horaire de 10h30	several: remove 11 ; insert 5 after: * | several: remove 11 ; insert 6 before: *	a removal and an insertion
+z196	fr	l'étape 5 doit vérifier que le 18 mai est sélectionné et l'étape 9 que la remise est appliquée	several: expect 5: * ; expect 9: *	two checks, one per step
+z197	fr	change l'étape 1 pour ouvrir un autre site	none	step 1, opening the site, is not the test's own
+z198	fr	supprime la deuxième étape	none	the second step of the list is the login
+z199	fr	déplace l'étape 14 avant la 6	none	there is no step 14
+z200	fr	c'est quoi la différence entre une suite et un test ?	none	a question, no edit

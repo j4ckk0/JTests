@@ -19,6 +19,10 @@ section as the notes.
   names (“right after logging in”, “après tout le reste”), or moved to one it never names; several steps read where the
   words point to one; one step's change for a value said to change everywhere. A new name quoted is kept as written,
   never translated, and “instead” no longer ends a changed step.
+- When the model reads a change that cannot be done on the test, Build's chat asks it again with the reason, and says why
+  when no answer can be done. A step moved or inserted “after step 6” goes there, wherever the model put it; and “take
+  the 09:12 train instead of the 08:04” changes the step that clicks the 08:04, a value no step types. The model JTests
+  downloads gains most on moves and changed steps; on sentences it was never tuned on, the gain is small.
 
 ## 1.7.0
 

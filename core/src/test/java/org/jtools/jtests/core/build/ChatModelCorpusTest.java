@@ -110,7 +110,7 @@ class ChatModelCorpusTest {
         String modelName = System.getProperty("jtests.corpus.model");
         String url = System.getProperty("jtests.corpus.url", "http://127.0.0.1:11434");
         int runs = Integer.getInteger("jtests.corpus.runs", 3);
-        LanguageModel model = new Ollama(url, modelName);
+        Recorded model = new Recorded(new Ollama(url, modelName));
 
         Map<String, Steps> tests = new LinkedHashMap<>();
         tests.put("shop", new Steps(StepWordsTest.shop(), 2));
@@ -123,9 +123,14 @@ class ChatModelCorpusTest {
         tests.put("concerts", new Steps(ChatCorpusTest.concerts(), 3));
         tests.put("bank", new Steps(ChatCorpusTest.bank(), 3));
         tests.put("cars", new Steps(ChatCorpusTest.cars(), 3));
+        tests.put("vet", new Steps(ChatCorpusTest.vet(), 3));
+        tests.put("museum", new Steps(ChatCorpusTest.museum(), 3));
         // -Djtests.corpus.sets=helpdesk: those tests' sentences only, a round's held-out set measured alone
         List<String> sets = List.of(System.getProperty("jtests.corpus.sets", "").split(",")).stream().filter(set -> !set.isBlank()).toList();
         List<Case> cases = cases().stream().filter(one -> sets.isEmpty() || sets.contains(one.test())).toList();
+        // -Djtests.corpus.ids=h083,m019: those sentences only, a cause of failure looked into
+        List<String> ids = List.of(System.getProperty("jtests.corpus.ids", "").split(",")).stream().filter(id -> !id.isBlank()).toList();
+        if (!ids.isEmpty()) cases = cases.stream().filter(one -> ids.contains(one.id())).toList();
 
         // the test as the chat holds it, for its refusals and doubts: each saved, then chosen
         Workbench workbench = new Workbench(new Workspace(folder), NO_RUNS, Map::of);
@@ -145,7 +150,7 @@ class ChatModelCorpusTest {
         }
 
         List<String> report = new ArrayList<>();
-        report.add(String.join("\t", "id", "set", "lang", "run", "outcome", "route", "said back", "expected", "sentence", "asked", "seconds"));
+        report.add(String.join("\t", "id", "set", "lang", "run", "outcome", "route", "said back", "expected", "sentence", "asked", "seconds", "answers"));
         Map<String, int[]> counts = new TreeMap<>();
         int timeouts = 0;
         for (Case one : cases) {
@@ -159,6 +164,7 @@ class ChatModelCorpusTest {
             int last = test.first() + test.steps().size() - 1;
             for (int run = 1; run <= (asked ? runs : 1); run++) {
                 long start = System.nanoTime();
+                model.answers().clear();
                 String outcome, saidBack = "";
                 switch (routed.route()) {
                     // steps added go after the last: the insert after it that the corpus may expect
@@ -184,8 +190,7 @@ class ChatModelCorpusTest {
                         } else {
                             String question = routed.asked();
                             try {
-                                read = EditReader.read(model, question, EditPrompt.steps(test.first(), test.steps()), test.first(),
-                                        test.first() + test.steps().size() - 1);
+                                read = EditReader.read(model, question, EditPrompt.steps(test.first(), test.steps()), state);
                             } catch (JTestsException noEdit) {
                                 read = Optional.empty();
                             } catch (LanguageModel.ModelException timedOut) {
@@ -208,7 +213,8 @@ class ChatModelCorpusTest {
                 }
                 double seconds = (System.nanoTime() - start) / 1e9;
                 report.add(String.join("\t", one.id(), one.set(), one.lang(), String.valueOf(run), outcome, (askedFirst ? "ask:" : "") + routed.route(), saidBack,
-                        String.join(" | ", one.expected()), one.sentence(), routed.asked(), String.format(java.util.Locale.ROOT, "%.1f", seconds)));
+                        String.join(" | ", one.expected()), one.sentence(), routed.asked(), String.format(java.util.Locale.ROOT, "%.1f", seconds),
+                        String.join(" || ", model.answers())));
                 int[] count = counts.computeIfAbsent(one.set() + " " + one.lang(), key -> new int[OUTCOMES.size()]);
                 count[OUTCOMES.indexOf(outcome)]++;
             }
@@ -316,6 +322,14 @@ class ChatModelCorpusTest {
             String[] fields = line.split("\t", -1);
             cases.add(new Case(fields[0], "cars", fields[1], fields[2], List.of(fields[3].split(" \\| ")), fields[4], "cars"));
         }
+        for (String line : lines("chat-model-vet.tsv")) {
+            String[] fields = line.split("\t", -1);
+            cases.add(new Case(fields[0], "vet", fields[1], fields[2], List.of(fields[3].split(" \\| ")), fields[4], "vet"));
+        }
+        for (String line : lines("chat-model-museum.tsv")) {
+            String[] fields = line.split("\t", -1);
+            cases.add(new Case(fields[0], "museum", fields[1], fields[2], List.of(fields[3].split(" \\| ")), fields[4], "museum"));
+        }
         return cases;
     }
 
@@ -324,6 +338,21 @@ class ChatModelCorpusTest {
             if (in == null) throw new IllegalStateException("no " + resource);
             return new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().filter(line -> !line.isBlank() && !line.startsWith("#")).toList();
         }
+    }
+
+    /** The model asked, what it answered kept, each answer on one line: the report shows why an edit was not read. */
+    record Recorded(LanguageModel model, List<String> answers) implements LanguageModel {
+        Recorded(LanguageModel model) { this(model, new ArrayList<>()); }
+
+        @Override
+        public String answer(ModelRequest request) throws ModelException {
+            String answer = model.answer(request);
+            answers.add(answer.replaceAll("\\s+", " ").strip());
+            return answer;
+        }
+
+        @Override
+        public String describe() { return model.describe(); }
     }
 
     /**

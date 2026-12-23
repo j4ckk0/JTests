@@ -96,6 +96,61 @@ class ChatCorpusTest {
     }
 
     /**
+     * A museum's ticket site, steps 3 to 12, after the login: the exhibition searched, opened (checked), the date, the adults,
+     * the audio guide, the tickets added to the order (checked), a promo code, the payment (checked), the tickets downloaded, log out.
+     */
+    static List<PlanStep> museum() throws Exception {
+        return List.of(
+                StepWordsTest.step("{\"action\":\"fill\",\"target\":{\"by\":\"role\",\"role\":\"searchbox\",\"name\":\"Search exhibitions\"},\"value\":\"Monet\","
+                        + "\"caption\":\"Search for Monet\"}", null),
+                StepWordsTest.step(StepWordsTest.click("link", "Water Lilies", "Open the exhibition Water Lilies"),
+                        "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"Open until 30 June\"},"
+                        + "\"value\":\"Open until 30 June\",\"caption\":\"Open until 30 June\"}"),
+                StepWordsTest.step(StepWordsTest.click("button", "18 May", "Choose the date 18 May"), null),
+                StepWordsTest.step("{\"action\":\"select\",\"target\":{\"by\":\"role\",\"role\":\"combobox\",\"name\":\"Adults\"},\"value\":\"2\","
+                        + "\"caption\":\"Choose 2 adults\"}", null),
+                StepWordsTest.step("{\"action\":\"tick\",\"target\":{\"by\":\"role\",\"role\":\"checkbox\",\"name\":\"Audio guide\"},"
+                        + "\"caption\":\"Tick the audio guide\"}", null),
+                StepWordsTest.step(StepWordsTest.click("button", "Add to order", "Add the tickets to the order"),
+                        "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"Order total 34 €\"},"
+                        + "\"value\":\"Order total 34 €\",\"caption\":\"Order total 34 €\"}"),
+                StepWordsTest.step("{\"action\":\"fill\",\"target\":{\"by\":\"role\",\"role\":\"textbox\",\"name\":\"Promo code\"},\"value\":\"ART10\","
+                        + "\"caption\":\"Enter the promo code ART10\"}", null),
+                StepWordsTest.step(StepWordsTest.click("button", "Pay", "Pay the order"),
+                        "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"Payment accepted\"},"
+                        + "\"value\":\"Payment accepted\",\"caption\":\"Payment accepted\"}"),
+                StepWordsTest.step(StepWordsTest.click("link", "Download tickets", "Download the tickets"), null),
+                StepWordsTest.step(StepWordsTest.click("button", "Log out", "Log out"), null));
+    }
+
+    /**
+     * A vet clinic's steps 3 to 11, after the login: the clinic, the pet and the reason chosen, the free slots searched
+     * (checked), a slot chosen (checked), a note typed, the SMS reminder ticked, the appointment confirmed (checked), log out.
+     */
+    static List<PlanStep> vet() throws Exception {
+        return List.of(
+                StepWordsTest.step("{\"action\":\"select\",\"target\":{\"by\":\"role\",\"role\":\"combobox\",\"name\":\"Clinic\"},\"value\":\"Lyon Croix-Rousse\","
+                        + "\"caption\":\"Choose the clinic Lyon Croix-Rousse\"}", null),
+                StepWordsTest.step(StepWordsTest.click("radio", "Moka", "Choose the pet Moka"), null),
+                StepWordsTest.step("{\"action\":\"select\",\"target\":{\"by\":\"role\",\"role\":\"combobox\",\"name\":\"Reason\"},\"value\":\"Vaccination\","
+                        + "\"caption\":\"Choose the reason Vaccination\"}", null),
+                StepWordsTest.step(StepWordsTest.click("button", "Search", "Search the free slots"),
+                        "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"5 slots free\"},"
+                        + "\"value\":\"5 slots free\",\"caption\":\"5 slots free\"}"),
+                StepWordsTest.step(StepWordsTest.click("button", "12 May 10:30", "Choose the slot 12 May 10:30"),
+                        "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"Dr Martin\"},"
+                        + "\"value\":\"Dr Martin\",\"caption\":\"Dr Martin\"}"),
+                StepWordsTest.step("{\"action\":\"fill\",\"target\":{\"by\":\"role\",\"role\":\"textbox\",\"name\":\"Note\"},\"value\":\"First visit since the move\","
+                        + "\"caption\":\"Type the note \\\"First visit since the move\\\"\"}", null),
+                StepWordsTest.step("{\"action\":\"tick\",\"target\":{\"by\":\"role\",\"role\":\"checkbox\",\"name\":\"Send me a reminder by SMS\"},"
+                        + "\"caption\":\"Tick the SMS reminder\"}", null),
+                StepWordsTest.step(StepWordsTest.click("button", "Confirm", "Confirm the appointment"),
+                        "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"Appointment booked\"},"
+                        + "\"value\":\"Appointment booked\",\"caption\":\"Appointment booked\"}"),
+                StepWordsTest.step(StepWordsTest.click("button", "Log out", "Log out"), null));
+    }
+
+    /**
      * An online bank's steps 3 to 11, after the login: the current account (checked), a new transfer, the payee, the
      * amount, the reference, the summary (checked), the transfer confirmed, the recent transactions (checked), log out.
      */

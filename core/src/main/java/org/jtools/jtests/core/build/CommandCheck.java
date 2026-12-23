@@ -134,6 +134,7 @@ final class CommandCheck {
     }
 
     private static ChatCommand withoutWhatCannotBeDone(BuildState state, ChatCommand command) {
+        if (command instanceof ChatCommand.ReplaceValue replace) return whatOneStepClicks(state, replace);
         // "no step should check anything" read as every step's check dropped: those that have one
         if (command instanceof ChatCommand.DropCheck drop) {
             List<Integer> checked = drop.numbers().stream().filter(number -> number >= state.firstStepNumber()
@@ -143,6 +144,57 @@ final class CommandCheck {
         if (!(command instanceof ChatCommand.Several several)) return command;
         List<ChatCommand> left = several.edits().stream().filter(edit -> refusal(state, edit) == null).toList();
         return left.isEmpty() ? null : left.size() == 1 ? left.getFirst() : new ChatCommand.Several(left);
+    }
+
+    /**
+     * A value replaced that no step types, chooses or checks, but that one step alone clicks — "take the 09:12 train
+     * instead of the 08:04" —: that step's change, its explanation said with the new value, and what it clicks when
+     * the explanation does not name it. A replacement leaves what a step clicks as it is; a change finds it on the page.
+     */
+    private static ChatCommand whatOneStepClicks(BuildState state, ChatCommand.ReplaceValue replace) {
+        if (replace.to().isBlank() || !stepsWith(state, replace.from()).isEmpty()) return replace;
+        List<ChatCommand> changes = new ArrayList<>();
+        for (int i = 0; i < state.steps().size(); i++) {
+            BrowserStep action = state.steps().get(i).action();
+            if (action.target() == null || !replaces(action.target().text(), replace)) continue;
+            String said = replaces(action.caption(), replace) ? action.caption() : action.describe();
+            changes.add(new ChatCommand.Change(state.firstStepNumber() + i, ValueReplacement.words(said, replace.from(), replace.to())));
+        }
+        return changes.size() == 1 ? changes.getFirst() : replace;
+    }
+
+    private static boolean replaces(String text, ChatCommand.ReplaceValue replace) {
+        return text != null && !ValueReplacement.words(text, replace.from(), replace.from() + "\u0000").equals(text);
+    }
+
+    /**
+     * Why the edit a model read cannot be done on the test as it is, told to the model with the way out, for it to
+     * answer again: a small one takes the nearest edit it knows, and finds the right one once told. The same for one
+     * whose place is not the one the sentence says. Null when nothing is against it, or when the person is better told.
+     */
+    static String toAnswerAgain(BuildState state, ChatCommand read, String sentence) {
+        try {
+            if (readBack(state, read, sentence).proposed() != null) return EditKind.placeToAnswerAgain(sentence, read);
+        } catch (JTestsException outOfTheTest) {
+            // a step the edit was not checked for: the range check of the answer says the rest
+            return outOfTheTest.getMessage();
+        }
+        return switch (read) {
+            // a check is meant, of a step that has none: said to the person — asked again, a model drops another step's
+            case ChatCommand.DropCheck drop when EditKind.speaksOfACheck(sentence) -> null;
+            case ChatCommand.DropCheck drop -> "Nothing is checked after step " + ChatCommand.numbers(drop.numbers())
+                    + ", and the sentence speaks of no check: when the person wants the step gone, the edit is \"remove\".";
+            case ChatCommand.ReplaceValue replace -> "No step types, chooses or checks \"" + replace.from() + "\"."
+                    + " When one step should do something else, the edit is \"change\", with that step's number and the \"request\".";
+            // already there: said to the person too — asked again, a model makes up a place the sentence does not say
+            case ChatCommand.Move move -> null;
+            case ChatCommand.MoveToEdge move -> "Step " + ChatCommand.numbers(move.numbers()) + " is already at the " + (move.start() ? "start" : "end")
+                    + ". To put it next to a step, give that step's number in \"before\" or \"after\", not \"to\".";
+            case ChatCommand.Rename rename -> "Step " + rename.number() + " has that explanation already."
+                    + " When the person wants the step gone, the edit is \"remove\". When the step should do something else, the edit is \"change\", with the \"request\".";
+            case ChatCommand.Expect expect -> "Step " + expect.number() + " is itself a check: when it should check something else, the edit is \"change\".";
+            default -> "That edit cannot be done on these steps.";
+        };
     }
 
     /** The step a check or a change is of. */

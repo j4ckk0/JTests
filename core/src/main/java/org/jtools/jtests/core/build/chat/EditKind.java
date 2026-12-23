@@ -61,8 +61,8 @@ public final class EditKind {
     /** A word about a step's name: a rename said so. */
     private static final Pattern NAMING = Pattern.compile("(?<!\\p{L})(?:renam\\w*|relabel\\w*|retitle\\w*|call\\w*|nam\\w*|title\\w*|caption\\w*|label\\w*"
             + "|renomm\\w*|appel\\w*|nomm\\w*|nom|intitul\\w*|libell\\w*|titre\\w*)(?!\\p{L})");
-    /** A word about a check: what a check dropped needs the sentence to say. */
-    private static final Pattern CHECK_SAID = Pattern.compile("(?<!\\p{L})(?:check\\w*|verif\\w*|expect\\w*|assert\\w*|control\\w*)(?!\\p{L})");
+    /** A word about a check — not a checkout, a checkbox, a check-in —: what a check dropped needs the sentence to say. */
+    private static final Pattern CHECK_SAID = Pattern.compile("(?<!\\p{L})(?:check(?!out|box|-?in(?!g))\\w*|verif\\w*|expect\\w*|assert\\w*|control\\w*)(?!\\p{L})");
     /** A value said to change everywhere: what a value replaced does, never one step's edit. */
     private static final Pattern EVERYWHERE = Pattern.compile("(?<!\\p{L})(?:everywhere|wherever|throughout\\s+the\\s+(?:whole\\s+)?test|in\\s+the\\s+(?:whole|entire)\\s+test"
             + "|(?:every|each)\\s+time|every\\s+(?!(?:steps?|checks?)(?!\\p{L}))\\S+(?=[^\\n]*\\sin\\s+the\\s+test(?!\\p{L}))|partout|dans\\s+tout\\s+le\\s+test"
@@ -71,6 +71,12 @@ public final class EditKind {
     static boolean speaksOfAName(String sentence) {
         String plain = Normalizer.normalize(sentence, Normalizer.Form.NFD).replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT);
         return NAMING.matcher(plain).find();
+    }
+
+    /** Whether a sentence speaks of a check: "no need to verify", "ne contrôle plus". */
+    public static boolean speaksOfACheck(String sentence) {
+        String plain = Normalizer.normalize(sentence, Normalizer.Form.NFD).replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT);
+        return CHECK_SAID.matcher(plain).find();
     }
 
     /** The test's start, as a sentence says it: right after the login. */
@@ -169,6 +175,58 @@ public final class EditKind {
         if (startSaid && !Boolean.TRUE.equals(atStart)) return Said.of("kind.notAtStart", kind(read), asked.substring(start.start(), start.end()));
         if (endSaid && !Boolean.FALSE.equals(atStart)) return Said.of("kind.notAtEnd", kind(read), asked.substring(end.start(), end.end()));
         return Said.NOTHING;
+    }
+
+    /** "before", "avant": the side of a step, said. */
+    private static final Pattern BEFORE_SAID = Pattern.compile("(?<!\\p{L})(?:before|above|ahead\\s+of|avant|devant|au-dessus)(?!\\p{L})");
+    private static final Pattern AFTER_SAID = Pattern.compile("(?<!\\p{L})(?:after|below|behind|following|apres|derriere|sous|au-dessous|en\\s+dessous)(?!\\p{L})");
+
+    /** A place next to one step said by its number: "right after step 6" — not "after steps 4 and 5". */
+    private static final Pattern NEXT_TO_A_NUMBER = Pattern.compile("(?<!\\p{L})(?:(?<before>before|avant)|after|apres)\\s+(?:step\\s+|l'etape\\s+|la\\s+)(?<step>\\d{1,3})"
+            + "(?!\\d|\\s*(?:,|-|and|to|et|a|ou|or)\\s*(?:step\\s+|l'etape\\s+|la\\s+)?\\d)");
+
+    /**
+     * The edit read, put where the sentence says by a step's number: "move logging out to right after step 6" read as a
+     * move to the start, or before step 6, is after step 6. A small model often misplaces what the person's own words
+     * place. As it was when the sentence says no such place, or two, or the test's start or end.
+     */
+    public static ChatCommand placedAsSaid(String sentence, ChatCommand read) {
+        String plain = Normalizer.normalize(sentence, Normalizer.Form.NFD).replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT).replace('’', '\'');
+        Matcher place = NEXT_TO_A_NUMBER.matcher(plain);
+        if (!place.find()) return read;
+        int step = Integer.parseInt(place.group("step"));
+        boolean before = place.group("before") != null;
+        if (place.find() || START_SAID.matcher(plain).find() || END_SAID.matcher(plain).find()) return read;
+        return switch (read) {
+            case ChatCommand.MoveToEdge move when !move.numbers().contains(step) -> new ChatCommand.Move(move.numbers(), step, before);
+            case ChatCommand.Move move when move.target() == step -> new ChatCommand.Move(move.numbers(), step, before);
+            case ChatCommand.Insert insert -> new ChatCommand.Insert(step, before, insert.request());
+            default -> read;
+        };
+    }
+
+    /**
+     * Why the place a model read is not the sentence's, told to the model for it to answer again: the start or the end
+     * when the sentence says "before" or "after" a step, before a step when it says only "after", or the reverse. Null
+     * when nothing of the sentence is against it, and when it says no place at all: a move is then likely not what was
+     * asked, and {@link #placeDoubt} says so to the person — asked again, a model would only find it a likelier place.
+     */
+    public static String placeToAnswerAgain(String sentence, ChatCommand read) {
+        String plain = Normalizer.normalize(sentence, Normalizer.Form.NFD).replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT).replace('’', '\'');
+        boolean before = BEFORE_SAID.matcher(plain).find(), after = AFTER_SAID.matcher(plain).find();
+        // an insert before the first step, for "after logging in": the start, as the sentence says
+        if (before == after || START_SAID.matcher(plain).find()) return null;
+        if (read instanceof ChatCommand.MoveToEdge && !EDGE_SAID.matcher(plain).find()) {
+            return "The sentence says neither the test's start nor its end: give the number of the step it names in "
+                    + (after ? "\"after\"." : "\"before\".");
+        }
+        Boolean readBefore = switch (read) {
+            case ChatCommand.Move move -> move.before();
+            case ChatCommand.Insert insert when insert.number() != ChatCommand.Insert.START -> insert.before();
+            default -> null;
+        };
+        if (readBefore == null || readBefore == before) return null;
+        return "The sentence says \"" + (before ? "before" : "after") + "\" a step: give that step's number in \"" + (before ? "before" : "after") + "\".";
     }
 
     /** What an edit is, said in a few words. */

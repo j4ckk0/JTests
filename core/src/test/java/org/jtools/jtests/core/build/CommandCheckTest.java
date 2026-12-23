@@ -69,6 +69,24 @@ class CommandCheckTest {
     }
 
     @Test
+    void changesTheOneStepThatClicksAValueReplaced() throws Exception {
+        CommandCheck.ReadBack back = CommandCheck.readBack(shop(), new ChatCommand.ReplaceValue("Checkout", "Buy now"), "the checkout should be Buy now");
+        assertEquals(new ChatCommand.Change(6, "Go to the buy now"), back.proposed(), "no step types it: what step 6 clicks is changed");
+    }
+
+    @Test
+    void tellsTheModelTheWayOutOfAnEditThatCannotBeDone() throws Exception {
+        ChatCommand noCheck = new ChatCommand.DropCheck(List.of(6));
+        assertTrue(CommandCheck.toAnswerAgain(shop(), noCheck, "the checkout is useless").contains("the edit is \"remove\""));
+        assertNull(CommandCheck.toAnswerAgain(shop(), noCheck, "no need to verify the checkout"), "a check is meant: the person is told there is none");
+        assertNull(CommandCheck.readBack(shop(), noCheck, "no need to verify the checkout").proposed());
+        assertNull(CommandCheck.toAnswerAgain(shop(), new ChatCommand.Move(List.of(3), 4, true), "déplace l'étape 3 avant la première"), "already there: told too");
+        assertTrue(CommandCheck.toAnswerAgain(shop(), new ChatCommand.ReplaceValue("blue card", "red card"), "x").contains("\"change\""));
+        assertTrue(CommandCheck.toAnswerAgain(shop(), new ChatCommand.MoveToEdge(List.of(7), false), "x").contains("already at the end"));
+        assertNull(CommandCheck.toAnswerAgain(shop(), new ChatCommand.Remove(List.of(6)), "remove the checkout"));
+    }
+
+    @Test
     void offersAMoveThatChangesTheOrder() throws Exception {
         assertNotNull(CommandCheck.readBack(shop(), new ChatCommand.Move(List.of(3), 5, true), "move step 3 before step 5").proposed());
         assertNotNull(CommandCheck.readBack(shop(), new ChatCommand.MoveToEdge(List.of(3), true), "move step 3 to the start").proposed());

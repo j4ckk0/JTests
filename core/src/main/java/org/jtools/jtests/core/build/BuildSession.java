@@ -561,8 +561,7 @@ public final class BuildSession {
     Optional<ChatCommand> translate(String sentence) {
         BuildState now = state;
         try {
-            return EditReader.read(models.get(), site.scrub(sentence), site.scrub(EditPrompt.steps(now.firstStepNumber(), now.steps())), now.firstStepNumber(),
-                    now.firstStepNumber() + now.steps().size() - 1);
+            return EditReader.read(models.get(), site.scrub(sentence), site.scrub(EditPrompt.steps(now.firstStepNumber(), now.steps())), now);
         } catch (ModelException failure) {
             throw site.failure(failure);
         }

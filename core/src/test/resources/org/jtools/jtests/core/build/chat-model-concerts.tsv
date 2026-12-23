@@ -26,7 +26,7 @@ k015	en	the caption of step 9 should read Pay by card	rename 9: Pay by card	a ne
 k016	en	retitle the logout step: Sign out of the account	rename 10: Sign out of the account	step named by its words
 k017	en	look for "blues" instead of "jazz" in every step	replace jazz -> blues	in every step: a value replaced everywhere
 k018	en	we buy 3 tickets now, so use 3 instead of 2 everywhere	replace 2 -> 3	a value everywhere (step 5's choice, step 7's check)
-k019	en	the seats should be Stalls rather than Balcony, all through the test	replace Balcony -> Stalls	a value everywhere
+k019	en	the seats should be Stalls rather than Balcony, all through the test	replace Balcony -> Stalls | change 6: Choose the Stalls seats	a value everywhere
 k020	en	the seats step should pick the Stalls instead	change 6: *	a change of step 6, by its words
 k021	en	step 4 should open "Blues Night" instead	change 4: *	another concert for step 4
 k022	en	the payment should be made with a new card	change 9: *	step 9 by its words
