@@ -357,7 +357,7 @@ class ChatModelCorpusTest {
 
     /**
      * Ollama asked as JTests' own client asks it (OpenAiCompatibleModel, in the model module): the same body, its
-     * thinking off — no temperature set, as the product sets none.
+     * thinking off — and -Djtests.corpus.temperature=0.8 to measure another temperature than the server's own.
      */
     record Ollama(String url, String model) implements LanguageModel {
         private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
@@ -369,6 +369,8 @@ class ChatModelCorpusTest {
             body.put("stream", false);
             body.put("reasoning_effort", "none");
             body.put("max_tokens", request.answerTokens());
+            String temperature = System.getProperty("jtests.corpus.temperature", "");
+            if (!temperature.isEmpty()) body.put("temperature", Double.valueOf(temperature));
             body.put("messages", List.of(Map.of("role", "system", "content", request.system()), Map.of("role", "user", "content", request.question())));
             HttpRequest post = HttpRequest.newBuilder(URI.create(url.replaceAll("/+$", "") + "/v1/chat/completions")).timeout(Duration.ofMinutes(3))
                     .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(Json.write(body))).build();

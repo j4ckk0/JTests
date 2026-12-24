@@ -26,6 +26,10 @@ section as the notes.
 - The integrated model gives its memory back after 10 minutes without a question — about 3.6 GB with Qwen3-1.7B —, and
   loads again at the next one, which takes some 15 seconds more. What it keeps of past questions is limited to 1 GB,
   where llama.cpp's server would take up to 8.
+- Ollama's models and the integrated model answer more steadily: asked the same thing on the same page, they nearly always
+  give the same answer, where a sentence could be read one way, then another. They are asked for their likeliest answer
+  (temperature 0); they are steadier, not better. Another OpenAI-compatible server keeps its own setting, and Claude
+  is asked as before.
 - Building on a large page with the integrated model: the page's content and the list of its elements are now cut to fit
   the model together. Before, a page long in both was refused, or not answered within the 3 minutes an answer may take.
 

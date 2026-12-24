@@ -36,6 +36,7 @@ import com.sun.net.httpserver.HttpServer;
 import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.port.LanguageModel.ModelException;
 import org.jtools.jtests.core.port.ModelRequest;
+import org.jtools.jtests.model.OpenAiCompatibleModel.Server;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -71,7 +72,7 @@ class ModelClientsTest {
     @Test
     void asksAnOpenAiCompatibleServerWithTheScreenshotAsAnImage() throws Exception {
         String url = serve(200, "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"A login page.\"}}]}");
-        OpenAiCompatibleModel model = new OpenAiCompatibleModel("Ollama", url + "/v1/", "llava", "", true, null);
+        OpenAiCompatibleModel model = new OpenAiCompatibleModel("Ollama", url + "/v1/", "llava", "", Server.OLLAMA, null);
         assertEquals("A login page.", model.answer(new ModelRequest("system", "What is it?", PNG)));
         Map<?, ?> sent = (Map<?, ?>) Json.parse(requestBody);
         assertEquals("llava", sent.get("model"));
@@ -83,14 +84,25 @@ class ModelClientsTest {
 
         server.stop(0);
         String other = serve(200, "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"ok\"}}]}");
-        new OpenAiCompatibleModel("The server", other, "m", "", false, null).answer(new ModelRequest("system", "q", null));
+        new OpenAiCompatibleModel("The server", other, "m", "", Server.OTHER, null).answer(new ModelRequest("system", "q", null));
         assertEquals(null, ((Map<?, ?>) Json.parse(requestBody)).get("reasoning_effort"), "another server is asked as the OpenAI API says");
+    }
+
+    @Test
+    void asksOllamaAndTheIntegratedModelForTheLikeliestAnswerAndLeavesOtherServersTheirOwnSetting() throws Exception {
+        String url = serve(200, "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"ok\"}}]}");
+        for (Server steady : List.of(Server.OLLAMA, Server.INTEGRATED)) {
+            new OpenAiCompatibleModel("The model", url, "m", "", steady, null).answer(ModelRequest.text("s", "q"));
+            assertEquals(0, ((Number) ((Map<?, ?>) Json.parse(requestBody)).get("temperature")).intValue(), steady.name());
+        }
+        new OpenAiCompatibleModel("The server", url, "m", "", Server.OTHER, null).answer(ModelRequest.text("s", "q"));
+        assertFalse(((Map<?, ?>) Json.parse(requestBody)).containsKey("temperature"), "some models refuse one");
     }
 
     @Test
     void asksForNoLongerAnAnswerThanTheRequestSaysAndRefusesOneCutThere() throws Exception {
         String url = serve(200, "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"ok\"},\"finish_reason\":\"stop\"}]}");
-        OpenAiCompatibleModel model = new OpenAiCompatibleModel("Ollama", url, "qwen3:1.7b", "", true, null);
+        OpenAiCompatibleModel model = new OpenAiCompatibleModel("Ollama", url, "qwen3:1.7b", "", Server.OLLAMA, null);
         assertEquals("ok", model.answer(ModelRequest.text("s", "q", 1_024)));
         assertEquals(1_024L, ((Number) ((Map<?, ?>) Json.parse(requestBody)).get("max_tokens")).longValue());
         model.answer(ModelRequest.text("s", "q"));
@@ -101,7 +113,7 @@ class ModelClientsTest {
         String cut = serve(200, "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"{\\n  \\\"answer\\\": \\\"The menu holds\"},"
                 + "\"finish_reason\":\"length\"}],\"usage\":{\"completion_tokens\":20}}");
         ModelException stopped = assertThrows(ModelException.class,
-                () -> new OpenAiCompatibleModel("Ollama", cut, "qwen3:1.7b", "", true, null).answer(ModelRequest.text("s", "q", 20)));
+                () -> new OpenAiCompatibleModel("Ollama", cut, "qwen3:1.7b", "", Server.OLLAMA, null).answer(ModelRequest.text("s", "q", 20)));
         assertTrue(stopped.getMessage().startsWith("Ollama was stopped: its answer ran past the 20 tokens it may take."), stopped.getMessage());
     }
 
@@ -133,7 +145,7 @@ class ModelClientsTest {
     void saysWhichModelOllamaLacks() throws Exception {
         String url = serve(404, "{\"error\":{\"message\":\"model not found\"}}");
         ModelException missing = assertThrows(ModelException.class,
-                () -> new OpenAiCompatibleModel("Ollama", url, "qwen", "", true, null).answer(ModelRequest.text("s", "q")));
+                () -> new OpenAiCompatibleModel("Ollama", url, "qwen", "", Server.OLLAMA, null).answer(ModelRequest.text("s", "q")));
         assertTrue(missing.getMessage().contains("ollama pull qwen"), missing.getMessage());
     }
 
@@ -143,7 +155,7 @@ class ModelClientsTest {
         String url = serve(400, "{\"error\":{\"message\":\"{\\\"error\\\":{\\\"code\\\":400,\\\"message\\\":\\\"Multimodal data provided, "
                 + "but model does not support multimodal requests.\\\"}}\",\"type\":\"invalid_request_error\"}}");
         ModelException textOnly = assertThrows(ModelException.class,
-                () -> new OpenAiCompatibleModel("Ollama", url, "qwen2.5:3b", "", true, null).answer(new ModelRequest("s", "q", PNG)));
+                () -> new OpenAiCompatibleModel("Ollama", url, "qwen2.5:3b", "", Server.OLLAMA, null).answer(new ModelRequest("s", "q", PNG)));
         assertTrue(textOnly.getMessage().startsWith("qwen2.5:3b does not read images"), textOnly.getMessage());
     }
 

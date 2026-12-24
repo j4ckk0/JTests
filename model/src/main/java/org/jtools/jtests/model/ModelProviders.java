@@ -55,8 +55,8 @@ public final class ModelProviders implements LanguageModels, AutoCloseable {
             // the model it replaces lets go of its connections
             if (lastModel instanceof ClaudeModel replaced) replaced.close();
             lastModel = switch (settings.provider()) {
-                case OLLAMA -> new OpenAiCompatibleModel("Ollama", settings.url(), settings.model(), settings.apiKey(), true, serversTls);
-                case OPENAI_COMPATIBLE -> new OpenAiCompatibleModel("The server", settings.url(), settings.model(), settings.apiKey(), false, serversTls);
+                case OLLAMA -> new OpenAiCompatibleModel("Ollama", settings.url(), settings.model(), settings.apiKey(), OpenAiCompatibleModel.Server.OLLAMA, serversTls);
+                case OPENAI_COMPATIBLE -> new OpenAiCompatibleModel("The server", settings.url(), settings.model(), settings.apiKey(), OpenAiCompatibleModel.Server.OTHER, serversTls);
                 case CLAUDE -> new ClaudeModel(settings.model(), settings.apiKey(), servicesTrust);
                 case EMBEDDED -> throw new IllegalArgumentException("the integrated model is made by integrated(server, model)");
                 case NONE -> throw new IllegalArgumentException("no model chosen");

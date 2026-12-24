@@ -189,7 +189,7 @@ public final class EmbeddedModel implements LanguageModel, AutoCloseable {
             throw failed;
         }
         output.forget();
-        client = new OpenAiCompatibleModel("The integrated model", url, name, "", false, null);
+        client = new OpenAiCompatibleModel("The integrated model", url, name, "", OpenAiCompatibleModel.Server.INTEGRATED, null);
         return client;
     }
 

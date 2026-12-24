@@ -56,9 +56,18 @@ public final class OpenAiCompatibleModel implements LanguageModel {
     /** How long a list of models is waited for: the server answers it from what it holds. */
     private static final Duration LIST_TIMEOUT = Duration.ofSeconds(15);
 
+    /** What serves the model: what may be asked of it beyond the OpenAI API's common part. */
+    public enum Server {
+        /** Its refusals are said with its own remedies (ollama serve, ollama pull). */
+        OLLAMA,
+        /** The llama.cpp server JTests starts itself. */
+        INTEGRATED,
+        /** Any other: asked nothing it might refuse. */
+        OTHER
+    }
+
     private final String name;
-    /** Whether the server is Ollama: its refusals are then said with Ollama's own remedies (ollama serve, ollama pull). */
-    private final boolean ollama;
+    private final Server server;
     private final URI chatUrl;
     private final String model;
     private final String apiKey;
@@ -68,10 +77,10 @@ public final class OpenAiCompatibleModel implements LanguageModel {
      * {@code name} says what the server is, for the user's messages: Ollama, the server, or the integrated model.
      * {@code tls}: the certificates trusted for an https server; null, the Java runtime's.
      */
-    public OpenAiCompatibleModel(String name, String url, String model, String apiKey, boolean ollama, SSLContext tls) {
+    public OpenAiCompatibleModel(String name, String url, String model, String apiKey, Server server, SSLContext tls) {
         this.http = client(tls);
         this.name = name;
-        this.ollama = ollama;
+        this.server = server;
         this.chatUrl = URI.create(base(url) + CHAT_ROUTE);
         this.model = model;
         this.apiKey = apiKey;
@@ -88,7 +97,10 @@ public final class OpenAiCompatibleModel implements LanguageModel {
         body.put("model", model);
         body.put("stream", false);
         // a thinking model (qwen3…) answers at once with its reasoning off: on a laptop, thinking takes minutes
-        if (ollama) body.put("reasoning_effort", "none");
+        if (server == Server.OLLAMA) body.put("reasoning_effort", "none");
+        // the likeliest answer: the same sentence on the same page is then nearly always read the same way. Another server
+        // keeps its own setting: some models refuse a temperature
+        if (server != Server.OTHER) body.put("temperature", 0);
         body.put("max_tokens", request.answerTokens());
         body.put("messages", List.of(Map.of("role", "system", "content", request.system()), Map.of("role", "user", "content", userContent)));
         HttpRequest.Builder post = HttpRequest.newBuilder(chatUrl).timeout(TIMEOUT)
@@ -101,7 +113,7 @@ public final class OpenAiCompatibleModel implements LanguageModel {
         } catch (HttpTimeoutException slow) {
             throw new ModelException(name + " gave no answer within " + TIMEOUT.toSeconds() + " s: a smaller model answers faster.");
         } catch (ConnectException refused) {
-            throw new ModelException(name + " does not answer at " + chatUrl.resolve("/") + (ollama
+            throw new ModelException(name + " does not answer at " + chatUrl.resolve("/") + (server == Server.OLLAMA
                     ? ": is Ollama started (ollama serve)?" : ": is the server started, and is this its address?"));
         } catch (IOException failed) {
             if (refusesCertificate(failed)) throw untrusted(name, url(), failed);
@@ -187,7 +199,7 @@ public final class OpenAiCompatibleModel implements LanguageModel {
             json = null;
         }
         if (response.statusCode() == 404) {
-            throw new ModelException(name + " has no model \"" + model + "\"" + (ollama ? ": ollama pull " + model + "." : "."));
+            throw new ModelException(name + " has no model \"" + model + "\"" + (server == Server.OLLAMA ? ": ollama pull " + model + "." : "."));
         }
         if (withScreenshot && response.statusCode() == 400 && response.body().toLowerCase(Locale.ROOT).matches("(?s).*(multimodal|image|vision).*")) {
             throw new ModelException(model + " does not read images: choose a model that does (llama3.2-vision, qwen2.5vl…), or analyse the DOM instead.");
@@ -201,8 +213,8 @@ public final class OpenAiCompatibleModel implements LanguageModel {
             // an answer cut at its cap is a model writing on without end: never shown, nor read, as an answer
             if ("length".equals(choice.get("finish_reason"))) {
                 throw new ModelException(name + " was stopped: its answer ran past the " + request.answerTokens()
-                        + " tokens it may take" + (ollama ? "" : " (a model's reasoning, when on, counts in them)")
-                        + ". A small model sometimes writes on without end: ask again, or choose a larger model.");
+                        + " tokens it may take" + (server == Server.OLLAMA ? "" : " (a model's reasoning, when on, counts in them)")
+                        + ". A small model sometimes writes on without end: say it in other words, or choose a larger model.");
             }
             return content;
         }
