@@ -220,7 +220,7 @@ final class StepAsker {
                 Target named = byRole(step.target(), tree);
                 if (named != null && browser.count(named) == 1) {
                     FittingAction.check(step.action(), named, browser, ChatReader.opensWithACheck(goal));
-                    return new NextStep.Proposed(new BrowserStep(step.action(), named, step.value(), step.caption()));
+                    return new NextStep.Proposed(asTheFieldTakesIt(new BrowserStep(step.action(), named, step.value(), step.caption()), browser, goal));
                 }
             }
             if (found == 0 && !step.action().isCheck()) {
@@ -237,8 +237,16 @@ final class StepAsker {
                         + " elements on the page; name exactly one element the snapshot shows.");
             }
             FittingAction.check(step.action(), step.target(), browser, ChatReader.opensWithACheck(goal));
+            return new NextStep.Proposed(asTheFieldTakesIt(step, browser, goal));
         }
         return next;
+    }
+
+    /** The step, a fill's value written the way its field takes it ({@link FieldValue}): a date field leaves out any other. */
+    private static BrowserStep asTheFieldTakesIt(BrowserStep step, Browser browser, String request) throws InvalidStepException, BrowserException {
+        if (step.action() != StepAction.FILL) return step;
+        String value = FieldValue.of(step.value(), browser.kindOf(step.target()), request);
+        return value.equals(step.value()) ? step : new BrowserStep(step.action(), step.target(), value, step.caption());
     }
 
     /**

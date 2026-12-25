@@ -41,6 +41,9 @@ section as the notes.
   the step and the request stopped there.
 - A request that is a check from its first words — “Check that 4 issues are still open” — gives a check more often: the
   model is told to verify what the page shows rather than click it, and to go to another page only when it is there.
+- A date or a time is typed the way its field takes it: 14/03/2021 in a date field becomes 2021-03-14, where the field was
+  left empty before and the test went on. A date that can be two, 03/04/2021 in an English sentence, is asked again.
+- A demo types a date, a time or a month right: letter by letter, 2021-03-14 gave the year 10314.
 
 ## 1.7.0
 

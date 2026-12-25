@@ -25,6 +25,7 @@ import java.io.StringWriter;
 import java.net.URI;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -292,6 +293,9 @@ public final class PlaywrightBrowser implements Browser {
         });
     }
 
+    /** The input types whose value is no text typed as it is: 2021-03-14 typed in a date field gives the year 10314. */
+    private static final Set<String> NOT_TYPED = Set.of("date", "time", "month", "week", "datetime-local", "color", "range");
+
     @Override
     public void demonstrate(BrowserStep step) throws BrowserException {
         if (step.target() == null) {
@@ -306,7 +310,7 @@ public final class PlaywrightBrowser implements Browser {
                 case CLICK, TICK, UNTICK -> pointer.ripple(page);
                 default -> { }
             }
-            if (step.action() == StepAction.FILL) {
+            if (step.action() == StepAction.FILL && !NOT_TYPED.contains(ElementKindReader.kindOf(element).type())) {
                 // typed letter by letter, as a person would
                 element.fill("");
                 element.pressSequentially(value, new Locator.PressSequentiallyOptions().setDelay(TYPING_DELAY_MS));

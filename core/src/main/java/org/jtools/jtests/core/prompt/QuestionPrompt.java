@@ -106,10 +106,13 @@ public final class QuestionPrompt {
     private static final Pattern FRENCH = Pattern.compile("(?iU)(?<!\\p{L})(?:le|la|les|des|du|une|est|sont|"
             + "quel(?:le)?s?|comment|pourquoi|combien|o[uù]|qu['’]|que|dans|sur|avec|pour|mes|mon|ma|je|il|y\\s+a-t-il|est-ce)(?!\\p{L})|[éèêàùçœ]");
 
+    /** Whether a sentence is in French, by its words; one with none of them is taken for English. */
+    public static boolean isFrench(String sentence) { return FRENCH.matcher(sentence).find(); }
+
     /** The question with its sources, each in its own fence; a French question asked to be answered in French, which a small model forgets. */
     public static ModelRequest of(String question, Sources sources) {
         StringBuilder asked = new StringBuilder("Question: ").append(question.strip()).append("\n");
-        if (FRENCH.matcher(question).find()) asked.append("The question is in French: answer in French.\n");
+        if (isFrench(question)) asked.append("The question is in French: answer in French.\n");
         asked.append('\n');
         // the map first, the page open last: a small model answers from the page whatever it is asked, given it first
         asked.append("The site's map: every page found on the site").append(sources.map().isEmpty()
