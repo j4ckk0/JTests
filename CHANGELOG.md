@@ -46,6 +46,8 @@ section as the notes.
 - A demo types a date, a time or a month right: letter by letter, 2021-03-14 gave the year 10314.
 - Build opens a page whose address holds the user's name, as /alice/orders does: the model, told {{username}} in its place,
   answers it so, and the address was refused as none.
+- JTests logs in on a page that opens a dialog over its login form, a welcome or a choice of cookies: it closes the dialog
+  first, a step the test repeats. It never accepts anything for you: a dialog that can only be accepted is left open.
 
 ## 1.7.0
 

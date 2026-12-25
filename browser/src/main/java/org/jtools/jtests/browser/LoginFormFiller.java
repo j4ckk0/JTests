@@ -41,8 +41,8 @@ import org.jtools.jtests.core.step.Target;
  * Logs in on a page by its login form, the way most applications draw one: a password field, the login field before
  * it — on the same page, or on a first page of its own — and the button that sends them. Each field and button is
  * recorded as a step with a selector of its own (its id, else its name, else its tag and type), for the test to log
- * in the same way. A login it cannot finish — no password field after the login, or the form still shown once sent —
- * is left to the user, in the window.
+ * in the same way. A dialog open over the form is closed first ({@link CoveringDialog}). A login it cannot finish —
+ * no password field after the login, or the form still shown once sent — is left to the user, in the window.
  */
 final class LoginFormFiller {
 
@@ -162,6 +162,7 @@ final class LoginFormFiller {
     }
 
     private void fill(Locator field, String placeholder, String caption) {
+        steps.addAll(CoveringDialog.close(page, field));
         field.fill(credentials.fillIn(placeholder));
         steps.add(new BrowserStep(StepAction.FILL, ownTarget(field), placeholder, caption));
     }
@@ -169,7 +170,9 @@ final class LoginFormFiller {
     /** Sends the form the field belongs to: its submit button, else a button named like one, else Enter in the field. */
     private void submit(Locator field) {
         Locator button = submitButton(field);
-        if (button != null) {
+        // a dialog may open while the fields are typed; one that stays takes the click, not the key
+        if (button != null) steps.addAll(CoveringDialog.close(page, button));
+        if (button != null && !CoveringDialog.covers(button)) {
             steps.add(new BrowserStep(StepAction.CLICK, ownTarget(button), null, "Send the login form."));
             button.click();
         } else {
