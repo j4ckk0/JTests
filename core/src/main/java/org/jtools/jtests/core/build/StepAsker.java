@@ -93,7 +93,7 @@ final class StepAsker {
                     ? StepPrompt.expectedOf(draft.goal(), done, draft.last().action(), changes, page, refusal, model.maxTreeAndElementsChars())
                     : StepPrompt.next(draft.goal(), !site.testHasNoLogin(), site.scrub(firstPage), done, changes,
                             SiteMapPrompt.section(map, draft.goal(), page.url()),
-                            page, refusal, model.maxTreeAndElementsChars()));
+                            page, refusal, model.maxTreeAndElementsChars(), draft.awaitsItsCheck()));
             try {
                 NextStep next = ListedElement.named(StepParser.parse(answer, site.origin()), page.elements(), draft.goal(), browser, site::scrub);
                 return new Asked(checked(next, expecting, absentAllowed, browser, page.ariaTree(), done,
@@ -219,7 +219,7 @@ final class StepAsker {
                 // a name the snapshot gives an element, written as its text: that element, by its role
                 Target named = byRole(step.target(), tree);
                 if (named != null && browser.count(named) == 1) {
-                    FittingAction.check(step.action(), named, browser);
+                    FittingAction.check(step.action(), named, browser, ChatReader.opensWithACheck(goal));
                     return new NextStep.Proposed(new BrowserStep(step.action(), named, step.value(), step.caption()));
                 }
             }
@@ -236,7 +236,7 @@ final class StepAsker {
                 throw new InvalidStepException("The target " + step.target().describe() + " finds " + found
                         + " elements on the page; name exactly one element the snapshot shows.");
             }
-            FittingAction.check(step.action(), step.target(), browser);
+            FittingAction.check(step.action(), step.target(), browser, ChatReader.opensWithACheck(goal));
         }
         return next;
     }

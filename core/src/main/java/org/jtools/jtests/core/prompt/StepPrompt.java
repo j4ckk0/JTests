@@ -83,6 +83,14 @@ public final class StepPrompt {
               next part of the request — or answer "done" when every part is done and checked.
             """;
 
+    private static final String CHECK_ASKED = """
+
+            The request asks to VERIFY something, not to do it. If this page shows what it is about, do not click there:
+            answer expect_text on the element that shows it, "value" being the very thing the request expects (the amount,
+            the address, the state), never a title or a label beside it. Only when it is on another page, answer the step
+            that leads there.
+            """;
+
     private StepPrompt() {}
 
     /**
@@ -94,7 +102,17 @@ public final class StepPrompt {
      */
     public static ModelRequest next(String request, boolean loggedIn, String firstPage, List<BrowserStep> done, String changes, String siteMap,
                                     PageSnapshot page, String feedback, int maxPage) {
-        return question(request, loggedIn, firstPage, done, changes, siteMap, page, feedback, maxPage, "");
+        return next(request, loggedIn, firstPage, done, changes, siteMap, page, feedback, maxPage, false);
+    }
+
+    /**
+     * The same question, for a request that is a check not made yet when {@code checkAsked}: said last, where a small
+     * model heeds it, since it otherwise clicks the element that shows what is to be verified. A check of another page
+     * is reached first.
+     */
+    public static ModelRequest next(String request, boolean loggedIn, String firstPage, List<BrowserStep> done, String changes, String siteMap,
+                                    PageSnapshot page, String feedback, int maxPage, boolean checkAsked) {
+        return question(request, loggedIn, firstPage, done, changes, siteMap, page, feedback, maxPage, checkAsked ? CHECK_ASKED : "");
     }
 
     /**

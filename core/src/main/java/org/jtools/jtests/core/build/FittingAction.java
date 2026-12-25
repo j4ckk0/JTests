@@ -44,8 +44,12 @@ final class FittingAction {
 
     private FittingAction() {}
 
-    /** Refuses the action when the one element the target finds does not take it; an element of an unknown kind takes any. */
-    static void check(StepAction action, Target target, Browser browser) throws InvalidStepException, BrowserException {
+    /**
+     * Refuses the action when the one element the target finds does not take it; an element of an unknown kind takes any.
+     * When a check is what the request asks for ({@code checkAsked}), the check is told first: told that a link takes a
+     * click, a model clicks it.
+     */
+    static void check(StepAction action, Target target, Browser browser, boolean checkAsked) throws InvalidStepException, BrowserException {
         if (action != StepAction.CLICK && action != StepAction.FILL && action != StepAction.SELECT && action != StepAction.TICK
                 && action != StepAction.UNTICK) return;
         ElementKind kind = browser.kindOf(target);
@@ -60,8 +64,9 @@ final class FittingAction {
             default -> "";
         };
         if (why.isEmpty()) return;
-        throw new InvalidStepException("\"" + action.jsonName() + "\" does not fit " + target.describe() + ", which is " + named(kind) + ": " + why
-                + ". " + fitting(kind) + " If the request asks to verify something, answer expect_visible or expect_text.");
+        String misfit = "\"" + action.jsonName() + "\" does not fit " + target.describe() + ", which is " + named(kind) + ": " + why + ". ";
+        throw new InvalidStepException(misfit + (checkAsked ? "The request asks to verify something: answer expect_visible or expect_text."
+                : fitting(kind) + " If the request asks to verify something, answer expect_visible or expect_text."));
     }
 
     private static boolean isList(ElementKind kind) { return kind.tag().equals("select"); }

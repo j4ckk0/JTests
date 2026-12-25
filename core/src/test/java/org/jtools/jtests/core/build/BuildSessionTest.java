@@ -153,6 +153,40 @@ class BuildSessionTest {
         };
     }
 
+    /** What the model is told for each step of that request, answered these in order: whether it is said to be a check. */
+    private static List<Boolean> toldToCheck(String request, String... answers) {
+        List<Boolean> told = new java.util.ArrayList<>();
+        LanguageModel script = scripted(answers);
+        LanguageModel listening = new LanguageModel() {
+            @Override
+            public String answer(ModelRequest asked) throws ModelException {
+                String question = asked.toString();
+                if (!question.contains("Do not propose the next step.")) told.add(question.contains("asks to VERIFY something"));
+                return script.answer(asked);
+            }
+
+            @Override
+            public String describe() { return "listening"; }
+        };
+        FakeBrowser browser = new FakeBrowser();
+        BuildSession session = new BuildSession(visible -> browser, () -> listening);
+        session.newTest("shop", HOME, "OpenTheOrders", request, Credentials.none());
+        for (int i = 0; i < answers.length; i++) {
+            session.proposeNext();
+            session.performProposal();
+        }
+        session.proposeNext();
+        return told;
+    }
+
+    @Test
+    void tellsTheModelARequestIsACheckUntilThatCheckIsMade() {
+        assertEquals(List.of(true, false), toldToCheck("Check that the orders are shown", EXPECT_ORDERS));
+        assertEquals(List.of(true, true, false), toldToCheck("Check that the orders are shown", CLICK_ORDERS, EXPECT_ORDERS, EXPECT_ORDERS),
+                "a step that leads to the page is accepted, its expected result is not the check asked for");
+        assertEquals(List.of(false, false), toldToCheck("Open the orders and check they are shown", EXPECT_ORDERS));
+    }
+
     @Test
     void forgetsTheSiteWhenItCannotBeOpened() {
         BuildSession session = new BuildSession(visible -> { throw new Browser.BrowserException("no browser"); }, () -> answering(CLICK_ORDERS));

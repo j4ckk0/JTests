@@ -384,6 +384,18 @@ class ChatCommandTest {
     }
 
     @Test
+    void tellsALineThatIsACheckFromItsFirstWords() {
+        for (String line : List.of("Check that 4 issues are still open", "check the total is 12 €", "Please verify the cart shows 1", "Make sure the receipt is sent",
+                "check if there is an error", "Vérifie que Betty Davis habite à Sun Prairie", "puis vérifie le total", "Assure-toi que le reçu est envoyé")) {
+            assertTrue(ChatReader.opensWithACheck(line), line);
+        }
+        for (String line : List.of("Add the tea and check the badge", "check the Urgent box", "check the box that is first", "Check out", "check out the cart that is full",
+                "check Remember me", "Checkout is next", "open the cart, then make sure it is empty", "coche la case Urgent", "")) {
+            assertFalse(ChatReader.opensWithACheck(line), line);
+        }
+    }
+
+    @Test
     void tellsALineThatAsksToVerifySomething() {
         for (String line : List.of("check that the cart shows 1", "verify that the total is 12 €", "make sure the receipt is sent",
                 "vérifie que le panier affiche 1", "vérifier que la salle est affichée", "assure-toi que le reçu est envoyé")) {

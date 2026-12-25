@@ -52,7 +52,7 @@ class FittingActionTest {
     }
 
     private static String refusal(StepAction action, ElementKind kind) {
-        return assertThrows(InvalidStepException.class, () -> FittingAction.check(action, FOUR_OPEN, showing(kind))).getMessage();
+        return assertThrows(InvalidStepException.class, () -> FittingAction.check(action, FOUR_OPEN, showing(kind), false)).getMessage();
     }
 
     @Test
@@ -60,6 +60,9 @@ class FittingActionTest {
         assertEquals("\"select\" does not fit link \"4 Open\", which is a link: it has no option to select. Answer \"click\" to press it, "
                 + "or name the element that takes a value. If the request asks to verify something, answer expect_visible or expect_text.",
                 refusal(StepAction.SELECT, LINK));
+        assertEquals("\"select\" does not fit link \"4 Open\", which is a link: it has no option to select. The request asks to verify something: "
+                + "answer expect_visible or expect_text.", assertThrows(InvalidStepException.class,
+                () -> FittingAction.check(StepAction.SELECT, FOUR_OPEN, showing(LINK), true)).getMessage(), "no click offered for a check");
         assertTrue(refusal(StepAction.CLICK, LIST).contains("Answer \"select\""));
         assertTrue(refusal(StepAction.FILL, LIST).contains("Answer \"select\""));
         assertTrue(refusal(StepAction.SELECT, TEXT).contains("Answer \"fill\""));
@@ -69,9 +72,9 @@ class FittingActionTest {
 
     @Test
     void leavesTheOthersToTheBrowser() {
-        assertDoesNotThrow(() -> FittingAction.check(StepAction.CLICK, FOUR_OPEN, showing(TEXT)), "a click in a field opens its calendar");
-        assertDoesNotThrow(() -> FittingAction.check(StepAction.SELECT, FOUR_OPEN, showing(ElementKind.UNKNOWN)));
-        assertDoesNotThrow(() -> FittingAction.check(StepAction.EXPECT_VISIBLE, FOUR_OPEN, showing(LIST)), "a check fits anything");
+        assertDoesNotThrow(() -> FittingAction.check(StepAction.CLICK, FOUR_OPEN, showing(TEXT), false), "a click in a field opens its calendar");
+        assertDoesNotThrow(() -> FittingAction.check(StepAction.SELECT, FOUR_OPEN, showing(ElementKind.UNKNOWN), false));
+        assertDoesNotThrow(() -> FittingAction.check(StepAction.EXPECT_VISIBLE, FOUR_OPEN, showing(LIST), false), "a check fits anything");
     }
 
     @Test

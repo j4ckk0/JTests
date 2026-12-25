@@ -72,7 +72,7 @@ class FittingActionBrowserTest {
                     Target target = Target.of(Target.Kind.CSS, "#" + id);
                     String refused = "", failed = "";
                     try {
-                        FittingAction.check(action, target, browser);
+                        FittingAction.check(action, target, browser, false);
                     } catch (InvalidStepException misfit) {
                         refused = misfit.getMessage();
                         refusals++;

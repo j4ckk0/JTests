@@ -24,6 +24,7 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.jtools.jtests.core.build.chat.ChatReader;
 import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
@@ -47,6 +48,8 @@ final class TestDraft {
     private String goal = "";
     /** The expected result awaited is one the user asked for: see {@link #askForCheck}. */
     private boolean checkAsked;
+    /** Whether a check was added since the goal was asked: a request that opens with a check has it then. */
+    private boolean checkAdded;
     private URI url;
     private URI origin;
     private List<BrowserStep> loginSteps = List.of();
@@ -72,6 +75,7 @@ final class TestDraft {
         siteId = site;
         request = asked;
         goal = asked;
+        checkAdded = false;
         url = address;
         origin = siteOrigin;
         loginSteps = List.copyOf(login);
@@ -120,6 +124,7 @@ final class TestDraft {
     void askMore(String more) {
         request = request.isBlank() ? more : request + "\nThen: " + more;
         goal = more;
+        checkAdded = false;
         proposal = null;
         feedback = "";
     }
@@ -176,6 +181,7 @@ final class TestDraft {
         goal = now;
         feedback = "";
         checkAsked = false;
+        checkAdded = false;
     }
 
     /**
@@ -186,6 +192,9 @@ final class TestDraft {
         ask(now);
         checkAsked = true;
     }
+
+    /** Whether what is asked now is a check, not added yet: the next step is that check, or leads to where it can be made. */
+    boolean awaitsItsCheck() { return !checkAdded && ChatReader.opensWithACheck(goal); }
 
     /** Whether the expected result awaited is one the user asked for ({@link #askForCheck}). */
     boolean isCheckAsked() { return checkAsked && expecting; }
@@ -220,6 +229,7 @@ final class TestDraft {
     /** The step on offer, done: it joins the test. */
     void accept() {
         steps.add(PlanStep.of(proposal));
+        checkAdded |= proposal.action().isCheck();
         // an action is followed by its expected result; a check stands on its own
         expecting = !proposal.action().isCheck();
         expectedTries = 0;

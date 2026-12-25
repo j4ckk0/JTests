@@ -236,6 +236,16 @@ public final class ChatReader {
     /** A line that asks to verify something: "check that the cart shows 1", "vérifie que…", "make sure…". */
     private static final Pattern VERIFY_ASKED = Pattern.compile("(?U)(?<!\\p{L})(?:check|checks|verify|verifies|make\\s+sure|ensure|assert"
             + "|v[ée]rifi\\w*|assure[sz]?[- ](?:toi|vous)|contr[ôo]le[rz]?)(?!\\p{L})");
+    /**
+     * A line whose first words ask for a check. "Check" alone also means a tick or "check out", so it needs what makes it
+     * a statement to verify: "check that…", or a verb that says how things are.
+     */
+    private static final Pattern OPENS_WITH_CHECK = Pattern.compile("(?U)(?:(?:please|now|then|and|also|puis|ensuite|et|maintenant)[,\\s]+)*"
+            + "(?:verify|make\\s+sure|ensure|assert|v[ée]rifi\\w*|assure[sz]?[- ](?:toi|vous)|contr[ôo]le[rz]?"
+            + "|check\\s+(?:that|if|whether)|check\\s+(?!out(?!\\p{L})).*(?<!\\p{L})(?:is|are|isn't|aren't|has|have|shows?|says?|contains?|displays?|reads?|appears?))"
+            + "(?!\\p{L}).*", Pattern.DOTALL);
+    /** A box named: "check the box that is…" ticks it. */
+    private static final Pattern BOX = Pattern.compile("(?U)(?<!\\p{L})(?:box|checkbox|tick\\s?box|radio)(?!\\p{L})");
     /** A step's check named: "the check of the last step", "le résultat attendu". */
     private static final Pattern CHECK_WORD = Pattern.compile("(?<!\\p{L})(?:(?:checks?|v[ée]rifications?)\\s+(?:of|on|for|after|de|des|du|apr[eè]s)|expected\\s+results?"
             + "|r[ée]sultats?\\s+attendus?|(?:all|every|each|the)\\s+(?:the\\s+)?checks|(?:toutes\\s+)?les\\s+v[ée]rifications|chaque\\s+v[ée]rification)(?!\\p{L})");
@@ -742,5 +752,14 @@ public final class ChatReader {
      */
     public static boolean asksToVerify(String line) {
         return VERIFY_ASKED.matcher(line.toLowerCase(Locale.ROOT)).find();
+    }
+
+    /**
+     * Whether the line is a check from its first words — "check that 4 issues are open", "vérifie que…" —, not an action
+     * followed by one ("add the tea and check the badge") nor a box to tick ("check the Urgent box").
+     */
+    public static boolean opensWithACheck(String line) {
+        String said = line.strip().toLowerCase(Locale.ROOT).replace('’', '\'');
+        return OPENS_WITH_CHECK.matcher(said).matches() && !BOX.matcher(said).find();
     }
 }

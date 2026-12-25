@@ -39,6 +39,8 @@ section as the notes.
 - Build asks the model again when its action does not fit the element — an option selected in a link, a text typed in a
   button, a click on a list of choices —, telling it what the element is and what fits it. Before, the browser failed on
   the step and the request stopped there.
+- A request that is a check from its first words — “Check that 4 issues are still open” — gives a check more often: the
+  model is told to verify what the page shows rather than click it, and to go to another page only when it is there.
 
 ## 1.7.0
 
