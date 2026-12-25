@@ -20,13 +20,25 @@ package org.jtools.jtests.browser;
  * #L%
  */
 
+import java.util.List;
+import java.util.function.Function;
+
+import com.microsoft.playwright.JSHandle;
+import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.PlaywrightException;
+
+import org.jtools.jtests.core.step.StepParser;
+import org.jtools.jtests.core.step.Target;
 
 /**
  * The elements of the page a step can act on — links, buttons, fields, lists, boxes, tabs —, one per line, as the
  * model reads them: its role and name, a CSS selector that finds it alone when the page gives it one (an id, a test
  * id, a name), and, when several share its name (six "Add to cart"), the item it belongs to. An accessibility tree
  * alone cannot tell those apart. What a field holds is never listed: a field may hold the password.
+ *
+ * <p>An element listed is also found again by its place in the list ({@link #target}): the name a page shows is not
+ * always the one Playwright finds it by — capitals a style sheet writes, an icon's character —, and several may share it.
  */
 final class ElementLister {
 
@@ -83,27 +95,106 @@ final class ElementLister {
                   if (sameName(block, name) > 1) break;
                   item = block;
                 }
-                if (!item) return '';
-                return tidy((item.innerText || '').split('\\n').map((line) => line.trim()).find((line) => line && line !== name));
+                if (!item) return [null, ''];
+                return [item, tidy((item.innerText || '').split('\\n').map((line) => line.trim()).find((line) => line && line !== name))];
               };
-              return elements.map((e, i) => {
+              const quoted = (text) => '"' + text.replace(/\\\\/g, '\\\\\\\\').replace(/"/g, '\\\\"') + '"';
+              // the element by its place under the closest block that has an id: found whatever its name, the last resort
+              const placeOf = (e) => {
+                const path = [];
+                for (let at = e; at && at !== document.body; at = at.parentElement) {
+                  if (at.id && alone('#' + CSS.escape(at.id))) { path.unshift('#' + CSS.escape(at.id)); return path.join(' > '); }
+                  const alike = at.parentElement ? [...at.parentElement.children].filter((other) => other.tagName === at.tagName) : [at];
+                  path.unshift(at.tagName.toLowerCase() + (alike.length > 1 ? ':nth-of-type(' + (alike.indexOf(at) + 1) + ')' : ''));
+                }
+                return ['body', ...path].join(' > ');
+              };
+              // the ways to find an element, the closest to what a person sees first: [kind, text, role]
+              const waysTo = (e, i) => {
+                const ways = [], name = named[i], tag = e.tagName.toLowerCase(), css = cssOf(e);
+                const field = ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.tagName);
+                const written = field ? '' : tidy(e.textContent);
+                for (const one of new Set([name, written])) if (one) ways.push(['role', one, roleOf(e)]);
+                if (field && name) ways.push(['label', name, '']);
+                if (css) ways.push(['css', css, '']);
+                if (field && e.getAttribute('placeholder')) ways.push(['placeholder', e.getAttribute('placeholder'), '']);
+                if (!field) for (const one of new Set([written, name])) if (one) ways.push(['text', one, '']);
+                const label = e.getAttribute('aria-label'), href = e.getAttribute('href');
+                const own = label ? tag + '[aria-label=' + quoted(label) + ']' : href ? tag + '[href=' + quoted(href) + ']'
+                  : written ? tag + ':has-text(' + quoted(written) + ')' : tag;
+                if (href) ways.push(['css', tag + '[href=' + quoted(href) + ']', '']);
+                const [block, item] = itemOf(e, name);
+                if (item) {
+                  const blockTag = block.tagName.toLowerCase();
+                  for (const kind of ['', ...[...block.classList].slice(0, 3).map((one) => '.' + CSS.escape(one))]) {
+                    ways.push(['css', blockTag + kind + ':has-text(' + quoted(item) + ') ' + own, '']);
+                  }
+                }
+                ways.push(['css', placeOf(e), '']);
+                return ways;
+              };
+              const lines = elements.map((e, i) => {
                 const name = named[i];
                 const css = cssOf(e);
                 let line = '- ' + roleOf(e) + ' "' + name + '"';
                 if (css) line += ' css=' + css;
                 if (named.filter((other) => other === name).length > 1) {
-                  const item = itemOf(e, name);
+                  const [, item] = itemOf(e, name);
                   if (item) line += ' (of "' + item + '")';
                 }
                 return line;
-              }).join('\\n');
+              });
+              return { text: lines.join('\\n'), elements, waysTo };
+            }""";
+
+    /** Whether what a way finds is the element listed there — or, for a link or a button found by its text, that text in it. */
+    private static final String SAME = """
+            (listed, [at, found, inside]) => {
+              const element = listed.elements[at];
+              return element === found || inside && ['A', 'BUTTON'].includes(element.tagName) && element.contains(found);
             }""";
 
     private ElementLister() {}
 
-    /** The page's elements a step can act on, one per line; empty when the page has none. */
-    static String list(Page page) {
-        Object listed = page.evaluate(SCRIPT, MAX_ELEMENTS);
-        return listed == null ? "" : listed.toString();
+    /** The page's elements a step can act on, as the page keeps them until it is left: read their lines, find one again. */
+    static JSHandle list(Page page) {
+        return page.evaluateHandle(SCRIPT, MAX_ELEMENTS);
+    }
+
+    /** The elements listed, one per line; empty when the page has none. */
+    static String lines(JSHandle listed) {
+        return String.valueOf(listed.evaluate("(listed) => listed.text"));
+    }
+
+    /**
+     * The target that finds the element listed at that number, from 1, and it alone: tried on the page, never supposed.
+     * Null when the list has no such number, or the element is gone from the page.
+     */
+    static Target target(JSHandle listed, int number, Function<Target, Locator> locator) {
+        Object ways = listed.evaluate("(listed, at) => listed.elements[at] && listed.elements[at].isConnected"
+                + " ? listed.waysTo(listed.elements[at], at) : []", number - 1);
+        for (Object each : (List<?>) ways) {
+            List<?> way = (List<?>) each;
+            Target target = target((String) way.get(0), (String) way.get(1), (String) way.get(2));
+            if (target == null) continue;
+            try {
+                Locator found = locator.apply(target);
+                if (found.count() == 1 && (Boolean) listed.evaluate(SAME,
+                        List.of(number - 1, found.elementHandle(), target.kind() == Target.Kind.TEXT))) return target;
+            } catch (PlaywrightException unreadable) {
+                // a way this page's names make unreadable: the next one
+            }
+        }
+        return null;
+    }
+
+    private static Target target(String kind, String text, String role) {
+        return switch (kind) {
+            case "role" -> StepParser.isAriaRole(role) ? Target.role(role, text) : null;
+            case "label" -> Target.of(Target.Kind.LABEL, text);
+            case "placeholder" -> Target.of(Target.Kind.PLACEHOLDER, text);
+            case "text" -> Target.of(Target.Kind.TEXT, text);
+            default -> Target.of(Target.Kind.CSS, text);
+        };
     }
 }

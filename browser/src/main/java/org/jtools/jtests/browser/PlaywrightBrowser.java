@@ -36,6 +36,7 @@ import java.util.logging.Logger;
 
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.BrowserType;
+import com.microsoft.playwright.JSHandle;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
@@ -100,6 +101,9 @@ public final class PlaywrightBrowser implements Browser {
         work.run();
         return null;
     }));
+
+    /** The elements the last snapshot listed; null before one. The owner thread's. */
+    private JSHandle listed;
 
     private PlaywrightBrowser() {}
 
@@ -197,7 +201,20 @@ public final class PlaywrightBrowser implements Browser {
     public PageSnapshot snapshot() throws BrowserException {
         return onOwner(() -> {
             String tree = Settling.ariaTree(page);
-            return new PageSnapshot(page.url(), page.title(), tree, ElementLister.list(page));
+            if (listed != null) listed.dispose();
+            listed = ElementLister.list(page);
+            return new PageSnapshot(page.url(), page.title(), tree, ElementLister.lines(listed));
+        });
+    }
+
+    @Override
+    public Target listed(int number) throws BrowserException {
+        return onOwner(() -> {
+            try {
+                return listed == null ? null : ElementLister.target(listed, number, this::locator);
+            } catch (PlaywrightException left) {
+                return null;   // the page listed was left: its elements went with it
+            }
         });
     }
 

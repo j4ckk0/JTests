@@ -91,6 +91,14 @@ public interface Browser extends AutoCloseable {
 
     PageSnapshot snapshot() throws BrowserException;
 
+    /**
+     * The target that finds, alone, the element on that line of the last snapshot's {@code elements}, from 1; null when
+     * there is none, or none any more. A number means nothing beyond that snapshot: only the target goes in a test.
+     */
+    default Target listed(int number) throws BrowserException {
+        return null;
+    }
+
     /** Whether the page shows a login form now: a password field in view. */
     boolean asksForLogin() throws BrowserException;
 

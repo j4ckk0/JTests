@@ -32,6 +32,10 @@ section as the notes.
   is asked as before.
 - Building on a large page with the integrated model: the page's content and the list of its elements are now cut to fit
   the model together. Before, a page long in both was refused, or not answered within the 3 minutes an answer may take.
+- Build finds more of the elements the model names: one a page shows in capitals or beside an icon, where the browser knows
+  it by another name, and one of several alike — of fifteen “Add to Basket”, the one of the product the request names. When
+  nothing tells them apart, the model is asked again, as before; a check is never helped so, since a text the page does
+  not show may be the defect the test is there to find.
 
 ## 1.7.0
 
