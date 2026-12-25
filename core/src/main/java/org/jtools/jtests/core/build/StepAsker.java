@@ -27,6 +27,7 @@ import java.util.Set;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
 
+import org.jtools.jtests.core.WebAddress;
 import org.jtools.jtests.core.build.chat.ChatReader;
 import org.jtools.jtests.core.build.chat.StepWords;
 import org.jtools.jtests.core.plan.PlanStep;
@@ -97,7 +98,7 @@ final class StepAsker {
             try {
                 NextStep next = ListedElement.named(StepParser.parse(answer, site.origin()), page.elements(), draft.goal(), browser, site::scrub);
                 return new Asked(checked(next, expecting, absentAllowed, browser, page.ariaTree(), done,
-                        draft.plan().firstStepNumber(), map, firstPage, snapshot.url(), draft.goal()), page.elements());
+                        draft.plan().firstStepNumber(), map, firstPage, page.url(), draft.goal()), page.elements());
             } catch (InvalidStepException invalid) {
                 refusal = withThePages(invalid.getMessage(), answer, map);
                 String reason = refusal;
@@ -193,7 +194,8 @@ final class StepAsker {
         }
         // only a map that reached every page says an address is none: one stopped short, or made without the login, knows some;
         // the test's first page is always one
-        if (step.action() == StepAction.NAVIGATE && map.complete()) {
+        // nor does a map list the pages whose address holds the username: it leaves them out
+        if (step.action() == StepAction.NAVIGATE && map.complete() && !step.value().contains(BrowserStep.USERNAME)) {
             URI root = URI.create(map.origin());
             String key = PageKey.of(root, step.value());
             if (key == null || !map.knows(key) && !key.equals(firstPage.isEmpty() ? null : PageKey.of(root, firstPage))) {
@@ -301,7 +303,7 @@ final class StepAsker {
     static boolean namesThePage(String request, String address) {
         String path;
         try {
-            path = URI.create(address).getRawPath();
+            path = WebAddress.parsed(address, URI::create).getRawPath();
         } catch (IllegalArgumentException unreadable) {
             return false;
         }
@@ -317,8 +319,8 @@ final class StepAsker {
     static boolean samePage(String address, String currentUrl) {
         if (address == null || currentUrl == null || currentUrl.isBlank()) return false;
         try {
-            URI here = URI.create(currentUrl);
-            return page(here.resolve(address.strip())).equals(page(here));
+            URI here = WebAddress.parsed(currentUrl, URI::create);
+            return page(WebAddress.parsed(address.strip(), here::resolve)).equals(page(here));
         } catch (IllegalArgumentException notAnAddress) {
             return false;
         }

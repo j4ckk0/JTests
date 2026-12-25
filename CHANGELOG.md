@@ -44,6 +44,8 @@ section as the notes.
 - A date or a time is typed the way its field takes it: 14/03/2021 in a date field becomes 2021-03-14, where the field was
   left empty before and the test went on. A date that can be two, 03/04/2021 in an English sentence, is asked again.
 - A demo types a date, a time or a month right: letter by letter, 2021-03-14 gave the year 10314.
+- Build opens a page whose address holds the user's name, as /alice/orders does: the model, told {{username}} in its place,
+  answers it so, and the address was refused as none.
 
 ## 1.7.0
 

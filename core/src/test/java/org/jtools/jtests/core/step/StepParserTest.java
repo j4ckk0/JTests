@@ -71,6 +71,22 @@ class StepParserTest {
         assertThrows(InvalidStepException.class, () -> parse("{\"action\":\"click\", }"), "a malformed object is still refused");
     }
 
+    private static String navigate(String address) {
+        return "{\"action\":\"navigate\",\"value\":\"" + address + "\",\"caption\":\"Go\"}";
+    }
+
+    @Test
+    void takesAnAddressUnderTheUsersName() throws Exception {
+        BrowserStep step = ((NextStep.Proposed) parse(navigate("/{{username}}/garden-planner/settings?by={{username}}"))).step();
+        assertEquals("https://app.example:8443/{{username}}/garden-planner/settings?by={{username}}", step.value(), "the browser fills it in");
+        assertEquals(step, StepParser.stored((java.util.Map<?, ?>) org.jtools.framework.support.Json.parse(navigate(step.value())), ORIGIN),
+                "read back from a plan");
+        for (String elsewhere : List.of("https://{{username}}.example/x", "//{{username}}/x", "https://{{username}}@app.example:8443/x",
+                "https://app.example:{{username}}/x", "{{username}}://app.example:8443/x", "/{{password}}/x", "/{{user}}/x")) {
+            assertThrows(InvalidStepException.class, () -> parse(navigate(elsewhere)), elsewhere);
+        }
+    }
+
     @Test
     void readsTheEndOfTheGuide() throws Exception {
         assertEquals(new NextStep.Finished("All done"), parse("{\"action\":\"done\",\"summary\":\"All done\"}"));

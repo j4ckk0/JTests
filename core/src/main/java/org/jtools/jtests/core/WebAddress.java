@@ -22,6 +22,9 @@ package org.jtools.jtests.core;
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.function.Function;
+
+import org.jtools.jtests.core.step.BrowserStep;
 
 /**
  * The address of a web site to test, and the rule a test's steps follow: they stay on the site's origin, the scheme and
@@ -77,6 +80,22 @@ public final class WebAddress {
     /** Whether a URL is absolute and on that origin. */
     public static boolean isOn(URI url, URI origin) {
         return url.getScheme() != null && url.getRawAuthority() != null && originOf(url).equals(origin);
+    }
+
+    /** Stands for {@link BrowserStep#USERNAME} while an address is parsed: its braces are no part of one. */
+    private static final String IN_ADDRESS = "jtests-username-here";
+
+    /**
+     * An address read by {@code reader} though it holds the username's placeholder, as /{{username}}/orders does: the
+     * pages a site keeps under its user's name are shown so, the name itself never told.
+     */
+    public static <T> T parsed(String address, Function<String, T> reader) {
+        return reader.apply(address.replace(BrowserStep.USERNAME, IN_ADDRESS));
+    }
+
+    /** What {@link #parsed} gave, as text, its placeholder back. */
+    public static String withPlaceholder(String parsed) {
+        return parsed == null ? null : parsed.replace(IN_ADDRESS, BrowserStep.USERNAME);
     }
 
     /**

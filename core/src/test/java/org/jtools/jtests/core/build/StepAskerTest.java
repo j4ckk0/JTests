@@ -111,6 +111,8 @@ class StepAskerTest {
         assertFalse(StepAsker.samePage("https://shop.example/help#/hours", "https://shop.example/help"), "a fragment may be a route of the page");
         assertTrue(StepAsker.samePage("/inventory.html", "https://shop.example/inventory.html"), "a path, on the page's origin");
         assertFalse(StepAsker.samePage("/cart.html", "https://shop.example/inventory.html"));
+        assertTrue(StepAsker.samePage("https://git.example/{{username}}/box", "https://git.example/{{username}}/box/"), "as both are told, scrubbed");
+        assertTrue(StepAsker.namesThePage("open the garden planner", "https://git.example/{{username}}/garden-planner"));
         assertTrue(StepAsker.namesThePage("go back to the inventory page", "https://shop.example/inventory.html"));
         assertFalse(StepAsker.namesThePage("go to the lamp page", "https://shop.example/inventory.html"), "nothing of the lamp in it");
         assertFalse(StepAsker.namesThePage("add the Sauce Labs Backpack", "https://www.saucedemo.com/inventory.html"), "the host is not read");

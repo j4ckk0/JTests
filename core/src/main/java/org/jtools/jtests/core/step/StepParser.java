@@ -209,14 +209,17 @@ public final class StepParser {
     private static String sameOriginUrl(String value, URI applicationOrigin) throws InvalidStepException {
         URI url;
         try {
-            url = applicationOrigin.resolve(value.strip());
+            url = WebAddress.parsed(value.strip(), applicationOrigin::resolve);
         } catch (IllegalArgumentException malformed) {
             throw new InvalidStepException("\"" + value + "\" is not a URL.");
         }
         if (!WebAddress.isOn(url, applicationOrigin)) {
             throw new InvalidStepException("A test stays on " + applicationOrigin + ": " + value + " is elsewhere.");
         }
-        return url.toString();
+        // the username stands in a page's path or query alone: elsewhere it would choose the server
+        String written = WebAddress.withPlaceholder(url.toString());
+        if (WebAddress.pathOn(written, applicationOrigin) == null) throw new InvalidStepException("\"" + value + "\" is not a URL of " + applicationOrigin + ".");
+        return written;
     }
 
     private static String string(Map<?, ?> json, String key, int maxLength) throws InvalidStepException {
