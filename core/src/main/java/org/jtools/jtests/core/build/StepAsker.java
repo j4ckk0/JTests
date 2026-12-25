@@ -50,7 +50,7 @@ import org.jtools.jtests.core.step.Target;
 /**
  * Asks the model for the test's next step — or, while one is awaited, the last step's expected result — from the
  * page as it is now, and checks its answer: a step of the closed set, a check when an expected result is asked for,
- * on one element of the page, on the site's origin. An answer refused is asked again with why, {@value #ATTEMPTS}
+ * on one element of the page that takes the action ({@link FittingAction}), on the site's origin. An answer refused is asked again with why, {@value #ATTEMPTS}
  * times in all. Under {@link BuildSession}'s lock.
  */
 final class StepAsker {
@@ -219,6 +219,7 @@ final class StepAsker {
                 // a name the snapshot gives an element, written as its text: that element, by its role
                 Target named = byRole(step.target(), tree);
                 if (named != null && browser.count(named) == 1) {
+                    FittingAction.check(step.action(), named, browser);
                     return new NextStep.Proposed(new BrowserStep(step.action(), named, step.value(), step.caption()));
                 }
             }
@@ -235,6 +236,7 @@ final class StepAsker {
                 throw new InvalidStepException("The target " + step.target().describe() + " finds " + found
                         + " elements on the page; name exactly one element the snapshot shows.");
             }
+            FittingAction.check(step.action(), step.target(), browser);
         }
         return next;
     }
@@ -278,7 +280,7 @@ final class StepAsker {
     /** A request that asks the page loaded again. */
     private static final Pattern RELOAD = Pattern.compile(
             "(?iu)\\b(?:reload|refresh|recharg\\w*|actualis\\w*|rafra[iî]ch\\w*)\\b");
-    private static final Set<String> TICKABLE = Set.of("checkbox", "radio", "switch", "menuitemcheckbox", "menuitemradio");
+    static final Set<String> TICKABLE = Set.of("checkbox", "radio", "switch", "menuitemcheckbox", "menuitemradio");
 
     /** Words that name no page of their own: "go back to the page", "aller sur la page". */
     private static final Set<String> NO_PAGE = Set.of("page", "pages", "back", "again", "retour", "revenir",

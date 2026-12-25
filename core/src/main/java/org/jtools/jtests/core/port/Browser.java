@@ -117,6 +117,24 @@ public interface Browser extends AutoCloseable {
     int count(Target target) throws BrowserException;
 
     /**
+     * What an element is, for an action to be told fit for it or not: its tag, in lower case ({@code select}), its input
+     * type ({@code text}, {@code checkbox}…; empty for another tag), the role its page writes on it (empty when none), and
+     * whether its content is edited in place. Never what it holds.
+     */
+    record ElementKind(String tag, String type, String role, boolean editable) {
+        /** Of an element the browser says nothing of. */
+        public static final ElementKind UNKNOWN = new ElementKind("", "", "", false);
+    }
+
+    /**
+     * What the first element the target finds is — for a label's text, the field it labels, on which the browser acts —;
+     * {@link ElementKind#UNKNOWN} from a browser that cannot tell.
+     */
+    default ElementKind kindOf(Target target) throws BrowserException {
+        return ElementKind.UNKNOWN;
+    }
+
+    /**
      * What a field accepts, as the page itself says it, for the limit values a variant of a test types there: its
      * control ({@code textbox}, {@code spinbutton}, {@code combobox}…), its input type ({@code number}, {@code email}…,
      * empty for text), whether it is required, its {@code min}, {@code max} and {@code step} (empty when it has none), its

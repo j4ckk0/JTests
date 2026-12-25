@@ -247,6 +247,11 @@ public final class PlaywrightBrowser implements Browser {
     }
 
     @Override
+    public Browser.ElementKind kindOf(Target target) throws BrowserException {
+        return onOwner(() -> ElementKindReader.kindOf(locator(target).first()));
+    }
+
+    @Override
     public Browser.FieldLimits limits(Target target) throws BrowserException {
         return onOwner(() -> FieldReader.limits(locator(target).first()));
     }

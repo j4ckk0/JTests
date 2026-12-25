@@ -36,6 +36,9 @@ section as the notes.
   it by another name, and one of several alike — of fifteen “Add to Basket”, the one of the product the request names. When
   nothing tells them apart, the model is asked again, as before; a check is never helped so, since a text the page does
   not show may be the defect the test is there to find.
+- Build asks the model again when its action does not fit the element — an option selected in a link, a text typed in a
+  button, a click on a list of choices —, telling it what the element is and what fits it. Before, the browser failed on
+  the step and the request stopped there.
 
 ## 1.7.0
 
