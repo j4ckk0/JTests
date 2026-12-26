@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import com.sun.net.httpserver.HttpServer;
 
@@ -60,6 +61,8 @@ class MapTestBuilderTest {
     private static final String HOME = """
             <title>Shop</title><style>nav a { text-transform: uppercase } #more { display: none }</style>
             <nav><a href="/products">Our products</a> <a href="/guide">Guide</a> <a href="/contact">Contact us</a> <a href="/people">People</a> <a href="/order">Order</a>
+              <a href="/last">%%d seconds ago</a> <a href="/job">Job</a> <a href="/settings" onclick="return false">Settings</a>
+              <a href="/start?now=1" onclick="fetch('/start', { method: 'POST' }); return false">Start</a>
               <div aria-haspopup="menu" onclick="more.style.display = 'block'">More…<div id="more"><a href="/reports">Reports</a></div></div></nav>
             <h1>%s</h1><input name="q" placeholder="Search products">""";
     private static final String PRODUCT_FORM = "<form method='post' action='/products'><label>Name<input name='name' required></label>"
@@ -72,6 +75,16 @@ class MapTestBuilderTest {
               <button type="button" onclick="address.hidden = false">Add an address</button><button>Order now</button></form>
             <form method="post" action="/order" id="address" hidden><label>Street<input name="street"></label><button>Keep it</button></form>""";
 
+    /** A button that cannot be pressed until a choice is made, which only a person is told. */
+    private static final String JOB_FORM = """
+            <form method="post" action="/job"><label>Title<input name="title"></label>
+              <label><input type="radio" name="kind" value="s" onclick="send.disabled = false">Small job</label>
+              <label><input type="radio" name="kind" value="l" onclick="send.disabled = false">Large job</label><button id="send" disabled>Create</button></form>""";
+
+    /** How many pages it served: a link's name tells it, never twice the same. */
+    private static final AtomicInteger SERVED = new AtomicInteger();
+    /** How many times the link that starts something was let do it. */
+    private static final AtomicInteger STARTED = new AtomicInteger();
     /** The names of the products it holds: it takes each once. */
     private static final Set<String> TAKEN = ConcurrentHashMap.newKeySet();
     private static HttpServer server;
@@ -86,6 +99,7 @@ class MapTestBuilderTest {
             String sent = URLDecoder.decode(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8), StandardCharsets.UTF_8);
             String said = sent.replace("&", ", ").replace("<", "");
             boolean post = exchange.getRequestMethod().equals("POST");
+            if (post && exchange.getRequestURI().getPath().equals("/start")) STARTED.incrementAndGet();
             String page = switch (exchange.getRequestURI().getPath()) {
                 case "/" -> HOME.formatted("Welcome");
                 case "/products" -> HOME.formatted("Our products") + (post && TAKEN.add(sent.replaceAll("&.*", "")) ? "<p>Added: " + said + "</p>" : PRODUCT_FORM);
@@ -97,9 +111,14 @@ class MapTestBuilderTest {
                 // its heading and title are the first page's, its field that of every page but for what it asks
                 case "/people" -> HOME.formatted("Welcome").replace("Search products", "Search people");
                 case "/order" -> HOME.formatted("Your order") + (post ? "<p>Taken: " + said + "</p>" : ORDER_FORMS);
+                case "/last" -> HOME.formatted("The last order");
+                case "/job" -> HOME.formatted("A job") + (post ? "<p>Created: " + said + "</p>" : JOB_FORM);
+                case "/settings" -> HOME.formatted("All the settings");
+                case "/start" -> HOME.formatted("It is started");
                 case "/reports" -> HOME.formatted("Reports of the month");
                 default -> "";
             };
+            page = page.replace("%d seconds", SERVED.incrementAndGet() + " seconds");
             byte[] body = ("<!doctype html><html><head><meta charset='utf-8'></head><body>" + page + "</body></html>").getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "text/html; charset=utf-8");
             exchange.sendResponseHeaders(page.isEmpty() ? 404 : 200, body.length);
@@ -217,6 +236,28 @@ class MapTestBuilderTest {
         List<String> steps = steps("Keep it");
         assertTrue(steps.stream().anyMatch(step -> step.startsWith("click button \"Add an address\"")), steps.toString());
         assertTrue(steps.getLast().contains("Test-Street"), steps.toString());
+    }
+
+    @Test
+    void findsALinkWhoseNameChangesByWhereItLeads() {
+        Outcome last = DONE.entrySet().stream().filter(one -> one.getKey().endsWith("SECONDS AGO")).findFirst().orElseThrow().getValue();
+        assertNotNull(last.plan(), () -> last.why().english());
+        assertEquals("a[href=\"/last\"]:visible", last.plan().steps().getLast().action().target().text());
+        assertTrue(last.plan().request().startsWith("Click the link to \"/last\""), "it says what it does: " + last.plan().request());
+    }
+
+    @Test
+    void makesTheChoiceAFormCannotBeSentWithout() {
+        List<String> steps = steps("Create");
+        assertEquals(1, steps.stream().filter(step -> step.startsWith("tick ")).count(), steps.toString());
+        assertTrue(steps.get(2).contains("Small job"), steps.toString());
+    }
+
+    @Test
+    void neverLetsALinkActOnTheSite() {
+        assertEquals("mapTests.actsInstead", DONE.get("Open START").why().key());
+        assertEquals(0, STARTED.get());
+        assertEquals("mapTests.staysThere", DONE.get("Open SETTINGS").why().key());
     }
 
     @Test

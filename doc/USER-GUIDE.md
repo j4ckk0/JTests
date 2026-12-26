@@ -290,8 +290,11 @@ tests its map suggests, under *What users do* — each form filled and sent, the
 empty — and *Pages* — each page opened by its links. No language model is needed: JTests writes them, with the names the
 site's map holds. Tick some and *Build the N chosen tests*: JTests does each on the site, out of sight, some ten seconds
 each, and saves it only when every step works, each link leads where the map says, and what the test checks is there after
-its last step and was not before. The others say why they are not built: analyse the site again when it has changed. The
-tests go in a suite, *Proposed from the site*, and are tests like any other: run, demo, edit, export them. *Stop* ends
+its last step and was not before. The others say why they are not built: analyse the site again when it has changed. A
+test that only opens pages is built with the site's writes stopped: a link that does something, starts a job for one,
+rather than lead to a page is told so, and does nothing. A link whose name holds a number, which often changes (“Build 7,
+2 h ago”), is found by where it leads; in a form's radio buttons, the first choice is made. The tests go in a suite,
+*Proposed from the site*, and are tests like any other: run, demo, edit, export them. *Stop* ends
 the building after the test under way. When the site stops taking logins — many allow so many a minute —, JTests waits a
 minute and goes on. Never proposed: a form that asks for a
 password or a file, or shows a captcha, a way out, what deletes or closes something.

@@ -36,6 +36,7 @@ import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.port.Browser.BrowserException;
+import org.jtools.jtests.core.port.Browser.OutlineLink;
 import org.jtools.jtests.core.port.Browser.PageOutline;
 import org.jtools.jtests.core.port.Browsers;
 import org.jtools.jtests.core.sitemap.MapTests.Choose;
@@ -68,10 +69,11 @@ import org.jtools.jtests.core.step.Target;
  * on the site, out of sight, in a browser of its own logged in anew, every element found by its name in the map. A
  * test is made only when every move works, each link leads to the page the map says, and what the test checks is not
  * there before its last move and is there after: a check that holds whatever the site does tests nothing. Anything else
- * is answered with why, never repaired with another check. One builder makes a site's tests, in the map's order: a
- * required field left empty is tested only once the same form, complete, was taken and no longer showed that field. Its
- * check, that the field is still asked, then tells a form refused from one taken; it held before the form was sent, and
- * does not tell a refusal from a button that does nothing.
+ * is answered with why, never repaired with another check. A suggestion that only opens pages is done with the site's
+ * writes stopped, as the map was made: a link may do something rather than lead somewhere. One builder makes a site's
+ * tests, in the map's order: a required field left empty is tested only once the same form, complete, was taken and no
+ * longer showed that field. Its check, that the field is still asked, then tells a form refused from one taken; it held
+ * before the form was sent, and does not tell a refusal from a button that does nothing.
  */
 public final class MapTestBuilder {
 
@@ -104,8 +106,10 @@ public final class MapTestBuilder {
 
     /** The suggestion done on the site and written as a test of that class name, or why it is none. */
     public Outcome build(Suggestion suggestion, String className) {
-        try (Browser browser = browsers.launch(false)) {
-            return new Outcome(new Play(browser, suggestion).run(className), Said.NOTHING);
+        // a form a field is missing from is sent all the same: whether the site refuses it is the test
+        boolean readsOnly = !suggestion.writes() && suggestion.kind() != Kind.REQUIRED;
+        try (Browser browser = readsOnly ? browsers.launchToMap() : browsers.launch(false)) {
+            return new Outcome(new Play(browser, suggestion, readsOnly).run(className), Said.NOTHING);
         } catch (NotBuilt none) {
             return new Outcome(null, none.why.scrubbed(login::scrub));
         } catch (BrowserException failed) {
@@ -117,6 +121,9 @@ public final class MapTestBuilder {
     private final class Play {
         private final Browser browser;
         private final Suggestion suggestion;
+        private final boolean readsOnly;
+        /** The moves as they were done: a link may have been found otherwise than by its name. */
+        private final List<Move> moves = new ArrayList<>();
         private final List<PlanStep> steps = new ArrayList<>();
         /** What was typed, by its field. */
         private final Map<Target, String> typed = new LinkedHashMap<>();
@@ -126,8 +133,9 @@ public final class MapTestBuilder {
         private Shown checked;
         private URI origin;
 
-        Play(Browser browser, Suggestion suggestion) {
+        Play(Browser browser, Suggestion suggestion, boolean readsOnly) {
             this.browser = browser;
+            this.readsOnly = readsOnly;
             this.suggestion = suggestion;
             this.checked = suggestion.shown();
         }
@@ -136,12 +144,14 @@ public final class MapTestBuilder {
             Browser.Login done = browser.open(address, login);
             if (done.loggedIn() && done.steps().isEmpty() && browser.asksForLogin()) done = login.isEmpty() ? null : browser.logIn(login);
             if (done == null || !done.loggedIn()) throw new NotBuilt("mapTests.noLogin");
+            if (readsOnly) browser.onlyRead();
             String here = browser.outline().url();
             origin = WebAddress.originOf(URI.create(here));
             if (!suggestion.start().equals(key(here))) throw new NotBuilt("mapTests.startsElsewhere", suggestion.start(), String.valueOf(key(here)));
             BrowserStep start = URI.create(here).equals(address) ? null
                     : new BrowserStep(StepAction.NAVIGATE, null, login.scrub(here), "Go where the test starts.");
             for (Move move : suggestion.moves()) {
+                moves.add(move);
                 switch (move) {
                     case Follow follow -> follow(follow);
                     case Open open -> steps.add(PlanStep.of(done(StepAction.CLICK, one("button", open.button()), null, "Click “" + open.button() + "”.")));
@@ -151,25 +161,48 @@ public final class MapTestBuilder {
                     case Press press -> press(press);
                 }
             }
-            return new TestPlan(className, suggestion.request(checked), address, origin, done.steps(), false, start, stored());
+            return new TestPlan(className, suggestion.done(moves).request(checked), address, origin, done.steps(), false, start, stored());
         }
 
         private void follow(Follow follow) throws BrowserException, NotBuilt {
             PageOutline before = browser.outline();
             List<Shown> telling = follow.shown() == null ? List.of() : telling(before, follow.shown());
-            List<Target> links = browser.called("link", follow.link());
+            List<Target> links = links(follow);
             if (links.isEmpty() && !follow.menu().isEmpty()) {
                 BrowserStep opened = done(StepAction.CLICK, first(browser.called("", follow.menu()), follow.menu()), null, "Open the menu “" + follow.menu() + "”.");
-                links = browser.called("link", follow.link());
+                links = links(follow);
                 if (links.isEmpty()) throw new NotBuilt("mapTests.notFound", follow.link());
                 BrowserStep shown = new BrowserStep(StepAction.EXPECT_VISIBLE, scrubbed(links.getFirst()), null, "Check the menu shows “" + follow.link() + "”.");
                 browser.perform(shown);
                 steps.add(new PlanStep(opened, shown));
             }
             if (links.isEmpty()) throw new NotBuilt("mapTests.notFound", follow.link());
-            BrowserStep click = done(StepAction.CLICK, links.getFirst(), null, "Click the link “" + follow.link() + "”.");
-            leadsTo(browser.outline(), follow.to());
+            boolean byAddress = moves.getLast() instanceof Follow last && last.link().isEmpty();
+            browser.takeRefusedWrites();
+            BrowserStep click = done(StepAction.CLICK, links.getFirst(), null, byAddress ? "Click the link to " + follow.to() + "." : "Click the link “" + follow.link() + "”.");
+            PageOutline after = browser.outline();
+            if (Objects.equals(key(before.url()), key(after.url()))) {
+                throw new NotBuilt(browser.takeRefusedWrites().isEmpty() ? "mapTests.staysThere" : "mapTests.actsInstead", follow.link(), follow.to());
+            }
+            leadsTo(after, follow.to());
             steps.add(new PlanStep(click, follow.shown() == null ? null : check(telling)));
+        }
+
+        /**
+         * What finds the link: its name; or where it leads, when one address alone in view does. A name with a number
+         * often tells a state — "Build 7, 2 h ago" —, which the map read once: the page has another by now, or will
+         * have when the test runs. An address with a query is no better: it may hold what changes at each visit.
+         */
+        private List<Target> links(Follow follow) throws BrowserException {
+            List<Target> named = browser.called("link", follow.link());
+            if (follow.to().endsWith("?…") || !named.isEmpty() && follow.link().chars().noneMatch(Character::isDigit)) return named;
+            List<String> addresses = browser.outline().links().stream().filter(link -> link.visible() && !link.href().isBlank() && follow.to().equals(key(link.address())))
+                    .map(OutlineLink::href).distinct().toList();
+            if (addresses.size() != 1) return named;
+            Target byAddress = Target.of(Target.Kind.CSS, "a[href=\"" + addresses.getFirst().replace("\\", "\\\\").replace("\"", "\\\"") + "\"]:visible");
+            if (browser.count(byAddress) != 1) return named;
+            moves.set(moves.size() - 1, follow.byAddress());
+            return List.of(byAddress);
         }
 
         private void type(Type type) throws BrowserException, NotBuilt {

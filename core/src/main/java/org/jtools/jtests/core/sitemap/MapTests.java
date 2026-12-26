@@ -56,6 +56,9 @@ public final class MapTests {
             moves = List.copyOf(moves);
         }
 
+        /** The same test, its moves as they were done on the site. */
+        public Suggestion done(List<Move> moves) { return new Suggestion(kind, title, start, page, moves, shown, writes); }
+
         /** The test as a person asks it: its moves between semicolons, the last with what the site then shows. */
         public String request() { return request(shown); }
 
@@ -74,10 +77,13 @@ public final class MapTests {
     /**
      * A link followed to the page {@code to}: {@code menu} the button that shows it when the page hides it (empty when
      * no page tells of one), and what that page shows that the one before does not (null when the map holds nothing).
+     * An empty {@code link}: the one that leads to that page, whatever its name.
      */
     public record Follow(String link, String menu, String to, Shown shown) implements Move {
+        public Follow byAddress() { return new Follow("", menu, to, shown); }
+
         @Override
-        public String said() { return "click the link \"" + link + "\""; }
+        public String said() { return link.isEmpty() ? "click the link to \"" + to + "\"" : "click the link \"" + link + "\""; }
     }
 
     /** A form's button that shows another form. */
@@ -165,7 +171,9 @@ public final class MapTests {
     /** How a value made up for a text field begins: the page shows it nowhere else. */
     static final String OWN_VALUE = "Test-";
 
-    private record Field(String role, String name, String type, boolean required) {}
+    private record Field(String role, String name, String type, boolean required) {
+        boolean sameName(Field other) { return role.equals(other.role) && name.equals(other.name); }
+    }
 
     private final SiteMap map;
     /** The clicks that lead to each page from the first one, by the page's key. */
@@ -256,7 +264,7 @@ public final class MapTests {
         Move press = new Press(send.group(2), led == null ? "" : led.key());
         List<Suggestion> of = new ArrayList<>();
         List<Move> all = new ArrayList<>(before);
-        fields.stream().map(field -> filled(field, writes)).filter(Objects::nonNull).forEach(all::add);
+        all.addAll(filled(fields, writes));
         all.add(press);
         List<String> typed = fields.stream().filter(MapTests::typed).map(field -> value(field, writes)).filter(value -> value.startsWith(OWN_VALUE)).distinct().toList();
         // what a search shows is not known unless the analysis saw it: what is typed only stays in its field
@@ -265,7 +273,7 @@ public final class MapTests {
         if (shown != null) of.add(new Suggestion(Kind.FORM, send.group(2), start, page.key(), all, shown, writes));
         for (Field empty : fields.stream().filter(field -> field.required() && typed(field)).limit(MOST_REQUIRED).toList()) {
             List<Move> without = new ArrayList<>(before);
-            fields.stream().filter(field -> field != empty).map(field -> filled(field, false)).filter(Objects::nonNull).forEach(without::add);
+            without.addAll(filled(fields.stream().filter(field -> field != empty).toList(), false));
             without.add(press);
             of.add(new Suggestion(Kind.REQUIRED, send.group(2) + " without " + empty.name(), start, page.key(), without, new StillAsks(empty.role(), empty.name()), false));
         }
@@ -303,11 +311,33 @@ public final class MapTests {
         return names;
     }
 
+    /**
+     * What a user does with those fields. Of a run of radio buttons, one choice, the first is made: many forms cannot
+     * be sent before one is, and say so to a person only — their button cannot be pressed.
+     */
+    private static List<Move> filled(List<Field> fields, boolean creates) {
+        List<Move> moves = new ArrayList<>();
+        boolean chosen = false;
+        for (Field field : fields) {
+            boolean radio = field.role().equals("radio");
+            if (radio && !chosen) {
+                // another group's "Yes" is another button: which one a name finds is not known
+                chosen = fields.stream().filter(field::sameName).count() == 1;
+                if (chosen) moves.add(new Tick(field.role(), field.name()));
+            } else if (!radio) {
+                chosen = false;
+                Move move = filled(field, creates);
+                if (move != null) moves.add(move);
+            }
+        }
+        return moves;
+    }
+
     /** What a user does with that field, {@code creates}: in a form the site keeps; null for one left as it is, not being required. */
     private static Move filled(Field field, boolean creates) {
         if (typed(field)) return new Type(field.role(), field.name(), value(field, creates));
         return switch (field.role()) {
-            case "checkbox", "switch", "radio" -> field.required() ? new Tick(field.role(), field.name()) : null;
+            case "checkbox", "switch" -> field.required() ? new Tick(field.role(), field.name()) : null;
             case "combobox", "listbox" -> field.required() ? new Choose(field.role(), field.name()) : null;
             default -> null;
         };

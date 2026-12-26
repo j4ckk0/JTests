@@ -64,6 +64,14 @@ class MapTestsTest {
     }
 
     @Test
+    void makesTheFirstChoiceOfEachGroupOfRadioButtons() {
+        SiteMap.Form form = form("button \"Create\"", "textbox \"Name\"", "radio \"Small\"", "radio \"Large\"", "checkbox \"News\"", "radio \"Yes\"", "radio \"No\"",
+                "textbox \"Note\"", "radio \"Yes\"", "radio \"Later\"");
+        assertEquals(List.of("tick \"Small\"", "tick \"No\"", "tick \"Later\""), of(page("/", "Jobs", List.of(form))).getFirst().moves().stream()
+                .map(MapTests.Move::said).filter(said -> said.startsWith("tick")).toList(), "two are called Yes: neither is found by its name");
+    }
+
+    @Test
     void aSearchChecksThePageItLeadsTo() {
         List<Suggestion> tests = of(page("/", "Find", List.of(form("button \"Search\"", "textbox \"Name\"")), new SiteMap.Link("Search", "/results?…", "button")),
                 page("/results?…", "Results", List.of(form("button \"Search\"", "textbox \"Name\""))));
