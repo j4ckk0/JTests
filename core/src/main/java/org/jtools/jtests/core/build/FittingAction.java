@@ -21,11 +21,14 @@ package org.jtools.jtests.core.build;
  */
 
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import org.jtools.jtests.core.port.Browser.BrowserException;
 import org.jtools.jtests.core.port.Browser.ElementKind;
 import org.jtools.jtests.core.port.Browser;
+import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.InvalidStepException;
+import org.jtools.jtests.core.step.NextStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 
@@ -41,6 +44,9 @@ final class FittingAction {
 
     /** Roles a page may give a tick to, though a click is what they mostly take. */
     private static final Set<String> ALSO_TICKED = Set.of("option", "treeitem");
+
+    /** Words that ask for a click, in English or in French. */
+    private static final Pattern CLICK_ASKED = Pattern.compile("(?iu)(?<!\\p{L})(clic|cliqu|tap(?!e)|press|appu)");
 
     private FittingAction() {}
 
@@ -67,6 +73,18 @@ final class FittingAction {
         String misfit = "\"" + action.jsonName() + "\" does not fit " + target.describe() + ", which is " + named(kind) + ": " + why + ". ";
         throw new InvalidStepException(misfit + (checkAsked ? "The request asks to verify something: answer expect_visible or expect_text."
                 : fitting(kind) + " If the request asks to verify something, answer expect_visible or expect_text."));
+    }
+
+    /**
+     * The step, a click on a text field made the typing it stands for when the model gives with it a value the request
+     * holds: "change the phone number to 6085550000". Not when the request asks for a click.
+     */
+    static NextStep typing(NextStep next, String value, String request, Browser browser) throws BrowserException {
+        if (!(next instanceof NextStep.Proposed(BrowserStep step)) || step.action() != StepAction.CLICK || step.target() == null
+                || value.isEmpty() || CLICK_ASKED.matcher(request).find()
+                || !Pattern.compile("(?iu)(?<![\\p{L}\\p{N}])" + Pattern.quote(value) + "(?![\\p{L}\\p{N}])").matcher(request).find()
+                || browser.count(step.target()) != 1 || !takesText(browser.kindOf(step.target()))) return next;
+        return new NextStep.Proposed(new BrowserStep(StepAction.FILL, step.target(), value, step.caption()));
     }
 
     private static boolean isList(ElementKind kind) { return kind.tag().equals("select"); }

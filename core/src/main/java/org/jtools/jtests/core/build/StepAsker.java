@@ -96,7 +96,9 @@ final class StepAsker {
                             SiteMapPrompt.section(map, draft.goal(), page.url()),
                             page, refusal, model.maxTreeAndElementsChars(), draft.awaitsItsCheck()));
             try {
-                NextStep next = ListedElement.named(StepParser.parse(answer, site.origin()), page.elements(), draft.goal(), browser, site::scrub);
+                NextStep next = FittingAction.typing(
+                        ListedElement.named(StepParser.parse(answer, site.origin()), page.elements(), draft.goal(), browser, site::scrub),
+                        StepParser.valueIn(answer), draft.goal(), browser);
                 return new Asked(checked(next, expecting, absentAllowed, browser, page.ariaTree(), done,
                         draft.plan().firstStepNumber(), map, firstPage, page.url(), draft.goal()), page.elements());
             } catch (InvalidStepException invalid) {

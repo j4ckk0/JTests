@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.net.URI;
 import java.util.List;
 
 import org.jtools.jtests.core.port.Browser.ElementKind;
@@ -33,6 +34,7 @@ import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.InvalidStepException;
 import org.jtools.jtests.core.step.NextStep;
 import org.jtools.jtests.core.step.StepAction;
+import org.jtools.jtests.core.step.StepParser;
 import org.jtools.jtests.core.step.Target;
 import org.junit.jupiter.api.Test;
 
@@ -75,6 +77,22 @@ class FittingActionTest {
         assertDoesNotThrow(() -> FittingAction.check(StepAction.CLICK, FOUR_OPEN, showing(TEXT), false), "a click in a field opens its calendar");
         assertDoesNotThrow(() -> FittingAction.check(StepAction.SELECT, FOUR_OPEN, showing(ElementKind.UNKNOWN), false));
         assertDoesNotThrow(() -> FittingAction.check(StepAction.EXPECT_VISIBLE, FOUR_OPEN, showing(LIST), false), "a check fits anything");
+    }
+
+    private static StepAction typing(String answer, String request, ElementKind kind) throws Exception {
+        NextStep next = StepParser.parse(answer, URI.create("https://app.example"));
+        return ((NextStep.Proposed) FittingAction.typing(next, StepParser.valueIn(answer), request, showing(kind))).step().action();
+    }
+
+    @Test
+    void typesTheValueOfAClickOnATextField() throws Exception {
+        String click = "{\"action\":\"click\",\"target\":{\"by\":\"css\",\"text\":\"#telephone\"},\"value\":\"6085550000\",\"caption\":\"Change it\"}";
+        assertEquals(StepAction.FILL, typing(click, "Change the phone number to 6085550000", TEXT));
+        assertEquals(StepAction.CLICK, typing(click, "Change the phone number to 60855500001", TEXT), "a value the request does not give");
+        assertEquals(StepAction.CLICK, typing(click, "Clique sur le téléphone 6085550000", TEXT), "a click asked");
+        assertEquals(StepAction.CLICK, typing(click, "Change the phone number to 6085550000", LINK));
+        assertEquals(StepAction.CLICK, typing(click.replace("6085550000", ""), "Open the phone number", TEXT));
+        assertEquals(StepAction.FILL, typing(click, "Tape 6085550000 dans le téléphone", TEXT), "in French, to type");
     }
 
     @Test

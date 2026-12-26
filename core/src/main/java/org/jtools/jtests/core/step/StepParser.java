@@ -77,6 +77,16 @@ public final class StepParser {
         return fromJson(jsonObjectIn(answer), applicationOrigin, false);
     }
 
+    /** The value an answer gives, whatever its action: a click's step has none, though a model may give what to type. Empty for none. */
+    public static String valueIn(String answer) {
+        try {
+            String value = string(jsonObjectIn(answer), "value", MAX_VALUE);
+            return value == null ? "" : value.strip();
+        } catch (InvalidStepException none) {
+            return "";
+        }
+    }
+
     /**
      * A step stored in a plan, or one the user showed, read with the very checks a model's answer goes through: a
      * file, or a page's words, is not trusted either. Two things more are allowed than of a model: a {@code fill} with an
