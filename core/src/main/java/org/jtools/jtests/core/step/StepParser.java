@@ -61,6 +61,12 @@ public final class StepParser {
             .filter(action -> !action.isOfAField()).map(StepAction::jsonName).collect(Collectors.joining(", "));
     private static final String KINDS = Arrays.stream(Target.Kind.values()).map(Target.Kind::jsonName).collect(Collectors.joining(", "));
 
+    private static final Pattern LISTED = Pattern.compile("(?:- )?[a-z]+ [\"']");
+
+    /** Quotes a small model leaves bare in a string: an item told as the list tells it, an attribute's value in a selector. */
+    private static final Pattern BARE_ITEM = Pattern.compile("\" ?\\(of \"([^\"]*)\"\\)(?=\\s*[,}])");
+    private static final Pattern BARE_ATTRIBUTE = Pattern.compile("(\\[[\\w-]+[~|^$*]?=)\"([^\"\\]]*)\"]");
+
     private StepParser() {}
 
     /**
@@ -138,6 +144,8 @@ public final class StepParser {
         try {
             if (Json.parse(answer.substring(start, end + 1)) instanceof Map<?, ?> map) return map;
         } catch (RuntimeException malformed) {
+            String quoted = BARE_ATTRIBUTE.matcher(BARE_ITEM.matcher(answer).replaceAll(" (of '$1')\"")).replaceAll("$1'$2']");
+            if (!quoted.equals(answer)) return jsonObjectIn(quoted);
             throw new InvalidStepException("The JSON object is malformed: " + malformed.getMessage());
         }
         throw new InvalidStepException("The answer holds no JSON object.");
@@ -204,6 +212,8 @@ public final class StepParser {
     private static String asSelector(String listed) {
         String selector = listed.strip();
         if (selector.startsWith("css=")) selector = selector.substring(4);
+        // a whole line, its role and its name before: no selector, but the element it names is found in the list
+        if (LISTED.matcher(selector).lookingAt()) return selector;
         int item = selector.indexOf(" (of \"");
         return (item < 0 ? selector : selector.substring(0, item)).strip();
     }

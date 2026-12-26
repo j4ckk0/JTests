@@ -169,4 +169,14 @@ class StepParserTest {
         InvalidStepException refused = assertThrows(InvalidStepException.class, () -> parse(answer), answer);
         assertTrue(refused.getMessage().contains(why), refused.getMessage());
     }
+
+    @Test
+    void readsTheQuotesASmallModelLeavesBareInAString() throws Exception {
+        URI site = URI.create("https://app.example");
+        String item = "{\"action\": \"click\", \"target\": {\"by\": \"button\", \"text\": \"Add\" (of \"Banana Juice (1000ml)\")}, \"caption\": \"Add it\", \"value\": \"\"}";
+        assertEquals("Add (of 'Banana Juice (1000ml)')", ((NextStep.Proposed) StepParser.parse(item, site)).step().target().text());
+        String attribute = "{\"action\": \"click\", \"target\": {\"by\": \"css\", \"text\": \"input[name=\"q\"]\"}, \"caption\": \"Click it\"}";
+        assertEquals("input[name='q']", ((NextStep.Proposed) StepParser.parse(attribute, site)).step().target().text());
+        assertThrows(InvalidStepException.class, () -> StepParser.parse("{\"action\": \"click\" \"target\": 1}", site), "any other is still refused");
+    }
 }

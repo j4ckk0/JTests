@@ -222,7 +222,7 @@ final class StepAsker {
                 Target named = byRole(step.target(), tree);
                 if (named != null && browser.count(named) == 1) {
                     FittingAction.check(step.action(), named, browser, ChatReader.opensWithACheck(goal));
-                    return new NextStep.Proposed(asTheFieldTakesIt(new BrowserStep(step.action(), named, step.value(), step.caption()), browser, goal));
+                    return new NextStep.Proposed(browser.pressed(asTheFieldTakesIt(new BrowserStep(step.action(), named, step.value(), step.caption()), browser, goal)));
                 }
             }
             if (found == 0 && !step.action().isCheck()) {
@@ -239,7 +239,7 @@ final class StepAsker {
                         + " elements on the page; name exactly one element the snapshot shows.");
             }
             FittingAction.check(step.action(), step.target(), browser, ChatReader.opensWithACheck(goal));
-            return new NextStep.Proposed(asTheFieldTakesIt(step, browser, goal));
+            return new NextStep.Proposed(browser.pressed(asTheFieldTakesIt(step, browser, goal)));
         }
         return next;
     }

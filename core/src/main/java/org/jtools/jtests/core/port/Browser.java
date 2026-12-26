@@ -135,6 +135,14 @@ public interface Browser extends AutoCloseable {
     }
 
     /**
+     * The step on what a person presses for it: the label of a box the page hides to draw its own, which the browser
+     * cannot press; as it was for any other. A browser that cannot tell leaves it as it is.
+     */
+    default BrowserStep pressed(BrowserStep step) throws BrowserException {
+        return step;
+    }
+
+    /**
      * What a field accepts, as the page itself says it, for the limit values a variant of a test types there: its
      * control ({@code textbox}, {@code spinbutton}, {@code combobox}…), its input type ({@code number}, {@code email}…,
      * empty for text), whether it is required, its {@code min}, {@code max} and {@code step} (empty when it has none), its

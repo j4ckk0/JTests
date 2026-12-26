@@ -23,6 +23,7 @@ package org.jtools.jtests.core.build;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -33,6 +34,7 @@ import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.InvalidStepException;
 import org.jtools.jtests.core.step.NextStep;
+import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 
 /**
@@ -46,6 +48,12 @@ final class ListedElement {
     /** A line of the list: its role, its name, and the item it belongs to when several share its name. */
     private static final Pattern LINE = Pattern.compile("(?:- )?(\\S+) \"(.*?)\"(?: css=.*?)?(?: \\(of \"(.*)\"\\))?");
 
+    /** A line of the list copied as the target's text: {@code button 'Add to Basket' (of 'Banana Juice')}, its role and its item there or not. */
+    private static final Pattern COPIED = Pattern.compile("(?:- )?(?:([a-z]+) )?[\"'](.+?)[\"'](?: css=.*?)?(?: \\(of [\"'](.+?)[\"']?\\)?)?|(.+?) \\(of [\"'](.+?)[\"']?\\)?");
+    private static final Pattern LABELLED = Pattern.compile("(button)?\\[aria-label=[\"'](.+?)[\"']]");
+    /** What a click presses: a page draws a link as a button and a button as a link, and a model takes one for the other. */
+    private static final Set<String> PRESSED = Set.of("link", "button");
+
     private ListedElement() {}
 
     /**
@@ -56,13 +64,45 @@ final class ListedElement {
     static NextStep named(NextStep next, String elements, String request, Browser browser, UnaryOperator<String> scrub)
             throws InvalidStepException, BrowserException {
         if (!(next instanceof NextStep.Proposed(BrowserStep step)) || step.target() == null || step.action().isCheck()) return next;
-        Target target = step.target();
-        if (target.kind() == Target.Kind.CSS || target.kind() == Target.Kind.TEST_ID || StepAsker.counted(target, browser) == 1) return next;
-        int number = numberOf(target, elements, request);
+        int number = copied(step.target(), elements);
+        if (number == 0) {
+            Target target = labelled(step.target());
+            if (target.kind() == Target.Kind.CSS || target.kind() == Target.Kind.TEST_ID || StepAsker.counted(step.target(), browser) == 1) return next;
+            number = numberOf(target, elements, request);
+            if (number == 0 && step.action() == StepAction.CLICK && target.kind() == Target.Kind.ROLE && PRESSED.contains(target.role())) {
+                number = numberOf(Target.role(target.role().equals("link") ? "button" : "link", target.text()), elements, request);
+            }
+        }
         Target listed = number == 0 ? null : browser.listed(number);
         if (listed == null) return next;
         return new NextStep.Proposed(new BrowserStep(step.action(), new Target(listed.kind(), listed.role(), scrub.apply(listed.text())),
                 step.value(), step.caption()));
+    }
+
+    /** A selector that says no more than a label — {@code button[aria-label="Add to Basket"]} —, as that name: several may have it. */
+    private static Target labelled(Target target) {
+        Matcher label = LABELLED.matcher(target.text());
+        return target.kind() != Target.Kind.CSS || !label.matches() ? target
+                : label.group(1) == null ? Target.of(Target.Kind.TEXT, label.group(2)) : Target.role("button", label.group(2));
+    }
+
+    /** The number of the line the target's text copies, its item told; 0 when it copies none, or one that several lines are. */
+    static int copied(Target target, String elements) {
+        Matcher copy = COPIED.matcher(target.text().strip());
+        if (!copy.matches()) return 0;
+        String role = copy.group(1), name = copy.group(2) == null ? copy.group(4) : copy.group(2);
+        String item = copy.group(2) == null ? copy.group(5) : copy.group(3);
+        if (role == null && item == null) return 0;
+        String[] lines = elements.split("\n");
+        int number = 0;
+        for (int i = 0; i < lines.length; i++) {
+            Matcher line = LINE.matcher(lines[i].strip());
+            if (!line.matches() || !plain(line.group(2)).equals(plain(name)) || role != null && !role.equals(line.group(1))) continue;
+            if (item != null && (line.group(3) == null || !plain(line.group(3)).equals(plain(item)))) continue;
+            if (number != 0) return 0;
+            number = i + 1;
+        }
+        return number;
     }
 
     /** The number, from 1, of the line of the element meant; 0 when none is, or several are as likely. */

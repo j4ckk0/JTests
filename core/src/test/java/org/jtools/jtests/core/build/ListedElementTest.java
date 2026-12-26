@@ -73,6 +73,35 @@ class ListedElementTest {
     }
 
     @Test
+    void findsTheLineAModelCopiesWhole() {
+        for (String copy : new String[] {"button 'Add to Basket' (of 'Banana Juice (1000ml')", "button \"Add to Basket\" (of \"Banana Juice (1000ml)\")",
+                "Add to Basket (of 'Banana Juice (1000ml)')", "- button \"Add to Basket\" (of \"Banana Juice (1000ml)\")"}) {
+            assertEquals(3, ListedElement.copied(Target.of(Target.Kind.CSS, copy), ELEMENTS), copy);
+        }
+        assertEquals(1, ListedElement.copied(Target.of(Target.Kind.CSS, "link \"VETERINARIANS\""), ELEMENTS));
+        for (String none : new String[] {"button 'Add to Basket'", "button 'Add to Basket' (of 'Cherry Juice')", "#open", "a[title='x']", "Add to Basket", "link \"trial/box\" (of \"trial/box\")"}) {
+            assertEquals(0, ListedElement.copied(Target.of(Target.Kind.CSS, none), ELEMENTS), none);
+        }
+    }
+
+    @Test
+    void readsASelectorThatFitsSeveralAsTheNameItSays() throws Exception {
+        NextStep.Proposed add = step(StepAction.CLICK, Target.of(Target.Kind.CSS, "button[aria-label=\"Add to Basket\"]"));
+        assertEquals(step(StepAction.CLICK, Target.of(Target.Kind.CSS, "#element-3-of-bob")),
+                ListedElement.named(add, ELEMENTS, "Add the banana juice to the basket", finding(15), text -> text));
+        assertSame(add, ListedElement.named(add, ELEMENTS, "Add a juice to the basket", finding(15), text -> text), "nothing tells them apart");
+        assertSame(add, ListedElement.named(add, ELEMENTS, "Add the banana juice to the basket", finding(1), text -> text), "found as it is");
+    }
+
+    @Test
+    void takesAButtonForALinkOnlyWhenItIsClickedAndNoLinkHasTheName() throws Exception {
+        NextStep.Proposed click = step(StepAction.CLICK, Target.role("link", "Open"));
+        assertEquals(step(StepAction.CLICK, Target.of(Target.Kind.CSS, "#element-7-of-bob")), ListedElement.named(click, ELEMENTS, "open it", finding(0), text -> text));
+        NextStep.Proposed hover = step(StepAction.HOVER, Target.role("link", "Open"));
+        assertSame(hover, ListedElement.named(hover, ELEMENTS, "open it", finding(0), text -> text));
+    }
+
+    @Test
     void changesOnlyAnActionWhoseTargetDoesNotFindOneElement() throws Exception {
         NextStep.Proposed click = step(StepAction.CLICK, Target.role("link", "VETERINARIANS"));
         assertEquals(step(StepAction.CLICK, Target.of(Target.Kind.CSS, "#element-1-of-{{username}}")),

@@ -253,6 +253,11 @@ public final class PlaywrightBrowser implements Browser {
     }
 
     @Override
+    public BrowserStep pressed(BrowserStep step) throws BrowserException {
+        return onOwner(() -> StyledBox.pressed(step, this::locator, credentials));
+    }
+
+    @Override
     public Browser.FieldLimits limits(Target target) throws BrowserException {
         return onOwner(() -> FieldReader.limits(locator(target).first()));
     }

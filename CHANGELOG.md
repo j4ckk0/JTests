@@ -51,6 +51,9 @@ section as the notes.
 - A step that types, chooses or ticks no longer stays without an expected result when the model finds none that holds:
   JTests checks that the field holds the value, the option is chosen or the box is ticked, and the chat says so. Never for
   the login or a password. An earlier version of JTests cannot read a test with such a check.
+- Build adds a step where it added none: a box the page hides to draw its own is ticked by its label, as a person does,
+  where the browser waited 15 seconds and gave up; a button the model calls a link is found, and the other way round; an
+  element the model copies whole from the page's list, with the item it belongs to, is understood.
 
 ## 1.7.0
 
