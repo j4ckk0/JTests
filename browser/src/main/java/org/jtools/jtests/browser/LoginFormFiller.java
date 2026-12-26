@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 
+import com.microsoft.playwright.ElementHandle;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.PlaywrightException;
@@ -60,10 +61,18 @@ final class LoginFormFiller {
     private static final List<String> SUBMIT_IN_FORM = List.of("button[type=submit]:visible", "input[type=submit]:visible", "button:not([type]):visible");
     private static final Pattern SUBMIT_NAME = Pattern.compile(
             "log ?in|sign ?in|connexion|se connecter|s'identifier|continue|continuer|next|suivant|submit|valider|ok", Pattern.CASE_INSENSITIVE);
-    /** The selector of an element of its own: #id, else tag[name="…"], else null (ownTarget then uses its tag and type). */
-    private static final String OWN_SELECTOR = """
-            el => el.id ? '#' + CSS.escape(el.id)
-                : el.name ? el.tagName.toLowerCase() + '[name="' + el.name.replace(/["\\\\]/g, '\\\\$&') + '"]' : null
+    /**
+     * The selectors that may find an element again on the page loaded anew, best first: its id — but one that holds a
+     * figure, which a site's framework may well make up at each load ({@code #input-r7}) —, its name, its type.
+     */
+    private static final String OWN_SELECTORS = """
+            el => {
+              const tag = el.tagName.toLowerCase(), found = [];
+              if (el.id && !/[0-9:]/.test(el.id)) found.push('#' + CSS.escape(el.id));
+              if (el.name) found.push(tag + '[name="' + el.name.replace(/["\\\\]/g, '\\\\$&') + '"]');
+              found.push(tag + (el.type ? '[type=' + el.type + ']' : '') + ':visible');
+              return found;
+            }
             """;
     private static final double FIELD_WAIT_MS = 8_000, LEAVE_WAIT_MS = 10_000;
     /** How long a login form drawn by the page's scripts after it loaded is waited for, before the page is taken as having none. */
@@ -193,12 +202,36 @@ final class LoginFormFiller {
         return named.count() > 0 ? named.first() : null;
     }
 
+    /**
+     * The target that finds that element, tried now as the saved test will: the first of what it finds is the element
+     * itself — "the first button in view" may be the one that shows the password.
+     */
     private static Target ownTarget(Locator element) {
-        Object own = element.evaluate(OWN_SELECTOR);
-        if (own instanceof String selector && element.page().locator(selector).count() == 1) {
-            return Target.of(Target.Kind.CSS, selector);
+        Page page = element.page();
+        ElementHandle own = element.elementHandle();
+        for (Object selector : (List<?>) element.evaluate(OWN_SELECTORS)) {
+            if (isFirst(page.locator((String) selector), own)) return Target.of(Target.Kind.CSS, (String) selector);
         }
-        String type = String.valueOf(element.evaluate("el => el.tagName.toLowerCase() + (el.type ? '[type=' + el.type + ']' : '')"));
-        return Target.of(Target.Kind.CSS, type + ":visible");
+        String text = String.valueOf(element.evaluate("el => (el.innerText || '').trim()"));
+        if ("BUTTON".equals(element.evaluate("el => el.tagName")) && !text.isEmpty()
+                && isFirst(page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName(text).setExact(true)), own)) {
+            return Target.role("button", text);
+        }
+        return Target.of(Target.Kind.CSS, String.valueOf(element.evaluate(PLACE)));
+    }
+
+    /** An element by its place under the page's body: the last resort. */
+    private static final String PLACE = """
+            el => {
+              const path = [];
+              for (let at = el; at && at !== document.body; at = at.parentElement) {
+                path.unshift(at.tagName.toLowerCase() + ':nth-child(' + ([...at.parentElement.children].indexOf(at) + 1) + ')');
+              }
+              return ['body', ...path].join(' > ');
+            }
+            """;
+
+    private static boolean isFirst(Locator found, ElementHandle element) {
+        return found.count() > 0 && Boolean.TRUE.equals(found.first().evaluate("(first, element) => first === element", element));
     }
 }

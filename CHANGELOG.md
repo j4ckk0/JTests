@@ -48,6 +48,9 @@ section as the notes.
   answers it so, and the address was refused as none.
 - JTests logs in on a page that opens a dialog over its login form, a welcome or a choice of cookies: it closes the dialog
   first, a step the test repeats. It never accepts anything for you: a dialog that can only be accepted is left open.
+- A saved test logs in again on sites that make up their fields' ids at each load, or whose login form shows another
+  button first, such as the one that shows the password: it could build, then never log in when run. A test built before
+  keeps its old login steps: build it again.
 - A step that types, chooses or ticks no longer stays without an expected result when the model finds none that holds:
   JTests checks that the field holds the value, the option is chosen or the box is ticked, and the chat says so. Never for
   the login or a password. An earlier version of JTests cannot read a test with such a check.
