@@ -45,7 +45,10 @@ class PlaywrightSpecWriterTest {
                 PlaywrightSpecWriter.statement(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Email"), "me+{{username}}", "")));
         assertEquals("await expect(page.getByRole('status', { name: 'Saved', exact: true }).first()).toContainText('Tea');",
                 PlaywrightSpecWriter.statement(new BrowserStep(StepAction.EXPECT_TEXT, Target.role("status", "Saved"), "Tea", "")));
+        assertEquals("await page.getByLabel('Name', { exact: true }).first().fill('Test-' + RUN_NUMBER);",
+                PlaywrightSpecWriter.statement(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Name"), "Test-{{run}}", "")));
         Target size = Target.of(Target.Kind.TEST_ID, "size");
+        assertEquals("await expect(page).toHaveTitle('The guide');", PlaywrightSpecWriter.statement(new BrowserStep(StepAction.EXPECT_TITLE, null, "The guide", "")));
         assertEquals("await expect(page.getByTestId('size').first()).toHaveValue('L');", PlaywrightSpecWriter.statement(new BrowserStep(StepAction.EXPECT_VALUE, size, "L", "")));
         assertEquals("await expect(page.getByTestId('size').first().locator('option:checked').first()).toHaveText('L');",
                 PlaywrightSpecWriter.statement(new BrowserStep(StepAction.EXPECT_SELECTED, size, "L", "")));

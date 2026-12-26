@@ -366,6 +366,29 @@ export interface DocumentTests {
   proposals: ProposedTest[];
 }
 
+/** A test proposed from the site's map: its key, what it does and checks, the saved test it became, why it could not be built. */
+export interface SiteProposal {
+  key: string;
+  kind: 'form' | 'required' | 'page';
+  title: string;
+  does: string;
+  /** Whether it leaves something on the site, when it is built and at each run. */
+  writes: boolean;
+  test: string;
+  why: string;
+}
+
+/** The tests proposed from a site's map, what the site is for, and the building under way or the last. */
+export interface SiteProposals {
+  site: string;
+  purpose: string;
+  analysedAt: string;
+  complete: boolean;
+  suite: string;
+  building: { running: boolean; title: string; done: number; of: number; pausing: boolean; note: string };
+  tests: SiteProposal[];
+}
+
 /** A site's documents: whether one would first be let go to a model not on this computer, the reading under way or the last, and what was proposed. */
 export interface DocumentsAnswer {
   site: string;
@@ -785,6 +808,25 @@ export class ApiService {
   /** Forgets what was proposed from a document; its tests and its suite stay. */
   deleteDocument(site: string, document: string): Observable<DocumentsAnswer> {
     return this.http.post<DocumentsAnswer>('api/documents/delete', { site, document });
+  }
+
+  /** The tests proposed from the site's map. */
+  proposedTests(site: string): Observable<SiteProposals> {
+    return this.http.get<SiteProposals>('api/proposed', { params: { site } });
+  }
+
+  /** Starts building the proposed tests of those keys, out of sight. */
+  buildProposed(site: string, tests: string[]): Observable<SiteProposals> {
+    return this.http.post<SiteProposals>('api/proposed/build', { site, tests });
+  }
+
+  stopProposed(site: string): Observable<SiteProposals> {
+    return this.http.post<SiteProposals>('api/proposed/stop', { site });
+  }
+
+  /** Asks the model what the site is for. */
+  askPurpose(site: string): Observable<SiteProposals> {
+    return this.http.post<SiteProposals>('api/proposed/purpose', { site });
   }
 
   /** Lets the site's variants send its forms, or no longer. */

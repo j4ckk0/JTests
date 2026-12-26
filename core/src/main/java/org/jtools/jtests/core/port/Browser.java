@@ -99,6 +99,16 @@ public interface Browser extends AutoCloseable {
         return null;
     }
 
+    /**
+     * The targets that find, each alone, the elements in view the site's map calls that: a {@code link}, a {@code
+     * heading}, a {@code button}, a field's role; an empty role for whatever opens a menu. The map names an element as a
+     * person reads it, which is not always the name a target finds it by. In the page's order, those that cannot be
+     * pressed or filled left out; empty when the page shows none.
+     */
+    default List<Target> called(String role, String name) throws BrowserException {
+        return List.of();
+    }
+
     /** Whether the page shows a login form now: a password field in view. */
     boolean asksForLogin() throws BrowserException;
 

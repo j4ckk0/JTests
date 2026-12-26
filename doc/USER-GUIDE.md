@@ -142,14 +142,12 @@ the links they hold, takes the routes of a single-page application (`#/cart`) as
 numbered kind (`/orders/12`). It fills forms — with the same values each time: *Test*, `test@example.com`, today's
 date, a box checked, a list's first choice — and presses their buttons for the sub-forms and pages they show (*Next*,
 *Add an address*), but never the one that sends the form (*Save*, *Send*, *Publish*…), never a form that asks for a
-password or a file, and never a link like *Log out*, *Reset* or *Delete*, nor one that changes the language
-(*Français*, `?lang=fr`): a site may keep it for your account. It reads every page first, then opens the menus and
-presses the buttons, for 3 minutes and 30 pages at most. **It changes nothing on the site**: once
+password or a file, and never a link like *Log out*, *Reset* or *Delete*. **It changes nothing on the site**: once
 logged in, its browser sends the site nothing but reads (GET); any other request — a form sent, a script's POST,
 PUT or DELETE — is stopped before it leaves, whatever the button is called, and no service worker nor WebSocket
 reaches the site. It writes the site's `site.md`: each page, what it shows — its forms with their fields, a sub-form
 with the button that showed it, what a button sent that it stopped (*button "Preview" → POST /reports/preview*) —,
-where its links lead, your username in an address written `{{username}}`; then the language model says what each page is for and what people call it (*products*,
+where its links lead; then the language model says what each page is for and what people call it (*products*,
 *catalogue*…). A site that reads its data with POST (GraphQL, some searches) shows less of it to the analysis; one
 that keeps a session alive with POST may log it out sooner — the map then says where it stopped.
 
@@ -284,8 +282,26 @@ the rows checked that the filter shows, never to one it hides.
 | **Documents** | The documents read for the site; *+ Add a document* (*Choose a document…*: the document is shown once read). Check some to *Forget the proposals*. The document chosen beside the list: *1. Tick the tests you want* (*Edit*, *Starts after*), *2. Build them* (*Build the N chosen tests*); *Open the suite*, *Forget the proposals* (below). |
 | **Runs** | The runs, newest first, each with its result. Check some to *Delete* them, their screenshots with them (a run under way has no box). The run chosen beside the list, live: each step's result as it ends, a failure's message, trace and screenshot, the output, the bug report (Markdown); *Stop* while under way, *Delete* once ended. A test whose last result was a run deleted shows the run before it. |
 | **Demos** | The demos' movies in the exports folder, newest first, every site's — those of the site in use marked. Check some to *Delete* them. The movie chosen beside the list: played in the page (an MP4 without H.264 cannot be, in a web browser: download it, or convert it), *Download*, *Delete*, *Convert to another format* (GIF, MP4 or WebM, written beside it by FFmpeg), and FFmpeg's panel. *+ New demo*: a test of the site, its format (GIF, or MP4 and WebM with FFmpeg) and its pace, then *Play and film*: the demo is played in a browser window and filmed — *Stop* ends it there —, its movie opened once written. |
-| **Sites** | The sites, the one in use marked; *+ New site*. Check some to *Delete* them: a site with tests or suites is refused, those before it deleted. The site chosen beside the list: *Use this site*, *Open the site*, *Delete*; its name and address; its login for the session (give, change or forget it); its map — analyse it, and *See it*: the pages and your notes for the model. |
+| **Sites** | The sites, the one in use marked; *+ New site*. Check some to *Delete* them: a site with tests or suites is refused, those before it deleted. The site chosen beside the list: *Use this site*, *Open the site*, *Delete*; its name and address; its login for the session (give, change or forget it); its map — analyse it, and *See it*: the pages and your notes for the model —; *Proposed tests*: those its map suggests, to tick and build (below). |
 | **Language model** | An integrated model — *Download a model…* (llama.cpp and Qwen3-1.7B, fetched from their authors) or *Import a model…* (llama.cpp's release archive, then a GGUF model, each downloaded by you, by its path on this computer), then *Use it* or *Delete*, or tick several to delete them at once (one carried beside the program has no box) —; Ollama (its address and a model); a server (its address, model and key); or Claude (`claude-opus-5-5`, your API key). |
+
+**Proposed tests**: tests from the site itself. Once a site is analysed, *Sites* ▸ the site ▸ *Proposed tests* lists the
+tests its map suggests, under *What users do* — each form filled and sent, then the same with a required field left
+empty — and *Pages* — each page opened by its links. No language model is needed: JTests writes them, with the names the
+site's map holds. Tick some and *Build the N chosen tests*: JTests does each on the site, out of sight, some ten seconds
+each, and saves it only when every step works, each link leads where the map says, and what the test checks is there after
+its last step and was not before. The others say why they are not built: analyse the site again when it has changed. The
+tests go in a suite, *Proposed from the site*, and are tests like any other: run, demo, edit, export them. *Stop* ends
+the building after the test under way. When the site stops taking logins — many allow so many a minute —, JTests waits a
+minute and goes on; running many such tests at once may meet that limit too. Never proposed: a form that asks for a
+password or a file, or shows a captcha, a way out, what deletes or closes something.
+
+A test marked *leaves something on the site* creates it when it is built and again at each run; its name ends with a number
+drawn at each run (`{{run}}` in the step's value), so that the site never holds it already. JTests does not delete what it
+created: use a test site. A test of a field left empty sends the whole form once when it is built, to know that the site
+takes it. Such a test checks that the site still asks for the field: it does not tell a refusal from a button that does
+nothing. *Ask the model* has the language model chosen say in one sentence what the site is for, from the titles, links
+and buttons of its map: it chooses none of the tests.
 
 **Documents**: tests from a document. Under *Documents* in the menu, give JTests a user manual or a specification of the
 site, as a Word (.docx), LibreOffice Writer (.odt), PDF, text, Markdown or HTML file. An older Word file (.doc) or an
@@ -399,6 +415,7 @@ sites.json                       the sites: name, address — never a login
 sites/<site>/java/<Name>.java    the tests and the suites: what is shown, and what runs (edit them by hand if you wish)
 sites/<site>/tests/<Name>.json   a test's plan: its steps, each with its expected result, and its request
 sites/<site>/site.md             the site's map, with your notes for the model — yours to read and to write in
+sites/<site>/proposed.json       which of the tests proposed from the map were built, and what the site is for
 sites/<site>/suites/<Name>.json  a suite: its title, its tests in order — its .java is written from it
 sites/<site>/documents/<Name>.json  the tests proposed from a document: their requests, which you chose, which were built — never the document
 sites/<site>/runs/<id>.json      each run: its results, the end of its output — scrubbed of the login

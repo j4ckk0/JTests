@@ -50,7 +50,7 @@ public final class SiteMapMarkdown {
     private static final String ABOUT = "About the site: ";
     private static final String DESCRIBED_BY = "Purposes and other names written by: ";
     private static final Pattern CONTROL = Pattern.compile("[a-z]+ \"[^\"]*\"(?: ×\\d+)?");
-    private static final Pattern LINK = Pattern.compile("(?:([a-z]+) )?\"([^\"]*)\" → (\\S+)");
+    private static final Pattern LINK = Pattern.compile("(?:([a-z]+) )?\"([^\"]*)\" → (\\S+)(?: \\(in the menu \"([^\"]*)\"\\))?");
     /**
      * A form's line: its name, when it has one, its fields, the button that sends it, the button of another form that
      * showed it, and the writes its buttons sent that the analysis stopped; a file of 1.4 has the first three only.
@@ -92,7 +92,8 @@ public final class SiteMapMarkdown {
                         .append(form.writesStopped().isEmpty() ? "" : " — " + WRITES_STOPPED + String.join(SEPARATOR, form.writesStopped())).append('\n');
             }
             if (!page.links().isEmpty()) {
-                md.append("- Links: ").append(String.join(SEPARATOR, page.links().stream().map(link -> link.describe() + " → " + link.to()).toList()))
+                md.append("- Links: ").append(String.join(SEPARATOR, page.links().stream().map(link -> link.describe() + " → " + link.to()
+                        + (link.menu().isEmpty() ? "" : " (in the menu \"" + link.menu() + "\")")).toList()))
                         .append('\n');
             }
             md.append('\n');
@@ -193,7 +194,7 @@ public final class SiteMapMarkdown {
                 for (String written : line.substring(9).split(SEPARATOR)) {
                     Matcher link = LINK.matcher(written.strip());
                     if (link.matches() && PageKey.WRITTEN.matcher(link.group(3)).matches()) {
-                        links.add(new SiteMap.Link(link.group(2), link.group(3), link.group(1)));
+                        links.add(new SiteMap.Link(link.group(2), link.group(3), link.group(1), link.group(4)));
                     }
                 }
             }

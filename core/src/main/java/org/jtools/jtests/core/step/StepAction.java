@@ -56,7 +56,9 @@ public enum StepAction {
     /** A check of JTests' own: the box is ticked. */
     EXPECT_TICKED(true, false),
     /** A check of JTests' own: the box is not ticked. */
-    EXPECT_UNTICKED(true, false);
+    EXPECT_UNTICKED(true, false),
+    /** A check of JTests' own: the page's title, in the browser's tab, is the value. For a page no text of its own tells. */
+    EXPECT_TITLE(false, true);
 
     private final boolean needsTarget;
     private final boolean needsValue;
@@ -76,11 +78,13 @@ public enum StepAction {
     public boolean needsValue() { return needsValue; }
 
     /** Whether the step checks the page rather than acts on it. */
-    public boolean isCheck() { return this == EXPECT_VISIBLE || this == EXPECT_TEXT || isOfAField(); }
+    public boolean isCheck() { return this == EXPECT_VISIBLE || this == EXPECT_TEXT || isJTestsOwn(); }
+
+    /** Whether only JTests writes it: a model is never told of it, and is refused it ({@link StepParser#parse}). */
+    public boolean isJTestsOwn() { return isOfAField() || this == EXPECT_TITLE; }
 
     /**
-     * Whether the step checks what a field holds: a check JTests writes for its own step, when the model finds none. A
-     * model is never told of it, and is refused it ({@link StepParser#parse}).
+     * Whether the step checks what a field holds: a check JTests writes for its own step, when the model finds none.
      */
     public boolean isOfAField() {
         return this == EXPECT_VALUE || this == EXPECT_SELECTED || this == EXPECT_TICKED || this == EXPECT_UNTICKED;

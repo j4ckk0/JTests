@@ -94,6 +94,11 @@ Do this once per site, before your first test. It makes the model find pages far
 JTests never clicks *Log out*, nor anything that deletes, while it maps the site. The pages your tests reach behind a
 button, such as a checkout's, are added to the map as you build.
 
+**Tests to start with.** Once the site is analysed, its page in **Sites** has **Proposed tests**: the tests JTests can
+make from the map alone. Tick the ones you want and click **Build the chosen tests**; JTests tries each on the site and
+keeps those that work, in a suite. The ones marked **leaves something on the site** create it, at each run: use a test
+site.
+
 ## 5. Build a test in the chat
 
 ![Build: the site and its map, the test, the chat that built it, and its actions](images/build.png)

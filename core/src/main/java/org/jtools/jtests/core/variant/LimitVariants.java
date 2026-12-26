@@ -35,7 +35,8 @@ import org.jtools.jtests.core.variant.LimitValues.LimitValue;
 /**
  * The variants of a test that type limit values ({@link LimitValues}): for each step that types in a field or chooses
  * in a list, one test per value, the base's plan with that step's value alone changed — its login, its other steps and
- * their checks as they are. Never a step whose value holds the login ({@code {{username}}}, {@code {{password}}}).
+ * their checks as they are. Never a step whose value holds the login ({@code {{username}}},
+ * {@code {{password}}}) or the run's number ({@code {{run}}}): one value for all would be refused the second time.
  */
 public final class LimitVariants {
 

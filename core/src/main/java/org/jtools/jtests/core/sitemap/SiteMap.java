@@ -27,6 +27,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Queue;
 
@@ -86,14 +87,29 @@ public record SiteMap(String origin, String analysedAt, String stoppedShort, Lis
     /**
      * A link of a page: its name, and the key of the page it leads to; {@code by} is empty for a link, and for a
      * button or field that leads there — one a test used, or a form's button the analysis pressed —, its role or how
-     * the test found it: {@code button}, {@code label}.
+     * the test found it: {@code button}, {@code label}. {@code menu}: the button that shows the link, for one the page
+     * hides until its menu is opened; empty for a link in view. The same link in a menu and in view is one link.
      */
-    public record Link(String name, String to, String by) {
+    public record Link(String name, String to, String by, String menu) {
         public Link {
             by = by == null ? "" : by;
+            menu = menu == null ? "" : menu;
         }
 
+        public Link(String name, String to, String by) { this(name, to, by, ""); }
+
         public Link(String name, String to) { this(name, to, ""); }
+
+        /** This link, shown once that button is pressed. */
+        public Link inTheMenu(String button) { return new Link(name, to, by, button); }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Link link && name.equals(link.name) && to.equals(link.to) && by.equals(link.by);
+        }
+
+        @Override
+        public int hashCode() { return Objects.hash(name, to, by); }
 
         /** Whether a button or a field leads there, not a link: a way the analysis' links alone would lose. */
         public boolean byAControl() { return !by.isEmpty(); }

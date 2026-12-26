@@ -32,6 +32,7 @@ import org.jtools.jtests.core.WebAddress;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.step.BrowserStep;
+import org.jtools.jtests.core.step.RunNumber;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 
@@ -49,7 +50,10 @@ public final class JUnitTestWriter {
     public static final String PASSWORD_FIELD = "input[type=password]:visible";
     /** How long the login form must stay gone for the login to count as done: as long as the browser's login waits. */
     public static final long LOGIN_GONE_FOR_MS = 1_500;
-    private static final Pattern PLACEHOLDER = Pattern.compile(Pattern.quote(BrowserStep.USERNAME) + "|" + Pattern.quote(BrowserStep.PASSWORD));
+    private static final Pattern PLACEHOLDER = Pattern.compile(Pattern.quote(BrowserStep.USERNAME) + "|" + Pattern.quote(BrowserStep.PASSWORD)
+            + "|" + Pattern.quote(BrowserStep.RUN));
+    /** The generated class's number of this run: in a value where the plan has {@link BrowserStep#RUN}. */
+    private static final String RUN_NUMBER = "RUN_NUMBER";
     private static final String BODY = "        ";
     /** What the browser told that a failed test keeps: its last lines. */
     static final int TOLD_LINES = 200;
@@ -158,6 +162,11 @@ public final class JUnitTestWriter {
         source.append("class ").append(test.className()).append(" {\n\n");
         source.append("    /** The site's address: ").append(TestEnvironment.SITE_URL).append(" when it is set, else the address the test was made with. */\n");
         source.append("    static final String SITE_URL = siteUrl(").append(literal(test.url().toString())).append(");\n");
+        if (steps.stream().anyMatch(step -> step.lines().stream().anyMatch(line -> line.contains(RUN_NUMBER)))) {
+            source.append("    /** A number drawn at each run: what the test creates has a name the site does not hold yet. */\n");
+            source.append("    static final String ").append(RUN_NUMBER).append(" = String.valueOf(java.util.concurrent.ThreadLocalRandom.current().nextInt(")
+                    .append(RunNumber.FROM).append(", ").append(RunNumber.BELOW).append("));\n");
+        }
         source.append("    /** The first step its trace records: the login's typing is never in it. */\n");
         source.append("    static final int TRACED_FROM = ").append(test.hasLogin() ? TestPlan.LOGIN_STEP + 1 : TestPlan.OPEN_STEP).append(";\n");
         source.append("    /** What the browser told that a failure keeps: the last lines. */\n");
@@ -380,6 +389,7 @@ public final class JUnitTestWriter {
             case EXPECT_TEXT -> "assertThat(" + locator(step.target()) + ").containsText(" + valueExpression(step.value()) + ");";
             case EXPECT_VALUE -> "assertThat(" + locator(step.target()) + ").hasValue(" + valueExpression(step.value()) + ");";
             case EXPECT_SELECTED -> "assertThat(" + locator(step.target()) + ".locator(\"option:checked\").first()).hasText(" + valueExpression(step.value()) + ");";
+            case EXPECT_TITLE -> "assertThat(page).hasTitle(" + valueExpression(step.value()) + ");";
             case EXPECT_TICKED -> "assertThat(" + locator(step.target()) + ").isChecked();";
             case EXPECT_UNTICKED -> "assertThat(" + locator(step.target()) + ").not().isChecked();";
         };
@@ -400,14 +410,15 @@ public final class JUnitTestWriter {
         return found + ".first()";
     }
 
-    /** A value as a Java expression: literals joined with the environment's login and password where its placeholders are. */
+    /** A value as a Java expression: literals joined with the environment's login and password, and the run's number, where its placeholders are. */
     static String valueExpression(String value) {
         List<String> parts = new ArrayList<>();
         Matcher placeholder = PLACEHOLDER.matcher(value);
         int from = 0;
         while (placeholder.find()) {
             if (placeholder.start() > from) parts.add(literal(value.substring(from, placeholder.start())));
-            parts.add(placeholder.group().equals(BrowserStep.USERNAME) ? "System.getenv(" + literal(TestEnvironment.USERNAME) + ")"
+            parts.add(placeholder.group().equals(BrowserStep.RUN) ? RUN_NUMBER
+                    : placeholder.group().equals(BrowserStep.USERNAME) ? "System.getenv(" + literal(TestEnvironment.USERNAME) + ")"
                     : "System.getenv(" + literal(TestEnvironment.PASSWORD) + ")");
             from = placeholder.end();
         }

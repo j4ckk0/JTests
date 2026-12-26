@@ -93,6 +93,7 @@ import { SiteSelectionService } from '../site-selection.service';
         <div class="stack-tight">
           <h3>{{ 'sites.map' | t }}</h3>
           <app-site-map-status [site]="site.id" />
+          <a [routerLink]="['/sites', site.id, 'proposed']">{{ 'proposed.link' | t }}</a>
         </div>
       </section>
     } @else if (selection.sites().length) {

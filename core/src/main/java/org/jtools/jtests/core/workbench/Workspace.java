@@ -71,6 +71,7 @@ public final class Workspace {
     private static final Said A_CLASS = Said.of("workspace.a.class"), A_RUN = Said.of("workspace.a.run"),
             A_SCREENSHOT = Said.of("workspace.a.screenshot"), A_SITE = Said.of("workspace.a.site"), A_TEST = Said.of("workspace.a.test");
     private static final String TESTS = "tests", SUITES = "suites", RUNS = "runs", DOCUMENTS = "documents";
+    private static final String PROPOSED = "proposed" + JSON;
 
     private final Path root;
 
@@ -241,6 +242,11 @@ public final class Workspace {
     }
 
     public void deleteDocumentRecord(String siteId, String name) { delete(recordFile(siteId, DOCUMENTS, name)); }
+
+    /** Which of the tests proposed from the site's map were built, and what the site is for; empty when nothing was kept. */
+    public Optional<Map<?, ?>> proposedTests(String siteId) { return object(site(siteId).resolve(PROPOSED)); }
+
+    public void writeProposedTests(String siteId, Map<String, Object> json) { write(site(siteId).resolve(PROPOSED), Json.write(json)); }
 
     /** The names of a site's records in that folder, sorted. */
     private List<String> recordNames(String siteId, String kind) {

@@ -58,7 +58,7 @@ public final class StepParser {
     private static final String DONE = "done";
     /** The closed sets, as the model is told them when it strays: from the enums, so that they never drift. */
     private static final String ACTIONS = Arrays.stream(StepAction.values())
-            .filter(action -> !action.isOfAField()).map(StepAction::jsonName).collect(Collectors.joining(", "));
+            .filter(action -> !action.isJTestsOwn()).map(StepAction::jsonName).collect(Collectors.joining(", "));
     private static final String KINDS = Arrays.stream(Target.Kind.values()).map(Target.Kind::jsonName).collect(Collectors.joining(", "));
 
     private static final Pattern LISTED = Pattern.compile("(?:- )?[a-z]+ [\"']");
@@ -91,7 +91,7 @@ public final class StepParser {
      * A step stored in a plan, or one the user showed, read with the very checks a model's answer goes through: a
      * file, or a page's words, is not trusted either. Two things more are allowed than of a model: a {@code fill} with an
      * empty value, which empties the field — what a test's variant tries, never a step a model proposes —, and the
-     * checks of a field, which JTests writes itself ({@link StepAction#isOfAField}).
+     * checks JTests writes itself ({@link StepAction#isJTestsOwn}).
      */
     public static BrowserStep stored(Map<?, ?> json, URI applicationOrigin) throws InvalidStepException {
         if (fromJson(json, applicationOrigin, true) instanceof NextStep.Proposed(BrowserStep step)) return step;
@@ -106,7 +106,7 @@ public final class StepParser {
             if (summary == null) summary = string(json, "caption", MAX_CAPTION);
             return new NextStep.Finished(summary == null ? "" : summary);
         }
-        StepAction named = StepAction.fromJsonName(actionName).filter(action -> stored || !action.isOfAField()).orElseThrow(() -> new InvalidStepException(
+        StepAction named = StepAction.fromJsonName(actionName).filter(action -> stored || !action.isJTestsOwn()).orElseThrow(() -> new InvalidStepException(
                 "\"" + actionName + "\" is not an action: use one of " + ACTIONS + ", done."));
         // a small model writes a navigate's URL as its target — {"by": "url", "value": "/orders"} —, or names the link
         // to follow as its target without a URL, which is a click on it

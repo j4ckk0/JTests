@@ -37,7 +37,7 @@ import org.jtools.jtests.core.port.Browser.PageOutline;
  * scrubbed of the login, on one line, without the file's own marks; its forms with their fields, which its buttons and
  * fields then leave out; the others of one name told once, with how many.
  */
-final class OutlineReading {
+public final class OutlineReading {
 
     static final int MAX_CONTROLS = 15;
     static final int MAX_HEADINGS = 6;
@@ -47,7 +47,7 @@ final class OutlineReading {
 
     private final Credentials login;
 
-    OutlineReading(Credentials login) {
+    public OutlineReading(Credentials login) {
         this.login = login;
     }
 
@@ -86,7 +86,7 @@ final class OutlineReading {
     }
 
     /** {@code role "name"}, as the map's file writes it. */
-    String control(String control) {
+    public String control(String control) {
         int quote = control.indexOf('"');
         if (quote < 1) return "element \"" + text(control) + "\"";
         String role = control.substring(0, quote).strip().toLowerCase(Locale.ROOT).replaceAll("[^a-z]", "");
@@ -95,7 +95,7 @@ final class OutlineReading {
     }
 
     /** A text of the page as the map writes it: scrubbed of the login, on one line, without the file's own marks. */
-    String text(String text) {
+    public String text(String text) {
         String one = login.scrub(text == null ? "" : text).replaceAll("\\s+", " ").replace('"', '\'').replace(';', ',').strip();
         return one.length() > MAX_TEXT ? one.substring(0, MAX_TEXT).strip() + "…" : one;
     }

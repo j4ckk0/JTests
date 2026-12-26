@@ -5,6 +5,17 @@ section as the notes.
 
 ## Unreleased
 
+- **Tests proposed from the site** (*Sites* ▸ a site ▸ *Proposed tests*): once the site is analysed, JTests lists the
+  tests its map suggests — each form filled and sent, each required field left empty, each page opened. Tick those you
+  want: JTests does each on the site, out of sight, with no language model, and saves it, in a suite of their own, only
+  when what it checks is there after its last step and was not before; else it says why. A site that stops taking logins
+  is waited for. The language model, when you ask it, says in a sentence what the site is for; it chooses no test.
+- A test proposed from the site that creates something gives it a name of its own at each run: `{{run}}` in a step's value
+  is a number drawn when the test starts, in its Java and Playwright forms, a demo and Build alike. What it creates stays
+  on the site. An earlier version of JTests types `{{run}}` as it is, and cannot read a test that checks a page's title,
+  as some of these do.
+- The site's map says which menu hides a link (*in the menu “…”*), and finds the menus of more sites. An earlier version
+  of JTests leaves those links out of a map it reads.
 - **A model's server over https with a certificate of its own**: a server refused for its certificate offers
   **See its certificate…** — whom it is made for, its names, who signed it, its dates, its SHA-256 fingerprint, read
   by a handshake alone, nothing sent —, and **Trust this certificate** accepts that very certificate from that server

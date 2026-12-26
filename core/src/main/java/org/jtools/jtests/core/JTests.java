@@ -53,6 +53,7 @@ import org.jtools.jtests.core.port.ModelSettings;
 import org.jtools.jtests.core.port.ModelSettingsStore;
 import org.jtools.jtests.core.prompt.PagePrompt;
 import org.jtools.jtests.core.prompt.ProposalPrompt;
+import org.jtools.jtests.core.proposal.ProposedTests;
 import org.jtools.jtests.core.sitemap.SiteMap;
 import org.jtools.jtests.core.sitemap.SiteMaps;
 import org.jtools.jtests.core.variant.Variants;
@@ -66,7 +67,8 @@ import org.jtools.jtests.core.workbench.Workbench;
  * JTests: the one entry point to its business, for the server as for any other Java program — the model chosen
  * ({@link ModelChoice}); Build, the chat that writes a test in a browser ({@link BuildSession}, {@link Conversation});
  * the sites, tests, suites and runs ({@link Workbench}); the sites' maps ({@link SiteMaps}); the monkey test ({@link
- * Variants}); the suites from documents ({@link Documents}); and what joins them, Build opened on a site with its login,
+ * Variants}); the suites from documents ({@link Documents});
+ * the tests proposed from a site's map ({@link ProposedTests}); and what joins them, Build opened on a site with its login,
  * its test saved as a test of it. Everything about Build goes through here; the
  * workbench's plain reads and writes need not (doc/ARCHITECTURE.md, "Where a new feature goes").
  */
@@ -90,6 +92,7 @@ public final class JTests {
     private final SiteMaps siteMaps;
     private final Variants variants;
     private final Documents documents;
+    private final ProposedTests proposed;
     /** The certificates the user trusts beyond the Java runtime's, for the models' servers. */
     private final TrustedCertificates certificates;
     /** Where the user's answers outlive the program: whether documents may be sent to a model not on this computer. */
@@ -112,6 +115,7 @@ public final class JTests {
         this.variants = new Variants(browsers, workbench.sites(), workbench.library());
         this.documents = new Documents(workbench.workspace(), workbench.sites(), workbench.library(), modelChoice::model,
                 siteId -> site(siteId).isPresent() ? siteMaps.markdown(siteId) : "");
+        this.proposed = new ProposedTests(workbench.workspace(), workbench.sites(), workbench.library(), siteMaps, browsers, modelChoice::model);
         this.settingsStore = settingsStore;
         build.useSiteMaps(new BuildMaps() {
             @Override
@@ -161,6 +165,15 @@ public final class JTests {
     }
 
     public Documents documents() { return documents; }
+
+    /** The tests proposed from a site's map: read, built, stopped. */
+    public ProposedTests proposedTests() { return proposed; }
+
+    /** Starts building the tests proposed of those keys, out of sight: never on JTests' own page. */
+    public void buildProposed(String siteId, List<String> keys) {
+        ownAddress.refuseItself(workbench.sites().require(siteId).url());
+        proposed.build(siteId, keys);
+    }
 
     /**
      * Starts reading a document to propose tests of the site from it: refused, before anything is sent, while the
@@ -486,5 +499,6 @@ public final class JTests {
         siteMaps.close();
         variants.close();
         documents.close();
+        proposed.close();
     }
 }

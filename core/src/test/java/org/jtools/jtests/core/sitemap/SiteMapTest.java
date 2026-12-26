@@ -476,6 +476,16 @@ class SiteMapTest {
     }
 
     @Test
+    void keepsTheMenuALinkIsIn() {
+        SiteMap.Link hidden = new SiteMap.Link("Profile", "/profile").inTheMenu("Account…");
+        SiteMap map = new SiteMap("https://shop.example", "2026-12-26 10:00", "", List.of(new SiteMap.Page("/", "Shop", List.of(), List.of(),
+                List.of(new SiteMap.Link("Orders", "/orders"), hidden))), "");
+        List<SiteMap.Link> read = SiteMapMarkdown.read(SiteMapMarkdown.write(map)).page("/").orElseThrow().links();
+        assertEquals(List.of("", "Account…"), read.stream().map(SiteMap.Link::menu).toList());
+        assertEquals(new SiteMap.Link("Profile", "/profile"), hidden, "the same link, in view on another page");
+    }
+
+    @Test
     void mapsTheLoginPageAloneWithoutTheLogin() throws Exception {
         SiteMapper.Outcome outcome = SiteMapper.map(new FakeShop(), URI.create("https://shop.example/"), Credentials.none(), CLOCK, quiet());
         assertEquals(List.of("/"), outcome.map().keys());

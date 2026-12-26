@@ -39,18 +39,18 @@ public final class ValueReplacement {
      */
     public static BrowserStep replaced(BrowserStep step, String from, String to) {
         boolean hasValue = step.action() == StepAction.FILL || step.action() == StepAction.SELECT || step.action() == StepAction.EXPECT_TEXT
-                || step.action() == StepAction.EXPECT_VALUE || step.action() == StepAction.EXPECT_SELECTED;
+                || step.action() == StepAction.EXPECT_VALUE || step.action() == StepAction.EXPECT_TITLE || step.action() == StepAction.EXPECT_SELECTED;
         String value = hasValue && step.value() != null ? words(step.value(), from, to) : step.value();
         Target target = step.target();
         // what finds a field is no text of the page: the field stays the one the step fills
-        if (step.action().isCheck() && !step.action().isOfAField() && target != null && target.kind() != Target.Kind.CSS
+        if (step.action().isCheck() && !step.action().isOfAField() && target != null && (target.kind() != Target.Kind.CSS || target.text().startsWith(Target.SHOWS_TEXT))
                 && target.kind() != Target.Kind.TEST_ID) {
             target = new Target(target.kind(), target.role(), words(target.text(), from, to));
         }
         return new BrowserStep(step.action(), target, value, words(step.caption(), from, to));
     }
 
-    /** A stand-in for the login in a step: {{username}}, {{password}}. */
+    /** A stand-in in a step: {{username}}, {{password}}, {{run}}. */
     private static final Pattern STAND_IN = Pattern.compile("\\{\\{[^}]*}}");
 
     /**

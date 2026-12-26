@@ -58,6 +58,18 @@ class JUnitTestWriterTest {
     }
 
     @Test
+    void drawsANumberOnlyForATestThatUsesOne() {
+        BrowserStep named = new BrowserStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Name"), "Test-{{run}}", "Type the name.");
+        BrowserStep plain = new BrowserStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Name"), "Test", "Type the name.");
+        URI site = URI.create("https://app.example/");
+        for (BrowserStep step : List.of(named, plain)) {
+            TestPlan plan = new TestPlan("AddOne", "Add one", site, site, List.of(), false, null, List.of(PlanStep.of(step)));
+            assertEquals(step == named, JUnitTestWriter.write(plan).contains("static final String RUN_NUMBER = "));
+            assertEquals(step == named, PlaywrightSpecWriter.write(plan).contains("const RUN_NUMBER = String("));
+        }
+    }
+
+    @Test
     void writesEachStepAsOneStatement() {
         assertEquals("page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName(\"Save\").setExact(true)).first().click();",
                 JUnitTestWriter.statement(new BrowserStep(StepAction.CLICK, Target.role("button", "Save"), null, "")));
@@ -65,7 +77,10 @@ class JUnitTestWriterTest {
                 JUnitTestWriter.statement(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Email"), "me+{{username}}", "")));
         assertEquals("assertThat(page.getByRole(AriaRole.STATUS, new Page.GetByRoleOptions().setName(\"Saved\").setExact(true)).first()).containsText(\"Tea\");",
                 JUnitTestWriter.statement(new BrowserStep(StepAction.EXPECT_TEXT, Target.role("status", "Saved"), "Tea", "")));
+        assertEquals("page.getByLabel(\"Name\", new Page.GetByLabelOptions().setExact(true)).first().fill(\"Test-\" + RUN_NUMBER);",
+                JUnitTestWriter.statement(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Name"), "Test-{{run}}", "")));
         Target size = Target.of(Target.Kind.TEST_ID, "size");
+        assertEquals("assertThat(page).hasTitle(\"The guide\");", JUnitTestWriter.statement(new BrowserStep(StepAction.EXPECT_TITLE, null, "The guide", "")));
         assertEquals("assertThat(page.getByTestId(\"size\").first()).hasValue(\"L\");", JUnitTestWriter.statement(new BrowserStep(StepAction.EXPECT_VALUE, size, "L", "")));
         assertEquals("assertThat(page.getByTestId(\"size\").first().locator(\"option:checked\").first()).hasText(\"L\");",
                 JUnitTestWriter.statement(new BrowserStep(StepAction.EXPECT_SELECTED, size, "L", "")));

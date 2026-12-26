@@ -34,6 +34,8 @@ public record BrowserStep(StepAction action, Target target, String value, String
     public static final String USERNAME = "{{username}}";
     /** Stands for the user's password in a value; the generated test reads {@code JTESTS_PASSWORD} instead. */
     public static final String PASSWORD = "{{password}}";
+    /** Stands for a number drawn at each run ({@link RunNumber}): a name the site does not hold yet. Nothing secret. */
+    public static final String RUN = "{{run}}";
 
     public BrowserStep {
         Objects.requireNonNull(action, "action");

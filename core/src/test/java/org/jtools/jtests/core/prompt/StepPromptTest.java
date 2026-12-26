@@ -36,8 +36,8 @@ class StepPromptTest {
 
     @Test
     void namesEveryActionAndEveryKindOfTarget() {
-        // a field's own checks are JTests' to write: the parser refuses them of a model, which is not told of them
-        for (StepAction action : StepAction.values()) assertEquals(!action.isOfAField(), StepPrompt.SYSTEM.contains(action.jsonName()), action.jsonName());
+        // some checks are JTests' to write: the parser refuses them of a model, which is not told of them
+        for (StepAction action : StepAction.values()) assertEquals(!action.isJTestsOwn(), StepPrompt.SYSTEM.contains(action.jsonName()), action.jsonName());
         for (Target.Kind kind : Target.Kind.values()) assertTrue(StepPrompt.SYSTEM.contains("\"" + kind.jsonName() + "\""), kind.jsonName());
     }
 

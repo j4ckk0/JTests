@@ -91,6 +91,7 @@ final class FailingChecks {
         return switch (check.action()) {
             case EXPECT_TEXT -> Said.of("session.checkTextDiffers", element, scrub.apply(check.value()));
             case EXPECT_VALUE, EXPECT_SELECTED -> Said.of("session.checkValueDiffers", element, scrub.apply(check.value()));
+            case EXPECT_TITLE -> Said.of("session.checkTitleDiffers", scrub.apply(check.value()));
             case EXPECT_TICKED -> Said.of("session.checkNotTicked", element);
             case EXPECT_UNTICKED -> Said.of("session.checkTicked", element);
             default -> Said.of("session.checkHidden", element);

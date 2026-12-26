@@ -32,6 +32,7 @@ import org.jtools.jtests.core.WebAddress;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.step.BrowserStep;
+import org.jtools.jtests.core.step.RunNumber;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 
@@ -44,7 +45,10 @@ import org.jtools.jtests.core.step.Target;
  */
 public final class PlaywrightSpecWriter {
 
-    private static final Pattern PLACEHOLDER = Pattern.compile(Pattern.quote(BrowserStep.USERNAME) + "|" + Pattern.quote(BrowserStep.PASSWORD));
+    private static final Pattern PLACEHOLDER = Pattern.compile(Pattern.quote(BrowserStep.USERNAME) + "|" + Pattern.quote(BrowserStep.PASSWORD)
+            + "|" + Pattern.quote(BrowserStep.RUN));
+    /** The spec's number of this run: in a value where the plan has {@link BrowserStep#RUN}. */
+    private static final String RUN_NUMBER = "RUN_NUMBER";
     private static final String BODY = "    ";
     /** How a goto to a page of the site starts: its path on the site's origin, wherever the site is. */
     private static final String TO_A_PAGE_OF_THE_SITE = "await page.goto(onTheSite(";
@@ -116,6 +120,11 @@ public final class PlaywrightSpecWriter {
         source.append("import { test, expect, type Page } from '@playwright/test';\n\n");
         source.append("/** The site's address: ").append(TestEnvironment.SITE_URL).append(" when it is set, else the address the test was made with. */\n");
         source.append("const SITE_URL = process.env.").append(TestEnvironment.SITE_URL).append("?.trim() || ").append(literal(test.url().toString())).append(";\n\n");
+        if (uses(steps, RUN_NUMBER)) {
+            source.append("/** A number drawn at each run: what the test creates has a name the site does not hold yet. */\n");
+            source.append("const ").append(RUN_NUMBER).append(" = String(").append(RunNumber.FROM).append(" + Math.floor(Math.random() * ")
+                    .append(RunNumber.BELOW - RunNumber.FROM).append("));\n\n");
+        }
         source.append("test.describe(").append(literal(test.request().isBlank() ? test.className() : OneLine.of(test.request()))).append(", () => {\n");
         source.append(BODY).append("// one page for every step, in order: a step that does not pass skips the steps after it\n");
         source.append(BODY).append("test.describe.configure({ mode: 'serial' });\n");
@@ -220,6 +229,7 @@ public final class PlaywrightSpecWriter {
             case EXPECT_TEXT -> "await expect(" + locator(step.target()) + ").toContainText(" + valueExpression(step.value()) + ");";
             case EXPECT_VALUE -> "await expect(" + locator(step.target()) + ").toHaveValue(" + valueExpression(step.value()) + ");";
             case EXPECT_SELECTED -> "await expect(" + locator(step.target()) + ".locator('option:checked').first()).toHaveText(" + valueExpression(step.value()) + ");";
+            case EXPECT_TITLE -> "await expect(page).toHaveTitle(" + valueExpression(step.value()) + ");";
             case EXPECT_TICKED -> "await expect(" + locator(step.target()) + ").toBeChecked();";
             case EXPECT_UNTICKED -> "await expect(" + locator(step.target()) + ").not.toBeChecked();";
         };
@@ -239,14 +249,15 @@ public final class PlaywrightSpecWriter {
         return found + ".first()";
     }
 
-    /** A value as a TypeScript expression: literals joined with the environment's login and password where its placeholders are. */
+    /** A value as a TypeScript expression: literals joined with the environment's login and password, and the run's number, where its placeholders are. */
     static String valueExpression(String value) {
         List<String> parts = new ArrayList<>();
         Matcher placeholder = PLACEHOLDER.matcher(value);
         int from = 0;
         while (placeholder.find()) {
             if (placeholder.start() > from) parts.add(literal(value.substring(from, placeholder.start())));
-            parts.add(READS_LOGIN + literal(placeholder.group().equals(BrowserStep.USERNAME) ? TestEnvironment.USERNAME : TestEnvironment.PASSWORD) + ")");
+            parts.add(placeholder.group().equals(BrowserStep.RUN) ? RUN_NUMBER
+                    : READS_LOGIN + literal(placeholder.group().equals(BrowserStep.USERNAME) ? TestEnvironment.USERNAME : TestEnvironment.PASSWORD) + ")");
             from = placeholder.end();
         }
         if (from < value.length() || parts.isEmpty()) parts.add(literal(value.substring(from)));

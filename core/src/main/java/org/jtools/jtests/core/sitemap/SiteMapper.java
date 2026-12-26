@@ -101,6 +101,8 @@ public final class SiteMapper {
      * address", "Edit the delivery".
      */
     static final Pattern OPENS_A_FORM = Pattern.compile("(?iu)(add|edit|ajouter|modifier)(?!\\p{L})");
+    /** How a button that opens something ends, though named like an action: "Create…". */
+    private static final Pattern ASKS_MORE = Pattern.compile("(…|\\.\\.\\.)\\s*$");
     private static final Pattern LANGUAGE_IN_ADDRESS = Pattern.compile("(?i)[?&](lang|language|locale|hl)=");
     /** How each language calls itself, in lower case, those of a few letters aside: they may be anything. */
     private static final Set<String> LANGUAGES = Arrays.stream(Locale.getAvailableLocales())
@@ -325,10 +327,25 @@ public final class SiteMapper {
         if (!followsAnAddress(link.href()) && (to == null || to.equals(key))) ledNowhere.add(name);
         if (to == null || to.equals(key)) return true;
         if (depth < MAX_DEPTH) enqueue(address, to, depth + 1);
-        SiteMap.Link kept = new SiteMap.Link(name, to);
-        if (name.isEmpty() || found.links.contains(kept) || found.links.size() >= MAX_LINKS) return true;
+        SiteMap.Link kept = new SiteMap.Link(name, to).inTheMenu(opener == null ? "" : reading.text(opener.name()));
+        int known = found.links.indexOf(kept);
+        if (known < 0 && opener != null) known = hidden(found.links, kept);
+        // read first as a link the page holds, out of view: the menu that shows it is known now, and its name as it shows it
+        if (known >= 0 && opener != null && found.links.get(known).menu().isEmpty()
+                && outline.links().stream().noneMatch(one -> one.visible() && reading.text(one.name()).equals(name))) {
+            found.links.set(known, kept);
+        }
+        if (name.isEmpty() || known >= 0 || found.links.size() >= MAX_LINKS) return true;
         if (found.namesPerPage.merge(to, 1, Integer::sum) <= NAMES_PER_PAGE) found.links.add(kept);
         return true;
+    }
+
+    /** Where that link is among those, its capitals aside: a style sheet writes them once it is in view only; -1 when it is not. */
+    private static int hidden(List<SiteMap.Link> links, SiteMap.Link shown) {
+        for (int i = 0; i < links.size(); i++) {
+            if (links.get(i).to().equals(shown.to()) && links.get(i).name().equalsIgnoreCase(shown.name())) return i;
+        }
+        return -1;
     }
 
     /** A button of a form pressed, its fields filled first: one step of the way to a sub-form, played again to come back to it. */
@@ -466,7 +483,7 @@ public final class SiteMapper {
     private List<OutlineOpener> openers(PageOutline outline) {
         return outline.openers().stream().filter(opener -> {
             String name = reading.text(opener.name());
-            return !name.isEmpty() && !opened.contains(opener.name()) && !risky(name, "") && !ACTS.matcher(name).lookingAt();
+            return !name.isEmpty() && !opened.contains(opener.name()) && !risky(name, "") && (!ACTS.matcher(name).lookingAt() || ASKS_MORE.matcher(opener.name()).find());
         }).limit(MAX_OPENERS).toList();
     }
 

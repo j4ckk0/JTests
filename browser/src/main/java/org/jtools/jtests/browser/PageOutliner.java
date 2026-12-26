@@ -51,13 +51,15 @@ final class PageOutliner {
     /** A form's fields, in the order their places count in. */
     static final String FIELDS = "input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]), "
             + "select, textarea, [role=textbox], [role=combobox], [role=checkbox], [role=radio], [role=switch]";
+    /** What heads a page or a part of it. */
+    static final String HEADINGS = "h1, h2, h3, [role=heading], [data-test=title], .title";
     /** A form's buttons. */
     static final String BUTTONS = "button, input[type=submit], input[type=button], [role=button]";
     /** The attribute {@link #mark} gives a form's fields ({@code f0}, {@code f1}…) and its button ({@code b}). */
     static final String MARKED = "data-jtests-map";
 
     /** The page's helpers: whether an element is in view, its name and role as a person reads them, {@code role "name"}. */
-    private static final String HELPERS = """
+    static final String HELPERS = """
               const visible = (e) => {
                 const box = e.getBoundingClientRect();
                 const style = getComputedStyle(e);
@@ -86,8 +88,8 @@ final class PageOutliner {
               const control = (e) => roleOf(e) + ' "' + nameOf(e).replace(/"/g, "'") + '"';
             """;
 
-    private static final String SCRIPT = "({links, openers, formsAt, fieldsIn, buttonsIn}) => {\n" + HELPERS + """
-              const headings = [...document.querySelectorAll('h1, h2, h3, [role=heading], [data-test=title], .title')]
+    private static final String SCRIPT = "({links, openers, formsAt, fieldsIn, buttonsIn, headed}) => {\n" + HELPERS + """
+              const headings = [...document.querySelectorAll(headed)]
                 .filter(visible).map((e) => tidy(e.innerText)).filter((text) => text);
               const controls = [...document.querySelectorAll('button, input:not([type=hidden]), select, textarea, '
                   + '[role=button], [role=checkbox], [role=radio], [role=tab], [role=combobox], [role=switch]')]
@@ -115,7 +117,7 @@ final class PageOutliner {
                 if (expanded === 'false' || (popup && popup !== 'false')) return true;
                 if (e.getAttribute('role') === 'tab') return e.getAttribute('aria-selected') !== 'true';
                 if (e.tagName === 'SUMMARY') return !(e.parentElement && e.parentElement.open);
-                return /(^|[^a-z])(menu|more|navigation)([^a-z]|$)|[☰≡]/i.test(nameOf(e));
+                return /(^|[^a-z])(menu|more|navigation|side ?(nav|bar)|drawer)([^a-z]|$)|[☰≡]/i.test(nameOf(e));
               };
               const found = [...document.querySelectorAll(links)].slice(0, 300).map((e, index) => ({
                 index, name: nameOf(e), href: e.getAttribute('href') || '', address: e.href || '', visible: visible(e)
@@ -150,7 +152,7 @@ final class PageOutliner {
     /** The page's outline, served with that HTTP status (0 for none). */
     static PageOutline read(Page page, int status) {
         Map<?, ?> read = (Map<?, ?>) page.evaluate(SCRIPT, Map.of("links", LINKS, "openers", OPENERS, "formsAt", FORMS, "fieldsIn", FIELDS,
-                "buttonsIn", BUTTONS));
+                "buttonsIn", BUTTONS, "headed", HEADINGS));
         List<OutlineLink> links = new ArrayList<>();
         for (Object item : (List<?>) read.get("links")) {
             Map<?, ?> link = (Map<?, ?>) item;

@@ -41,6 +41,9 @@ public record Target(Kind kind, String role, String text) {
         }
     }
 
+    /** How the CSS selector of an element found by a text it shows among others begins: that text is the page's, not the element's name. */
+    public static final String SHOWS_TEXT = ":text(";
+
     public Target {
         Objects.requireNonNull(kind, "kind");
         Objects.requireNonNull(text, "text");

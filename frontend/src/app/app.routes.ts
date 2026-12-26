@@ -9,6 +9,7 @@ import { RunDetail } from './runs/run-detail';
 import { Runs } from './runs/runs';
 import { SiteDetail } from './sites/site-detail';
 import { SiteMap } from './sites/site-map';
+import { SiteProposed } from './sites/site-proposed';
 import { Sites } from './sites/sites';
 import { SuiteDetail } from './suites/suite-detail';
 import { Suites } from './suites/suites';
@@ -78,7 +79,7 @@ export const routes: Routes = [
       { path: ':name/:format', component: DemoDetail },
     ],
   },
-  // the list, and beside it the site chosen (or "new"), or its map's page
+  // the list, and beside it the site chosen (or "new"), its map's page, or the tests proposed from it
   {
     path: 'sites',
     component: Sites,
@@ -87,6 +88,7 @@ export const routes: Routes = [
       { path: '', component: SiteDetail },
       { path: ':id', component: SiteDetail },
       { path: ':id/map', component: SiteMap, title: 'title.siteMap' },
+      { path: ':id/proposed', component: SiteProposed, title: 'title.proposed' },
     ],
   },
   { path: 'model', component: ModelView, title: 'title.model' },

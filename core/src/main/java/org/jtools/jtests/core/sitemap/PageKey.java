@@ -88,7 +88,7 @@ public final class PageKey {
      * The key of an address as the browser has it: its username told by its placeholder, as every page a site keeps
      * under its user's name is; null when it holds the password.
      */
-    static String of(URI origin, String address, Credentials login) {
+    public static String of(URI origin, String address, Credentials login) {
         String told = login.scrub(address);
         return told == null || told.contains(BrowserStep.PASSWORD) ? null : of(origin, told);
     }

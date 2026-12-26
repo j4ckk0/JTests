@@ -55,6 +55,7 @@ import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.port.Browsers;
 import org.jtools.jtests.core.script.JUnitTestWriter;
 import org.jtools.jtests.core.step.BrowserStep;
+import org.jtools.jtests.core.step.RunNumber;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 
@@ -84,6 +85,8 @@ public final class PlaywrightBrowser implements Browser {
     private Consumer<Frame> filmedTo;
     /** The session's login: a target's text may hold its placeholders, as the scrubbed page showed them to the model. */
     private Credentials credentials = Credentials.none();
+    /** What {@link BrowserStep#RUN} stands for, drawn each time the site is opened anew: a test played again is another run. */
+    private String runNumber = RunNumber.draw();
     /** The pointer a demo shows: where it stopped, for the next step's glide. */
     private final DemoPointer pointer = new DemoPointer();
     /** How long a demo takes over each letter it types. */
@@ -181,6 +184,7 @@ public final class PlaywrightBrowser implements Browser {
     public Login open(URI url, Credentials credentials) throws BrowserException {
         return onOwner(() -> {
             this.credentials = credentials;
+            runNumber = RunNumber.draw();
             page.navigate(url.toString());
             page.waitForLoadState();
             return credentials.isEmpty() ? new Login(true, List.of(), Said.of("login.openedWithout"))
@@ -192,9 +196,18 @@ public final class PlaywrightBrowser implements Browser {
     public void openForLoginByHand(URI url, Credentials credentials) throws BrowserException {
         onOwner(() -> {
             this.credentials = credentials;
+            runNumber = RunNumber.draw();
             page.navigate(url.toString());
             page.waitForLoadState();
             return null;
+        });
+    }
+
+    @Override
+    public List<Target> called(String role, String name) throws BrowserException {
+        return onOwner(() -> {
+            Settling.stableTree(page);
+            return ElementLister.called(page, role, filled(name), this::locator);
         });
     }
 
@@ -266,7 +279,7 @@ public final class PlaywrightBrowser implements Browser {
     public boolean holds(Target target, String value) throws BrowserException {
         return onOwner(() -> (Boolean) locator(target).first().evaluate(
                 "(e, value) => e.tagName === 'SELECT' ? [...e.selectedOptions].some((o) => (o.label || o.text).trim() === value || o.value === value) : e.value === value",
-                value));
+                filled(value)));
     }
 
     @Override
@@ -308,7 +321,7 @@ public final class PlaywrightBrowser implements Browser {
             return;
         }
         onOwner(() -> {
-            String value = credentials.fillIn(step.value());
+            String value = filled(step.value());
             Locator element = locator(step.target()).first();
             pointer.glideTo(page, element);
             switch (step.action()) {
@@ -330,7 +343,7 @@ public final class PlaywrightBrowser implements Browser {
     @Override
     public void perform(BrowserStep step) throws BrowserException {
         onOwner(() -> {
-            String value = credentials.fillIn(step.value());
+            String value = filled(step.value());
             act(step, step.target() == null ? null : locator(step.target()).first(), value);
             return null;
         });
@@ -356,6 +369,7 @@ public final class PlaywrightBrowser implements Browser {
                     step.target().describe() + " does not hold \"" + step.value() + "\"");
             case EXPECT_SELECTED -> expect(() -> PlaywrightAssertions.assertThat(element.locator("option:checked").first()).hasText(value),
                     "\"" + step.value() + "\" is not chosen in " + step.target().describe());
+            case EXPECT_TITLE -> expect(() -> PlaywrightAssertions.assertThat(page).hasTitle(value), "the page's title is not \"" + step.value() + "\"");
             case EXPECT_TICKED -> expect(() -> PlaywrightAssertions.assertThat(element).isChecked(), step.target().describe() + " is not ticked");
             case EXPECT_UNTICKED -> expect(() -> PlaywrightAssertions.assertThat(element).not().isChecked(), step.target().describe() + " is ticked");
         }
@@ -505,9 +519,12 @@ public final class PlaywrightBrowser implements Browser {
         });
     }
 
+    /** A step's text with its stand-ins filled: the login's, this run's number. */
+    private String filled(String text) { return text == null ? null : credentials.fillIn(text).replace(BrowserStep.RUN, runNumber); }
+
     /** The target as JUnitTestWriter writes it in the test: exact names, its placeholders filled with the session's login. */
     Locator locator(Target target) {
-        String text = credentials.fillIn(target.text());
+        String text = filled(target.text());
         return switch (target.kind()) {
             case ROLE -> page.getByRole(AriaRole.valueOf(target.role().toUpperCase(Locale.ROOT)),
                     new Page.GetByRoleOptions().setName(text).setExact(true));

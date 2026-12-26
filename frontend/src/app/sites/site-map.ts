@@ -15,6 +15,7 @@ import { SiteSelectionService } from '../site-selection.service';
     <div class="detail-head">
       <h2>{{ 'siteMap.title' | t: name() }}</h2>
       <a [routerLink]="['/sites', id()]">← {{ name() }}</a>
+      <a [routerLink]="['/sites', id(), 'proposed']">{{ 'proposed.link' | t }}</a>
     </div>
     <div class="stack">
       <section class="panel">
