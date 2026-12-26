@@ -50,6 +50,12 @@ public final class JUnitTestWriter {
     public static final String PASSWORD_FIELD = "input[type=password]:visible";
     /** How long the login form must stay gone for the login to count as done: as long as the browser's login waits. */
     public static final long LOGIN_GONE_FOR_MS = 1_500;
+    /**
+     * A site that answers 429, too many requests, as its tests log in one after the other: how long it is left alone
+     * when it does not say, the longest it is waited for, and how many times. Nothing else has a login tried again: a
+     * wrong password sent again and again could lock the account.
+     */
+    static final int LOGIN_WAIT_SECONDS = 60, LONGEST_LOGIN_WAIT_SECONDS = 120, MOST_LOGIN_WAITS = 2;
     private static final Pattern PLACEHOLDER = Pattern.compile(Pattern.quote(BrowserStep.USERNAME) + "|" + Pattern.quote(BrowserStep.PASSWORD)
             + "|" + Pattern.quote(BrowserStep.RUN));
     /** The generated class's number of this run: in a value where the plan has {@link BrowserStep#RUN}. */
@@ -60,6 +66,50 @@ public final class JUnitTestWriter {
     private static final Pattern STEP_METHOD = Pattern.compile("step(\\d+)");
     /** How a navigate to a page of the site starts: its path on the site's origin, wherever the site is. */
     private static final String TO_A_PAGE_OF_THE_SITE = "page.navigate(onTheSite(";
+
+    /** The generated class's login, tried again once the site takes logins again; its waits' seconds and number to fill in. */
+    private static final String LOG_IN = """
+
+                /** Notes a 429, too many requests, from the site the page is on: another site's says nothing of the login. */
+                void heedTooManyRequests(com.microsoft.playwright.Response response) {
+                    boolean thePage = response.request().isNavigationRequest() && response.frame().parentFrame() == null;
+                    if (thePage) pageRefused = response.status() == 429;
+                    if (response.status() != 429 || !thePage && !siteOf(response.url()).equals(siteOf(page.url()))) return;
+                    String asked = response.headers().get("retry-after");
+                    refusedFor = asked != null && asked.strip().matches("[1-9]\\\\d{0,5}") ? Integer.parseInt(asked.strip()) : %d;
+                }
+
+                /** The end of an address's host: www.shop.example and api.shop.example are one site. */
+                static String siteOf(String url) {
+                    String host = url.replaceFirst("^[a-zA-Z]+://(?:[^/?#]*@)?([^/?#:]*).*$", "$1");
+                    return host.replaceFirst("^.*\\\\.(?=[^.]+\\\\.[^.]+$)", "");
+                }
+
+                /**
+                 * Logs in; when the site answers 429 — many take so many logins a minute —, waits as long as it asks and
+                 * tries again. A login refused for any other reason is never tried again.
+                 */
+                void logIn(Runnable attempt) {
+                    for (int waits = 0; ; waits++) {
+                        if (!pageRefused) {
+                            try {
+                                attempt.run();
+                                if (!pageRefused) return;
+                            } catch (RuntimeException | AssertionError failure) {
+                                if (refusedFor == 0) throw failure;
+                            }
+                        }
+                        if (waits == %d || refusedFor > %d) {
+                            throw new AssertionError("The site takes no login for now: it answers 429, too many requests, and asks to wait "
+                                    + refusedFor + " s. Run fewer tests at once, or run them later.");
+                        }
+                        System.out.println("The site takes no login for now (429, too many requests): waiting " + refusedFor + " s, then logging in again.");
+                        page.waitForTimeout((refusedFor + 1) * 1000);
+                        refusedFor = 0;
+                        page.navigate(SITE_URL);
+                    }
+                }
+            """;
 
     private JUnitTestWriter() {}
 
@@ -85,11 +135,13 @@ public final class JUnitTestWriter {
             login.add("page.pause();");
         } else if (!test.loginSteps().isEmpty()) {
             login.add("// with " + TestEnvironment.USERNAME + " and " + TestEnvironment.PASSWORD + " from the environment, then until it is done");
-            for (BrowserStep step : test.loginSteps()) login.add(statement(step, test.origin()));
+            login.add("logIn(() -> {");
+            for (BrowserStep step : test.loginSteps()) login.add("    " + statement(step, test.origin()));
             // a page whose scripts draw its login form shows none for a moment, a refused login's included: the form
             // must stay gone, as the browser's login waited for it
-            login.add("page.waitForTimeout(" + LOGIN_GONE_FOR_MS + ");");
-            login.add("assertThat(page.locator(" + literal(PASSWORD_FIELD) + ")).hasCount(0);");
+            login.add("    page.waitForTimeout(" + LOGIN_GONE_FOR_MS + ");");
+            login.add("    assertThat(page.locator(" + literal(PASSWORD_FIELD) + ")).hasCount(0);");
+            login.add("});");
         }
         List<String> start = new ArrayList<>();
         if (test.start() != null) {
@@ -171,6 +223,7 @@ public final class JUnitTestWriter {
         source.append("    static final int TRACED_FROM = ").append(test.hasLogin() ? TestPlan.LOGIN_STEP + 1 : TestPlan.OPEN_STEP).append(";\n");
         source.append("    /** What the browser told that a failure keeps: the last lines. */\n");
         source.append("    static final int TOLD_LINES = ").append(TOLD_LINES).append(";\n\n");
+        boolean logsIn = !test.loginByHand() && !test.loginSteps().isEmpty();
         source.append("""
                     Playwright playwright;
                     Browser browser;
@@ -182,7 +235,7 @@ public final class JUnitTestWriter {
                     int running;
                     /** Whether the trace is recording. */
                     boolean tracing;
-                    /** What the browser told, each line its step, its kind and its text. */
+%s                    /** What the browser told, each line its step, its kind and its text. */
                     final List<String> told = new ArrayList<>();
 
                     @BeforeAll
@@ -208,8 +261,14 @@ public final class JUnitTestWriter {
                             if (response.status() >= 400) told("response." + response.status(), response.request().method() + " " + response.url());
                         });
                         page = context.newPage();
-                """.formatted(TestEnvironment.SLOW_MO, TestEnvironment.HEADLESS, TestEnvironment.CHANNEL,
+                """.formatted(logsIn ? """
+                    /** The seconds the site asked to wait when it answered 429, too many requests; 0 while it has not. */
+                    int refusedFor;
+                    /** Whether the page itself was that answer: it shows no login form, yet nobody is logged in. */
+                    boolean pageRefused;
+                """ : "", TestEnvironment.SLOW_MO, TestEnvironment.HEADLESS, TestEnvironment.CHANNEL,
                 TestEnvironment.EVIDENCE_DIR, TestEnvironment.TRACES_IN_PROGRESS));
+        if (logsIn) source.append("        page.onResponse(this::heedTooManyRequests);\n");
         source.append("""
                     }
 
@@ -320,6 +379,7 @@ public final class JUnitTestWriter {
                     }
                 """.formatted(TestEnvironment.EVIDENCE_DIR, TestEnvironment.REPORT_DIR, TestEnvironment.SCREENSHOT_OF_STEP, TestEnvironment.SCREENSHOT,
                 TestEnvironment.TRACE, TestEnvironment.BROWSER_LOG, TestEnvironment.SITE_URL, TestEnvironment.SITE_URL));
+        if (logsIn) source.append(LOG_IN.formatted(LOGIN_WAIT_SECONDS, MOST_LOGIN_WAITS, LONGEST_LOGIN_WAIT_SECONDS));
         if (steps.stream().anyMatch(step -> step.lines().stream().anyMatch(line -> line.startsWith(TO_A_PAGE_OF_THE_SITE)))) {
             source.append(onTheSite(test));
         }

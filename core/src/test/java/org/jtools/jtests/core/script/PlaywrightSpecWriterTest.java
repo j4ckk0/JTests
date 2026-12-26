@@ -78,14 +78,15 @@ class PlaywrightSpecWriterTest {
                 URI.create("https://app.example/"),
                 List.of(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#user"), BrowserStep.USERNAME, "")), false, null,
                 List.of(new BrowserStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Orders"), null, "Open the orders"))));
-        assertTrue(source.contains("import { test, expect, type Page } from '@playwright/test';"));
+        assertTrue(source.contains("import { test, expect, type Page, type Response } from '@playwright/test';"));
+        assertTrue(source.contains("await logIn(async () => {") && source.contains("page.on('response', heedTooManyRequests);"), "a site that limits logins is waited for");
         assertTrue(source.contains("test.describe('Save an order \\'); evil(); (\\'', () => {"), source);
         assertTrue(source.contains("test.describe.configure({ mode: 'serial' });"), "the steps run in order, one that fails skipping the rest");
         assertTrue(source.contains("    test('1. Open https://app.example/', async () => {\n        await page.goto(SITE_URL);"), source);
         assertTrue(source.contains("    test('2. Log in', async () => {\n"), "the login is step 2: " + source);
         assertTrue(source.contains("    test('3. Open the orders', async () => {\n"), "the request's steps follow it");
         assertTrue(source.contains("await page.locator('#user').first().fill(login('JTESTS_USERNAME'));"));
-        assertTrue(source.contains("await page.waitForTimeout(1500);\n        await expect(page.locator('input[type=password]:visible')).toHaveCount(0);"),
+        assertTrue(source.contains("await page.waitForTimeout(1500);\n            await expect(page.locator('input[type=password]:visible')).toHaveCount(0);"),
                 "the login is waited for");
         assertTrue(source.contains("function login(variable: string): string {"), "the login read from the environment");
         assertTrue(source.contains("const SITE_URL = process.env.JTESTS_SITE_URL?.trim() || 'https://app.example/';"));

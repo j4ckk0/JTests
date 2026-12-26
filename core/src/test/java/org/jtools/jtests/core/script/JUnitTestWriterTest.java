@@ -118,6 +118,7 @@ class JUnitTestWriterTest {
         assertTrue(source.contains("static final int TRACED_FROM = 3;"), "the trace begins after the login: its typing is never in it");
         assertTrue(source.contains("context.onConsoleMessage(") && source.contains("context.onResponse("), "what the browser tells is kept");
         assertTrue(source.contains("assertThat(page.locator(\"input[type=password]:visible\")).hasCount(0);"), "the login is waited for");
+        assertTrue(source.contains("logIn(() -> {") && source.contains("page.onResponse(this::heedTooManyRequests);"), "a site that limits logins is waited for");
         assertTrue(source.contains("// A test written by JTests: Save an order */ evil();\n"), "the request stays on its comment line");
         assertFalse(source.contains("page.pause()"));
     }

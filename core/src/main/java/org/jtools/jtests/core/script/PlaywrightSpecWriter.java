@@ -57,6 +57,56 @@ public final class PlaywrightSpecWriter {
 
     private PlaywrightSpecWriter() {}
 
+    /** The spec's login, tried again once the site takes logins again, as the Java test's. */
+    private static final String LOG_IN = """
+
+                /** The seconds the site asked to wait when it answered 429, too many requests; 0 while it has not. */
+                let refusedFor = 0;
+                /** Whether the page itself was that answer: it shows no login form, yet nobody is logged in. */
+                let pageRefused = false;
+
+                /** Notes a 429, too many requests, from the site the page is on: another site's says nothing of the login. */
+                function heedTooManyRequests(response: Response) {
+                    const thePage = response.request().isNavigationRequest() && response.frame() === page.mainFrame();
+                    if (thePage) pageRefused = response.status() === 429;
+                    if (response.status() !== 429 || (!thePage && siteOf(response.url()) !== siteOf(page.url()))) return;
+                    const asked = (response.headers()['retry-after'] ?? '').trim();
+                    refusedFor = /^[1-9][0-9]{0,5}$/.test(asked) ? Number(asked) : %d;
+                }
+
+                /** The end of an address's host: www.shop.example and api.shop.example are one site. */
+                function siteOf(url: string): string {
+                    return new URL(url).hostname.split('.').slice(-2).join('.');
+                }
+
+                /**
+                 * Logs in; when the site answers 429 — many take so many logins a minute —, waits as long as it asks and
+                 * tries again. A login refused for any other reason is never tried again.
+                 */
+                async function logIn(attempt: () => Promise<void>) {
+                    for (let waits = 0; ; waits++) {
+                        if (!pageRefused) {
+                            try {
+                                await attempt();
+                                if (!pageRefused) return;
+                            } catch (failure) {
+                                if (refusedFor === 0) throw failure;
+                            }
+                        }
+                        if (waits === %d || refusedFor > %d) {
+                            throw new Error('The site takes no login for now: it answers 429, too many requests, and asks to wait '
+                                + refusedFor + ' s. Run fewer tests at once, or run them later.');
+                        }
+                        console.log('The site takes no login for now (429, too many requests): waiting ' + refusedFor + ' s, then logging in again.');
+                        // the wait is the site's: the step has its own time again after it
+                        test.setTimeout(test.info().timeout + (refusedFor + 31) * 1000);
+                        await page.waitForTimeout((refusedFor + 1) * 1000);
+                        refusedFor = 0;
+                        await page.goto(SITE_URL);
+                    }
+                }
+            """;
+
     /** The spec's file name in a project's {@code tests} folder: the test's class name, as Playwright Test finds a spec. */
     public static String fileName(String className) { return className + ".spec.ts"; }
 
@@ -78,11 +128,13 @@ public final class PlaywrightSpecWriter {
             login.add("await page.pause();");
         } else if (!test.loginSteps().isEmpty()) {
             login.add("// with " + TestEnvironment.USERNAME + " and " + TestEnvironment.PASSWORD + " from the environment, then until it is done");
-            for (BrowserStep step : test.loginSteps()) login.add(statement(step, test.origin()));
+            login.add("await logIn(async () => {");
+            for (BrowserStep step : test.loginSteps()) login.add(BODY + statement(step, test.origin()));
             // a page whose scripts draw its login form shows none for a moment, a refused login's included: the form
             // must stay gone, as the browser's login waited for it
-            login.add("await page.waitForTimeout(" + JUnitTestWriter.LOGIN_GONE_FOR_MS + ");");
-            login.add("await expect(page.locator(" + literal(JUnitTestWriter.PASSWORD_FIELD) + ")).toHaveCount(0);");
+            login.add(BODY + "await page.waitForTimeout(" + JUnitTestWriter.LOGIN_GONE_FOR_MS + ");");
+            login.add(BODY + "await expect(page.locator(" + literal(JUnitTestWriter.PASSWORD_FIELD) + ")).toHaveCount(0);");
+            login.add("});");
         }
         List<String> start = new ArrayList<>();
         if (test.start() != null) {
@@ -117,7 +169,7 @@ public final class PlaywrightSpecWriter {
         }
         source.append("//   ").append(TestEnvironment.HEADLESS).append("=false, ").append(TestEnvironment.SLOW_MO).append(", ")
                 .append(TestEnvironment.CHANNEL).append("   how the browser runs: playwright.config.ts\n");
-        source.append("import { test, expect, type Page } from '@playwright/test';\n\n");
+        source.append("import { test, expect, type Page" + (test.loginByHand() || test.loginSteps().isEmpty() ? "" : ", type Response") + " } from '@playwright/test';\n\n");
         source.append("/** The site's address: ").append(TestEnvironment.SITE_URL).append(" when it is set, else the address the test was made with. */\n");
         source.append("const SITE_URL = process.env.").append(TestEnvironment.SITE_URL).append("?.trim() || ").append(literal(test.url().toString())).append(";\n\n");
         if (uses(steps, RUN_NUMBER)) {
@@ -132,13 +184,14 @@ public final class PlaywrightSpecWriter {
             source.append(BODY).append("test.skip(process.env.").append(TestEnvironment.HEADLESS).append(" !== 'false', ")
                     .append(literal("logs in by hand: run it with " + TestEnvironment.HEADLESS + "=false")).append(");\n");
         }
+        boolean logsIn = !test.loginByHand() && !test.loginSteps().isEmpty();
         source.append("""
 
                     let page: Page;
 
                     test.beforeAll(async ({ browser }) => {
                         page = await browser.newPage();
-                    });
+                %s    });
 
                     test.afterAll(async () => {
                         await page?.close();
@@ -151,7 +204,8 @@ public final class PlaywrightSpecWriter {
                         const screenshot = await page.screenshot().catch(() => undefined);
                         if (screenshot) await testInfo.attach('screenshot', { body: screenshot, contentType: 'image/png' });
                     });
-                """);
+                """.formatted(logsIn ? "        page.on('response', heedTooManyRequests);\n" : ""));
+        if (logsIn) source.append(LOG_IN.formatted(JUnitTestWriter.LOGIN_WAIT_SECONDS, JUnitTestWriter.MOST_LOGIN_WAITS, JUnitTestWriter.LONGEST_LOGIN_WAIT_SECONDS));
         for (TestStep step : steps) {
             source.append('\n');
             source.append(BODY).append("test(").append(literal(step.number() + ". " + OneLine.of(step.caption()))).append(", async () => {\n");

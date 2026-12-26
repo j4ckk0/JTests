@@ -14,6 +14,11 @@ section as the notes.
   is a number drawn when the test starts, in its Java and Playwright forms, a demo and Build alike. What it creates stays
   on the site. An earlier version of JTests types `{{run}}` as it is, and cannot read a test that checks a page's title,
   as some of these do.
+- **A site that limits logins no longer fails the tests of a long suite**: when it answers a login with 429, too many
+  requests, the saved test waits as long as the site asks — a minute when it does not say, never more than two — and
+  logs in again, twice at most; the run's output says so. A login refused for any other reason is never sent again. The
+  tests JTests wrote are brought up to date when they next run; export a suite again for it to have this, in Java and in
+  Playwright Test.
 - The site's map says which menu hides a link (*in the menu “…”*), and finds the menus of more sites. An earlier version
   of JTests leaves those links out of a map it reads.
 - **A model's server over https with a certificate of its own**: a server refused for its certificate offers

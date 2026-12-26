@@ -293,7 +293,7 @@ each, and saves it only when every step works, each link leads where the map say
 its last step and was not before. The others say why they are not built: analyse the site again when it has changed. The
 tests go in a suite, *Proposed from the site*, and are tests like any other: run, demo, edit, export them. *Stop* ends
 the building after the test under way. When the site stops taking logins — many allow so many a minute —, JTests waits a
-minute and goes on; running many such tests at once may meet that limit too. Never proposed: a form that asks for a
+minute and goes on. Never proposed: a form that asks for a
 password or a file, or shows a captcha, a way out, what deletes or closes something.
 
 A test marked *leaves something on the site* creates it when it is built and again at each run; its name ends with a number
@@ -302,6 +302,13 @@ created: use a test site. A test of a field left empty sends the whole form once
 takes it. Such a test checks that the site still asks for the field: it does not tell a refusal from a button that does
 nothing. *Ask the model* has the language model chosen say in one sentence what the site is for, from the titles, links
 and buttons of its map: it chooses none of the tests.
+
+**A site that limits logins.** Each test logs in, and many sites take only so many logins a minute. When the site
+answers a login with 429 (too many requests), the test waits as long as the site asks, a minute when it does not say, then
+logs in again, twice at most: the run's output says so. If the site asks for more than two minutes, the test fails and says
+why: run fewer tests at once. A login refused for any other reason, a wrong password for one, is never sent again, since
+that could lock the account. A run still ends after 30 minutes, its waits included. The tests JTests wrote have this once
+they run again, a suite exported before once it is exported again; a test edited by hand stays as it is.
 
 **Documents**: tests from a document. Under *Documents* in the menu, give JTests a user manual or a specification of the
 site, as a Word (.docx), LibreOffice Writer (.odt), PDF, text, Markdown or HTML file. An older Word file (.doc) or an
