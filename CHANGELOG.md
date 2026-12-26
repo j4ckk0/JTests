@@ -16,7 +16,7 @@ section as the notes.
   as some of these do.
 - **A site that limits logins no longer fails the tests of a long suite**: when it answers a login with 429, too many
   requests, the saved test waits as long as the site asks — a minute when it does not say, never more than two — and
-  logs in again, twice at most; the run's output says so. A login refused for any other reason is never sent again. The
+  logs in again, twice at most; the run's output says so. A login refused without that answer is never sent again. The
   tests JTests wrote are brought up to date when they next run; export a suite again for it to have this, in Java and in
   Playwright Test.
 - The site's map says which menu hides a link (*in the menu “…”*), and finds the menus of more sites. An earlier version

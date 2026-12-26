@@ -65,11 +65,11 @@ public final class PlaywrightSpecWriter {
                 /** Whether the page itself was that answer: it shows no login form, yet nobody is logged in. */
                 let pageRefused = false;
 
-                /** Notes a 429, too many requests, from the site the page is on: another site's says nothing of the login. */
+                /** Notes a 429, too many requests, that can be the login's: the page itself, or what it sends to its own site. */
                 function heedTooManyRequests(response: Response) {
                     const thePage = response.request().isNavigationRequest() && response.frame() === page.mainFrame();
                     if (thePage) pageRefused = response.status() === 429;
-                    if (response.status() !== 429 || (!thePage && siteOf(response.url()) !== siteOf(page.url()))) return;
+                    if (response.status() !== 429 || (!thePage && (response.request().method() === 'GET' || siteOf(response.url()) !== siteOf(page.url())))) return;
                     const asked = (response.headers()['retry-after'] ?? '').trim();
                     refusedFor = /^[1-9][0-9]{0,5}$/.test(asked) ? Number(asked) : %d;
                 }
@@ -81,11 +81,12 @@ public final class PlaywrightSpecWriter {
 
                 /**
                  * Logs in; when the site answers 429 — many take so many logins a minute —, waits as long as it asks and
-                 * tries again. A login refused for any other reason is never tried again.
+                 * tries again. A login refused without that answer is never tried again.
                  */
                 async function logIn(attempt: () => Promise<void>) {
                     for (let waits = 0; ; waits++) {
                         if (!pageRefused) {
+                            refusedFor = 0; // what the site refused before says nothing of this login
                             try {
                                 await attempt();
                                 if (!pageRefused) return;
@@ -101,7 +102,6 @@ public final class PlaywrightSpecWriter {
                         // the wait is the site's: the step has its own time again after it
                         test.setTimeout(test.info().timeout + (refusedFor + 31) * 1000);
                         await page.waitForTimeout((refusedFor + 1) * 1000);
-                        refusedFor = 0;
                         await page.goto(SITE_URL);
                     }
                 }

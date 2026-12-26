@@ -60,13 +60,17 @@ class LoginLimitTest {
               sent.preventDefault();
               if ((await fetch('/in', { method: 'POST', body: document.querySelector('#p').value })).ok) location.href = '/home';
             }</script>""";
+    /** A site that takes no more of its other requests: a count sent as the page opens, a picture asked for with the login. */
+    private static final String BUSY_ELSEWHERE = """
+            <script>const count = new XMLHttpRequest(); count.open('POST', '/busy', false); count.send();
+            document.querySelector('form').addEventListener('submit', () => fetch('/busy'));</script>""";
     private static final List<BrowserStep> LOGIN = List.of(
             new BrowserStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#u"), BrowserStep.USERNAME, "Type your username."),
             new BrowserStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#p"), BrowserStep.PASSWORD, "Type your password."),
             new BrowserStep(StepAction.CLICK, Target.of(Target.Kind.CSS, "button"), null, "Send the login form."));
 
     private HttpServer server;
-    private boolean byScript;
+    private boolean byScript, busyElsewhere;
     /** How many logins are refused first, with which status, and the wait then asked for. */
     private int refusals, status = 429;
     private String retryAfter = "1";
@@ -79,11 +83,12 @@ class LoginLimitTest {
             exchange.getRequestBody().readAllBytes();
             boolean in = exchange.getRequestURI().getPath().equals("/in");
             boolean refused = in && logins.incrementAndGet() <= refusals;
-            if (refused && status == 429) exchange.getResponseHeaders().set("Retry-After", retryAfter);
-            String page = refused ? "<h1>Refused</h1>" : in || exchange.getRequestURI().getPath().equals("/home") ? "<h1>Welcome</h1>" : FORM + (byScript ? BY_SCRIPT : "");
+            boolean busy = exchange.getRequestURI().getPath().equals("/busy");
+            if (busy || refused && status == 429) exchange.getResponseHeaders().set("Retry-After", retryAfter);
+            String page = refused ? "<h1>Refused</h1>" : in || exchange.getRequestURI().getPath().equals("/home") ? "<h1>Welcome</h1>" : FORM + (busyElsewhere ? BUSY_ELSEWHERE : "") + (byScript ? BY_SCRIPT : "");
             byte[] body = ("<!doctype html>" + page).getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "text/html; charset=utf-8");
-            exchange.sendResponseHeaders(refused ? status : 200, body.length);
+            exchange.sendResponseHeaders(busy ? 429 : refused ? status : 200, body.length);
             exchange.getResponseBody().write(body);
             exchange.close();
         });
@@ -142,6 +147,17 @@ class LoginLimitTest {
         JUnitTestExecutorTest.Told told = run(folder);
         assertEquals(List.of(TestOutcome.PASSED, TestOutcome.FAILED, TestOutcome.ABORTED), outcomes(told));
         assertEquals(1, logins.get(), "sent again, it could lock the account");
+    }
+
+    @Test
+    void aWrongPasswordIsSentOnceEvenWhenTheSiteRefusesItsOtherRequests(@TempDir Path folder) throws Exception {
+        byScript = true;
+        busyElsewhere = true;
+        refusals = 9;
+        status = 403;
+        JUnitTestExecutorTest.Told told = run(folder);
+        assertEquals(List.of(TestOutcome.PASSED, TestOutcome.FAILED, TestOutcome.ABORTED), outcomes(told));
+        assertEquals(1, logins.get(), "the refusals were not the login's: " + told.output);
     }
 
     @Test

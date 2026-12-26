@@ -306,7 +306,7 @@ and buttons of its map: it chooses none of the tests.
 **A site that limits logins.** Each test logs in, and many sites take only so many logins a minute. When the site
 answers a login with 429 (too many requests), the test waits as long as the site asks, a minute when it does not say, then
 logs in again, twice at most: the run's output says so. If the site asks for more than two minutes, the test fails and says
-why: run fewer tests at once. A login refused for any other reason, a wrong password for one, is never sent again, since
+why: run fewer tests at once. A login refused without that answer, as a wrong password is, is never sent again, since
 that could lock the account. A run still ends after 30 minutes, its waits included. The tests JTests wrote have this once
 they run again, a suite exported before once it is exported again; a test edited by hand stays as it is.
 

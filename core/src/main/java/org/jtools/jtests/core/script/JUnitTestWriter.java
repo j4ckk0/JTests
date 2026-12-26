@@ -70,11 +70,11 @@ public final class JUnitTestWriter {
     /** The generated class's login, tried again once the site takes logins again; its waits' seconds and number to fill in. */
     private static final String LOG_IN = """
 
-                /** Notes a 429, too many requests, from the site the page is on: another site's says nothing of the login. */
+                /** Notes a 429, too many requests, that can be the login's: the page itself, or what it sends to its own site. */
                 void heedTooManyRequests(com.microsoft.playwright.Response response) {
                     boolean thePage = response.request().isNavigationRequest() && response.frame().parentFrame() == null;
                     if (thePage) pageRefused = response.status() == 429;
-                    if (response.status() != 429 || !thePage && !siteOf(response.url()).equals(siteOf(page.url()))) return;
+                    if (response.status() != 429 || !thePage && (response.request().method().equals("GET") || !siteOf(response.url()).equals(siteOf(page.url())))) return;
                     String asked = response.headers().get("retry-after");
                     refusedFor = asked != null && asked.strip().matches("[1-9]\\\\d{0,5}") ? Integer.parseInt(asked.strip()) : %d;
                 }
@@ -87,11 +87,12 @@ public final class JUnitTestWriter {
 
                 /**
                  * Logs in; when the site answers 429 — many take so many logins a minute —, waits as long as it asks and
-                 * tries again. A login refused for any other reason is never tried again.
+                 * tries again. A login refused without that answer is never tried again.
                  */
                 void logIn(Runnable attempt) {
                     for (int waits = 0; ; waits++) {
                         if (!pageRefused) {
+                            refusedFor = 0; // what the site refused before says nothing of this login
                             try {
                                 attempt.run();
                                 if (!pageRefused) return;
@@ -105,7 +106,6 @@ public final class JUnitTestWriter {
                         }
                         System.out.println("The site takes no login for now (429, too many requests): waiting " + refusedFor + " s, then logging in again.");
                         page.waitForTimeout((refusedFor + 1) * 1000);
-                        refusedFor = 0;
                         page.navigate(SITE_URL);
                     }
                 }
