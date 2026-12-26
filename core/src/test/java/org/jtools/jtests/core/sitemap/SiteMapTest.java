@@ -63,7 +63,7 @@ class SiteMapTest {
      * orders, the settings to a route of the page ({@code #/advanced}); the profile's "Lunch menu" leads to another
      * page. It records what it visits, opens and clicks.
      */
-    static final class FakeShop implements Browser {
+    static class FakeShop implements Browser {
         final List<String> visited = new ArrayList<>();
         final List<String> clicked = new ArrayList<>();
         final List<String> opened = new ArrayList<>();
@@ -330,7 +330,7 @@ class SiteMapTest {
         FormsShop shop = new FormsShop(Integer.MAX_VALUE);
         SiteMap map = SiteMapper.map(shop, URI.create("https://forms.example/home"), Credentials.none(), CLOCK, quiet()).map();
 
-        assertEquals(List.of("/home", "/results", "/new"), map.keys(), "the page the search's Go led to, mapped as it showed");
+        assertEquals(List.of("/home", "/new", "/results"), map.keys(), "the page the search's Go led to, mapped as it showed");
         assertEquals(List.of("/home: button \"Go\"", "/new: button \"Add a section\"", "/new: button \"Add a chart\"", "/new: button \"Add a note\"",
                         "/new: button \"Add a section\"", "/new: button \"Add a chart\"", "/new: button \"Add a section\"", "/new: button \"Preview\""),
                 shop.presses, "the search once for the site; each sub-form's button pressed where it showed, then the way back played again; "
@@ -362,15 +362,16 @@ class SiteMapTest {
         SiteMapper.Outcome outcome = SiteMapper.map(shop, URI.create("https://shop.example/"), LOGIN, CLOCK, quiet());
         SiteMap map = outcome.map();
 
-        assertEquals(List.of("/", "/home", "/orders", "/settings", "/profile", "/reports", "/orders/item?…", "/orders/1", "/orders/2", "/orders/3",
-                "/settings#/advanced", "/lunch", "/today"), map.keys(),
-                "the menu's link, the route of a page, three orders of five, the page a button named Menu led to");
+        assertEquals(List.of("/", "/home", "/orders", "/profile", "/users/{{username}}", "/orders/item?…", "/orders/1", "/orders/2", "/orders/3",
+                "/settings", "/reports", "/settings#/advanced", "/lunch", "/today"), map.keys(),
+                "the pages the links' addresses give first, then what is clicked: the menu's link, the route of a page, three orders of five, the page a button named Menu led to");
         assertEquals(List.of(), map.page("/profile").orElseThrow().links(), "that page's links are not the profile's");
         assertEquals("", outcome.note());
         assertEquals("2026-12-09 10:00", map.analysedAt());
         SiteMap.Page home = map.page("/home").orElseThrow();
         assertEquals(List.of(new SiteMap.Link("Orders", "/orders"), new SiteMap.Link("Settings", "/settings"),
-                new SiteMap.Link("Profile of {{username}}", "/profile"), new SiteMap.Link("Reports", "/reports")), home.links(),
+                new SiteMap.Link("Profile of {{username}}", "/profile"), new SiteMap.Link("My page", "/users/{{username}}"),
+                new SiteMap.Link("Reports", "/reports")), home.links(),
                 "a script's link clicked, the menu's too; the login scrubbed");
         assertEquals(List.of("button \"Add to cart\" ×2", "textbox \"Search\"", "button \"Export\""), home.controls(), "what the menu shows");
         assertEquals(List.of(new SiteMap.Link("Home", "/home"), new SiteMap.Link("Tea", "/orders/item?…"), new SiteMap.Link("Coffee", "/orders/item?…"),
@@ -385,11 +386,39 @@ class SiteMapTest {
         assertEquals(List.of("Settings", "Reports"), shop.clicked, "never the reset, nor an action: only the links to a page a script opens");
         assertEquals(List.of("Menu", "Menu", "Lunch menu"), shop.opened,
                 "the menu opened on one page, and again to follow its link; never Delete account");
-        assertFalse(shop.visited.contains("/users/alice.tester"), "a page whose address shows the login is left out");
+        assertTrue(shop.visited.contains("/users/alice.tester"), "a page under the user's name is mapped, the name told by its placeholder");
         assertTrue(map.complete());
         String written = SiteMapMarkdown.write(map);
         assertFalse(written.contains("alice.tester") || written.contains("s3cret"), written);
     }
+
+    @Test
+    void leavesOutAPageThatDoesNotOpenAndStopsWhenSeveralDoNot() throws Exception {
+        for (int from : new int[] {2, 3}) {
+            int[] visits = {0};
+            FakeShop shop = new FakeShop() {
+                @Override
+                public PageOutline visit(URI url) {
+                    visits[0]++;
+                    if (from == 2 ? visits[0] == 2 : visits[0] >= 3) return failed();
+                    return super.visit(url);
+                }
+
+                private PageOutline failed() { throw sneaky(new BrowserException("Timeout")); }
+            };
+            SiteMapper.Outcome outcome = SiteMapper.map(shop, URI.create("https://shop.example/"), LOGIN, CLOCK, quiet());
+            if (from == 2) {
+                assertEquals("", outcome.note(), "one page left out, the others mapped");
+                assertTrue(!outcome.map().knows("/orders") && outcome.map().knows("/profile") && outcome.map().knows("/lunch"), outcome.map().keys().toString());
+            } else {
+                assertEquals("The site stopped answering: the pages found until then are mapped.", outcome.note());
+                assertEquals(List.of("/", "/home", "/orders"), outcome.map().keys());
+            }
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <E extends Throwable> RuntimeException sneaky(Throwable thrown) throws E { throw (E) thrown; }
 
     @Test
     void neverFollowsAWayOutNorWhatUndoesSomething() {
@@ -398,6 +427,11 @@ class SiteMapTest {
         assertTrue(SiteMapper.risky("Reset App State", "#"));
         assertTrue(SiteMapper.risky("Empty cart", "#"));
         assertTrue(SiteMapper.risky("Order 12", "/orders/12/delete"));
+        assertTrue(SiteMapper.risky("Bahasa Indonesia", ""), "a site may keep its language for the account");
+        assertTrue(SiteMapper.risky("Português do Brasil", ""));
+        assertTrue(SiteMapper.risky("Français", ""));
+        assertTrue(SiteMapper.risky("FR", "/home?lang=fr"));
+        assertFalse(SiteMapper.risky("Language settings", "/settings/language"));
         assertFalse(SiteMapper.risky("Cart, empty", ""), "a cart that is empty is still the cart");
         assertFalse(SiteMapper.risky("Orders", "/orders"));
         assertFalse(SiteMapper.risky("Clearance sale", "/clearance"), "a word that starts like one is not one in the address");
@@ -510,7 +544,7 @@ class SiteMapTest {
         maps.analyse(site, LOGIN);
         for (int i = 0; i < 200 && maps.analysis("shop").running(); i++) Thread.sleep(10);
         SiteMap map = maps.read("shop");
-        assertEquals(13, map.pages().size());
+        assertEquals(14, map.pages().size());
         assertEquals("Never press Reset.", map.notes());
         assertEquals(map, maps.forPrompt(site));
         assertEquals(SiteMap.NONE, maps.forPrompt(new Site("shop", "Shop", "https://moved.example/")), "a map of another address is not used");
@@ -606,7 +640,7 @@ class SiteMapTest {
         for (int i = 0; i < 100 && maps.analysis("shop").running(); i++) Thread.sleep(10);
         assertFalse(maps.analysis("shop").running(), "stopped without waiting for the answer");
         assertEquals("Stopped before the model said what the pages are for.", maps.analysis("shop").note());
-        assertEquals(13, maps.read("shop").pages().size(), "the pages found are kept");
+        assertEquals(14, maps.read("shop").pages().size(), "the pages found are kept");
     }
 
     @Test
@@ -683,8 +717,9 @@ class SiteMapTest {
         assertEquals(List.of(new SiteMap.Link("Back to the orders", "/orders")), learnt.links(), "its links to the pages the map knows");
         assertTrue(map.page("/orders").orElseThrow().links().contains(new SiteMap.Link("Checkout", "/checkout", "button")));
         assertFalse(map.page("/checkout").orElseThrow().links().stream().anyMatch(link -> link.name().equals("Log out")), "never a way out");
-        assertFalse(map.knows("/users/alice.tester") || workspace.siteMap("shop").contains("alice.tester"), "never a page showing the login");
-        assertEquals(14, map.pages().size(), "nothing of another site");
+        assertTrue(map.knows("/users/{{username}}"));
+        assertFalse(map.knows("/users/alice.tester") || workspace.siteMap("shop").contains("alice.tester"), "never the login itself");
+        assertEquals(15, map.pages().size(), "nothing of another site");
         assertTrue(map.complete(), "a page a test found leaves the map as complete as it was");
 
         maps.analyse(site, LOGIN);

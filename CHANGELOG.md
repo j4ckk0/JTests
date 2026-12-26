@@ -54,6 +54,13 @@ section as the notes.
 - Build adds a step where it added none: a box the page hides to draw its own is ticked by its label, as a person does,
   where the browser waited 15 seconds and gave up; a button the model calls a link is found, and the other way round; an
   element the model copies whole from the page's list, with the item it belongs to, is understood.
+- *Analyse the site* finds far more of some sites. It no longer waits 3 seconds at each move for a site that keeps a
+  request open, tries a menu's entry that leads nowhere once instead of on every page, and reads every page before it
+  opens menus and presses buttons. Pages whose address holds your username are mapped, the name written `{{username}}`.
+  A page that does not open is left out instead of ending the analysis, and one that asks before it is left is left. A
+  small site takes a little longer, since its pages are opened twice.
+- *Analyse the site* no longer clicks a language's name (*Français*, *Deutsch*…): on a site that keeps the language for
+  the account, it changed it.
 
 ## 1.7.0
 

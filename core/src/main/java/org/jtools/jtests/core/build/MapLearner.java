@@ -73,7 +73,7 @@ final class MapLearner {
         try {
             String to = browser.address();
             if (to == null || to.equals(from)) return;
-            Browser.PageOutline outline = known.knows(siteId, to) ? null : browser.outline();
+            Browser.PageOutline outline = known.knows(siteId, site.scrub(to)) ? null : browser.outline();
             // a blank page — an address the site does not have, shown as nothing — is no page of the site
             if (outline != null && outline.headings().isEmpty() && outline.controls().isEmpty() && outline.links().isEmpty()
                     && outline.forms().isEmpty() && outline.openers().isEmpty()) return;

@@ -44,6 +44,11 @@ final class Settling {
         } catch (PlaywrightException stillBusy) {
             // a page that keeps polling never goes quiet: its tree is compared instead
         }
+        return stableTree(page);
+    }
+
+    /** The page's ARIA tree once it is the same twice in a row, or after 3 s. */
+    static String stableTree(Page page) {
         String tree = page.locator("body").ariaSnapshot();
         long until = System.currentTimeMillis() + (long) SETTLE_MS;
         while (System.currentTimeMillis() < until) {

@@ -68,7 +68,7 @@ final class ReactionWatcher {
     private final List<String> scriptErrors = new ArrayList<>();
     private final List<String> failedRequests = new ArrayList<>();
 
-    /** Follows that page from now on. A dialog is dismissed, as Playwright does when nobody listens. */
+    /** Follows that page from now on. A dialog is dismissed, and a page left when it asks, as Playwright does when nobody listens. */
     void watch(Page page) {
         page.onResponse(response -> {
             if (response.request().isNavigationRequest()) {
@@ -81,6 +81,11 @@ final class ReactionWatcher {
             if (!request.isNavigationRequest() && sameSite(page, request)) keep(failedRequests, request(request) + " → no answer");
         });
         page.onDialog(dialog -> {
+            // "Leave this page?", asked by the browser once something was typed: the step leaves it, as a saved test does
+            if (dialog.type().equals("beforeunload")) {
+                dialog.accept();
+                return;
+            }
             keep(dialogs, dialog.message());
             dialog.dismiss();
         });

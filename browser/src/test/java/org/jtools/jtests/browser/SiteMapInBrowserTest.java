@@ -59,7 +59,7 @@ class SiteMapInBrowserTest {
             SiteMap map = outcome.map();
             System.out.println("The fixture shop mapped in " + (System.nanoTime() - started) / 1_000_000 + " ms, " + map.keys().size() + " pages");
 
-            assertEquals(List.of("/home", "/orders", "/help", "/profile", "/settings", "/help#/faq", "/help#/hours", "/reports", "/reports/new",
+            assertEquals(List.of("/home", "/orders", "/help", "/profile", "/help#/faq", "/help#/hours", "/settings", "/reports", "/reports/new",
                     "/reports/templates"), map.keys(), outcome.note());
             assertTrue(map.page("/home").orElseThrow().links().contains(new SiteMap.Link("Settings", "/settings")), "the script's link, clicked");
             assertTrue(map.page("/help").orElseThrow().links().contains(new SiteMap.Link("Reports", "/reports")), "the menu's link, once it is opened");

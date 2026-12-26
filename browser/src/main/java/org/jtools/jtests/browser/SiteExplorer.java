@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Locator;
@@ -32,6 +33,7 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.Response;
 import com.microsoft.playwright.options.LoadState;
+import com.microsoft.playwright.options.WaitUntilState;
 import org.jtools.jtests.core.port.Browser.BrowserException;
 import org.jtools.jtests.core.port.Browser.OutlineForm;
 import org.jtools.jtests.core.port.Browser.OutlineLink;
@@ -49,21 +51,47 @@ final class SiteExplorer {
     private static final double FOLLOW_MS = 3_000;
     /** The requests that only read: the others are cancelled once {@link #onlyRead} is asked. */
     private static final Set<String> READS = Set.of("GET", "HEAD", "OPTIONS");
+    /** An address of Engine.IO's, which Socket.IO sends its messages on when it has no WebSocket. */
+    private static final Pattern LIVE_CHANNEL = Pattern.compile("[?&]EIO=\\d+&(.*&)?transport=polling(&|$)");
     /** How many cancelled writes are kept until they are asked for. */
     private static final int MAX_REFUSED = 50;
 
     /** The writes cancelled since {@link #takeRefusedWrites} was last asked: the guard's handler adds to it on Playwright's thread. */
     private final List<String> refused = new ArrayList<>();
+    private final QuietNetwork network = new QuietNetwork();
+    /** The page whose network is followed; null before the first move. */
+    private Page watched;
+
+    private void followNetwork(Page page) {
+        if (watched == page) return;
+        network.watch(page);
+        watched = page;
+    }
+
+    /** The page as it is once it has loaded, an image or a request that never ends aside. */
+    private void settle(Page page) {
+        followNetwork(page);
+        try {
+            page.waitForLoadState(LoadState.LOAD, new Page.WaitForLoadStateOptions().setTimeout(FOLLOW_MS));
+        } catch (PlaywrightException stillLoading) {
+            // read as it is
+        }
+        network.await(page);
+        Settling.stableTree(page);
+    }
 
     PageOutline visit(Page page, URI url) {
+        followNetwork(page);
         // the address it is at: loaded again — a route of the page (#/cart) would not be, its menus left open
-        Response response = url.toString().equals(page.url()) ? page.reload() : page.navigate(url.toString());
-        Settling.ariaTree(page);
+        Response response = url.toString().equals(page.url())
+                ? page.reload(new Page.ReloadOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED))
+                : page.navigate(url.toString(), new Page.NavigateOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED));
+        settle(page);
         return PageOutliner.read(page, response == null ? 0 : response.status());
     }
 
     PageOutline outline(Page page) {
-        Settling.ariaTree(page);
+        settle(page);
         return PageOutliner.read(page, 0);
     }
 
@@ -97,7 +125,7 @@ final class SiteExplorer {
             page.waitForTimeout(Settling.STABLE_MS);
             for (Page other : page.context().pages()) if (other != page) other.close();
         }
-        Settling.ariaTree(page);
+        settle(page);
         return PageOutliner.read(page, 0);
     }
 
@@ -105,6 +133,11 @@ final class SiteExplorer {
         BrowserContext context = page.context();
         context.route(url -> true, route -> {
             String method = route.request().method().toUpperCase(Locale.ROOT);
+            // a live channel's fallback, once its WebSocket goes nowhere: opened again and again, each left waiting
+            if (LIVE_CHANNEL.matcher(route.request().url()).find()) {
+                route.abort("blockedbyclient");
+                return;
+            }
             if (READS.contains(method)) {
                 route.resume();
                 return;
@@ -148,7 +181,7 @@ final class SiteExplorer {
         } catch (PlaywrightException elsewhere) {
             // another page now: the marks went with the one pressed
         }
-        Settling.ariaTree(page);
+        settle(page);
         return PageOutliner.read(page, 0);
     }
 

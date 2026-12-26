@@ -29,14 +29,17 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.WebAddress;
@@ -73,6 +76,8 @@ public final class SiteMapper {
     static final int PER_FAMILY = 3;
     static final Duration MAX_TIME = Duration.ofMinutes(3);
     static final int MAX_LINKS = 20;
+    /** How many pages in a row may fail to open before the site is taken as gone. */
+    static final int MOST_FAILURES = 3;
     /** How many of a page's links that lead to the same page are kept: six products' links say one thing. */
     static final int NAMES_PER_PAGE = 3;
     /** A way out, wherever a link's name or address says it: never followed — the map would go on logged out. */
@@ -96,6 +101,11 @@ public final class SiteMapper {
      * address", "Edit the delivery".
      */
     static final Pattern OPENS_A_FORM = Pattern.compile("(?iu)(add|edit|ajouter|modifier)(?!\\p{L})");
+    private static final Pattern LANGUAGE_IN_ADDRESS = Pattern.compile("(?i)[?&](lang|language|locale|hl)=");
+    /** How each language calls itself, in lower case, those of a few letters aside: they may be anything. */
+    private static final Set<String> LANGUAGES = Arrays.stream(Locale.getAvailableLocales())
+            .map(locale -> locale.getDisplayLanguage(locale).toLowerCase(Locale.ROOT)).filter(name -> name.length() >= 4 || name.matches("(?U).*[^\\p{ASCII}].*"))
+            .collect(Collectors.toUnmodifiableSet());
     private static final Pattern UNDOES_IN_ADDRESS = Pattern.compile("(?i)(^|[^a-z])(delete|remove|reset|clear|empty|cancel|unsubscribe)([^a-z]|$)");
     /** What a page that is not there says of itself. */
     private static final Pattern NOT_FOUND = Pattern.compile("(?iu)(^|\\W)(404|not\\s+found|introuvable|error|erreur|forbidden|unavailable)(\\W|$)");
@@ -141,6 +151,10 @@ public final class SiteMapper {
     private final Map<String, Integer> families = new HashMap<>();
     /** The names of the buttons opened so far, on any page. */
     private final Set<String> opened = new HashSet<>();
+    /** The links a script follows that led to no page: a site's menu, on every page, is tried once. */
+    private final Set<String> ledNowhere = new HashSet<>();
+    /** The pages read, whose menus, scripts' links and forms are still to be tried. */
+    private final Queue<Visit> toTry = new ArrayDeque<>();
     private Instant deadline;
     /** Whether the browser sends nothing but reads: only then are forms' buttons pressed. */
     private boolean onlyReads;
@@ -196,27 +210,59 @@ public final class SiteMapper {
             // a browser that cannot keep to reads maps the links alone
         }
         enqueue(first.url(), key(first.url()), 0);
-        while (!queue.isEmpty()) {
+        int failures = 0;
+        // every page its links reach is read first, then what each shows is tried: a map stopped by its time knows the site's breadth
+        while (!queue.isEmpty() || !toTry.isEmpty()) {
             if (progress.stopAsked()) return outcome(analysedAt, "Stopped: the pages found until then are mapped.");
-            if (pages.size() >= MAX_PAGES) return outcome(analysedAt, MAX_PAGES + " pages mapped: the map stops there.");
             if (clock.instant().isAfter(deadline)) return outcome(analysedAt, "The analysis took " + MAX_TIME.toMinutes() + " minutes: it stops there.");
-            Visit visit = queue.poll();
-            PageOutline outline = browser.visit(URI.create(visit.address()));
+            boolean full = pages.size() >= MAX_PAGES;
+            if (full && toTry.isEmpty()) break;
+            boolean trying = full || queue.isEmpty();
+            Visit visit = trying ? toTry.poll() : queue.poll();
+            PageOutline outline;
+            try {
+                outline = browser.visit(URI.create(visit.address()));
+                failures = 0;
+            } catch (BrowserException notOpened) {
+                // one page that does not open is left out; several in a row, and the site no longer answers
+                if (++failures < MOST_FAILURES) continue;
+                if (pages.isEmpty()) throw notOpened;
+                return outcome(analysedAt, "The site stopped answering: the pages found until then are mapped.");
+            }
             if (notThere(outline)) continue;
             if (loggedIn && browser.asksForLogin()) return outcome(analysedAt, "The site logged JTests out at " + visit.key() + ": the map stops there.");
             String key = key(outline.url());
+            if (trying) {
+                // the page tried is the one read: a site may answer another by now
+                if (visit.key().equals(key)) tryOut(outline, key, visit.depth());
+                continue;
+            }
             if (key == null || pages.containsKey(key)) continue;
             seen.add(key);
             progress.at(key, pages.size() + 1);
-            List<String> revealed = new ArrayList<>();
-            List<SiteMap.Link> links = exploreLinks(outline, key, visit.depth(), revealed);
-            SiteMap.Page page = reading.page(key, outline, revealed, links, false);
-            pages.put(key, page);
-            if (onlyReads && visit.depth() < MAX_DEPTH && outline.forms().stream().anyMatch(FormValues::fillable)) {
-                pages.put(key, pressForms(page, outline, visit.depth()));
-            }
+            Found found = new Found();
+            for (OutlineLink link : outline.links()) if (followsAnAddress(link.href())) take(link, null, outline, key, visit.depth(), found);
+            pages.put(key, reading.page(key, outline, List.of(), found.links, false));
+            if (hasToTry(outline, visit.depth())) toTry.add(new Visit(outline.url(), key, visit.depth()));
         }
-        return outcome(analysedAt, "");
+        return outcome(analysedAt, queue.isEmpty() ? "" : MAX_PAGES + " pages mapped: the map stops there.");
+    }
+
+    /** Whether a page shows more than its links' addresses say: links a script follows, buttons that open something, forms. */
+    private boolean hasToTry(PageOutline outline, int depth) {
+        return !openers(outline).isEmpty() || outline.links().stream().anyMatch(link -> link.visible() && !followsAnAddress(link.href()))
+                || onlyReads && depth < MAX_DEPTH && outline.forms().stream().anyMatch(FormValues::fillable);
+    }
+
+    /** What a page read shows once its menus are opened, its scripts' links clicked and its forms' buttons pressed, added to it. */
+    private void tryOut(PageOutline outline, String key, int depth) throws BrowserException {
+        List<String> revealed = new ArrayList<>();
+        List<SiteMap.Link> links = exploreLinks(outline, key, depth, revealed);
+        SiteMap.Page page = reading.page(key, outline, revealed, links, false);
+        pages.put(key, page);
+        if (onlyReads && depth < MAX_DEPTH && outline.forms().stream().anyMatch(FormValues::fillable)) {
+            pages.put(key, pressForms(page, outline, depth));
+        }
     }
 
     /**
@@ -226,7 +272,7 @@ public final class SiteMapper {
      */
     private List<SiteMap.Link> exploreLinks(PageOutline outline, String key, int depth, List<String> revealed) throws BrowserException {
         Found found = new Found();
-        for (OutlineLink link : outline.links()) take(link, null, outline, key, depth, found);
+        for (OutlineLink link : outline.links()) if (!take(link, null, outline, key, depth, found)) return found.links;
         for (OutlineOpener opener : openers(outline)) {
             if (progress.stopAsked() || clock.instant().isAfter(deadline)) break;
             opened.add(opener.name());
@@ -234,11 +280,11 @@ public final class SiteMapper {
             try {
                 open = browser.expand(opener);
             } catch (BrowserException notOpened) {
-                continue;
-            } finally {
-                // closed again: the page as it was, its links where they were
-                browser.visit(URI.create(outline.url()));
+                open = null;
             }
+            // closed again: the page as it was, its links where they were
+            if (!backTo(outline.url(), List.of())) return found.links;
+            if (open == null) continue;
             // a button that led to another page — a restaurant's Menu —: that page, queued, not this one's menu
             String led = key(open.url());
             if (!key.equals(led)) {
@@ -248,23 +294,23 @@ public final class SiteMapper {
             revealed.addAll(added(outline.controls(), open.controls()));
             for (OutlineLink link : open.links()) {
                 if (link.visible() && outline.links().stream().noneMatch(before -> before.visible() && sameLink(before, link))) {
-                    take(link, opener, outline, key, depth, found);
+                    if (!take(link, opener, outline, key, depth, found)) return found.links;
                 }
             }
         }
         return found.links;
     }
 
-    /** A link of the page kept, and the page it leads to queued — clicked first when a script follows it, after its menu is opened. */
-    private void take(OutlineLink link, OutlineOpener opener, PageOutline outline, String key, int depth, Found found) throws BrowserException {
+    /** A link of the page kept, and the page it leads to queued — clicked first when a script follows it, after its menu is opened; false when the page could not be opened again. */
+    private boolean take(OutlineLink link, OutlineOpener opener, PageOutline outline, String key, int depth, Found found) {
         String name = reading.text(link.name());
-        if (risky(name, link.href())) return;
+        if (risky(name, link.href())) return true;
         String address;
         if (followsAnAddress(link.href())) {
             address = link.address();
         } else {
-            if (!link.visible() || ACTS.matcher(name).lookingAt() || found.clicks >= MAX_CLICKS || depth >= MAX_DEPTH || progress.stopAsked()
-                    || clock.instant().isAfter(deadline)) return;
+            if (!link.visible() || ACTS.matcher(name).lookingAt() || ledNowhere.contains(name) || found.clicks >= MAX_CLICKS || depth >= MAX_DEPTH || progress.stopAsked()
+                    || clock.instant().isAfter(deadline)) return true;
             found.clicks++;
             try {
                 if (opener != null) browser.expand(opener);
@@ -273,14 +319,16 @@ public final class SiteMapper {
                 address = outline.url();
             }
             // back on the page as it was, its links where they were
-            browser.visit(URI.create(outline.url()));
+            if (!backTo(outline.url(), List.of())) return false;
         }
         String to = key(address);
-        if (to == null || to.equals(key)) return;
+        if (!followsAnAddress(link.href()) && (to == null || to.equals(key))) ledNowhere.add(name);
+        if (to == null || to.equals(key)) return true;
         if (depth < MAX_DEPTH) enqueue(address, to, depth + 1);
         SiteMap.Link kept = new SiteMap.Link(name, to);
-        if (name.isEmpty() || found.links.contains(kept) || found.links.size() >= MAX_LINKS) return;
+        if (name.isEmpty() || found.links.contains(kept) || found.links.size() >= MAX_LINKS) return true;
         if (found.namesPerPage.merge(to, 1, Integer::sum) <= NAMES_PER_PAGE) found.links.add(kept);
+        return true;
     }
 
     /** A button of a form pressed, its fields filled first: one step of the way to a sub-form, played again to come back to it. */
@@ -439,7 +487,7 @@ public final class SiteMapper {
      * left out of the map, which never holds the login.
      */
     private String key(String address) {
-        return address == null || !login.scrub(address).equals(address) ? null : PageKey.of(origin, address);
+        return PageKey.of(origin, address, login);
     }
 
     /** The page queued, unless it is queued already, or {@value #PER_FAMILY} of its family are. */
@@ -451,11 +499,21 @@ public final class SiteMapper {
         queue.add(new Visit(address, key, depth));
     }
 
-    /** Whether a link is never followed: a way out, or one that deletes, empties or undoes something. */
+    /** Whether that is how a language calls itself, alone or with its country: "Français", "Português do Brasil". */
+    static boolean isALanguage(String name) {
+        String called = name.strip().toLowerCase(Locale.ROOT);
+        return LANGUAGES.contains(called) || LANGUAGES.contains(called.split("[\\s(]", 2)[0]) || called.startsWith("bahasa ");
+    }
+
+    /**
+     * Whether a link is never followed: a way out, one that deletes, empties or undoes something, or one that changes
+     * the site's language — which a site may keep for the account, by a mere read.
+     */
     public static boolean risky(String name, String href) {
         String address = href == null ? "" : href;
         if (WAY_OUT.matcher(name).find() || WAY_OUT.matcher(address).find()) return true;
-        return UNDOES.matcher(name.strip()).lookingAt() || UNDOES_IN_ADDRESS.matcher(address).find();
+        return UNDOES.matcher(name.strip()).lookingAt() || UNDOES_IN_ADDRESS.matcher(address).find()
+                || LANGUAGE_IN_ADDRESS.matcher(address).find() || isALanguage(name);
     }
 
     /**

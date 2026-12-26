@@ -142,12 +142,14 @@ the links they hold, takes the routes of a single-page application (`#/cart`) as
 numbered kind (`/orders/12`). It fills forms — with the same values each time: *Test*, `test@example.com`, today's
 date, a box checked, a list's first choice — and presses their buttons for the sub-forms and pages they show (*Next*,
 *Add an address*), but never the one that sends the form (*Save*, *Send*, *Publish*…), never a form that asks for a
-password or a file, and never a link like *Log out*, *Reset* or *Delete*. **It changes nothing on the site**: once
+password or a file, and never a link like *Log out*, *Reset* or *Delete*, nor one that changes the language
+(*Français*, `?lang=fr`): a site may keep it for your account. It reads every page first, then opens the menus and
+presses the buttons, for 3 minutes and 30 pages at most. **It changes nothing on the site**: once
 logged in, its browser sends the site nothing but reads (GET); any other request — a form sent, a script's POST,
 PUT or DELETE — is stopped before it leaves, whatever the button is called, and no service worker nor WebSocket
 reaches the site. It writes the site's `site.md`: each page, what it shows — its forms with their fields, a sub-form
 with the button that showed it, what a button sent that it stopped (*button "Preview" → POST /reports/preview*) —,
-where its links lead; then the language model says what each page is for and what people call it (*products*,
+where its links lead, your username in an address written `{{username}}`; then the language model says what each page is for and what people call it (*products*,
 *catalogue*…). A site that reads its data with POST (GraphQL, some searches) shows less of it to the analysis; one
 that keeps a session alive with POST may log it out sooner — the map then says where it stopped.
 

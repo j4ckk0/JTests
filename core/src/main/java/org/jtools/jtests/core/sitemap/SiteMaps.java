@@ -173,7 +173,7 @@ public final class SiteMaps {
     /**
      * What a step a test did in Build showed of the site, added to its map: the page it reached, when the map did not
      * know it, and the button or field that led there from the page before. Not a page of another site, nor one whose
-     * address shows the login; not a way out, nor what deletes or undoes something. Texts scrubbed of {@code login}.
+     * address shows the password; not a way out, nor what deletes or undoes something. Texts scrubbed of {@code login}.
      */
     public void learn(Site site, Credentials login, Stepped step) {
         synchronized (lock(site.id())) {
@@ -187,7 +187,7 @@ public final class SiteMaps {
             SiteMap learned = map;
             OutlineReading reading = new OutlineReading(login);
             if (map.keyKnown(to) == null && step.outline() != null) {
-                learned = learned.withPage(reading.page(to, step.outline(), List.of(), linksOf(step.outline(), to, map, root, reading), true));
+                learned = learned.withPage(reading.page(to, step.outline(), List.of(), linksOf(step.outline(), to, map, root, login), true));
             }
             to = learned.keyKnown(to);
             Matcher by = BY.matcher(step.by() == null ? "" : step.by());
@@ -203,11 +203,12 @@ public final class SiteMaps {
     }
 
     /** The links of a page a test reached that lead to pages the map knows, each once. */
-    private static List<SiteMap.Link> linksOf(Browser.PageOutline outline, String key, SiteMap map, URI root, OutlineReading reading) {
+    private static List<SiteMap.Link> linksOf(Browser.PageOutline outline, String key, SiteMap map, URI root, Credentials login) {
+        OutlineReading reading = new OutlineReading(login);
         List<SiteMap.Link> links = new ArrayList<>();
         for (Browser.OutlineLink link : outline.links()) {
             String name = reading.text(link.name());
-            String to = map.keyKnown(PageKey.of(root, link.address()));
+            String to = map.keyKnown(key(root, link.address(), login));
             if (name.isEmpty() || to == null || to.equals(key) || SiteMapper.risky(name, link.href())) continue;
             SiteMap.Link kept = new SiteMap.Link(name, to);
             if (!links.contains(kept) && links.size() < SiteMapper.MAX_LINKS) links.add(kept);
@@ -215,9 +216,9 @@ public final class SiteMaps {
         return links;
     }
 
-    /** The key of an address of the site; none for one that shows the login. */
+    /** The key of an address of the site, its username told by its placeholder; none for one that shows the password. */
     private static String key(URI origin, String address, Credentials login) {
-        return address == null || !login.scrub(address).equals(address) ? null : PageKey.of(origin, address);
+        return PageKey.of(origin, address, login);
     }
 
     private Object lock(String siteId) {

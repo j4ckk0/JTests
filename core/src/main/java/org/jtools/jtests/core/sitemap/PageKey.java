@@ -24,7 +24,9 @@ package org.jtools.jtests.core.sitemap;
 import java.net.URI;
 import java.util.regex.Pattern;
 
+import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.WebAddress;
+import org.jtools.jtests.core.step.BrowserStep;
 
 /**
  * A page's key in a site map: its path — no trailing slash —, then the route a single-page application keeps after
@@ -49,13 +51,13 @@ public final class PageKey {
 
     /**
      * The key of that address, a relative one taken from the site's origin; null when it is another site's, or not a
-     * web page.
+     * web page. The username's placeholder stays in it.
      */
     public static String of(URI origin, String address) {
         if (origin == null || address == null || address.isBlank()) return null;
         URI url;
         try {
-            url = URI.create(origin + "/").resolve(address.strip());
+            url = WebAddress.parsed(address.strip(), URI.create(origin + "/")::resolve);
         } catch (IllegalArgumentException notAnAddress) {
             return null;
         }
@@ -78,7 +80,17 @@ public final class PageKey {
         }
         String key = path(url.getRawPath()) + route;
         if (!WRITTEN.matcher(key).matches()) return null;
+        key = WebAddress.withPlaceholder(key);
         return query ? key + "?…" : key;
+    }
+
+    /**
+     * The key of an address as the browser has it: its username told by its placeholder, as every page a site keeps
+     * under its user's name is; null when it holds the password.
+     */
+    static String of(URI origin, String address, Credentials login) {
+        String told = login.scrub(address);
+        return told == null || told.contains(BrowserStep.PASSWORD) ? null : of(origin, told);
     }
 
     /**
