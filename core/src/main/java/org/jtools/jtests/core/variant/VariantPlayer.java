@@ -265,8 +265,8 @@ public final class VariantPlayer {
                         job.waitFor(() -> perform(browser, step.expected()));
                     } catch (BrowserException failed) {
                         // the changed step's own check may look for the value the base typed: not the site's doing
-                        boolean echo = number == changed && step.expected().value() != null && baseValue != null && !baseValue.isEmpty()
-                                && step.expected().value().contains(baseValue);
+                        boolean echo = number == changed && (step.expected().action().isOfAField() || step.expected().value() != null
+                                && baseValue != null && !baseValue.isEmpty() && step.expected().value().contains(baseValue));
                         if (!echo) {
                             Verdict verdict = number < changed ? Verdict.UNSURE : Verdict.CHECK_FAILED;
                             return compared.outcome(variant, verdict, number, expected, seen, Said.asIs(login.scrub(failed.getMessage())),

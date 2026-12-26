@@ -45,6 +45,12 @@ class PlaywrightSpecWriterTest {
                 PlaywrightSpecWriter.statement(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Email"), "me+{{username}}", "")));
         assertEquals("await expect(page.getByRole('status', { name: 'Saved', exact: true }).first()).toContainText('Tea');",
                 PlaywrightSpecWriter.statement(new BrowserStep(StepAction.EXPECT_TEXT, Target.role("status", "Saved"), "Tea", "")));
+        Target size = Target.of(Target.Kind.TEST_ID, "size");
+        assertEquals("await expect(page.getByTestId('size').first()).toHaveValue('L');", PlaywrightSpecWriter.statement(new BrowserStep(StepAction.EXPECT_VALUE, size, "L", "")));
+        assertEquals("await expect(page.getByTestId('size').first().locator('option:checked').first()).toHaveText('L');",
+                PlaywrightSpecWriter.statement(new BrowserStep(StepAction.EXPECT_SELECTED, size, "L", "")));
+        assertEquals("await expect(page.getByTestId('size').first()).toBeChecked();", PlaywrightSpecWriter.statement(new BrowserStep(StepAction.EXPECT_TICKED, size, null, "")));
+        assertEquals("await expect(page.getByTestId('size').first()).not.toBeChecked();", PlaywrightSpecWriter.statement(new BrowserStep(StepAction.EXPECT_UNTICKED, size, null, "")));
         assertEquals("await expect(page.getByText('Orders', { exact: true }).first()).toBeVisible();",
                 PlaywrightSpecWriter.statement(new BrowserStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.TEXT, "Orders"), null, "")));
         assertEquals("await page.getByTestId('size').first().selectOption('L');",

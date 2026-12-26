@@ -534,7 +534,9 @@ On Windows, use `jtests.bat`: `JTests.exe` has no console. `./jtests.sh run --he
    with one step as JSON, from a **closed set**: click, fill, select, tick, untick, press, hover, navigate, and the
    checks expect_visible and expect_text — or done. JTests checks it: an action of the set, an element the page has
    exactly once, a URL of the site's own origin. A refused answer is asked again with the reason, three times at
-   most. The step is done out of sight, its expected result asked for and checked there, and the test saved.
+   most. The step is done out of sight, its expected result asked for and checked there, and the test saved. When the
+   model finds no check that holds for a step that types, chooses or ticks, JTests writes one itself: the field holds the
+   value, the option is chosen, the box is ticked. Never for the login or a password.
 3. **The test** is written by JTests from the steps done, never by the model: a JUnit 5 class with a fresh browser
    context, the login as the guide did it (then checked gone), the steps, and the checks as Playwright assertions. It
    is compiled when saved, and refused if it does not compile.

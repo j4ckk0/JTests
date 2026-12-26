@@ -23,6 +23,7 @@ package org.jtools.jtests.core.build;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -143,10 +144,12 @@ class BuildSessionTest {
         };
     }
 
-    private static LanguageModel answering(String answer) {
+    private static LanguageModel answering(String answer) { return answering(() -> answer); }
+
+    private static LanguageModel answering(java.util.function.Supplier<String> answers) {
         return new LanguageModel() {
             @Override
-            public String answer(ModelRequest request) { return answer; }
+            public String answer(ModelRequest request) { return answers.get(); }
 
             @Override
             public String describe() { return "fake"; }
@@ -447,6 +450,51 @@ class BuildSessionTest {
         session.performProposal();
         session.skipExpected();
         assertInstanceOf(StepOutcome.Action.class, session.proposeNext(), "the user may skip it too: the next action is asked for");
+    }
+
+    @Test
+    void checksAFieldItselfWhenTheModelFindsNoCheck() {
+        String fill = "{\"action\":\"fill\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"value\":\"Tea\",\"caption\":\"Name it\"}";
+        String wrong = "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"value\":\"absent\",\"caption\":\"Saved?\"}";
+        BrowserStep own = new BrowserStep(StepAction.EXPECT_VALUE, Target.of(Target.Kind.TEXT, "Orders"), "Tea", "Check the field holds “Tea”.");
+        FakeBrowser browser = new FakeBrowser();
+        // the model answers no check at all
+        BuildSession none = new BuildSession(visible -> browser, () -> answering(fill));
+        none.newTest("shop", HOME, "NameIt", "Name it Tea", Credentials.none());
+        none.proposeNext();
+        none.performProposal();
+        assertEquals(own, assertInstanceOf(StepOutcome.CheckedItself.class, none.proposeNext()).check());
+        assertEquals(own, none.testToSave().test().steps().getLast().expected());
+        assertEquals(own, browser.performed.getLast(), "tried on the page first");
+
+        // checks of the model's that do not hold, until its tries are spent
+        java.util.Deque<String> answers = new java.util.ArrayDeque<>(List.of(fill, wrong, wrong, wrong, wrong));
+        BuildSession spent = new BuildSession(visible -> new FakeBrowser(), () -> answering(answers::removeFirst));
+        spent.newTest("shop", HOME, "NameItAgain", "Name it Tea", Credentials.none());
+        spent.proposeNext();
+        spent.performProposal();
+        StepOutcome last;
+        do {
+            assertInstanceOf(StepOutcome.Check.class, spent.proposeNext());
+            last = spent.performProposal();
+        } while (last instanceof StepOutcome.NotHeld);
+        assertEquals(own, assertInstanceOf(StepOutcome.CheckedItself.class, last).check());
+        assertEquals(own, spent.testToSave().test().steps().getLast().expected());
+
+        // its own check does not hold either: the field writes the value its own way
+        FakeBrowser rewrites = new FakeBrowser() {
+            @Override
+            public void perform(BrowserStep step) throws BrowserException {
+                if (step.action() == StepAction.EXPECT_VALUE) throw new BrowserException("The check does not hold.");
+                super.perform(step);
+            }
+        };
+        BuildSession without = new BuildSession(visible -> rewrites, () -> answering(fill));
+        without.newTest("shop", HOME, "NameItOnce", "Name it Tea", Credentials.none());
+        without.proposeNext();
+        without.performProposal();
+        assertInstanceOf(StepOutcome.NoExpected.class, without.proposeNext());
+        assertNull(without.testToSave().test().steps().getLast().expected());
     }
 
     @Test

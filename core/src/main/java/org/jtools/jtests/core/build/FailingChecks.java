@@ -30,7 +30,6 @@ import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.port.Browser.BrowserException;
 import org.jtools.jtests.core.step.BrowserStep;
-import org.jtools.jtests.core.step.StepAction;
 
 /**
  * The checks that did not hold when Build last did them, and why: kept all the same — the test says what the site
@@ -89,7 +88,12 @@ final class FailingChecks {
         if (found == 0) return Said.of("session.checkAbsent", element);
         if (found > 1) return Said.of("session.checkSeveral", element, found);
         if (found < 0) return Said.of("session.checkUnread", element);
-        if (check.action() == StepAction.EXPECT_TEXT) return Said.of("session.checkTextDiffers", element, scrub.apply(check.value()));
-        return Said.of("session.checkHidden", element);
+        return switch (check.action()) {
+            case EXPECT_TEXT -> Said.of("session.checkTextDiffers", element, scrub.apply(check.value()));
+            case EXPECT_VALUE, EXPECT_SELECTED -> Said.of("session.checkValueDiffers", element, scrub.apply(check.value()));
+            case EXPECT_TICKED -> Said.of("session.checkNotTicked", element);
+            case EXPECT_UNTICKED -> Said.of("session.checkTicked", element);
+            default -> Said.of("session.checkHidden", element);
+        };
     }
 }

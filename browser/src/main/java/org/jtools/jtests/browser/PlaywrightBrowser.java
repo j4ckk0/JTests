@@ -347,6 +347,12 @@ public final class PlaywrightBrowser implements Browser {
                     step.target().describe() + " is not visible");
             case EXPECT_TEXT -> expect(() -> PlaywrightAssertions.assertThat(element).containsText(value),
                     step.target().describe() + " does not contain \"" + step.value() + "\"");
+            case EXPECT_VALUE -> expect(() -> PlaywrightAssertions.assertThat(element).hasValue(value),
+                    step.target().describe() + " does not hold \"" + step.value() + "\"");
+            case EXPECT_SELECTED -> expect(() -> PlaywrightAssertions.assertThat(element.locator("option:checked").first()).hasText(value),
+                    "\"" + step.value() + "\" is not chosen in " + step.target().describe());
+            case EXPECT_TICKED -> expect(() -> PlaywrightAssertions.assertThat(element).isChecked(), step.target().describe() + " is not ticked");
+            case EXPECT_UNTICKED -> expect(() -> PlaywrightAssertions.assertThat(element).not().isChecked(), step.target().describe() + " is ticked");
         }
         page.waitForLoadState();
     }

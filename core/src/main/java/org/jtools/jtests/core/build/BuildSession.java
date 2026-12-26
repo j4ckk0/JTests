@@ -765,9 +765,14 @@ public final class BuildSession {
                         if (!draft.isExpecting()) {
                             throw new JTestsException(Said.of("session.noStep", StepAsker.ATTEMPTS, lastRefusal));
                         }
-                        // an expected result never holds the test up: the step goes on without one
-                        message = Said.of("session.noExpectedFound", proposalNumber());
+                        // an expected result never holds the test up: the step goes on with JTests' own check, or without one
+                        int number = proposalNumber();
+                        boolean checkAsked = draft.isCheckAsked();
                         draft.skipExpected();
+                        // a check the user asked for is never replaced by another
+                        BrowserStep own = checkAsked ? null : keepFieldCheck(browser);
+                        if (own != null) yield new StepOutcome.CheckedItself(own, number);
+                        message = Said.of("session.noExpectedFound", number);
                         yield new StepOutcome.NoExpected(message);
                     }
                 };
@@ -885,6 +890,11 @@ public final class BuildSession {
                 }
                 boolean again = draft.expectedFailed("The expected result " + check.describe() + " does not hold on the page: "
                         + site.scrub(doesNotHold.getMessage()) + " Propose another check of what the step changed.");
+                BrowserStep own = again ? null : keepFieldCheck(browser);
+                if (own != null) {
+                    publish();
+                    return new StepOutcome.CheckedItself(own, number);
+                }
                 message = again ? Said.of("session.notHeldAgain") : Said.of("session.noExpectedHeld", number);
                 publish();
                 return again ? new StepOutcome.NotHeld(message) : new StepOutcome.NoExpected(message);
@@ -893,6 +903,24 @@ public final class BuildSession {
             draft.acceptExpected();
             publish();
             return new StepOutcome.Checked(check, number, Said.NOTHING);
+        }
+    }
+
+    /**
+     * The check JTests writes itself for the last step ({@link FieldCheck}), tried on the page: joined to the step and
+     * answered when it holds; else null, and the step stays without one.
+     */
+    private BrowserStep keepFieldCheck(Browser browser) {
+        try {
+            BrowserStep check = FieldCheck.of(draft.last().action(), browser, draft.goal());
+            if (check == null) return null;
+            browser.perform(check);
+            draft.propose(check);
+            draft.acceptExpected();
+            return check;
+        } catch (BrowserException doesNotHold) {
+            // the field writes the value its own way, or the page took it away: nothing to check there
+            return null;
         }
     }
 

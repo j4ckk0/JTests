@@ -82,8 +82,14 @@ public final class LimitVariants {
         List<PlanStep> steps = new ArrayList<>(base.steps());
         PlanStep step = steps.get(index);
         BrowserStep action = step.action();
-        steps.set(index, new PlanStep(new BrowserStep(action.action(), action.target(), value, captionFor(action, value)), step.expected()));
+        steps.set(index, new PlanStep(new BrowserStep(action.action(), action.target(), value, captionFor(action, value)), checking(step.expected(), value)));
         return new TestPlan(name, base.request(), base.url(), base.origin(), base.loginSteps(), base.loginByHand(), base.start(), steps);
+    }
+
+    /** The changed step's check: of the field, it looks for the value now typed — none when emptied —; any other stays as it is. */
+    private static BrowserStep checking(BrowserStep expected, String value) {
+        if (expected == null || !expected.action().isOfAField()) return expected;
+        return value.isEmpty() ? null : new BrowserStep(expected.action(), expected.target(), value, captionFor(expected, value));
     }
 
     /** "Type the reference → “aaaaaaaaaaaaaaaaaaaa…” (25 characters)", "… → (empty)": what the variant's step does, as the list shows it. */

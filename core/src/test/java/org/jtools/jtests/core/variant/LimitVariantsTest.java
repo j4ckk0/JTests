@@ -59,6 +59,15 @@ class LimitVariantsTest {
             5, new FieldLimits("textbox", "", true, "", "", "", -1, 18, "", List.of(), false));
 
     @Test
+    void aFieldsOwnCheckLooksForTheValueTheVariantTypes() {
+        BrowserStep type = new BrowserStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Amount"), "250", "Type the amount");
+        BrowserStep held = new BrowserStep(StepAction.EXPECT_VALUE, type.target(), "250", "Check the field holds “250”.");
+        TestPlan base = new TestPlan("PayTest", "pay", SITE, null, List.of(), false, null, List.of(new PlanStep(type, held)));
+        assertEquals("5000", LimitVariants.withValue(base, 0, "5000", "PayTestMax").steps().getFirst().expected().value());
+        assertEquals(null, LimitVariants.withValue(base, 0, "", "PayTestEmpty").steps().getFirst().expected(), "an emptied field holds nothing to check");
+    }
+
+    @Test
     void writesOneTestPerValueEachChangingOneStepAlone() {
         List<Variant> variants = LimitVariants.of(transfer(), LIMITS);
         assertEquals("TransferTestStep3OtherOption", variants.getFirst().className(), "named by what it tries, never by its place");

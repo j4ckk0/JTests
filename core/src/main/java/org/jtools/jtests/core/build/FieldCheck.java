@@ -1,0 +1,68 @@
+package org.jtools.jtests.core.build;
+
+/*-
+ * #%L
+ * JTests core
+ * %%
+ * Copyright (C) 2026 jtools.org
+ * %%
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * #L%
+ */
+
+import org.jtools.jtests.core.port.Browser;
+import org.jtools.jtests.core.port.Browser.BrowserException;
+import org.jtools.jtests.core.prompt.QuestionPrompt;
+import org.jtools.jtests.core.step.BrowserStep;
+import org.jtools.jtests.core.step.StepAction;
+
+/**
+ * The expected result JTests writes itself for a step that types, chooses or ticks, when the model finds none that
+ * holds: the field holds what the step put in it. Such a step often changes nothing else on the page, which leaves a
+ * model nothing to check, and the page's texts do not show what a field holds.
+ */
+final class FieldCheck {
+
+    private FieldCheck() {}
+
+    /**
+     * The check of what that step put in its field, said in the request's language; null for a step that puts nothing
+     * in one, or puts the site's login or a password: a check that fails says what it expected.
+     */
+    static BrowserStep of(BrowserStep step, Browser browser, String request) throws BrowserException {
+        StepAction check = switch (step.action()) {
+            case FILL -> StepAction.EXPECT_VALUE;
+            case SELECT -> StepAction.EXPECT_SELECTED;
+            case TICK -> StepAction.EXPECT_TICKED;
+            case UNTICK -> StepAction.EXPECT_UNTICKED;
+            default -> null;
+        };
+        if (check == null || step.target() == null) return null;
+        String value = check.needsValue() ? step.value() : null;
+        if (check.needsValue() && (value == null || value.isBlank() || value.contains("{{") || browser.kindOf(step.target()).type().equals("password"))) return null;
+        return new BrowserStep(check, step.target(), value, caption(check, value, QuestionPrompt.isFrench(request)));
+    }
+
+    private static String caption(StepAction check, String value, boolean french) {
+        String shown = value == null ? "" : value.length() > MOST_SHOWN ? value.substring(0, MOST_SHOWN) + "…" : value;
+        return switch (check) {
+            case EXPECT_VALUE -> french ? "Vérifier que le champ contient « " + shown + " »." : "Check the field holds “" + shown + "”.";
+            case EXPECT_SELECTED -> french ? "Vérifier que « " + shown + " » est choisi." : "Check “" + shown + "” is chosen.";
+            case EXPECT_TICKED -> french ? "Vérifier que la case est cochée." : "Check the box is ticked.";
+            default -> french ? "Vérifier que la case n’est pas cochée." : "Check the box is not ticked.";
+        };
+    }
+
+    /** The most of a value a caption repeats: a long comment is in the check, whole. */
+    private static final int MOST_SHOWN = 80;
+}

@@ -65,6 +65,12 @@ class JUnitTestWriterTest {
                 JUnitTestWriter.statement(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Email"), "me+{{username}}", "")));
         assertEquals("assertThat(page.getByRole(AriaRole.STATUS, new Page.GetByRoleOptions().setName(\"Saved\").setExact(true)).first()).containsText(\"Tea\");",
                 JUnitTestWriter.statement(new BrowserStep(StepAction.EXPECT_TEXT, Target.role("status", "Saved"), "Tea", "")));
+        Target size = Target.of(Target.Kind.TEST_ID, "size");
+        assertEquals("assertThat(page.getByTestId(\"size\").first()).hasValue(\"L\");", JUnitTestWriter.statement(new BrowserStep(StepAction.EXPECT_VALUE, size, "L", "")));
+        assertEquals("assertThat(page.getByTestId(\"size\").first().locator(\"option:checked\").first()).hasText(\"L\");",
+                JUnitTestWriter.statement(new BrowserStep(StepAction.EXPECT_SELECTED, size, "L", "")));
+        assertEquals("assertThat(page.getByTestId(\"size\").first()).isChecked();", JUnitTestWriter.statement(new BrowserStep(StepAction.EXPECT_TICKED, size, null, "")));
+        assertEquals("assertThat(page.getByTestId(\"size\").first()).not().isChecked();", JUnitTestWriter.statement(new BrowserStep(StepAction.EXPECT_UNTICKED, size, null, "")));
     }
 
     @Test

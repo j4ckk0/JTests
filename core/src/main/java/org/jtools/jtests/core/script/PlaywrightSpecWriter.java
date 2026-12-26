@@ -218,6 +218,10 @@ public final class PlaywrightSpecWriter {
             case HOVER -> "await " + locator(step.target()) + ".hover();";
             case EXPECT_VISIBLE -> "await expect(" + locator(step.target()) + ").toBeVisible();";
             case EXPECT_TEXT -> "await expect(" + locator(step.target()) + ").toContainText(" + valueExpression(step.value()) + ");";
+            case EXPECT_VALUE -> "await expect(" + locator(step.target()) + ").toHaveValue(" + valueExpression(step.value()) + ");";
+            case EXPECT_SELECTED -> "await expect(" + locator(step.target()) + ".locator('option:checked').first()).toHaveText(" + valueExpression(step.value()) + ");";
+            case EXPECT_TICKED -> "await expect(" + locator(step.target()) + ").toBeChecked();";
+            case EXPECT_UNTICKED -> "await expect(" + locator(step.target()) + ").not.toBeChecked();";
         };
     }
 

@@ -38,10 +38,12 @@ public final class ValueReplacement {
      * clicks is left as it was.
      */
     public static BrowserStep replaced(BrowserStep step, String from, String to) {
-        boolean hasValue = step.action() == StepAction.FILL || step.action() == StepAction.SELECT || step.action() == StepAction.EXPECT_TEXT;
+        boolean hasValue = step.action() == StepAction.FILL || step.action() == StepAction.SELECT || step.action() == StepAction.EXPECT_TEXT
+                || step.action() == StepAction.EXPECT_VALUE || step.action() == StepAction.EXPECT_SELECTED;
         String value = hasValue && step.value() != null ? words(step.value(), from, to) : step.value();
         Target target = step.target();
-        if (step.action().isCheck() && target != null && target.kind() != Target.Kind.CSS
+        // what finds a field is no text of the page: the field stays the one the step fills
+        if (step.action().isCheck() && !step.action().isOfAField() && target != null && target.kind() != Target.Kind.CSS
                 && target.kind() != Target.Kind.TEST_ID) {
             target = new Target(target.kind(), target.role(), words(target.text(), from, to));
         }

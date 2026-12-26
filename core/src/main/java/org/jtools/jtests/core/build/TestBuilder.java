@@ -420,12 +420,13 @@ final class TestBuilder {
                         case StepOutcome.NoExpected _ -> {
                             return false;
                         }
+                        case StepOutcome.CheckedItself _ -> throw new IllegalStateException("the check the user asked for is never replaced: step " + number);
                     }
                 }
                 case StepOutcome.NoExpected _ -> {
                     return false;
                 }
-                case StepOutcome.Action _, StepOutcome.Finished _ -> throw new IllegalStateException("an expected result is asked for step " + number);
+                case StepOutcome.Action _, StepOutcome.Finished _, StepOutcome.CheckedItself _ -> throw new IllegalStateException("an expected result is asked for step " + number);
             }
         }
         stopped();
@@ -506,6 +507,10 @@ final class TestBuilder {
                     keep.accept(session.testToSave());
                     if (added) return true;
                 }
+                case StepOutcome.CheckedItself own -> {
+                    keepOwnCheck(own);
+                    if (added) return true;
+                }
                 case StepOutcome.Check _ -> {
                     if (checkExpected() && added) return true;
                 }
@@ -558,6 +563,10 @@ final class TestBuilder {
                 keep.accept(session.testToSave());
                 yield true;
             }
+            case StepOutcome.CheckedItself own -> {
+                keepOwnCheck(own);
+                yield true;
+            }
             case StepOutcome.NotHeld(Said said) -> {
                 say(Kind.INFO, said);
                 yield false;
@@ -568,6 +577,11 @@ final class TestBuilder {
                 yield true;
             }
         };
+    }
+
+    private void keepOwnCheck(StepOutcome.CheckedItself own) {
+        say(Kind.DONE, Said.of("builder.checkedItself", own.number(), own.check().caption()));
+        keep.accept(session.testToSave());
     }
 
     /** What the builder says when the user stopped it, once; any other refusal, as a problem — one the site's login settles, so. */

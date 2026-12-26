@@ -48,7 +48,15 @@ public enum StepAction {
      */
     EXPECT_VISIBLE(true, false),
     /** A check: the element contains the value's text. */
-    EXPECT_TEXT(true, true);
+    EXPECT_TEXT(true, true),
+    /** A check of JTests' own ({@link #isOfAField()}): the field holds the value, which is not among the page's texts. */
+    EXPECT_VALUE(true, true),
+    /** A check of JTests' own: the option chosen in the list is the value's. */
+    EXPECT_SELECTED(true, true),
+    /** A check of JTests' own: the box is ticked. */
+    EXPECT_TICKED(true, false),
+    /** A check of JTests' own: the box is not ticked. */
+    EXPECT_UNTICKED(true, false);
 
     private final boolean needsTarget;
     private final boolean needsValue;
@@ -68,7 +76,15 @@ public enum StepAction {
     public boolean needsValue() { return needsValue; }
 
     /** Whether the step checks the page rather than acts on it. */
-    public boolean isCheck() { return this == EXPECT_VISIBLE || this == EXPECT_TEXT; }
+    public boolean isCheck() { return this == EXPECT_VISIBLE || this == EXPECT_TEXT || isOfAField(); }
+
+    /**
+     * Whether the step checks what a field holds: a check JTests writes for its own step, when the model finds none. A
+     * model is never told of it, and is refused it ({@link StepParser#parse}).
+     */
+    public boolean isOfAField() {
+        return this == EXPECT_VALUE || this == EXPECT_SELECTED || this == EXPECT_TICKED || this == EXPECT_UNTICKED;
+    }
 
     /**
      * The name in the JSON a model answers, the plans keep and the page shows: {@code click}, {@code tick},

@@ -45,6 +45,7 @@ import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.ModelRequest;
 import org.jtools.jtests.core.port.ModelSettings;
 import org.jtools.jtests.core.port.ModelSettingsStore;
+import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.script.TestEnvironment;
 import org.jtools.jtests.core.step.BrowserStep;
@@ -120,8 +121,8 @@ class ChatToRunTest {
                 workbench.sites().setLogin(site.id(), FixtureApplication.USERNAME, FixtureApplication.PASSWORD);
                 jtests.createTest(site.id(), "OrderTea");
 
-                // a message per step; the model's "done" when asked for an expected result is refused, so the first two
-                // steps are kept without one
+                // a message per step; the model's "done" when asked for an expected result is refused, so the first
+                // step is kept without one, and the second with the check of its field JTests writes itself
                 model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"caption\":\"Open the orders\"}");
                 jtests.chat("Open the orders");
                 BuildState opened = awaitBuilt(jtests);
@@ -129,7 +130,9 @@ class ChatToRunTest {
                 assertEquals(1, opened.steps().size(), said(opened));
                 model.answers.add("{\"action\":\"fill\",\"target\":{\"by\":\"label\",\"text\":\"Product\"},\"value\":\"Tea\",\"caption\":\"Name it\"}");
                 jtests.chat("Name the product Tea");
-                assertEquals(2, awaitBuilt(jtests).steps().size());
+                BuildState named = awaitBuilt(jtests);
+                assertEquals(2, named.steps().size());
+                assertTrue(said(named).contains("The model found no check for step 4, so JTests wrote one: Check the field holds “Tea”."), said(named));
 
                 // the save's expected result: one that does not hold goes back to the model, which proposes another
                 model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"role\",\"role\":\"button\",\"name\":\"Save\"},\"caption\":\"Save it\"}");
@@ -139,14 +142,15 @@ class ChatToRunTest {
                 BuildState checked = awaitBuilt(jtests);
                 assertTrue(said(checked).contains("That expected result does not hold on the page: another is asked for."), said(checked));
                 assertEquals(3, checked.steps().size(), said(checked));
-                assertEquals(1, checked.checks());
+                assertEquals(2, checked.checks());
                 assertEquals("It is saved", checked.steps().getLast().expected().caption(), "the save's expected result, not the wrong one");
 
                 // every step kept is saved at once: the test is there, its check with it
                 SavedTest saved = workbench.library().tests(site.id()).getFirst();
-                assertEquals(1, saved.checks());
+                assertEquals(2, saved.checks());
                 assertTrue(jtests.lastRun().isEmpty(), "not run yet");
                 assertTrue(workbench.library().source(site.id(), "OrderTea").contains("containsText(\"Order saved: Tea\")"));
+                assertTrue(workbench.library().source(site.id(), "OrderTea").contains("hasValue(\"Tea\")"));
                 assertFalse(workbench.library().source(site.id(), "OrderTea").contains("Order saved: Coffee"), "the wrong check is not recorded");
                 RunRecord run = awaitEnd(workbench, site.id(), workbench.runs().start(site.id(), List.of("OrderTea"), null, false));
                 assertEquals(RunStatus.PASSED, run.status(), String.valueOf(run));
@@ -155,6 +159,47 @@ class ChatToRunTest {
                 jtests.close();
             }
         }
+    }
+
+    @Test
+    void runsTheChecksOfAFieldAsBuildTriedThem(@TempDir Path folder) throws Exception {
+        // a list whose options' values are not what it shows
+        byte[] page = """
+                <!DOCTYPE html><title>Fields</title><label for="name">Name</label><input id="name">
+                <label for="kind">Kind</label><select id="kind"><option value="1">cat</option><option value="2">hamster</option></select>
+                <label for="box">Box</label><input id="box" type="checkbox"><label for="on">On</label><input id="on" type="checkbox" checked>
+                """.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        com.sun.net.httpserver.HttpServer server = com.sun.net.httpserver.HttpServer.create(
+                new java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/", exchange -> {
+            exchange.getResponseHeaders().add("Content-Type", "text/html; charset=utf-8");
+            exchange.sendResponseHeaders(200, page.length);
+            exchange.getResponseBody().write(page);
+            exchange.close();
+        });
+        server.start();
+        try {
+            java.net.URI address = java.net.URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/");
+            Workbench workbench = new Workbench(new Workspace(folder), new JUnitTestExecutor(), ChatToRunTest::environment);
+            Site site = workbench.sites().save("", "Fields", address.toString());
+            List<PlanStep> steps = List.of(checked(StepAction.FILL, "Name", "Davis", StepAction.EXPECT_VALUE, "Davis"),
+                    checked(StepAction.SELECT, "Kind", "hamster", StepAction.EXPECT_SELECTED, "hamster"),
+                    checked(StepAction.TICK, "Box", null, StepAction.EXPECT_TICKED, null), checked(StepAction.UNTICK, "On", null, StepAction.EXPECT_UNTICKED, null));
+            workbench.library().save(site.id(), new TestPlan("FieldsHold", "Fill the fields", address, null, List.of(), false, null, steps));
+            workbench.library().save(site.id(), new TestPlan("AnotherIsChosen", "Choose", address, null, List.of(), false, null,
+                    List.of(checked(StepAction.SELECT, "Kind", "hamster", StepAction.EXPECT_SELECTED, "cat"))));
+            RunRecord holds = awaitEnd(workbench, site.id(), workbench.runs().start(site.id(), List.of("FieldsHold"), null, false));
+            assertEquals(RunStatus.PASSED, holds.status(), String.valueOf(holds));
+            RunRecord another = awaitEnd(workbench, site.id(), workbench.runs().start(site.id(), List.of("AnotherIsChosen"), null, false));
+            assertEquals(RunStatus.FAILED, another.status(), "the list shows both, one is chosen: " + another);
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    private static PlanStep checked(StepAction action, String label, String value, StepAction check, String expected) {
+        Target field = Target.of(Target.Kind.LABEL, label);
+        return new PlanStep(new BrowserStep(action, field, value, "Do it"), new BrowserStep(check, field, expected, "It is done"));
     }
 
     @Test

@@ -57,7 +57,8 @@ public final class StepParser {
     public static final int MAX_VALUE = 2000;
     private static final String DONE = "done";
     /** The closed sets, as the model is told them when it strays: from the enums, so that they never drift. */
-    private static final String ACTIONS = Arrays.stream(StepAction.values()).map(StepAction::jsonName).collect(Collectors.joining(", "));
+    private static final String ACTIONS = Arrays.stream(StepAction.values())
+            .filter(action -> !action.isOfAField()).map(StepAction::jsonName).collect(Collectors.joining(", "));
     private static final String KINDS = Arrays.stream(Target.Kind.values()).map(Target.Kind::jsonName).collect(Collectors.joining(", "));
 
     private StepParser() {}
@@ -72,15 +73,16 @@ public final class StepParser {
 
     /**
      * A step stored in a plan, or one the user showed, read with the very checks a model's answer goes through: a
-     * file, or a page's words, is not trusted either. One thing more is allowed than of a model: a {@code fill} with an
-     * empty value, which empties the field — what a test's variant tries, never a step a model proposes.
+     * file, or a page's words, is not trusted either. Two things more are allowed than of a model: a {@code fill} with an
+     * empty value, which empties the field — what a test's variant tries, never a step a model proposes —, and the
+     * checks of a field, which JTests writes itself ({@link StepAction#isOfAField}).
      */
     public static BrowserStep stored(Map<?, ?> json, URI applicationOrigin) throws InvalidStepException {
         if (fromJson(json, applicationOrigin, true) instanceof NextStep.Proposed(BrowserStep step)) return step;
         throw new InvalidStepException("A plan's step is an action, not \"done\".");
     }
 
-    private static NextStep fromJson(Map<?, ?> json, URI applicationOrigin, boolean emptyFill) throws InvalidStepException {
+    private static NextStep fromJson(Map<?, ?> json, URI applicationOrigin, boolean stored) throws InvalidStepException {
         String actionName = string(json, "action", 40);
         if (actionName == null) throw new InvalidStepException("The answer has no \"action\".");
         if (DONE.equals(actionName)) {
@@ -88,7 +90,7 @@ public final class StepParser {
             if (summary == null) summary = string(json, "caption", MAX_CAPTION);
             return new NextStep.Finished(summary == null ? "" : summary);
         }
-        StepAction named = StepAction.fromJsonName(actionName).orElseThrow(() -> new InvalidStepException(
+        StepAction named = StepAction.fromJsonName(actionName).filter(action -> stored || !action.isOfAField()).orElseThrow(() -> new InvalidStepException(
                 "\"" + actionName + "\" is not an action: use one of " + ACTIONS + ", done."));
         // a small model writes a navigate's URL as its target — {"by": "url", "value": "/orders"} —, or names the link
         // to follow as its target without a URL, which is a click on it
@@ -101,7 +103,7 @@ public final class StepParser {
         if (caption == null || caption.isBlank()) throw new InvalidStepException("The step has no \"caption\" for the user.");
         Target target = action.needsTarget() ? target(json.get("target")) : null;
         String value = urlAsTarget != null ? urlAsTarget : action.needsValue() ? string(json, "value", MAX_VALUE) : null;
-        if (action.needsValue() && (value == null || value.isEmpty()) && !(emptyFill && action == StepAction.FILL && "".equals(value))) {
+        if (action.needsValue() && (value == null || value.isEmpty()) && !(stored && action == StepAction.FILL && "".equals(value))) {
             throw new InvalidStepException("A \"" + action.jsonName() + "\" step needs a \"value\".");
         }
         if (action == StepAction.PRESS && !KEY.matcher(value).matches()) {

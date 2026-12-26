@@ -378,6 +378,10 @@ public final class JUnitTestWriter {
             case HOVER -> locator(step.target()) + ".hover();";
             case EXPECT_VISIBLE -> "assertThat(" + locator(step.target()) + ").isVisible();";
             case EXPECT_TEXT -> "assertThat(" + locator(step.target()) + ").containsText(" + valueExpression(step.value()) + ");";
+            case EXPECT_VALUE -> "assertThat(" + locator(step.target()) + ").hasValue(" + valueExpression(step.value()) + ");";
+            case EXPECT_SELECTED -> "assertThat(" + locator(step.target()) + ".locator(\"option:checked\").first()).hasText(" + valueExpression(step.value()) + ");";
+            case EXPECT_TICKED -> "assertThat(" + locator(step.target()) + ").isChecked();";
+            case EXPECT_UNTICKED -> "assertThat(" + locator(step.target()) + ").not().isChecked();";
         };
     }
 
