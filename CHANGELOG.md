@@ -37,6 +37,7 @@ section as the notes.
   went on. A value the field does not take leaves the test as it was, and says so.
 - *Analyse the site* maps the page a login leads to on a site that shows it as the login form's answer, at the form's own
   address, and the pages its links lead to; until now it left them out.
+- A demo no longer stops now and then at a step that worked, when the page is left just as the step's frame is removed.
 - A saved test finds the login's fields and button again on sites that make their ids up in letters alone at each load
   (`#mantine-agatjsrha`): such an id is kept only when nothing else finds them. The button that closes a dialog over the
   login is found by its label or its text before its id. A test already saved with such an id is to be built again.

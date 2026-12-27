@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.junit.jupiter.api.io.TempDir;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.nio.file.Files;
@@ -115,6 +116,16 @@ class StepHighlighterTest {
             return orange;
         } catch (java.io.IOException unreadable) {
             throw new java.io.UncheckedIOException(unreadable);
+        }
+    }
+
+    @Test
+    void aPageLeftAsItsFrameIsRemovedIsNoFailure(@TempDir Path folder) throws Exception {
+        Path page = Files.writeString(folder.resolve("leaving.html"), "<!DOCTYPE html><title>Leaving</title><script>setTimeout(() => location.reload(), 1)</script>");
+        try (Browser browser = PlaywrightBrowser.launcher(PlaywrightInstallation.find(), true).launch(false)) {
+            browser.open(page.toUri(), Credentials.none());
+            // it reloads itself again and again: some of these come as it goes
+            for (int i = 0; i < 1000; i++) browser.clearHighlight();
         }
     }
 }

@@ -24,6 +24,7 @@ import java.util.Map;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.PlaywrightException;
 
 /**
  * Draws Build's or a demo's step in the page the user watches: an orange frame around the element, the rest of the
@@ -81,6 +82,11 @@ final class StepHighlighter {
     }
 
     static void clear(Page page) {
-        page.evaluate(CLEAR);
+        try {
+            page.evaluate(CLEAR);
+        } catch (PlaywrightException left) {
+            // a step may have had the page left just now: its frame went with it
+            if (!String.valueOf(left.getMessage()).contains("Execution context was destroyed")) throw left;
+        }
     }
 }
