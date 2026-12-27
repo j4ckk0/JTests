@@ -285,7 +285,7 @@ public final class SiteMapper {
      * the login page: the site's map, if it has one, stays as it was.
      */
     private void leaveAlone(int seconds) throws BrowserException {
-        if (LoginLimit.givesUp(seconds, waits)) throw new BrowserException(LoginLimit.givenUp(seconds).english());
+        if (LoginLimit.givesUp(seconds, waits)) throw new LoginLimit.GivenUp(seconds);
         waits++;
         if (!progress.leaveAlone(seconds)) throw new BrowserException("it was waiting for the site to take logins again.");
     }

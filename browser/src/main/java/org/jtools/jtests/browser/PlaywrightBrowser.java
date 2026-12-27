@@ -187,6 +187,8 @@ public final class PlaywrightBrowser implements Browser {
             runNumber = RunNumber.draw();
             page.navigate(url.toString());
             page.waitForLoadState();
+            // what the site refused while the page opened says nothing of the login that follows
+            reactions.takeTooManyRequests();
             return credentials.isEmpty() ? new Login(true, List.of(), Said.of("login.openedWithout"))
                     : LoginFormFiller.logIn(page, credentials);
         });

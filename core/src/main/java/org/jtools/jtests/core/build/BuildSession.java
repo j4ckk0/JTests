@@ -105,7 +105,7 @@ public final class BuildSession {
 
     /** {@code models} gives the model the user chose, or refuses when there is none. */
     public BuildSession(Browsers browsers, Supplier<LanguageModel> models) {
-        this.site = new SiteConnection(browsers);
+        this.site = new SiteConnection(browsers, this::sayWhileOpening);
         // the login given for the site worked on, read without the lock, as the chat is: known before the site is opened
         site.scrubAlso(() -> {
             Conversation talking = conversation;
@@ -341,6 +341,12 @@ public final class BuildSession {
     BuildState addToChatAtOnce(ChatEntry.Kind kind, Said said) {
         chat.add(kind, said.scrubbed(this::scrub));
         return withTheChatNow();
+    }
+
+    /** A line said by the operation that holds the lock, before it ends: published at once, the test shown as it was. */
+    private void sayWhileOpening(Said said) {
+        chat.add(ChatEntry.Kind.INFO, said.scrubbed(this::scrub));
+        state = withTheChatNow();
     }
 
     BuildState addToChatAtOnce(ChatEntry.Kind kind, String text) {

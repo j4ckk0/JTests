@@ -22,10 +22,14 @@ package org.jtools.jtests.core.build;
 
 import java.net.URI;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.LoginLimit;
 import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.WebAddress;
 import org.jtools.jtests.core.port.Browser.BrowserException;
@@ -42,6 +46,10 @@ final class SiteConnection {
     private final Browsers browsers;
     /** Volatile: closed without the lock, so that a stop never waits for a model's answer. */
     private volatile Browser browser;
+    /** Ended with the browser, which a wait for the site to take logins again then does not outlive. */
+    private volatile CountDownLatch closed = new CountDownLatch(1);
+    /** Told why nothing moves while the site is left alone, before a login is tried again. */
+    private final Consumer<Said> waiting;
     private String siteId = "";
     private Connection connection = Connection.DISCONNECTED;
     private URI url;
@@ -60,8 +68,9 @@ final class SiteConnection {
     /** Whether the browser has a window the user sees: a demo's, a login by hand's, the user's showing; Build's works out of sight. */
     private boolean shown;
 
-    SiteConnection(Browsers browsers) {
+    SiteConnection(Browsers browsers, Consumer<Said> waiting) {
         this.browsers = browsers;
+        this.waiting = waiting;
     }
 
     /**
@@ -72,9 +81,8 @@ final class SiteConnection {
     Said open(String site, URI target, Credentials login, boolean shown) throws BrowserException {
         closeBrowser();
         use(site, login);
-        browser = browsers.launch(shown);
-        this.shown = shown;
-        Browser.Login done = browser.open(target, credentials);
+        launch(shown);
+        Browser.Login done = credentials.isEmpty() ? browser.open(target, credentials) : openAndLogIn(target);
         url = target;
         // the site's origin as it answers, once redirected (http to https, a www.): every navigate must stay on it
         origin = done.loggedIn() ? WebAddress.originOf(URI.create(browser.snapshot().url())) : WebAddress.originOf(target);
@@ -92,8 +100,7 @@ final class SiteConnection {
     Said openForDemo(String site, URI target, Credentials login) throws BrowserException {
         closeBrowser();
         use(site, login);
-        browser = browsers.launch(true);
-        shown = true;
+        launch(true);
         browser.openForLoginByHand(target, login);
         url = target;
         origin = WebAddress.originOf(target);
@@ -119,7 +126,15 @@ final class SiteConnection {
      * login, the origin the page's once logged in. A login that does not go through is left to the user, by hand.
      */
     Said logInHere(Credentials login) throws BrowserException {
-        Browser.Login done = browser().logIn(login);
+        URI here = URI.create(browser().snapshot().url());
+        Browser.Login[] tried = {null};
+        for (int waits = 0; ; waits++) {
+            int seconds = LoginLimit.attempt(browser(), () -> tried[0] = browser().logIn(login));
+            if (seconds == 0) break;
+            leaveAlone(seconds, waits);
+            browser().open(here, Credentials.none());
+        }
+        Browser.Login done = tried[0];
         use(siteId, login);
         if (!done.loggedIn()) {
             connection = Connection.LOGIN_BY_HAND;
@@ -130,14 +145,37 @@ final class SiteConnection {
         return done.said();
     }
 
+    /** The site opened and logged in to, again once it takes logins again when it refused this one by {@link LoginLimit}'s rule. */
+    private Browser.Login openAndLogIn(URI target) throws BrowserException {
+        Browser.Login[] done = {null};
+        for (int waits = 0; ; waits++) {
+            int seconds = LoginLimit.attemptOpening(browser, () -> done[0] = browser.open(target, credentials));
+            if (seconds == 0) return done[0];
+            leaveAlone(seconds, waits);
+        }
+    }
+
+    /** Waits until the site takes logins again; a stop, which interrupts it, or the browser closed ends the wait at once. */
+    private void leaveAlone(int seconds, int waits) throws BrowserException {
+        if (LoginLimit.givesUp(seconds, waits)) throw new LoginLimit.GivenUp(seconds);
+        waiting.accept(LoginLimit.waiting(seconds));
+        boolean over;
+        try {
+            over = closed.await(seconds + 1L, TimeUnit.SECONDS);
+        } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+            over = true;
+        }
+        if (over) throw new BrowserException("Stopped while the site took no login.");
+    }
+
     /**
      * A login JTests could not do, out of sight: the page opened again at {@code at} in a window, for the user to log
      * in there by hand. The window stays the session's browser — it is the one logged in.
      */
     private Said showForLoginByHand(URI at, Said why) throws BrowserException {
         closeBrowser();
-        browser = browsers.launch(true);
-        shown = true;
+        launch(true);
         browser.openForLoginByHand(at, credentials);
         return Said.sentences(Said.of("connection.windowForLogin"), why);
     }
@@ -163,6 +201,7 @@ final class SiteConnection {
 
     /** Closes the browser without the lock: whatever holds it then fails at its next call to the browser. */
     void closeNow() {
+        closed.countDown();
         Browser open = browser;
         if (open != null) open.close();
     }
@@ -231,6 +270,7 @@ final class SiteConnection {
 
     /** A browser's or a model's failure, in words for the user, without the credentials. */
     JTestsException failure(Exception failure) {
+        if (failure instanceof LoginLimit.GivenUp limited) return new JTestsException(limited.said());
         return new JTestsException(scrub(failure.getMessage()));
     }
 
@@ -240,6 +280,12 @@ final class SiteConnection {
         siteId = site;
         credentials = login;
         if (!login.isEmpty()) known = login;
+    }
+
+    private void launch(boolean inAWindow) throws BrowserException {
+        closed = new CountDownLatch(1);
+        browser = browsers.launch(inAWindow);
+        shown = inAWindow;
     }
 
     private void closeBrowser() {

@@ -146,16 +146,6 @@ public final class VariantPlayer {
     /** Whether a login was given up on, the site taking none for now: the variants after it would be refused too. */
     private boolean loginLimited;
 
-    /** A login the site takes for now by none of the tries {@link LoginLimit} allows. */
-    private static final class LoginLimited extends BrowserException {
-        final transient Said said;
-
-        LoginLimited(Said said) {
-            super(said.english());
-            this.said = said;
-        }
-    }
-
     /** {@code login}: the site's, which the test's login steps type; never shown, every text read scrubbed of it. */
     public VariantPlayer(Browsers browsers, Credentials login) {
         this(browsers, login, said -> {});
@@ -230,8 +220,8 @@ public final class VariantPlayer {
                     reactions.put(number, scrubbed(job.waitFor(browser::reaction)));
                     if (step.expected() != null) job.waitFor(() -> perform(browser, step.expected()));
                 }
-            } catch (LoginLimited limited) {
-                throw new JTestsException(limited.said);
+            } catch (LoginLimit.GivenUp limited) {
+                throw new JTestsException(limited.said());
             } catch (BrowserException failed) {
                 throw new JTestsException(Said.of("variants.baseFails", number, login.scrub(failed.getMessage())));
             }
@@ -475,7 +465,7 @@ public final class VariantPlayer {
             if (seconds == 0) break;
             if (LoginLimit.givesUp(seconds, waits)) {
                 loginLimited = true;
-                throw new LoginLimited(LoginLimit.givenUp(seconds));
+                throw new LoginLimit.GivenUp(seconds);
             }
             waiting.accept(LoginLimit.waiting(seconds));
             try {
@@ -495,7 +485,7 @@ public final class VariantPlayer {
 
     /** Why the site could not be opened or logged in to, scrubbed. */
     private Said whyNot(BrowserException failed) {
-        return failed instanceof LoginLimited limited ? limited.said : Said.asIs(login.scrub(failed.getMessage()));
+        return failed instanceof LoginLimit.GivenUp limited ? limited.said() : Said.asIs(login.scrub(failed.getMessage()));
     }
 
     private static Void perform(Browser browser, BrowserStep step) throws BrowserException {

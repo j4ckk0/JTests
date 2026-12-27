@@ -26,8 +26,8 @@ import org.jtools.jtests.core.port.Browser.TooManyRequests;
 
 /**
  * A site that takes only so many logins at a time, and answers the others 429, too many requests: how long it is left
- * alone before a login is tried again, and when one may be. The rule of the saved tests, a demo, the monkey test
- * and a site's analysis alike. Nothing but that answer has a login tried again: a wrong password sent again and again could lock the account.
+ * alone before a login is tried again, and when one may be. The rule of the saved tests, a demo, the monkey test,
+ * a site's analysis and Build alike. Nothing but that answer has a login tried again: a wrong password sent again and again could lock the account.
  */
 public final class LoginLimit {
 
@@ -40,6 +40,18 @@ public final class LoginLimit {
         void run() throws BrowserException;
     }
 
+    /** A login given up on: the site takes none for now, by none of the tries this rule allows. */
+    public static final class GivenUp extends BrowserException {
+        private final transient Said said;
+
+        public GivenUp(int seconds) {
+            super(givenUp(seconds).english());
+            this.said = givenUp(seconds);
+        }
+
+        public Said said() { return said; }
+    }
+
     private LoginLimit() {}
 
     /**
@@ -50,7 +62,11 @@ public final class LoginLimit {
     public static int attempt(Browser browser, LoginSteps steps) throws BrowserException {
         // read before the first step: what the site refused while the page opened says nothing of this login
         TooManyRequests opening = browser.tooManyRequests(false);
-        if (opening.thePage()) return opening.seconds();
+        return opening.thePage() ? opening.seconds() : attemptOpening(browser, steps);
+    }
+
+    /** {@link #attempt}, by steps that open the page themselves, and forget what the site refused as it opened. */
+    public static int attemptOpening(Browser browser, LoginSteps steps) throws BrowserException {
         try {
             steps.run();
         } catch (BrowserException failure) {

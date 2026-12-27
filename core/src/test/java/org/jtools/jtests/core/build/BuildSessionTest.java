@@ -199,6 +199,41 @@ class BuildSessionTest {
     }
 
     @Test
+    void waitsWhenTheLoginAPageAsksForLaterIsLimited() {
+        AtomicInteger logins = new AtomicInteger();
+        List<String> opened = new java.util.concurrent.CopyOnWriteArrayList<>();
+        FakeBrowser browser = new FakeBrowser() {
+            private boolean refused;
+
+            @Override
+            public Login open(URI url, Credentials credentials) {
+                opened.add(url.getPath());
+                return super.open(url, credentials);
+            }
+
+            @Override
+            public Login logIn(Credentials credentials) {
+                refused = logins.incrementAndGet() == 1;
+                return refused ? new Login(false, List.of(), "The form is still shown.") : super.logIn(credentials);
+            }
+
+            @Override
+            public TooManyRequests tooManyRequests(boolean onceSettled) {
+                TooManyRequests told = new TooManyRequests(false, refused ? 1 : 0);
+                refused = false;
+                return told;
+            }
+        };
+        browser.loginForm = true;
+        BuildSession session = new BuildSession(visible -> browser, () -> answering(CLICK_ORDERS));
+        BuildState started = session.newTest("shop", HOME, "OpenTheOrders", "Open the orders", new Credentials("alice", "pw-1"));
+        assertEquals(2, logins.get());
+        assertEquals(List.of(URI.create(HOME).getPath(), "/home"), opened, "the page that asked for the login, opened again");
+        assertEquals(2, started.login().steps().size());
+        assertTrue(started.chat().stream().anyMatch(line -> line.said().english().contains("waiting 1 s")), started.chat().toString());
+    }
+
+    @Test
     void logsInFirstWhenThePageAsksForItAndOpensTheTestWithTheLogin() {
         FakeBrowser browser = new FakeBrowser();
         BuildSession session = new BuildSession(visible -> browser, () -> answering(CLICK_ORDERS));

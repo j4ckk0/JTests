@@ -34,6 +34,8 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -45,6 +47,7 @@ import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.StoppableWork;
 import org.jtools.jtests.core.build.BuildSession;
 import org.jtools.jtests.core.build.BuildState;
+import org.jtools.jtests.core.build.Connection;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.Browsers;
 import org.jtools.jtests.core.sitemap.SiteMaps;
@@ -61,7 +64,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** A demo, the monkey test and a site's analysis on a site that takes only so many logins at a time: they wait when the site says so, and only then. */
+/** A demo, the monkey test, a site's analysis and Build on a site that takes only so many logins at a time: they wait when the site says so, and only then. */
 class LoginLimitInBrowserTest {
 
     /** A login form sent by a script, which keeps the form when it is refused; or by the browser, the answer its page. */
@@ -341,5 +344,72 @@ class LoginLimitInBrowserTest {
         assertTrue(analysed(folder).analysis("shop").needsLogin());
         assertEquals(1, logins.get());
         assertEquals(List.of(), waits);
+    }
+
+    /** Build opening the site for a new test, on a thread of its own, as the chat has it. */
+    private CompletableFuture<BuildState> build(StoppableWork job) throws Exception {
+        session = new BuildSession(browsers(), () -> { throw new AssertionError("no model to open a site"); });
+        return CompletableFuture.supplyAsync(() -> job.waitFor(() -> session.newTest("shop", welcome().url().toString(), "Welcome", "Be welcome", ADA)));
+    }
+
+    private List<String> saidToWait() {
+        return session.state().chat().stream().map(line -> line.said().english()).filter(said -> said.contains("waiting")).toList();
+    }
+
+    private void waitUntilBuildSaysItWaits() throws Exception {
+        for (int i = 0; i < 1500 && saidToWait().isEmpty(); i++) Thread.sleep(20);
+        assertFalse(saidToWait().isEmpty(), "said while it waits, not once it is over");
+    }
+
+    @Test
+    void buildWaitsAsLongAsTheSiteAsksThenLogsInAgain() throws Exception {
+        openingsRefused.set(1);
+        refusedTo = 1;
+        BuildState built = build(new StoppableWork("stopped")).join();
+        assertEquals(Connection.LOGGED_IN, built.connection());
+        assertEquals(2, logins.get());
+        assertEquals(2, saidToWait().size(), "the site's first page, then its login: " + saidToWait());
+        assertEquals(3, built.login().steps().size(), "the login of the test, once: " + built.login());
+    }
+
+    @Test
+    void buildSendsAWrongPasswordOnceAndLeavesTheLoginToTheUser() throws Exception {
+        byScript = true;
+        busyElsewhere = true;
+        refusedTo = 9;
+        status = 403;
+        assertEquals(Connection.LOGIN_BY_HAND, build(new StoppableWork("stopped")).join().connection());
+        assertEquals(1, logins.get());
+        assertEquals(List.of(), saidToWait());
+    }
+
+    @Test
+    void buildSaysWhyWhenTheSiteAsksForTooLong() throws Exception {
+        refusedTo = 9;
+        retryAfter = "900";
+        CompletableFuture<BuildState> building = build(new StoppableWork("stopped"));
+        CompletionException refused = assertThrows(CompletionException.class, building::join);
+        assertEquals("login.limited", ((JTestsException) refused.getCause()).said().key(), "said in the page's language");
+        assertEquals(1, logins.get());
+    }
+
+    @Test
+    void aStopOrTheBrowserClosedEndsBuildsWaitAtOnce() throws Exception {
+        refusedTo = 9;
+        retryAfter = "100";
+        StoppableWork job = new StoppableWork("stopped");
+        CompletableFuture<BuildState> building = build(job);
+        waitUntilBuildSaysItWaits();
+        long begun = System.nanoTime();
+        job.stop();
+        assertTrue(assertThrows(CompletionException.class, building::join).getCause() instanceof StoppableWork.Stopped);
+        session.close();
+
+        CompletableFuture<BuildState> again = build(new StoppableWork("stopped"));
+        waitUntilBuildSaysItWaits();
+        assertEquals(Connection.DISCONNECTED, session.disconnect().connection());
+        assertThrows(CompletionException.class, again::join);
+        assertTrue(Duration.ofNanos(System.nanoTime() - begun).toSeconds() < 40);
+        assertEquals(2, logins.get());
     }
 }

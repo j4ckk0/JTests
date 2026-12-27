@@ -316,7 +316,8 @@ why: run fewer tests at once. A login refused without that answer, as a wrong pa
 that could lock the account. A demo and the monkey test (a test's variants) wait by the same rule, and say so in the
 page: *Pause* or *Close* ends a demo's wait, *Stop* the monkey test's. When the monkey test gives a login up, it ends there
 and keeps the variants played until then. *Analyse the site* waits likewise, its *Stop* ending the wait at once; when it
-gives the login up, or is stopped as it waits, the site's map stays as it was. A demo filmed meanwhile shows the page standing still as long as it waited. A run
+gives the login up, or is stopped as it waits, the site's map stays as it was. Build waits as well each time it opens the site and logs in, and says
+so in the chat: *Stop* ends its wait. A demo filmed meanwhile shows the page standing still as long as it waited. A run
 still ends after 30 minutes, its waits included. The tests JTests wrote have this once
 they run again, a suite exported before once it is exported again; a test edited by hand stays as it is.
 
