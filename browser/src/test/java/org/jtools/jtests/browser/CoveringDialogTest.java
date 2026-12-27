@@ -89,6 +89,26 @@ class CoveringDialogTest {
         }
     }
 
+    /** The ids of these dialogs' buttons are made up at each load: only a button nothing else tells apart is found by its id. */
+    @Test
+    void closesADialogAgainWhoseButtonsIdChangesAtEachLoad() throws Exception {
+        String madeUp = "<script>document.querySelector('.box button').id = 'close-' + Math.random().toString(36).slice(2)</script>";
+        URI labelled = page("labelled", VEIL.formatted("News<button " + CLOSES + " aria-label=\"Close the news\">x</button>") + madeUp);
+        URI written = page("written", VEIL.formatted("News<button " + CLOSES + ">Not now</button>") + madeUp);
+        URI alike = page("alike", VEIL.formatted("News<button id=\"top\" " + CLOSES + ">Close</button><button id=\"bottom\" " + CLOSES + ">Close</button>"));
+        try (Browser browser = browser(); Browser again = browser()) {
+            for (URI site : List.of(labelled, written, alike)) {
+                Login login = browser.open(site, ALICE);
+                assertTrue(login.loggedIn(), site + ": " + login.message());
+                assertEquals(1, clicked(login).size(), site + " " + login.steps());
+                assertEquals(site.equals(alike), clicked(login).getFirst().contains("#"), site + " " + clicked(login));
+                again.openForLoginByHand(site, ALICE);
+                for (BrowserStep step : login.steps()) again.perform(step);
+                assertEquals(1, again.count(Target.role("heading", "Welcome")), "played again: " + site);
+            }
+        }
+    }
+
     @Test
     void acceptsNothingForTheUserAndTouchesNoDialogBesideTheForm() throws Exception {
         URI only = page("only", VEIL.formatted("We use cookies.<button " + ACCEPTS + ">Accept</button><button " + ACCEPTS + ">OK</button>"));

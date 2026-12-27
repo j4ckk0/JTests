@@ -134,15 +134,23 @@ final class CoveringDialog {
         return null;
     }
 
-    /** What finds that button alone on the page: its id, its label, its name; null when nothing does, and no test could press it again. */
+    /**
+     * What finds that button alone on the page: its label, its text, and its id last, which the site may make up at each
+     * load ({@code #close-r7}); null when nothing does, and no test could press it again.
+     */
     private static Target targetOf(Page page, ElementHandle button) {
-        String css = (String) button.evaluate("(e) => e.id ? '#' + CSS.escape(e.id) : e.getAttribute('aria-label')"
+        Target byLabel = alone(page, button, "(e) => e.getAttribute('aria-label')"
                 + " ? e.tagName.toLowerCase() + '[aria-label=' + JSON.stringify(e.getAttribute('aria-label')) + ']' : null");
-        if (css != null && page.locator(css).count() == 1) return Target.of(Target.Kind.CSS, css);
+        if (byLabel != null) return byLabel;
         String text = ((String) button.evaluate("(e) => e.innerText || e.value || ''")).replaceAll("\\s+", " ").strip();
-        if (text.isEmpty()) return null;
-        Target byName = Target.role("button", text);
-        return page.getByRole(AriaRole.BUTTON,
-                new Page.GetByRoleOptions().setName(text).setExact(true)).count() == 1 ? byName : null;
+        if (!text.isEmpty() && page.getByRole(AriaRole.BUTTON,
+                new Page.GetByRoleOptions().setName(text).setExact(true)).count() == 1) return Target.role("button", text);
+        return alone(page, button, "(e) => e.id ? '#' + CSS.escape(e.id) : null");
+    }
+
+    /** The target by the selector the script writes for the button; null when it writes none, or one that finds others too. */
+    private static Target alone(Page page, ElementHandle button, String script) {
+        String css = (String) button.evaluate(script);
+        return css != null && page.locator(css).count() == 1 ? Target.of(Target.Kind.CSS, css) : null;
     }
 }

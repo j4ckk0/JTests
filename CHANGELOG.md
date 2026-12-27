@@ -22,8 +22,8 @@ section as the notes.
   tests JTests wrote are brought up to date when they next run; export a suite again for it to have this, in Java and in
   Playwright Test.
 - A saved test finds the login's fields and button again on sites that make their ids up in letters alone at each load
-  (`#mantine-agatjsrha`): such an id is kept only when nothing else finds them. A test already saved with one is to be
-  built again.
+  (`#mantine-agatjsrha`): such an id is kept only when nothing else finds them. The button that closes a dialog over the
+  login is found by its label or its text before its id. A test already saved with such an id is to be built again.
 - The site's map says which menu hides a link (*in the menu “…”*), and finds the menus of more sites. An earlier version
   of JTests leaves those links out of a map it reads.
 - **A model's server over https with a certificate of its own**: a server refused for its certificate offers
