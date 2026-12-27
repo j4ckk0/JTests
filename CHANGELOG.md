@@ -35,6 +35,8 @@ section as the notes.
 - A date replaced throughout a test from the chat — "replace 14/04/2027 with 21/04/2027" — is written the way its field
   takes it, and found there however you write it; until now the date field was left empty, with no error, and the test
   went on. A value the field does not take leaves the test as it was, and says so.
+- *Analyse the site* maps the page a login leads to on a site that shows it as the login form's answer, at the form's own
+  address, and the pages its links lead to; until now it left them out.
 - A saved test finds the login's fields and button again on sites that make their ids up in letters alone at each load
   (`#mantine-agatjsrha`): such an id is kept only when nothing else finds them. The button that closes a dialog over the
   login is found by its label or its text before its id. A test already saved with such an id is to be built again.

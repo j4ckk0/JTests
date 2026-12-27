@@ -83,11 +83,28 @@ final class SiteExplorer {
     PageOutline visit(Page page, URI url) {
         followNetwork(page);
         // the address it is at: loaded again — a route of the page (#/cart) would not be, its menus left open
-        Response response = url.toString().equals(page.url())
-                ? page.reload(new Page.ReloadOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED))
-                : page.navigate(url.toString(), new Page.NavigateOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED));
+        Response response = url.toString().equals(page.url()) ? again(page, url) : opened(page, url);
         settle(page);
         return PageOutliner.read(page, response == null ? 0 : response.status());
+    }
+
+    private static Response opened(Page page, URI url) {
+        return page.navigate(url.toString(), new Page.NavigateOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED));
+    }
+
+    /** The page loaded again; one that answered a form would send it again, which a browser that only reads refuses: opened by its address then. */
+    private static Response again(Page page, URI url) {
+        try {
+            return page.reload(new Page.ReloadOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED));
+        } catch (PlaywrightException refused) {
+            try {
+                // the browser's own page about it comes after the refusal, and would interrupt the next one
+                page.waitForURL("chrome-error://**", new Page.WaitForURLOptions().setTimeout(FOLLOW_MS));
+            } catch (PlaywrightException none) {
+                // no such page: nothing to wait for
+            }
+            return opened(page, url);
+        }
     }
 
     PageOutline outline(Page page) {

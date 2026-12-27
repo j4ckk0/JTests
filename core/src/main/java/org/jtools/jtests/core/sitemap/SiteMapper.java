@@ -220,6 +220,8 @@ public final class SiteMapper {
             // a browser that cannot keep to reads maps the links alone
         }
         enqueue(first.url(), key(first.url()), 0);
+        // the page the login answered with, without leading to an address of its own: opened again, it may be the login form, or nothing
+        Visit landing = loggedIn ? queue.peek() : null;
         int failures = 0;
         // every page its links reach is read first, then what each shows is tried: a map stopped by its time knows the site's breadth
         while (!queue.isEmpty() || !toTry.isEmpty()) {
@@ -230,17 +232,22 @@ public final class SiteMapper {
             boolean trying = full || queue.isEmpty();
             Visit visit = trying ? toTry.poll() : queue.poll();
             PageOutline outline;
+            boolean asShown = false;
             try {
                 outline = browser.visit(URI.create(visit.address()));
                 failures = 0;
+                asShown = visit == landing && (notThere(outline) || browser.asksForLogin());
+                if (asShown) outline = first;
             } catch (BrowserException notOpened) {
+                asShown = visit == landing;
+                outline = first;
                 // one page that does not open is left out; several in a row, and the site no longer answers
-                if (++failures < MOST_FAILURES) continue;
-                if (pages.isEmpty()) throw notOpened;
-                return outcome(analysedAt, "The site stopped answering: the pages found until then are mapped.");
+                if (!asShown && ++failures < MOST_FAILURES) continue;
+                if (!asShown && pages.isEmpty()) throw notOpened;
+                if (!asShown) return outcome(analysedAt, "The site stopped answering: the pages found until then are mapped.");
             }
             if (notThere(outline)) continue;
-            if (loggedIn && browser.asksForLogin()) return outcome(analysedAt, "The site logged JTests out at " + visit.key() + ": the map stops there.");
+            if (loggedIn && !asShown && browser.asksForLogin()) return outcome(analysedAt, "The site logged JTests out at " + visit.key() + ": the map stops there.");
             String key = key(outline.url());
             if (trying) {
                 // the page tried is the one read: a site may answer another by now
@@ -253,7 +260,8 @@ public final class SiteMapper {
             Found found = new Found();
             for (OutlineLink link : outline.links()) if (followsAnAddress(link.href())) take(link, null, outline, key, visit.depth(), found);
             pages.put(key, reading.page(key, outline, List.of(), found.links, false));
-            if (hasToTry(outline, visit.depth())) toTry.add(new Visit(outline.url(), key, visit.depth()));
+            // what it holds cannot be tried on a page that does not open again
+            if (!asShown && hasToTry(outline, visit.depth())) toTry.add(new Visit(outline.url(), key, visit.depth()));
         }
         return outcome(analysedAt, queue.isEmpty() ? "" : MAX_PAGES + " pages mapped: the map stops there.");
     }
