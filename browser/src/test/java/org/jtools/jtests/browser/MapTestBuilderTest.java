@@ -137,6 +137,9 @@ class MapTestBuilderTest {
 
                 @Override
                 public boolean stopAsked() { return false; }
+
+                @Override
+                public boolean leaveAlone(int seconds) { return false; }
             }).map();
         }
         // as its file keeps it

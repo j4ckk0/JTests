@@ -42,6 +42,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.jtools.jtests.core.Credentials;
+import org.jtools.jtests.core.LoginLimit;
 import org.jtools.jtests.core.WebAddress;
 import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.port.Browser.BrowserException;
@@ -49,6 +50,7 @@ import org.jtools.jtests.core.port.Browser.OutlineForm;
 import org.jtools.jtests.core.port.Browser.OutlineLink;
 import org.jtools.jtests.core.port.Browser.OutlineOpener;
 import org.jtools.jtests.core.port.Browser.PageOutline;
+import org.jtools.jtests.core.port.Browser.TooManyRequests;
 
 /**
  * A site's pages found as a person browsing it would find them, out of sight: the site opened and logged in, its links
@@ -122,6 +124,9 @@ public final class SiteMapper {
         void at(String key, int pagesFound);
 
         boolean stopAsked();
+
+        /** Leaves a site that takes no login for now ({@link LoginLimit}) alone that long; false when asked to stop meanwhile. */
+        boolean leaveAlone(int seconds);
     }
 
     /**
@@ -158,6 +163,8 @@ public final class SiteMapper {
     /** The pages read, whose menus, scripts' links and forms are still to be tried. */
     private final Queue<Visit> toTry = new ArrayDeque<>();
     private Instant deadline;
+    /** How many times the site was left alone until it takes a login again. */
+    private int waits;
     /** Whether the browser sends nothing but reads: only then are forms' buttons pressed. */
     private boolean onlyReads;
     /** The forms' buttons pressed so far, on any page, by the form's name and fields: a search in every page's header is pressed once. */
@@ -178,9 +185,8 @@ public final class SiteMapper {
     }
 
     private Outcome run(URI site) throws BrowserException {
-        deadline = clock.instant().plus(MAX_TIME);
         String analysedAt = WHEN.format(clock.instant().atZone(clock.getZone()));
-        browser.open(site, Credentials.none());
+        open(site);
         PageOutline first = browser.outline();
         boolean loggedIn = false;
         if (browser.asksForLogin()) {
@@ -193,7 +199,7 @@ public final class SiteMapper {
             if (login.isEmpty()) {
                 return outcome(analysedAt, LOGIN_NOT_GIVEN + ": give it, then analyse the site again to map the pages behind it.", true);
             }
-            if (!browser.logIn(login).loggedIn() || browser.asksForLogin()) {
+            if (!logIn(site)) {
                 return outcome(analysedAt, LOGIN_REFUSED + ": only the login page is mapped.", true);
             }
             loggedIn = true;
@@ -205,6 +211,8 @@ public final class SiteMapper {
                 seen.remove(landed);
             }
         }
+        // the time is the map's: what the site had JTests wait before the login is not taken from it
+        deadline = clock.instant().plus(MAX_TIME);
         try {
             browser.onlyRead();
             onlyReads = true;
@@ -248,6 +256,38 @@ public final class SiteMapper {
             if (hasToTry(outline, visit.depth())) toTry.add(new Visit(outline.url(), key, visit.depth()));
         }
         return outcome(analysedAt, queue.isEmpty() ? "" : MAX_PAGES + " pages mapped: the map stops there.");
+    }
+
+    /** The site opened, not logged in; opened again later when it answers the page itself 429 and a login is to be done on it. */
+    private void open(URI site) throws BrowserException {
+        browser.open(site, Credentials.none());
+        while (!login.isEmpty()) {
+            TooManyRequests refused = browser.tooManyRequests(false);
+            if (!refused.thePage()) return;
+            leaveAlone(refused.seconds());
+            browser.open(site, Credentials.none());
+        }
+    }
+
+    /** Whether the login went through; done again only when the site refused it by {@link LoginLimit}'s rule. */
+    private boolean logIn(URI site) throws BrowserException {
+        while (true) {
+            boolean[] loggedIn = {false};
+            int seconds = LoginLimit.attempt(browser, () -> loggedIn[0] = browser.logIn(login).loggedIn());
+            if (seconds == 0) return loggedIn[0] && !browser.asksForLogin();
+            leaveAlone(seconds);
+            open(site);
+        }
+    }
+
+    /**
+     * Waits until the site takes logins again. Given up, or stopped, the analysis fails rather than ends with a map of
+     * the login page: the site's map, if it has one, stays as it was.
+     */
+    private void leaveAlone(int seconds) throws BrowserException {
+        if (LoginLimit.givesUp(seconds, waits)) throw new BrowserException(LoginLimit.givenUp(seconds).english());
+        waits++;
+        if (!progress.leaveAlone(seconds)) throw new BrowserException("it was waiting for the site to take logins again.");
     }
 
     /** Whether a page shows more than its links' addresses say: links a script follows, buttons that open something, forms. */

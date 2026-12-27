@@ -87,6 +87,13 @@ describe('SiteMapStatus', () => {
     expect(http.expectOne('api/sites/map/stop').request.body).toEqual({ site: 'shop' });
   });
 
+  it('says why nothing moves while the site takes no login, with Stop', async () => {
+    const { page } = await shown({ ...NONE, running: true, waiting: 'The site takes no login for now: waiting 60 s.' });
+    expect(page.textContent).toContain('The site takes no login for now: waiting 60 s.');
+    expect(page.textContent).not.toContain('Analysing the site…');
+    expect(button(page, 'Stop')).toBeDefined();
+  });
+
   it('tells how many pages a finished map knows, in green, and links to it', async () => {
     const { page } = await shown({ ...NONE, pages: 6, complete: true, analysedAt: '2026-12-09 10:00' });
     const badge = page.querySelector('.badge') as HTMLElement;

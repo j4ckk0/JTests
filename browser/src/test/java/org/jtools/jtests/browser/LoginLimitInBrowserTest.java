@@ -30,6 +30,8 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -45,17 +47,21 @@ import org.jtools.jtests.core.build.BuildSession;
 import org.jtools.jtests.core.build.BuildState;
 import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.Browsers;
+import org.jtools.jtests.core.sitemap.SiteMaps;
 import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 import org.jtools.jtests.core.variant.VariantPlayer;
 import org.jtools.jtests.core.variant.VariantPlayer.Outcome;
 import org.jtools.jtests.core.variant.VariantPlayer.Verdict;
+import org.jtools.jtests.core.workbench.Site;
+import org.jtools.jtests.core.workbench.Workspace;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
-/** A demo and the monkey test on a site that takes only so many logins at a time: they wait when the site says so, and only then. */
+/** A demo, the monkey test and a site's analysis on a site that takes only so many logins at a time: they wait when the site says so, and only then. */
 class LoginLimitInBrowserTest {
 
     /** A login form sent by a script, which keeps the form when it is refused; or by the browser, the answer its page. */
@@ -298,5 +304,42 @@ class LoginLimitInBrowserTest {
         assertEquals(3, after.currentNumber(), "logged in, the test's first step is shown: " + after);
         assertFalse(after.over());
         assertEquals(2, logins.get());
+    }
+
+    /** The site analysed to its end, each wait it says noted. */
+    private SiteMaps analysed(Path folder) throws Exception {
+        SiteMaps maps = new SiteMaps(new Workspace(folder), browsers(), () -> { throw new JTestsException("no model"); }, Clock.systemUTC());
+        maps.analyse(new Site("shop", "Shop", welcome().url().toString()), ADA);
+        Said last = Said.NOTHING;
+        for (int i = 0; i < 3000 && maps.analysis("shop").running(); i++) {
+            Said now = maps.analysis("shop").waiting();
+            if (!now.isEmpty() && now != last) waits.add(now.english());
+            last = now;
+            Thread.sleep(20);
+        }
+        return maps;
+    }
+
+    @Test
+    void anAnalysisWaitsForTheSitesFirstPageThenForItsLogin(@TempDir Path folder) throws Exception {
+        byScript = true;
+        openingsRefused.set(1);
+        refusedTo = 1;
+        SiteMaps maps = analysed(folder);
+        assertEquals(2, logins.get());
+        assertEquals(2, waits.size(), waits.toString());
+        assertTrue(maps.read("shop").keys().contains("/home"), maps.lastNote("shop") + maps.read("shop").keys());
+        assertFalse(maps.markdown("shop").contains("Refused"), "the page that refuses is no page of the site");
+    }
+
+    @Test
+    void anAnalysisSendsAWrongPasswordOnce(@TempDir Path folder) throws Exception {
+        byScript = true;
+        busyElsewhere = true;
+        refusedTo = 9;
+        status = 403;
+        assertTrue(analysed(folder).analysis("shop").needsLogin());
+        assertEquals(1, logins.get());
+        assertEquals(List.of(), waits);
     }
 }

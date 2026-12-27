@@ -26,8 +26,8 @@ import org.jtools.jtests.core.port.Browser.TooManyRequests;
 
 /**
  * A site that takes only so many logins at a time, and answers the others 429, too many requests: how long it is left
- * alone before a login is tried again, and when one may be. The rule of the saved tests, a demo and the monkey test
- * alike. Nothing but that answer has a login tried again: a wrong password sent again and again could lock the account.
+ * alone before a login is tried again, and when one may be. The rule of the saved tests, a demo, the monkey test
+ * and a site's analysis alike. Nothing but that answer has a login tried again: a wrong password sent again and again could lock the account.
  */
 public final class LoginLimit {
 

@@ -140,22 +140,22 @@ final class WorkbenchApi {
                     sites.delete(text(ex.jsonObject(), "site"));
                     return Map.of("ok", true);
                 })
-                .get(SITE_MAP, ex -> siteMap(application, sites.require(ex.query("site", ""))))
+                .get(SITE_MAP, ex -> siteMap(application, sites.require(ex.query("site", "")), ex.language()))
                 .post(SITE_MAP_ANALYSE, ex -> {
                     Site site = sites.require(text(ex.jsonObject(), "site"));
                     application.analyseSite(site.id());
-                    return siteMap(application, site);
+                    return siteMap(application, site, ex.language());
                 })
                 .post(SITE_MAP_STOP, ex -> {
                     Site site = sites.require(text(ex.jsonObject(), "site"));
                     application.siteMaps().stop(site.id());
-                    return siteMap(application, site);
+                    return siteMap(application, site, ex.language());
                 })
                 .post(SITE_MAP_NOTES, ex -> {
                     Map<String, Object> body = ex.jsonObject();
                     Site site = sites.require(text(body, "site"));
                     application.siteMaps().saveNotes(site, text(body, "notes"));
-                    return siteMap(application, site);
+                    return siteMap(application, site, ex.language());
                 })
                 .post(LOGIN, ex -> {
                     Map<String, Object> body = ex.jsonObject();
@@ -304,7 +304,7 @@ final class WorkbenchApi {
     }
 
     /** A site's map: its file as it is, how many pages it knows and when it was analysed, and its analysis under way or last. */
-    static Map<String, Object> siteMap(JTests application, Site site) {
+    static Map<String, Object> siteMap(JTests application, Site site, Locale language) {
         SiteMaps maps = application.siteMaps();
         SiteMap map = maps.read(site.id());
         SiteMaps.Analysis analysis = maps.analysis(site.id());
@@ -319,6 +319,7 @@ final class WorkbenchApi {
         out.put("found", analysis.pagesFound());
         out.put("at", analysis.at());
         out.put("naming", analysis.naming());
+        out.put("waiting", analysis.waiting().isEmpty() ? null : analysis.waiting().in(language));
         out.put("summary", map.summary());
         out.put("describedBy", map.describedBy());
         out.put("complete", map.complete());

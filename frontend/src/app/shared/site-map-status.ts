@@ -35,7 +35,9 @@ import { readAgainWhile } from './poll';
       <p class="map-status muted">
         @if (map.running) {
           <span class="spinner" aria-hidden="true"></span>
-          @if (map.naming) {
+          @if (map.waiting) {
+            {{ map.waiting }}
+          } @else if (map.naming) {
             {{ 'mapStatus.naming' | tn: map.found }}
           } @else {
             {{ map.at ? ('mapStatus.analysingAt' | tn: map.found : map.at) : ('mapStatus.analysing' | tn: map.found) }}

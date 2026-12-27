@@ -55,6 +55,9 @@ class SiteMapInBrowserTest {
 
                         @Override
                         public boolean stopAsked() { return false; }
+
+                        @Override
+                        public boolean leaveAlone(int seconds) { return false; }
                     });
             SiteMap map = outcome.map();
             System.out.println("The fixture shop mapped in " + (System.nanoTime() - started) / 1_000_000 + " ms, " + map.keys().size() + " pages");

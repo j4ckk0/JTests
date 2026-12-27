@@ -23,6 +23,7 @@ package org.jtools.jtests.core.sitemap;
 
 import java.net.URI;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +36,7 @@ import java.util.regex.Pattern;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.LoginLimit;
 import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.SiteJobs;
 import org.jtools.jtests.core.StoppableWork;
@@ -64,19 +66,25 @@ public final class SiteMaps {
     /**
      * A site's analysis: under way, with the pages found so far and the one it reads, or {@code naming} them with the
      * model; or how the last one ended — {@code needsLogin} when it stopped at the login page, for want of the site's
-     * login or because it did not work: given, an analysis again maps the pages behind it.
+     * login or because it did not work: given, an analysis again maps the pages behind it. {@code waiting}: why nothing
+     * moves for now, a site that takes no login being left alone; nothing said otherwise.
      */
-    public record Analysis(boolean running, int pagesFound, String at, boolean naming, String note, boolean needsLogin) {
-        public static final Analysis NONE = new Analysis(false, 0, "", false, "", false);
+    public record Analysis(boolean running, int pagesFound, String at, boolean naming, String note, boolean needsLogin, Said waiting) {
+        public static final Analysis NONE = new Analysis(false, 0, "", false, "", false, Said.NOTHING);
 
         /** Under way: the pages found so far, the one it reads, whether the model names them. */
         static Analysis underWay(int pagesFound, String at, boolean naming) {
-            return new Analysis(true, pagesFound, at, naming, "", false);
+            return new Analysis(true, pagesFound, at, naming, "", false, Said.NOTHING);
+        }
+
+        /** Under way, the site left alone until it takes logins again. */
+        static Analysis waiting(Said why) {
+            return new Analysis(true, 0, "", false, "", false, why);
         }
 
         /** Ended: the pages found, and why it stopped short, when it did. */
         static Analysis ended(int pagesFound, String note, boolean needsLogin) {
-            return new Analysis(false, pagesFound, "", false, note, needsLogin);
+            return new Analysis(false, pagesFound, "", false, note, needsLogin, Said.NOTHING);
         }
     }
 
@@ -242,6 +250,22 @@ public final class SiteMaps {
 
                 @Override
                 public boolean stopAsked() { return job.stopAsked(); }
+
+                @Override
+                public boolean leaveAlone(int seconds) {
+                    analyses.put(site.id(), Analysis.waiting(LoginLimit.waiting(seconds)));
+                    try {
+                        job.waitFor(() -> {
+                            Thread.sleep(Duration.ofSeconds(seconds + 1));
+                            return null;
+                        });
+                        return true;
+                    } catch (InterruptedException | StoppableWork.Stopped stopped) {
+                        return false;
+                    } finally {
+                        analyses.put(site.id(), Analysis.underWay(0, "", false));
+                    }
+                }
             });
             // closed before the model is asked: both take much of this computer's memory
             open.remove(browser);

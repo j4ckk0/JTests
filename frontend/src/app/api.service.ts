@@ -310,6 +310,8 @@ export interface SiteMapView {
   found: number;
   at: string;
   naming: boolean;
+  /** Why nothing moves while it runs: the site takes no login for now, and is left alone. */
+  waiting?: string | null;
   /** What the site is for, in one sentence, and the model that said it and named the pages; empty when none did. */
   summary: string;
   describedBy: string;

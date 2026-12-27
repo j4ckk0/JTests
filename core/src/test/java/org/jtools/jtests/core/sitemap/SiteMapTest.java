@@ -524,6 +524,97 @@ class SiteMapTest {
         assertTrue(maps.analysis("shop").needsLogin(), maps.analysis("shop").note());
     }
 
+    /** The shop, its first logins refused with 429, too many requests, and the seconds each then asks to wait. */
+    private static final class LimitedShop extends FakeShop {
+        private final int refusals, seconds;
+        int logins;
+        private int asked;
+
+        LimitedShop(int refusals, int seconds) {
+            this.refusals = refusals;
+            this.seconds = seconds;
+        }
+
+        @Override
+        public Login logIn(Credentials credentials) {
+            if (++logins > refusals) return super.logIn(credentials);
+            asked = seconds;
+            return new Login(false, List.of(), "");
+        }
+
+        @Override
+        public TooManyRequests tooManyRequests(boolean onceSettled) {
+            TooManyRequests told = new TooManyRequests(false, asked);
+            asked = 0;
+            return told;
+        }
+    }
+
+    @Test
+    void aSiteThatTakesNoLoginForNowIsLeftAloneThenMappedWhole() throws Exception {
+        LimitedShop shop = new LimitedShop(2, 100);
+        List<Integer> waits = new ArrayList<>();
+        Instant[] now = {CLOCK.instant()};
+        Clock clock = new Clock() {
+            @Override
+            public ZoneOffset getZone() { return ZoneOffset.UTC; }
+
+            @Override
+            public Clock withZone(java.time.ZoneId zone) { return this; }
+
+            @Override
+            public Instant instant() { return now[0]; }
+        };
+        SiteMapper.Outcome outcome = SiteMapper.map(shop, URI.create("https://shop.example/"), LOGIN, clock, new SiteMapper.Progress() {
+            @Override
+            public void at(String key, int pagesFound) {}
+
+            @Override
+            public boolean stopAsked() { return false; }
+
+            @Override
+            public boolean leaveAlone(int seconds) {
+                waits.add(seconds);
+                now[0] = now[0].plusSeconds(seconds);
+                return true;
+            }
+        });
+        assertEquals(List.of(100, 100), waits);
+        assertEquals(3, shop.logins);
+        SiteMapper.Outcome unhindered = SiteMapper.map(new FakeShop(), URI.create("https://shop.example/"), LOGIN, CLOCK, quiet());
+        assertEquals(unhindered.map().keys(), outcome.map().keys(), "the time waited is not taken from the map's");
+        assertEquals(unhindered.note(), outcome.note());
+    }
+
+    @Test
+    void anAnalysisStoppedOrGivenUpForWantOfALoginLeavesTheMapAsItWas(@TempDir Path folder) throws Exception {
+        Workspace workspace = new Workspace(folder);
+        LimitedShop[] shop = {new LimitedShop(9, 900)};
+        SiteMaps maps = new SiteMaps(workspace, visible -> shop[0], () -> { throw new org.jtools.jtests.core.JTestsException("none"); }, CLOCK);
+        Site site = new Site("shop", "Shop", "https://shop.example/");
+        String before = SiteMapMarkdown.write(SiteMapper.map(new FakeShop(), URI.create("https://shop.example/"), LOGIN, CLOCK, quiet()).map());
+        workspace.writeSiteMap("shop", before);
+
+        maps.analyse(site, LOGIN);
+        for (int i = 0; i < 200 && maps.analysis("shop").running(); i++) Thread.sleep(10);
+        assertTrue(maps.lastNote("shop").contains("asks to wait 900 s"), maps.lastNote("shop"));
+        assertFalse(maps.analysis("shop").needsLogin(), "the login given is not at fault");
+        assertEquals(1, shop[0].logins);
+        assertEquals(before, workspace.siteMap("shop"));
+
+        shop[0] = new LimitedShop(9, 100);
+        maps.analyse(site, LOGIN);
+        for (int i = 0; i < 200 && maps.analysis("shop").waiting().isEmpty(); i++) Thread.sleep(10);
+        assertTrue(maps.analysis("shop").waiting().english().contains("waiting 100 s"), maps.analysis("shop").toString());
+        assertTrue(maps.analysis("shop").running());
+        maps.stop("shop");
+        for (int i = 0; i < 200 && maps.analysis("shop").running(); i++) Thread.sleep(10);
+        assertFalse(maps.analysis("shop").running(), "stopped at once");
+        assertTrue(maps.lastNote("shop").contains("waiting for the site to take logins again"), maps.lastNote("shop"));
+        assertEquals(1, shop[0].logins);
+        assertEquals(before, workspace.siteMap("shop"));
+    }
+
     @Test
     void readsItsFileBackAndLeavesOutWhatIsNotAMap() {
         SiteMap map = new SiteMap("https://shop.example", "2026-12-09 10:00", "", List.of(
@@ -765,6 +856,9 @@ class SiteMapTest {
 
             @Override
             public boolean stopAsked() { return false; }
+
+            @Override
+            public boolean leaveAlone(int seconds) { return false; }
         };
     }
 }

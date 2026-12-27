@@ -25,6 +25,8 @@ section as the notes.
   Playwright Test.
 - A demo and the monkey test wait too when a site limits logins, by the same rule, and the page says so; until now the demo
   stopped at the step after the login, and the monkey test said that the test failed, or that a variant said nothing.
+- *Analyse the site* waits too when the site limits logins; until now it said that the login did not work, or mapped the
+  page that refused it, and replaced the site's map with that. Given up or stopped as it waits, it leaves the map as it was.
 - A saved test finds the login's fields and button again on sites that make their ids up in letters alone at each load
   (`#mantine-agatjsrha`): such an id is kept only when nothing else finds them. The button that closes a dialog over the
   login is found by its label or its text before its id. A test already saved with such an id is to be built again.
