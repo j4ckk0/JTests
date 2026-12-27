@@ -278,6 +278,24 @@ class MapTestBuilderTest {
     }
 
     @Test
+    void neverLetsALinkOnTheWayToAFormActOnTheSite() throws Exception {
+        Suggestion start = suggested("Open START");
+        Suggestion form = suggested("Add product");
+        List<MapTests.Move> moves = new java.util.ArrayList<>(start.moves());
+        moves.addAll(form.moves().stream().filter(move -> !(move instanceof MapTests.Follow)).toList());
+        for (Kind kind : List.of(Kind.FORM, Kind.REQUIRED)) {
+            Outcome done = new MapTestBuilder(PlaywrightBrowser.launcher(PlaywrightInstallation.find(), true), site, Credentials.none(), seconds -> {})
+                    .build(new Suggestion(kind, form.title(), form.start(), form.page(), moves, form.shown(), kind == Kind.FORM), "SendForm");
+            assertEquals("mapTests.actsInstead", done.why().key());
+            assertEquals(0, STARTED.get());
+        }
+    }
+
+    private static Suggestion suggested(String title) {
+        return MapTests.of(map).stream().filter(one -> one.title().equals(title)).findFirst().orElseThrow();
+    }
+
+    @Test
     void refusesATitleThatIsNotTheMaps() throws Exception {
         // the map of a page whose title has changed since
         Outcome done = buildGuideChecking(new MapTests.Title("Another title"));

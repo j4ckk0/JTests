@@ -32,7 +32,7 @@ public interface Browsers {
     Browser launch(boolean visible) throws BrowserException;
 
     /**
-     * A browser out of sight for the site map: one where a site's service workers never run, so that nothing a
+     * A browser out of sight for the site map, and for the tests made from it: one where a site's service workers never run, so that nothing a
      * page sends escapes {@link Browser#onlyRead}. Build's browser keeps them.
      */
     default Browser launchToMap() throws BrowserException {

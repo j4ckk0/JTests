@@ -99,4 +99,61 @@ class SiteExplorerTest {
             threads.shutdownNow();
         }
     }
+
+    @Test
+    void letsThePageOpenedAgainWriteAndTalkOnItsLiveChannel() throws Exception {
+        List<String> posted = new java.util.concurrent.CopyOnWriteArrayList<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        try (java.net.ServerSocket live = new java.net.ServerSocket(0, 5, InetAddress.getLoopbackAddress())) {
+            Thread.ofVirtual().start(() -> greets(live));
+            String page = "<!DOCTYPE html><title>Live</title><h1>Live</h1><script>fetch('/seen', { method: 'POST' });"
+                    + "new WebSocket('ws://127.0.0.1:" + live.getLocalPort() + "/').onmessage = (m) => { document.querySelector('h1').textContent = m.data; };</script>";
+            server.createContext("/", exchange -> {
+                if (exchange.getRequestMethod().equals("POST")) posted.add(exchange.getRequestURI().getPath());
+                byte[] body = page.getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().set("Content-Type", "text/html; charset=utf-8");
+                exchange.sendResponseHeaders(200, body.length);
+                exchange.getResponseBody().write(body);
+                exchange.close();
+            });
+            server.start();
+            try (Browser browser = PlaywrightBrowser.launcher(PlaywrightInstallation.find(), true).launchToMap()) {
+                URI site = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/live");
+                browser.open(URI.create(site + "/before"), Credentials.none());
+                browser.onlyRead();
+                posted.clear();
+                assertEquals(List.of("Live"), browser.visit(site).headings());
+                assertTrue(posted.isEmpty(), "nothing is sent");
+                browser.letWrite();
+                assertEquals(List.of("Hello"), browser.visit(site).headings(), "the live channel answers");
+                assertEquals(List.of("/seen"), posted);
+            }
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    /** A WebSocket server that says "Hello" to each page that connects. */
+    private static void greets(java.net.ServerSocket live) {
+        List<java.net.Socket> open = new java.util.ArrayList<>();
+        try {
+            while (true) {
+                java.net.Socket socket = live.accept();
+                open.add(socket);
+                java.io.BufferedReader asked = new java.io.BufferedReader(new java.io.InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
+                String key = "";
+                for (String line = asked.readLine(); line != null && !line.isEmpty(); line = asked.readLine()) {
+                    if (line.toLowerCase(java.util.Locale.ROOT).startsWith("sec-websocket-key:")) key = line.substring(line.indexOf(':') + 1).strip();
+                }
+                byte[] accepted = java.security.MessageDigest.getInstance("SHA-1").digest((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").getBytes(StandardCharsets.US_ASCII));
+                java.io.OutputStream answer = socket.getOutputStream();
+                answer.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: "
+                        + java.util.Base64.getEncoder().encodeToString(accepted) + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+                answer.write(new byte[] {(byte) 0x81, 5, 'H', 'e', 'l', 'l', 'o'});
+                answer.flush();
+            }
+        } catch (java.io.IOException | java.security.NoSuchAlgorithmException ended) {
+            // the test is over
+        }
+    }
 }

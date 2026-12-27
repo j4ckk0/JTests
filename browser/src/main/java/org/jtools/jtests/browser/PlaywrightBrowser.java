@@ -505,6 +505,11 @@ public final class PlaywrightBrowser implements Browser {
     }
 
     @Override
+    public void letWrite() {
+        explorer.letWrite();
+    }
+
+    @Override
     public List<String> takeRefusedWrites() {
         return explorer.takeRefusedWrites();
     }

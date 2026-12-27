@@ -73,7 +73,8 @@ import org.jtools.jtests.core.step.Target;
  * there before its last move and is there after: a check that holds whatever the site does tests nothing. Anything else
  * is answered with why, never repaired with a check the map does not hold: when what tells a page best is gone — a
  * heading may name the day —, the next thing the map says of it is looked for. A suggestion that only opens pages is
- * done with the site's writes stopped, as the map was made: a link may do something rather than lead somewhere. One
+ * done with the site's writes stopped, as the map was made: a link may do something rather than lead somewhere. One that
+ * sends a form has them stopped on its way there, then opens the form's page again, for the page to be whole. One
  * builder makes a site's tests, in the map's order: a required field left empty is tested only once the same form, complete, was taken and no
  * longer showed that field. Its check, that the field is still asked, then tells a form refused from one taken; it held
  * before the form was sent, and does not tell a refusal from a button that does nothing.
@@ -114,7 +115,7 @@ public final class MapTestBuilder {
     public Outcome build(Suggestion suggestion, String className) {
         // a form a field is missing from is sent all the same: whether the site refuses it is the test
         boolean readsOnly = !suggestion.writes() && suggestion.kind() != Kind.REQUIRED;
-        try (Browser browser = readsOnly ? browsers.launchToMap() : browsers.launch(false)) {
+        try (Browser browser = browsers.launchToMap()) {
             return new Outcome(new Play(browser, suggestion, readsOnly).run(className), Said.NOTHING);
         } catch (NotBuilt none) {
             return new Outcome(null, none.why.scrubbed(login::scrub));
@@ -151,13 +152,18 @@ public final class MapTestBuilder {
         TestPlan run(String className) throws BrowserException, NotBuilt {
             Browser.Login done = login.isEmpty() ? browser.open(address, login) : openAndLogIn();
             if (!done.loggedIn() || login.isEmpty() && browser.asksForLogin()) throw new NotBuilt("mapTests.noLogin");
-            if (readsOnly) browser.onlyRead();
+            boolean onItsWay = !readsOnly && suggestion.moves().getFirst() instanceof Follow;
+            if (readsOnly || onItsWay) browser.onlyRead();
             String here = browser.outline().url();
             origin = WebAddress.originOf(URI.create(here));
             if (!suggestion.start().equals(key(here))) throw new NotBuilt("mapTests.startsElsewhere", suggestion.start(), String.valueOf(key(here)));
             BrowserStep start = URI.create(here).equals(address) ? null
                     : new BrowserStep(StepAction.NAVIGATE, null, login.scrub(here), "Go where the test starts.");
             for (Move move : suggestion.moves()) {
+                if (onItsWay && !(move instanceof Follow)) {
+                    arrive();
+                    onItsWay = false;
+                }
                 moves.add(move);
                 switch (move) {
                     case Follow follow -> follow(follow);
@@ -184,6 +190,13 @@ public final class MapTestBuilder {
                 if (LoginLimit.givesUp(seconds, waits)) throw new LoginLimit.GivenUp(seconds);
                 leaveAlone.accept(seconds);
             }
+        }
+
+        /** At the form's page: opened again with the site's writes let through, as the test will find it. */
+        private void arrive() throws BrowserException, NotBuilt {
+            String there = browser.outline().url();
+            browser.letWrite();
+            leadsTo(browser.visit(URI.create(there)), key(there));
         }
 
         private void follow(Follow follow) throws BrowserException, NotBuilt {

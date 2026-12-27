@@ -58,6 +58,9 @@ final class SiteExplorer {
 
     /** The writes cancelled since {@link #takeRefusedWrites} was last asked: the guard's handler adds to it on Playwright's thread. */
     private final List<String> refused = new ArrayList<>();
+    /** Whether the writes are cancelled: the guard, once set, stays on the page and lets them through when they are not. */
+    private volatile boolean onlyReads;
+    private boolean guarded;
     private final QuietNetwork network = new QuietNetwork();
     /** The page whose network is followed; null before the first move. */
     private Page watched;
@@ -147,8 +150,15 @@ final class SiteExplorer {
     }
 
     void onlyRead(Page page) {
+        onlyReads = true;
+        if (guarded) return;
+        guarded = true;
         BrowserContext context = page.context();
         context.route(url -> true, route -> {
+            if (!onlyReads) {
+                route.resume();
+                return;
+            }
             String method = route.request().method().toUpperCase(Locale.ROOT);
             // a live channel's fallback, once its WebSocket goes nowhere: opened again and again, each left waiting
             if (LIVE_CHANNEL.matcher(route.request().url()).find()) {
@@ -167,8 +177,12 @@ final class SiteExplorer {
             route.abort("blockedbyclient");
         });
         // a WebSocket never connected to the server: what the page sends on it goes nowhere
-        context.routeWebSocket(url -> true, socket -> {});
+        context.routeWebSocket(url -> true, socket -> {
+            if (!onlyReads) socket.connectToServer();
+        });
     }
+
+    void letWrite() { onlyReads = false; }
 
     List<String> takeRefusedWrites() {
         synchronized (refused) {

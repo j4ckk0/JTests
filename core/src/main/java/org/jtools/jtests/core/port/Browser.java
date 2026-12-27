@@ -327,6 +327,14 @@ public interface Browser extends AutoCloseable {
         throw new BrowserException("This browser cannot map a site.");
     }
 
+    /**
+     * Lets what the page sends reach the site again, after {@link #onlyRead}. The page as it is keeps what it lost
+     * meanwhile — a live channel that answers nothing, a request cancelled as it loaded —: open it again.
+     */
+    default void letWrite() throws BrowserException {
+        throw new BrowserException("This browser cannot map a site.");
+    }
+
     /** The writes cancelled since this was last asked, oldest first: {@code POST /reports/preview}, the address's path alone. */
     default List<String> takeRefusedWrites() {
         return List.of();

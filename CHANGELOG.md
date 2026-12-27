@@ -37,6 +37,8 @@ section as the notes.
   went on. A value the field does not take leaves the test as it was, and says so.
 - *Analyse the site* maps the page a login leads to on a site that shows it as the login form's answer, at the form's own
   address, and the pages its links lead to; until now it left them out.
+- Building a proposed test that sends a form no longer lets a link on the way there act on the site: what it sends is
+  stopped, and a link that does something rather than lead to its page is told, as for a test that only opens pages.
 - A demo no longer stops now and then at a step that worked, when the page is left just as the step's frame is removed.
 - A saved test finds the login's fields and button again on sites that make their ids up in letters alone at each load
   (`#mantine-agatjsrha`): such an id is kept only when nothing else finds them. The button that closes a dialog over the

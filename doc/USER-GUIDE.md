@@ -292,7 +292,8 @@ site's map holds. Tick some and *Build the N chosen tests*: JTests does each on 
 each, and saves it only when every step works, each link leads where the map says, and what the test checks is there
 after its last step and was not before. The others say why they are not built: analyse the site again when it has
 changed. A test that only opens pages is built with the site's writes stopped: a link that does something, starts a job
-for one, rather than lead to a page is told so, and does nothing. A link whose name holds a number, which often changes
+for one, rather than lead to a page is told so, and does nothing. So is one that sends a form until its page is
+reached: only the form then acts on the site. A link whose name holds a number, which often changes
 (“Build 7, 2 h ago”), is found by where it leads; in a form's radio buttons, the first choice is made. A page whose
 heading is no longer the one the map read — a date, a greeting — is told by the next thing the map holds of it: another
 heading, its title, a button or a field; what may change at the next visit — a date, a count, a greeting with your name
