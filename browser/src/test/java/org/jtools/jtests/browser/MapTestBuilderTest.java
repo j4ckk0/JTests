@@ -113,7 +113,8 @@ class MapTestBuilderTest {
                 case "/order" -> HOME.formatted("Your order") + (post ? "<p>Taken: " + said + "</p>" : ORDER_FORMS);
                 case "/last" -> HOME.formatted("The last order");
                 case "/job" -> HOME.formatted("A job") + (post ? "<p>Created: " + said + "</p>" : JOB_FORM);
-                case "/news" -> HOME.formatted("Read %d seconds ago") + "<h2>What to read</h2>";
+                // another reader at each load, by a name without a number, which nothing tells from a heading that stays
+                case "/news" -> HOME.formatted("Read by " + reader()) + "<h2>What to read</h2>";
                 case "/settings" -> HOME.formatted("All the settings");
                 case "/start" -> HOME.formatted("It is started");
                 case "/reports" -> HOME.formatted("Reports of the month");
@@ -145,6 +146,12 @@ class MapTestBuilderTest {
         // the pages side by side, each in its own browser; the forms one after the other, a field left empty after the whole form
         all.parallelStream().filter(one -> one.kind() == Kind.PAGE).forEach(one -> DONE.put(one.title(), builder.build(one, "OpenPage")));
         all.stream().filter(one -> one.kind() != Kind.PAGE).forEach(one -> DONE.put(one.title(), builder.build(one, "SendForm")));
+    }
+
+    private static String reader() {
+        StringBuilder name = new StringBuilder();
+        Integer.toString(SERVED.get()).chars().forEach(digit -> name.append((char) (digit - '0' + 'A')));
+        return name + "nne";
     }
 
     @AfterAll

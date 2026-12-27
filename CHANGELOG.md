@@ -10,9 +10,10 @@ section as the notes.
   want: JTests does each on the site, out of sight, with no language model, and saves it, in a suite of their own, only
   when what it checks is there after its last step and was not before; else it says why. A test that only opens pages is
   built with the site's writes stopped: a link that acts rather than leads somewhere does nothing. A site that stops
-  taking logins is waited for. A page whose heading has changed since the analysis — a date, a greeting — is told by
-  the next thing its map holds: another heading, its title, a button. The language model, when you ask it, says in a
-  sentence what the site is for; it chooses no test.
+  taking logins is waited for. A page whose heading has changed since the analysis — a date, a greeting — is told by the
+  next thing its map holds: another heading, its title, a button. What may change at the next visit — a date, a count, a
+  greeting with your name — is checked only when the page shows nothing that lasts. The language model, when you ask it,
+  says in a sentence what the site is for; it chooses no test.
 - A test proposed from the site that creates something gives it a name of its own at each run: `{{run}}` in a step's value
   is a number drawn when the test starts, in its Java and Playwright forms, a demo and Build alike. What it creates stays
   on the site. An earlier version of JTests types `{{run}}` as it is, and cannot read a test that checks a page's title,

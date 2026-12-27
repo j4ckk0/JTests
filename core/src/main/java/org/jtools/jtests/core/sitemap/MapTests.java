@@ -32,8 +32,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Queue;
 import java.util.Set;
+import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.jtools.jtests.core.step.BrowserStep;
@@ -180,6 +182,9 @@ public final class MapTests {
     private static final Pattern PASSWORD = Pattern.compile("(?iu)pass\\s?word|mot de passe|passwort|contrase[nñ]a");
     private static final Pattern SEARCH = Pattern.compile("(?iu)(^|\\P{L})(search|find|filter|rechercher?|chercher|trouver|filtrer)(\\P{L}|$)");
 
+    /** A number, but not one that ends a name: "OAuth2". */
+    private static final Pattern NUMBER = Pattern.compile("(?<![\\p{L}\\p{N}])\\p{N}+");
+
     /** How a value made up for a text field begins: the page shows it nowhere else. */
     static final String OWN_VALUE = "Test-";
 
@@ -297,8 +302,9 @@ public final class MapTests {
     /**
      * What that page shows and {@code before} does not, best first — its headings, those of its own before those others
      * have, a title of its own, a button or a field, a title it shares, more buttons and fields —: a check that already
-     * held before the last click would pass whatever it does. Empty when the map holds nothing such, and no test is
-     * suggested.
+     * held before the last click would pass whatever it does. What may be otherwise at the next visit ({@link #passes})
+     * comes after all that lasts, and a title that is but the site's name, as a page may have while it loads, comes last.
+     * Empty when the map holds nothing such, and no test is suggested.
      */
     private List<Shown> shows(SiteMap.Page page, SiteMap.Page before) {
         List<Shown> shows = new ArrayList<>();
@@ -310,11 +316,41 @@ public final class MapTests {
         Set<String> there = names(before);
         List<Shown> controls = Stream.concat(page.controls().stream(), page.forms().stream().flatMap(form -> Stream.concat(form.fields().stream(), Stream.of(form.sentBy()))))
                 .map(CONTROL::matcher).filter(control -> control.matches() && sayable(control.group(2)) && !there.contains(control.group(2)))
-                .map(control -> (Shown) new Control(control.group(1), control.group(2))).distinct().limit(MOST_CONTROLS).toList();
+                .map(control -> (Shown) new Control(control.group(1), control.group(2))).distinct()
+                .sorted(Comparator.comparing(control -> passes(control, page.key()))).limit(MOST_CONTROLS).toList();
         controls.stream().limit(1).forEach(shows::add);
         if (titled && !own) shows.add(new Title(page.title()));
         controls.stream().skip(1).forEach(shows::add);
-        return shows.stream().distinct().toList();
+        return shows.stream().distinct().sorted(Comparator.comparing(shown -> isTheSitesName(shown) ? 2 : passes(shown, page.key()) ? 1 : 0)).toList();
+    }
+
+    /**
+     * Whether what the page shows may be otherwise at the next visit: it holds a number the page's address does not — a
+     * date, a count; "Order 42" is the page's own on {@code /orders/42} — or the user's name, as a greeting by the hour.
+     */
+    private static boolean passes(Shown shown, String key) {
+        String text = textOf(shown);
+        if (text.contains(BrowserStep.USERNAME) && !key.contains(BrowserStep.USERNAME)) return true;
+        Set<String> own = NUMBER.matcher(key).results().map(MatchResult::group).collect(Collectors.toSet());
+        // an id of an address, five digits or more, is written "…" in the page's key
+        boolean id = key.contains("/…");
+        return NUMBER.matcher(text).results().map(MatchResult::group).anyMatch(number -> !own.contains(number) && !(id && number.length() >= 5));
+    }
+
+    /** Whether it is a title that most other pages' titles hold with more: "Shop", when they are "Orders - Shop" and "Your basket - Shop". */
+    private boolean isTheSitesName(Shown shown) {
+        if (!(shown instanceof Title title)) return false;
+        List<String> others = map.pages().stream().map(SiteMap.Page::title).filter(one -> !one.isEmpty() && !one.equals(title.text())).toList();
+        return !others.isEmpty() && 2 * others.stream().filter(one -> contains(one, title.text())).count() >= others.size();
+    }
+
+    private static String textOf(Shown shown) {
+        return switch (shown) {
+            case Heading heading -> heading.text();
+            case Title title -> title.text();
+            case Control control -> control.name();
+            default -> "";
+        };
     }
 
     private static Shown first(List<Shown> shows) { return shows.isEmpty() ? null : shows.getFirst(); }

@@ -91,12 +91,48 @@ class MapTestsTest {
 
     @Test
     void holdsWhatElseTellsThePageBestFirst() {
-        SiteMap.Page news = new SiteMap.Page("/news", "News", List.of("Welcome", "Help", "Week 52"), List.of("button \"Older\" ×2", "button \"Newer\"", "button \"Buy\""), List.of());
+        SiteMap.Page news = new SiteMap.Page("/news", "News", List.of("Welcome", "Help", "Latest"), List.of("button \"Older\" ×2", "button \"Newer\"", "button \"Buy\""), List.of());
         SiteMap.Page first = new SiteMap.Page("/", "Shop", List.of("Welcome"), List.of("button \"Buy\""), List.of(), List.of(new SiteMap.Link("News", "/news"), new SiteMap.Link("Help", "/help")), "", List.of(), false);
         Follow follow = (Follow) of(first, news, page("/help", "Help", List.of())).getFirst().moves().getLast();
-        assertEquals("the page shows the heading \"Week 52\"", follow.shown().said(), "a heading of its own");
+        assertEquals("the page shows the heading \"Latest\"", follow.shown().said(), "a heading of its own");
         assertEquals(List.of("the page shows the heading \"Help\"", "the page's title is \"News\"", "the page shows the button \"Older\"", "the page shows the button \"Newer\""),
                 follow.others().stream().map(MapTests.Shown::said).toList(), "nothing the page before shows");
+    }
+
+    /** What the test of the page at that address, of that title, checks: another page's title is "Orders - Shop". */
+    private static String checked(String key, String title, List<String> headings, String... controls) {
+        SiteMap.Page first = new SiteMap.Page("/", "Home", List.of("Welcome"), List.of(), List.of(), List.of(new SiteMap.Link("There", key), new SiteMap.Link("Orders", "/all")), "", List.of(), false);
+        SiteMap.Page there = new SiteMap.Page(key, title, headings, List.of(controls), List.of());
+        SiteMap.Page orders = new SiteMap.Page("/all", "Orders - Shop", List.of("Orders"), List.of(), List.of());
+        return of(first, there, orders).getFirst().request().replaceFirst(".* and check that ", "");
+    }
+
+    @Test
+    void checksWhatLastsBeforeWhatMayChange() {
+        List<String> passing = List.of("Monday 27 July", "Good evening, {{username}}");
+        assertEquals("the page shows the heading \"This week\"", checked("/week", "Week", List.of("Monday 27 July", "This week")));
+        assertEquals("the page's title is \"Week\"", checked("/week", "Week", passing));
+        assertEquals("the page shows the button \"Next\"", checked("/week", "27 July", passing, "button \"3 new\"", "button \"Next\""));
+        assertEquals("the page shows the heading \"Monday 27 July\"", checked("/week", "27 July", passing), "nothing else tells it");
+        assertEquals("the page shows the button \"Next\"", checked("/week", "Shop", List.of(), "button \"Next\""), "the site's name, as while it loads");
+        assertEquals("the page's title is \"Shop\"", checked("/week", "Shop", List.of()));
+    }
+
+    @Test
+    void checksATitleThatOneOtherPageHasWithMore() {
+        SiteMap.Page first = new SiteMap.Page("/", "Home - Shop", List.of("Welcome"), List.of(), List.of(), List.of(new SiteMap.Link("Orders", "/orders"), new SiteMap.Link("Old", "/old")), "", List.of(), false);
+        assertEquals("the page's title is \"Orders - Shop\"", of(first, new SiteMap.Page("/orders", "Orders - Shop", List.of(), List.of("button \"Next\""), List.of()),
+                new SiteMap.Page("/old", "Old Orders - Shop", List.of("Old"), List.of(), List.of()), page("/help", "Help", List.of())).getFirst().request().replaceFirst(".* and check that ", ""));
+    }
+
+    @Test
+    void keepsTheNumberAndTheNameThatAreThePagesOwn() {
+        assertEquals("the page shows the heading \"Order 42\"", checked("/orders/42", "An order", List.of("Order 42")));
+        assertEquals("the page's title is \"An order\"", checked("/orders/42", "An order", List.of("Order 42 of 50")));
+        assertEquals("the page shows the heading \"Order 123456\"", checked("/orders/…", "An order", List.of("Order 123456")));
+        assertEquals("the page's title is \"An order\"", checked("/order?…", "An order", List.of("Order 123456")), "a query may hold anything");
+        assertEquals("the page shows the heading \"{{username}}\"", checked("/users/{{username}}", "A user", List.of("{{username}}")));
+        assertEquals("the page shows the heading \"OAuth2 keys\"", checked("/keys", "Keys", List.of("OAuth2 keys")));
     }
 
     @Test
