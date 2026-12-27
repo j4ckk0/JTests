@@ -28,8 +28,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.IntConsumer;
 
 import org.jtools.jtests.core.Credentials;
+import org.jtools.jtests.core.LoginLimit;
 import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.WebAddress;
 import org.jtools.jtests.core.plan.PlanStep;
@@ -95,14 +97,17 @@ public final class MapTestBuilder {
     private final URI address;
     private final Credentials login;
     private final OutlineReading reading;
+    /** Leaves a site that takes no login for now alone that many seconds; a stop ends it with an exception of its own. */
+    private final IntConsumer leaveAlone;
     /** The fields still in view once each form was taken, by its page and its button. */
     private final Map<String, List<String>> afterTaken = new HashMap<>();
 
-    public MapTestBuilder(Browsers browsers, URI address, Credentials login) {
+    public MapTestBuilder(Browsers browsers, URI address, Credentials login, IntConsumer leaveAlone) {
         this.browsers = browsers;
         this.address = address;
         this.login = login;
         this.reading = new OutlineReading(login);
+        this.leaveAlone = leaveAlone;
     }
 
     /** The suggestion done on the site and written as a test of that class name, or why it is none. */
@@ -113,6 +118,8 @@ public final class MapTestBuilder {
             return new Outcome(new Play(browser, suggestion, readsOnly).run(className), Said.NOTHING);
         } catch (NotBuilt none) {
             return new Outcome(null, none.why.scrubbed(login::scrub));
+        } catch (LoginLimit.GivenUp limited) {
+            return new Outcome(null, limited.said());
         } catch (BrowserException failed) {
             return new Outcome(null, Said.of("mapTests.failed", login.scrub(String.valueOf(failed.getMessage()))));
         }
@@ -142,9 +149,8 @@ public final class MapTestBuilder {
         }
 
         TestPlan run(String className) throws BrowserException, NotBuilt {
-            Browser.Login done = browser.open(address, login);
-            if (done.loggedIn() && done.steps().isEmpty() && browser.asksForLogin()) done = login.isEmpty() ? null : browser.logIn(login);
-            if (done == null || !done.loggedIn()) throw new NotBuilt("mapTests.noLogin");
+            Browser.Login done = login.isEmpty() ? browser.open(address, login) : openAndLogIn();
+            if (!done.loggedIn() || login.isEmpty() && browser.asksForLogin()) throw new NotBuilt("mapTests.noLogin");
             if (readsOnly) browser.onlyRead();
             String here = browser.outline().url();
             origin = WebAddress.originOf(URI.create(here));
@@ -163,6 +169,21 @@ public final class MapTestBuilder {
                 }
             }
             return new TestPlan(className, suggestion.done(moves).request(checked), address, origin, done.steps(), false, start, stored());
+        }
+
+        /** The site opened and logged in to, again once it takes logins again when it refused this one by {@link LoginLimit}'s rule. */
+        private Browser.Login openAndLogIn() throws BrowserException {
+            Browser.Login[] done = {null};
+            for (int waits = 0; ; waits++) {
+                int seconds = LoginLimit.attemptOpening(browser, () -> {
+                    done[0] = browser.open(address, login);
+                    // a login form drawn after the page was taken as having none
+                    if (done[0].loggedIn() && done[0].steps().isEmpty() && browser.asksForLogin()) done[0] = browser.logIn(login);
+                });
+                if (seconds == 0) return done[0];
+                if (LoginLimit.givesUp(seconds, waits)) throw new LoginLimit.GivenUp(seconds);
+                leaveAlone.accept(seconds);
+            }
         }
 
         private void follow(Follow follow) throws BrowserException, NotBuilt {

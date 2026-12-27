@@ -298,7 +298,8 @@ heading is no longer the one the map read — a date, a greeting — is told by 
 heading, its title, a button or a field; what may change at the next visit — a date, a count, a greeting with your name
 — is checked only when nothing else tells the page. The saved test says what it checks. The tests go in a suite,
 *Proposed from the site*, and are tests like any other: run, demo, edit, export them. *Stop* ends the building after the
-test under way. When the site stops taking logins — many allow so many a minute —, JTests waits a minute and goes on.
+test under way. When the site limits logins, JTests waits as long as it asks and goes on
+(*A site that limits logins*, below); a login refused for another reason ends the building, the tests built kept.
 Never proposed: a form that asks for a password or a file, or shows a captcha, a way out, what deletes or closes
 something.
 

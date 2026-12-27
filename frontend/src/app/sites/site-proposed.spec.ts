@@ -6,7 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { SiteProposals } from '../api.service';
 import { SiteProposed } from './site-proposed';
 
-const IDLE = { running: false, title: '', done: 0, of: 0, pausing: false, note: '' };
+const IDLE = { running: false, title: '', done: 0, of: 0, note: '' };
 const STATE: SiteProposals = {
   site: 'shop',
   purpose: '',

@@ -79,7 +79,9 @@ class ProposedTestsTest {
     private HttpServer server;
     /** The logins the site still takes: refused below 1. */
     private final AtomicInteger loginsLeft = new AtomicInteger(100);
-    private final AtomicInteger owners = new AtomicInteger();
+    private final AtomicInteger owners = new AtomicInteger(), logins = new AtomicInteger();
+    /** The wait a login refused is answered with, 429; none: the login form again, as for a wrong password. */
+    private volatile String retryAfter;
     private Workbench workbench;
     private Site shop;
     private ProposedTests proposed;
@@ -92,6 +94,7 @@ class ProposedTestsTest {
             boolean post = exchange.getRequestMethod().equals("POST");
             String cookie = String.valueOf(exchange.getRequestHeaders().getFirst("Cookie")), path = exchange.getRequestURI().getPath();
             boolean in = cookie.contains("in=yes");
+            if (path.equals("/in")) logins.incrementAndGet();
             if (path.equals("/in") && loginsLeft.getAndDecrement() > 0) {
                 exchange.getResponseHeaders().set("Set-Cookie", "in=yes; Path=/");
                 in = true;
@@ -106,7 +109,10 @@ class ProposedTestsTest {
             byte[] body = ("<!doctype html><meta charset='utf-8'>" + page).getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "text/html; charset=utf-8");
             exchange.getResponseHeaders().set("Cache-Control", "no-store");
-            if (path.equals("/in")) {
+            if (path.equals("/in") && !in && retryAfter != null) {
+                exchange.getResponseHeaders().set("Retry-After", retryAfter);
+                exchange.sendResponseHeaders(429, -1);
+            } else if (path.equals("/in")) {
                 exchange.getResponseHeaders().set("Location", "/");
                 exchange.sendResponseHeaders(303, -1);
             } else {
@@ -135,7 +141,7 @@ class ProposedTestsTest {
             public String describe() { return "scripted"; }
         };
         proposed = new ProposedTests(workbench.workspace(), workbench.sites(), workbench.library(),
-                new SiteMaps(workbench.workspace(), browsers, () -> model, Clock.systemDefaultZone()), browsers, () -> model, 1);
+                new SiteMaps(workbench.workspace(), browsers, () -> model, Clock.systemDefaultZone()), browsers, () -> model);
     }
 
     @AfterEach
@@ -190,9 +196,10 @@ class ProposedTestsTest {
 
     @Test
     void waitsForASiteThatTakesNoMoreLogins() throws Exception {
+        retryAfter = "1";
         loginsLeft.set(1);
         proposed.build(shop.id(), keys("Open Vets", "Open New owner"));
-        waitUntil(Building::pausing);
+        assertTrue(waitUntil(building -> !building.waiting().isEmpty()).waiting().english().contains("waiting 1 s"));
         loginsLeft.set(100);
         Building over = waitUntil(building -> !building.running());
         assertEquals("Built: 2 of 2.", over.note().english());
@@ -205,6 +212,41 @@ class ProposedTestsTest {
         Building over = waitUntil(building -> !building.running());
         assertEquals("proposed.noLogin", over.note().key());
         assertEquals("", state().suite());
+        assertEquals(1, logins.get());
+    }
+
+    @Test
+    void neverSendsAgainALoginRefusedForAnotherReason() throws Exception {
+        loginsLeft.set(1);
+        proposed.build(shop.id(), keys("Open Vets", "Open New owner"));
+        Building over = waitUntil(building -> !building.running());
+        assertEquals("proposed.noLogin", over.note().key());
+        assertEquals(2, logins.get(), "one for each test: sent again, it could lock the account");
+        assertEquals("OpenVets", titled("Open Vets").test(), "what was built is kept");
+    }
+
+    @Test
+    void saysWhyWhenTheSiteAsksForTooLongAndAsksItNoMore() throws Exception {
+        retryAfter = "900";
+        loginsLeft.set(0);
+        proposed.build(shop.id(), keys("Add owner without Name", "Open Vets"));
+        Building over = waitUntil(building -> !building.running());
+        assertEquals("login.limited", over.note().key());
+        assertEquals("login.limited", titled("Add owner without Name").why().key());
+        assertEquals(1, logins.get());
+    }
+
+    @Test
+    void aStopEndsTheWaitAtOnce() throws Exception {
+        retryAfter = "100";
+        loginsLeft.set(0);
+        proposed.build(shop.id(), keys("Open Vets"));
+        waitUntil(building -> !building.waiting().isEmpty());
+        long begun = System.nanoTime();
+        proposed.stop(shop.id());
+        assertEquals("proposed.stopped", waitUntil(building -> !building.running()).note().key());
+        assertTrue(System.nanoTime() - begun < 10_000_000_000L);
+        assertEquals(1, logins.get());
     }
 
     @Test

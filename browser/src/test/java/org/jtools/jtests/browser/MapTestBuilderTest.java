@@ -144,7 +144,7 @@ class MapTestBuilderTest {
         }
         // as its file keeps it
         map = SiteMapMarkdown.read(SiteMapMarkdown.write(map));
-        MapTestBuilder builder = new MapTestBuilder(browsers, site, Credentials.none());
+        MapTestBuilder builder = new MapTestBuilder(browsers, site, Credentials.none(), seconds -> {});
         List<Suggestion> all = MapTests.of(map);
         // the pages side by side, each in its own browser; the forms one after the other, a field left empty after the whole form
         all.parallelStream().filter(one -> one.kind() == Kind.PAGE).forEach(one -> DONE.put(one.title(), builder.build(one, "OpenPage")));
@@ -289,7 +289,7 @@ class MapTestBuilderTest {
     private static Outcome buildGuideChecking(MapTests.Shown first, MapTests.Shown... others) throws Exception {
         Suggestion guide = MapTests.of(map).stream().filter(one -> one.title().equals("Open GUIDE")).findFirst().orElseThrow();
         MapTests.Follow follow = (MapTests.Follow) guide.moves().getLast();
-        return new MapTestBuilder(PlaywrightBrowser.launcher(PlaywrightInstallation.find(), true), site, Credentials.none()).build(new Suggestion(guide.kind(),
+        return new MapTestBuilder(PlaywrightBrowser.launcher(PlaywrightInstallation.find(), true), site, Credentials.none(), seconds -> {}).build(new Suggestion(guide.kind(),
                 guide.title(), guide.start(), guide.page(), List.of(new MapTests.Follow(follow.link(), follow.menu(), follow.to(), first, List.of(others))), first, false), "OpenGuide");
     }
 

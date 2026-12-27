@@ -111,7 +111,7 @@ final class ProposedApi {
         building.put("title", state.building().title());
         building.put("done", state.building().done());
         building.put("of", state.building().of());
-        building.put("pausing", state.building().pausing());
+        building.put("waiting", state.building().waiting().isEmpty() ? null : state.building().waiting().in(language));
         building.put("note", state.building().note().in(language));
         out.put("building", building);
         out.put("tests", state.proposals().stream().map(one -> {

@@ -54,8 +54,8 @@ import { SiteSelectionService } from '../site-selection.service';
               <a [routerLink]="['/suites', state.suite]">{{ 'proposed.suite' | t }}</a>
             }
           </div>
-          @if (state.building.pausing) {
-            <p class="hint" role="status">{{ 'proposed.pausing' | t }}</p>
+          @if (state.building.waiting) {
+            <p class="hint" role="status">{{ state.building.waiting }}</p>
           }
           @if (state.building.note) {
             <p class="what" role="status">{{ state.building.note }}</p>

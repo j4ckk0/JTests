@@ -29,6 +29,9 @@ section as the notes.
   page that refused it, and replaced the site's map with that. Given up or stopped as it waits, it leaves the map as it was.
 - Build waits too, and says so in the chat, when it opens a site that limits logins; until now it opened a window for you to
   log in by hand, or went on without being logged in.
+- The tests proposed from a site are built by the same rule: JTests waits as long as the site asks, from the first login on.
+  It no longer waits when a login is refused without 429, which could lock the account: the building stops there, says so,
+  and keeps the tests built.
 - A saved test finds the login's fields and button again on sites that make their ids up in letters alone at each load
   (`#mantine-agatjsrha`): such an id is kept only when nothing else finds them. The button that closes a dialog over the
   login is found by its label or its text before its id. A test already saved with such an id is to be built again.

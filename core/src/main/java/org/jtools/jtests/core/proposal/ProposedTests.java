@@ -21,6 +21,7 @@ package org.jtools.jtests.core.proposal;
  */
 
 import java.net.URI;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -37,6 +38,7 @@ import java.util.logging.Logger;
 import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.LoginLimit;
 import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.SiteJobs;
 import org.jtools.jtests.core.StoppableWork;
@@ -69,15 +71,15 @@ public final class ProposedTests {
     private static final Logger LOG = Logger.getLogger(ProposedTests.class.getName());
     /** The words that name the suite the tests go in; another's when that name is taken. */
     static final String SUITE = "Proposed from the site";
-    /** How long a site that takes logins no more is left alone — many allow so many a minute —, and how many times for one test. */
-    static final int LOGIN_PAUSE_SECONDS = 61, MOST_PAUSES = 2;
+    /** Why a test is not built when its login is refused, and when the site takes none for now. */
+    private static final String NO_LOGIN = "mapTests.noLogin", LIMITED = LoginLimit.givenUp(0).key();
 
     /** A test proposed: {@code key}, what tells it from the others; the test it became, when it is saved; why it could not be built this session. */
     public record Proposal(String key, Suggestion suggestion, String test, Said why) {}
 
-    /** The building under way — of the test {@code title}, {@code done} of {@code of} over, {@code pausing} for the site to take logins again —, or how the last one ended. */
-    public record Building(boolean running, String title, int done, int of, boolean pausing, Said note) {
-        public static final Building NONE = new Building(false, "", 0, 0, false, Said.NOTHING);
+    /** The building under way — of the test {@code title}, {@code done} of {@code of} over, {@code waiting}: why nothing moves, the site taking no login for now —, or how the last one ended. */
+    public record Building(boolean running, String title, int done, int of, Said waiting, Said note) {
+        public static final Building NONE = new Building(false, "", 0, 0, Said.NOTHING, Said.NOTHING);
     }
 
     /** What a site's page shows: what the site is for, empty when it is not known, its proposals in order, their suite (empty before it is made) and the building. */
@@ -92,7 +94,6 @@ public final class ProposedTests {
     private final SiteMaps maps;
     private final Browsers browsers;
     private final Supplier<LanguageModel> models;
-    private final int pauseSeconds;
     private final Map<String, Building> buildings = new ConcurrentHashMap<>();
     /** Why a proposal could not be built, by its site and key: this session's, as the site may be mended meanwhile. */
     private final Map<String, Map<String, Said>> refusals = new ConcurrentHashMap<>();
@@ -100,17 +101,12 @@ public final class ProposedTests {
     private final Object records = new Object();
 
     public ProposedTests(Workspace workspace, Sites sites, TestLibrary library, SiteMaps maps, Browsers browsers, Supplier<LanguageModel> models) {
-        this(workspace, sites, library, maps, browsers, models, LOGIN_PAUSE_SECONDS);
-    }
-
-    ProposedTests(Workspace workspace, Sites sites, TestLibrary library, SiteMaps maps, Browsers browsers, Supplier<LanguageModel> models, int pauseSeconds) {
         this.workspace = workspace;
         this.sites = sites;
         this.library = library;
         this.maps = maps;
         this.browsers = browsers;
         this.models = models;
-        this.pauseSeconds = pauseSeconds;
     }
 
     public State state(String siteId) {
@@ -161,7 +157,7 @@ public final class ProposedTests {
         Credentials login = sites.login(siteId);
         synchronized (buildings) {
             if (buildings.getOrDefault(siteId, Building.NONE).running()) throw new JTestsException(Said.of("proposed.alreadyBuilding"));
-            buildings.put(siteId, new Building(true, "", 0, chosen.size(), false, Said.NOTHING));
+            buildings.put(siteId, new Building(true, "", 0, chosen.size(), Said.NOTHING, Said.NOTHING));
         }
         jobs.start(siteId, Said.of("proposed.stopped").english(), job -> run(site, login, all, chosen, job));
     }
@@ -177,29 +173,27 @@ public final class ProposedTests {
 
     private void run(Site site, Credentials login, List<Proposal> all, List<Proposal> chosen, StoppableWork job) {
         String siteId = site.id();
-        MapTestBuilder builder = new MapTestBuilder(browsers, URI.create(site.url()), login);
+        MapTestBuilder builder = new MapTestBuilder(browsers, URI.create(site.url()), login, seconds -> leaveAlone(siteId, seconds, job));
         Map<String, Said> why = refusals.computeIfAbsent(siteId, id -> new ConcurrentHashMap<>());
         Set<String> sent = new HashSet<>();
-        boolean loggedIn = false;
         int done = 0, built = 0;
         Said note = Said.NOTHING;
         try {
             for (Proposal one : chosen) {
                 if (job.stopAsked()) break;
-                buildings.put(siteId, new Building(true, one.suggestion().title(), done, chosen.size(), false, Said.NOTHING));
+                buildings.put(siteId, new Building(true, one.suggestion().title(), done, chosen.size(), Said.NOTHING, Said.NOTHING));
                 why.remove(one.key());
                 // whether a field is required shows only beside the same form, complete, taken: done first, though not kept
                 Proposal whole = one.suggestion().kind() == Kind.REQUIRED ? wholeForm(one, all) : null;
-                if (whole != null && sent.add(whole.key())) loggedIn |= loggedIn(done(builder, whole, "ProposedTest", siteId, loggedIn, job));
+                MapTestBuilder.Outcome outcome = whole != null && sent.add(whole.key()) ? builder.build(whole.suggestion(), "ProposedTest") : null;
                 if (one.suggestion().kind() == Kind.FORM) sent.add(one.key());
-                MapTestBuilder.Outcome outcome = done(builder, one, freeName(siteId, one.suggestion().title()), siteId, loggedIn, job);
+                if (outcome == null || loggedIn(outcome)) outcome = builder.build(one.suggestion(), freeName(siteId, one.suggestion().title()));
                 if (!loggedIn(outcome)) {
-                    // the login never worked, or no longer does after the pauses: no other test would do better
+                    // refused, or given up on after its waits: no other test would do better
                     why.put(one.key(), outcome.why());
-                    note = Said.of("proposed.noLogin");
+                    note = outcome.why().key().equals(NO_LOGIN) ? Said.of("proposed.noLogin") : outcome.why();
                     break;
                 }
-                loggedIn = true;
                 if (outcome.plan() == null) {
                     why.put(one.key(), outcome.why());
                 } else {
@@ -220,35 +214,28 @@ public final class ProposedTests {
             LOG.warning(() -> "the tests proposed for " + siteId + " stopped: " + failed.getClass().getSimpleName());
         } finally {
             // whatever happened, the building is over: the page offers to build again
-            buildings.put(siteId, new Building(false, "", done, chosen.size(), false, note));
+            buildings.put(siteId, new Building(false, "", done, chosen.size(), Said.NOTHING, note));
         }
         int kept = built;
         LOG.info(() -> kept + " of " + chosen.size() + " tests proposed for " + siteId + " built");
     }
 
-    /** The test done; once a login has worked, one that no longer does is tried again later: the site may count them. */
-    private MapTestBuilder.Outcome done(MapTestBuilder builder, Proposal one, String name, String siteId, boolean loggedIn, StoppableWork job) {
-        MapTestBuilder.Outcome outcome = builder.build(one.suggestion(), name);
-        for (int pause = 0; pause < MOST_PAUSES && loggedIn && !loggedIn(outcome); pause++) {
-            Building now = buildings.get(siteId);
-            buildings.put(siteId, new Building(true, now.title(), now.done(), now.of(), true, Said.NOTHING));
-            job.waitFor(this::pause);
-            buildings.put(siteId, now);
-            outcome = builder.build(one.suggestion(), name);
-        }
-        return outcome;
+    /** Leaves the site alone until it takes logins again, saying so; a stop ends the wait, and the building, at once. */
+    private void leaveAlone(String siteId, int seconds, StoppableWork job) {
+        Building now = buildings.get(siteId);
+        buildings.put(siteId, new Building(true, now.title(), now.done(), now.of(), LoginLimit.waiting(seconds), Said.NOTHING));
+        job.waitFor(() -> {
+            try {
+                Thread.sleep(Duration.ofSeconds(seconds + 1));
+            } catch (InterruptedException asked) {
+                throw new IllegalStateException("interrupted", asked);
+            }
+            return null;
+        });
+        buildings.put(siteId, now);
     }
 
-    private Void pause() {
-        try {
-            Thread.sleep(pauseSeconds * 1000L);
-        } catch (InterruptedException asked) {
-            throw new IllegalStateException("interrupted", asked);
-        }
-        return null;
-    }
-
-    private static boolean loggedIn(MapTestBuilder.Outcome outcome) { return !"mapTests.noLogin".equals(outcome.why().key()); }
+    private static boolean loggedIn(MapTestBuilder.Outcome outcome) { return !NO_LOGIN.equals(outcome.why().key()) && !LIMITED.equals(outcome.why().key()); }
 
     /** The same form, complete; null when it is not proposed. */
     private static Proposal wholeForm(Proposal required, List<Proposal> all) {

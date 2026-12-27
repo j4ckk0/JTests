@@ -389,7 +389,7 @@ export interface SiteProposals {
   analysedAt: string;
   complete: boolean;
   suite: string;
-  building: { running: boolean; title: string; done: number; of: number; pausing: boolean; note: string };
+  building: { running: boolean; title: string; done: number; of: number; waiting?: string | null; note: string };
   tests: SiteProposal[];
 }
 
