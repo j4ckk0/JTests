@@ -146,9 +146,11 @@ public final class ModelInstall {
             case GGUF, DOWNLOAD -> size;
         });
         cancelAsked = false;
-        state = new State(Status.RUNNING, file.toString(), kind, "Starting", 0, size, "", "");
+        State begun = new State(Status.RUNNING, file.toString(), kind, "Starting", 0, size, "", "");
+        state = begun;
         Thread.ofPlatform().name("model import").daemon(true).start(() -> run(file, kind, release));
-        return state;
+        // as it began: a short one may be over by now
+        return begun;
     }
 
     /**
@@ -163,9 +165,11 @@ public final class ModelInstall {
         boolean withLlamaCpp = needsLlamaCpp(release);
         checkRoom(model.size() + (withLlamaCpp ? UNPACKED * release.size() : 0));
         cancelAsked = false;
-        state = new State(Status.RUNNING, model.file(), Kind.DOWNLOAD, "Starting", 0, model.size(), "", "");
+        State begun = new State(Status.RUNNING, model.file(), Kind.DOWNLOAD, "Starting", 0, model.size(), "", "");
+        state = begun;
         Thread.ofPlatform().name("model download").daemon(true).start(() -> download(model, withLlamaCpp ? release : null));
-        return state;
+        // as it began: a short one may be over by now
+        return begun;
     }
 
     /** Whether a download needs llama.cpp too: the data folder has none, or another build than that one. */
