@@ -69,9 +69,10 @@ import org.jtools.jtests.core.step.Target;
  * on the site, out of sight, in a browser of its own logged in anew, every element found by its name in the map. A
  * test is made only when every move works, each link leads to the page the map says, and what the test checks is not
  * there before its last move and is there after: a check that holds whatever the site does tests nothing. Anything else
- * is answered with why, never repaired with another check. A suggestion that only opens pages is done with the site's
- * writes stopped, as the map was made: a link may do something rather than lead somewhere. One builder makes a site's
- * tests, in the map's order: a required field left empty is tested only once the same form, complete, was taken and no
+ * is answered with why, never repaired with a check the map does not hold: when what tells a page best is gone — a
+ * heading may name the day —, the next thing the map says of it is looked for. A suggestion that only opens pages is
+ * done with the site's writes stopped, as the map was made: a link may do something rather than lead somewhere. One
+ * builder makes a site's tests, in the map's order: a required field left empty is tested only once the same form, complete, was taken and no
  * longer showed that field. Its check, that the field is still asked, then tells a form refused from one taken; it held
  * before the form was sent, and does not tell a refusal from a button that does nothing.
  */
@@ -166,7 +167,7 @@ public final class MapTestBuilder {
 
         private void follow(Follow follow) throws BrowserException, NotBuilt {
             PageOutline before = browser.outline();
-            List<Shown> telling = follow.shown() == null ? List.of() : telling(before, follow.shown());
+            List<Shown> telling = follow.shown() == null ? List.of() : telling(before, follow.shown(), follow.others());
             List<Target> links = links(follow);
             if (links.isEmpty() && !follow.menu().isEmpty()) {
                 BrowserStep opened = done(StepAction.CLICK, first(browser.called("", follow.menu()), follow.menu()), null, "Open the menu “" + follow.menu() + "”.");
@@ -264,7 +265,7 @@ public final class MapTestBuilder {
             List<String> left = afterTaken.get(form);
             if (still && left == null) throw new NotBuilt("mapTests.formNotTaken");
             if (still && left.contains(fieldOf(suggestion.shown()))) throw new NotBuilt("mapTests.cannotTell");
-            List<Shown> telling = still ? List.of(suggestion.shown()) : telling(before, suggestion.shown());
+            List<Shown> telling = still ? List.of(suggestion.shown()) : telling(before, suggestion.shown(), press.others());
             BrowserStep click = done(StepAction.CLICK, one("button", press.button()), null, "Click “" + press.button() + "”.");
             PageOutline after = browser.outline();
             if (!press.to().isEmpty() && !still) leadsTo(after, press.to());
@@ -289,10 +290,10 @@ public final class MapTestBuilder {
         }
 
         /** What tells that the move was done, best first: what is asked, or what may stand for it, that this page does not show yet. */
-        private List<Shown> telling(PageOutline before, Shown shown) throws BrowserException, NotBuilt {
+        private List<Shown> telling(PageOutline before, Shown shown, List<Shown> others) throws BrowserException, NotBuilt {
             List<Shown> telling = new ArrayList<>();
             if (!shows(before, shown)) telling.add(shown);
-            if (shown instanceof Control control && control.title() != null && !shows(before, control.title())) telling.add(control.title());
+            for (Shown other : others) if (!shows(before, other)) telling.add(other);
             if (telling.isEmpty()) throw new NotBuilt("mapTests.shownBefore", shown.said());
             return telling;
         }

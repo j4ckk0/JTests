@@ -61,7 +61,7 @@ class MapTestBuilderTest {
     private static final String HOME = """
             <title>Shop</title><style>nav a { text-transform: uppercase } #more { display: none }</style>
             <nav><a href="/products">Our products</a> <a href="/guide">Guide</a> <a href="/contact">Contact us</a> <a href="/people">People</a> <a href="/order">Order</a>
-              <a href="/last">%%d seconds ago</a> <a href="/job">Job</a> <a href="/settings" onclick="return false">Settings</a>
+              <a href="/last">%%d seconds ago</a> <a href="/job">Job</a> <a href="/news">News</a> <a href="/settings" onclick="return false">Settings</a>
               <a href="/start?now=1" onclick="fetch('/start', { method: 'POST' }); return false">Start</a>
               <div aria-haspopup="menu" onclick="more.style.display = 'block'">More…<div id="more"><a href="/reports">Reports</a></div></div></nav>
             <h1>%s</h1><input name="q" placeholder="Search products">""";
@@ -113,6 +113,7 @@ class MapTestBuilderTest {
                 case "/order" -> HOME.formatted("Your order") + (post ? "<p>Taken: " + said + "</p>" : ORDER_FORMS);
                 case "/last" -> HOME.formatted("The last order");
                 case "/job" -> HOME.formatted("A job") + (post ? "<p>Created: " + said + "</p>" : JOB_FORM);
+                case "/news" -> HOME.formatted("Read %d seconds ago") + "<h2>What to read</h2>";
                 case "/settings" -> HOME.formatted("All the settings");
                 case "/start" -> HOME.formatted("It is started");
                 case "/reports" -> HOME.formatted("Reports of the month");
@@ -179,6 +180,13 @@ class MapTestBuilderTest {
     }
 
     @Test
+    void checksWhatElseTellsAPageWhoseHeadingChanges() {
+        assertTrue(map.page("/news").orElseThrow().headings().getFirst().startsWith("Read "), "the map holds the heading it saw");
+        assertEquals("expect_visible heading \"What to read\"", DONE.get("Open NEWS").plan().steps().getLast().expected().describe());
+        assertTrue(DONE.get("Open NEWS").plan().request().endsWith("check that the page shows the heading \"What to read\""));
+    }
+
+    @Test
     void neverChecksAFieldByWhatThePageBeforeHasToo() {
         assertEquals("expect_visible textbox \"Search people\"", DONE.get("Open PEOPLE").plan().steps().getLast().expected().describe());
     }
@@ -211,8 +219,7 @@ class MapTestBuilderTest {
 
     @Test
     void checksTheTitleWhenThePageCannotFindTheControlByItsName() throws Exception {
-        MapTests.Control unfound = new MapTests.Control("combobox", "Filter", new MapTests.Title("The guide"));
-        Outcome done = buildGuideChecking(unfound);
+        Outcome done = buildGuideChecking(new MapTests.Control("combobox", "Filter"), new MapTests.Title("The guide"));
         assertNotNull(done.plan(), () -> done.why().english());
         assertEquals("expect_title The guide", done.plan().steps().getLast().expected().describe());
         assertTrue(done.plan().request().endsWith("check that the page's title is \"The guide\""), "it says what it checks: " + done.plan().request());
@@ -221,7 +228,7 @@ class MapTestBuilderTest {
     @Test
     void neverChecksATitleThePageBeforeHasToo() throws Exception {
         String shop = map.page("/").orElseThrow().title();
-        assertEquals("mapTests.notShown", buildGuideChecking(new MapTests.Control("combobox", "Filter", new MapTests.Title(shop))).why().key());
+        assertEquals("mapTests.notShown", buildGuideChecking(new MapTests.Control("combobox", "Filter"), new MapTests.Title(shop)).why().key());
     }
 
     @Test
@@ -269,11 +276,11 @@ class MapTestBuilderTest {
     }
 
     /** The guide's page opened, that looked for on it. */
-    private static Outcome buildGuideChecking(MapTests.Shown other) throws Exception {
+    private static Outcome buildGuideChecking(MapTests.Shown first, MapTests.Shown... others) throws Exception {
         Suggestion guide = MapTests.of(map).stream().filter(one -> one.title().equals("Open GUIDE")).findFirst().orElseThrow();
         MapTests.Follow follow = (MapTests.Follow) guide.moves().getLast();
         return new MapTestBuilder(PlaywrightBrowser.launcher(PlaywrightInstallation.find(), true), site, Credentials.none()).build(new Suggestion(guide.kind(),
-                guide.title(), guide.start(), guide.page(), List.of(new MapTests.Follow(follow.link(), follow.menu(), follow.to(), other)), other, false), "OpenGuide");
+                guide.title(), guide.start(), guide.page(), List.of(new MapTests.Follow(follow.link(), follow.menu(), follow.to(), first, List.of(others))), first, false), "OpenGuide");
     }
 
     @Test

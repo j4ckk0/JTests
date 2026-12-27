@@ -90,6 +90,16 @@ class MapTestsTest {
     }
 
     @Test
+    void holdsWhatElseTellsThePageBestFirst() {
+        SiteMap.Page news = new SiteMap.Page("/news", "News", List.of("Welcome", "Help", "Week 52"), List.of("button \"Older\" ×2", "button \"Newer\"", "button \"Buy\""), List.of());
+        SiteMap.Page first = new SiteMap.Page("/", "Shop", List.of("Welcome"), List.of("button \"Buy\""), List.of(), List.of(new SiteMap.Link("News", "/news"), new SiteMap.Link("Help", "/help")), "", List.of(), false);
+        Follow follow = (Follow) of(first, news, page("/help", "Help", List.of())).getFirst().moves().getLast();
+        assertEquals("the page shows the heading \"Week 52\"", follow.shown().said(), "a heading of its own");
+        assertEquals(List.of("the page shows the heading \"Help\"", "the page's title is \"News\"", "the page shows the button \"Older\"", "the page shows the button \"Newer\""),
+                follow.others().stream().map(MapTests.Shown::said).toList(), "nothing the page before shows");
+    }
+
+    @Test
     void startsOnThePageBehindTheLogin() {
         SiteMap.Page login = new SiteMap.Page("/login", "Shop", List.of("Sign in"), List.of("textbox \"Password\""), List.of());
         List<Suggestion> tests = of(login, page("/", "Welcome", List.of(), new SiteMap.Link("Orders", "/orders")), page("/orders", "Your orders", List.of()));

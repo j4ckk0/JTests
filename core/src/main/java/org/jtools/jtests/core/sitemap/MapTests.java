@@ -22,6 +22,7 @@ package org.jtools.jtests.core.sitemap;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -76,11 +77,16 @@ public final class MapTests {
 
     /**
      * A link followed to the page {@code to}: {@code menu} the button that shows it when the page hides it (empty when
-     * no page tells of one), and what that page shows that the one before does not (null when the map holds nothing).
-     * An empty {@code link}: the one that leads to that page, whatever its name.
+     * no page tells of one), and what that page shows that the one before does not (null when the map holds nothing),
+     * {@code others} telling it as well, best first: a page may greet its user by the hour, or be headed by this week's
+     * dates, which the map read once. An empty {@code link}: the one that leads to that page, whatever its name.
      */
-    public record Follow(String link, String menu, String to, Shown shown) implements Move {
-        public Follow byAddress() { return new Follow("", menu, to, shown); }
+    public record Follow(String link, String menu, String to, Shown shown, List<Shown> others) implements Move {
+        public Follow {
+            others = List.copyOf(others);
+        }
+
+        public Follow byAddress() { return new Follow("", menu, to, shown, others); }
 
         @Override
         public String said() { return link.isEmpty() ? "click the link to \"" + to + "\"" : "click the link \"" + link + "\""; }
@@ -108,8 +114,12 @@ public final class MapTests {
         public String said() { return "choose the first option in the list \"" + field + "\""; }
     }
 
-    /** The button that sends the form pressed; {@code to}: the page the analysis saw it lead to, empty when it saw none. */
-    public record Press(String button, String to) implements Move {
+    /** The button that sends the form pressed; {@code to}: the page the analysis saw it lead to, empty when it saw none; {@code others}: what tells it too, as a link's. */
+    public record Press(String button, String to, List<Shown> others) implements Move {
+        public Press {
+            others = List.copyOf(others);
+        }
+
         @Override
         public String said() { return "click the button \"" + button + "\""; }
     }
@@ -129,8 +139,8 @@ public final class MapTests {
         public String said() { return "the page's title is \"" + text + "\""; }
     }
 
-    /** A button or a field; {@code title}: the page's, which others have too, for a control the page cannot find by its name (else null). */
-    public record Control(String role, String name, Title title) implements Shown {
+    /** A button or a field. */
+    public record Control(String role, String name) implements Shown {
         @Override
         public String said() { return "the page shows the " + role + " \"" + name + "\""; }
     }
@@ -153,6 +163,8 @@ public final class MapTests {
 
     /** The longest way to a page, in clicks: beyond, a test says more of the way than of the page. */
     static final int LONGEST_WAY = 4;
+    /** How many of a page's buttons and fields may tell it: past those, the page is no longer the one the map read. */
+    private static final int MOST_CONTROLS = 5;
     /** How many required fields of a form are left empty, each in a test of its own. */
     static final int MOST_REQUIRED = 3;
 
@@ -240,7 +252,8 @@ public final class MapTests {
                 if (to == null || link.byAControl() || ways.containsKey(to.key()) || !sayable(link.name()) || SiteMapper.risky(link.name(), link.to())
                         || !to.forms().stream().allMatch(MapTests::safe) || tellsAnError(link.name(), to)) continue;
                 List<Move> longer = new ArrayList<>(way);
-                longer.add(new Follow(link.name(), menus.getOrDefault(link, ""), to.key(), shows(to, page)));
+                List<Shown> shows = shows(to, page);
+                longer.add(new Follow(link.name(), menus.getOrDefault(link, ""), to.key(), first(shows), others(shows)));
                 ways.put(to.key(), longer);
                 from.put(to.key(), page);
                 next.add(to);
@@ -261,7 +274,8 @@ public final class MapTests {
         SiteMap.Page led = page.links().stream().filter(link -> link.byAControl() && link.name().equals(send.group(2)))
                 .map(link -> map.page(link.to()).orElse(null)).filter(to -> to != null).findFirst().orElse(null);
         boolean writes = led == null || !form.writesStopped().isEmpty();
-        Move press = new Press(send.group(2), led == null ? "" : led.key());
+        List<Shown> shows = led == null ? List.of() : shows(led, page);
+        Move press = new Press(send.group(2), led == null ? "" : led.key(), others(shows));
         List<Suggestion> of = new ArrayList<>();
         List<Move> all = new ArrayList<>(before);
         all.addAll(filled(fields, writes));
@@ -269,7 +283,7 @@ public final class MapTests {
         List<String> typed = fields.stream().filter(MapTests::typed).map(field -> value(field, writes)).filter(value -> value.startsWith(OWN_VALUE)).distinct().toList();
         // what a search shows is not known unless the analysis saw it: what is typed only stays in its field
         boolean search = SEARCH.matcher(send.group(2)).find();
-        Shown shown = led != null ? shows(led, page) : typed.isEmpty() || search ? null : new Typed(typed);
+        Shown shown = led != null ? first(shows) : typed.isEmpty() || search ? null : new Typed(typed);
         if (shown != null) of.add(new Suggestion(Kind.FORM, send.group(2), start, page.key(), all, shown, writes));
         for (Field empty : fields.stream().filter(field -> field.required() && typed(field)).limit(MOST_REQUIRED).toList()) {
             List<Move> without = new ArrayList<>(before);
@@ -281,21 +295,31 @@ public final class MapTests {
     }
 
     /**
-     * What that page shows and {@code before} does not — a heading, one of its own first, else a title of its own, else a
-     * button or a field, else a title it shares —: a check that already held before the last click would pass whatever it does. Null when the map
-     * holds nothing such, and no test is suggested.
+     * What that page shows and {@code before} does not, best first — its headings, those of its own before those others
+     * have, a title of its own, a button or a field, a title it shares, more buttons and fields —: a check that already
+     * held before the last click would pass whatever it does. Empty when the map holds nothing such, and no test is
+     * suggested.
      */
-    private Shown shows(SiteMap.Page page, SiteMap.Page before) {
-        List<String> headings = page.headings().stream().filter(heading -> sayable(heading)
-                && before.headings().stream().noneMatch(there -> contains(there, heading))).toList();
-        String heading = headings.stream().filter(one -> shownOn.get(one) == 1).findFirst().orElse(headings.isEmpty() ? "" : headings.getFirst());
-        if (!heading.isEmpty()) return new Heading(heading);
+    private List<Shown> shows(SiteMap.Page page, SiteMap.Page before) {
+        List<Shown> shows = new ArrayList<>();
+        page.headings().stream().filter(heading -> sayable(heading) && before.headings().stream().noneMatch(there -> contains(there, heading)))
+                .sorted(Comparator.comparing(heading -> shownOn.get(heading) > 1)).map(Heading::new).forEach(shows::add);
         boolean titled = sayable(page.title()) && !page.title().equals(before.title());
-        if (titled && map.pages().stream().filter(one -> one.title().equals(page.title())).count() == 1) return new Title(page.title());
-        return Stream.concat(page.controls().stream(), page.forms().stream().flatMap(form -> Stream.concat(form.fields().stream(), Stream.of(form.sentBy()))))
-                .map(CONTROL::matcher).filter(control -> control.matches() && sayable(control.group(2)) && !names(before).contains(control.group(2)))
-                .map(control -> (Shown) new Control(control.group(1), control.group(2), titled ? new Title(page.title()) : null)).findFirst().orElse(titled ? new Title(page.title()) : null);
+        boolean own = titled && map.pages().stream().filter(one -> one.title().equals(page.title())).count() == 1;
+        if (own) shows.add(new Title(page.title()));
+        Set<String> there = names(before);
+        List<Shown> controls = Stream.concat(page.controls().stream(), page.forms().stream().flatMap(form -> Stream.concat(form.fields().stream(), Stream.of(form.sentBy()))))
+                .map(CONTROL::matcher).filter(control -> control.matches() && sayable(control.group(2)) && !there.contains(control.group(2)))
+                .map(control -> (Shown) new Control(control.group(1), control.group(2))).distinct().limit(MOST_CONTROLS).toList();
+        controls.stream().limit(1).forEach(shows::add);
+        if (titled && !own) shows.add(new Title(page.title()));
+        controls.stream().skip(1).forEach(shows::add);
+        return shows.stream().distinct().toList();
     }
+
+    private static Shown first(List<Shown> shows) { return shows.isEmpty() ? null : shows.getFirst(); }
+
+    private static List<Shown> others(List<Shown> shows) { return shows.stream().skip(1).toList(); }
 
     /** Whether a check that the page shows {@code text} would hold on {@code there}: "Owner" is in "Find Owners". */
     private static boolean contains(String there, String text) {

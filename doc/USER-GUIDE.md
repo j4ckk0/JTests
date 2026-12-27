@@ -293,9 +293,10 @@ each, and saves it only when every step works, each link leads where the map say
 its last step and was not before. The others say why they are not built: analyse the site again when it has changed. A
 test that only opens pages is built with the site's writes stopped: a link that does something, starts a job for one,
 rather than lead to a page is told so, and does nothing. A link whose name holds a number, which often changes (“Build 7,
-2 h ago”), is found by where it leads; in a form's radio buttons, the first choice is made. The tests go in a suite,
-*Proposed from the site*, and are tests like any other: run, demo, edit, export them. *Stop* ends
-the building after the test under way. When the site stops taking logins — many allow so many a minute —, JTests waits a
+2 h ago”), is found by where it leads; in a form's radio buttons, the first choice is made. A page whose heading is no
+longer the one the map read — a date, a greeting — is told by the next thing the map holds of it: another heading, its
+title, a button or a field; the saved test says what it checks. The tests go in a suite, *Proposed from the site*, and
+are tests like any other: run, demo, edit, export them. *Stop* ends the building after the test under way. When the site stops taking logins — many allow so many a minute —, JTests waits a
 minute and goes on. Never proposed: a form that asks for a
 password or a file, or shows a captcha, a way out, what deletes or closes something.
 
