@@ -290,7 +290,7 @@ public final class Conversation {
                 List<Integer> indexes = duplicate.numbers().stream().map(number -> indexOf(state, number)).toList();
                 yield runBuilder(message, builder -> builder.duplicate(indexes, siteLogin()), before);
             }
-            case ChatCommand.ReplaceValue replace -> runBuilder(message, builder -> builder.replaceValue(replace.from(), replace.to(), siteLogin()), before);
+            case ChatCommand.ReplaceValue replace -> runBuilder(message, builder -> builder.replaceValue(replace.from(), replace.to(), message.english(), siteLogin()), before);
             case ChatCommand.Several several -> {
                 List<TestBuilder.StepEdit> edits = new ArrayList<>();
                 for (ChatCommand edit : several.edits()) {

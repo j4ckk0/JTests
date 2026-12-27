@@ -47,6 +47,23 @@ class ValueReplacementTest {
         assertEquals("Tea", ValueReplacement.replaced(click, "Tea", "Coffee").target().text(), "what an action clicks is left as it was");
     }
 
+    private static String typedInstead(String held, String from, String to) {
+        return ValueReplacement.replaced(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#d"), held, "Type " + held + "."), from, to).value();
+    }
+
+    @Test
+    void takesADateInFiguresForTheOneItsFieldHolds() {
+        assertEquals("2027-04-21", typedInstead("2027-04-14", "14/04/2027", "21/04/2027"));
+        assertEquals("2021-06-05", typedInstead("2021-04-03", "03/04/2021", "05/06/2021"), "the day first, as the date replaced was");
+        assertEquals("2021-05-06", typedInstead("2021-03-04", "03/04/2021", "05/06/2021"), "the month first, as the date replaced was");
+        assertEquals("2027-04-21T08:30", typedInstead("2027-04-14T08:30", "14/04/2027", "21/04/2027"));
+        assertEquals("05/06/2021", typedInstead("2021-04-04", "04/04/2021", "05/06/2021"), "either way: left as it is said, to be asked");
+        assertEquals("tomorrow", typedInstead("2027-04-14", "14/04/2027", "tomorrow"), "no date: the field tells");
+        assertEquals("2027-04-14", typedInstead("2027-04-14", "15/04/2027", "21/04/2027"), "another date");
+        assertEquals("Type 2027-04-21.", ValueReplacement.replaced(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#d"), "2027-04-14",
+                "Type 2027-04-14."), "14/04/2027", "21/04/2027").caption());
+    }
+
     @Test
     void replacesAWordWhateverItsCaseInTheCaseTheTextGivesIt() {
         assertEquals("Blue Fleece jacket", ValueReplacement.words("Blue Backpack", "backpack", "fleece jacket"));

@@ -32,6 +32,9 @@ section as the notes.
 - The tests proposed from a site are built by the same rule: JTests waits as long as the site asks, from the first login on.
   It no longer waits when a login is refused without 429, which could lock the account: the building stops there, says so,
   and keeps the tests built.
+- A date replaced throughout a test from the chat — "replace 14/04/2027 with 21/04/2027" — is written the way its field
+  takes it, and found there however you write it; until now the date field was left empty, with no error, and the test
+  went on. A value the field does not take leaves the test as it was, and says so.
 - A saved test finds the login's fields and button again on sites that make their ids up in letters alone at each load
   (`#mantine-agatjsrha`): such an id is kept only when nothing else finds them. The button that closes a dialog over the
   login is found by its label or its text before its id. A test already saved with such an id is to be built again.

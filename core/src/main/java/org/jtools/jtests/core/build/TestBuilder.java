@@ -281,12 +281,13 @@ final class TestBuilder {
 
     /**
      * A value replaced in every step that types it, chooses it or checks it, then the test played to see its steps
-     * still work: the page may answer otherwise to the new value.
+     * still work: the page may answer otherwise to the new value. Kept once more then: playing it writes the value the
+     * way its field takes it, or puts the test back as it was when the field does not.
      */
-    void replaceValue(String from, String to, Credentials siteLogin) {
+    void replaceValue(String from, String to, String request, Credentials siteLogin) {
         List<Integer> changed;
         try {
-            changed = session.replaceValue(from, to);
+            changed = session.replaceValue(from, to, request);
         } catch (JTestsException refused) {
             say(Kind.PROBLEM, refused.said());
             return;
@@ -304,6 +305,8 @@ final class TestBuilder {
             say(Kind.DONE, Said.of("builder.testStillWorks"));
         } catch (JTestsException broken) {
             problemOrStopped(broken);
+        } finally {
+            keep.accept(session.testToSave());
         }
     }
 

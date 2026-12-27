@@ -90,6 +90,14 @@ public final class BuildSession {
     /** Whether the browser is where the test's last step left it: the model can go on from there. */
     private boolean ready;
     private AfterLogin afterLogin = AfterLogin.NOTHING;
+
+    /** A value just replaced, until the steps are played again: the test before it, null once edited since; the steps changed; the user's words. */
+    private record Replacement(TestPlan before, List<PlanStep> steps, String request) {
+        Replacement edited() { return new Replacement(null, steps, request); }
+    }
+
+    /** The last value replaced, its steps not played since; null when there is none. */
+    private Replacement replacement;
     /**
      * The conversation that works on the user's messages about this session's test: whether it is at work shows in
      * the state, and holds up a change of test. Null for a session used without one.
@@ -139,6 +147,7 @@ public final class BuildSession {
             endShowing();
             demo.end();
             draft.clear();
+            replacement = null;
             failingChecks.forget();
             openSite(siteId, WebAddress.parse(address), siteLogin, false);
             LOG.info(() -> "connected to " + site.origin() + ": " + site.connection().jsonName());
@@ -184,6 +193,7 @@ public final class BuildSession {
             endShowing();
             demo.end();
             draft.clear();
+            replacement = null;
             failingChecks.forget();
             URI url = WebAddress.parse(address);
             try {
@@ -220,6 +230,7 @@ public final class BuildSession {
             endShowing();
             demo.end();
             draft.load(siteId, plan);
+            replacement = null;
             failingChecks.forget();
             ready = false;
             afterLogin = AfterLogin.NOTHING;
@@ -236,6 +247,7 @@ public final class BuildSession {
             endShowing();
             demo.end();
             site.clearHighlightQuietly();
+            replacement = null;
             URI url = WebAddress.parse(address);
             draft.begin(name, siteId, "", url, WebAddress.originOf(url), List.of(), false, null);
             ready = false;
@@ -505,9 +517,11 @@ public final class BuildSession {
     /**
      * A value replaced in every step that types it, chooses it or checks it, and in the explanations: the indexes of
      * the steps changed, each read again with the checks a step from a file goes through. Refused when the new value is
-     * the site's login, or a stand-in for it: a test never holds one.
+     * the site's login, or a stand-in for it: a test never holds one. What a field then takes is known on the page only:
+     * each value typed is written its field's way when the steps are next played ({@link #asItsFieldTakesIt}).
+     * {@code request}: the user's words, whose language says how a date reads.
      */
-    List<Integer> replaceValue(String from, String to) {
+    List<Integer> replaceValue(String from, String to, String request) {
         synchronized (lock) {
             if (!site.scrub(to).equals(to) || to.contains("{{") || from.contains("{{")) {
                 throw new JTestsException(Said.of("session.valueIsLogin"));
@@ -516,6 +530,7 @@ public final class BuildSession {
             draft.dropProposal();
             List<Integer> changed = new ArrayList<>();
             List<PlanStep> steps = draft.steps();
+            TestPlan before = draft.plan();
             for (int i = 0; i < steps.size(); i++) {
                 PlanStep step = steps.get(i);
                 PlanStep now = new PlanStep(checkedAgain(ValueReplacement.replaced(step.action(), from, to)),
@@ -525,10 +540,50 @@ public final class BuildSession {
                     changed.add(i);
                 }
             }
+            replacement = changed.isEmpty() ? null : new Replacement(before, changed.stream().map(draft.steps()::get).toList(), request);
             if (!changed.isEmpty()) ready = false;
             publish();
             return changed;
         }
+    }
+
+    /**
+     * A step whose value was just replaced, that value written the way its field takes it, as a new step's is: a date
+     * field is left empty, with no error, by any other. One it cannot take has the test put back as it was, saying why.
+     */
+    private PlanStep asItsFieldTakesIt(Browser browser, int index, PlanStep step) throws BrowserException {
+        BrowserStep action = step.action();
+        if (replacement == null || action.action() != StepAction.FILL || !replacement.steps().contains(step)) return step;
+        String value;
+        try {
+            // a date written the field's way already is the one meant: only figures are read by the user's language
+            value = FieldValue.of(action.value(), browser.kindOf(action.target()), action.value().matches("\\d{4}-.*") ? "" : replacement.request());
+        } catch (InvalidStepException unfit) {
+            throw putBackAsItWas(Said.of("session.fieldRefuses", stepNumber(index), action.value()));
+        } catch (JTestsException twoDates) {
+            throw putBackAsItWas(twoDates.said());
+        }
+        if (value.equals(action.value())) return step;
+        BrowserStep expected = step.expected();
+        boolean checksIt = expected != null && expected.action() == StepAction.EXPECT_VALUE && action.value().equals(expected.value());
+        PlanStep fitted = new PlanStep(withValue(action, value), checksIt ? withValue(expected, value) : expected);
+        draft.replace(index, fitted);
+        return fitted;
+    }
+
+    private static BrowserStep withValue(BrowserStep step, String value) {
+        return new BrowserStep(step.action(), step.target(), value, step.caption());
+    }
+
+    private JTestsException putBackAsItWas(Said why) {
+        // edited since: its edits are kept, and the step refused at each play until it is changed
+        if (replacement.before() == null) return new JTestsException(why);
+        draft.load(draft.siteId(), replacement.before());
+        replacement = null;
+        ready = false;
+        message = Said.NOTHING;
+        publish();
+        return new JTestsException(Said.sentences(why, Said.of("session.valuePutBack")));
     }
 
     /** A step changed by the user's words, read again as a stored one: the value's length, the caption's. */
@@ -701,6 +756,7 @@ public final class BuildSession {
             demo.end();
             site.clearHighlightQuietly();
             draft.clear();
+            replacement = null;
             failingChecks.forget();
             ready = false;
             afterLogin = AfterLogin.NOTHING;
@@ -733,6 +789,7 @@ public final class BuildSession {
             boolean sameSteps = from.size() == draft.steps().size()
                     && IntStream.range(0, from.size()).allMatch(i -> from.get(i) == i);
             draft.load(draft.siteId(), plan);
+            if (replacement != null) replacement = replacement.edited();
             // only the captions changed: the browser is where it was; otherwise the steps are played again first
             ready = ready && sameSteps;
             message = Said.NOTHING;
@@ -1072,6 +1129,7 @@ public final class BuildSession {
     BuildState showRestoredPlan(TestPlan plan) {
         synchronized (lock) {
             draft.load(draft.siteId(), plan);
+            replacement = null;
             ready = false;
             message = Said.NOTHING;
             return publish();
@@ -1174,11 +1232,12 @@ public final class BuildSession {
             PlanStep step = plan.steps().get(i);
             int number = plan.stepNumber(i);
             try {
-                playWhileBuilding(browser, step);
+                playWhileBuilding(browser, asItsFieldTakesIt(browser, i, step));
             } catch (BrowserException failure) {
                 throw new JTestsException(Said.of("session.noLongerWorks", number, site.scrub(failure.getMessage())));
             }
         }
+        replacement = null;
         ready = true;
     }
 
