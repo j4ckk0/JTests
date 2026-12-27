@@ -62,18 +62,23 @@ final class LoginFormFiller {
     private static final Pattern SUBMIT_NAME = Pattern.compile(
             "log ?in|sign ?in|connexion|se connecter|s'identifier|continue|continuer|next|suivant|submit|valider|ok", Pattern.CASE_INSENSITIVE);
     /**
-     * The selectors that may find an element again on the page loaded anew, best first: its id — but one that holds a
-     * figure, which a site's framework may well make up at each load ({@code #input-r7}) —, its name, its type.
+     * The selectors that may find an element again on the page loaded anew, best first: an id that says what it is
+     * ({@code #username}), its name, its type. A site's framework may well make an id up at each load: one that holds a
+     * figure ({@code #input-r7}) is never taken, one that says nothing of a login ({@code #mantine-agatjsrha}) is left to
+     * {@link #UNCLEAR_ID}.
      */
     private static final String OWN_SELECTORS = """
             el => {
               const tag = el.tagName.toLowerCase(), found = [];
-              if (el.id && !/[0-9:]/.test(el.id)) found.push('#' + CSS.escape(el.id));
+              const says = /user|login|logon|sign|mail|pass|pwd|submit|connect|account|name|ident/i;
+              if (!/[0-9:]/.test(el.id) && says.test(el.id)) found.push('#' + CSS.escape(el.id));
               if (el.name) found.push(tag + '[name="' + el.name.replace(/["\\\\]/g, '\\\\$&') + '"]');
               found.push(tag + (el.type ? '[type=' + el.type + ']' : '') + ':visible');
               return found;
             }
             """;
+    /** An element's id that may be made up at each load, though it holds no figure: taken when only its place is left. */
+    private static final String UNCLEAR_ID = "el => el.id && !/[0-9:]/.test(el.id) ? '#' + CSS.escape(el.id) : ''";
     private static final double FIELD_WAIT_MS = 8_000, LEAVE_WAIT_MS = 10_000;
     /** How long a login form drawn by the page's scripts after it loaded is waited for, before the page is taken as having none. */
     private static final double FORM_WAIT_MS = 5_000;
@@ -217,6 +222,8 @@ final class LoginFormFiller {
                 && isFirst(page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName(text).setExact(true)), own)) {
             return Target.role("button", text);
         }
+        String id = String.valueOf(element.evaluate(UNCLEAR_ID));
+        if (!id.isEmpty() && isFirst(page.locator(id), own)) return Target.of(Target.Kind.CSS, id);
         return Target.of(Target.Kind.CSS, String.valueOf(element.evaluate(PLACE)));
     }
 

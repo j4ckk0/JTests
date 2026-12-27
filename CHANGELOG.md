@@ -21,6 +21,9 @@ section as the notes.
   logs in again, twice at most; the run's output says so. A login refused without that answer is never sent again. The
   tests JTests wrote are brought up to date when they next run; export a suite again for it to have this, in Java and in
   Playwright Test.
+- A saved test finds the login's fields and button again on sites that make their ids up in letters alone at each load
+  (`#mantine-agatjsrha`): such an id is kept only when nothing else finds them. A test already saved with one is to be
+  built again.
 - The site's map says which menu hides a link (*in the menu “…”*), and finds the menus of more sites. An earlier version
   of JTests leaves those links out of a map it reads.
 - **A model's server over https with a certificate of its own**: a server refused for its certificate offers
