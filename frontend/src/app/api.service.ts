@@ -159,6 +159,8 @@ export interface DemoState {
   failure: string | null;
   /** Its steps are being played one after another. */
   playing: boolean;
+  /** Why it waits before it does the step again: the site takes no login for now. */
+  waiting?: string | null;
 }
 
 /** The test's login: the steps that fill its form (never the login itself), or a login by hand. */

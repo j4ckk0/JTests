@@ -23,6 +23,8 @@ section as the notes.
   logs in again, twice at most; the run's output says so. A login refused without that answer is never sent again. The
   tests JTests wrote are brought up to date when they next run; export a suite again for it to have this, in Java and in
   Playwright Test.
+- A demo and the monkey test wait too when a site limits logins, by the same rule, and the page says so; until now the demo
+  stopped at the step after the login, and the monkey test said that the test failed, or that a variant said nothing.
 - A saved test finds the login's fields and button again on sites that make their ids up in letters alone at each load
   (`#mantine-agatjsrha`): such an id is kept only when nothing else finds them. The button that closes a dialog over the
   login is found by its label or its text before its id. A test already saved with such an id is to be built again.

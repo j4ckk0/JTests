@@ -27,8 +27,11 @@ import java.util.Map;
 
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Request;
+import com.microsoft.playwright.Response;
 
+import org.jtools.jtests.core.LoginLimit;
 import org.jtools.jtests.core.port.Browser.PageReaction;
+import org.jtools.jtests.core.port.Browser.TooManyRequests;
 
 /**
  * Follows what a page does that its content does not keep — the status of each page it is served, the dialogs it
@@ -64,6 +67,8 @@ final class ReactionWatcher {
             """;
 
     private int status;
+    /** The seconds a 429, too many requests, asks to wait, 0 when there is none: the page's own, and a request's since last asked. */
+    private int pageRefusedFor, requestRefusedFor;
     private final List<String> dialogs = new ArrayList<>();
     private final List<String> scriptErrors = new ArrayList<>();
     private final List<String> failedRequests = new ArrayList<>();
@@ -71,6 +76,7 @@ final class ReactionWatcher {
     /** Follows that page from now on. A dialog is dismissed, and a page left when it asks, as Playwright does when nobody listens. */
     void watch(Page page) {
         page.onResponse(response -> {
+            heedTooManyRequests(page, response);
             if (response.request().isNavigationRequest()) {
                 if (response.frame() == page.mainFrame()) status = response.status();
             } else if (response.status() >= 400 && sameSite(page, response.request())) {
@@ -94,6 +100,33 @@ final class ReactionWatcher {
             if ("error".equals(message.type()) && !message.text().startsWith("Failed to load resource")) keep(scriptErrors, message.text());
         });
         page.onPageError(error -> keep(scriptErrors, error));
+    }
+
+    /** Notes a 429 that can be a login's: the page itself, or what it sends to its own site, a read left out. */
+    private void heedTooManyRequests(Page page, Response response) {
+        Request request = response.request();
+        boolean refused = response.status() == 429;
+        if (request.isNavigationRequest() && response.frame() == page.mainFrame()) {
+            pageRefusedFor = refused ? secondsAsked(response) : 0;
+        } else if (refused && !request.method().equals("GET") && sameSite(page, request)) {
+            requestRefusedFor = secondsAsked(response);
+        }
+    }
+
+    /** What {@code Retry-After} says when it is a number of seconds, {@link LoginLimit#WAIT_SECONDS} otherwise. */
+    private static int secondsAsked(Response response) {
+        String asked = response.headers().get("retry-after");
+        return asked != null && asked.strip().matches("[1-9]\\d{0,5}") ? Integer.parseInt(asked.strip()) : LoginLimit.WAIT_SECONDS;
+    }
+
+    /** Whether a request was refused with 429 since last asked, the page itself apart. */
+    boolean refusedARequest() { return requestRefusedFor > 0; }
+
+    /** What was refused with 429 since last asked; the page the browser is on stays refused until it is left. */
+    TooManyRequests takeTooManyRequests() {
+        TooManyRequests taken = new TooManyRequests(pageRefusedFor > 0, Math.max(pageRefusedFor, requestRefusedFor));
+        requestRefusedFor = 0;
+        return taken;
     }
 
     /** What the page shows now, once settled, and what it did since last asked; forgotten once read. */

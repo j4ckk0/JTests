@@ -112,6 +112,23 @@ public interface Browser extends AutoCloseable {
     /** Whether the page shows a login form now: a password field in view. */
     boolean asksForLogin() throws BrowserException;
 
+    /**
+     * What the site refused with 429, too many requests: whether the page the browser is on is itself that refusal, and
+     * how many seconds the site asks to be left alone — a minute when it does not say —, 0 when it refused nothing.
+     */
+    record TooManyRequests(boolean thePage, int seconds) {
+        public static final TooManyRequests NONE = new TooManyRequests(false, 0);
+    }
+
+    /**
+     * What the site refused with 429 since last asked: the page, or what the page sent to its own site other than a read
+     * — a login a script sends. {@code onceSettled}: once the page has settled, and, when it did refuse something, once a
+     * login form a script draws again has had the time to. A browser that cannot tell says nothing was.
+     */
+    default TooManyRequests tooManyRequests(boolean onceSettled) throws BrowserException {
+        return TooManyRequests.NONE;
+    }
+
     /** Logs in on the page as it is now, the steps it took recorded: a login Build meets after the site was opened. */
     Login logIn(Credentials credentials) throws BrowserException;
 

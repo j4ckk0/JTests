@@ -162,6 +162,10 @@ describe('Demos', () => {
     expect(page.textContent).toContain('The demo of OrderTea is filmed in the browser window: step 3.');
     expect(page.textContent).toContain("Don't use the mouse");
     expect(page.querySelector('form'), 'no other demo while this one is filmed').toBeNull();
+    TestBed.inject(DemosService).showSession({ ...SESSION, testName: 'OrderTea',
+      demo: { current: 2, over: false, failure: null, playing: true, waiting: 'Waiting 60 s.' }, movie });
+    harness.detectChanges();
+    expect(page.textContent, 'why nothing moves').toContain('Waiting 60 s.');
 
     button(page, 'Stop')!.click();
     expect(http.expectOne('api/chat/demo/stop').request.method).toBe('POST');

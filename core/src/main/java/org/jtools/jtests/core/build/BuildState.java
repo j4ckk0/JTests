@@ -48,9 +48,10 @@ public record BuildState(String siteId, Connection connection, String url, Said 
 
     /**
      * The demo under way: the step Next does (0 once over), {@code failure} why it stopped at a step (null while none
-     * did), and whether its steps are being played one after another.
+     * did), whether its steps are being played one after another, and why it waits before
+     * it does the step again by itself (null when it does not): the site takes no login for now.
      */
-    public record DemoState(int currentNumber, boolean over, Said failure, boolean playing) {}
+    public record DemoState(int currentNumber, boolean over, Said failure, boolean playing, Said waiting) {}
 
     /**
      * A demo's movie: being filmed, being written, written into the exports folder ({@code size} bytes), or not written,

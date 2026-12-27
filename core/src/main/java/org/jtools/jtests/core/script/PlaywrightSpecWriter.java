@@ -27,6 +27,7 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.jtools.jtests.core.LoginLimit;
 import org.jtools.jtests.core.OneLine;
 import org.jtools.jtests.core.WebAddress;
 import org.jtools.jtests.core.plan.PlanStep;
@@ -205,7 +206,7 @@ public final class PlaywrightSpecWriter {
                         if (screenshot) await testInfo.attach('screenshot', { body: screenshot, contentType: 'image/png' });
                     });
                 """.formatted(logsIn ? "        page.on('response', heedTooManyRequests);\n" : ""));
-        if (logsIn) source.append(LOG_IN.formatted(JUnitTestWriter.LOGIN_WAIT_SECONDS, JUnitTestWriter.MOST_LOGIN_WAITS, JUnitTestWriter.LONGEST_LOGIN_WAIT_SECONDS));
+        if (logsIn) source.append(LOG_IN.formatted(LoginLimit.WAIT_SECONDS, LoginLimit.MOST_WAITS, LoginLimit.LONGEST_WAIT_SECONDS));
         for (TestStep step : steps) {
             source.append('\n');
             source.append(BODY).append("test(").append(literal(step.number() + ". " + OneLine.of(step.caption()))).append(", async () => {\n");

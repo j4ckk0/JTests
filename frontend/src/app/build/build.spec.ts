@@ -373,6 +373,10 @@ describe('Build', () => {
       movie: { status: 'filming', format: 'gif', fileName: 'OrderTea-demo-20261216-101500.gif', size: 0, failure: null, cut: false } });
     fixture.detectChanges();
     expect(page.querySelector('.demo-bar .badge')?.textContent).toContain('Filming');
+    // the site takes no login for now: why nothing moves, in place of the warning not to touch the window
+    fixture.componentInstance['show']({ ...STATE, demo: { current: 2, over: false, failure: null, playing: true, waiting: 'Waiting 60 s.' } });
+    fixture.detectChanges();
+    expect(page.querySelector('.demo-bar .warning')?.textContent).toContain('Waiting 60 s.');
   });
 
   it('runs the test and marks each action with its result', async () => {

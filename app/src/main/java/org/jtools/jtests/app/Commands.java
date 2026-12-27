@@ -38,6 +38,7 @@ import java.util.function.Supplier;
 
 import org.jtools.jtests.core.JTests;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.build.BuildState;
 import org.jtools.jtests.core.build.LoginMissingException;
 import org.jtools.jtests.core.movie.MovieFormat;
@@ -227,7 +228,7 @@ final class Commands {
         }
         out.println((format == null ? "Playing the demo of " : "Filming the demo of ") + test + " on " + site.name() + "…");
         BuildState ended = started.demo() == null || started.demo().over() ? started
-                : waitFor(application::state, state -> state.demo() == null || state.demo().over() || state.demo().failure() != null);
+                : waitFor(saidOnce(application::state), state -> state.demo() == null || state.demo().over() || state.demo().failure() != null);
         boolean stopped = ended.demo() != null && ended.demo().failure() != null;
         if (stopped) out.println("The demo stopped at a step: " + ended.demo().failure().english());
         if (format != null) {
@@ -277,6 +278,18 @@ final class Commands {
             Arrays.fill(typed, ' ');
         }
         application.giveLogin(site.id(), username, password);
+    }
+
+    /** The state asked, and why the demo waits printed once as it begins to: the site takes no login for now. */
+    private Supplier<BuildState> saidOnce(Supplier<BuildState> current) {
+        Said[] told = {null};
+        return () -> {
+            BuildState now = current.get();
+            Said waiting = now.demo() == null ? null : now.demo().waiting();
+            if (waiting != null && waiting != told[0]) out.println(waiting.english());
+            told[0] = waiting;
+            return now;
+        };
     }
 
     /** What {@code current} gives once {@code done} says so, asked every few hundred milliseconds. */

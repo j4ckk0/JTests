@@ -20,10 +20,12 @@ package org.jtools.jtests.core.build;
  * #L%
  */
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
 import org.jtools.jtests.core.Credentials;
+import org.jtools.jtests.core.LoginLimit;
 import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
@@ -36,7 +38,9 @@ import org.jtools.jtests.core.step.StepAction;
  * A test shown in a browser window from its very start, one step at a time — at each Next, or played by the
  * {@link DemoPlayer}: opening the site, the login typed field by field (or left to a person, by hand), then the test's
  * steps; each highlighted with its explanation, then done as a person would and its expected result checked; a
- * failure ends it, with why. {@link BuildSession}'s lock guards it.
+ * failure ends it, with why. A site that takes no login for now ({@link LoginLimit}) leaves the demo at its step until
+ * {@link #waitLeft} is over: the demo never waits itself, its lock would hold Pause and Stop meanwhile. {@link
+ * BuildSession}'s lock guards it.
  */
 final class Demo {
 
@@ -54,6 +58,11 @@ final class Demo {
     private boolean askedByHand;
     /** Why it stopped before its end: a step that could not be done, an expected result that did not hold. */
     private Said failure;
+    /** Why the step shown waits: the site takes no login for now; null when it does not. */
+    private Said waiting;
+    /** When the step shown may be tried again, on {@link System#nanoTime}'s clock, once {@link #waiting}; and how many times it waited. */
+    private long againAt;
+    private int waits;
 
     /**
      * Opens the plan's site anew in a browser window, not logged in — the login is a step of the demo, typed with
@@ -68,8 +77,9 @@ final class Demo {
 
     /**
      * Does the step shown and checks its expected result, then highlights the next; a step that cannot be done, or
-     * an expected result that does not hold, ends the demo there. A login by hand waits for the person. The message
-     * to show.
+     * an expected result that does not hold, ends the demo there. A login by hand waits for the person. A login the
+     * site takes not for now leaves the step to be done again after {@link #waitLeft}; asked before, nothing is sent to
+     * the site. The message to show.
      */
     Said next(SiteConnection site) {
         Shown step = steps.get(next);
@@ -83,13 +93,20 @@ final class Demo {
             return advanceAndShow(site);
         }
         Browser browser = site.loggedInBrowser();
+        if (!waitLeft().isZero()) return waiting;
         try {
-            // done as a person would, each action highlighted while the pointer goes to it
-            for (BrowserStep action : step.actions()) {
-                if (action.target() != null) browser.highlight(action, step.number());
-                browser.demonstrate(action);
-                browser.clearHighlight();
+            int seconds = doActions(browser, step);
+            if (seconds > 0) {
+                if (LoginLimit.givesUp(seconds, waits)) {
+                    fail(LoginLimit.givenUp(seconds));
+                    return Said.NOTHING;
+                }
+                waits++;
+                waiting = LoginLimit.waiting(seconds);
+                againAt = System.nanoTime() + Duration.ofSeconds(seconds + 1).toNanos();
+                return waiting;
             }
+            waiting = null;
         } catch (BrowserException failure) {
             fail(Said.of("demo.notDone", step.number(), site.scrub(failure.getMessage())));
             return Said.NOTHING;
@@ -105,6 +122,41 @@ final class Demo {
             }
         }
         return advanceAndShow(site);
+    }
+
+    /**
+     * Does the step's actions: 0 once done, or the seconds the site asks to wait when it takes no login for now — asked
+     * of a test that logs in by its form only, as it opens the site and as it logs in.
+     */
+    private int doActions(Browser browser, Shown step) throws BrowserException {
+        int login = step.number() == TestPlan.LOGIN_STEP ? plan.loginSteps().size() : 0;
+        if (login > 0) {
+            // tried again: from the site's first page, the refusal left behind
+            if (waiting != null) browser.perform(steps.getFirst().actions().getFirst());
+            int seconds = LoginLimit.attempt(browser, () -> demonstrate(browser, step.number(), step.actions().subList(0, login)));
+            if (seconds > 0) return seconds;
+        }
+        demonstrate(browser, step.number(), step.actions().subList(login, step.actions().size()));
+        if (step.number() != TestPlan.OPEN_STEP || plan.loginSteps().isEmpty()) return 0;
+        Browser.TooManyRequests opening = browser.tooManyRequests(false);
+        return opening.thePage() ? opening.seconds() : 0;
+    }
+
+    /** Actions done as a person would, each highlighted while the pointer goes to it. */
+    private static void demonstrate(Browser browser, int number, List<BrowserStep> actions) throws BrowserException {
+        for (BrowserStep action : actions) {
+            if (action.target() != null) browser.highlight(action, number);
+            browser.demonstrate(action);
+            browser.clearHighlight();
+        }
+    }
+
+    /** Whether the step shown is to be done again, the site taking no login for now. */
+    boolean isWaiting() { return waiting != null && !isOver(); }
+
+    /** How long the site is still left alone before the step shown is done again; zero when it may be done now. */
+    Duration waitLeft() {
+        return isWaiting() ? Duration.ofNanos(Math.max(0, againAt - System.nanoTime())) : Duration.ZERO;
     }
 
     /** The next step highlighted; the end said when there is none. */
@@ -124,7 +176,7 @@ final class Demo {
     /** What the page shows of it, {@code playing} when its steps are played one after another; null when there is no demo. */
     BuildState.DemoState state(boolean playing) {
         if (plan == null) return null;
-        return new BuildState.DemoState(isOver() ? 0 : currentNumber(), isOver(), failure, playing);
+        return new BuildState.DemoState(isOver() ? 0 : currentNumber(), isOver(), failure, playing, playing && isWaiting() ? waiting : null);
     }
 
     /** The demo's steps: opening the site, the login, then the plan's — the page it starts from gone to after the login. */
@@ -152,6 +204,8 @@ final class Demo {
         next = 0;
         askedByHand = false;
         failure = null;
+        waiting = null;
+        waits = 0;
     }
 
     void stop() {
@@ -160,6 +214,8 @@ final class Demo {
         next = 0;
         askedByHand = false;
         failure = null;
+        waiting = null;
+        waits = 0;
     }
 
     boolean isOn() { return plan != null; }

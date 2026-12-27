@@ -27,6 +27,7 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.jtools.jtests.core.LoginLimit;
 import org.jtools.jtests.core.OneLine;
 import org.jtools.jtests.core.WebAddress;
 import org.jtools.jtests.core.plan.PlanStep;
@@ -50,12 +51,6 @@ public final class JUnitTestWriter {
     public static final String PASSWORD_FIELD = "input[type=password]:visible";
     /** How long the login form must stay gone for the login to count as done: as long as the browser's login waits. */
     public static final long LOGIN_GONE_FOR_MS = 1_500;
-    /**
-     * A site that answers 429, too many requests, as its tests log in one after the other: how long it is left alone
-     * when it does not say, the longest it is waited for, and how many times. Nothing else has a login tried again: a
-     * wrong password sent again and again could lock the account.
-     */
-    static final int LOGIN_WAIT_SECONDS = 60, LONGEST_LOGIN_WAIT_SECONDS = 120, MOST_LOGIN_WAITS = 2;
     private static final Pattern PLACEHOLDER = Pattern.compile(Pattern.quote(BrowserStep.USERNAME) + "|" + Pattern.quote(BrowserStep.PASSWORD)
             + "|" + Pattern.quote(BrowserStep.RUN));
     /** The generated class's number of this run: in a value where the plan has {@link BrowserStep#RUN}. */
@@ -67,7 +62,7 @@ public final class JUnitTestWriter {
     /** How a navigate to a page of the site starts: its path on the site's origin, wherever the site is. */
     private static final String TO_A_PAGE_OF_THE_SITE = "page.navigate(onTheSite(";
 
-    /** The generated class's login, tried again once the site takes logins again; its waits' seconds and number to fill in. */
+    /** The generated class's login, tried again once the site takes logins again ({@link LoginLimit}'s rule); its waits' seconds and number to fill in. */
     private static final String LOG_IN = """
 
                 /** Notes a 429, too many requests, that can be the login's: the page itself, or what it sends to its own site. */
@@ -379,7 +374,7 @@ public final class JUnitTestWriter {
                     }
                 """.formatted(TestEnvironment.EVIDENCE_DIR, TestEnvironment.REPORT_DIR, TestEnvironment.SCREENSHOT_OF_STEP, TestEnvironment.SCREENSHOT,
                 TestEnvironment.TRACE, TestEnvironment.BROWSER_LOG, TestEnvironment.SITE_URL, TestEnvironment.SITE_URL));
-        if (logsIn) source.append(LOG_IN.formatted(LOGIN_WAIT_SECONDS, MOST_LOGIN_WAITS, LONGEST_LOGIN_WAIT_SECONDS));
+        if (logsIn) source.append(LOG_IN.formatted(LoginLimit.WAIT_SECONDS, LoginLimit.MOST_WAITS, LoginLimit.LONGEST_WAIT_SECONDS));
         if (steps.stream().anyMatch(step -> step.lines().stream().anyMatch(line -> line.startsWith(TO_A_PAGE_OF_THE_SITE)))) {
             source.append(onTheSite(test));
         }

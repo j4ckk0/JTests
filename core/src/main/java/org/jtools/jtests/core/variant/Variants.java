@@ -55,7 +55,8 @@ public final class Variants {
 
     /**
      * A site's play of a test's variants: under way, with how many were played of how many (0 of 0 while the test
-     * itself plays); or how it ended — the variants played, and why it stopped short (scrubbed), empty when it did not.
+     * itself plays), and why it waits, empty when it does not; or how it ended — the variants played, and why it stopped
+     * short (scrubbed), empty when it did not.
      */
     public record Play(String testName, boolean running, int played, int of, List<Outcome> outcomes, Said note) {
         public static final Play NONE = new Play("", false, 0, 0, List.of(), Said.NOTHING);
@@ -94,7 +95,8 @@ public final class Variants {
             if (play(siteId).running()) throw new JTestsException(Said.of("variants.alreadyPlaying", play(siteId).testName()));
             plays.put(siteId, new Play(testName, true, 0, 0, List.of(), Said.NOTHING));
         }
-        VariantPlayer player = new VariantPlayer(browsers, sites.login(siteId));
+        VariantPlayer player = new VariantPlayer(browsers, sites.login(siteId), waiting -> plays.computeIfPresent(siteId,
+                (id, play) -> new Play(play.testName(), true, play.played(), play.of(), play.outcomes(), waiting)));
         jobs.start(siteId, Said.of("variants.stopped").english(), job -> run(siteId, plan, player, job));
     }
 
@@ -112,6 +114,7 @@ public final class Variants {
             LOG.warning(() -> "the variants of " + siteId + "/" + plan.className() + " stopped: " + failed.getClass().getSimpleName());
         }
         if (note.isEmpty() && job.stopAsked()) note = Said.of("variants.stopped");
+        if (note.isEmpty() && player.loginLimited()) note = Said.of("variants.loginLimited");
         // the plays made, as the player counted them: a walk that found nothing to click is played, and shows nothing
         Play last = play(siteId);
         int of = Math.max(last.of(), found.size()), played = Math.max(last.played(), found.size());

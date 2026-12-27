@@ -238,6 +238,21 @@ public final class PlaywrightBrowser implements Browser {
     }
 
     @Override
+    public TooManyRequests tooManyRequests(boolean onceSettled) throws BrowserException {
+        return onOwner(() -> {
+            if (onceSettled) {
+                try {
+                    Settling.ariaTree(page);
+                    if (reactions.refusedARequest()) page.waitForTimeout(JUnitTestWriter.LOGIN_GONE_FOR_MS);
+                } catch (PlaywrightException leaving) {
+                    // a page that cannot be read as it goes: what was refused is known all the same
+                }
+            }
+            return reactions.takeTooManyRequests();
+        });
+    }
+
+    @Override
     public Login logIn(Credentials credentials) throws BrowserException {
         return onOwner(() -> {
             this.credentials = credentials;

@@ -103,7 +103,8 @@ final class DemoControl {
 
     /**
      * Does the step shown and checks its expected result, then shows the next one; a step that cannot be done, or an
-     * expected result that does not hold, ends the demo there, and says why.
+     * expected result that does not hold, ends the demo there, and says why. A login the site takes not for now is
+     * played again by itself once the site was left alone as long as it asks: Pause and Stop end that wait.
      */
     BuildState next() {
         synchronized (lock) {
@@ -112,6 +113,7 @@ final class DemoControl {
             windowToFront();
             message.accept(demo.next(site));
             if (demo.isOver()) movie.finish();
+            if (demo.isWaiting()) player.play(demo.waitLeft(), () -> playStep(null), publish::get);
             return publish.get();
         }
     }
@@ -128,7 +130,7 @@ final class DemoControl {
             if (!demo.isOn() || demo.isOver()) throw new JTestsException(Said.of("demo.noStep"));
             site.requireLoggedIn();
             windowToFront();
-            if (!player.isPlaying()) player.play(pause, this::playStep, publish::get);
+            if (!player.isPlaying()) player.play(longer(pause, demo.waitLeft()), () -> playStep(pause), publish::get);
             return publish.get();
         }
     }
@@ -170,21 +172,27 @@ final class DemoControl {
     /** The number of the step highlighted now; 0 once over. */
     int highlightedNumber() { return demo.isOver() ? 0 : demo.currentNumber(); }
 
-    /** A step of the demo played, under the lock: whether there is another to play. */
-    private boolean playStep() {
+    private static Duration longer(Duration one, Duration other) { return one.compareTo(other) > 0 ? one : other; }
+
+    /**
+     * A step of the demo played, under the lock: how long to wait before the next — {@code pause}, or what the site asks
+     * before its login is tried again —, null when there is none to play.
+     */
+    private Duration playStep(Duration pause) {
         try {
             message.accept(demo.next(site));
         } catch (JTestsException failure) {
             message.accept(failure.said());
             movie.finish();
-            return false;
+            return null;
         }
         if (demo.isOver()) {
             movie.finish();
-            return false;
+            return null;
         }
+        if (!demo.isWaiting() && pause == null) return null;
         publish.get();
-        return true;
+        return demo.isWaiting() ? demo.waitLeft() : pause;
     }
 
     /** The demo's window brought in front of the others, for the person to watch it; a window that cannot come says nothing. */

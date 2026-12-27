@@ -168,7 +168,7 @@
               <span class="ok">{{ 'build.demoOver' | t }}</span>
             } @else {
               {{ 'build.demoAt' | t: demo.current }}
-              <span class="warning">{{ 'build.demoHandsOff' | t }}</span>
+              <span class="warning">{{ demo.waiting || ('build.demoHandsOff' | t) }}</span>
             }
           </span>
           @if (state()?.movie?.status === 'filming') {

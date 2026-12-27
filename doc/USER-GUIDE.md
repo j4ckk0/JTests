@@ -313,7 +313,10 @@ and buttons of its map: it chooses none of the tests.
 answers a login with 429 (too many requests), the test waits as long as the site asks, a minute when it does not say, then
 logs in again, twice at most: the run's output says so. If the site asks for more than two minutes, the test fails and says
 why: run fewer tests at once. A login refused without that answer, as a wrong password is, is never sent again, since
-that could lock the account. A run still ends after 30 minutes, its waits included. The tests JTests wrote have this once
+that could lock the account. A demo and the monkey test (a test's variants) wait by the same rule, and say so in the
+page: *Pause* or *Close* ends a demo's wait, *Stop* the monkey test's. When the monkey test gives a login up, it ends there
+and keeps the variants played until then. A demo filmed meanwhile shows the page standing still as long as it waited. A run
+still ends after 30 minutes, its waits included. The tests JTests wrote have this once
 they run again, a suite exported before once it is exported again; a test edited by hand stays as it is.
 
 **Documents**: tests from a document. Under *Documents* in the menu, give JTests a user manual or a specification of the

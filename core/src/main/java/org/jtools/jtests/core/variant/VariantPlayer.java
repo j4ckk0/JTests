@@ -21,6 +21,7 @@ package org.jtools.jtests.core.variant;
  */
 
 import java.net.URI;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -30,11 +31,13 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.JTestsException;
+import org.jtools.jtests.core.LoginLimit;
 import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.StoppableWork;
 import org.jtools.jtests.core.plan.PlanStep;
@@ -139,9 +142,28 @@ public final class VariantPlayer {
 
     private final Browsers browsers;
     private final Credentials login;
+    private final Consumer<Said> waiting;
+    /** Whether a login was given up on, the site taking none for now: the variants after it would be refused too. */
+    private boolean loginLimited;
+
+    /** A login the site takes for now by none of the tries {@link LoginLimit} allows. */
+    private static final class LoginLimited extends BrowserException {
+        final transient Said said;
+
+        LoginLimited(Said said) {
+            super(said.english());
+            this.said = said;
+        }
+    }
 
     /** {@code login}: the site's, which the test's login steps type; never shown, every text read scrubbed of it. */
     public VariantPlayer(Browsers browsers, Credentials login) {
+        this(browsers, login, said -> {});
+    }
+
+    /** {@code waiting}: told why the play waits, while the site takes no login for now, then {@link Said#NOTHING} as it goes on. */
+    public VariantPlayer(Browsers browsers, Credentials login, Consumer<Said> waiting) {
+        this.waiting = Objects.requireNonNull(waiting);
         this.browsers = Objects.requireNonNull(browsers);
         this.login = Objects.requireNonNull(login);
     }
@@ -151,6 +173,7 @@ public final class VariantPlayer {
      * ({@link RouteVariants}), then its random walks ({@link #wander}) —, the job's stop asked looked at between plays:
      * the variants played until then are answered. Refused for a test logged in by hand, which nobody logs in out of
      * sight, for one that types a login none was given for, and for a base that fails: its variants would say nothing.
+     * Ended at the first variant whose login the site takes no more ({@link #loginLimited}).
      */
     public List<Outcome> playVariants(TestPlan plan, StoppableWork job, Progress progress) throws BrowserException {
         Base base = playBase(plan, job);
@@ -161,19 +184,22 @@ public final class VariantPlayer {
         List<Outcome> outcomes = new ArrayList<>();
         progress.played(0, of);
         for (Variant variant : variants) {
-            if (job.stopAsked()) break;
+            if (job.stopAsked() || loginLimited) break;
             outcomes.add(play(base, variant, job));
             progress.played(outcomes.size(), of);
         }
         int played = outcomes.size();
         for (int from : walks) {
-            if (job.stopAsked()) break;
+            if (job.stopAsked() || loginLimited) break;
             Outcome walked = wander(base, from, job);
             if (walked != null) outcomes.add(walked);
             progress.played(++played, of);
         }
         return outcomes;
     }
+
+    /** Whether the play ended before its last variant, the site taking no more logins for now. */
+    public boolean loginLimited() { return loginLimited; }
 
     /** The base played from end to end, its limits and reactions read: refused, as {@link #playVariants} says. */
     public Base playBase(TestPlan plan, StoppableWork job) throws BrowserException {
@@ -204,6 +230,8 @@ public final class VariantPlayer {
                     reactions.put(number, scrubbed(job.waitFor(browser::reaction)));
                     if (step.expected() != null) job.waitFor(() -> perform(browser, step.expected()));
                 }
+            } catch (LoginLimited limited) {
+                throw new JTestsException(limited.said);
             } catch (BrowserException failed) {
                 throw new JTestsException(Said.of("variants.baseFails", number, login.scrub(failed.getMessage())));
             }
@@ -227,7 +255,7 @@ public final class VariantPlayer {
             try {
                 job.waitFor(() -> open(browser, plan));
             } catch (BrowserException failed) {
-                return compared.outcome(variant, Verdict.UNSURE, TestPlan.OPEN_STEP, null, null, Said.asIs(login.scrub(failed.getMessage())), List.of());
+                return compared.outcome(variant, Verdict.UNSURE, TestPlan.OPEN_STEP, null, null, whyNot(failed), List.of());
             }
             for (int index = 0; index < plan.steps().size(); index++) {
                 int number = plan.stepNumber(index);
@@ -310,7 +338,7 @@ public final class VariantPlayer {
                 }
                 seen = job.waitFor(browser::reaction);
             } catch (BrowserException failed) {
-                return compared.outcome(RandomWalks.walk(plan, name, first, steps), Verdict.UNSURE, first - 1, null, null, Said.asIs(login.scrub(failed.getMessage())), List.of());
+                return compared.outcome(RandomWalks.walk(plan, name, first, steps), Verdict.UNSURE, first - 1, null, null, whyNot(failed), List.of());
             }
             int taken = steps.size();
             // what was clicked on a page, which kept it — a form the browser would not send —, is not clicked there again
@@ -434,13 +462,40 @@ public final class VariantPlayer {
 
     /**
      * The site opened anew, not logged in, then the test's login steps and the page it starts from, as Demo does: the
-     * page then, read so that what opening and the login did is not taken for a step's.
+     * page then, read so that what opening and the login did is not taken for a step's. A site that takes no login for
+     * now is waited for, then opened again: what it refused meanwhile is forgotten, being no error of its pages. Run in
+     * one of the job's waits: a stop ends the wait at once.
      */
     private PageReaction open(Browser browser, TestPlan plan) throws BrowserException {
         browser.openForLoginByHand(plan.url(), login);
-        for (BrowserStep step : plan.loginSteps()) browser.perform(step);
+        for (int waits = 0; !plan.loginSteps().isEmpty(); waits++) {
+            int seconds = LoginLimit.attempt(browser, () -> {
+                for (BrowserStep step : plan.loginSteps()) browser.perform(step);
+            });
+            if (seconds == 0) break;
+            if (LoginLimit.givesUp(seconds, waits)) {
+                loginLimited = true;
+                throw new LoginLimited(LoginLimit.givenUp(seconds));
+            }
+            waiting.accept(LoginLimit.waiting(seconds));
+            try {
+                Thread.sleep(Duration.ofSeconds(seconds + 1));
+            } catch (InterruptedException stopped) {
+                Thread.currentThread().interrupt();
+                throw new BrowserException("Stopped while the site took no login.");
+            } finally {
+                waiting.accept(Said.NOTHING);
+            }
+            browser.reaction();
+            browser.openForLoginByHand(plan.url(), login);
+        }
         if (plan.start() != null) browser.perform(plan.start());
         return browser.reaction();
+    }
+
+    /** Why the site could not be opened or logged in to, scrubbed. */
+    private Said whyNot(BrowserException failed) {
+        return failed instanceof LoginLimited limited ? limited.said : Said.asIs(login.scrub(failed.getMessage()));
     }
 
     private static Void perform(Browser browser, BrowserStep step) throws BrowserException {

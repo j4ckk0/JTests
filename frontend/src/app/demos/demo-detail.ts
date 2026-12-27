@@ -48,6 +48,9 @@ import { FORMAT_NAMES, demoLink } from './movie-files';
               }
             </p>
             @if (session.movie?.status === 'filming') {
+              @if (session.demo?.waiting) {
+                <p class="warning">{{ session.demo?.waiting }}</p>
+              }
               @if (session.connection === 'login-by-hand') {
                 <p class="row">
                   <span class="grow">{{ 'demos.logInByHand' | t }}</span>

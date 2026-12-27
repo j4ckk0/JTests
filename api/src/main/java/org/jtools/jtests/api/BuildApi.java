@@ -258,6 +258,7 @@ final class BuildApi {
         out.put("current", demo.currentNumber());
         out.put("over", demo.over());
         out.put("failure", demo.failure() == null ? null : demo.failure().in(language));
+        out.put("waiting", demo.waiting() == null ? null : demo.waiting().in(language));
         out.put("playing", demo.playing());
         return out;
     }

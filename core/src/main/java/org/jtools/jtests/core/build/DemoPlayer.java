@@ -21,7 +21,7 @@ package org.jtools.jtests.core.build;
  */
 
 import java.time.Duration;
-import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 /**
  * Plays a demo's steps one after another on a thread of its own, pausing before each while it is highlighted: the
@@ -40,13 +40,14 @@ final class DemoPlayer {
     }
 
     /**
-     * Takes {@code step} after each pause, under the lock, until it answers there is no step left or the play is
-     * stopped; {@code ended} then runs, under the lock, when the play ended by itself.
+     * Takes {@code step} after {@code first}, then after each pause it answers, under the lock, until it answers null —
+     * there is no step left — or the play is stopped; {@code ended} then runs, under the lock, when the play ended by itself.
      */
-    void play(Duration pause, BooleanSupplier step, Runnable ended) {
+    void play(Duration first, Supplier<Duration> step, Runnable ended) {
         int play = ++generation;
         playing = true;
         Thread.ofVirtual().name("demo-player").start(() -> {
+            Duration pause = first;
             while (true) {
                 try {
                     Thread.sleep(pause);
@@ -55,7 +56,8 @@ final class DemoPlayer {
                 }
                 synchronized (lock) {
                     if (play != generation) return;
-                    if (!step.getAsBoolean()) {
+                    pause = step.get();
+                    if (pause == null) {
                         stop();
                         ended.run();
                         return;
