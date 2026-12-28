@@ -62,7 +62,7 @@ public final class PageKey {
             return null;
         }
         if (!"http".equals(url.getScheme()) && !"https".equals(url.getScheme())) return null;
-        if (!WebAddress.sameSite(url, origin)) return null;
+        if (!WebAddress.sameSite(url, origin) || onAnotherPort(url, origin)) return null;
         if (url.getRawPath() != null && FILE.matcher(url.getRawPath()).matches()) return null;
         boolean query = url.getRawQuery() != null && !url.getRawQuery().isEmpty();
         String route = "";
@@ -85,6 +85,18 @@ public final class PageKey {
     }
 
     /**
+     * Whether an address is of another application on the site's host: http://127.0.0.1:3000 links to http://127.0.0.1:8080.
+     * A site that goes from http to https changes its port, and stays itself.
+     */
+    private static boolean onAnotherPort(URI url, URI origin) {
+        return url.getScheme().equalsIgnoreCase(origin.getScheme()) && port(url) != port(origin);
+    }
+
+    private static int port(URI url) {
+        return url.getPort() >= 0 ? url.getPort() : "https".equalsIgnoreCase(url.getScheme()) ? 443 : 80;
+    }
+
+    /**
      * The key of an address as the browser has it: its username told by its placeholder, as every page a site keeps
      * under its user's name is; null when it holds the password.
      */
@@ -94,15 +106,20 @@ public final class PageKey {
     }
 
     /**
-     * The family of a page whose last part is a short number — {@code /orders/12} and {@code /orders/7} are of one —;
-     * null for any other.
+     * The family of a page whose last part is a short number — {@code /orders/12} and {@code /orders/7} are of one, as
+     * are the days of a calendar, {@code /calendar/2027/01/31} and {@code /calendar/2026/12/01} —; null for any other.
      */
     public static String family(String key) {
         boolean query = key.endsWith("?…");
         String bare = query ? key.substring(0, key.length() - 2) : key;
         int slash = bare.lastIndexOf('/');
         if (slash < 0 || !NUMBER.matcher(bare.substring(slash + 1)).matches()) return null;
-        return bare.substring(0, slash + 1) + "#" + (query ? "?…" : "");
+        String before = bare.substring(0, slash), numbers = "/#";
+        for (int last = before.lastIndexOf('/'); last >= 0 && NUMBER.matcher(before.substring(last + 1)).matches(); last = before.lastIndexOf('/')) {
+            before = before.substring(0, last);
+            numbers += "/#";
+        }
+        return before + numbers + (query ? "?…" : "");
     }
 
     /** A path without its trailing slash, its ids written "…". */

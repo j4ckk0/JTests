@@ -58,8 +58,8 @@ import org.jtools.jtests.core.port.Browser.TooManyRequests;
  * A site's pages found as a person browsing it would find them, out of sight: the site opened and logged in, its links
  * followed (clicked when a script follows them), its menus, tabs and lists opened, its forms filled
  * ({@link FormValues}) and their buttons pressed for the sub-forms and pages they show — {@value #MAX_DEPTH} deep,
- * {@value #MAX_PAGES} pages at most. Mapping changes nothing on the site: once logged in the browser sends reads only ({@link Browser#onlyRead}),
- * a write a button sent is stopped and told on its form, and a browser that cannot keep to reads presses no form. Never
+ * {@value #MAX_PAGES} pages at most. Mapping changes nothing on the site beyond what opening its pages does: once logged in, whatever
+ * is clicked, the browser sends reads only ({@link Browser#onlyReadOnceOpened}), a write a button sent is stopped and told on its form, and a browser that cannot keep to reads presses no form. Never
  * a form's sending button ({@link #pressable}), a form asking for a password or a file, nor a link named like a way out
  * or a deletion ({@link #risky}), which a read may do. What the pages show is scrubbed of the login.
  */
@@ -167,6 +167,8 @@ public final class SiteMapper {
     /** The pages read, whose menus, scripts' links and forms are still to be tried. */
     private final Queue<Visit> toTry = new ArrayDeque<>();
     private Instant deadline;
+    /** The form of the login page, by which that page is known again; null when it has none. */
+    private OutlineForm loginForm;
     /** How many times the site was left alone until it takes a login again. */
     private int waits;
     /** Whether the browser sends nothing but reads: only then are forms' buttons pressed. */
@@ -202,6 +204,7 @@ public final class SiteMapper {
         PageOutline first = browser.outline();
         boolean loggedIn = false;
         if (browser.asksForLogin()) {
+            loginForm = passwordForm(first);
             // the login page as it is before logging in; not visited again once logged in
             String key = key(first.url());
             if (key != null) {
@@ -226,7 +229,7 @@ public final class SiteMapper {
         // the time is the map's: what the site had JTests wait before the login is not taken from it
         deadline = clock.instant().plus(MAX_TIME);
         try {
-            browser.onlyRead();
+            browser.onlyReadOnceOpened();
             onlyReads = true;
         } catch (BrowserException cannot) {
             // a browser that cannot keep to reads maps the links alone
@@ -248,7 +251,7 @@ public final class SiteMapper {
             try {
                 outline = browser.visit(URI.create(visit.address()));
                 failures = 0;
-                asShown = visit == landing && (notThere(outline) || browser.asksForLogin());
+                asShown = visit == landing && (notThere(outline) || isTheLogin(outline));
                 if (asShown) outline = first;
             } catch (BrowserException notOpened) {
                 asShown = visit == landing;
@@ -266,7 +269,7 @@ public final class SiteMapper {
                 gone.add(visit.key());
                 continue;
             }
-            if (loggedIn && !asShown && browser.asksForLogin()) return outcome(analysedAt, "The site logged JTests out at " + visit.key() + ": the map stops there.");
+            if (loggedIn && !asShown && isTheLogin(outline)) return outcome(analysedAt, "The site logged JTests out at " + visit.key() + ": the map stops there.");
             String key = key(outline.url());
             if (trying) {
                 // the page tried is the one read: a site may answer another by now
@@ -307,6 +310,21 @@ public final class SiteMapper {
         }
         if (triedInPart || !opened.containsAll(leftClosed)) return "Some of its menus or links could not be tried: the site may have other pages.";
         return "";
+    }
+
+    /** The form of a page that takes a password; null when none of its forms does. */
+    private static OutlineForm passwordForm(PageOutline page) {
+        return page.forms().stream().filter(form -> form.fields().stream().anyMatch(field -> field.type().equals("password"))).findFirst().orElse(null);
+    }
+
+    /**
+     * Whether a page read once logged in is the login page again: a password field alone does not say so, a page of
+     * settings has some. One whose fields are not those of the login's form is another page.
+     */
+    private boolean isTheLogin(PageOutline page) throws BrowserException {
+        if (!browser.asksForLogin()) return false;
+        OutlineForm asks = passwordForm(page);
+        return loginForm == null || asks == null || asks.fields().equals(loginForm.fields());
     }
 
     /** The site opened, not logged in; opened again later when it answers the page itself 429 and a login is to be done on it. */

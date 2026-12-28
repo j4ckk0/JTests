@@ -139,17 +139,19 @@ It works in three modes, from one page, **Build**:
 **Analyse the site** maps a site once, for the model to know its pages: JTests logs in out of sight with the login
 given for the session and follows the site's links, four links or buttons deep. It opens menus, tabs and lists for
 the links they hold, takes the routes of a single-page application (`#/cart`) as pages, and visits three pages of a
-numbered kind (`/orders/12`). It fills forms — with the same values each time: *Test*, `test@example.com`, today's
+numbered kind (`/orders/12`, a calendar's `/calendar/2027/01/31`). It fills forms — with the same values each time: *Test*, `test@example.com`, today's
 date, a box checked, a list's first choice — and presses their buttons for the sub-forms and pages they show (*Next*,
 *Add an address*), but never the one that sends the form (*Save*, *Send*, *Publish*…), never a form that asks for a
-password or a file, and never a link like *Log out*, *Reset* or *Delete*. **It changes nothing on the site**: once
-logged in, its browser sends the site nothing but reads (GET); any other request — a form sent, a script's POST,
-PUT or DELETE — is stopped before it leaves, whatever the button is called, and no service worker nor WebSocket
-reaches the site. It writes the site's `site.md`: each page, what it shows — its forms with their fields, a sub-form
+password or a file, and never a link like *Log out*, *Reset* or *Delete*. **It changes nothing on the
+site beyond what opening its pages does**: a page sends what it sends on its own while it opens, as it does when you open
+it — many sites ask for their data that way, or on a live connection (WebSocket); a site that marks a message read when
+it is opened marks it read. Once a page has opened, and so for whatever the analysis clicks on it, only reads (GET)
+leave: any other request — a form sent, a script's POST, PUT or DELETE, a message on a live connection — is stopped,
+whatever the button is called. A form a page sends by itself is stopped too, and no service worker runs. It writes the site's `site.md`: each page, what it shows — its forms with their fields, a sub-form
 with the button that showed it, what a button sent that it stopped (*button "Preview" → POST /reports/preview*) —,
 where its links lead; then the language model says what each page is for and what people call it (*products*,
-*catalogue*…). A site that reads its data with POST (GraphQL, some searches) shows less of it to the analysis; one
-that keeps a session alive with POST may log it out sooner — the map then says where it stopped.
+*catalogue*…). What a menu or a button shows only after asking the site for it with POST or on a live connection is
+missing from the map. A link to another application on the same computer, on another port, is not followed.
 
 **Your tests add to the map**: a page a step reaches in Build that the analysis could not — behind a button or a form,
 a checkout's — is added with the button that leads there, and the next analysis keeps it. A session where you logged

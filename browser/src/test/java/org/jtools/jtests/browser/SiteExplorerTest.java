@@ -133,8 +133,55 @@ class SiteExplorerTest {
         }
     }
 
-    /** A WebSocket server that says "Hello" to each page that connects. */
-    private static void greets(java.net.ServerSocket live) {
+    @Test
+    void aPageOpensAsItDoesForAnyoneThenNothingClickedOnItWrites() throws Exception {
+        List<String> posted = new java.util.concurrent.CopyOnWriteArrayList<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        try (java.net.ServerSocket live = new java.net.ServerSocket(0, 5, InetAddress.getLoopbackAddress())) {
+            List<Integer> said = new java.util.concurrent.CopyOnWriteArrayList<>();
+            Thread.ofVirtual().start(() -> greets(live, said));
+            String page = "<!DOCTYPE html><title>Live</title><h1>Live</h1><button aria-haspopup='menu' onclick=\"fetch('/clicked', { method: 'POST' }); channel.send('clicked')\">"
+                    + "Menu</button><script>fetch('/list', { method: 'POST' }); const channel = new WebSocket('ws://127.0.0.1:" + live.getLocalPort() + "/');"
+                    + "channel.onmessage = (m) => { document.querySelector('h1').textContent = m.data; channel.send('opened'); };</script>";
+            String sends = "<!DOCTYPE html><title>Sends</title><h1>Sends</h1><form method='post' action='/sent'></form><script>document.forms[0].submit()</script>";
+            server.createContext("/", exchange -> {
+                String path = exchange.getRequestURI().getPath();
+                if (exchange.getRequestMethod().equals("POST")) posted.add(path);
+                byte[] body = (path.equals("/sends") ? sends : page).getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().set("Content-Type", "text/html; charset=utf-8");
+                exchange.sendResponseHeaders(200, body.length);
+                exchange.getResponseBody().write(body);
+                exchange.close();
+            });
+            server.start();
+            try (Browser browser = PlaywrightBrowser.launcher(PlaywrightInstallation.find(), true).launchToMap()) {
+                URI site = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/live");
+                browser.open(URI.create("about:blank"), Credentials.none());
+                browser.onlyReadOnceOpened();
+                Browser.PageOutline opened = browser.visit(site);
+                assertEquals(List.of("Hello"), opened.headings(), "its live channel answers as it opens");
+                assertEquals(List.of("/list"), posted, "its data is asked for");
+                assertEquals(1, said.size(), "and what it says on its channel then is heard");
+                browser.expand(opened.openers().getFirst());
+                assertEquals(List.of("/list"), posted, "a click sends nothing");
+                assertEquals(1, said.size(), "on the live channel neither");
+                assertEquals(List.of("POST /clicked"), browser.takeRefusedWrites(), "it is told");
+                try {
+                    browser.visit(URI.create(site.resolve("/sends").toString()));
+                } catch (Browser.BrowserException stopped) {
+                    // the page is left for the refusal
+                }
+                assertFalse(posted.contains("/sent"), "a form the page sends on its own is stopped");
+            }
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    private static void greets(java.net.ServerSocket live) { greets(live, new java.util.concurrent.CopyOnWriteArrayList<>()); }
+
+    /** A WebSocket server that says "Hello" to each page that connects, and keeps the first byte of each message in {@code said}. */
+    private static void greets(java.net.ServerSocket live, List<Integer> said) {
         List<java.net.Socket> open = new java.util.ArrayList<>();
         try {
             while (true) {
@@ -151,6 +198,18 @@ class SiteExplorerTest {
                         + java.util.Base64.getEncoder().encodeToString(accepted) + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
                 answer.write(new byte[] {(byte) 0x81, 5, 'H', 'e', 'l', 'l', 'o'});
                 answer.flush();
+                java.io.InputStream heard = socket.getInputStream();
+                Thread.ofVirtual().start(() -> {
+                    try {
+                        // a text message: its kind, its length, its mask and its letters
+                        for (int kind = heard.read(); kind >= 0; kind = heard.read()) {
+                            heard.readNBytes(4 + (heard.read() & 0x7f));
+                            if (kind == 0x81) said.add(kind);
+                        }
+                    } catch (java.io.IOException ended) {
+                        // the page is gone
+                    }
+                });
             }
         } catch (java.io.IOException | java.security.NoSuchAlgorithmException ended) {
             // the test is over

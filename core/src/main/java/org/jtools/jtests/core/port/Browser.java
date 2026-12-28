@@ -321,11 +321,19 @@ public interface Browser extends AutoCloseable {
     /**
      * From now on, sends nothing that could change the site: every request but a read (GET, HEAD, OPTIONS) is
      * cancelled before it leaves the browser, and no WebSocket reaches the server. What was cancelled is told by
-     * {@link #takeRefusedWrites}. The site map's browser, once logged in: what it presses then changes nothing.
+     * {@link #takeRefusedWrites}. What it presses then changes nothing.
      */
     default void onlyRead() throws BrowserException {
         throw new BrowserException("This browser cannot map a site.");
     }
+
+    /**
+     * As {@link #onlyRead}, but each page {@link #visit visited} sends what it sends on its own while it opens, as it does
+     * for anyone who opens it: a site may ask for its data, or keep its session, by requests that are no reads, or on a
+     * WebSocket. Once it has opened, and so for whatever is clicked on it, nothing but reads leaves. A form a page sends
+     * on its own is stopped all the same. The site map's browser, once logged in.
+     */
+    default void onlyReadOnceOpened() throws BrowserException { onlyRead(); }
 
     /**
      * Lets what the page sends reach the site again, after {@link #onlyRead}. The page as it is keeps what it lost

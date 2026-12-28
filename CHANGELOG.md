@@ -37,6 +37,13 @@ section as the notes.
   went on. A value the field does not take leaves the test as it was, and says so.
 - *Analyse the site* maps the page a login leads to on a site that shows it as the login form's answer, at the form's own
   address, and the pages its links lead to; until now it left them out.
+- **Analyse the site finds the pages of sites that load their data with POST or over a live connection (WebSocket)**: until
+  now such a site showed it one or two pages. While a page opens, it now sends what it sends on its own, as in your own
+  browser; once it has opened, and so for whatever the analysis clicks, nothing but reads leaves, as before. The analysis
+  therefore changes nothing on the site *beyond what opening its pages does*: a site that marks a message read when it is
+  opened marks it read.
+- *Analyse the site* no longer takes a page of settings with a password field for the login page, no longer follows a link
+  to another application on the same computer, on another port, and visits three days of a calendar rather than each.
 - *Analyse the site* says that its map is partial, and why, when a page its links lead to did not open or lies too deep, when
   some of a page's menus or links could not be tried, or when it saw no page beyond the one after the login; until now it said
   that every page was there, and Build then refused the addresses it had missed. Analyse again a site mapped before.

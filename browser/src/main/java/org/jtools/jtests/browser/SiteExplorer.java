@@ -32,6 +32,7 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.Response;
+import com.microsoft.playwright.WebSocketRoute;
 import com.microsoft.playwright.options.LoadState;
 import com.microsoft.playwright.options.WaitUntilState;
 import org.jtools.jtests.core.port.Browser.BrowserException;
@@ -60,6 +61,10 @@ final class SiteExplorer {
     private final List<String> refused = new ArrayList<>();
     /** Whether the writes are cancelled: the guard, once set, stays on the page and lets them through when they are not. */
     private volatile boolean onlyReads;
+    /** Whether a page visited may send what it sends on its own until it has opened, the writes cancelled from then on. */
+    private volatile boolean opensFreely;
+    /** Whether a page is being visited, nothing on it clicked yet. */
+    private volatile boolean opening;
     private boolean guarded;
     private final QuietNetwork network = new QuietNetwork();
     /** The page whose network is followed; null before the first move. */
@@ -85,10 +90,15 @@ final class SiteExplorer {
 
     PageOutline visit(Page page, URI url) {
         followNetwork(page);
-        // the address it is at: loaded again — a route of the page (#/cart) would not be, its menus left open
-        Response response = url.toString().equals(page.url()) ? again(page, url) : opened(page, url);
-        settle(page);
-        return PageOutliner.read(page, response == null ? 0 : response.status());
+        opening = true;
+        try {
+            // the address it is at: loaded again — a route of the page (#/cart) would not be, its menus left open
+            Response response = url.toString().equals(page.url()) ? again(page, url) : opened(page, url);
+            settle(page);
+            return PageOutliner.read(page, response == null ? 0 : response.status());
+        } finally {
+            opening = false;
+        }
     }
 
     private static Response opened(Page page, URI url) {
@@ -149,17 +159,28 @@ final class SiteExplorer {
         return PageOutliner.read(page, 0);
     }
 
+    void onlyReadOnceOpened(Page page) {
+        onlyRead(page);
+        opensFreely = true;
+    }
+
+    /** Whether what the page sends goes: the page left for another, as a form sent does, is no page opening. */
+    private boolean letsThrough(boolean aFormSent) {
+        return !onlyReads || opensFreely && opening && !aFormSent;
+    }
+
     void onlyRead(Page page) {
         onlyReads = true;
+        opensFreely = false;
         if (guarded) return;
         guarded = true;
         BrowserContext context = page.context();
         context.route(url -> true, route -> {
-            if (!onlyReads) {
+            String method = route.request().method().toUpperCase(Locale.ROOT);
+            if (letsThrough(route.request().isNavigationRequest() && !READS.contains(method))) {
                 route.resume();
                 return;
             }
-            String method = route.request().method().toUpperCase(Locale.ROOT);
             // a live channel's fallback, once its WebSocket goes nowhere: opened again and again, each left waiting
             if (LIVE_CHANNEL.matcher(route.request().url()).find()) {
                 route.abort("blockedbyclient");
@@ -176,9 +197,16 @@ final class SiteExplorer {
             }
             route.abort("blockedbyclient");
         });
-        // a WebSocket never connected to the server: what the page sends on it goes nowhere
+        // a WebSocket not connected to the server: what the page sends on it goes nowhere; one a page opened with stays
+        // connected, and what the page sends on it later is held
         context.routeWebSocket(url -> true, socket -> {
-            if (!onlyReads) socket.connectToServer();
+            if (!letsThrough(false)) return;
+            WebSocketRoute server = socket.connectToServer();
+            socket.onMessage(message -> {
+                if (!letsThrough(false)) return;
+                if (message.text() != null) server.send(message.text());
+                else server.send(message.binary());
+            });
         });
     }
 

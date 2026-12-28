@@ -505,6 +505,14 @@ public final class PlaywrightBrowser implements Browser {
     }
 
     @Override
+    public void onlyReadOnceOpened() throws BrowserException {
+        onOwner(() -> {
+            explorer.onlyReadOnceOpened(page);
+            return null;
+        });
+    }
+
+    @Override
     public void letWrite() {
         explorer.letWrite();
     }

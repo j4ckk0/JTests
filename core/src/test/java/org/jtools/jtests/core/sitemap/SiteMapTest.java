@@ -210,6 +210,9 @@ class SiteMapTest {
         assertEquals("/item", PageKey.of(URI.create("https://www.shop.example"), "https://shop.example/item"), "www. or not, the same site");
         assertNull(PageKey.of(ORIGIN, "https://other.example/cart"), "another site");
         assertNull(PageKey.of(ORIGIN, "/prices.pdf"), "a file");
+        assertEquals("/cart", PageKey.of(ORIGIN, "https://shop.example:443/cart"), "https' own port, written or not");
+        assertEquals("/cart", PageKey.of(URI.create("http://shop.example:8080"), "https://shop.example:8443/cart"), "a site gone to https");
+        assertNull(PageKey.of(URI.create("http://127.0.0.1:3000"), "http://127.0.0.1:8080/cart"), "another application on the same host");
         assertNull(PageKey.of(ORIGIN, "mailto:shop@example.com"));
     }
 
@@ -447,6 +450,38 @@ class SiteMapTest {
         assertFalse(outcome.map().complete(), "a page read before its scripts drew it shows no link");
         assertTrue(outcome.note().startsWith("No page was found beyond"), outcome.note());
         assertFalse(SiteMapper.stoppedAtTheLogin(outcome.note()), "the login went through");
+    }
+
+    @Test
+    void aPageOfSettingsWithAPasswordFieldIsNotTheLoginPageAgain() throws Exception {
+        for (boolean loginAgain : new boolean[] {false, true}) {
+            FakeShop shop = new FakeShop() {
+                @Override
+                public boolean asksForLogin() { return super.asksForLogin() || path.equals("/orders"); }
+
+                @Override
+                public PageOutline visit(URI url) {
+                    PageOutline read = super.visit(url);
+                    if (!path.equals("/orders")) return read;
+                    OutlineField password = new OutlineField("textbox \"Password\"", "password", true);
+                    List<OutlineField> fields = loginAgain ? List.of(new OutlineField("textbox \"Username\"", "", true), password)
+                            : List.of(new OutlineField("textbox \"Mail server\"", "", false), password);
+                    return new PageOutline(read.url(), read.status(), read.title(), read.headings(), read.controls(),
+                            List.of(new OutlineForm("", fields, "button \"Save\"")), read.links(), read.openers());
+                }
+            };
+            SiteMapper.Outcome outcome = mapped(shop);
+            assertEquals(loginAgain, outcome.note().startsWith("The site logged JTests out at /orders"), outcome.note());
+            assertEquals(!loginAgain, outcome.map().knows("/orders/1"), "the pages behind it");
+        }
+    }
+
+    @Test
+    void theDaysOfACalendarAreOfOneFamily() {
+        assertEquals("/calendar/#/#/#?…", PageKey.family("/calendar/2027/01/31?…"));
+        assertEquals("/projects/3/tasks/#", PageKey.family("/projects/3/tasks/7"), "each project's own tasks");
+        assertEquals("/orders/#", PageKey.family("/orders/12"));
+        assertNull(PageKey.family("/calendar/2027/week"));
     }
 
     @Test
