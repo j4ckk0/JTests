@@ -37,6 +37,9 @@ section as the notes.
   went on. A value the field does not take leaves the test as it was, and says so.
 - *Analyse the site* maps the page a login leads to on a site that shows it as the login form's answer, at the form's own
   address, and the pages its links lead to; until now it left them out.
+- *Analyse the site* says that its map is partial, and why, when a page its links lead to did not open or lies too deep, when
+  some of a page's menus or links could not be tried, or when it saw no page beyond the one after the login; until now it said
+  that every page was there, and Build then refused the addresses it had missed. Analyse again a site mapped before.
 - Building a proposed test that sends a form no longer lets a link on the way there act on the site: what it sends is
   stopped, and a link that does something rather than lead to its page is told, as for a test that only opens pages.
 - A demo no longer stops now and then at a step that worked, when the page is left just as the step's frame is removed.

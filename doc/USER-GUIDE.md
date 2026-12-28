@@ -159,6 +159,8 @@ At each step the model gets the part of the map that matters — what most pages
 the step and the way there from the page it is on —, with your **notes** on the site, and the test's first page,
 where it starts after the login: "go back to the home page" goes there from a page without the site's menu. Against
 a map that reached every page its links lead to, an address it does not know is refused, but that first page.
+The map says when it is partial, and why: a page that did not open or lies too deep, menus or links that could not be
+tried, nothing found beyond the page after the login. Against a partial map no address is refused.
 
 ![Build: the site and its map, the test, the chat that built it, and its actions](images/build.png)
 

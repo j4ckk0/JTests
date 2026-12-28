@@ -39,6 +39,8 @@ import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.port.Browser.OutlineField;
 import org.jtools.jtests.core.port.Browser.OutlineForm;
+import org.jtools.jtests.core.port.Browser.OutlineLink;
+import org.jtools.jtests.core.port.Browser.OutlineOpener;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.LanguageModel.ModelException;
 import org.jtools.jtests.core.port.ModelRequest;
@@ -408,13 +410,57 @@ class SiteMapTest {
             };
             SiteMapper.Outcome outcome = SiteMapper.map(shop, URI.create("https://shop.example/"), LOGIN, CLOCK, quiet());
             if (from == 2) {
-                assertEquals("", outcome.note(), "one page left out, the others mapped");
+                assertEquals("Pages its links lead to were not read: /orders.", outcome.note(), "one page left out, the others mapped");
+                assertFalse(outcome.map().complete(), "an address it does not know may be the page left out");
                 assertTrue(!outcome.map().knows("/orders") && outcome.map().knows("/profile") && outcome.map().knows("/lunch"), outcome.map().keys().toString());
             } else {
                 assertEquals("The site stopped answering: the pages found until then are mapped.", outcome.note());
                 assertEquals(List.of("/", "/home", "/orders"), outcome.map().keys());
             }
         }
+    }
+
+    /** A page of the shop with those links and those buttons that open something, the others as they are. */
+    private static FakeShop shopWhose(String page, List<OutlineLink> links, List<OutlineOpener> openers) {
+        return new FakeShop() {
+            @Override
+            public PageOutline visit(URI url) { return changed(super.visit(url)); }
+
+            @Override
+            public PageOutline outline() { return changed(super.outline()); }
+
+            private PageOutline changed(PageOutline read) {
+                if (!loggedIn || !path.equals(page)) return read;
+                return new PageOutline(read.url(), read.status(), read.title(), read.headings(), read.controls(), read.forms(), links, openers);
+            }
+        };
+    }
+
+    private static SiteMapper.Outcome mapped(Browser shop) throws Exception {
+        return SiteMapper.map(shop, URI.create("https://shop.example/"), LOGIN, CLOCK, quiet());
+    }
+
+    @Test
+    void isNotCompleteWhenItSawNothingBeyondThePageAfterTheLogin() throws Exception {
+        SiteMapper.Outcome outcome = mapped(shopWhose("/home", List.of(), List.of()));
+        assertEquals(List.of("/", "/home"), outcome.map().keys());
+        assertFalse(outcome.map().complete(), "a page read before its scripts drew it shows no link");
+        assertTrue(outcome.note().startsWith("No page was found beyond"), outcome.note());
+        assertFalse(SiteMapper.stoppedAtTheLogin(outcome.note()), "the login went through");
+    }
+
+    @Test
+    void isNotCompleteWhenItLeftLinksOrMenusUntried() throws Exception {
+        List<OutlineLink> scripted = new ArrayList<>(List.of(new OutlineLink(0, "Orders", "/orders", "https://shop.example/orders", true)));
+        for (int i = 1; i <= SiteMapper.MAX_CLICKS + 1; i++) scripted.add(new OutlineLink(i, "Tile " + i, "#", "https://shop.example/home#", true));
+        assertFalse(mapped(shopWhose("/home", scripted, List.of())).map().complete(), "more links a script follows than are clicked");
+
+        List<OutlineLink> links = List.of(new OutlineLink(0, "Orders", "/orders", "https://shop.example/orders", true));
+        List<OutlineOpener> menus = new ArrayList<>();
+        for (int i = 0; i < SiteMapper.MAX_OPENERS; i++) menus.add(new OutlineOpener(i, "Menu " + i));
+        assertTrue(mapped(shopWhose("/home", links, menus)).map().complete(), "each menu opened");
+        menus.add(new OutlineOpener(menus.size(), "One more"));
+        assertFalse(mapped(shopWhose("/home", links, menus)).map().complete(), "a menu left closed");
     }
 
     @SuppressWarnings("unchecked")
