@@ -487,6 +487,11 @@ public final class PlaywrightBrowser implements Browser {
     }
 
     @Override
+    public String follow(OutlineWay way) throws BrowserException {
+        return onOwner(() -> explorer.follow(page, way));
+    }
+
+    @Override
     public PageOutline expand(OutlineOpener opener) throws BrowserException {
         return onOwner(() -> explorer.expand(page, opener));
     }

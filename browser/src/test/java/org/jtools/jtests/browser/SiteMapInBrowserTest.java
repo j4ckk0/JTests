@@ -63,7 +63,7 @@ class SiteMapInBrowserTest {
             System.out.println("The fixture shop mapped in " + (System.nanoTime() - started) / 1_000_000 + " ms, " + map.keys().size() + " pages");
 
             assertEquals(List.of("/home", "/orders", "/help", "/profile", "/help#/faq", "/help#/hours", "/settings", "/reports", "/reports/new",
-                    "/reports/templates"), map.keys(), outcome.note());
+                    "/reports/templates", "/contact"), map.keys(), outcome.note());
             assertTrue(map.page("/home").orElseThrow().links().contains(new SiteMap.Link("Settings", "/settings")), "the script's link, clicked");
             assertTrue(map.page("/help").orElseThrow().links().contains(new SiteMap.Link("Reports", "/reports")), "the menu's link, once it is opened");
             assertEquals(List.of("Help", "Questions"), map.page("/help#/faq").orElseThrow().headings(), "a route of the page, as it shows it");
@@ -88,7 +88,9 @@ class SiteMapInBrowserTest {
             assertFalse(asked.contains("POST /reports/preview"), "the write a button named like none sends, stopped: " + asked);
             assertFalse(asked.contains("POST /reports/drafts"), "a form sent by a button named like none, stopped: " + asked);
             assertFalse(asked.contains("GET /logout"), "never the way out: " + asked);
-            assertFalse(asked.contains("GET /contact"), "never a button that is no menu: " + asked);
+            assertFalse(asked.contains("POST /contact"), "the form of a page a button leads to, never sent: " + asked);
+            assertTrue(map.page("/help#/faq").orElseThrow().links().contains(new SiteMap.Link("Contact us", "/contact", "button")),
+                    "a button that leads to a page, on a page linked to hardly any other");
             assertEquals(List.of("POST /login"), asked.stream().filter(request -> request.startsWith("POST")).toList(), "no form sent but the login: " + asked);
             String written = SiteMapMarkdown.write(map);
             assertFalse(written.contains(FixtureApplication.USERNAME) || written.contains(FixtureApplication.PASSWORD), written);

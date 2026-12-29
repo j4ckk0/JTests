@@ -137,7 +137,8 @@ It works in three modes, from one page, **Build**:
   stack trace, the site and the browser.
 
 **Analyse the site** maps a site once, for the model to know its pages: JTests logs in out of sight with the login
-given for the session and follows the site's links, four links or buttons deep. It opens menus, tabs and lists for
+given for the session and follows the site's links, four links or buttons deep; on a site browsed by buttons, it
+presses those of its navigation and its menus, then the others of a page that links to hardly any. It opens menus, tabs and lists for
 the links they hold, takes the routes of a single-page application (`#/cart`) as pages, and visits three pages of a
 numbered kind (`/orders/12`, a calendar's `/calendar/2027/01/31`). It fills forms — with the same values each time: *Test*, `test@example.com`, today's
 date, a box checked, a list's first choice — and presses their buttons for the sub-forms and pages they show (*Next*,

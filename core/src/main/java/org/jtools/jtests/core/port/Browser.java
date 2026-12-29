@@ -248,10 +248,17 @@ public interface Browser extends AutoCloseable {
     /**
      * What the site map keeps of a page: its address, the HTTP status it was served with (0 when the page changed
      * without one, as a script's page does), its title and headings, its visible buttons and fields, its forms, its
-     * links, and the buttons in view that open a menu, a tab or a list. Never what a field holds.
+     * links, the buttons in view that open a menu, a tab or a list, and those that may lead to a page. Never what a
+     * field holds.
      */
     record PageOutline(String url, int status, String title, List<String> headings, List<String> controls, List<OutlineForm> forms,
-                       List<OutlineLink> links, List<OutlineOpener> openers) {
+                       List<OutlineLink> links, List<OutlineOpener> openers, List<OutlineWay> ways) {
+        /** A page without buttons that may lead to a page. */
+        public PageOutline(String url, int status, String title, List<String> headings, List<String> controls, List<OutlineForm> forms,
+                           List<OutlineLink> links, List<OutlineOpener> openers) {
+            this(url, status, title, headings, controls, forms, links, openers, List.of());
+        }
+
         /** A page without forms, nor buttons that open something. */
         public PageOutline(String url, int status, String title, List<String> headings, List<String> controls, List<OutlineLink> links) {
             this(url, status, title, headings, controls, List.of(), links, List.of());
@@ -263,6 +270,13 @@ public interface Browser extends AutoCloseable {
      * has none —, that address made absolute, and whether it is in view (only a link in view can be followed by a click).
      */
     record OutlineLink(int index, String name, String href, String address, boolean visible) {}
+
+    /**
+     * A button in view, or a menu's entry, that is no link and may lead to a page all the same: its script says where,
+     * once pressed. By its place among those of the page, its role and name; {@code navigates} when the site says it is
+     * there for that: in its navigation or in a menu.
+     */
+    record OutlineWay(int index, String role, String name, boolean navigates) {}
 
     /**
      * A form in view: its name (empty when it has none), its fields, the button that sends it ({@code button "Save"};
@@ -307,6 +321,11 @@ public interface Browser extends AutoCloseable {
      * in view that has them; none, and nothing is clicked.
      */
     default String follow(OutlineLink link) throws BrowserException {
+        throw new BrowserException("This browser cannot map a site.");
+    }
+
+    /** Presses that button, found again as a link is, and answers the address the browser is at then. */
+    default String follow(OutlineWay way) throws BrowserException {
         throw new BrowserException("This browser cannot map a site.");
     }
 

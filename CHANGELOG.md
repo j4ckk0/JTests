@@ -120,6 +120,10 @@ section as the notes.
   to the length of what the model reads, 3 minutes for a short question and up to 7 for a long one; until now a model
   such as qwen2.5:7b was cut at 3 minutes, often seconds before its answer. A very long page is shortened when Ollama
   runs the model on the processor, so that it is read in that time.
+- **The analysis finds the pages of a site browsed by buttons**: those of its navigation and of its menus are pressed
+  when they are no links, then the other buttons of a page that links to hardly any other, and the map says which button
+  leads where. As with links, none named like an action, a deletion or a way out is pressed, and nothing a press sends
+  reaches the site.
 
 ## 1.7.0
 

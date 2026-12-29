@@ -31,6 +31,7 @@ import org.jtools.jtests.core.port.Browser.OutlineField;
 import org.jtools.jtests.core.port.Browser.OutlineForm;
 import org.jtools.jtests.core.port.Browser.OutlineLink;
 import org.jtools.jtests.core.port.Browser.OutlineOpener;
+import org.jtools.jtests.core.port.Browser.OutlineWay;
 import org.jtools.jtests.core.port.Browser.PageOutline;
 
 /**
@@ -46,6 +47,10 @@ final class PageOutliner {
     static final String LINKS = "a, [role=link]";
     /** The elements among which a button that opens something is found, in the order their places count in. */
     static final String OPENERS = "button, [role=button], [role=tab], summary, [aria-haspopup], [aria-expanded]";
+    /** The elements among which a button that may lead to a page is found, in the order their places count in. */
+    static final String WAYS = "button, [role=button], [role=menuitem]";
+    /** Where a site puts the ways to its pages. */
+    private static final String NAVIGATION = "nav, [role=navigation], [role=menu], [role=menubar]";
     /** The page's forms, in the order their places count in, those in view or not. */
     static final String FORMS = "form, [role=form], [role=search]";
     /** A form's fields, in the order their places count in. */
@@ -88,7 +93,7 @@ final class PageOutliner {
               const control = (e) => roleOf(e) + ' "' + nameOf(e).replace(/"/g, "'") + '"';
             """;
 
-    private static final String SCRIPT = "({links, openers, formsAt, fieldsIn, buttonsIn, headed}) => {\n" + HELPERS + """
+    private static final String SCRIPT = "({links, openers, waysAt, navigation, formsAt, fieldsIn, buttonsIn, headed}) => {\n" + HELPERS + """
               const headings = [...document.querySelectorAll(headed)]
                 .filter(visible).map((e) => tidy(e.innerText)).filter((text) => text);
               const controls = [...document.querySelectorAll('button, input:not([type=hidden]), select, textarea, '
@@ -127,7 +132,14 @@ final class PageOutliner {
                   // a link only when it goes nowhere: a toggle, never a way to a page
                   && (e.tagName !== 'A' || /^(?!#!?\\/)(#|javascript:|$)/i.test(e.getAttribute('href') || '')))
                 .slice(0, 10).map(({ e, index }) => ({ index, name: nameOf(e) }));
-              return { url: location.href, title: document.title, headings, controls, forms, links: found, openers: opening };
+              // a button that only switches something on the page says so; one in a table acts on its row
+              const switches = (e) => ['aria-pressed', 'aria-checked', 'aria-expanded'].some((state) => e.hasAttribute(state));
+              const ways = [...document.querySelectorAll(waysAt)].slice(0, 300).map((e, index) => ({ e, index }))
+                .filter(({ e }) => visible(e) && !e.disabled && e.getAttribute('aria-disabled') !== 'true' && !switches(e) && !opens(e)
+                  && !e.closest('form, a, [role=link], table, [role=grid]') && !e.querySelector('a, [role=link]'))
+                .map(({ e, index }) => ({ index, role: roleOf(e), name: nameOf(e), navigates: !!e.closest(navigation) }))
+                .filter((way) => way.name).slice(0, 40);
+              return { url: location.href, title: document.title, headings, controls, forms, links: found, openers: opening, ways };
             }""";
 
     /**
@@ -151,7 +163,7 @@ final class PageOutliner {
 
     /** The page's outline, served with that HTTP status (0 for none). */
     static PageOutline read(Page page, int status) {
-        Map<?, ?> read = (Map<?, ?>) page.evaluate(SCRIPT, Map.of("links", LINKS, "openers", OPENERS, "formsAt", FORMS, "fieldsIn", FIELDS,
+        Map<?, ?> read = (Map<?, ?>) page.evaluate(SCRIPT, Map.of("links", LINKS, "openers", OPENERS, "waysAt", WAYS, "navigation", NAVIGATION, "formsAt", FORMS, "fieldsIn", FIELDS,
                 "buttonsIn", BUTTONS, "headed", HEADINGS));
         List<OutlineLink> links = new ArrayList<>();
         for (Object item : (List<?>) read.get("links")) {
@@ -175,8 +187,14 @@ final class PageOutliner {
             Map<?, ?> opener = (Map<?, ?>) item;
             openers.add(new OutlineOpener(((Number) opener.get("index")).intValue(), text(opener.get("name"))));
         }
+        List<OutlineWay> ways = new ArrayList<>();
+        for (Object item : (List<?>) read.get("ways")) {
+            Map<?, ?> way = (Map<?, ?>) item;
+            ways.add(new OutlineWay(((Number) way.get("index")).intValue(), text(way.get("role")), text(way.get("name")),
+                    Boolean.TRUE.equals(way.get("navigates"))));
+        }
         return new PageOutline(text(read.get("url")), status, text(read.get("title")), texts(read.get("headings")), texts(read.get("controls")), forms,
-                links, openers);
+                links, openers, ways);
     }
 
     /**

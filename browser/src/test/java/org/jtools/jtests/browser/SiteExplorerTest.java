@@ -37,6 +37,8 @@ import com.sun.net.httpserver.HttpServer;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.port.Browser;
+import org.jtools.jtests.core.sitemap.SiteMap;
+import org.jtools.jtests.core.sitemap.SiteMapper;
 import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
@@ -173,6 +175,63 @@ class SiteExplorerTest {
                 }
                 assertFalse(posted.contains("/sent"), "a form the page sends on its own is stopped");
             }
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    /** A site of one script's page, whose bar, list and menu are buttons: not one link. */
+    private static final String BUTTONS_ONLY = """
+            <!DOCTYPE html><title>Fleet</title><main></main>
+            <div id="bar"><button data-to="/">Vehicles</button><button data-to="/reports">Reports</button><button data-to="/settings">Settings</button>
+              <button aria-haspopup="menu" onclick="menu.hidden = false">Account</button></div>
+            <ul id="menu" role="menu" hidden><li role="menuitem" data-to="/profile">Profile</li><li role="menuitem" data-to="/out">Log out</li></ul>
+            <script>
+              const main = document.querySelector('main');
+              const show = () => {
+                const at = location.pathname;
+                fetch('/shown?at=' + at);
+                main.innerHTML = '<h1>Page ' + at + '</h1>' + (at === '/' ? '<button onclick="send(1)">Zoom in</button><button onclick="send(2)">Delete all</button>'
+                    + '<button onclick="send(3)">Send a command</button><div><button data-to="/vehicle/1">Details</button></div><div><button data-to="/vehicle/2">Details</button></div>'
+                  : at.startsWith('/reports') ? '<nav><div role="button" data-to="/reports/trips">Trips</div><div role="button" data-to="/reports/stops">Stops</div></nav>' : '');
+              };
+              const send = (n) => fetch('/sent/' + n, { method: 'POST' });
+              document.addEventListener('click', (e) => { const to = e.target.dataset.to; if (to) { history.pushState({}, '', to); show(); } });
+              show();
+            </script>
+            """;
+
+    @Test
+    void findsThePagesOfASiteBrowsedByButtonsAlone() throws Exception {
+        List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/", exchange -> {
+            asked.add(exchange.getRequestMethod() + " " + exchange.getRequestURI());
+            byte[] body = BUTTONS_ONLY.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "text/html; charset=utf-8");
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        try (Browser browser = PlaywrightBrowser.launcher(PlaywrightInstallation.find(), true).launchToMap()) {
+            SiteMap map = SiteMapper.map(browser, URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/"), Credentials.none(),
+                    java.time.Clock.systemDefaultZone(), new SiteMapper.Progress() {
+                        @Override
+                        public void at(String key, int pagesFound) {}
+
+                        @Override
+                        public boolean stopAsked() { return false; }
+
+                        @Override
+                        public boolean leaveAlone(int seconds) { return false; }
+                    }).map();
+            assertEquals(java.util.Set.of("/", "/reports", "/reports/trips", "/reports/stops", "/settings", "/profile"), java.util.Set.copyOf(map.keys()));
+            List<SiteMap.Link> links = map.page("/").orElseThrow().links();
+            assertTrue(links.contains(new SiteMap.Link("Reports", "/reports", "button")), links.toString());
+            assertEquals("Account", links.stream().filter(link -> link.to().equals("/profile")).findFirst().orElseThrow().menu());
+            assertTrue(map.page("/settings").orElseThrow().links().contains(new SiteMap.Link("Reports", "/reports", "button")), "the bar is on every page");
+            assertTrue(asked.stream().noneMatch(one -> one.startsWith("POST") || one.contains("/out") || one.contains("/vehicle/")), asked.toString());
         } finally {
             server.stop(0);
         }

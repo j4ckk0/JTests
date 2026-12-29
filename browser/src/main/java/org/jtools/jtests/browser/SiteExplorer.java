@@ -39,6 +39,7 @@ import org.jtools.jtests.core.port.Browser.BrowserException;
 import org.jtools.jtests.core.port.Browser.OutlineForm;
 import org.jtools.jtests.core.port.Browser.OutlineLink;
 import org.jtools.jtests.core.port.Browser.OutlineOpener;
+import org.jtools.jtests.core.port.Browser.OutlineWay;
 import org.jtools.jtests.core.port.Browser.PageOutline;
 
 /**
@@ -131,7 +132,20 @@ final class SiteExplorer {
         OutlineLink same = link.index() < now.size() && sameLink(now.get(link.index()), link) ? now.get(link.index())
                 : now.stream().filter(other -> other.visible() && sameLink(other, link)).findFirst().orElse(null);
         if (same == null) return page.url();
-        page.locator(PageOutliner.LINKS).nth(same.index()).click(new Locator.ClickOptions().setTimeout(FOLLOW_MS));
+        return ledBy(page, page.locator(PageOutliner.LINKS).nth(same.index()));
+    }
+
+    String follow(Page page, OutlineWay way) {
+        List<OutlineWay> now = PageOutliner.read(page, 0).ways().stream()
+                .filter(other -> other.name().equals(way.name()) && other.role().equals(way.role())).toList();
+        if (now.isEmpty()) return page.url();
+        OutlineWay same = now.stream().filter(other -> other.index() == way.index()).findFirst().orElse(now.getFirst());
+        return ledBy(page, page.locator(PageOutliner.WAYS).nth(same.index()));
+    }
+
+    /** The address the browser is at once that element is clicked. */
+    private static String ledBy(Page page, Locator element) {
+        element.click(new Locator.ClickOptions().setTimeout(FOLLOW_MS));
         try {
             page.waitForLoadState(LoadState.LOAD, new Page.WaitForLoadStateOptions().setTimeout(FOLLOW_MS));
         } catch (PlaywrightException stillLoading) {

@@ -51,12 +51,13 @@ import org.jtools.jtests.core.port.Browser.BrowserException;
 import org.jtools.jtests.core.port.Browser.OutlineForm;
 import org.jtools.jtests.core.port.Browser.OutlineLink;
 import org.jtools.jtests.core.port.Browser.OutlineOpener;
+import org.jtools.jtests.core.port.Browser.OutlineWay;
 import org.jtools.jtests.core.port.Browser.PageOutline;
 import org.jtools.jtests.core.port.Browser.TooManyRequests;
 
 /**
  * A site's pages found as a person browsing it would find them, out of sight: the site opened and logged in, its links
- * followed (clicked when a script follows them), its menus, tabs and lists opened, its forms filled
+ * followed (clicked when a script follows them), the buttons of its navigation pressed, its menus, tabs and lists opened, its forms filled
  * ({@link FormValues}) and their buttons pressed for the sub-forms and pages they show — {@value #MAX_DEPTH} deep,
  * {@value #MAX_PAGES} pages at most. Mapping changes nothing on the site beyond what opening its pages does: once logged in, whatever
  * is clicked, the browser sends reads only ({@link Browser#onlyReadOnceOpened}), a write a button sent is stopped and told on its form, and a browser that cannot keep to reads presses no form. Never
@@ -76,6 +77,8 @@ public final class SiteMapper {
      * whose menu is on every page.
      */
     static final int MAX_OPENERS = 4;
+    /** A page whose links and navigation lead to fewer pages than that has its other buttons pressed, for the pages they may lead to. */
+    static final int FEW_PAGES = 3;
     /** How many pages of one family — {@code /orders/12}, {@code /orders/13}… — are visited: they show one page with other data. */
     static final int PER_FAMILY = 3;
     static final Duration MAX_TIME = Duration.ofMinutes(3);
@@ -164,8 +167,12 @@ public final class SiteMapper {
     private final Set<String> opened = new HashSet<>();
     /** The links a script follows that led to no page: a site's menu, on every page, is tried once. */
     private final Set<String> ledNowhere = new HashSet<>();
+    /** Where each button that is a way to a page led, by its role and name: a bar on every page is tried once; empty for nowhere. */
+    private final Map<String, String> waysLed = new HashMap<>();
     /** The pages read, whose menus, scripts' links and forms are still to be tried. */
     private final Queue<Visit> toTry = new ArrayDeque<>();
+    /** The pages tried that hold buttons not said to be navigation: pressed last, with the time the rest left. */
+    private final Queue<Visit> toPress = new ArrayDeque<>();
     private Instant deadline;
     /** The form of the login page, by which that page is known again; null when it has none. */
     private OutlineForm loginForm;
@@ -239,13 +246,15 @@ public final class SiteMapper {
         Visit landing = loggedIn ? queue.peek() : null;
         int failures = 0;
         // every page its links reach is read first, then what each shows is tried: a map stopped by its time knows the site's breadth
-        while (!queue.isEmpty() || !toTry.isEmpty()) {
+        while (!queue.isEmpty() || !toTry.isEmpty() || !toPress.isEmpty()) {
             if (progress.stopAsked()) return outcome(analysedAt, "Stopped: the pages found until then are mapped.");
             if (clock.instant().isAfter(deadline)) return outcome(analysedAt, "The analysis took " + MAX_TIME.toMinutes() + " minutes: it stops there.");
             boolean full = pages.size() >= MAX_PAGES;
             if (full && toTry.isEmpty()) break;
             boolean trying = full || queue.isEmpty();
-            Visit visit = trying ? toTry.poll() : queue.poll();
+            boolean pressing = trying && toTry.isEmpty();
+            Visit visit = pressing ? toPress.poll() : trying ? toTry.poll() : queue.poll();
+            if (pressing && !leadsToFew(visit.key())) continue;
             PageOutline outline;
             boolean asShown = false;
             try {
@@ -273,8 +282,9 @@ public final class SiteMapper {
             String key = key(outline.url());
             if (trying) {
                 // the page tried is the one read: a site may answer another by now
-                if (visit.key().equals(key)) tryOut(outline, key, visit.depth());
-                else triedInPart = true;
+                if (!visit.key().equals(key)) triedInPart = true;
+                else if (pressing) pressButtons(outline, key, visit.depth());
+                else tryOut(outline, key, visit.depth());
                 continue;
             }
             if (key == null || pages.containsKey(key)) continue;
@@ -289,6 +299,7 @@ public final class SiteMapper {
                 else toTry.add(new Visit(outline.url(), key, visit.depth()));
             }
         }
+        if (toPress.stream().anyMatch(visit -> leadsToFew(visit.key()))) triedInPart = true;
         return outcome(analysedAt, queue.isEmpty() ? leftOut(loggedIn) : MAX_PAGES + " pages mapped: the map stops there.");
     }
 
@@ -361,7 +372,7 @@ public final class SiteMapper {
 
     /** Whether a page shows more than its links' addresses say: links a script follows, buttons that open something, forms. */
     private boolean hasToTry(PageOutline outline, int depth) {
-        return !openers(outline).isEmpty() || outline.links().stream().anyMatch(link -> link.visible() && !followsAnAddress(link.href()))
+        return !openers(outline).isEmpty() || !outline.ways().isEmpty() || outline.links().stream().anyMatch(link -> link.visible() && !followsAnAddress(link.href()))
                 || onlyReads && depth < MAX_DEPTH && outline.forms().stream().anyMatch(FormValues::fillable);
     }
 
@@ -374,6 +385,20 @@ public final class SiteMapper {
         if (onlyReads && depth < MAX_DEPTH && outline.forms().stream().anyMatch(FormValues::fillable)) {
             pages.put(key, pressForms(page, outline, depth));
         }
+        if (outline.ways().stream().anyMatch(way -> !way.navigates())) toPress.add(new Visit(outline.url(), key, depth));
+    }
+
+    /** Whether a page is linked to hardly any other: its site may be browsed by buttons it does not say are its navigation. */
+    private boolean leadsToFew(String key) {
+        return pages.get(key).links().stream().map(SiteMap.Link::to).distinct().count() < FEW_PAGES;
+    }
+
+    /** The page's buttons its site does not say are its navigation pressed, those that lead to another page added to its links. */
+    private void pressButtons(PageOutline outline, String key, int depth) throws BrowserException {
+        Found found = new Found();
+        found.links.addAll(pages.get(key).links());
+        takeWays(outline.ways().stream().filter(way -> !way.navigates()).toList(), null, outline, key, depth, found);
+        pages.put(key, pages.get(key).withLinks(found.links));
     }
 
     /**
@@ -389,6 +414,7 @@ public final class SiteMapper {
                 return found.links;
             }
         }
+        if (!takeWays(outline.ways().stream().filter(OutlineWay::navigates).toList(), null, outline, key, depth, found)) return found.links;
         List<OutlineOpener> openers = openers(outline);
         openers.stream().skip(MAX_OPENERS).map(OutlineOpener::name).forEach(leftClosed::add);
         for (OutlineOpener opener : openers.subList(0, Math.min(MAX_OPENERS, openers.size()))) {
@@ -423,9 +449,56 @@ public final class SiteMapper {
                     }
                 }
             }
+            List<OutlineWay> entries = open.ways().stream().filter(OutlineWay::navigates)
+                    .filter(way -> outline.ways().stream().noneMatch(before -> sameWay(before, way))).toList();
+            if (!takeWays(entries, opener, outline, key, depth, found)) return found.links;
         }
         return found.links;
     }
+
+    /**
+     * The buttons that lead to another page kept as the page's links are, each pressed — its menu opened first —, then
+     * the page opened again; one tried on another page is not pressed again, and leads where it led there. Never one
+     * named like an action, and nothing it sends reaches the site; false when the page could not be opened again.
+     */
+    private boolean takeWays(List<OutlineWay> ways, OutlineOpener opener, PageOutline outline, String key, int depth, Found found) throws BrowserException {
+        if (!onlyReads) return true;
+        for (OutlineWay way : ways) {
+            String name = reading.text(way.name());
+            // several of one name act each on its own item: where one leads does not say where the others do
+            boolean several = ways.stream().filter(other -> sameWay(other, way)).count() > 1;
+            if (name.isEmpty() || several && !way.navigates() || risky(name, "") || ACTS.matcher(name).lookingAt()) continue;
+            String to = waysLed.get(way.role() + " " + way.name());
+            if (to == null) {
+                if (found.clicks >= MAX_CLICKS || depth >= MAX_DEPTH || progress.stopAsked() || clock.instant().isAfter(deadline)) {
+                    triedInPart = true;
+                    return true;
+                }
+                found.clicks++;
+                String address;
+                try {
+                    if (opener != null) browser.expand(opener);
+                    address = browser.follow(way);
+                } catch (BrowserException notFollowed) {
+                    address = outline.url();
+                }
+                to = key(address);
+                if (to == null || to.equals(key)) to = "";
+                waysLed.put(way.role() + " " + way.name(), to);
+                if (!to.isEmpty()) enqueue(address, to, depth + 1);
+                if (!backTo(outline.url(), List.of())) {
+                    triedInPart = true;
+                    return false;
+                }
+            }
+            if (to.isEmpty() || to.equals(key)) continue;
+            SiteMap.Link kept = new SiteMap.Link(name, to, way.role()).inTheMenu(opener == null ? "" : reading.text(opener.name()));
+            if (!found.links.contains(kept) && found.links.size() < MAX_LINKS) found.links.add(kept);
+        }
+        return true;
+    }
+
+    private static boolean sameWay(OutlineWay one, OutlineWay other) { return one.role().equals(other.role()) && one.name().equals(other.name()); }
 
     /** A link of the page kept, and the page it leads to queued — clicked first when a script follows it, after its menu is opened; false when the page could not be opened again. */
     private boolean take(OutlineLink link, OutlineOpener opener, PageOutline outline, String key, int depth, Found found) {
