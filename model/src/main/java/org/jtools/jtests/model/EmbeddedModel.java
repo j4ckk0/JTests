@@ -57,7 +57,7 @@ public final class EmbeddedModel implements LanguageModel, AutoCloseable {
     /**
      * A small model on a laptop's processor: the page it is given is kept short, for its speed more than its context.
      * A step's question with this much of a dense page is some 8,500 tokens, answered in about two and a half minutes
-     * on a laptop, within the time an answer may take ({@link OpenAiCompatibleModel#TIMEOUT}).
+     * on a laptop, within the time an answer may take ({@link OpenAiCompatibleModel#LONGEST_WAIT}).
      */
     static final int MAX_PAGE_CHARS = 14_000;
     /** Its context, in tokens: the prompt, the page and the answer. */

@@ -366,7 +366,7 @@ models to download…*.
 | Model | What it needs | Where what it reads goes |
 |---|---|---|
 | **An integrated one** (downloaded or imported) | llama.cpp and a GGUF model: *Download a model…*, or both downloaded and imported ([MODELS.md](MODELS.md)) | stays on your computer |
-| **Ollama** | Ollama running, and a model pulled (`ollama pull qwen3:1.7b`); on a computer without a graphics card, qwen3:1.7b answers within JTests' 3-minute limit, qwen3:4b may not | your computer |
+| **Ollama** | Ollama running, and a model pulled (`ollama pull qwen3:1.7b`); on a computer without a graphics card, qwen3:1.7b answers in a minute or two, a larger model in several: JTests waits 3 minutes, up to 7 when the page is long, and shortens the longest pages | your computer |
 | **An OpenAI-compatible server** (vLLM, llama.cpp, LM Studio…) | its address, a model, a key if it asks one | that server: your network, or the internet if its address is there |
 | **Claude** | an API key (typed, or `ANTHROPIC_API_KEY`) | Anthropic |
 

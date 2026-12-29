@@ -116,6 +116,10 @@ section as the notes.
   small site takes a little longer, since its pages are opened twice.
 - *Analyse the site* no longer clicks a language's name (*Français*, *Deutsch*…): on a site that keeps the language for
   the account, it changed it.
+- **A larger model on a computer without a graphics card has the time to answer**: JTests waits for an answer according
+  to the length of what the model reads, 3 minutes for a short question and up to 7 for a long one; until now a model
+  such as qwen2.5:7b was cut at 3 minutes, often seconds before its answer. A very long page is shortened when Ollama
+  runs the model on the processor, so that it is read in that time.
 
 ## 1.7.0
 

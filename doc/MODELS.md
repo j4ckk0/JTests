@@ -8,7 +8,7 @@ links were checked on 2026-12-13.
 
 | Your computer | A good choice |
 |---|---|
-| No graphics card, 16 GB of memory or more | **Qwen3-1.7B** (`qwen3:1.7b` in [Ollama](#ollama-a-model-on-your-computer-step-by-step)): it answers within JTests' 3-minute limit for each answer. Qwen3-4B may not, on the processor alone. |
+| No graphics card, 16 GB of memory or more | **Qwen3-1.7B** (`qwen3:1.7b` in [Ollama](#ollama-a-model-on-your-computer-step-by-step)): it answers in a minute or two. A larger model takes several on the processor alone: JTests waits 3 minutes for an answer, up to 7 when the page is long, and gives it the longest pages shortened. |
 | A graphics card with 8 GB or more | **Qwen3-4B** or **Qwen3-8B** (Ollama or a server): better at finding the right element. |
 | Online | **Claude**: the best at finding elements and naming pages; what JTests reads of the site goes to Anthropic. |
 
@@ -16,7 +16,7 @@ A small model misses elements at times. Analysing the site first (*Analyse the s
 help it the most.
 
 A small model also writes on without stopping at times. Each answer has a length it may take, far beyond what it
-needs: past it, the model is stopped long before the 3-minute limit, and JTests says so: ask again. On a server
+needs: past it, the model is stopped long before the time JTests waits, and JTests says so: ask again. On a server
 other than Ollama, a model's reasoning, when on, counts in that length.
 
 ## Ollama: a model on your computer, step by step

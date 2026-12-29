@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -115,6 +116,33 @@ class ModelClientsTest {
         ModelException stopped = assertThrows(ModelException.class,
                 () -> new OpenAiCompatibleModel("Ollama", cut, "qwen3:1.7b", "", Server.OLLAMA, null).answer(ModelRequest.text("s", "q", 20)));
         assertTrue(stopped.getMessage().startsWith("Ollama was stopped: its answer ran past the 20 tokens it may take."), stopped.getMessage());
+    }
+
+    @Test
+    void waitsLongerForTheAnswerToALongQuestion() {
+        assertEquals(OpenAiCompatibleModel.SHORTEST_WAIT, OpenAiCompatibleModel.waitFor(ModelRequest.text("s", "q")));
+        assertEquals(Duration.ofSeconds(60 + 250), OpenAiCompatibleModel.waitFor(ModelRequest.text("s".repeat(4_000), "q".repeat(6_000))),
+                "the instructions are read too");
+        assertEquals(OpenAiCompatibleModel.LONGEST_WAIT, OpenAiCompatibleModel.waitFor(ModelRequest.text("s", "q".repeat(100_000))));
+    }
+
+    @Test
+    void givesAShorterPageToAModelOllamaRunsOnTheProcessor() throws Exception {
+        String onProcessor = serve(200, "{\"models\":[{\"name\":\"other:7b\",\"size\":100,\"size_vram\":100},"
+                + "{\"name\":\"qwen2.5:7b\",\"size\":6915411148,\"size_vram\":0},{\"name\":\"llava:latest\",\"size\":100,\"size_vram\":40}]}");
+        int whole = new OpenAiCompatibleModel("The server", onProcessor, "qwen2.5:7b", "", Server.OTHER, null).maxTreeAndElementsChars();
+        for (String slow : List.of("qwen2.5:7b", "llava")) {
+            OpenAiCompatibleModel model = new OpenAiCompatibleModel("Ollama", onProcessor, slow, "", Server.OLLAMA, null);
+            assertEquals(OpenAiCompatibleModel.MAX_PAGE_CHARS_ON_PROCESSOR, model.maxTreeAndElementsChars(), slow);
+            assertEquals(OpenAiCompatibleModel.MAX_PAGE_CHARS_ON_PROCESSOR, model.maxPageChars(), slow);
+        }
+        for (String fastOrUnknown : List.of("other:7b", "not-loaded")) {
+            assertEquals(whole, new OpenAiCompatibleModel("Ollama", onProcessor, fastOrUnknown, "", Server.OLLAMA, null).maxTreeAndElementsChars(),
+                    fastOrUnknown);
+        }
+        server.stop(0);
+        String silent = serve(500, "not JSON");
+        assertEquals(whole, new OpenAiCompatibleModel("Ollama", silent, "qwen2.5:7b", "", Server.OLLAMA, null).maxTreeAndElementsChars());
     }
 
     @Test

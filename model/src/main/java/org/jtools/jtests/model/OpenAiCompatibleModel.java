@@ -49,12 +49,28 @@ import org.jtools.jtests.core.port.ModelRequest;
  */
 public final class OpenAiCompatibleModel implements LanguageModel {
 
-    /** How long an answer is waited for: a local model on a laptop can take a minute over a long page. */
-    static final Duration TIMEOUT = Duration.ofSeconds(180);
+    /** How long an answer to a short question is waited for. */
+    static final Duration SHORTEST_WAIT = Duration.ofMinutes(3);
+    /** How long an answer is waited for at most, however long the question. */
+    static final Duration LONGEST_WAIT = Duration.ofMinutes(7);
+    /**
+     * How fast a question is read at the slowest, in characters a second: a 7B model on a laptop's processor reads some
+     * 20 tokens a second, and a page's selectors take a token every two characters.
+     */
+    private static final int READ_PER_SECOND = 40;
+    /** What an answer takes beyond the reading of its question: loading the model, then writing. */
+    private static final Duration LOADING_AND_WRITING = Duration.ofMinutes(1);
+    /**
+     * How much of a page a model running on the processor is given: what it reads within {@link #LONGEST_WAIT}.
+     */
+    static final int MAX_PAGE_CHARS_ON_PROCESSOR = EmbeddedModel.MAX_PAGE_CHARS;
     private static final String CHAT_ROUTE = "/v1/chat/completions";
     private static final String MODELS_ROUTE = "/v1/models";
     /** How long a list of models is waited for: the server answers it from what it holds. */
     private static final Duration LIST_TIMEOUT = Duration.ofSeconds(15);
+    /** Ollama's own route: the models it holds in memory, and how much of each is on a graphics card. */
+    private static final String LOADED_ROUTE = "/api/ps";
+    private static final Duration LOADED_TIMEOUT = Duration.ofSeconds(2);
 
     /** What serves the model: what may be asked of it beyond the OpenAI API's common part. */
     public enum Server {
@@ -103,7 +119,8 @@ public final class OpenAiCompatibleModel implements LanguageModel {
         if (server != Server.OTHER) body.put("temperature", 0);
         body.put("max_tokens", request.answerTokens());
         body.put("messages", List.of(Map.of("role", "system", "content", request.system()), Map.of("role", "user", "content", userContent)));
-        HttpRequest.Builder post = HttpRequest.newBuilder(chatUrl).timeout(TIMEOUT)
+        Duration wait = waitFor(request);
+        HttpRequest.Builder post = HttpRequest.newBuilder(chatUrl).timeout(wait)
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(Json.write(body)));
         if (!apiKey.isEmpty()) post.header("Authorization", "Bearer " + apiKey);
@@ -111,7 +128,7 @@ public final class OpenAiCompatibleModel implements LanguageModel {
         try {
             response = http.send(post.build(), HttpResponse.BodyHandlers.ofString());
         } catch (HttpTimeoutException slow) {
-            throw new ModelException(name + " gave no answer within " + TIMEOUT.toSeconds() + " s: a smaller model answers faster.");
+            throw new ModelException(name + " gave no answer within " + wait.toSeconds() + " s: a smaller model answers faster.");
         } catch (ConnectException refused) {
             throw new ModelException(name + " does not answer at " + chatUrl.resolve("/") + (server == Server.OLLAMA
                     ? ": is Ollama started (ollama serve)?" : ": is the server started, and is this its address?"));
@@ -123,6 +140,59 @@ public final class OpenAiCompatibleModel implements LanguageModel {
             throw new ModelException("Interrupted while " + name + " was answering.");
         }
         return contentOf(response, request);
+    }
+
+    /**
+     * How long this request's answer is waited for, by the length of what is read: a server says nothing until it has
+     * read the whole question, so a model at work and one that is stuck look the same.
+     */
+    static Duration waitFor(ModelRequest request) {
+        long read = (request.system().length() + request.question().length()) / READ_PER_SECOND;
+        Duration wait = LOADING_AND_WRITING.plusSeconds(read);
+        if (wait.compareTo(SHORTEST_WAIT) < 0) return SHORTEST_WAIT;
+        return wait.compareTo(LONGEST_WAIT) > 0 ? LONGEST_WAIT : wait;
+    }
+
+    @Override
+    public int maxPageChars() {
+        return runsOnTheProcessor() ? MAX_PAGE_CHARS_ON_PROCESSOR : LanguageModel.super.maxPageChars();
+    }
+
+    @Override
+    public int maxTreeAndElementsChars() {
+        return runsOnTheProcessor() ? MAX_PAGE_CHARS_ON_PROCESSOR : LanguageModel.super.maxTreeAndElementsChars();
+    }
+
+    /**
+     * Whether Ollama runs this model without a graphics card's memory, or with less than half of it there. Asked each
+     * time, for Ollama may load it elsewhere the next time. False when it cannot tell: not loaded yet, or another server.
+     */
+    private boolean runsOnTheProcessor() {
+        if (server != Server.OLLAMA) return false;
+        HttpRequest.Builder get = HttpRequest.newBuilder(URI.create(url() + LOADED_ROUTE)).timeout(LOADED_TIMEOUT).GET();
+        if (!apiKey.isEmpty()) get.header("Authorization", "Bearer " + apiKey);
+        try {
+            HttpResponse<String> response = http.send(get.build(), HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200 || !(Json.parse(response.body()) instanceof Map<?, ?> loaded)
+                    || !(loaded.get("models") instanceof List<?> models)) return false;
+            for (Object one : models) {
+                if (one instanceof Map<?, ?> held && isThisModel(held.get("name")) && held.get("size") instanceof Number size
+                        && held.get("size_vram") instanceof Number onCard) {
+                    return onCard.doubleValue() < size.doubleValue() / 2;
+                }
+            }
+            return false;
+        } catch (IOException | RuntimeException unknown) {
+            return false; // the question itself, asked next, says what is wrong
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
+    /** Ollama lists {@code llama3.2} as {@code llama3.2:latest}. */
+    private boolean isThisModel(Object listed) {
+        return model.equals(listed) || (model + ":latest").equals(listed);
     }
 
     private static HttpClient client(SSLContext tls) {
