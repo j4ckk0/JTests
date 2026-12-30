@@ -133,6 +133,10 @@ section as the notes.
   when they are no links, then the other buttons of a page that links to hardly any other, and the map says which button
   leads where. As with links, none named like an action, a deletion or a way out is pressed, and nothing a press sends
   reaches the site.
+- **A small model follows a request in French far more often than before**: it is told a short French request in its
+  own English, which it is asked for first, in about a second. The request is told in French, as before, when that English
+  loses a name, a figure or a text between quotes, or makes an order a check; a value to type is never translated. A
+  larger model reads your French as it is.
 
 ## 1.7.0
 

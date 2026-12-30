@@ -28,6 +28,7 @@ import org.jtools.jtests.core.build.chat.ChatReader;
 import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.plan.PlanStep;
 import org.jtools.jtests.core.plan.TestPlan;
+import org.jtools.jtests.core.prompt.Wording;
 
 /**
  * The test Build works on: its name, the site's address and origin, its login and the page it starts from, what
@@ -46,6 +47,8 @@ final class TestDraft {
     private String request = "";
     /** What the model works toward now: the message being worked on alone, its steps added after those there are. */
     private String goal = "";
+    /** How the model is told the goal; null until it is first asked for a step of it. */
+    private Wording wording;
     /** The expected result awaited is one the user asked for: see {@link #askForCheck}. */
     private boolean checkAsked;
     /** Whether a check was added since the goal was asked: a request that opens with a check has it then. */
@@ -75,6 +78,7 @@ final class TestDraft {
         siteId = site;
         request = asked;
         goal = asked;
+        wording = null;
         checkAdded = false;
         url = address;
         origin = siteOrigin;
@@ -103,6 +107,7 @@ final class TestDraft {
         siteId = "";
         request = "";
         goal = "";
+        wording = null;
         url = null;
         origin = null;
         loginSteps = List.of();
@@ -124,6 +129,7 @@ final class TestDraft {
     void askMore(String more) {
         request = request.isBlank() ? more : request + "\nThen: " + more;
         goal = more;
+        wording = null;
         checkAdded = false;
         proposal = null;
         feedback = "";
@@ -179,6 +185,7 @@ final class TestDraft {
     /** What the model is asked for now — what replaces a step —, the test's own record left as it is. */
     void ask(String now) {
         goal = now;
+        wording = null;
         feedback = "";
         checkAsked = false;
         checkAdded = false;
@@ -285,6 +292,10 @@ final class TestDraft {
     String request() { return request; }
 
     String goal() { return goal; }
+
+    Wording wording() { return wording; }
+
+    void wording(Wording told) { wording = told; }
 
     URI url() { return url; }
 

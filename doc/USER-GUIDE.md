@@ -221,6 +221,8 @@ an OpenAI-compatible server, or Claude ([MODELS.md](MODELS.md) says which suits 
 three steps). A small model on the processor, such as Qwen3-1.7B, guides simple flows; a larger one, or Claude,
 guides better. A 1.2.0 `-with-model` distribution keeps working, and its `llm/`, copied beside a later JTests' jar,
 is listed in *Language model* too.
+A short request in French is put in English for a small model, by that model, before it looks for the step; the chat keeps
+your words, and a value to type is typed as you wrote it. Put a value between quotes when it could be read as a word.
 
 ### Requirements
 

@@ -102,7 +102,7 @@ public final class StepPrompt {
      */
     public static ModelRequest next(String request, boolean loggedIn, String firstPage, List<BrowserStep> done, String changes, String siteMap,
                                     PageSnapshot page, String feedback, int maxPage) {
-        return next(request, loggedIn, firstPage, done, changes, siteMap, page, feedback, maxPage, false);
+        return next(Wording.of(request), loggedIn, firstPage, done, changes, siteMap, page, feedback, maxPage, false);
     }
 
     /**
@@ -110,7 +110,7 @@ public final class StepPrompt {
      * model heeds it, since it otherwise clicks the element that shows what is to be verified. A check of another page
      * is reached first.
      */
-    public static ModelRequest next(String request, boolean loggedIn, String firstPage, List<BrowserStep> done, String changes, String siteMap,
+    public static ModelRequest next(Wording request, boolean loggedIn, String firstPage, List<BrowserStep> done, String changes, String siteMap,
                                     PageSnapshot page, String feedback, int maxPage, boolean checkAsked) {
         return question(request, loggedIn, firstPage, done, changes, siteMap, page, feedback, maxPage, checkAsked ? CHECK_ASKED : "");
     }
@@ -119,7 +119,7 @@ public final class StepPrompt {
      * The question for the expected result of the step just done: one check of what it changed on the page
      * ({@code changes}, empty for none), which the test makes after that step. The page is the one the step left.
      */
-    public static ModelRequest expectedOf(String request, List<BrowserStep> done, BrowserStep last, String changes, PageSnapshot page,
+    public static ModelRequest expectedOf(Wording request, List<BrowserStep> done, BrowserStep last, String changes, PageSnapshot page,
                                           String feedback, int maxPage) {
         String task = "\nThe step just done: " + last.describe() + " — " + last.caption() + "\n"
                 + "Do not propose the next step. Propose ONE check that proves this step worked, on the page as it is now:\n"
@@ -128,10 +128,10 @@ public final class StepPrompt {
         return question(request, false, "", done, changes, "", page, feedback, maxPage, task);
     }
 
-    private static ModelRequest question(String request, boolean loggedIn, String firstPage, List<BrowserStep> done, String changes,
+    private static ModelRequest question(Wording request, boolean loggedIn, String firstPage, List<BrowserStep> done, String changes,
                                          String siteMap, PageSnapshot page, String feedback, int maxPage, String task) {
         StringBuilder question = new StringBuilder();
-        question.append("Request of the person:\n").append(request.strip()).append("\n\n");
+        question.append("Request of the person:\n").append(request.text().strip()).append("\n\n");
         question.append("Steps done so far:\n");
         if (loggedIn) question.append("- Logged in (the test's login is done: never log in again).\n");
         if (done.isEmpty() && !loggedIn) question.append("(none)\n");
@@ -156,7 +156,7 @@ public final class StepPrompt {
         String elementsShown = wholeLines(elements, Math.max(half, maxPage - tree.length()));
         question.append("ARIA snapshot").append(cutNote(tree, treeShown)).append(":\n")
                 .append("<<<PAGE DATA\n").append(treeShown).append("\nPAGE DATA>>>\n");
-        List<String> best = elements.isBlank() ? List.of() : ElementMatches.best(request, elements);
+        List<String> best = elements.isBlank() ? List.of() : ElementMatches.best(request.words(), elements);
         if (!best.isEmpty()) {
             question.append("The elements whose words match the request best (look at these first):\n<<<PAGE DATA\n")
                     .append(String.join("\n", best)).append("\nPAGE DATA>>>\n");

@@ -39,6 +39,7 @@ import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.prompt.PageChanges;
 import org.jtools.jtests.core.prompt.SiteMapPrompt;
 import org.jtools.jtests.core.prompt.StepPrompt;
+import org.jtools.jtests.core.prompt.Wording;
 import org.jtools.jtests.core.sitemap.PageKey;
 import org.jtools.jtests.core.sitemap.SiteMap;
 import org.jtools.jtests.core.step.BrowserStep;
@@ -84,6 +85,7 @@ final class StepAsker {
         boolean absentAllowed = expecting ? draft.isCheckAsked() : ChatReader.asksToVerify(draft.goal());
         String refusal = draft.feedback();
         String firstPage = firstPage(draft.plan());
+        Wording wording = wording(draft, model);
         for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
             Browser.PageSnapshot snapshot = browser.snapshot();
             Browser.PageSnapshot page = new Browser.PageSnapshot(site.scrub(snapshot.url()), site.scrub(snapshot.title()),
@@ -91,13 +93,19 @@ final class StepAsker {
             List<BrowserStep> done = PlanStep.statements(draft.steps());
             String changes = draft.pageBefore() == null ? "" : PageChanges.between(draft.pageBefore(), page.ariaTree());
             String answer = model.answer(expecting
-                    ? StepPrompt.expectedOf(draft.goal(), done, draft.last().action(), changes, page, refusal, model.maxTreeAndElementsChars())
-                    : StepPrompt.next(draft.goal(), !site.testHasNoLogin(), site.scrub(firstPage), done, changes,
-                            SiteMapPrompt.section(map, draft.goal(), page.url(), model.isSmall()),
+                    ? StepPrompt.expectedOf(wording, done, draft.last().action(), changes, page, refusal, model.maxTreeAndElementsChars())
+                    : StepPrompt.next(wording, !site.testHasNoLogin(), site.scrub(firstPage), done, changes,
+                            SiteMapPrompt.section(map, wording.words(), page.url(), model.isSmall()),
                             page, refusal, model.maxTreeAndElementsChars(), draft.awaitsItsCheck()));
             try {
+                NextStep parsed = StepParser.parse(answer, site.origin());
+                if (fillsATranslation(parsed, draft.goal(), wording)) {
+                    wording = Wording.of(draft.goal());
+                    draft.wording(wording);
+                    throw new InvalidStepException("A fill's value is written exactly as the person wrote it: never translate it.");
+                }
                 NextStep next = FittingAction.typing(
-                        ListedElement.named(StepParser.parse(answer, site.origin()), page.elements(), draft.goal(), browser, site::scrub),
+                        ListedElement.named(parsed, page.elements(), draft.goal(), browser, site::scrub),
                         StepParser.valueIn(answer), draft.goal(), browser);
                 return new Asked(checked(next, expecting, absentAllowed, browser, page.ariaTree(), done,
                         draft.plan().firstStepNumber(), map, firstPage, page.url(), draft.goal()), page.elements());
@@ -108,6 +116,33 @@ final class StepAsker {
             }
         }
         return new Asked(new NextStep.Refused(refusal), "");
+    }
+
+    /**
+     * How the model is told the request: in its English for a small model, asked once for a request in French, unless
+     * that is no faithful one — it lost a name or a value, or made an order a check or a check an order.
+     */
+    private static Wording wording(TestDraft draft, LanguageModel model) {
+        if (draft.wording() != null) return draft.wording();
+        String goal = draft.goal();
+        Wording wording = Wording.of(goal);
+        if (model.isSmall() && Wording.isToTranslate(goal)) {
+            try {
+                wording = Wording.translated(goal, model.answer(Wording.translationOf(goal)))
+                        .filter(english -> ChatReader.asksToVerify(english.text()) == ChatReader.asksToVerify(goal)).orElse(wording);
+            } catch (ModelException none) {
+                LOG.info(() -> "request told as it is, not translated: " + none.getMessage()); // the step, asked next, says what is wrong
+            }
+        }
+        draft.wording(wording);
+        return wording;
+    }
+
+    /** Whether a fill types a word of the request's English that the person did not write: "bonjour" typed as "hello". */
+    static boolean fillsATranslation(NextStep next, String goal, Wording wording) {
+        if (!(next instanceof NextStep.Proposed(BrowserStep step)) || step.action() != StepAction.FILL || step.value() == null) return false;
+        String value = step.value().strip().toLowerCase(Locale.ROOT);
+        return !value.isEmpty() && wording.text().toLowerCase(Locale.ROOT).contains(value) && !goal.toLowerCase(Locale.ROOT).contains(value);
     }
 
     /**

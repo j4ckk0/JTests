@@ -1233,6 +1233,56 @@ class ChatAndLibraryTest {
         assertTrue(asked.stream().noneMatch(question -> question.contains("is not one of the pages JTests found")), "its link names it: it is offered, so taken");
     }
 
+    /** What a model is asked for "{sentence}", its answers those, "done" after them: its English is asked of a small one. */
+    private static List<String> askedFor(String sentence, boolean small, Path folder, String... answers) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        java.util.Queue<String> next = new java.util.ArrayDeque<>(List.of(answers));
+        List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
+        LanguageModel scripted = new LanguageModel() {
+            @Override
+            public String answer(ModelRequest request) {
+                asked.add(request.question());
+                String answer = next.poll();
+                return answer != null ? answer : "{\"action\":\"done\",\"summary\":\"Done.\"}";
+            }
+
+            @Override
+            public String describe() { return "fake"; }
+
+            @Override
+            public boolean isSmall() { return small; }
+        };
+        JTests jtests = new JTests(visible -> new BuildSessionTest.FakeBrowser(), settings -> scripted, ModelSettingsStore.inMemory(), workbench);
+        jtests.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        jtests.createTest(workbench.sites().save("", "Shop", "https://app.example/home").id(), "French");
+        jtests.chat(sentence);
+        awaitEnd(jtests);
+        return asked;
+    }
+
+    @Test
+    void tellsASmallModelAFrenchRequestInEnglish(@TempDir Path folder) throws Exception {
+        List<String> small = askedFor("Ouvre les commandes", true, folder.resolve("small"), "Open the orders");
+        assertEquals("Ouvre les commandes", small.getFirst(), "its English, asked once");
+        assertTrue(small.get(1).startsWith("Request of the person:\nOpen the orders\n"), small.get(1));
+        assertEquals(1, small.stream().filter("Ouvre les commandes"::equals).count());
+
+        List<String> larger = askedFor("Ouvre les commandes", false, folder.resolve("larger"));
+        assertTrue(larger.getFirst().startsWith("Request of the person:\nOuvre les commandes\n"), "a larger model reads French");
+
+        List<String> check = askedFor("Va voir les commandes", true, folder.resolve("check"), "Check that the orders are shown");
+        assertTrue(check.get(1).startsWith("Request of the person:\nVa voir les commandes\n"), "an order made a check is no translation: " + check.get(1));
+    }
+
+    @Test
+    void neverTypesTheEnglishOfAValue(@TempDir Path folder) throws Exception {
+        List<String> asked = askedFor("Saisis bonjour dans le message", true, folder, "Enter hello in the message",
+                "{\"action\":\"fill\",\"target\":{\"by\":\"label\",\"text\":\"Message\"},\"value\":\"hello\",\"caption\":\"Write it\"}");
+        assertTrue(asked.get(1).startsWith("Request of the person:\nEnter hello in the message\n"), asked.get(1));
+        assertTrue(asked.get(2).startsWith("Request of the person:\nSaisis bonjour dans le message\n"), asked.get(2));
+        assertTrue(asked.get(2).contains("written exactly as the person wrote it"), asked.get(2));
+    }
+
     @Test
     void tellsTheSitesPagesWhenAnAddressIsMadeUp() {
         SiteMap map = new SiteMap("https://www.saucedemo.com", "2026-12-09 10:00", "", List.of(
