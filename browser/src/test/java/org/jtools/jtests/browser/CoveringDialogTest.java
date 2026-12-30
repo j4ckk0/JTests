@@ -89,6 +89,23 @@ class CoveringDialogTest {
         }
     }
 
+    @Test
+    void closesADialogThatOpensAsTheLoginIsSent() throws Exception {
+        String news = VEIL.formatted("News<button " + CLOSES + ">Not now</button>");
+        // by itself after a while, for the test played again, which waits for it; at once when the login's button is reached
+        URI site = page("sending", "<script>let opened = false; const open = () => { if (!opened) { opened = true; document.body.insertAdjacentHTML('beforeend', `"
+                + news + "`) } }; document.querySelector('[type=submit]').addEventListener('mouseover', open); setTimeout(open, 5000)</script>");
+        try (Browser browser = browser(); Browser again = browser()) {
+            Login login = browser.open(site, ALICE);
+            assertTrue(login.loggedIn(), login.message());
+            assertEquals(List.of("button \"Not now\""), clicked(login));
+            assertEquals(1, browser.count(Target.role("heading", "Welcome")));
+            again.openForLoginByHand(site, ALICE);
+            for (BrowserStep step : login.steps()) again.perform(step);
+            assertEquals(1, again.count(Target.role("heading", "Welcome")), "played again");
+        }
+    }
+
     /** The ids of these dialogs' buttons are made up at each load: only a button nothing else tells apart is found by its id. */
     @Test
     void closesADialogAgainWhoseButtonsIdChangesAtEachLoad() throws Exception {

@@ -28,6 +28,7 @@ import com.microsoft.playwright.ElementHandle;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.PlaywrightException;
+import com.microsoft.playwright.TimeoutError;
 import com.microsoft.playwright.options.AriaRole;
 
 import org.jtools.jtests.core.Credentials;
@@ -84,6 +85,8 @@ final class LoginFormFiller {
     private static final double FORM_WAIT_MS = 5_000;
     private static final long GONE_FOR_MS = JUnitTestWriter.LOGIN_GONE_FOR_MS;
     private static final double POLL_MS = 250;
+    /** How long the login's button is pressed before what may have opened over it is looked for. */
+    private static final double PRESSED_MS = 2_000;
 
     private final Page page;
     private final Credentials credentials;
@@ -184,14 +187,37 @@ final class LoginFormFiller {
     /** Sends the form the field belongs to: its submit button, else a button named like one, else Enter in the field. */
     private void submit(Locator field) {
         Locator button = submitButton(field);
-        // a dialog may open while the fields are typed; one that stays takes the click, not the key
-        if (button != null) steps.addAll(CoveringDialog.close(page, button));
-        if (button != null && !CoveringDialog.covers(button)) {
-            steps.add(new BrowserStep(StepAction.CLICK, ownTarget(button), null, "Send the login form."));
+        if (button != null) {
+            // a dialog may open while the fields are typed; one that stays takes the click, not the key
+            steps.addAll(CoveringDialog.close(page, button));
+            if (!CoveringDialog.covers(button)) {
+                BrowserStep sent = new BrowserStep(StepAction.CLICK, ownTarget(button), null, "Send the login form.");
+                if (pressed(button)) {
+                    steps.add(sent);
+                    return;
+                }
+                steps.addAll(CoveringDialog.close(page, button));
+                if (!CoveringDialog.covers(button)) {
+                    button.click();
+                    steps.add(sent);
+                    return;
+                }
+            }
+        }
+        steps.add(new BrowserStep(StepAction.PRESS, ownTarget(field), "Enter", "Send the login form."));
+        field.press("Enter");
+    }
+
+    /** Presses the button; false when a dialog opened over it just then and took the press, which never reached the button. */
+    private static boolean pressed(Locator button) {
+        try {
+            button.click(new Locator.ClickOptions().setTimeout(PRESSED_MS));
+            return true;
+        } catch (TimeoutError notPressed) {
+            if (CoveringDialog.covers(button)) return false;
+            // slow to be ready, and nothing over it: given all its time
             button.click();
-        } else {
-            steps.add(new BrowserStep(StepAction.PRESS, ownTarget(field), "Enter", "Send the login form."));
-            field.press("Enter");
+            return true;
         }
     }
 

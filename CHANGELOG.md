@@ -98,6 +98,8 @@ section as the notes.
   answers it so, and the address was refused as none.
 - JTests logs in on a page that opens a dialog over its login form, a welcome or a choice of cookies: it closes the dialog
   first, a step the test repeats. It never accepts anything for you: a dialog that can only be accepted is left open.
+- JTests logs in when a dialog opens over the login form at the very moment the login is sent: it closes the dialog and
+  sends it again, where the browser waited 15 seconds and gave up.
 - A saved test logs in again on sites that make up their fields' ids at each load, or whose login form shows another
   button first, such as the one that shows the password: it could build, then never log in when run. A test built before
   keeps its old login steps: build it again.
