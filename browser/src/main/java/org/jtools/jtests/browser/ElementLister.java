@@ -229,7 +229,8 @@ final class ElementLister {
         return target(listed, number, locator, way -> true);
     }
 
-    private static Target target(JSHandle listed, int number, Function<Target, Locator> locator, Predicate<Target> usable) {
+    /** The same, by a way that is {@code usable} only. */
+    static Target target(JSHandle listed, int number, Function<Target, Locator> locator, Predicate<Target> usable) {
         Object ways = listed.evaluate("(listed, at) => listed.elements[at] && listed.elements[at].isConnected"
                 + " ? listed.waysTo(listed.elements[at], at) : []", number - 1);
         for (Object each : (List<?>) ways) {

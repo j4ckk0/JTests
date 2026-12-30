@@ -162,8 +162,8 @@ public interface Browser extends AutoCloseable {
     }
 
     /**
-     * The step on what a person presses for it: the label of a box the page hides to draw its own, which the browser
-     * cannot press; as it was for any other. A browser that cannot tell leaves it as it is.
+     * The step on what a person presses for it: the label of a box the page hides to draw its own, the link or the
+     * button whose words a folded menu hides, neither of which the browser can press; as it was for any other. A browser that cannot tell leaves it as it is.
      */
     default BrowserStep pressed(BrowserStep step) throws BrowserException {
         return step;

@@ -284,7 +284,7 @@ public final class PlaywrightBrowser implements Browser {
 
     @Override
     public BrowserStep pressed(BrowserStep step) throws BrowserException {
-        return onOwner(() -> StyledBox.pressed(step, this::locator, credentials));
+        return onOwner(() -> FoldedWords.pressed(StyledBox.pressed(step, this::locator, credentials), page, this::locator, credentials));
     }
 
     @Override

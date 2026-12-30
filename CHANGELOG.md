@@ -109,6 +109,8 @@ section as the notes.
 - Build adds a step where it added none: a box the page hides to draw its own is ticked by its label, as a person does,
   where the browser waited 15 seconds and gave up; a button the model calls a link is found, and the other way round; an
   element the model copies whole from the page's list, with the item it belongs to, is understood.
+- Build presses the link or the button that holds the words the model clicks when a menu folded to its icons hides those
+  words, where the browser waited 15 seconds for them to show and the request stopped there.
 - Build types a value the model gives with a click on a text field — “change the phone number to 6085550000” —, where it
   only clicked the field. Not when the sentence asks for a click.
 - *Analyse the site* finds far more of some sites. It no longer waits 3 seconds at each move for a site that keeps a
