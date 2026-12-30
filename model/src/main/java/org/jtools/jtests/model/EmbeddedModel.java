@@ -32,6 +32,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayDeque;
@@ -60,6 +61,8 @@ public final class EmbeddedModel implements LanguageModel, AutoCloseable {
      * on a laptop, within the time an answer may take ({@link OpenAiCompatibleModel#LONGEST_WAIT}).
      */
     static final int MAX_PAGE_CHARS = 14_000;
+    /** The file of a model under {@link OpenAiCompatibleModel#SMALL} parameters is smaller, in bytes. */
+    private static final long SMALL_FILE = 3_000_000_000L;
     /** Its context, in tokens: the prompt, the page and the answer. */
     static final int CONTEXT_TOKENS = 16_384;
     /**
@@ -112,6 +115,16 @@ public final class EmbeddedModel implements LanguageModel, AutoCloseable {
 
     @Override
     public String describe() { return "the integrated model (" + name + ", llama.cpp)"; }
+
+    /** Told by its file: a model's parameters take some 0.6 byte each, as these models are packed. */
+    @Override
+    public boolean isSmall() {
+        try {
+            return Files.size(model) < SMALL_FILE;
+        } catch (IOException gone) {
+            return false; // the question itself, asked next, says what is wrong
+        }
+    }
 
     @Override
     public int maxPageChars() { return MAX_PAGE_CHARS; }

@@ -140,7 +140,8 @@ It works in three modes, from one page, **Build**:
 given for the session and follows the site's links, four links or buttons deep; on a site browsed by buttons, it
 presses those of its navigation and its menus, then the others of a page that links to hardly any. It opens menus, tabs and lists for
 the links they hold, takes the routes of a single-page application (`#/cart`) as pages, and visits three pages of a
-numbered kind (`/orders/12`, a calendar's `/calendar/2027/01/31`). It fills forms — with the same values each time: *Test*, `test@example.com`, today's
+numbered kind (`/orders/12`, a calendar's `/calendar/2027/01/31`). It reads at most thirty pages, near-copies last: the same page
+with another filter, one more note of many. It fills forms — with the same values each time: *Test*, `test@example.com`, today's
 date, a box checked, a list's first choice — and presses their buttons for the sub-forms and pages they show (*Next*,
 *Add an address*), but never the one that sends the form (*Save*, *Send*, *Publish*…), never a form that asks for a
 password or a file, and never a link like *Log out*, *Reset* or *Delete*. **It changes nothing on the
@@ -150,7 +151,7 @@ it is opened marks it read. Once a page has opened, and so for whatever the anal
 leave: any other request — a form sent, a script's POST, PUT or DELETE, a message on a live connection — is stopped,
 whatever the button is called. A form a page sends by itself is stopped too, and no service worker runs. It writes the site's `site.md`: each page, what it shows — its forms with their fields, a sub-form
 with the button that showed it, what a button sent that it stopped (*button "Preview" → POST /reports/preview*) —,
-where its links lead; then the language model says what each page is for and what people call it (*products*,
+where its links lead, those to a page it had no time to read included; then the language model says what each page is for and what people call it (*products*,
 *catalogue*…). What a menu or a button shows only after asking the site for it with POST or on a live connection is
 missing from the map. A link to another application on the same computer, on another port, is not followed.
 
@@ -158,8 +159,9 @@ missing from the map. A link to another application on the same computer, on ano
 a checkout's — is added with the button that leads there, and the next analysis keeps it. A session where you logged
 in by hand adds nothing: JTests cannot take a login it does not know out of what the pages show.
 
-At each step the model gets the part of the map that matters — what most pages show, said once; the pages that match
-the step and the way there from the page it is on —, with your **notes** on the site, and the test's first page,
+At each step the model gets the part of the map that matters — the pages that match the step and the way
+there from the page it is on; for a small model, those known only by the links to them too; for a larger one, what most pages
+show and where the page open leads —, with your **notes** on the site, and the test's first page,
 where it starts after the login: "go back to the home page" goes there from a page without the site's menu. Against
 a map that reached every page its links lead to, an address it does not know is refused, but that first page.
 The map says when it is partial, and why: a page that did not open or lies too deep, menus or links that could not be

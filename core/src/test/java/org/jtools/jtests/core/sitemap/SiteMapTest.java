@@ -380,8 +380,9 @@ class SiteMapTest {
                 "a script's link clicked, the menu's too; the login scrubbed");
         assertEquals(List.of("button \"Add to cart\" ×2", "textbox \"Search\"", "button \"Export\""), home.controls(), "what the menu shows");
         assertEquals(List.of(new SiteMap.Link("Home", "/home"), new SiteMap.Link("Tea", "/orders/item?…"), new SiteMap.Link("Coffee", "/orders/item?…"),
-                new SiteMap.Link("Order 1", "/orders/1"), new SiteMap.Link("Order 2", "/orders/2"), new SiteMap.Link("Order 3", "/orders/3")),
-                map.page("/orders").orElseThrow().links(), "the orders not visited are not linked to");
+                new SiteMap.Link("Order 1", "/orders/1"), new SiteMap.Link("Order 2", "/orders/2"), new SiteMap.Link("Order 3", "/orders/3"),
+                new SiteMap.Link("Order 4", "/orders/4"), new SiteMap.Link("Order 5", "/orders/5")),
+                map.page("/orders").orElseThrow().links(), "the orders not visited are named by their links; the page that is not there is not");
         SiteMap.Page signIn = map.page("/").orElseThrow();
         assertEquals(List.of(new SiteMap.Form("", List.of("textbox \"Username\" (required)", "textbox \"Password\" (password, required)"), "button \"Sign in\"")),
                 signIn.forms());
@@ -775,7 +776,7 @@ class SiteMapTest {
         assertFalse(map.knows("/secret"), "never a page the model made up");
         assertEquals("", maps.analysis("shop").note());
 
-        String section = org.jtools.jtests.core.prompt.SiteMapPrompt.section(map, "go to the repository page", "https://shop.example/home");
+        String section = org.jtools.jtests.core.prompt.SiteMapPrompt.section(map, "go to the repository page", "https://shop.example/home", true);
         assertTrue(section.contains("The site: A shop of {{username}}'s"), section);
         assertTrue(section.contains("Pages that match the step:\n- /orders — See the orders made."), "a name the site never shows finds its page: " + section);
     }
@@ -789,7 +790,7 @@ class SiteMapTest {
                     List.of("page " + i, "products " + i)));
         }
         SiteMap large = new SiteMap("https://shop.example", "2026-12-09 10:00", "", pages, "The repository page is /page7.", "A shop.", "fake");
-        String section = org.jtools.jtests.core.prompt.SiteMapPrompt.section(large, "open the products page", "https://shop.example/page3");
+        String section = org.jtools.jtests.core.prompt.SiteMapPrompt.section(large, "open the products page", "https://shop.example/page3", true);
         assertTrue(section.endsWith("The person's notes on this site:\nThe repository page is /page7.\n"), section);
         assertTrue(section.length() <= 2400, "short, for a small model: " + section.length());
     }
@@ -914,20 +915,76 @@ class SiteMapTest {
     }
 
     @Test
-    void tellsWhatMostPagesShowOnceAndTheWayToThePageAStepNames() {
+    void tellsTheWayToThePageAStepNamesAndNothingOfThePageOpen() {
         List<SiteMap.Page> pages = List.of(
-                new SiteMap.Page("/home", "Shop", List.of("Welcome"), List.of("button \"Open Menu\"", "button \"Sort\""), List.of(new SiteMap.Link("Cart", "/cart"))),
+                new SiteMap.Page("/home", "Shop", List.of("Welcome"), List.of("button \"Open Menu\"", "button \"Sort\""), List.of(new SiteMap.Link("Cart", "/cart"), new SiteMap.Link("Gift cards", "/gifts"))),
                 new SiteMap.Page("/cart", "Shop", List.of("Your cart"), List.of("button \"Open Menu\""), List.of(), List.of(new SiteMap.Link("Checkout", "/checkout", "button")),
                         "", List.of(), false),
                 new SiteMap.Page("/checkout", "Shop", List.of("Your information"), List.of("button \"Open Menu\""),
                         List.of(new SiteMap.Form("", List.of("textbox \"First Name\""), "button \"Continue\"")), List.of(), "", List.of(), true));
         SiteMap map = new SiteMap("https://shop.example", "2026-12-09 10:00", "", pages, "");
-        String section = org.jtools.jtests.core.prompt.SiteMapPrompt.section(map, "fill in your information", "https://shop.example/home");
-        assertTrue(section.contains("On most pages: button \"Open Menu\"\n"), section);
-        assertTrue(section.contains("This page: /home — Shop — Welcome — button \"Sort\"\n"), "said once, not with each page: " + section);
+        String section = org.jtools.jtests.core.prompt.SiteMapPrompt.section(map, "fill in your information", "https://shop.example/home", true);
+        assertFalse(section.contains("Open Menu") || section.contains("Sort"), "the question shows the page open itself: " + section);
         assertTrue(section.contains("- /checkout — Shop — Your information — form: textbox \"First Name\" → button \"Continue\" "
                 + "(from this page: the link \"Cart\", then button \"Checkout\")"), section);
         assertTrue(section.contains("The pages of the site (each one its links lead to; one behind a button or a form once a test reached it)"), section);
+        String larger = org.jtools.jtests.core.prompt.SiteMapPrompt.section(map, "fill in your information", "https://shop.example/home", false);
+        assertTrue(larger.contains("On most pages: button \"Open Menu\"\n") && larger.contains("This page: /home — Shop — Welcome — button \"Sort\"\n")
+                && larger.contains("Its links: \"Cart\" → /cart; \"Gift cards\" → /gifts\n"), "a larger model makes use of it: " + larger);
+
+        assertEquals(java.util.Map.of("/gifts", List.of("Gift cards")), map.unread());
+        assertTrue(org.jtools.jtests.core.prompt.SiteMapPrompt.section(map, "Open the gift cards", "https://shop.example/cart", true).contains("- /gifts — Gift cards"),
+                "a page the analysis saw a link to, and had no time to read");
+        assertFalse(org.jtools.jtests.core.prompt.SiteMapPrompt.section(map, "Open the gift cards", "https://shop.example/cart", false).contains("- /gifts"),
+                "a larger model is misled by it");
+        assertEquals(map, SiteMapMarkdown.read(SiteMapMarkdown.write(map)), "the map's file keeps it");
+    }
+
+    @Test
+    void tellsAFewOfTheDaysACalendarLinksTo() {
+        List<SiteMap.Link> days = new ArrayList<>(List.of(new SiteMap.Link("Calendar", "/calendar")));
+        for (int day = 1; day <= 31; day++) days.add(new SiteMap.Link("Day " + day, "/calendar/2027/01/" + day));
+        SiteMap map = new SiteMap("https://shop.example", "2026-12-30 10:00", "", List.of(new SiteMap.Page("/", "Shop", List.of(), List.of(), days)), "");
+        assertEquals(1 + SiteMap.UNREAD_PER_FAMILY, map.unread().size(), map.unread().toString());
+        assertEquals(List.of("Calendar"), map.unread().get("/calendar"));
+    }
+
+    /** The shop, the pages at /home and /orders given these links. */
+    private static FakeShop shopLinking(List<OutlineLink> home, List<OutlineLink> orders) {
+        return new FakeShop() {
+            @Override
+            public PageOutline outline() { return with(super.outline()); }
+
+            @Override
+            public PageOutline visit(URI url) { return with(super.visit(url)); }
+
+            private PageOutline with(PageOutline read) {
+                List<OutlineLink> links = path.equals("/home") ? home : path.equals("/orders") ? orders : List.of();
+                return new PageOutline(read.url(), read.status(), read.title(), read.headings(), read.controls(), read.forms(), links, List.of());
+            }
+        };
+    }
+
+    @Test
+    void namesWhatAPageAloneLeadsToAndReadsCopiesLast() throws Exception {
+        List<OutlineLink> menu = new ArrayList<>(List.of(new OutlineLink(0, "Orders", "/orders", "https://shop.example/orders", true)));
+        for (int i = 1; i < SiteMapper.MAX_LINKS; i++) menu.add(new OutlineLink(i, "Topic " + (char) ('A' + i), "/t" + (char) ('a' + i), "https://shop.example/t" + (char) ('a' + i), true));
+        List<OutlineLink> orders = new ArrayList<>(menu);
+        for (String own : List.of("/late", "/late?x=1", "/teams")) {
+            orders.add(new OutlineLink(orders.size(), "Own " + own.replaceAll("\\W+", " ").strip(), own, "https://shop.example" + own, true));
+        }
+        SiteMap map = mapped(shopLinking(menu, orders)).map();
+        assertTrue(map.page("/orders").orElseThrow().links().contains(new SiteMap.Link("Own teams", "/teams")), "the menu does not take its place");
+        assertTrue(map.keys().indexOf("/teams") < map.keys().indexOf("/late?…") || !map.keys().contains("/late?…"), map.keys().toString());
+    }
+
+    @Test
+    void tellsThePagesOfAKind() {
+        assertEquals("/map", PageKey.kind("/map?…"));
+        assertEquals("/notes/#", PageKey.kind("/notes/nFFUmwrpcc5tAH8YMf8hVw"));
+        assertEquals("/calendar/2027/01", PageKey.kind("/calendar/2027/01?…"));
+        assertEquals("/orders/#/lines", PageKey.kind("/orders/…/lines"));
+        assertEquals("/settings/notifications-by-mail", PageKey.kind("/settings/notifications-by-mail"), "a name, however long");
     }
 
     private static SiteMapper.Progress quiet() {

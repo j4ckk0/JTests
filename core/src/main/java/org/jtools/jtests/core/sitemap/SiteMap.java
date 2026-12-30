@@ -44,6 +44,8 @@ public record SiteMap(String origin, String analysedAt, String stoppedShort, Lis
     /** On how many pages at least, and on what share of them, a button or a link is the site's own rather than a page's. */
     static final int SHARED_PAGES = 3;
     static final double SHARED_SHARE = 0.6;
+    /** How many pages of a family that the analysis did not read are told. */
+    static final int UNREAD_PER_FAMILY = 5;
 
     /**
      * A page: its key, title, headings, the buttons and fields in view — {@code button "Add to cart" ×6} when six
@@ -207,6 +209,25 @@ public record SiteMap(String origin, String analysedAt, String stoppedShort, Lis
         String family = PageKey.family(key);
         return family == null ? null
                 : pages.stream().map(Page::key).filter(known -> family.equals(PageKey.family(known))).findFirst().orElse(null);
+    }
+
+    /**
+     * The pages links lead to that the analysis did not read, by their key, each with the names its links give it; a
+     * few of each family — a fourth order, a fifth —, never a calendar's every day.
+     */
+    public Map<String, List<String>> unread() {
+        Map<String, List<String>> unread = new LinkedHashMap<>();
+        Map<String, Integer> families = new HashMap<>();
+        for (Page page : pages) {
+            for (Link link : page.links()) {
+                if (link.name().isEmpty() || page(link.to()).isPresent()) continue;
+                String family = PageKey.family(link.to());
+                if (family != null && !unread.containsKey(link.to()) && families.merge(family, 1, Integer::sum) > UNREAD_PER_FAMILY) continue;
+                List<String> names = unread.computeIfAbsent(link.to(), key -> new ArrayList<>());
+                if (!names.contains(link.name())) names.add(link.name());
+            }
+        }
+        return unread;
     }
 
     public List<String> keys() { return pages.stream().map(Page::key).toList(); }

@@ -214,6 +214,9 @@ class SitesTrialTest {
 
         @Override
         public int maxTreeAndElementsChars() { return model.maxTreeAndElementsChars(); }
+
+        @Override
+        public boolean isSmall() { return model.isSmall(); }
     }
 
     private static void trial() throws Exception {

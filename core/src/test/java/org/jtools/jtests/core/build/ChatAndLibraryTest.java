@@ -1198,6 +1198,42 @@ class ChatAndLibraryTest {
     }
 
     @Test
+    void goesToAPageALinkNamesThoughTheAnalysisDidNotReadIt(@TempDir Path folder) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        java.util.Queue<String> answers = new java.util.ArrayDeque<>(List.of(
+                "{\"action\":\"navigate\",\"value\":\"https://app.example/calendar\",\"caption\":\"Go to the calendar\"}"));
+        List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
+        LanguageModel scripted = new LanguageModel() {
+            @Override
+            public String answer(ModelRequest request) {
+                asked.add(request.question());
+                String next = answers.poll();
+                return next != null ? next : "{\"action\":\"done\",\"summary\":\"Done.\"}";
+            }
+
+            @Override
+            public String describe() { return "fake"; }
+
+            @Override
+            public boolean isSmall() { return true; }
+        };
+        JTests jtests = new JTests(visible -> new BuildSessionTest.FakeBrowser(), settings -> scripted, ModelSettingsStore.inMemory(), workbench);
+        jtests.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        Site site = workbench.sites().save("", "Shop", "https://app.example/home");
+        SiteMap map = new SiteMap("https://app.example", "2026-12-30 10:00", "", List.of(new SiteMap.Page("/home", "Home", List.of("Welcome"), List.of(),
+                List.of(new SiteMap.Link("Calendar", "/calendar")))), "");
+        assertTrue(map.complete(), "nothing else is missing");
+        workbench.workspace().writeSiteMap(site.id(), SiteMapMarkdown.write(map));
+
+        jtests.createTest(site.id(), "OpenCalendar");
+        jtests.chat("Open the calendar");
+
+        assertEquals(List.of("Go to the calendar"), captions(awaitEnd(jtests)));
+        assertTrue(asked.getFirst().contains("- /calendar — Calendar"), asked.getFirst());
+        assertTrue(asked.stream().noneMatch(question -> question.contains("is not one of the pages JTests found")), "its link names it: it is offered, so taken");
+    }
+
+    @Test
     void tellsTheSitesPagesWhenAnAddressIsMadeUp() {
         SiteMap map = new SiteMap("https://www.saucedemo.com", "2026-12-09 10:00", "", List.of(
                 new SiteMap.Page("/inventory.html", "Swag Labs", List.of("Products"), List.of(), List.of()),

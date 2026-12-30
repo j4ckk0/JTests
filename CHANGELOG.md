@@ -47,6 +47,11 @@ section as the notes.
 - *Analyse the site* says that its map is partial, and why, when a page its links lead to did not open or lies too deep, when
   some of a page's menus or links could not be tried, or when it saw no page beyond the one after the login; until now it said
   that every page was there, and Build then refused the addresses it had missed. Analyse again a site mapped before.
+- **The site's map names the pages the analysis saw a link to and had no time to read**, by the words of their links;
+  until now they were left out. Build goes to them, and tells a small model of them. The analysis reads near-copies of a page last — the same
+  page with another filter, other notes of one kind —, so that its thirty pages show more of the site, and keeps what a
+  page alone leads to when the site's menu is long. A small model, under five billion parameters, is no longer told twice
+  what the page open shows. With a larger model, what Build tells of the map stays as it was, which served it better. Analyse again a site mapped before.
 - Building a proposed test that sends a form no longer lets a link on the way there act on the site: what it sends is
   stopped, and a link that does something rather than lead to its page is told, as for a test that only opens pages.
 - A demo no longer stops now and then at a step that worked, when the page is left just as the step's frame is removed.

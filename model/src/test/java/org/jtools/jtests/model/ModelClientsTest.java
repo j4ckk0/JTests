@@ -146,6 +146,19 @@ class ModelClientsTest {
     }
 
     @Test
+    void knowsASmallModelOfOllamaByItsParameters() throws Exception {
+        String small = serve(200, "{\"model_info\":{\"general.parameter_count\":2031739904}}");
+        assertTrue(new OpenAiCompatibleModel("Ollama", small, "qwen3:1.7b", "", Server.OLLAMA, null).isSmall());
+        assertTrue(requestBody.contains("qwen3:1.7b"), requestBody);
+        assertFalse(new OpenAiCompatibleModel("The server", small, "qwen3:1.7b", "", Server.OTHER, null).isSmall(), "another server is not asked");
+        server.stop(0);
+        assertFalse(new OpenAiCompatibleModel("Ollama", serve(200, "{\"model_info\":{\"general.parameter_count\":7615616512}}"), "qwen2.5:7b", "",
+                Server.OLLAMA, null).isSmall());
+        server.stop(0);
+        assertFalse(new OpenAiCompatibleModel("Ollama", serve(500, "not JSON"), "qwen3:1.7b", "", Server.OLLAMA, null).isSmall(), "not known");
+    }
+
+    @Test
     void listsTheModelsAnOpenAiCompatibleServerServes() throws Exception {
         // what Ollama answers on /v1/models
         String url = serve(200, "{\"object\":\"list\",\"data\":[{\"id\":\"qwen2.5:7b\",\"object\":\"model\"},"

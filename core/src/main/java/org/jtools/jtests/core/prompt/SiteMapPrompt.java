@@ -32,10 +32,14 @@ import org.jtools.jtests.core.sitemap.PageKey;
 import org.jtools.jtests.core.sitemap.SiteMap;
 
 /**
- * The part of a site's map a step's question carries: what the site is for; what most of its pages show, said once;
- * the page the browser is on, with where its links lead; the pages whose words — their names as a model gave them
- * included — match the step best, with the way there from this page; every page the map knows, with what it is for
- * when the map is small; and the user's notes. Short, for a small model reads it beside the page itself.
+ * The part of a site's map a step's question carries: what the site is for; the pages whose words — their names as a
+ * model gave them included — match the step best, with the way there from this page; every page the map knows, with
+ * what it is for when the map is small; and the user's notes.
+ *
+ * <p>Two things differ by the model, for the same line helped the one and misled the other when measured. A small model
+ * is told too the pages the analysis had no time to read, by the words of the links to them. A larger one is told what
+ * most pages show, said once, and the page the browser is on, with where its links lead; a small one takes that for
+ * what is asked, the question showing that page whole already.
  */
 public final class SiteMapPrompt {
 
@@ -50,26 +54,23 @@ public final class SiteMapPrompt {
     /** How many of a page's own buttons and fields, and of a form's fields, a page's line tells. */
     static final int CONTROLS_TOLD = 4;
     static final int FIELDS_TOLD = 5;
+    /** How many of the names its links give a page not read are told. */
+    static final int NAMES_TOLD = 3;
 
     private SiteMapPrompt() {}
 
-    /** The map's part for a step that does {@code goal}, the browser at {@code currentUrl}; empty without a map. */
-    public static String section(SiteMap map, String goal, String currentUrl) {
+    /**
+     * The map's part for a step that does {@code goal}, the browser at {@code currentUrl}; empty without a map.
+     * {@code small}: for a {@linkplain org.jtools.jtests.core.port.LanguageModel#isSmall small model}.
+     */
+    public static String section(SiteMap map, String goal, String currentUrl, boolean small) {
         if (map == null || map.origin().isEmpty() || map.isEmpty() && map.notes().isEmpty()) return "";
         StringBuilder text = new StringBuilder();
         if (!map.summary().isEmpty()) text.append("The site: ").append(map.summary()).append('\n');
         if (!map.isEmpty()) {
             SiteMap.Shared shared = map.shared();
-            if (!shared.isEmpty()) text.append("On most pages: ").append(told(shared)).append('\n');
             String here = map.keyKnown(PageKey.of(URI.create(map.origin()), currentUrl));
-            Optional<SiteMap.Page> current = here == null ? Optional.empty() : map.page(here);
-            current.ifPresent(page -> {
-                text.append("This page: ").append(described(page, shared)).append('\n');
-                if (!page.links().isEmpty()) {
-                    text.append("Its links: ").append(String.join("; ", page.links().stream().map(link -> link.describe() + " → " + shown(link.to())).toList()))
-                            .append('\n');
-                }
-            });
+            if (!small) text.append(pageOpen(map, shared, here));
             Map<String, String> keyOf = new HashMap<>();
             List<String> others = new ArrayList<>();
             for (SiteMap.Page page : map.pages()) {
@@ -78,6 +79,12 @@ public final class SiteMapPrompt {
                 others.add(line);
                 keyOf.put(line.strip(), page.key());
             }
+            if (small) map.unread().forEach((key, names) -> {
+                if (key.equals(here)) return;
+                String line = shown(key) + " — " + String.join(", ", names.subList(0, Math.min(NAMES_TOLD, names.size())));
+                others.add(line);
+                keyOf.put(line.strip(), key);
+            });
             List<String> best = ElementMatches.best(goal, String.join("\n", others));
             if (!best.isEmpty()) {
                 text.append("Pages that match the step:\n");
@@ -127,6 +134,21 @@ public final class SiteMapPrompt {
         if (!own.isEmpty()) line.append(" — ").append(String.join(", ", own));
         for (SiteMap.Form form : page.forms()) line.append(" — ").append(form.describe(FIELDS_TOLD));
         return line.toString();
+    }
+
+    /** What most pages show, then the page open at {@code here} with where its links lead. */
+    private static String pageOpen(SiteMap map, SiteMap.Shared shared, String here) {
+        StringBuilder text = new StringBuilder();
+        if (!shared.isEmpty()) text.append("On most pages: ").append(told(shared)).append('\n');
+        Optional<SiteMap.Page> current = here == null ? Optional.empty() : map.page(here);
+        current.ifPresent(page -> {
+            text.append("This page: ").append(described(page, shared)).append('\n');
+            if (!page.links().isEmpty()) {
+                text.append("Its links: ").append(String.join("; ", page.links().stream().map(link -> link.describe() + " → " + shown(link.to())).toList()))
+                        .append('\n');
+            }
+        });
+        return text.toString();
     }
 
     private static String told(SiteMap.Shared shared) {

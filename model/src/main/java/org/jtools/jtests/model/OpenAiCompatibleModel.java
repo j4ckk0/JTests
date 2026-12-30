@@ -71,6 +71,10 @@ public final class OpenAiCompatibleModel implements LanguageModel {
     /** Ollama's own route: the models it holds in memory, and how much of each is on a graphics card. */
     private static final String LOADED_ROUTE = "/api/ps";
     private static final Duration LOADED_TIMEOUT = Duration.ofSeconds(2);
+    /** Ollama's own route: what a model is. */
+    private static final String SHOW_ROUTE = "/api/show";
+    /** A model of fewer parameters is a small one. Measured on 1.7 and 7 billion; the bound between them is a choice. */
+    static final long SMALL = 5_000_000_000L;
 
     /** What serves the model: what may be asked of it beyond the OpenAI API's common part. */
     public enum Server {
@@ -88,6 +92,8 @@ public final class OpenAiCompatibleModel implements LanguageModel {
     private final String model;
     private final String apiKey;
     private final HttpClient http;
+    /** Whether the model is a small one, once Ollama has said it; null before. */
+    private volatile Boolean small;
 
     /**
      * {@code name} says what the server is, for the user's messages: Ollama, the server, or the integrated model.
@@ -188,6 +194,29 @@ public final class OpenAiCompatibleModel implements LanguageModel {
             Thread.currentThread().interrupt();
             return false;
         }
+    }
+
+    /** Told by Ollama, once; false, and asked again the next time, when it cannot tell. Another server does not say it. */
+    @Override
+    public boolean isSmall() {
+        if (server != Server.OLLAMA) return false;
+        if (small != null) return small;
+        HttpRequest.Builder show = HttpRequest.newBuilder(URI.create(url() + SHOW_ROUTE)).timeout(LOADED_TIMEOUT)
+                .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(Json.write(Map.of("model", model))));
+        if (!apiKey.isEmpty()) show.header("Authorization", "Bearer " + apiKey);
+        try {
+            HttpResponse<String> response = http.send(show.build(), HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() == 200 && Json.parse(response.body()) instanceof Map<?, ?> shown && shown.get("model_info") instanceof Map<?, ?> info
+                    && info.get("general.parameter_count") instanceof Number parameters) {
+                small = parameters.longValue() < SMALL;
+                return small;
+            }
+        } catch (IOException | RuntimeException unknown) {
+            // the question itself, asked next, says what is wrong
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
+        return false;
     }
 
     /** Ollama lists {@code llama3.2} as {@code llama3.2:latest}. */

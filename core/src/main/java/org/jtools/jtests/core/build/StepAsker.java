@@ -93,7 +93,7 @@ final class StepAsker {
             String answer = model.answer(expecting
                     ? StepPrompt.expectedOf(draft.goal(), done, draft.last().action(), changes, page, refusal, model.maxTreeAndElementsChars())
                     : StepPrompt.next(draft.goal(), !site.testHasNoLogin(), site.scrub(firstPage), done, changes,
-                            SiteMapPrompt.section(map, draft.goal(), page.url()),
+                            SiteMapPrompt.section(map, draft.goal(), page.url(), model.isSmall()),
                             page, refusal, model.maxTreeAndElementsChars(), draft.awaitsItsCheck()));
             try {
                 NextStep next = FittingAction.typing(
@@ -195,12 +195,12 @@ final class StepAsker {
                     + "changes, an id or a query. Click the link that leads to that page instead.");
         }
         // only a map that reached every page says an address is none: one stopped short, or made without the login, knows some;
-        // the test's first page is always one
+        // the test's first page is always one, and so is a page a link leads to that the analysis did not read under that address
         // nor does a map list the pages whose address holds the username: it leaves them out
         if (step.action() == StepAction.NAVIGATE && map.complete() && !step.value().contains(BrowserStep.USERNAME)) {
             URI root = URI.create(map.origin());
             String key = PageKey.of(root, step.value());
-            if (key == null || !map.knows(key) && !key.equals(firstPage.isEmpty() ? null : PageKey.of(root, firstPage))) {
+            if (key == null || !map.knows(key) && !map.unread().containsKey(key) && !key.equals(firstPage.isEmpty() ? null : PageKey.of(root, firstPage))) {
                 List<String> known = map.keys().stream().map(SiteMapPrompt::shown).toList();
                 throw new InvalidStepException(step.value() + " is not one of the pages JTests found on this site. Its pages: "
                         + String.join(", ", known.subList(0, Math.min(15, known.size()))) + (known.size() > 15 ? "…" : "")

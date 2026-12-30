@@ -47,6 +47,9 @@ public final class PageKey {
     /** A short number, as a page's last part: an order, a step of a form — told apart, but of one family. */
     private static final Pattern NUMBER = Pattern.compile("[0-9]{1,4}");
 
+    /** A long part of letters, capitals and digits mixed: an id a person never reads, kept in the key, for it is not told from a name for sure. */
+    private static final Pattern CODE = Pattern.compile("(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])[A-Za-z0-9_-]{16,}");
+
     private PageKey() {}
 
     /**
@@ -120,6 +123,20 @@ public final class PageKey {
             numbers += "/#";
         }
         return before + numbers + (query ? "?…" : "");
+    }
+
+    /**
+     * What a page is one of: the same page asked otherwise ({@code /map?…} and {@code /map}), other data
+     * ({@code /notes/nFFUmwrpcc5tAH8YMf8hVw} and another note's). Two pages of a kind show much the same; their keys differ.
+     * Those that differ by a short number are a {@link #family}, of which a few are read.
+     */
+    static String kind(String key) {
+        String bare = key.endsWith("?…") ? key.substring(0, key.length() - 2) : key;
+        String[] parts = bare.split("/", -1);
+        for (int i = 0; i < parts.length; i++) {
+            if (parts[i].equals("…") || CODE.matcher(parts[i]).matches()) parts[i] = "#";
+        }
+        return String.join("/", parts);
     }
 
     /** A path without its trailing slash, its ids written "…". */

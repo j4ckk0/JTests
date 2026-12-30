@@ -83,6 +83,8 @@ public final class SiteMapper {
     static final int PER_FAMILY = 3;
     static final Duration MAX_TIME = Duration.ofMinutes(3);
     static final int MAX_LINKS = 20;
+    /** How many more a page keeps, up to that, when they lead to pages no link kept yet leads to. */
+    static final int MOST_LINKS = 40;
     /** How many pages in a row may fail to open before the site is taken as gone. */
     static final int MOST_FAILURES = 3;
     /** How many of a page's links that lead to the same page are kept: six products' links say one thing. */
@@ -159,6 +161,12 @@ public final class SiteMapper {
     private final Progress progress;
     private final Map<String, SiteMap.Page> pages = new LinkedHashMap<>();
     private final Queue<Visit> queue = new ArrayDeque<>();
+    /** The pages waiting that are one more of a kind already queued: read once the others were read and tried. */
+    private final Queue<Visit> copies = new ArrayDeque<>();
+    /** The pages a link kept leads to. */
+    private final Set<String> linked = new HashSet<>();
+    /** The kinds of pages queued so far. */
+    private final Set<String> kinds = new HashSet<>();
     /** The pages mapped or waiting to be: each is visited once. */
     private final Set<String> seen = new HashSet<>();
     /** How many pages of each family are mapped or waiting to be. */
@@ -246,11 +254,12 @@ public final class SiteMapper {
         Visit landing = loggedIn ? queue.peek() : null;
         int failures = 0;
         // every page its links reach is read first, then what each shows is tried: a map stopped by its time knows the site's breadth
-        while (!queue.isEmpty() || !toTry.isEmpty() || !toPress.isEmpty()) {
+        while (!queue.isEmpty() || !toTry.isEmpty() || !copies.isEmpty() || !toPress.isEmpty()) {
             if (progress.stopAsked()) return outcome(analysedAt, "Stopped: the pages found until then are mapped.");
             if (clock.instant().isAfter(deadline)) return outcome(analysedAt, "The analysis took " + MAX_TIME.toMinutes() + " minutes: it stops there.");
             boolean full = pages.size() >= MAX_PAGES;
             if (full && toTry.isEmpty()) break;
+            if (queue.isEmpty() && toTry.isEmpty() && !full && !copies.isEmpty()) queue.add(copies.poll());
             boolean trying = full || queue.isEmpty();
             boolean pressing = trying && toTry.isEmpty();
             Visit visit = pressing ? toPress.poll() : trying ? toTry.poll() : queue.poll();
@@ -300,7 +309,7 @@ public final class SiteMapper {
             }
         }
         if (toPress.stream().anyMatch(visit -> leadsToFew(visit.key()))) triedInPart = true;
-        return outcome(analysedAt, queue.isEmpty() ? leftOut(loggedIn) : MAX_PAGES + " pages mapped: the map stops there.");
+        return outcome(analysedAt, queue.isEmpty() && copies.isEmpty() ? leftOut(loggedIn) : MAX_PAGES + " pages mapped: the map stops there.");
     }
 
     /**
@@ -493,7 +502,7 @@ public final class SiteMapper {
             }
             if (to.isEmpty() || to.equals(key)) continue;
             SiteMap.Link kept = new SiteMap.Link(name, to, way.role()).inTheMenu(opener == null ? "" : reading.text(opener.name()));
-            if (!found.links.contains(kept) && found.links.size() < MAX_LINKS) found.links.add(kept);
+            if (!found.links.contains(kept) && hasRoom(found, to)) keep(found, kept);
         }
         return true;
     }
@@ -536,9 +545,19 @@ public final class SiteMapper {
                 && outline.links().stream().noneMatch(one -> one.visible() && reading.text(one.name()).equals(name))) {
             found.links.set(known, kept);
         }
-        if (name.isEmpty() || known >= 0 || found.links.size() >= MAX_LINKS) return true;
-        if (found.namesPerPage.merge(to, 1, Integer::sum) <= NAMES_PER_PAGE) found.links.add(kept);
+        if (name.isEmpty() || known >= 0 || !hasRoom(found, to)) return true;
+        if (found.namesPerPage.merge(to, 1, Integer::sum) <= NAMES_PER_PAGE) keep(found, kept);
         return true;
+    }
+
+    /** Whether a page's links have room for one to that page: the site's menu, on every page, never takes the place of what this page alone leads to. */
+    private boolean hasRoom(Found found, String to) {
+        return found.links.size() < MAX_LINKS || found.links.size() < MOST_LINKS && !linked.contains(to);
+    }
+
+    private void keep(Found found, SiteMap.Link link) {
+        found.links.add(link);
+        linked.add(link.to());
     }
 
     /** Where that link is among those, its capitals aside: a style sheet writes them once it is in view only; -1 when it is not. */
@@ -722,7 +741,9 @@ public final class SiteMapper {
         String family = PageKey.family(key);
         if (family != null && families.merge(family, 1, Integer::sum) > PER_FAMILY) return;
         seen.add(key);
-        queue.add(new Visit(address, key, depth));
+        String kind = PageKey.kind(key);
+        // the page asked plainly is never the copy: a filter of it, met first, may show less
+        (kinds.add(kind) || key.equals(kind) ? queue : copies).add(new Visit(address, key, depth));
     }
 
     /** Whether that is how a language calls itself, alone or with its country: "Français", "Português do Brasil". */
@@ -774,10 +795,10 @@ public final class SiteMapper {
         return outcome(analysedAt, note, false);
     }
 
-    /** The map of the pages found, their links to those alone: a link to a page that was not there, or not reached, says nothing true. */
+    /** The map of the pages found, without the links to a page that is not there; one that was not reached in time keeps its links, which name it. */
     private Outcome outcome(String analysedAt, String note, boolean needsLogin) {
         List<SiteMap.Page> mapped = pages.values().stream()
-                .map(page -> page.withLinks(page.links().stream().filter(link -> pages.containsKey(link.to())).toList()))
+                .map(page -> page.withLinks(page.links().stream().filter(link -> !gone.contains(link.to())).toList()))
                 .toList();
         return new Outcome(new SiteMap(origin.toString(), analysedAt, note, mapped, ""), note, needsLogin);
     }

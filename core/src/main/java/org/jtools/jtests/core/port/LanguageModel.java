@@ -41,6 +41,12 @@ public interface LanguageModel {
      */
     default int maxTreeAndElementsChars() { return 2 * maxPageChars(); }
 
+    /**
+     * Whether the model is a small one, of a few billion parameters: it takes what it is told twice for what is asked,
+     * where a larger one makes use of it. False when it is not known.
+     */
+    default boolean isSmall() { return false; }
+
     /** Why a model gave no answer: unreachable, refused, too slow, unconfigured. Its message is the user's to read. */
     class ModelException extends Exception {
         public ModelException(String message) { super(message); }
