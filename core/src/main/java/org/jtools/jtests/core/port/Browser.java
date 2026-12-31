@@ -163,7 +163,8 @@ public interface Browser extends AutoCloseable {
 
     /**
      * The step on what a person presses for it: the label of a box the page hides to draw its own, the link or the
-     * button whose words a folded menu hides, neither of which the browser can press; as it was for any other. A browser that cannot tell leaves it as it is.
+     * button whose words a folded menu hides, neither of which the browser can press; as it was for any other. A
+     * browser that cannot tell leaves it as it is.
      */
     default BrowserStep pressed(BrowserStep step) throws BrowserException {
         return step;
@@ -192,12 +193,12 @@ public interface Browser extends AutoCloseable {
      * How the page took what was just done, as a person sees it: its address; the HTTP status of the page it led to (0
      * when it led to none since last asked); its title and main headings; the messages it shows ({@code role="alert"},
      * {@code status}, a live region); the fields it says are wrong, by their name, with the browser's or the page's
-     * reason; the dialogs it opened ({@code alert}, {@code confirm}: dismissed, as they always are here); the
-     * errors its scripts wrote; and the requests of its scripts the server refused or that never got an answer, by their
+     * reason; the dialogs it opened ({@code alert}, {@code confirm}: dismissed, as they always are here); the errors
+     * its scripts wrote; and the requests of its scripts the server refused or that never got an answer, by their
      * method and path ({@code POST /api/transfers → 500}). Never what a field holds. Read once the page has settled.
      * {@code messageElements}: for each message, in the same order, the CSS selector of the kind of element that shows
-     * it ({@code [role="alert"]}, {@code output}…): where a check finds its words. Each list holds what came since last asked, the page's texts
-     * cut short; core scrubs them before they are kept or shown.
+     * it ({@code [role="alert"]}, {@code output}…): where a check finds its words. Each list holds what came since last
+     * asked, the page's texts cut short; core scrubs them before they are kept or shown.
      */
     record PageReaction(String url, int status, String title, List<String> headings, List<String> messages, List<String> messageElements,
             List<String> invalidFields, List<String> dialogs, List<String> scriptErrors, List<String> failedRequests) {
@@ -295,7 +296,10 @@ public interface Browser extends AutoCloseable {
         }
     }
 
-    /** A field of a form: {@code textbox "Email"}, its type when it says more than text ({@code email}, {@code password}…), whether it is required. */
+    /**
+     * A field of a form: {@code textbox "Email"}, its type when it says more than text ({@code email},
+     * {@code password}…), whether it is required.
+     */
     record OutlineField(String control, String type, boolean required) {}
 
     /**

@@ -116,7 +116,10 @@ public final class MapTests {
         public String said() { return "choose the first option in the list \"" + field + "\""; }
     }
 
-    /** The button that sends the form pressed; {@code to}: the page the analysis saw it lead to, empty when it saw none; {@code others}: what tells it too, as a link's. */
+    /**
+     * The button that sends the form pressed; {@code to}: the page the analysis saw it lead to, empty when it saw none;
+     * {@code others}: what tells it too, as a link's.
+     */
     public record Press(String button, String to, List<Shown> others) implements Move {
         public Press {
             others = List.copyOf(others);
@@ -337,7 +340,10 @@ public final class MapTests {
         return NUMBER.matcher(text).results().map(MatchResult::group).anyMatch(number -> !own.contains(number) && !(id && number.length() >= 5));
     }
 
-    /** Whether it is a title that most other pages' titles hold with more: "Shop", when they are "Orders - Shop" and "Your basket - Shop". */
+    /**
+     * Whether it is a title that most other pages' titles hold with more: "Shop", when they are "Orders - Shop" and
+     * "Your basket - Shop".
+     */
     private boolean isTheSitesName(Shown shown) {
         if (!(shown instanceof Title title)) return false;
         List<String> others = map.pages().stream().map(SiteMap.Page::title).filter(one -> !one.isEmpty() && !one.equals(title.text())).toList();

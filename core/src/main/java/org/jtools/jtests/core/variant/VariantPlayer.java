@@ -262,7 +262,8 @@ public final class VariantPlayer {
                 } catch (BrowserException failed) {
                     Said why = Said.asIs(login.scrub(failed.getMessage()));
                     if (number < changed) return compared.outcome(variant, Verdict.UNSURE, number, expected, null, why, List.of());
-                    // a value the field would not take says nothing of the site; another way that cannot be taken is a way that does not work
+                    // a value the field would not take says nothing of the site; another way that cannot be taken is a
+                    // way that does not work
                     if (number == changed && variant.family() == Variant.Family.LIMIT) {
                         return compared.outcome(variant, Verdict.NOT_ENTERED, number, expected, null, why, List.of());
                     }

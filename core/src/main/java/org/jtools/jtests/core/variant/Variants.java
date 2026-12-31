@@ -196,7 +196,8 @@ public final class Variants {
         if (outcome.verdict() == Verdict.UNSURE || outcome.verdict() == Verdict.NOT_ENTERED && outcome.variant().family() == Variant.Family.LIMIT) {
             return Said.of("variants.saysNothing");
         }
-        // another way to a step the site does not take, a click that broke it: to be reported, not kept as a test of what the site should do
+        // another way to a step the site does not take, a click that broke it: to be reported, not kept as a test of
+        // what the site should do
         return switch (outcome.variant().family()) {
             case ROUTE -> Said.of("variants.wayDoesNotWork");
             case RANDOM -> Said.of("variants.walkBroke");

@@ -62,7 +62,10 @@ public final class JUnitTestWriter {
     /** How a navigate to a page of the site starts: its path on the site's origin, wherever the site is. */
     private static final String TO_A_PAGE_OF_THE_SITE = "page.navigate(onTheSite(";
 
-    /** The generated class's login, tried again once the site takes logins again ({@link LoginLimit}'s rule); its waits' seconds and number to fill in. */
+    /**
+     * The generated class's login, tried again once the site takes logins again ({@link LoginLimit}'s rule); its waits'
+     * seconds and number to fill in.
+     */
     private static final String LOG_IN = """
 
                 /** Notes a 429, too many requests, that can be the login's: the page itself, or what it sends to its own site. */
@@ -465,7 +468,10 @@ public final class JUnitTestWriter {
         return found + ".first()";
     }
 
-    /** A value as a Java expression: literals joined with the environment's login and password, and the run's number, where its placeholders are. */
+    /**
+     * A value as a Java expression: literals joined with the environment's login and password, and the run's number,
+     * where its placeholders are.
+     */
     static String valueExpression(String value) {
         List<String> parts = new ArrayList<>();
         Matcher placeholder = PLACEHOLDER.matcher(value);

@@ -32,7 +32,10 @@ import org.jtools.jtests.core.step.BrowserStep;
  */
 public sealed interface StepOutcome {
 
-    /** What the model offers next: an action, a check of the last step's result, nothing more to do, or no check found — JTests' own kept then, if it has one. */
+    /**
+     * What the model offers next: an action, a check of the last step's result, nothing more to do, or no check found —
+     * JTests' own kept then, if it has one.
+     */
     sealed interface Offer extends StepOutcome {}
 
     /** The check on offer tried on the page: it held, it did not and another is asked for, or the step goes without one. */
@@ -69,7 +72,10 @@ public sealed interface StepOutcome {
      */
     record Checked(BrowserStep check, int number, Said failsNow) implements CheckResult {}
 
-    /** No expected result of the model's held: step {@code number} keeps the check JTests wrote itself ({@link FieldCheck}), which holds. */
+    /**
+     * No expected result of the model's held: step {@code number} keeps the check JTests wrote itself
+     * ({@link FieldCheck}), which holds.
+     */
     record CheckedItself(BrowserStep check, int number) implements Offer, CheckResult {}
 
     /** The check did not hold on the page: the model is told why, and asked for another, as {@code message} says. */

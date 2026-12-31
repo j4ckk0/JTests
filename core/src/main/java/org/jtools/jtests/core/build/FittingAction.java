@@ -90,7 +90,10 @@ final class FittingAction {
         return new NextStep.Proposed(new BrowserStep(StepAction.FILL, step.target(), value, step.caption()));
     }
 
-    /** Whether the step clicks a text field while the request gives what to type there — a figure, a text between quotes — and asks for no click. */
+    /**
+     * Whether the step clicks a text field while the request gives what to type there — a figure, a text between quotes
+     * — and asks for no click.
+     */
     static boolean clicksWhereItTypes(BrowserStep step, String request, Browser browser) throws BrowserException {
         return step.action() == StepAction.CLICK && step.target() != null && VALUE_GIVEN.matcher(request).find() && !CLICK_ASKED.matcher(request).find()
                 && takesText(browser.kindOf(step.target()));

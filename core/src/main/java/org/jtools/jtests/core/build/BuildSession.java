@@ -91,7 +91,10 @@ public final class BuildSession {
     private boolean ready;
     private AfterLogin afterLogin = AfterLogin.NOTHING;
 
-    /** A value just replaced, until the steps are played again: the test before it, null once edited since; the steps changed; the user's words. */
+    /**
+     * A value just replaced, until the steps are played again: the test before it, null once edited since; the steps
+     * changed; the user's words.
+     */
     private record Replacement(TestPlan before, List<PlanStep> steps, String request) {
         Replacement edited() { return new Replacement(null, steps, request); }
     }
@@ -274,7 +277,10 @@ public final class BuildSession {
         }
     }
 
-    /** {@link #addToChat(ChatEntry.Kind, Said, ChatEntry.Offer)} without the lock, while the builder works: see {@link #addToChatAtOnce(ChatEntry.Kind, Said)}. */
+    /**
+     * {@link #addToChat(ChatEntry.Kind, Said, ChatEntry.Offer)} without the lock, while the builder works: see
+     * {@link #addToChatAtOnce(ChatEntry.Kind, Said)}.
+     */
     BuildState addToChatAtOnce(ChatEntry.Kind kind, Said said, ChatEntry.Offer offer) {
         chat.add(new ChatEntry(kind, said.scrubbed(this::scrub), scrubbed(offer)));
         return withTheChatNow();

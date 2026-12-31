@@ -106,7 +106,10 @@ final class SiteExplorer {
         return page.navigate(url.toString(), new Page.NavigateOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED));
     }
 
-    /** The page loaded again; one that answered a form would send it again, which a browser that only reads refuses: opened by its address then. */
+    /**
+     * The page loaded again; one that answered a form would send it again, which a browser that only reads refuses:
+     * opened by its address then.
+     */
     private static Response again(Page page, URI url) {
         try {
             return page.reload(new Page.ReloadOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED));

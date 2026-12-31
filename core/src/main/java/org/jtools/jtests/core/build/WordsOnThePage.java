@@ -82,7 +82,10 @@ final class WordsOnThePage {
                 .thenComparingInt(Line::order)).limit(TOLD).map(Line::text).map(text -> text.length() > LONGEST_LINE ? text.substring(0, LONGEST_LINE) + "…" : text).toList();
     }
 
-    /** The options that hold a word of the request as it is — "DNS", "IPv6" —, each with its list: {@code combobox "Type" css=#type has the option "DNS"}. */
+    /**
+     * The options that hold a word of the request as it is — "DNS", "IPv6" —, each with its list:
+     * {@code combobox "Type" css=#type has the option "DNS"}.
+     */
     static List<String> options(String request, String elements, Browser browser, UnaryOperator<String> scrub) {
         List<String> asked = named(request);
         List<String> found = new ArrayList<>();

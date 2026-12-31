@@ -133,7 +133,10 @@ public final class ModelProviders implements LanguageModels, AutoCloseable {
         };
     }
 
-    /** The program's end: the Claude client's connections let go, the integrated model's server stopped, an Ollama model JTests loaded unloaded. */
+    /**
+     * The program's end: the Claude client's connections let go, the integrated model's server stopped, an Ollama model
+     * JTests loaded unloaded.
+     */
     @Override
     public void close() {
         LanguageModel last;

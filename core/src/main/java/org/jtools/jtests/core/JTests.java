@@ -192,7 +192,10 @@ public final class JTests {
         return !settingsStore.documentsMaySend() && modelChoice.modelSettings().leavesThisComputer();
     }
 
-    /** Whether the model chosen is a small one ({@link ModelChoice#isSmall}): it leaves actions out of the tests it proposes from a document. */
+    /**
+     * Whether the model chosen is a small one ({@link ModelChoice#isSmall}): it leaves actions out of the tests it
+     * proposes from a document.
+     */
     public boolean documentsModelSmall() { return modelChoice.isSmall(); }
 
     /** Lets documents be sent to a model not on this computer, or no longer. */
@@ -244,7 +247,10 @@ public final class JTests {
         siteMaps.analyse(site, workbench.sites().login(site.id()));
     }
 
-    /** The test Build worked on for that site this session loaded, when it still is, with its plan; forgotten otherwise. Whether it was loaded. */
+    /**
+     * The test Build worked on for that site this session loaded, when it still is, with its plan; forgotten otherwise.
+     * Whether it was loaded.
+     */
     private boolean loadRemembered(String siteId) {
         String name = chatTests.getOrDefault(siteId, "");
         if (name.isEmpty()) return false;
@@ -398,7 +404,10 @@ public final class JTests {
     /** Shows the test Build works on from its start, in a browser window, and plays it to its end, a pause before each step. */
     public BuildState startDemo(Duration pause) { return startDemo(pause, null); }
 
-    /** {@link #startDemo(Duration)}, filmed for a movie in {@code movie}'s format, written into the exports folder once it ends; null for none. */
+    /**
+     * {@link #startDemo(Duration)}, filmed for a movie in {@code movie}'s format, written into the exports folder once
+     * it ends; null for none.
+     */
     public BuildState startDemo(Duration pause, MovieFormat movie) {
         ownAddress.refuseItself(build.state().url());
         BuildState started = build.startDemo(siteLogin(), movie, ffmpegInUse(), workbench.workspace().exportsFolder());

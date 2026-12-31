@@ -67,17 +67,11 @@ import org.jtools.jtests.core.step.StepParser;
 import org.jtools.jtests.core.step.Target;
 
 /**
- * Makes the tests a site's map suggests ({@link org.jtools.jtests.core.sitemap.MapTests}), no model asked: each done
- * on the site, out of sight, in a browser of its own logged in anew, every element found by its name in the map. A
- * test is made only when every move works, each link leads to the page the map says, and what the test checks is not
- * there before its last move and is there after: a check that holds whatever the site does tests nothing. Anything else
- * is answered with why, never repaired with a check the map does not hold: when what tells a page best is gone — a
- * heading may name the day —, the next thing the map says of it is looked for. A suggestion that only opens pages is
- * done with the site's writes stopped, as the map was made: a link may do something rather than lead somewhere. One that
- * sends a form has them stopped on its way there, then opens the form's page again, for the page to be whole. One
- * builder makes a site's tests, in the map's order: a required field left empty is tested only once the same form, complete, was taken and no
- * longer showed that field. Its check, that the field is still asked, then tells a form refused from one taken; it held
- * before the form was sent, and does not tell a refusal from a button that does nothing.
+ * Makes the tests a site's map suggests ({@link org.jtools.jtests.core.sitemap.MapTests}) by doing each on the site, out
+ * of sight, no model asked. A test is made only when every move works and what it checks is there after the last one and
+ * was not before: a check that holds whatever the site does tests nothing. Anything else is answered with why. The
+ * site's writes are stopped but for the form a test sends. One builder makes a site's tests, in the map's order: see
+ * {@link #afterTaken}.
  */
 public final class MapTestBuilder {
 
@@ -100,7 +94,11 @@ public final class MapTestBuilder {
     private final OutlineReading reading;
     /** Leaves a site that takes no login for now alone that many seconds; a stop ends it with an exception of its own. */
     private final IntConsumer leaveAlone;
-    /** The fields still in view once each form was taken, by its page and its button. */
+    /**
+     * The fields still in view once each form was taken, by its page and its button. A required field left empty is
+     * tested only after the same form, complete, was taken and no longer showed that field: the field still asked then
+     * tells a form refused from one taken, though not from a button that does nothing.
+     */
     private final Map<String, List<String>> afterTaken = new HashMap<>();
 
     public MapTestBuilder(Browsers browsers, URI address, Credentials login, IntConsumer leaveAlone) {

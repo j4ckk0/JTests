@@ -82,14 +82,23 @@ public final class ChangeOrAdd {
     /** Steps no longer wanted: "the dates can go", "on n'a plus besoin de la recherche". */
     private static final Pattern NOT_WANTED = Pattern.compile("(?U)^(.+?)\\s+(?:can|could|may)\\s+go$|(?:plus|pas)\\s+besoin\\s+(?:de\\s+|d'|du\\s+|des\\s+)(.+)$"
             + "|^(?:i|we)\\s+(?:don't|do\\s+not|no\\s+longer)\\s+(?:want|need)\\s+(.+?)(?:\\s+any\\s?more)?$");
-    /** A check no longer wanted, said by what it checks: "we don't need to verify that 9 items were added", "pas la peine de vérifier que …". */
+    /**
+     * A check no longer wanted, said by what it checks: "we don't need to verify that 9 items were added", "pas la
+     * peine de vérifier que …".
+     */
     private static final Pattern NO_NEED_TO_CHECK = Pattern.compile("(?U)^(?:(?:we|you|i)\\s+)?(?:don't|do\\s+not|no|needn't)\\s+(?:need\\s+)?(?:to\\s+)?"
             + "(?:check|verify)\\s+(?:that|whether|if)(?!\\p{L})|^(?:(?:ce\\s+n'est\\s+)?pas\\s+(?:la\\s+peine|besoin)|inutile|plus\\s+besoin)\\s+de\\s+v[ée]rifier"
             + "\\s+(?:que|qu'|si)");
-    /** Two steps in the wrong order: "the servings and the ingredients steps are the wrong way round", "les étapes 4 et 5 sont dans le mauvais ordre". */
+    /**
+     * Two steps in the wrong order: "the servings and the ingredients steps are the wrong way round", "les étapes 4 et
+     * 5 sont dans le mauvais ordre".
+     */
     private static final Pattern WRONG_ORDER = Pattern.compile("(?U)^(.+?)\\s+(?:are|is)\\s+(?:the\\s+wrong\\s+way\\s+(?:round|around)|in\\s+the\\s+wrong\\s+order|backwards"
             + "|swapped)|^(.+?)\\s+(?:sont|est)\\s+(?:dans\\s+le\\s+mauvais\\s+ordre|[àa]\\s+l'envers|invers[ée]e?s)");
-    /** An order said as what should be done: "we should choose the seats before the tickets", "il faut choisir les places avant le nombre de billets". */
+    /**
+     * An order said as what should be done: "we should choose the seats before the tickets", "il faut choisir les
+     * places avant le nombre de billets".
+     */
     private static final Pattern ORDER_SAID = Pattern.compile("(?U)^(?:(?:we|you|it|one)\\s+(?:should|must|need\\s+to|have\\s+to|ought\\s+to)|(?:il\\s+)?faut|on\\s+doit|il\\s+faudrait)\\s+"
             + "(.+?)\\s+(?:before|after|avant|apr[eè]s)\\s+([^,.;:!?\\n]+)[.!]*$");
     /** The test cut short after a step: "stop the test after the ingredients", "arrête le test après l'ajout des ingrédients". */
@@ -119,7 +128,10 @@ public final class ChangeOrAdd {
     /** Two steps swapped: "swap the dates and the search", "inverse la recherche et les dates". */
     private static final Pattern SWAPPING = Pattern.compile("(?U)^(?:swap|switch|flip|exchange|invert|inverse[rz]?|permute[rz]?|[ée]change[rz]?"
             + "|intervertis|intervertissez|intervertir)\\s+(.+)$");
-    /** Every step from one on: "everything from the train choice onwards", "tout à partir du choix du train"; never "everything from the cart". */
+    /**
+     * Every step from one on: "everything from the train choice onwards", "tout à partir du choix du train"; never
+     * "everything from the cart".
+     */
     private static final Pattern FROM_ON = Pattern.compile("(?U)^(?:everything|all(?:\\s+the\\s+steps)?|tout|toutes\\s+les\\s+[ée]tapes)\\s+"
             + "(?:from\\s+(?=.+\\s(?:on|onwards?)$)|after|starting\\s+(?:at|from|with)|[àa]\\s+partir\\s+(?:du|de\\s+la|de\\s+l'|des|de|d')|(?:ce\\s+qui\\s+(?:vient|suit|est)\\s+)?apr[eè]s)\\s*(.+?)(?:\\s+(?:on|onwards?))?$");
     /** A step not needed: "the date step isn't needed", "l'avant-dernière ne sert à rien". */
@@ -154,7 +166,10 @@ public final class ChangeOrAdd {
     private static final Pattern RENAMING = Pattern.compile("(?U)^(?:rename|relabel|retitle|call|renomme[rz]?|appelle[rz]?|change\\s+le\\s+libell[ée]\\s+de)\\s+(.+)$");
     /** What a step should do: "the search should be for Marseille", "l'étape où on clique sur Book doit cliquer …". */
     private static final Pattern SHOULD = Pattern.compile("(?U)^(.+?)\\s+(?:should|must|has\\s+to|doit|devrait|doivent)\\s+");
-    /** What the site should show, said after "should": "be shown on every page", "être affichée" — a thing on a page, where a step shows, opens or clicks. */
+    /**
+     * What the site should show, said after "should": "be shown on every page", "être affichée" — a thing on a page,
+     * where a step shows, opens or clicks.
+     */
     private static final Pattern SHOWN_ON_THE_SITE = Pattern.compile("(?U)^(?:(?:always|also|still|now)\\s+)?(?:be|[êe]tre)\\s+(?:(?:always|also|still|now|toujours|aussi|bien)\\s+)?"
             + "(?:shown|displayed|visible|listed|hidden|affich[ée]e?s?|visibles?|list[ée]e?s?|masqu[ée]e?s?|cach[ée]e?s?)(?!\\p{L})");
     /** A thing the test makes, named as new: "call the new page …", "appelle la nouvelle page …" — no step does it yet. */
@@ -311,7 +326,10 @@ public final class ChangeOrAdd {
         return false;
     }
 
-    /** Whether a name is given to something new on the site — "the new page" —, no step of the test being about something new itself: "start a new transfer". */
+    /**
+     * Whether a name is given to something new on the site — "the new page" —, no step of the test being about
+     * something new itself: "start a new transfer".
+     */
     private static boolean namesANewThing(String words, List<PlanStep> steps) {
         return A_NEW_THING.matcher(words).find() && steps.stream().noneMatch(step -> NEW.matcher(step.action().caption()).find());
     }

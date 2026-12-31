@@ -354,7 +354,10 @@ public final class Conversation {
     }
 
 
-    /** Those steps removed, in one edit: every one checked first — opening the site, the login, or a step there is not, refuses them all. */
+    /**
+     * Those steps removed, in one edit: every one checked first — opening the site, the login, or a step there is not,
+     * refuses them all.
+     */
     private BuildState removeSteps(BuildState state, Said message, List<Integer> numbers) {
         List<Integer> indexes = numbers.stream().map(number -> indexOf(state, number)).toList();
         List<PlanEdit> all = edits(state);
@@ -621,7 +624,10 @@ public final class Conversation {
         return onTheBuilderThread(said, asked, now, true, () -> work.accept(now), afterwards);
     }
 
-    /** The work of {@link #onTheBuilderThread(Said, Message, Consumer, Runnable)} under {@code now}; a demo ended first when {@code endTheDemo}. */
+    /**
+     * The work of {@link #onTheBuilderThread(Said, Message, Consumer, Runnable)} under {@code now}; a demo ended first
+     * when {@code endTheDemo}.
+     */
     private BuildState onTheBuilderThread(Said said, Message asked, StoppableWork now, boolean endTheDemo, Runnable work, Runnable afterwards) {
         session.handToTheBuilder(said, () -> {
             working = true;
@@ -725,7 +731,10 @@ public final class Conversation {
         return runBuilder(message, builder -> builder.playShown(shown, siteLogin()), before);
     }
 
-    /** A question answered on the builder's thread, so that Stop cuts it short and messages sent meanwhile wait: nothing changed, a demo left on. */
+    /**
+     * A question answered on the builder's thread, so that Stop cuts it short and messages sent meanwhile wait: nothing
+     * changed, a demo left on.
+     */
     private BuildState ask(Said message, String question) {
         Message asked = taking != null && taking.message().equals(message) ? taking : new Message(new ChatCommand.Ask(question), message, null);
         StoppableWork now = new StoppableWork(STOPPED);

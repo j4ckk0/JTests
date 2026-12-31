@@ -167,7 +167,10 @@ public final class SiteMapPrompt {
         return (key.endsWith("?…") ? key.substring(0, key.length() - 2) : key) + " (reached by its link only)";
     }
 
-    /** The way from this page to that one, by the links and buttons the map knows, when it has one: {@code (from this page: the link "Cart", then button "Checkout")}. */
+    /**
+     * The way from this page to that one, by the links and buttons the map knows, when it has one:
+     * {@code (from this page: the link "Cart", then button "Checkout")}.
+     */
     private static String wayThere(SiteMap map, String here, String key) {
         List<SiteMap.Link> way = map.route(here, key, MAX_WAY);
         if (way.isEmpty()) return "";

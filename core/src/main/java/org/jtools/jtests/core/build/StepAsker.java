@@ -50,10 +50,10 @@ import org.jtools.jtests.core.step.StepParser;
 import org.jtools.jtests.core.step.Target;
 
 /**
- * Asks the model for the test's next step — or, while one is awaited, the last step's expected result — from the
- * page as it is now, and checks its answer: a step of the closed set, a check when an expected result is asked for,
- * on one element of the page that takes the action ({@link FittingAction}), on the site's origin. An answer refused is asked again with why, {@value #ATTEMPTS}
- * times in all. Under {@link BuildSession}'s lock.
+ * Asks the model for the test's next step — or, while one is awaited, the last step's expected result — from the page
+ * as it is now, and checks its answer: a step of the closed set, a check when an expected result is asked for, on one
+ * element of the page that takes the action ({@link FittingAction}), on the site's origin. An answer refused is asked
+ * again with why, {@value #ATTEMPTS} times in all. Under {@link BuildSession}'s lock.
  */
 final class StepAsker {
 
@@ -145,7 +145,8 @@ final class StepAsker {
 
     /**
      * How the model is told the request: in its English for a small model, asked once for a request in French; a larger
-     * one reads the French, what matches it found by its English too. Not when that English is no faithful one — it lost a name or a value, or made an order a check or a check an order.
+     * one reads the French, what matches it found by its English too. Not when that English is no faithful one — it
+     * lost a name or a value, or made an order a check or a check an order.
      */
     private static Wording wording(TestDraft draft, LanguageModel model) {
         if (draft.wording() != null) return draft.wording();

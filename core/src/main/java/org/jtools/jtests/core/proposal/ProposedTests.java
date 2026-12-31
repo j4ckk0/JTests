@@ -74,15 +74,24 @@ public final class ProposedTests {
     /** Why a test is not built when its login is refused, and when the site takes none for now. */
     private static final String NO_LOGIN = "mapTests.noLogin", LIMITED = LoginLimit.givenUp(0).key();
 
-    /** A test proposed: {@code key}, what tells it from the others; the test it became, when it is saved; why it could not be built this session. */
+    /**
+     * A test proposed: {@code key}, what tells it from the others; the test it became, when it is saved; why it could
+     * not be built this session.
+     */
     public record Proposal(String key, Suggestion suggestion, String test, Said why) {}
 
-    /** The building under way — of the test {@code title}, {@code done} of {@code of} over, {@code waiting}: why nothing moves, the site taking no login for now —, or how the last one ended. */
+    /**
+     * The building under way — of the test {@code title}, {@code done} of {@code of} over, {@code waiting}: why nothing
+     * moves, the site taking no login for now —, or how the last one ended.
+     */
     public record Building(boolean running, String title, int done, int of, Said waiting, Said note) {
         public static final Building NONE = new Building(false, "", 0, 0, Said.NOTHING, Said.NOTHING);
     }
 
-    /** What a site's page shows: what the site is for, empty when it is not known, its proposals in order, their suite (empty before it is made) and the building. */
+    /**
+     * What a site's page shows: what the site is for, empty when it is not known, its proposals in order, their suite
+     * (empty before it is made) and the building.
+     */
     public record State(String purpose, String analysedAt, boolean complete, List<Proposal> proposals, String suite, Building building) {}
 
     /** The proposals' record in the workspace. */

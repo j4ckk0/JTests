@@ -47,7 +47,10 @@ public final class PageKey {
     /** A short number, as a page's last part: an order, a step of a form — told apart, but of one family. */
     private static final Pattern NUMBER = Pattern.compile("[0-9]{1,4}");
 
-    /** A long part of letters, capitals and digits mixed: an id a person never reads, kept in the key, for it is not told from a name for sure. */
+    /**
+     * A long part of letters, capitals and digits mixed: an id a person never reads, kept in the key, for it is not
+     * told from a name for sure.
+     */
     private static final Pattern CODE = Pattern.compile("(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])[A-Za-z0-9_-]{16,}");
 
     private PageKey() {}

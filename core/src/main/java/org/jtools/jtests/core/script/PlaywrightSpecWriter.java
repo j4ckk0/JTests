@@ -304,7 +304,10 @@ public final class PlaywrightSpecWriter {
         return found + ".first()";
     }
 
-    /** A value as a TypeScript expression: literals joined with the environment's login and password, and the run's number, where its placeholders are. */
+    /**
+     * A value as a TypeScript expression: literals joined with the environment's login and password, and the run's
+     * number, where its placeholders are.
+     */
     static String valueExpression(String value) {
         List<String> parts = new ArrayList<>();
         Matcher placeholder = PLACEHOLDER.matcher(value);

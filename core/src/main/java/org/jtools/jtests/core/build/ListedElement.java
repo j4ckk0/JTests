@@ -48,7 +48,10 @@ final class ListedElement {
     /** A line of the list: its role, its name, and the item it belongs to when several share its name. */
     private static final Pattern LINE = Pattern.compile("(?:- )?(\\S+) \"(.*?)\"(?: css=.*?)?(?: \\(of \"(.*)\"\\))?");
 
-    /** A line of the list copied as the target's text: {@code button 'Add to Basket' (of 'Banana Juice')}, its role and its item there or not. */
+    /**
+     * A line of the list copied as the target's text: {@code button 'Add to Basket' (of 'Banana Juice')}, its role and
+     * its item there or not.
+     */
     private static final Pattern COPIED = Pattern.compile("(?:- )?(?:([a-z]+) )?[\"'](.+?)[\"'](?: css=.*?)?(?: \\(of [\"'](.+?)[\"']?\\)?)?|(.+?) \\(of [\"'](.+?)[\"']?\\)?");
     private static final Pattern LABELLED = Pattern.compile("(button)?\\[aria-label=[\"'](.+?)[\"']]");
     /** What a click presses: a page draws a link as a button and a button as a link, and a model takes one for the other. */

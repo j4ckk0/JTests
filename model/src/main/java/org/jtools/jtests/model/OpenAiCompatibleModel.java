@@ -194,7 +194,10 @@ public final class OpenAiCompatibleModel implements LanguageModel {
     /** Whether JTests had this model loaded: Ollama, on this computer, did not hold it before JTests' first question. */
     boolean isLoadedByJTests() { return Boolean.TRUE.equals(loadedByJTests); }
 
-    /** Asks Ollama to free the memory this model takes; it is loaded again at the next question. A refusal changes nothing: Ollama frees it in its own time. */
+    /**
+     * Asks Ollama to free the memory this model takes; it is loaded again at the next question. A refusal changes
+     * nothing: Ollama frees it in its own time.
+     */
     void unload() {
         loadedByJTests = null;
         try {

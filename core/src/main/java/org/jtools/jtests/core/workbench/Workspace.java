@@ -343,7 +343,10 @@ public final class Workspace {
         return file;
     }
 
-    /** Removes a run: its record and what its tests left, its screenshots, traces and browser logs. A run the workspace never kept is refused. */
+    /**
+     * Removes a run: its record and what its tests left, its screenshots, traces and browser logs. A run the workspace
+     * never kept is refused.
+     */
     public void deleteRun(String siteId, String runId) {
         Path record = site(siteId).resolve(RUNS).resolve(checked(RUN_ID, runId, A_RUN) + JSON);
         if (!Files.exists(record)) throw new JTestsException(Said.of("runs.noRun", runId));

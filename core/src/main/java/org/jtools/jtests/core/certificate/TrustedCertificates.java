@@ -114,10 +114,16 @@ public final class TrustedCertificates {
         this.state = load();
     }
 
-    /** The trust of a model's server — Ollama, an OpenAI-compatible one: the Java runtime's authorities, the ones imported, the servers' own certificates trusted. */
+    /**
+     * The trust of a model's server — Ollama, an OpenAI-compatible one: the Java runtime's authorities, the ones
+     * imported, the servers' own certificates trusted.
+     */
     public X509ExtendedTrustManager forModelServers() { return new Checking(true); }
 
-    /** The trust of an online service — Anthropic: the Java runtime's authorities and the ones imported, never a server's own certificate. */
+    /**
+     * The trust of an online service — Anthropic: the Java runtime's authorities and the ones imported, never a
+     * server's own certificate.
+     */
     public X509ExtendedTrustManager forOnlineServices() { return new Checking(false); }
 
     /** Runs {@code then} after each change of what is trusted: connections open before it were checked before it. */

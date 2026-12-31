@@ -638,7 +638,10 @@ public final class ChatReader {
         return List.copyOf(numbers);
     }
 
-    /** What a step inserted should do, without the words that join it to the sentence: "that accepts the banner" is "accepts the banner". */
+    /**
+     * What a step inserted should do, without the words that join it to the sentence: "that accepts the banner" is
+     * "accepts the banner".
+     */
     private static String request(String text) {
         return text.strip().replaceFirst("(?iU)^(?:that|which|to|so\\s+that|qui|pour|afin\\s+de)\\s+", "");
     }

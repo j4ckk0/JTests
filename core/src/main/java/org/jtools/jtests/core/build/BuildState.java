@@ -41,8 +41,8 @@ public record BuildState(String siteId, Connection connection, String url, Said 
                          boolean showing, MovieState movie, Map<Integer, Said> failingChecks) {
 
     /**
-     * The test's login, its step 2 after opening the site: the steps that fill the login form (with the placeholders, never the login), or a
-     * login by hand; {@code addedForThisTest} when it was missing and done as the test started.
+     * The test's login, its step 2 after opening the site: the steps that fill the login form (with the placeholders,
+     * never the login), or a login by hand; {@code addedForThisTest} when it was missing and done as the test started.
      */
     public record TestLogin(List<BrowserStep> steps, boolean byHand, boolean addedForThisTest) {}
 

@@ -110,7 +110,10 @@ public final class QuestionPrompt {
     /** Whether a sentence is in French, by its words; one with none of them is taken for English. */
     public static boolean isFrench(String sentence) { return FRENCH.matcher(sentence).find(); }
 
-    /** The question with its sources, each in its own fence; a French question asked to be answered in French, which a small model forgets. */
+    /**
+     * The question with its sources, each in its own fence; a French question asked to be answered in French, which a
+     * small model forgets.
+     */
     public static ModelRequest of(String question, Sources sources) {
         StringBuilder asked = new StringBuilder("Question: ").append(question.strip()).append("\n");
         if (isFrench(question)) asked.append("The question is in French: answer in French.\n");

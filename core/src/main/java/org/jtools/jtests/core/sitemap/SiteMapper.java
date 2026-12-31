@@ -56,13 +56,11 @@ import org.jtools.jtests.core.port.Browser.PageOutline;
 import org.jtools.jtests.core.port.Browser.TooManyRequests;
 
 /**
- * A site's pages found as a person browsing it would find them, out of sight: the site opened and logged in, its links
- * followed (clicked when a script follows them), the buttons of its navigation pressed, its menus, tabs and lists opened, its forms filled
- * ({@link FormValues}) and their buttons pressed for the sub-forms and pages they show — {@value #MAX_DEPTH} deep,
- * {@value #MAX_PAGES} pages at most. Mapping changes nothing on the site beyond what opening its pages does: once logged in, whatever
- * is clicked, the browser sends reads only ({@link Browser#onlyReadOnceOpened}), a write a button sent is stopped and told on its form, and a browser that cannot keep to reads presses no form. Never
- * a form's sending button ({@link #pressable}), a form asking for a password or a file, nor a link named like a way out
- * or a deletion ({@link #risky}), which a read may do. What the pages show is scrubbed of the login.
+ * A site's pages found as a person browsing it would find them, out of sight: its links, menus and buttons followed, its
+ * forms filled for what they show, {@value #MAX_DEPTH} deep, {@value #MAX_PAGES} pages at most. It changes nothing on
+ * the site beyond what opening its pages does: once logged in, whatever is clicked, only reads leave
+ * ({@link Browser#onlyReadOnceOpened}). As a read may act too, a way out or a deletion ({@link #risky}) is never
+ * followed, nor a form's sending button pressed ({@link #pressable}). The map is scrubbed of the login.
  */
 public final class SiteMapper {
 
@@ -509,7 +507,10 @@ public final class SiteMapper {
 
     private static boolean sameWay(OutlineWay one, OutlineWay other) { return one.role().equals(other.role()) && one.name().equals(other.name()); }
 
-    /** A link of the page kept, and the page it leads to queued — clicked first when a script follows it, after its menu is opened; false when the page could not be opened again. */
+    /**
+     * A link of the page kept, and the page it leads to queued — clicked first when a script follows it, after its menu
+     * is opened; false when the page could not be opened again.
+     */
     private boolean take(OutlineLink link, OutlineOpener opener, PageOutline outline, String key, int depth, Found found) {
         String name = reading.text(link.name());
         if (risky(name, link.href())) return true;
@@ -550,7 +551,10 @@ public final class SiteMapper {
         return true;
     }
 
-    /** Whether a page's links have room for one to that page: the site's menu, on every page, never takes the place of what this page alone leads to. */
+    /**
+     * Whether a page's links have room for one to that page: the site's menu, on every page, never takes the place of
+     * what this page alone leads to.
+     */
     private boolean hasRoom(Found found, String to) {
         return found.links.size() < MAX_LINKS || found.links.size() < MOST_LINKS && !linked.contains(to);
     }
@@ -703,7 +707,10 @@ public final class SiteMapper {
         return one.name().equals(other.name()) && one.fields().equals(other.fields());
     }
 
-    /** The page's buttons that open something, those to open — {@value #MAX_OPENERS} at most —: not one opened already on another page, nor one named like an action. */
+    /**
+     * The page's buttons that open something, those to open — {@value #MAX_OPENERS} at most —: not one opened already
+     * on another page, nor one named like an action.
+     */
     private List<OutlineOpener> openers(PageOutline outline) {
         return outline.openers().stream().filter(opener -> {
             String name = reading.text(opener.name());
@@ -795,7 +802,10 @@ public final class SiteMapper {
         return outcome(analysedAt, note, false);
     }
 
-    /** The map of the pages found, without the links to a page that is not there; one that was not reached in time keeps its links, which name it. */
+    /**
+     * The map of the pages found, without the links to a page that is not there; one that was not reached in time keeps
+     * its links, which name it.
+     */
     private Outcome outcome(String analysedAt, String note, boolean needsLogin) {
         List<SiteMap.Page> mapped = pages.values().stream()
                 .map(page -> page.withLinks(page.links().stream().filter(link -> !gone.contains(link.to())).toList()))

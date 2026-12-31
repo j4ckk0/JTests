@@ -90,7 +90,10 @@ public final class EmbeddedModel implements LanguageModel, AutoCloseable {
     private volatile Process process;
     /** Stops the server whatever ends this JVM, while it runs: it must not outlive it. */
     private volatile Thread shutdownHook;
-    /** Closed for good: its server never starts again. Volatile, read after {@code process} is set, as close sets it before reading that. */
+    /**
+     * Closed for good: its server never starts again. Volatile, read after {@code process} is set, as close sets it
+     * before reading that.
+     */
     private volatile boolean closed;
     private OpenAiCompatibleModel client;
 
