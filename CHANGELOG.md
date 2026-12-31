@@ -16,6 +16,8 @@ section as the notes.
   for it 15 seconds, and the request stopped.
 - **A search types your own words**: "search the monitors for photo" types "photo", no longer the longer name the model
   read on the page ("Photo archive").
+- **A count is checked in its table's column**: "check that the team Gardeners has one member" checks the figure in the
+  row *Gardeners*, column *Members*; until now it looked for the words "1 member", which such a page writes nowhere.
 
 ## 1.8.0
 

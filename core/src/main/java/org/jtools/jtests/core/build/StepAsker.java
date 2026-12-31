@@ -302,6 +302,8 @@ final class StepAsker {
         if (step.target() != null && step.action().isCheck()) {
             BrowserStep labelled = byItsLabel(step, browser);
             if (labelled != null) return new NextStep.Proposed(labelled);
+            BrowserStep cell = TableCell.of(step, tree, browser);
+            if (cell != null) return new NextStep.Proposed(cell);
         }
         if (step.target() != null) {
             int found = counted(step.target(), browser);

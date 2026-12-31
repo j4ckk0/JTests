@@ -95,5 +95,5 @@ final class SnapshotText {
 
     private static String oneSpaced(String text) { return text == null ? "" : text.strip().replaceAll("\\s+", " "); }
 
-    private static String quoted(String text) { return "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"") + "\""; }
+    static String quoted(String text) { return "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"") + "\""; }
 }
