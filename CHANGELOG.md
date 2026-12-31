@@ -154,6 +154,8 @@ section as the notes.
   have some, and which list has the option you name ("make it a DNS check"). A value you give is typed where the model
   only clicked the field, and a field without a name is found by the text it shows while empty.
 - **Build goes to an address you write**, though the analysis of the site did not find that page.
+- **An Ollama model JTests loaded leaves the memory** when you choose another model and when JTests closes. One that was
+  in memory before JTests asked it is left there, and so is a model on another computer.
 
 ## 1.7.0
 

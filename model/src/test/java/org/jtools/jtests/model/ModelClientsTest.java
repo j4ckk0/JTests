@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -35,11 +36,14 @@ import java.util.Map;
 import com.sun.net.httpserver.HttpServer;
 
 import org.jtools.framework.support.Json;
+import org.jtools.jtests.core.certificate.TrustedCertificates;
 import org.jtools.jtests.core.port.LanguageModel.ModelException;
 import org.jtools.jtests.core.port.ModelRequest;
+import org.jtools.jtests.core.port.ModelSettings;
 import org.jtools.jtests.model.OpenAiCompatibleModel.Server;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /** What each model client sends and how it reads the answer, against a server of the test's own on port 0. */
 class ModelClientsTest {
@@ -245,5 +249,74 @@ class ModelClientsTest {
         ModelException refused = assertThrows(ModelException.class,
                 () -> new ClaudeModel("claude-opus-5-5", "bad", url, null).answer(ModelRequest.text("s", "q")));
         assertTrue(refused.getMessage().contains("refused the API key"), refused.getMessage());
+    }
+
+    /** An Ollama that holds the model or not, and tells the requests it was sent, in order. */
+    private String ollama(boolean holdsTheModel, List<String> asked) throws IOException {
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            asked.add(exchange.getRequestURI().getPath() + (body.contains("keep_alive") ? " " + body : ""));
+            String answer = exchange.getRequestURI().getPath().equals("/api/ps")
+                    ? "{\"models\":[" + (holdsTheModel ? "{\"name\":\"m:latest\",\"size\":10,\"size_vram\":10}" : "") + "]}"
+                    : "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"ok\"}}]}";
+            byte[] bytes = answer.getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, bytes.length);
+            exchange.getResponseBody().write(bytes);
+            exchange.close();
+        });
+        server.start();
+        return "http://127.0.0.1:" + server.getAddress().getPort();
+    }
+
+    @Test
+    void unloadsTheOllamaModelItHadLoadedWhenTheProgramEndsAndNoOther() throws Exception {
+        List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
+        ModelSettings settings = new ModelSettings(ModelSettings.Provider.OLLAMA, ollama(false, asked), "m", "");
+        try (ModelProviders models = new ModelProviders()) {
+            models.of(settings).answer(ModelRequest.text("s", "q"));
+            models.of(settings).answer(ModelRequest.text("s", "q"));
+        }
+        assertEquals(List.of("/api/ps", "/v1/chat/completions", "/v1/chat/completions"), asked.subList(0, 3));
+        assertTrue(asked.getLast().startsWith("/api/generate {") && asked.getLast().contains("\"keep_alive\":0"), asked.toString());
+        server.stop(0);
+
+        asked.clear();
+        try (ModelProviders models = new ModelProviders()) {
+            models.of(new ModelSettings(ModelSettings.Provider.OLLAMA, ollama(true, asked), "m", "")).answer(ModelRequest.text("s", "q"));
+        }
+        assertEquals(List.of("/api/ps", "/v1/chat/completions"), asked, "in memory before JTests asked: another program's");
+        server.stop(0);
+
+        asked.clear();
+        try (ModelProviders models = new ModelProviders()) {
+            models.of(new ModelSettings(ModelSettings.Provider.OLLAMA, ollama(false, asked), "m", ""));
+        }
+        assertEquals(List.of(), asked, "never asked, so never loaded");
+    }
+
+    @Test
+    void unloadsTheOllamaModelLeftForAnother() throws Exception {
+        List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
+        ModelSettings settings = new ModelSettings(ModelSettings.Provider.OLLAMA, ollama(false, asked), "m", "");
+        try (ModelProviders models = new ModelProviders()) {
+            models.of(settings).answer(ModelRequest.text("s", "q"));
+            models.letGo();
+            for (int i = 0; i < 100 && asked.size() < 3; i++) Thread.sleep(20);
+            assertTrue(asked.getLast().startsWith("/api/generate"), asked.toString());
+        }
+        assertEquals(3, asked.size(), "unloaded once: " + asked);
+    }
+
+    @Test
+    void unloadsTheOllamaModelItForgetsWhenTheCertificatesTrustedChange(@TempDir Path folder) throws Exception {
+        List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
+        try (ModelProviders models = new ModelProviders()) {
+            models.of(new ModelSettings(ModelSettings.Provider.OLLAMA, ollama(false, asked), "m", "")).answer(ModelRequest.text("s", "q"));
+            models.trust(new TrustedCertificates(folder));
+            for (int i = 0; i < 100 && asked.size() < 3; i++) Thread.sleep(20);
+        }
+        assertEquals(3, asked.size(), asked.toString());
+        assertTrue(asked.getLast().startsWith("/api/generate"), asked.toString());
     }
 }

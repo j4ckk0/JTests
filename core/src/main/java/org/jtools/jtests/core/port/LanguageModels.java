@@ -48,6 +48,12 @@ public interface LanguageModels {
     default void stopIntegrated() {}
 
     /**
+     * The model asked last is no longer used: one that JTests had loaded in the memory of this computer leaves it. Never
+     * waited for, and never fails.
+     */
+    default void letGo() {}
+
+    /**
      * The models the provider of these settings serves, by the names to choose from, sorted: asked of the server, or of
      * Anthropic with the key. None for a provider that has nothing to choose (none, the integrated one).
      */

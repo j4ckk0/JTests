@@ -54,6 +54,7 @@ public final class ModelProviders implements LanguageModels, AutoCloseable {
         if (!settings.equals(lastSettings)) {
             // the model it replaces lets go of its connections
             if (lastModel instanceof ClaudeModel replaced) replaced.close();
+            letGo();
             lastModel = switch (settings.provider()) {
                 case OLLAMA -> new OpenAiCompatibleModel("Ollama", settings.url(), settings.model(), settings.apiKey(), OpenAiCompatibleModel.Server.OLLAMA, serversTls);
                 case OPENAI_COMPATIBLE -> new OpenAiCompatibleModel("The server", settings.url(), settings.model(), settings.apiKey(), OpenAiCompatibleModel.Server.OTHER, serversTls);
@@ -79,9 +80,21 @@ public final class ModelProviders implements LanguageModels, AutoCloseable {
     }
 
     private synchronized void forgetModel() {
+        // the client made next would find it in memory, and take it for another program's
+        letGo();
         if (lastModel instanceof ClaudeModel replaced) replaced.close();
         lastModel = null;
         lastSettings = null;
+    }
+
+    @Override
+    public void letGo() {
+        LanguageModel last;
+        synchronized (this) {
+            last = lastModel;
+        }
+        // on a thread of its own, for a server slow to answer; a model at work is freed by Ollama once its answer is over
+        if (last instanceof OpenAiCompatibleModel ollama && ollama.isLoadedByJTests()) Thread.ofVirtual().start(ollama::unload);
     }
 
     @Override
@@ -120,12 +133,15 @@ public final class ModelProviders implements LanguageModels, AutoCloseable {
         };
     }
 
-    /** The program's end: the Claude client's connections let go, the integrated model's server stopped. */
+    /** The program's end: the Claude client's connections let go, the integrated model's server stopped, an Ollama model JTests loaded unloaded. */
     @Override
     public void close() {
+        LanguageModel last;
         synchronized (this) {
-            if (lastModel instanceof ClaudeModel claude) claude.close();
+            last = lastModel;
         }
+        if (last instanceof ClaudeModel claude) claude.close();
+        if (last instanceof OpenAiCompatibleModel ollama && ollama.isLoadedByJTests()) ollama.unload();
         stopIntegrated();
     }
 }

@@ -38,6 +38,7 @@ import javax.net.ssl.SSLContext;
 
 import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.certificate.ServerAddress;
+import org.jtools.jtests.core.ThisComputer;
 import org.jtools.jtests.core.port.LanguageModel;
 import org.jtools.jtests.core.port.ModelRequest;
 
@@ -71,6 +72,8 @@ public final class OpenAiCompatibleModel implements LanguageModel {
     /** Ollama's own route: the models it holds in memory, and how much of each is on a graphics card. */
     private static final String LOADED_ROUTE = "/api/ps";
     private static final Duration LOADED_TIMEOUT = Duration.ofSeconds(2);
+    /** Ollama's own route: asked nothing, with no time to keep the model, it frees its memory. */
+    private static final String UNLOAD_ROUTE = "/api/generate";
     /** Ollama's own route: what a model is. */
     private static final String SHOW_ROUTE = "/api/show";
     /** A model of fewer parameters is a small one. Measured on 1.7 and 7 billion; the bound between them is a choice. */
@@ -92,6 +95,8 @@ public final class OpenAiCompatibleModel implements LanguageModel {
     private final String model;
     private final String apiKey;
     private final HttpClient http;
+    /** Whether Ollama loaded the model for JTests' first question; null before it. One loaded already is another program's. */
+    private volatile Boolean loadedByJTests;
     /** Whether the model is a small one, once Ollama has said it; null before. */
     private volatile Boolean small;
 
@@ -125,6 +130,10 @@ public final class OpenAiCompatibleModel implements LanguageModel {
         if (server != Server.OTHER) body.put("temperature", 0);
         body.put("max_tokens", request.answerTokens());
         body.put("messages", List.of(Map.of("role", "system", "content", request.system()), Map.of("role", "user", "content", userContent)));
+        if (loadedByJTests == null && server == Server.OLLAMA && ThisComputer.isHost(chatUrl.getHost())) {
+            Loaded before = held();
+            loadedByJTests = before.said() && before.model() == null;
+        }
         Duration wait = waitFor(request);
         HttpRequest.Builder post = HttpRequest.newBuilder(chatUrl).timeout(wait)
                 .header("Content-Type", "application/json")
@@ -174,25 +183,48 @@ public final class OpenAiCompatibleModel implements LanguageModel {
      * time, for Ollama may load it elsewhere the next time. False when it cannot tell: not loaded yet, or another server.
      */
     private boolean runsOnTheProcessor() {
-        if (server != Server.OLLAMA) return false;
+        Map<?, ?> held = server == Server.OLLAMA ? held().model() : null;
+        return held != null && held.get("size") instanceof Number size && held.get("size_vram") instanceof Number onCard
+                && onCard.doubleValue() < size.doubleValue() / 2;
+    }
+
+    /** Whether Ollama said this model is in memory, and what it said of it; null when it is not there, or when Ollama did not say. */
+    private record Loaded(boolean said, Map<?, ?> model) {}
+
+    /** Whether JTests had this model loaded: Ollama, on this computer, did not hold it before JTests' first question. */
+    boolean isLoadedByJTests() { return Boolean.TRUE.equals(loadedByJTests); }
+
+    /** Asks Ollama to free the memory this model takes; it is loaded again at the next question. A refusal changes nothing: Ollama frees it in its own time. */
+    void unload() {
+        loadedByJTests = null;
+        try {
+            HttpRequest.Builder post = HttpRequest.newBuilder(URI.create(url() + UNLOAD_ROUTE)).timeout(LOADED_TIMEOUT)
+                    .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(Json.write(Map.of("model", model, "keep_alive", 0))));
+            if (!apiKey.isEmpty()) post.header("Authorization", "Bearer " + apiKey);
+            http.send(post.build(), HttpResponse.BodyHandlers.discarding());
+        } catch (IOException | RuntimeException refused) {
+            // Ollama stopped, or busy: it lets go of the model in its own time
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private Loaded held() {
         HttpRequest.Builder get = HttpRequest.newBuilder(URI.create(url() + LOADED_ROUTE)).timeout(LOADED_TIMEOUT).GET();
         if (!apiKey.isEmpty()) get.header("Authorization", "Bearer " + apiKey);
         try {
             HttpResponse<String> response = http.send(get.build(), HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200 || !(Json.parse(response.body()) instanceof Map<?, ?> loaded)
-                    || !(loaded.get("models") instanceof List<?> models)) return false;
+                    || !(loaded.get("models") instanceof List<?> models)) return new Loaded(false, null);
             for (Object one : models) {
-                if (one instanceof Map<?, ?> held && isThisModel(held.get("name")) && held.get("size") instanceof Number size
-                        && held.get("size_vram") instanceof Number onCard) {
-                    return onCard.doubleValue() < size.doubleValue() / 2;
-                }
+                if (one instanceof Map<?, ?> model && isThisModel(model.get("name"))) return new Loaded(true, model);
             }
-            return false;
+            return new Loaded(true, null);
         } catch (IOException | RuntimeException unknown) {
-            return false; // the question itself, asked next, says what is wrong
+            return new Loaded(false, null); // the question itself, asked next, says what is wrong
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
-            return false;
+            return new Loaded(false, null);
         }
     }
 

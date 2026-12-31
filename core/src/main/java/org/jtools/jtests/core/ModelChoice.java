@@ -131,6 +131,7 @@ public final class ModelChoice {
                 && !(chosen.provider() == ModelSettings.Provider.EMBEDDED && chosen.model().equals(before.model()))) {
             models.stopIntegrated();
         }
+        if (!before.withApiKey("").equals(chosen.withApiKey(""))) models.letGo();
         settings = chosen.withApiKey(key);
         store.save(chosen.withApiKey(""));
     }
