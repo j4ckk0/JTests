@@ -14,6 +14,8 @@ section as the notes.
 - **A choice in a list is the option it names**: "DNS monitor" chooses "DNS", and so does a model that answers to type it
   there. An option the list does not have is refused at once, the model told those it has; until now the browser waited
   for it 15 seconds, and the request stopped.
+- **A search types your own words**: "search the monitors for photo" types "photo", no longer the longer name the model
+  read on the page ("Photo archive").
 
 ## 1.8.0
 

@@ -73,6 +73,30 @@ final class NamedField {
         return value.equals(step.value()) ? step : new BrowserStep(step.action(), step.target(), value, step.caption());
     }
 
+    /** A request to look for something, whose words are then what to type: "search the monitors for photo". */
+    private static final Pattern SEARCH = Pattern.compile("(?iuU)\\b(?:search|find|look\\s+(?:for|up)|filter|(?:re)?cherche[rz]?|trouve[rz]?|filtre[rz]?)\\b");
+
+    /**
+     * The step, a search made of the person's own words when the model lengthened them into a name it read on the page:
+     * "photo" typed as "Photo archive" finds less than what was asked. Only words the request has are kept, and only
+     * when they follow each other in both.
+     */
+    static BrowserStep inTheirWords(BrowserStep step, String goal) {
+        if (step.action() != StepAction.FILL || step.value() == null || BrowserStep.holdsAPlaceholder(step.value()) || !SEARCH.matcher(goal).find()) return step;
+        String value = step.value().strip();
+        if (value.isEmpty() || !asWritten(value, goal).equals(value) || goal.contains(value)) return step;
+        List<String> words = List.of(value.split("\\s+"));
+        for (int length = words.size() - 1; length > 0; length--) {
+            for (int from = 0; from + length <= words.size(); from++) {
+                String kept = String.join(" ", words.subList(from, from + length));
+                String theirs = asWritten(kept, goal);
+                boolean said = goal.contains(kept) ? Pattern.compile("(?U)(?<!\\w)" + Pattern.quote(kept) + "(?!\\w)").matcher(goal).find() : !theirs.equals(kept);
+                if (said && !StepWords.words(kept).isEmpty()) return new BrowserStep(step.action(), step.target(), theirs, step.caption());
+            }
+        }
+        return step;
+    }
+
     /** The value in the capitals the person wrote it in: a model writes "Lea" for "lea", which a login refuses. */
     static String asWritten(String value, String request) {
         if (value == null || value.isBlank() || request.contains(value)) return value;

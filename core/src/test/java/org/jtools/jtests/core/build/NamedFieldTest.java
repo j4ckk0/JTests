@@ -73,4 +73,19 @@ class NamedFieldTest {
         BrowserStep product = new BrowserStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Product"), "Tea", "Type it");
         assertEquals("Tea", NamedField.inTheirCapitals(product, "Order some tea", "Order some tea", elements).value(), "no field is named");
     }
+
+    private static String searched(String value, String goal) {
+        return NamedField.inTheirWords(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Search"), value, "Search"), goal).value();
+    }
+
+    @Test
+    void searchesThePersonsWordsNotTheNameTheyAreIn() {
+        assertEquals("photo", searched("Photo archive", "Search the monitors for photo"));
+        assertEquals("green tea", searched("Organic green tea", "Look for green tea"));
+        assertEquals("photo", searched("Photo archive", "Cherche photo dans les sondes"));
+        assertEquals("Photo archive", searched("Photo archive", "Search the monitors for photo archive"), "all of it was said");
+        assertEquals("Photo archive", searched("Photo archive", "Name the monitor photo"), "no search: a name may be completed");
+        assertEquals("Till", searched("Till", "Search the monitors for photo"), "nothing of theirs in it");
+        assertEquals("the archive", searched("the archive", "Search the monitors for photo"), "\"the\" is nothing to look for");
+    }
 }
