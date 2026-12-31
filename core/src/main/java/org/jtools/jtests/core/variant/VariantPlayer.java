@@ -48,7 +48,7 @@ import org.jtools.jtests.core.port.Browser.FieldLimits;
 import org.jtools.jtests.core.port.Browser.PageReaction;
 import org.jtools.jtests.core.port.Browsers;
 import org.jtools.jtests.core.sitemap.PageKey;
-import org.jtools.jtests.core.sitemap.SiteMapper;
+import org.jtools.jtests.core.sitemap.RiskyNames;
 import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
@@ -303,7 +303,7 @@ public final class VariantPlayer {
     /**
      * A random walk: the base's steps up to {@code from} (its index; -1 for the test's first page), then up to
      * {@link RandomWalks#WALK} clicks, each on a link of the site or a button the page shows, chosen at random ({@link
-     * RandomWalks#choices}) — never a way out of the session ({@link SiteMapper#risky}) nor one that deletes or undoes —,
+     * RandomWalks#choices}) — never a way out of the session ({@link RiskyNames#risky}) nor one that deletes or undoes —,
      * until one brings an error: a page served with an error status, a script's error, a request the server refused. A
      * variant made of the steps it took, named and seeded by where it starts: the same walk each time the test is the
      * same. It ends where the site does, or where nothing is left to click; null when it could click nothing at all,

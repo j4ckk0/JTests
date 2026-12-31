@@ -201,7 +201,7 @@ public final class SiteMaps {
             Matcher by = BY.matcher(step.by() == null ? "" : step.by());
             if (from != null && to != null && !from.equals(to) && by.matches()) {
                 String name = reading.text(by.group(2));
-                if (!name.isEmpty() && !SiteMapper.risky(name, "")) learned = learned.withLink(from, new SiteMap.Link(name, to, by.group(1)));
+                if (!name.isEmpty() && !RiskyNames.risky(name, "")) learned = learned.withLink(from, new SiteMap.Link(name, to, by.group(1)));
             }
             if (!learned.equals(map)) {
                 workspace.writeSiteMap(site.id(), SiteMapMarkdown.write(learned));
@@ -217,7 +217,7 @@ public final class SiteMaps {
         for (Browser.OutlineLink link : outline.links()) {
             String name = reading.text(link.name());
             String to = map.keyKnown(key(root, link.address(), login));
-            if (name.isEmpty() || to == null || to.equals(key) || SiteMapper.risky(name, link.href())) continue;
+            if (name.isEmpty() || to == null || to.equals(key) || RiskyNames.risky(name, link.href())) continue;
             SiteMap.Link kept = new SiteMap.Link(name, to);
             if (!links.contains(kept) && links.size() < SiteMapper.MAX_LINKS) links.add(kept);
         }

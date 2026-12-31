@@ -504,28 +504,28 @@ class SiteMapTest {
 
     @Test
     void neverFollowsAWayOutNorWhatUndoesSomething() {
-        assertTrue(SiteMapper.risky("Log out", "#"));
-        assertTrue(SiteMapper.risky("My account", "/account/logout"));
-        assertTrue(SiteMapper.risky("Reset App State", "#"));
-        assertTrue(SiteMapper.risky("Empty cart", "#"));
-        assertTrue(SiteMapper.risky("Order 12", "/orders/12/delete"));
-        assertTrue(SiteMapper.risky("Bahasa Indonesia", ""), "a site may keep its language for the account");
-        assertTrue(SiteMapper.risky("Português do Brasil", ""));
-        assertTrue(SiteMapper.risky("Français", ""));
-        assertTrue(SiteMapper.risky("FR", "/home?lang=fr"));
-        assertFalse(SiteMapper.risky("Language settings", "/settings/language"));
-        assertFalse(SiteMapper.risky("Cart, empty", ""), "a cart that is empty is still the cart");
-        assertFalse(SiteMapper.risky("Orders", "/orders"));
-        assertFalse(SiteMapper.risky("Clearance sale", "/clearance"), "a word that starts like one is not one in the address");
+        assertTrue(RiskyNames.risky("Log out", "#"));
+        assertTrue(RiskyNames.risky("My account", "/account/logout"));
+        assertTrue(RiskyNames.risky("Reset App State", "#"));
+        assertTrue(RiskyNames.risky("Empty cart", "#"));
+        assertTrue(RiskyNames.risky("Order 12", "/orders/12/delete"));
+        assertTrue(RiskyNames.risky("Bahasa Indonesia", ""), "a site may keep its language for the account");
+        assertTrue(RiskyNames.risky("Português do Brasil", ""));
+        assertTrue(RiskyNames.risky("Français", ""));
+        assertTrue(RiskyNames.risky("FR", "/home?lang=fr"));
+        assertFalse(RiskyNames.risky("Language settings", "/settings/language"));
+        assertFalse(RiskyNames.risky("Cart, empty", ""), "a cart that is empty is still the cart");
+        assertFalse(RiskyNames.risky("Orders", "/orders"));
+        assertFalse(RiskyNames.risky("Clearance sale", "/clearance"), "a word that starts like one is not one in the address");
     }
 
     @Test
     void pressesTheButtonsOfAFormThatShowMoreNeverThoseThatSendIt() {
         for (String shows : List.of("Next", "Continue", "Add a section", "Edit the delivery", "Ajouter une adresse", "Preview")) {
-            assertTrue(SiteMapper.pressable(shows), shows);
+            assertTrue(RiskyNames.pressable(shows), shows);
         }
         for (String sends : List.of("Save", "Send", "Submit", "Publish", "Confirm the order", "Pay now", "Envoyer", "Valider", "Delete", "Log out", " ")) {
-            assertFalse(SiteMapper.pressable(sends), sends);
+            assertFalse(RiskyNames.pressable(sends), sends);
         }
     }
 

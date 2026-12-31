@@ -257,7 +257,7 @@ public final class MapTests {
             for (SiteMap.Link link : page.links()) {
                 SiteMap.Page to = map.page(link.to()).orElse(null);
                 // a button leads there once its form is filled: that is the form's test
-                if (to == null || link.byAControl() || ways.containsKey(to.key()) || !sayable(link.name()) || SiteMapper.risky(link.name(), link.to())
+                if (to == null || link.byAControl() || ways.containsKey(to.key()) || !sayable(link.name()) || RiskyNames.risky(link.name(), link.to())
                         || !to.forms().stream().allMatch(MapTests::safe) || tellsAnError(link.name(), to)) continue;
                 List<Move> longer = new ArrayList<>(way);
                 List<Shown> shows = shows(to, page);
@@ -271,7 +271,7 @@ public final class MapTests {
 
     private List<Suggestion> ofForm(SiteMap.Page page, SiteMap.Form form, List<Move> way) {
         Matcher send = CONTROL.matcher(form.sentBy());
-        if (!send.matches() || !sayable(send.group(2)) || SiteMapper.risky(send.group(2), "") || ENDS.matcher(send.group(2)).lookingAt()
+        if (!send.matches() || !sayable(send.group(2)) || RiskyNames.risky(send.group(2), "") || ENDS.matcher(send.group(2)).lookingAt()
                 || form.fields().stream().anyMatch(field -> CAPTCHA.matcher(field).find())) return List.of();
         List<Field> fields = form.fields().stream().map(MapTests::field).filter(field -> field != null && sayable(field.name())).toList();
         if (fields.isEmpty()) return List.of();

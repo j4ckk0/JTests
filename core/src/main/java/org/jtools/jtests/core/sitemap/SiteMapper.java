@@ -29,13 +29,11 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Queue;
@@ -59,8 +57,8 @@ import org.jtools.jtests.core.port.Browser.TooManyRequests;
  * A site's pages found as a person browsing it would find them, out of sight: its links, menus and buttons followed, its
  * forms filled for what they show, {@value #MAX_DEPTH} deep, {@value #MAX_PAGES} pages at most. It changes nothing on
  * the site beyond what opening its pages does: once logged in, whatever is clicked, only reads leave
- * ({@link Browser#onlyReadOnceOpened}). As a read may act too, a way out or a deletion ({@link #risky}) is never
- * followed, nor a form's sending button pressed ({@link #pressable}). The map is scrubbed of the login.
+ * ({@link Browser#onlyReadOnceOpened}). As a read may act too, a way out or a deletion ({@link RiskyNames#risky}) is never
+ * followed, nor a form's sending button pressed ({@link RiskyNames#pressable}). The map is scrubbed of the login.
  */
 public final class SiteMapper {
 
@@ -89,35 +87,6 @@ public final class SiteMapper {
     static final int NAMES_PER_PAGE = 3;
     /** How many of the pages not read the map's note names. */
     private static final int MISSING_NAMED = 3;
-    /** A way out, wherever a link's name or address says it: never followed — the map would go on logged out. */
-    static final Pattern WAY_OUT = Pattern.compile("(?iu)(^|\\W)(log\\s*-?\\s*out|log\\s*-?\\s*off|sign\\s*-?\\s*out|logout|signout|"
-            + "d[ée]connexion|se\\s+d[ée]connecter)(\\W|$)");
-    /**
-     * What deletes, empties or undoes something: never followed when a link's name starts with it — "Empty cart",
-     * "Reset App State" — or its address says it; "Cart, empty" only tells how the cart is.
-     */
-    static final Pattern UNDOES = Pattern.compile("(?iu)(delete|remove|reset|clear|empty|cancel|unsubscribe|supprimer|effacer|vider|annuler)(?!\\p{L})");
-    /**
-     * What a link a script follows does when its name starts with it: an action, not a way to a page — "Add to cart",
-     * "Buy now", "Save". Never clicked; a link with an address only opens its page.
-     */
-    static final Pattern ACTS = Pattern.compile("(?iu)(add|buy|order|pay|submit|send|save|confirm|check\\s*out|checkout|finish|place|"
-            + "purchase|subscribe|book|vote|like|follow|accept|apply|upload|post|publish|approve|register|sign\\s*up|create|update|edit|"
-            + "rename|move|archive|restore|start|stop|run|ajouter|acheter|commander|payer|envoyer|valider|enregistrer|confirmer|"
-            + "cr[ée]er|modifier|s'inscrire)(?!\\p{L})");
-    /**
-     * A form's button that opens another form rather than sending this one, though named like an action: "Add an
-     * address", "Edit the delivery".
-     */
-    static final Pattern OPENS_A_FORM = Pattern.compile("(?iu)(add|edit|ajouter|modifier)(?!\\p{L})");
-    /** How a button that opens something ends, though named like an action: "Create…". */
-    private static final Pattern ASKS_MORE = Pattern.compile("(…|\\.\\.\\.)\\s*$");
-    private static final Pattern LANGUAGE_IN_ADDRESS = Pattern.compile("(?i)[?&](lang|language|locale|hl)=");
-    /** How each language calls itself, in lower case, those of a few letters aside: they may be anything. */
-    private static final Set<String> LANGUAGES = Arrays.stream(Locale.getAvailableLocales())
-            .map(locale -> locale.getDisplayLanguage(locale).toLowerCase(Locale.ROOT)).filter(name -> name.length() >= 4 || name.matches("(?U).*[^\\p{ASCII}].*"))
-            .collect(Collectors.toUnmodifiableSet());
-    private static final Pattern UNDOES_IN_ADDRESS = Pattern.compile("(?i)(^|[^a-z])(delete|remove|reset|clear|empty|cancel|unsubscribe)([^a-z]|$)");
     /** What a page that is not there says of itself. */
     private static final Pattern NOT_FOUND = Pattern.compile("(?iu)(^|\\W)(404|not\\s+found|introuvable|error|erreur|forbidden|unavailable)(\\W|$)");
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
@@ -474,7 +443,7 @@ public final class SiteMapper {
             String name = reading.text(way.name());
             // several of one name act each on its own item: where one leads does not say where the others do
             boolean several = ways.stream().filter(other -> sameWay(other, way)).count() > 1;
-            if (name.isEmpty() || several && !way.navigates() || risky(name, "") || ACTS.matcher(name).lookingAt()) continue;
+            if (name.isEmpty() || several && !way.navigates() || RiskyNames.risky(name, "") || RiskyNames.acts(name)) continue;
             String to = waysLed.get(way.role() + " " + way.name());
             if (to == null) {
                 if (found.clicks >= MAX_CLICKS || depth >= MAX_DEPTH || progress.stopAsked() || clock.instant().isAfter(deadline)) {
@@ -513,12 +482,12 @@ public final class SiteMapper {
      */
     private boolean take(OutlineLink link, OutlineOpener opener, PageOutline outline, String key, int depth, Found found) {
         String name = reading.text(link.name());
-        if (risky(name, link.href())) return true;
+        if (RiskyNames.risky(name, link.href())) return true;
         String address;
         if (followsAnAddress(link.href())) {
             address = link.address();
         } else {
-            if (!link.visible() || ACTS.matcher(name).lookingAt() || ledNowhere.contains(name)) return true;
+            if (!link.visible() || RiskyNames.acts(name) || ledNowhere.contains(name)) return true;
             if (found.clicks >= MAX_CLICKS || depth >= MAX_DEPTH || progress.stopAsked() || clock.instant().isAfter(deadline)) {
                 triedInPart = true;
                 return true;
@@ -622,7 +591,7 @@ public final class SiteMapper {
             if (!FormValues.fillable(form)) continue;
             SiteMap.Form read = reading.form(form);
             for (String button : form.buttons()) {
-                if (!pressable(reading.text(nameOf(button)))) continue;
+                if (!RiskyNames.pressable(reading.text(nameOf(button)))) continue;
                 if (!pressed.add(read.name() + read.fields() + button)) continue;
                 if (found.presses >= MAX_PRESSES || progress.stopAsked() || clock.instant().isAfter(deadline)) return;
                 found.presses++;
@@ -668,7 +637,7 @@ public final class SiteMapper {
         List<SiteMap.Link> links = new ArrayList<>();
         for (OutlineLink one : after.links()) {
             String name = reading.text(one.name());
-            if (!one.visible() || !followsAnAddress(one.href()) || risky(name, one.href())) continue;
+            if (!one.visible() || !followsAnAddress(one.href()) || RiskyNames.risky(name, one.href())) continue;
             String next = key(one.address());
             if (next == null || next.equals(to)) continue;
             enqueue(one.address(), next, depth + 1);
@@ -690,13 +659,6 @@ public final class SiteMapper {
         }
     }
 
-    /** Whether a button of a form is pressed: not one that sends it, nor a way out or a deletion; "Add", "Edit" are. */
-    static boolean pressable(String name) {
-        String stripped = name.strip();
-        if (stripped.isEmpty() || risky(stripped, "")) return false;
-        return !ACTS.matcher(stripped).lookingAt() || OPENS_A_FORM.matcher(stripped).lookingAt();
-    }
-
     /** {@code Next} of {@code button "Next"}. */
     private static String nameOf(String control) {
         int quote = control.indexOf('"');
@@ -714,7 +676,7 @@ public final class SiteMapper {
     private List<OutlineOpener> openers(PageOutline outline) {
         return outline.openers().stream().filter(opener -> {
             String name = reading.text(opener.name());
-            return !name.isEmpty() && !opened.contains(opener.name()) && !risky(name, "") && (!ACTS.matcher(name).lookingAt() || ASKS_MORE.matcher(opener.name()).find());
+            return !name.isEmpty() && !opened.contains(opener.name()) && !RiskyNames.risky(name, "") && (!RiskyNames.acts(name) || RiskyNames.asksMore(opener.name()));
         }).toList();
     }
 
@@ -751,23 +713,6 @@ public final class SiteMapper {
         String kind = PageKey.kind(key);
         // the page asked plainly is never the copy: a filter of it, met first, may show less
         (kinds.add(kind) || key.equals(kind) ? queue : copies).add(new Visit(address, key, depth));
-    }
-
-    /** Whether that is how a language calls itself, alone or with its country: "Français", "Português do Brasil". */
-    static boolean isALanguage(String name) {
-        String called = name.strip().toLowerCase(Locale.ROOT);
-        return LANGUAGES.contains(called) || LANGUAGES.contains(called.split("[\\s(]", 2)[0]) || called.startsWith("bahasa ");
-    }
-
-    /**
-     * Whether a link is never followed: a way out, one that deletes, empties or undoes something, or one that changes
-     * the site's language — which a site may keep for the account, by a mere read.
-     */
-    public static boolean risky(String name, String href) {
-        String address = href == null ? "" : href;
-        if (WAY_OUT.matcher(name).find() || WAY_OUT.matcher(address).find()) return true;
-        return UNDOES.matcher(name.strip()).lookingAt() || UNDOES_IN_ADDRESS.matcher(address).find()
-                || LANGUAGE_IN_ADDRESS.matcher(address).find() || isALanguage(name);
     }
 
     /**

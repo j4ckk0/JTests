@@ -32,7 +32,7 @@ import org.jtools.jtests.core.plan.TestPlan;
 import org.jtools.jtests.core.port.Browser.PageReaction;
 import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.sitemap.PageKey;
-import org.jtools.jtests.core.sitemap.SiteMapper;
+import org.jtools.jtests.core.sitemap.RiskyNames;
 import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
@@ -61,7 +61,7 @@ final class RandomWalks {
     private static final Pattern CONTROL = Pattern.compile("(button|tab) \"(.+)\"");
     /**
      * What a walk never clicks when its name says it anywhere — "Yes, delete", "Close the account" —, beside the way
-     * out of the session ({@link SiteMapper#risky}): what destroys, empties, undoes or ends something. A button wrongly
+     * out of the session ({@link RiskyNames#risky}): what destroys, empties, undoes or ends something. A button wrongly
      * left costs the walk nothing.
      */
     static final Pattern DESTROYS = Pattern.compile("(?iuU)(^|\\W)(delete|remove|reset|clear|empty|erase|destroy|purge|wipe|cancel|"
@@ -112,7 +112,7 @@ final class RandomWalks {
 
     /** Whether a walk never clicks that link or button. */
     private static boolean never(String name, String href) {
-        return SiteMapper.risky(name, href) || DESTROYS.matcher(name).find() || DESTROYS.matcher(href == null ? "" : href).find();
+        return RiskyNames.risky(name, href) || DESTROYS.matcher(name).find() || DESTROYS.matcher(href == null ? "" : href).find();
     }
 
     /** The variant a walk makes of the steps it took, from the test's first: named by where it starts. */
