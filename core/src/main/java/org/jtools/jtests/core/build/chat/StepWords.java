@@ -321,7 +321,7 @@ public final class StepWords {
         for (BrowserStep each : step.expected() == null ? List.of(step.action()) : List.of(step.action(), step.expected())) {
             text.append(' ').append(each.caption());
             if (each.target() != null) text.append(' ').append(each.target().text());
-            if (each.value() != null && !each.value().contains("{{")) text.append(' ').append(each.value());
+            if (each.value() != null && !BrowserStep.holdsAPlaceholder(each.value())) text.append(' ').append(each.value());
         }
         return text.toString();
     }

@@ -33,6 +33,7 @@ import java.util.Set;
 import org.jtools.framework.support.Json;
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.port.ModelRequest;
+import org.jtools.jtests.core.step.BrowserStep;
 
 /**
  * The question that has a model say what a site's pages are for and what people call them, once the analysis has
@@ -137,7 +138,7 @@ public final class PageNamesPrompt {
             for (Object item : list) {
                 if (!(item instanceof String name)) continue;
                 String one = login.scrub(name).toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").replace(';', ',').strip();
-                if (one.isEmpty() || one.length() > MAX_NAME || one.contains("/") || one.contains("http") || one.contains("{{")) continue;
+                if (one.isEmpty() || one.length() > MAX_NAME || one.contains("/") || one.contains("http") || BrowserStep.holdsAPlaceholder(one)) continue;
                 names.add(one);
                 if (names.size() == MAX_NAMES) break;
             }

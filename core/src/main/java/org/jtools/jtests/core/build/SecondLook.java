@@ -92,7 +92,7 @@ final class SecondLook {
     /** What the page has of the request's words, as a sentence for the model; empty when it has none. */
     static String told(String words, BrowserStep step, String elements, Browser browser, UnaryOperator<String> scrub) {
         List<String> found = new ArrayList<>(WordsOnThePage.options(words, elements, browser, scrub));
-        List<String> value = step.value() == null || step.action() != StepAction.FILL || step.value().contains("{{") ? List.of() : StepWords.each(step.value());
+        List<String> value = step.value() == null || step.action() != StepAction.FILL || BrowserStep.holdsAPlaceholder(step.value()) ? List.of() : StepWords.each(step.value());
         found.addAll(WordsOnThePage.elements(words, value, elements));
         return toldOf(found);
     }

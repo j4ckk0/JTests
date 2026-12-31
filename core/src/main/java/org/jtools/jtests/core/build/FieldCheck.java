@@ -49,7 +49,7 @@ final class FieldCheck {
         };
         if (check == null || step.target() == null) return null;
         String value = check.needsValue() ? step.value() : null;
-        if (check.needsValue() && (value == null || value.isBlank() || value.replace(BrowserStep.RUN, "").contains("{{") || browser.kindOf(step.target()).type().equals("password"))) return null;
+        if (check.needsValue() && (value == null || value.isBlank() || BrowserStep.holdsAPlaceholder(value.replace(BrowserStep.RUN, "")) || browser.kindOf(step.target()).type().equals("password"))) return null;
         return new BrowserStep(check, step.target(), value, caption(check, value, QuestionPrompt.isFrench(request)));
     }
 

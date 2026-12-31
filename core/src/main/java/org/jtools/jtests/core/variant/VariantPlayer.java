@@ -195,7 +195,7 @@ public final class VariantPlayer {
     public Base playBase(TestPlan plan, StoppableWork job) throws BrowserException {
         if (plan.loginByHand()) throw new JTestsException(Said.of("variants.loginByHand"));
         // a login typed with none given would fail at its first field, and say the test fails
-        boolean typesTheLogin = plan.loginSteps().stream().anyMatch(step -> step.value() != null && step.value().contains("{{"));
+        boolean typesTheLogin = plan.loginSteps().stream().anyMatch(step -> step.value() != null && BrowserStep.holdsAPlaceholder(step.value()));
         if (typesTheLogin && login.isEmpty()) throw new JTestsException(Said.of("variants.needsLogin"));
         Map<Integer, FieldLimits> limits = new HashMap<>();
         Map<Integer, PageReaction> reactions = new HashMap<>();

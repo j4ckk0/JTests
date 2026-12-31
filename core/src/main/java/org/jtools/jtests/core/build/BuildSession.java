@@ -529,7 +529,7 @@ public final class BuildSession {
      */
     List<Integer> replaceValue(String from, String to, String request) {
         synchronized (lock) {
-            if (!site.scrub(to).equals(to) || to.contains("{{") || from.contains("{{")) {
+            if (!site.scrub(to).equals(to) || BrowserStep.holdsAPlaceholder(to) || BrowserStep.holdsAPlaceholder(from)) {
                 throw new JTestsException(Said.of("session.valueIsLogin"));
             }
             if (draft.isExpecting()) draft.skipExpected();

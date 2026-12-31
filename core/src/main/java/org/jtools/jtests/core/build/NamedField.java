@@ -47,7 +47,7 @@ final class NamedField {
     static String insteadOf(BrowserStep filled, String request, String elements) {
         if (filled.action() != StepAction.FILL || StepAsker.unnamed(filled, request, elements).isEmpty()) return "";
         // a value's own words name no field; {{username}} is no word of the person's
-        List<String> value = filled.value() == null || filled.value().contains("{{") ? List.of() : StepWords.words(filled.value());
+        List<String> value = filled.value() == null || BrowserStep.holdsAPlaceholder(filled.value()) ? List.of() : StepWords.words(filled.value());
         String named = "";
         long most = 0;
         for (String line : elements.split("\n")) {

@@ -46,6 +46,7 @@ import org.jtools.jtests.core.prompt.Passages;
 import org.jtools.jtests.core.prompt.Passages.Passage;
 import org.jtools.jtests.core.prompt.ProposalPrompt;
 import org.jtools.jtests.core.script.JavaNames;
+import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.workbench.SavedTest;
 import org.jtools.jtests.core.workbench.Sites;
 import org.jtools.jtests.core.workbench.TestLibrary;
@@ -483,7 +484,7 @@ public final class Documents {
      */
     static String shortened(String request) {
         String doing = WHO.matcher(THEN_CHECK.matcher(request).replaceFirst("")).replaceFirst("");
-        String[] words = (doing.isBlank() ? request : doing).replace("{{username}}", "").replace("{{password}}", "").split("\\s+");
+        String[] words = (doing.isBlank() ? request : doing).replace(BrowserStep.USERNAME, "").replace(BrowserStep.PASSWORD, "").split("\\s+");
         return String.join(" ", Arrays.copyOf(words, Math.min(words.length, 6))).replaceAll("[^\\p{L}\\p{N} ]", " ");
     }
 

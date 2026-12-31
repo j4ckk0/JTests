@@ -52,7 +52,7 @@ public final class LimitVariants {
             int number = base.stepNumber(index);
             BrowserStep action = base.steps().get(index).action();
             FieldLimits field = limits.get(number);
-            if (field == null || !(action.action() == StepAction.FILL || action.action() == StepAction.SELECT) || action.value().contains("{{")) continue;
+            if (field == null || !(action.action() == StepAction.FILL || action.action() == StepAction.SELECT) || BrowserStep.holdsAPlaceholder(action.value())) continue;
             for (LimitValue value : LimitValues.of(field, action.value())) {
                 // a value longer than a plan holds — a field that allows 5,000 characters — is never tried
                 if (value.value().length() > StepParser.MAX_VALUE) continue;

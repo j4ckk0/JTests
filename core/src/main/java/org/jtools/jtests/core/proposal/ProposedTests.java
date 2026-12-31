@@ -53,6 +53,7 @@ import org.jtools.jtests.core.sitemap.MapTests.Suggestion;
 import org.jtools.jtests.core.sitemap.PurposePrompt;
 import org.jtools.jtests.core.sitemap.SiteMap;
 import org.jtools.jtests.core.sitemap.SiteMaps;
+import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.workbench.SavedTest;
 import org.jtools.jtests.core.workbench.Site;
 import org.jtools.jtests.core.workbench.Sites;
@@ -275,7 +276,7 @@ public final class ProposedTests {
 
     /** A class name of those words, or the first of name2, name3… that nothing of the site has. */
     private String freeName(String siteId, String words) {
-        String name = JavaNames.fromWords(words.replace("{{username}}", "")), free = name;
+        String name = JavaNames.fromWords(words.replace(BrowserStep.USERNAME, "")), free = name;
         for (int number = 2; library.nameRefusal(siteId, free) != null; number++) free = (name.length() > 60 ? name.substring(0, 60) : name) + number;
         return free;
     }

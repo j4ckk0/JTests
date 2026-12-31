@@ -105,7 +105,7 @@ public final class RouteVariants {
      */
     static boolean addressable(URI origin, String url) {
         String key = PageKey.of(origin, url);
-        return key != null && !key.contains("…") && PageKey.family(key) == null && !url.contains("{{");
+        return key != null && !key.contains("…") && PageKey.family(key) == null && !BrowserStep.holdsAPlaceholder(url);
     }
 
     /**

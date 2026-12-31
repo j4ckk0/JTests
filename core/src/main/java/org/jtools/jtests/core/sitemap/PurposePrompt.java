@@ -62,6 +62,6 @@ public final class PurposePrompt {
     /** The sentence the answer says, on one line, without the login; empty for none, or for more than a sentence or two. */
     public static String read(String answer, Credentials login) {
         String said = login.scrub(answer == null ? "" : answer.replaceAll("(?s)<think>.*?</think>", "").replaceAll("\\s+", " ").strip()).replaceAll("^[\"“*]+|[\"”*]+$", "").strip();
-        return said.length() < 10 || said.length() > LONGEST_PURPOSE || said.contains("{{") ? "" : said;
+        return said.length() < 10 || said.length() > LONGEST_PURPOSE || BrowserStep.holdsAPlaceholder(said) ? "" : said;
     }
 }

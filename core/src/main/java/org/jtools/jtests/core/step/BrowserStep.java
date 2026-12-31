@@ -50,6 +50,9 @@ public record BrowserStep(StepAction action, Target target, String value, String
         if (!action.needsValue()) value = null;
     }
 
+    /** Whether a text holds a placeholder, whichever: what stands for the login or a run's number is no word of the person's. */
+    public static boolean holdsAPlaceholder(String text) { return text.contains("{{"); }
+
     /** As the steps' list shows it: {@code fill label "Email"}, {@code navigate https://…}. */
     public String describe() {
         return action.jsonName() + (target != null ? " " + target.describe() : "")

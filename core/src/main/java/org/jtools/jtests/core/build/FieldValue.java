@@ -33,6 +33,7 @@ import org.jtools.jtests.core.JTestsException;
 import org.jtools.jtests.core.Said;
 import org.jtools.jtests.core.port.Browser.ElementKind;
 import org.jtools.jtests.core.prompt.QuestionPrompt;
+import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.InvalidStepException;
 
 /**
@@ -53,7 +54,7 @@ final class FieldValue {
     /** The value to type in a field of that kind, for that request; as it was for a field that takes any text. */
     static String of(String value, ElementKind kind, String request) throws InvalidStepException {
         // the credentials are not known here: the browser fills them in
-        if (!kind.tag().equals("input") || value.contains("{{")) return value;
+        if (!kind.tag().equals("input") || BrowserStep.holdsAPlaceholder(value)) return value;
         String typed = value.strip();
         return switch (kind.type()) {
             case "date" -> date(typed, request);
