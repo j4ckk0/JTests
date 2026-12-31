@@ -61,6 +61,8 @@ class ChangeOrAddTest {
         assertTrue(ChangeOrAdd.mayBeAChange("remonte « mes prêts » tout en haut", library()), "a step's name in quotes");
         assertTrue(ChangeOrAdd.mayBeAChange("the search should look for Foundation", library()), "what a step should do");
         assertTrue(ChangeOrAdd.mayBeAChange("before my loans, add a step that opens the news", library()));
+        assertTrue(ChangeOrAdd.mayBeAChange("call the search \"Look for Dune\"", library()), "a step renamed by its words");
+        assertTrue(ChangeOrAdd.mayBeAChange("call the new step \"Look for Dune\"", library()), "a step, however new");
     }
 
     @Test
@@ -74,6 +76,8 @@ class ChangeOrAddTest {
         assertFalse(ChangeOrAdd.mayBeAChange("put Dune in my loans before the search", library()), "a thing put in a place on the page");
         assertFalse(ChangeOrAdd.mayBeAChange("after logging out, open the home page", library()), "after the last step: steps added there");
         assertFalse(ChangeOrAdd.mayBeAChange("the next step should open my loans", library()), "the next step, to add");
+        assertFalse(ChangeOrAdd.mayBeAChange("my loans should be shown on the home page", library()), "what the site shows, not what a step does");
+        assertFalse(ChangeOrAdd.mayBeAChange("appelle la nouvelle recherche « Polars »", library()), "a new thing, no step does it yet");
         assertFalse(ChangeOrAdd.mayBeAChange("scroll to the bottom of the page", library()));
         assertFalse(ChangeOrAdd.mayBeAChange("don't check the newsletter box", library()), "no step's words: a box left unticked");
         assertFalse(ChangeOrAdd.mayBeAChange("move to the top of the page", library()), "the page moved, not a step");

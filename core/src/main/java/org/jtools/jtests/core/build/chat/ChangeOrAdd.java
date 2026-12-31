@@ -154,6 +154,12 @@ public final class ChangeOrAdd {
     private static final Pattern RENAMING = Pattern.compile("(?U)^(?:rename|relabel|retitle|call|renomme[rz]?|appelle[rz]?|change\\s+le\\s+libell[ée]\\s+de)\\s+(.+)$");
     /** What a step should do: "the search should be for Marseille", "l'étape où on clique sur Book doit cliquer …". */
     private static final Pattern SHOULD = Pattern.compile("(?U)^(.+?)\\s+(?:should|must|has\\s+to|doit|devrait|doivent)\\s+");
+    /** What the site should show, said after "should": "be shown on every page", "être affichée" — a thing on a page, where a step shows, opens or clicks. */
+    private static final Pattern SHOWN_ON_THE_SITE = Pattern.compile("(?U)^(?:(?:always|also|still|now)\\s+)?(?:be|[êe]tre)\\s+(?:(?:always|also|still|now|toujours|aussi|bien)\\s+)?"
+            + "(?:shown|displayed|visible|listed|hidden|affich[ée]e?s?|visibles?|list[ée]e?s?|masqu[ée]e?s?|cach[ée]e?s?)(?!\\p{L})");
+    /** A thing the test makes, named as new: "call the new page …", "appelle la nouvelle page …" — no step does it yet. */
+    private static final Pattern A_NEW_THING = Pattern.compile("(?U)^(?:(?:the|this|my|our|la|le|les|cette|ce|cet|ma|mon|notre)\\s+)?(?:brand\\s+)?(?:new|nouvel(?:le)?s?|nouveaux?)(?!\\p{L})");
+    private static final Pattern NEW = Pattern.compile("(?iU)(?<!\\p{L})(?:new|nouvel(?:le)?s?|nouveaux?)(?!\\p{L})");
     /** The next step, to add: never one of the test's. */
     private static final Pattern NEXT = Pattern.compile("(?U)(?<!\\p{L})(?:next|then|suivante?|prochaine?|ensuite)(?!\\p{L})");
     /** A step changed: "change the dates to 20 to 22 April", "change les dates : du 5 au 7 avril". */
@@ -263,12 +269,14 @@ public final class ChangeOrAdd {
         // two things swapped — "swap the dates and the search" —, never one set: "switch the filter to Open"
         if (swapping.matches() && TWO_THINGS.matcher(swapping.group(1)).find() && names(swapping.group(1), steps)) return true;
         Matcher renaming = RENAMING.matcher(lower);
-        if (renaming.matches() && (STEP_WORD.matcher(renaming.group(1)).find() || names(QUOTED.matcher(renaming.group(1)).replaceAll(" "), steps))) return true;
+        if (renaming.matches() && (STEP_WORD.matcher(renaming.group(1)).find()
+                || !namesANewThing(renaming.group(1), steps) && names(QUOTED.matcher(renaming.group(1)).replaceAll(" "), steps))) return true;
         // rename "Log out" to "Sign out": the step's caption in quotes first
         Matcher quotedFirst = QUOTED.matcher(renaming.matches() ? renaming.group(1) : "");
         if (quotedFirst.lookingAt() && names(quotedFirst.group(), steps)) return true;
         Matcher should = SHOULD.matcher(lower);
-        if (should.find() && !NEXT.matcher(should.group(1)).find() && (STEP_WORD.matcher(should.group(1)).find() || names(should.group(1), steps))) return true;
+        if (should.find() && !NEXT.matcher(should.group(1)).find() && (STEP_WORD.matcher(should.group(1)).find()
+                || !SHOWN_ON_THE_SITE.matcher(lower.substring(should.end())).find() && names(should.group(1), steps))) return true;
         Matcher changing = CHANGING.matcher(lower);
         if (changing.matches() && names(changing.group(1), steps)) return true;
         boolean inserting = INSERTING.matcher(lower).find();
@@ -301,6 +309,11 @@ public final class ChangeOrAdd {
             if (StepWords.namesAStep(words, steps, 1)) return true;
         }
         return false;
+    }
+
+    /** Whether a name is given to something new on the site — "the new page" —, no step of the test being about something new itself: "start a new transfer". */
+    private static boolean namesANewThing(String words, List<PlanStep> steps) {
+        return A_NEW_THING.matcher(words).find() && steps.stream().noneMatch(step -> NEW.matcher(step.action().caption()).find());
     }
 
     /** Whether words name one of the steps: by their own words — a step's name in quotes too —, or by their place. */

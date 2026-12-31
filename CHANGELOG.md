@@ -140,6 +140,8 @@ section as the notes.
 - **A check you ask for is made on the element that shows it**: a sentence with a tag in it, a text the page writes in two
   elements side by side, a box already ticked. Until now JTests could say that the site does not show it, and keep a check
   that failed at each run. What the page really does not show is still kept as you asked it.
+- Build no longer asks "a change, or steps to add?" of a sentence that names something new on the site ("call the new page
+  “Shop”") or says what the site should show ("the maintenance should be shown on all the pages"): it adds the step.
 
 ## 1.7.0
 
