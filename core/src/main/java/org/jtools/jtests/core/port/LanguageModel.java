@@ -47,6 +47,13 @@ public interface LanguageModel {
      */
     default boolean isSmall() { return false; }
 
+    /**
+     * Whether a request in French is put in English too, by this model, to find what the site calls in English: "la
+     * boulangerie", the page "Bakery status". For a model that takes the first pages and elements it is told; a model
+     * that reads them all is not asked for it.
+     */
+    default boolean isHelpedByEnglish() { return isSmall(); }
+
     /** Why a model gave no answer: unreachable, refused, too slow, unconfigured. Its message is the user's to read. */
     class ModelException extends Exception {
         public ModelException(String message) { super(message); }

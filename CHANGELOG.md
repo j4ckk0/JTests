@@ -142,6 +142,9 @@ section as the notes.
   that failed at each run. What the page really does not show is still kept as you asked it.
 - Build no longer asks "a change, or steps to add?" of a sentence that names something new on the site ("call the new page
   “Shop”") or says what the site should show ("the maintenance should be shown on all the pages"): it adds the step.
+- A request in French finds the page a site names in English — "la page de statut de la boulangerie", the page *Bakery
+  status* — with a larger model on your computer too: what matches the request is looked for by its English as well. The
+  model still reads your French. Claude and other servers are not asked for it.
 
 ## 1.7.0
 

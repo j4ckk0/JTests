@@ -217,6 +217,9 @@ class SitesTrialTest {
 
         @Override
         public boolean isSmall() { return model.isSmall(); }
+
+        @Override
+        public boolean isHelpedByEnglish() { return model.isHelpedByEnglish(); }
     }
 
     private static void trial() throws Exception {

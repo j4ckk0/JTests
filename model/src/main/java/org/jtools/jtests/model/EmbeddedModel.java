@@ -127,6 +127,9 @@ public final class EmbeddedModel implements LanguageModel, AutoCloseable {
     }
 
     @Override
+    public boolean isHelpedByEnglish() { return true; }
+
+    @Override
     public int maxPageChars() { return MAX_PAGE_CHARS; }
 
     /** The tree and the elements share the room of one page: each in full, they would not fit its context. */

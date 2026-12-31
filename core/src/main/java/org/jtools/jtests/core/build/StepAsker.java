@@ -119,17 +119,18 @@ final class StepAsker {
     }
 
     /**
-     * How the model is told the request: in its English for a small model, asked once for a request in French, unless
-     * that is no faithful one — it lost a name or a value, or made an order a check or a check an order.
+     * How the model is told the request: in its English for a small model, asked once for a request in French; a larger
+     * one reads the French, what matches it found by its English too. Not when that English is no faithful one — it lost a name or a value, or made an order a check or a check an order.
      */
     private static Wording wording(TestDraft draft, LanguageModel model) {
         if (draft.wording() != null) return draft.wording();
         String goal = draft.goal();
         Wording wording = Wording.of(goal);
-        if (model.isSmall() && Wording.isToTranslate(goal)) {
+        if (model.isHelpedByEnglish() && Wording.isToTranslate(goal)) {
             try {
                 wording = Wording.translated(goal, model.answer(Wording.translationOf(goal)))
-                        .filter(english -> ChatReader.asksToVerify(english.text()) == ChatReader.asksToVerify(goal)).orElse(wording);
+                        .filter(english -> ChatReader.asksToVerify(english.text()) == ChatReader.asksToVerify(goal))
+                        .map(english -> model.isSmall() ? english : english.inTheirWords(goal)).orElse(wording);
             } catch (ModelException none) {
                 LOG.info(() -> "request told as it is, not translated: " + none.getMessage()); // the step, asked next, says what is wrong
             }

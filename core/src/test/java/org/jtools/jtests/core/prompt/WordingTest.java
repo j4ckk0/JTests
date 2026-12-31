@@ -38,6 +38,8 @@ class WordingTest {
 
     @Test
     void tellsTheEnglishAndLooksForTheWordsOfBoth() {
+        assertEquals(new Wording("Va dans les réglages", "Go to the settings Va dans les réglages"),
+                Wording.translated("Va dans les réglages", "Go to the settings").orElseThrow().inTheirWords("Va dans les réglages"));
         assertEquals(new Wording("Go to the settings", "Go to the settings Va dans les réglages"),
                 Wording.translated("Va dans les réglages", " Go to the settings\n").orElseThrow());
     }

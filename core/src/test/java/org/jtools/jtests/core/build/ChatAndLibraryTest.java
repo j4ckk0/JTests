@@ -1234,7 +1234,7 @@ class ChatAndLibraryTest {
     }
 
     /** What a model is asked for "{sentence}", its answers those, "done" after them: its English is asked of a small one. */
-    private static List<String> askedFor(String sentence, boolean small, Path folder, String... answers) throws Exception {
+    private static List<String> askedFor(String sentence, boolean small, boolean helped, Path folder, String... answers) throws Exception {
         Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
         java.util.Queue<String> next = new java.util.ArrayDeque<>(List.of(answers));
         List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -1251,6 +1251,9 @@ class ChatAndLibraryTest {
 
             @Override
             public boolean isSmall() { return small; }
+
+            @Override
+            public boolean isHelpedByEnglish() { return helped; }
         };
         JTests jtests = new JTests(visible -> new BuildSessionTest.FakeBrowser(), settings -> scripted, ModelSettingsStore.inMemory(), workbench);
         jtests.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
@@ -1262,21 +1265,25 @@ class ChatAndLibraryTest {
 
     @Test
     void tellsASmallModelAFrenchRequestInEnglish(@TempDir Path folder) throws Exception {
-        List<String> small = askedFor("Ouvre les commandes", true, folder.resolve("small"), "Open the orders");
+        List<String> small = askedFor("Ouvre les commandes", true, true, folder.resolve("small"), "Open the orders");
         assertEquals("Ouvre les commandes", small.getFirst(), "its English, asked once");
         assertTrue(small.get(1).startsWith("Request of the person:\nOpen the orders\n"), small.get(1));
         assertEquals(1, small.stream().filter("Ouvre les commandes"::equals).count());
 
-        List<String> larger = askedFor("Ouvre les commandes", false, folder.resolve("larger"));
-        assertTrue(larger.getFirst().startsWith("Request of the person:\nOuvre les commandes\n"), "a larger model reads French");
+        List<String> larger = askedFor("Ouvre les commandes", false, true, folder.resolve("larger"), "Open the orders");
+        assertEquals("Ouvre les commandes", larger.getFirst(), "its English, for the words that match");
+        assertTrue(larger.get(1).startsWith("Request of the person:\nOuvre les commandes\n"), "a larger model reads French: " + larger.get(1));
 
-        List<String> check = askedFor("Va voir les commandes", true, folder.resolve("check"), "Check that the orders are shown");
+        List<String> alone = askedFor("Ouvre les commandes", false, false, folder.resolve("alone"));
+        assertTrue(alone.getFirst().startsWith("Request of the person:\nOuvre les commandes\n"), "not asked for its English");
+
+        List<String> check = askedFor("Va voir les commandes", true, true, folder.resolve("check"), "Check that the orders are shown");
         assertTrue(check.get(1).startsWith("Request of the person:\nVa voir les commandes\n"), "an order made a check is no translation: " + check.get(1));
     }
 
     @Test
     void neverTypesTheEnglishOfAValue(@TempDir Path folder) throws Exception {
-        List<String> asked = askedFor("Saisis bonjour dans le message", true, folder, "Enter hello in the message",
+        List<String> asked = askedFor("Saisis bonjour dans le message", true, true, folder, "Enter hello in the message",
                 "{\"action\":\"fill\",\"target\":{\"by\":\"label\",\"text\":\"Message\"},\"value\":\"hello\",\"caption\":\"Write it\"}");
         assertTrue(asked.get(1).startsWith("Request of the person:\nEnter hello in the message\n"), asked.get(1));
         assertTrue(asked.get(2).startsWith("Request of the person:\nSaisis bonjour dans le message\n"), asked.get(2));

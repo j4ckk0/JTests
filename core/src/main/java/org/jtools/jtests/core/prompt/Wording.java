@@ -62,6 +62,9 @@ public record Wording(String text, String words) {
     /** The person's own words. */
     public static Wording of(String request) { return new Wording(request, request); }
 
+    /** The person's own words told, what matches them found by the English too: for a model that reads French well. */
+    public Wording inTheirWords(String request) { return new Wording(request, words); }
+
     /** Whether a request is one to put in English: a short one, in French. */
     public static boolean isToTranslate(String request) {
         return request.length() <= LONGEST && !request.strip().contains("\n") && QuestionPrompt.isFrench(request);

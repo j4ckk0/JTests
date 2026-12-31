@@ -219,6 +219,10 @@ public final class OpenAiCompatibleModel implements LanguageModel {
         return false;
     }
 
+    /** Those that run on a person's computer; another server may be any model, and count each question. */
+    @Override
+    public boolean isHelpedByEnglish() { return server != Server.OTHER; }
+
     /** Ollama lists {@code llama3.2} as {@code llama3.2:latest}. */
     private boolean isThisModel(Object listed) {
         return model.equals(listed) || (model + ":latest").equals(listed);
