@@ -270,7 +270,10 @@ final class StepAsker {
                     }
                 }
             }
-            if (found == 0 && step.action().isCheck() && absentAllowed) return next;
+            if (found == 0 && step.action().isCheck() && absentAllowed) {
+                BrowserStep shown = SnapshotText.found(step, tree, goal, browser);
+                return shown == null ? next : new NextStep.Proposed(shown);
+            }
             if (found != 1) {
                 throw new InvalidStepException("The target " + step.target().describe() + " finds " + found
                         + " elements on the page; name exactly one element the snapshot shows.");

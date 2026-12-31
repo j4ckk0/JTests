@@ -137,6 +137,9 @@ section as the notes.
   own English, which it is asked for first, in about a second. The request is told in French, as before, when that English
   loses a name, a figure or a text between quotes, or makes an order a check; a value to type is never translated. A
   larger model reads your French as it is.
+- **A check you ask for is made on the element that shows it**: a sentence with a tag in it, a text the page writes in two
+  elements side by side, a box already ticked. Until now JTests could say that the site does not show it, and keep a check
+  that failed at each run. What the page really does not show is still kept as you asked it.
 
 ## 1.7.0
 
