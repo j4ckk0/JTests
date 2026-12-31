@@ -109,10 +109,6 @@ final class CommandCheck {
                 : Said.joined(LINE, List.of(readBack, doubt, Said.of("chat.doIt"))));
     }
 
-    /**
-     * Several edits without those that cannot be done — a check of a step that is a check itself —: what is left, one
-     * edit alone when one is; null when none is. Checks dropped, only from the steps that have one. Any other edit as it is.
-     */
     /** "instead", "à la place" (of the old value) closing a step's new words: the sentence's, not what the step does. */
     private static final Pattern INSTEAD = Pattern.compile("(?iU)[\\s,;]+(?:instead(?:\\s+of(?:\\s+\\S+){1,3})?|rather\\s+than(?:\\s+\\S+){1,3}"
             + "|[aà]\\s+la\\s+place(?:\\s+(?:de|du|des|d['’])\\s*\\S+(?:\\s+\\S+){0,2})?|plut[oô]t(?:\\s+que(?:\\s+\\S+){1,3})?)[\\s.!]*$");
@@ -133,6 +129,11 @@ final class CommandCheck {
         return without.isBlank() ? words : without;
     }
 
+    /**
+     * Several edits without those that cannot be done — a check of a step that is a check itself —: what is left, one
+     * edit alone when one is; null when none is. Checks dropped, only from the steps that have one. A value
+     * replaced, as {@link #whatOneStepClicks} says. Any other edit as it is.
+     */
     private static ChatCommand withoutWhatCannotBeDone(BuildState state, ChatCommand command) {
         if (command instanceof ChatCommand.ReplaceValue replace) return whatOneStepClicks(state, replace);
         // "no step should check anything" read as every step's check dropped: those that have one

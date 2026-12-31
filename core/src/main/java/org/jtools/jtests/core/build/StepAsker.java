@@ -352,10 +352,11 @@ final class StepAsker {
         return one != null && other != null && one.strip().replaceAll("\\s+", " ").equalsIgnoreCase(other.strip().replaceAll("\\s+", " "));
     }
 
-    /** The roles of what a tick or an untick acts on. */
     /** A request that asks the page loaded again. */
     static final Pattern RELOAD = Pattern.compile(
             "(?iu)\\b(?:reload|refresh|recharg\\w*|actualis\\w*|rafra[iî]ch\\w*)\\b");
+
+    /** The roles of what a tick or an untick acts on. */
     static final Set<String> TICKABLE = Set.of("checkbox", "radio", "switch", "menuitemcheckbox", "menuitemradio");
 
     /** Words that name no page of their own: "go back to the page", "aller sur la page". */
