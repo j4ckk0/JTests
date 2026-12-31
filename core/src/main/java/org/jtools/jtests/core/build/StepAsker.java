@@ -256,10 +256,8 @@ final class StepAsker {
             throw new InvalidStepException(step.value() + " is no address: \"…\" is how the map writes the part of a page's address that "
                     + "changes, an id or a query. Click the link that leads to that page instead.");
         }
-        // only a map that reached every page says an address is none: one stopped short, or made without the login, knows some;
-        // the test's first page is always one, and so is a page a link leads to that the analysis did not read under that address
-        // nor does a map list the pages whose address holds the username: it leaves them out
-        // nor is an address the person wrote refused: they know a page of their site that nothing links to
+        // only a map that reached every page says an address is none, and never of the test's first page, a page a link leads to
+        // that was not read, an address that holds the username, which the map leaves out, or one the person wrote
         if (step.action() == StepAction.NAVIGATE && map.complete() && !step.value().contains(BrowserStep.USERNAME) && !writtenIn(goal, step.value())) {
             URI root = URI.create(map.origin());
             String key = PageKey.of(root, step.value());

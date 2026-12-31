@@ -38,7 +38,7 @@ public final class FailureSummary {
 
     /**
      * What happened, on one line: the message's first line — Playwright's own message when it wraps it in
-     * {@code Error { message='…'}, whose first line says nothing —, without the words JUnit puts before an assumption's.
+     * <code>Error { message='…'</code>, whose first line says nothing —, without the words JUnit puts before an assumption's.
      */
     public static String what(String message) {
         Matcher playwright = PLAYWRIGHT_MESSAGE.matcher(message);
