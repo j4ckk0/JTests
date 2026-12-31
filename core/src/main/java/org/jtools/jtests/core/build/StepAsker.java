@@ -358,12 +358,15 @@ final class StepAsker {
         return null;
     }
 
+    /** What the browser says when it cannot answer at all, whatever the selector. */
+    private static final Pattern GONE = Pattern.compile("(?i)\\bclosed\\b|\\btimeout\\b|\\bcrashed\\b|^Interrupted");
+
     /** How many elements a target finds; a CSS selector the browser cannot read is the model's mistake, refused as one. */
     static int counted(Target target, Browser browser) throws InvalidStepException, BrowserException {
         try {
             return browser.count(target);
         } catch (BrowserException unreadable) {
-            if (target.kind() != Target.Kind.CSS) throw unreadable;
+            if (target.kind() != Target.Kind.CSS || GONE.matcher(String.valueOf(unreadable.getMessage())).find()) throw unreadable;
             throw new InvalidStepException("The target " + target.describe() + " is no CSS selector the browser can read: "
                     + "name the element by its role, its text or its label, as the snapshot shows it.");
         }

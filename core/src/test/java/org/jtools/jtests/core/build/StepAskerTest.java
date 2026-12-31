@@ -141,6 +141,11 @@ class StepAskerTest {
         BrowserStep step = new BrowserStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.CSS, "Cart, 1 items"), null, "The cart counts 1");
         InvalidStepException refused = assertThrows(InvalidStepException.class, () -> StepAsker.counted(step.target(), unreadable));
         assertTrue(refused.getMessage().contains("is no CSS selector the browser can read"), refused.getMessage());
+        BuildSessionTest.FakeBrowser closed = new BuildSessionTest.FakeBrowser() {
+            @Override
+            public int count(Target target) throws BrowserException { throw new BrowserException("The browser is closed: connect again."); }
+        };
+        assertThrows(BrowserException.class, () -> StepAsker.counted(step.target(), closed), "no fault of the model's");
     }
 
     @Test

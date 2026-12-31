@@ -10,6 +10,7 @@ section as the notes.
   reason is no longer asked the same question a third time.
 - After a step that types, chooses or ticks and brings nothing else to the page, JTests writes the check itself — the
   field holds what was put in it — rather than have the model read the whole page again, which takes minutes on a laptop.
+- A browser closed or too slow to answer is said as such, no longer as a selector the model wrote wrong.
 
 ## 1.8.0
 
