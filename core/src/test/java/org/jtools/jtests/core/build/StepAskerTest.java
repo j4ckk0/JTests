@@ -144,4 +144,25 @@ class StepAskerTest {
                     "https://shop.example/", "https://shop.example/basket", asked), asked);
         }
     }
+
+    @Test
+    void seesAStepThatLeadsToThePageOpen() {
+        String tree = """
+                - link "Settings":
+                  - /url: /settings
+                - link "Users":
+                  - /url: /settings/users
+                - link "Help":
+                  - /url: "#help"
+                - button "Settings menu"
+                """;
+        String here = "https://app.example/settings";
+        assertTrue(SecondLook.leadsHere(new BrowserStep(StepAction.NAVIGATE, null, here + "/", "Go"), tree, here));
+        assertTrue(SecondLook.leadsHere(new BrowserStep(StepAction.CLICK, Target.role("link", "Settings"), null, "Go"), tree, here));
+        assertTrue(SecondLook.leadsHere(new BrowserStep(StepAction.CLICK, Target.of(Target.Kind.TEXT, "Settings"), null, "Go"), tree, here));
+        assertFalse(SecondLook.leadsHere(new BrowserStep(StepAction.CLICK, Target.role("link", "Users"), null, "Go"), tree, here));
+        assertFalse(SecondLook.leadsHere(new BrowserStep(StepAction.CLICK, Target.role("link", "Help"), null, "Go"), tree, here), "a place on the page");
+        assertFalse(SecondLook.leadsHere(new BrowserStep(StepAction.CLICK, Target.role("button", "Settings menu"), null, "Open"), tree, here), "a button acts");
+        assertFalse(SecondLook.leadsHere(new BrowserStep(StepAction.EXPECT_VISIBLE, Target.role("link", "Settings"), null, "Check"), tree, here), "a check");
+    }
 }

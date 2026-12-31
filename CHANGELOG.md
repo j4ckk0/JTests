@@ -148,6 +148,8 @@ section as the notes.
 - **Build fills the field you name**: when the model fills another one, whose name has none of your words, JTests tells it
   which field you named, once, and asks again. "Nom d'utilisateur" is the field *Username*, never the field *Name*. A value
   is typed in the capitals you wrote it in.
+- **Build no longer adds a step that leads to the page already open** when you mean something else on it, a tab for
+  instance: JTests says so to the model, once, and asks again.
 
 ## 1.7.0
 

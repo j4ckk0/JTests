@@ -86,7 +86,7 @@ final class StepAsker {
         String refusal = draft.feedback();
         String firstPage = firstPage(draft.plan());
         Wording wording = wording(draft, model);
-        boolean toldTheField = false;
+        boolean askedAgain = false;
         for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
             Browser.PageSnapshot snapshot = browser.snapshot();
             Browser.PageSnapshot page = new Browser.PageSnapshot(site.scrub(snapshot.url()), site.scrub(snapshot.title()),
@@ -111,13 +111,11 @@ final class StepAsker {
                 if (next instanceof NextStep.Proposed(BrowserStep typed)) next = new NextStep.Proposed(NamedField.inTheirCapitals(typed, wording.words(), draft.goal(), page.elements()));
                 NextStep checked = checked(next, expecting, absentAllowed, browser, page.ariaTree(), done,
                         draft.plan().firstStepNumber(), map, firstPage, page.url(), draft.goal());
-                // told once: a model that answers the same field again has read the page, where this counts words
-                if (!toldTheField && checked instanceof NextStep.Proposed(BrowserStep step)) {
-                    String named = NamedField.insteadOf(step, wording.words(), page.elements());
-                    if (!named.isEmpty()) {
-                        toldTheField = true;
-                        throw new InvalidStepException("The request names the field " + named + ", not " + step.target().describe()
-                                + ": fill that one, with the value the request gives, written exactly as in it.");
+                if (!askedAgain && !expecting && checked instanceof NextStep.Proposed(BrowserStep step)) {
+                    String why = SecondLook.at(step, wording.words(), draft.goal(), page, firstPage);
+                    if (!why.isEmpty()) {
+                        askedAgain = true;
+                        throw new InvalidStepException(why);
                     }
                 }
                 return new Asked(checked, page.elements());
@@ -341,7 +339,7 @@ final class StepAsker {
 
     /** The roles of what a tick or an untick acts on. */
     /** A request that asks the page loaded again. */
-    private static final Pattern RELOAD = Pattern.compile(
+    static final Pattern RELOAD = Pattern.compile(
             "(?iu)\\b(?:reload|refresh|recharg\\w*|actualis\\w*|rafra[iî]ch\\w*)\\b");
     static final Set<String> TICKABLE = Set.of("checkbox", "radio", "switch", "menuitemcheckbox", "menuitemradio");
 

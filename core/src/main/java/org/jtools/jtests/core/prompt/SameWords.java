@@ -79,6 +79,7 @@ public final class SameWords {
             List.of("report", "rapport"),
             List.of("send", "sent", "envoi", "envoy", "submit", "submitted", "soumet", "soumettre", "soumission"),
             List.of("title", "titre"),
+            List.of("template", "modele"),
             List.of("category", "categories", "categorie"),
             List.of("create", "created", "creat", "creation", "cree", "creer"),
             List.of("station", "stations", "gare", "gares"),
