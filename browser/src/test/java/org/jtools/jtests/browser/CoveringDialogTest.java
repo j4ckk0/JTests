@@ -70,8 +70,9 @@ class CoveringDialogTest {
     @Test
     void closesTheDialogsAndTheTestClosesThemAgain() throws Exception {
         String welcome = VEIL.formatted("<h1>Welcome!</h1><button>Take the tour</button><button " + CLOSES + " aria-label=\"Close the welcome\">x</button>");
-        // opened once the form is there, as a page's scripts do
-        URI late = page("late", "<script>setTimeout(() => document.body.insertAdjacentHTML('beforeend', `" + welcome + "`), 100)</script>");
+        // opened by the page's script as the username is typed: after a time instead, it could come once the form is sent
+        URI late = page("late", "<script>u.addEventListener('input', () => document.body.insertAdjacentHTML('beforeend', `" + welcome
+                + "`), { once: true })</script>");
         URI modal = page("modal", "<dialog id=\"news\">News<form method=\"dialog\"><button>Fermer</button></form></dialog><script>news.showModal()</script>");
         URI read = page("read", VEIL.formatted("A shop for training.<button " + CLOSES + ">Got it</button>"));
         URI cookies = page("cookies", VEIL.formatted("We use cookies.<button " + ACCEPTS + ">Accept all</button><button " + CLOSES + ">Reject all</button>"));
