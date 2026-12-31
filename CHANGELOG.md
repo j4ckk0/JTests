@@ -156,6 +156,8 @@ section as the notes.
 - **Build goes to an address you write**, though the analysis of the site did not find that page.
 - **An Ollama model JTests loaded leaves the memory** when you choose another model and when JTests closes. One that was
   in memory before JTests asked it is left there, and so is a model on another computer.
+- **The tests proposed from a site's map** let a page send what it sends on its own as it is opened by its address, as the
+  analysis does: a site that asks for its data that way is no longer empty then. What a click sends is still stopped.
 
 ## 1.7.0
 

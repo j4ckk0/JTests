@@ -300,7 +300,7 @@ empty — and *Pages* — each page opened by its links. No language model is ne
 site's map holds. Tick some and *Build the N chosen tests*: JTests does each on the site, out of sight, some ten seconds
 each, and saves it only when every step works, each link leads where the map says, and what the test checks is there
 after its last step and was not before. The others say why they are not built: analyse the site again when it has
-changed. A test that only opens pages is built with the site's writes stopped: a link that does something, starts a job
+changed. A test that only opens pages is built with the site's writes stopped, but for what a page sends on its own as it opens by its address: a link that does something, starts a job
 for one, rather than lead to a page is told so, and does nothing. So is one that sends a form until its page is
 reached: only the form then acts on the site. A link whose name holds a number, which often changes
 (“Build 7, 2 h ago”), is found by where it leads; in a form's radio buttons, the first choice is made. A page whose

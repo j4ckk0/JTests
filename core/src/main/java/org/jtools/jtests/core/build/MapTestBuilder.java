@@ -153,7 +153,8 @@ public final class MapTestBuilder {
             Browser.Login done = login.isEmpty() ? browser.open(address, login) : openAndLogIn();
             if (!done.loggedIn() || login.isEmpty() && browser.asksForLogin()) throw new NotBuilt("mapTests.noLogin");
             boolean onItsWay = !readsOnly && suggestion.moves().getFirst() instanceof Follow;
-            if (readsOnly || onItsWay) browser.onlyRead();
+            // what a page sends on its own as it is opened by its address goes; once a link is clicked, reads only
+            if (readsOnly || onItsWay) browser.onlyReadOnceOpened();
             String here = browser.outline().url();
             origin = WebAddress.originOf(URI.create(here));
             if (!suggestion.start().equals(key(here))) throw new NotBuilt("mapTests.startsElsewhere", suggestion.start(), String.valueOf(key(here)));
