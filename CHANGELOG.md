@@ -150,6 +150,9 @@ section as the notes.
   is typed in the capitals you wrote it in.
 - **Build no longer adds a step that leads to the page already open** when you mean something else on it, a tab for
   instance: JTests says so to the model, once, and asks again.
+- **Build looks again, once, at a step that has none of your words**: JTests tells the model which elements of the page
+  have some, and which list has the option you name ("make it a DNS check"). A value you give is typed where the model
+  only clicked the field, and a field without a name is found by the text it shows while empty.
 
 ## 1.7.0
 

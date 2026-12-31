@@ -48,6 +48,9 @@ final class FittingAction {
     /** Words that ask for a click, in English or in French. */
     private static final Pattern CLICK_ASKED = Pattern.compile("(?iu)(?<!\\p{L})(clic|cliqu|tap(?!e)|press|appu)");
 
+    /** A value to type, in a request: "every 120 seconds", "at 08:30", "write “Dentist”". */
+    private static final Pattern VALUE_GIVEN = Pattern.compile("(?U)(?<![\\p{L}\\p{N}])\\d|\"[^\"]+\"|“[^”]+”|«[^»]+»");
+
     private FittingAction() {}
 
     /**
@@ -85,6 +88,12 @@ final class FittingAction {
                 || !Pattern.compile("(?iu)(?<![\\p{L}\\p{N}])" + Pattern.quote(value) + "(?![\\p{L}\\p{N}])").matcher(request).find()
                 || browser.count(step.target()) != 1 || !takesText(browser.kindOf(step.target()))) return next;
         return new NextStep.Proposed(new BrowserStep(StepAction.FILL, step.target(), value, step.caption()));
+    }
+
+    /** Whether the step clicks a text field while the request gives what to type there — a figure, a text between quotes — and asks for no click. */
+    static boolean clicksWhereItTypes(BrowserStep step, String request, Browser browser) throws BrowserException {
+        return step.action() == StepAction.CLICK && step.target() != null && VALUE_GIVEN.matcher(request).find() && !CLICK_ASKED.matcher(request).find()
+                && takesText(browser.kindOf(step.target()));
     }
 
     private static boolean isList(ElementKind kind) { return kind.tag().equals("select"); }

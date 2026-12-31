@@ -47,6 +47,8 @@ final class TestDraft {
     private String request = "";
     /** What the model works toward now: the message being worked on alone, its steps added after those there are. */
     private String goal = "";
+    /** How many steps the test had when the goal was asked. */
+    private int goalFrom;
     /** How the model is told the goal; null until it is first asked for a step of it. */
     private Wording wording;
     /** The expected result awaited is one the user asked for: see {@link #askForCheck}. */
@@ -78,6 +80,7 @@ final class TestDraft {
         siteId = site;
         request = asked;
         goal = asked;
+        goalFrom = steps.size();
         wording = null;
         checkAdded = false;
         url = address;
@@ -129,6 +132,7 @@ final class TestDraft {
     void askMore(String more) {
         request = request.isBlank() ? more : request + "\nThen: " + more;
         goal = more;
+        goalFrom = steps.size();
         wording = null;
         checkAdded = false;
         proposal = null;
@@ -185,6 +189,7 @@ final class TestDraft {
     /** What the model is asked for now — what replaces a step —, the test's own record left as it is. */
     void ask(String now) {
         goal = now;
+        goalFrom = steps.size();
         wording = null;
         feedback = "";
         checkAsked = false;
@@ -292,6 +297,9 @@ final class TestDraft {
     String request() { return request; }
 
     String goal() { return goal; }
+
+    /** Whether a step was added for the goal: the next ones may have none of its words, as "Save" for "order some tea". */
+    boolean isGoalBegun() { return steps.size() > goalFrom; }
 
     Wording wording() { return wording; }
 

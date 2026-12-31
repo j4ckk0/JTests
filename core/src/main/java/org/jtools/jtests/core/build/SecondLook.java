@@ -19,6 +19,14 @@ package org.jtools.jtests.core.build;
  * limitations under the License.
  * #L%
  */
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.UnaryOperator;
+
+import org.jtools.jtests.core.build.chat.StepWords;
+import org.jtools.jtests.core.port.Browser;
+import org.jtools.jtests.core.port.Browser.BrowserException;
 import org.jtools.jtests.core.port.Browser.PageSnapshot;
 import org.jtools.jtests.core.step.BrowserStep;
 import org.jtools.jtests.core.step.StepAction;
@@ -33,21 +41,64 @@ final class SecondLook {
     private SecondLook() {}
 
     /**
-     * Why to ask again: the step leads to the page the browser is on, or fills another field than the one the request
-     * names. Empty to take the step.
+     * Why to ask again: the step leads to the page the browser is on, clicks a field where the request gives what to
+     * type, fills another field than the one the request names, or acts on an element that has none of the request's
+     * words while others, or a list's options, have some. Empty to take the step.
      *
      * @param words     the request's words, in its English too when the model gave it
+     * @param begun     whether a step was added for the request already: only its first one is judged by its words
+     * @param scrub     takes the site's login out of what is read of the page here: it is told to the model
      * @param firstPage the test's first page: going back there is a step, even from there
      */
-    static String at(BrowserStep step, String words, String goal, PageSnapshot page, String firstPage) {
+    static String at(BrowserStep step, String words, String goal, boolean begun, PageSnapshot page, String firstPage, Browser browser, UnaryOperator<String> scrub) throws BrowserException {
         if (leadsHere(step, page.ariaTree(), page.url()) && !StepAsker.samePage(page.url(), firstPage) && !StepAsker.RELOAD.matcher(goal).find()) {
             return "The browser is on that page already: this step changes nothing. When the request means something else, answer the step that "
                     + "leads there: a tab, a button or a link of this page, whose name may be in another language than the request, or another "
-                    + "page. When it is this page that the request asks for, answer the same step again.";
+                    + "page. When it is this page that the request asks for, answer the same step again." + told(words, step, page.elements(), browser, scrub);
+        }
+        if (FittingAction.clicksWhereItTypes(step, goal, browser)) {
+            return "A click types nothing in " + step.target().describe() + ", a text field: answer \"fill\" on it, its value what the request gives.";
         }
         String named = NamedField.insteadOf(step, words, page.elements());
-        return named.isEmpty() ? "" : "The request names the field " + named + ", not " + step.target().describe()
-                + ": fill that one, with the value the request gives, written exactly as in it.";
+        if (!named.isEmpty()) {
+            return "The request names the field " + named + ", not " + step.target().describe()
+                    + ": fill that one, with the value the request gives, written exactly as in it.";
+        }
+        // "order some tea": the field its value goes in, then "Save", have none of the words, and are right
+        if (begun || typesWhatIsAsked(step, goal) || !hasNone(step, words, page.elements()) || WordsOnThePage.hasAsWritten(step, words, page.elements())) return "";
+        // a page gone to is judged by its address, and a check by what it says: only what a list offers tells of another step
+        String told = step.action() == StepAction.NAVIGATE ? toldOf(WordsOnThePage.options(words, page.elements(), browser, scrub)) : told(words, step, page.elements(), browser, scrub);
+        return told.isEmpty() ? "" : "This step (" + step.describe() + ") has none of the request's words." + told
+                + " When none of them does what the request asks, answer the same step again.";
+    }
+
+    private static boolean typesWhatIsAsked(BrowserStep step, String goal) {
+        return step.action() == StepAction.FILL && step.value() != null && !step.value().isBlank()
+                && goal.toLowerCase(Locale.ROOT).contains(step.value().strip().toLowerCase(Locale.ROOT));
+    }
+
+    /** Whether what a step acts on, goes to or checks has none of the request's words. */
+    private static boolean hasNone(BrowserStep step, String words, String elements) {
+        return switch (step.action()) {
+            case CLICK, FILL -> !StepAsker.unnamed(step, words, elements).isEmpty();
+            case NAVIGATE -> !StepAsker.namesThePage(words, step.value());
+            case EXPECT_VISIBLE, EXPECT_TEXT -> step.target() != null && step.target().kind() != Target.Kind.CSS && step.target().kind() != Target.Kind.TEST_ID
+                    && !StepWords.words(words).isEmpty()
+                    && !StepWords.shares(StepWords.words(words), StepWords.words(step.target().text() + " " + (step.value() == null ? "" : step.value())));
+            default -> false;
+        };
+    }
+
+    /** What the page has of the request's words, as a sentence for the model; empty when it has none. */
+    static String told(String words, BrowserStep step, String elements, Browser browser, UnaryOperator<String> scrub) {
+        List<String> found = new ArrayList<>(WordsOnThePage.options(words, elements, browser, scrub));
+        List<String> value = step.value() == null || step.action() != StepAction.FILL || step.value().contains("{{") ? List.of() : StepWords.each(step.value());
+        found.addAll(WordsOnThePage.elements(words, value, elements));
+        return toldOf(found);
+    }
+
+    private static String toldOf(List<String> found) {
+        return found.isEmpty() ? "" : " Elements of this page have some of the request's words: " + String.join("; ", found) + ".";
     }
 
     /** Whether a step leads to the page the browser is on: a navigate to its address, a click on a link to it, as the snapshot tells it. */

@@ -61,7 +61,7 @@ final class ListedElement {
      * that name, else the one whose item has the most of the request's words. As it was when no single element is meant,
      * and always for a check: a text the page does not show may be the defect the test is there to find.
      */
-    static NextStep named(NextStep next, String elements, String request, Browser browser, UnaryOperator<String> scrub)
+    static NextStep named(NextStep next, String elements, String tree, String request, Browser browser, UnaryOperator<String> scrub)
             throws InvalidStepException, BrowserException {
         if (!(next instanceof NextStep.Proposed(BrowserStep step)) || step.target() == null || step.action().isCheck()) return next;
         int number = copied(step.target(), elements);
@@ -73,10 +73,35 @@ final class ListedElement {
                 number = numberOf(Target.role(target.role().equals("link") ? "button" : "link", target.text()), elements, request);
             }
         }
+        if (number == 0 && step.action() == StepAction.FILL && StepAsker.counted(step.target(), browser) == 0) number = namelessField(step.target(), elements, tree);
         Target listed = number == 0 ? null : browser.listed(number);
         if (listed == null) return next;
         return new NextStep.Proposed(new BrowserStep(step.action(), new Target(listed.kind(), listed.role(), scrub.apply(listed.text())),
                 step.value(), step.caption()));
+    }
+
+    /**
+     * The number of the page's only text field without a name, when the target is the text it shows while it is empty —
+     * "Any thoughts…", which a page may write in the field itself, where a browser finds no name; 0 otherwise.
+     */
+    static int namelessField(Target target, String elements, String tree) {
+        String[] lines = elements.split("\n");
+        int number = 0;
+        for (int i = 0; i < lines.length; i++) {
+            Matcher line = LINE.matcher(lines[i].strip());
+            if (!line.matches() || !line.group(1).equals("textbox") || !line.group(2).isBlank()) continue;
+            if (number != 0) return 0;
+            number = i + 1;
+        }
+        if (number == 0 || plain(target.text()).isEmpty()) return 0;
+        int field = -1;
+        for (String line : tree.split("\n")) {
+            int indent = line.length() - line.stripLeading().length();
+            if (line.strip().equals("- textbox:")) field = indent;
+            else if (field >= 0 && indent <= field) field = -1;
+            else if (field >= 0 && plain(line.substring(line.indexOf(": ") + 1)).equals(plain(target.text()))) return number;
+        }
+        return 0;
     }
 
     /** A selector that says no more than a label — {@code button[aria-label="Add to Basket"]} —, as that name: several may have it. */

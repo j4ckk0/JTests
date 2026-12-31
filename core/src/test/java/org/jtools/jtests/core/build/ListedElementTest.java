@@ -88,28 +88,37 @@ class ListedElementTest {
     void readsASelectorThatFitsSeveralAsTheNameItSays() throws Exception {
         NextStep.Proposed add = step(StepAction.CLICK, Target.of(Target.Kind.CSS, "button[aria-label=\"Add to Basket\"]"));
         assertEquals(step(StepAction.CLICK, Target.of(Target.Kind.CSS, "#element-3-of-bob")),
-                ListedElement.named(add, ELEMENTS, "Add the banana juice to the basket", finding(15), text -> text));
-        assertSame(add, ListedElement.named(add, ELEMENTS, "Add a juice to the basket", finding(15), text -> text), "nothing tells them apart");
-        assertSame(add, ListedElement.named(add, ELEMENTS, "Add the banana juice to the basket", finding(1), text -> text), "found as it is");
+                ListedElement.named(add, ELEMENTS, "", "Add the banana juice to the basket", finding(15), text -> text));
+        assertSame(add, ListedElement.named(add, ELEMENTS, "", "Add a juice to the basket", finding(15), text -> text), "nothing tells them apart");
+        assertSame(add, ListedElement.named(add, ELEMENTS, "", "Add the banana juice to the basket", finding(1), text -> text), "found as it is");
     }
 
     @Test
     void takesAButtonForALinkOnlyWhenItIsClickedAndNoLinkHasTheName() throws Exception {
         NextStep.Proposed click = step(StepAction.CLICK, Target.role("link", "Open"));
-        assertEquals(step(StepAction.CLICK, Target.of(Target.Kind.CSS, "#element-7-of-bob")), ListedElement.named(click, ELEMENTS, "open it", finding(0), text -> text));
+        assertEquals(step(StepAction.CLICK, Target.of(Target.Kind.CSS, "#element-7-of-bob")), ListedElement.named(click, ELEMENTS, "", "open it", finding(0), text -> text));
         NextStep.Proposed hover = step(StepAction.HOVER, Target.role("link", "Open"));
-        assertSame(hover, ListedElement.named(hover, ELEMENTS, "open it", finding(0), text -> text));
+        assertSame(hover, ListedElement.named(hover, ELEMENTS, "", "open it", finding(0), text -> text));
     }
 
     @Test
     void changesOnlyAnActionWhoseTargetDoesNotFindOneElement() throws Exception {
         NextStep.Proposed click = step(StepAction.CLICK, Target.role("link", "VETERINARIANS"));
         assertEquals(step(StepAction.CLICK, Target.of(Target.Kind.CSS, "#element-1-of-{{username}}")),
-                ListedElement.named(click, ELEMENTS, "show the vets", finding(0), text -> text.replace("bob", "{{username}}")), "never a credential");
-        assertSame(click, ListedElement.named(click, ELEMENTS, "show the vets", finding(1), text -> text), "found as it is");
+                ListedElement.named(click, ELEMENTS, "", "show the vets", finding(0), text -> text.replace("bob", "{{username}}")), "never a credential");
+        assertSame(click, ListedElement.named(click, ELEMENTS, "", "show the vets", finding(1), text -> text), "found as it is");
         NextStep.Proposed check = step(StepAction.EXPECT_VISIBLE, Target.role("link", "VETERINARIANS"));
-        assertSame(check, ListedElement.named(check, ELEMENTS, "check the vets", finding(0), text -> text), "a check absent may be a defect");
+        assertSame(check, ListedElement.named(check, ELEMENTS, "", "check the vets", finding(0), text -> text), "a check absent may be a defect");
         NextStep.Proposed unknown = step(StepAction.CLICK, Target.role("link", "Owners"));
-        assertSame(unknown, ListedElement.named(unknown, ELEMENTS, "show the owners", finding(0), text -> text));
+        assertSame(unknown, ListedElement.named(unknown, ELEMENTS, "", "show the owners", finding(0), text -> text));
+    }
+
+    @Test
+    void findsTheOnlyFieldWithoutANameByTheTextItShows() {
+        String elements = "- button \"Add\"\n- textbox \"\" (of \"Only me\")\n- textbox \"Search\"";
+        String tree = "- main:\n  - textbox:\n    - paragraph: Any thoughts...\n  - paragraph: Any news?";
+        assertEquals(2, ListedElement.namelessField(Target.role("textbox", "Any thoughts..."), elements, tree));
+        assertEquals(0, ListedElement.namelessField(Target.role("textbox", "Any news?"), elements, tree), "shown beside the field");
+        assertEquals(0, ListedElement.namelessField(Target.role("textbox", "Any thoughts..."), elements + "\n- textbox \"\"", tree), "two have no name");
     }
 }

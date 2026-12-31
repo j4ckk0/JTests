@@ -1856,4 +1856,39 @@ class ChatAndLibraryTest {
     private static List<String> captions(BuildState state) {
         return state.steps().stream().map(step -> step.action().caption()).toList();
     }
+
+    /** The steps' captions once the model gave those answers, in turn, to "Open the orders" on a page with a link "Orders" and a button "Save". */
+    private static List<String> stepsAfter(Path folder, String... answers) throws Exception {
+        Workbench workbench = new Workbench(new Workspace(folder), COMPILER, Map::of);
+        java.util.Queue<String> next = new java.util.ArrayDeque<>(List.of(answers));
+        LanguageModel scripted = new LanguageModel() {
+            @Override
+            public String answer(ModelRequest request) {
+                String answer = next.poll();
+                return answer != null ? answer : "{\"action\":\"done\",\"summary\":\"Done.\"}";
+            }
+
+            @Override
+            public String describe() { return "fake"; }
+        };
+        JTests jtests = new JTests(visible -> new BuildSessionTest.FakeBrowser() {
+            @Override
+            public PageSnapshot snapshot() {
+                return new PageSnapshot("https://app.example/home", "Home", "- link \"Orders\"\n- button \"Save\"", "- link \"Orders\"\n- button \"Save\"");
+            }
+        }, settings -> scripted, ModelSettingsStore.inMemory(), workbench);
+        jtests.modelChoice().useModel(new ModelSettings(ModelSettings.Provider.OLLAMA, ModelSettings.OLLAMA_URL, "fake", ""));
+        jtests.createTest(workbench.sites().save("", "Shop", "https://app.example/home").id(), "Orders");
+        jtests.chat("Open the orders");
+        return captions(awaitEnd(jtests));
+    }
+
+    @Test
+    void keepsTheStepLookedAtAgainWhenNothingBetterComes(@TempDir Path folder) throws Exception {
+        String save = "{\"action\":\"click\",\"target\":{\"by\":\"role\",\"role\":\"button\",\"name\":\"Save\"},\"caption\":\"Save it\"}";
+        String orders = "{\"action\":\"click\",\"target\":{\"by\":\"role\",\"role\":\"link\",\"name\":\"Orders\"},\"caption\":\"Open them\"}";
+        assertEquals("Open them", stepsAfter(folder.resolve("better"), save, orders).getFirst(), "looked at again, for the one meant");
+        assertEquals("Save it", stepsAfter(folder.resolve("last"), "no step", "no step", save).getFirst(), "the last answer the model is asked for");
+        assertEquals("Save it", stepsAfter(folder.resolve("worse"), save, "no step", "no step").getFirst(), "nothing usable after it");
+    }
 }

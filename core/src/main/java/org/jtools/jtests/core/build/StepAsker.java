@@ -63,11 +63,21 @@ final class StepAsker {
 
     private StepAsker() {}
 
+    /** A target that finds no element of the page, or several. */
+    private static final class NotAlone extends InvalidStepException {
+        private final transient BrowserStep step;
+
+        private NotAlone(BrowserStep step, int found) {
+            super("The target " + step.target().describe() + " finds " + found + " elements on the page; name exactly one element the snapshot shows.");
+            this.step = step;
+        }
+    }
+
     /**
      * The verbs of acting on an element, which name none — written without accents, as {@link StepWords} reads words.
      * Not those that are buttons' names too: search, save, send, log out.
      */
-    private static final Set<String> ACTING = Set.of("type", "enter", "fill", "click", "press", "tap", "write",
+    static final Set<String> ACTING = Set.of("type", "enter", "fill", "click", "press", "tap", "write",
             "saisis", "saisir", "tape", "taper", "ecris", "ecrire", "clique", "cliquer", "remplis", "remplir", "appuie", "appuyer");
 
     /** The model's answer, checked, and the page's elements it was asked on: what a doubt of the step reads its names in. */
@@ -86,7 +96,8 @@ final class StepAsker {
         String refusal = draft.feedback();
         String firstPage = firstPage(draft.plan());
         Wording wording = wording(draft, model);
-        boolean askedAgain = false;
+        // the step the model was asked to look at again: it can be shown, and is taken when nothing better comes
+        Asked lookedAtAgain = null;
         for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
             Browser.PageSnapshot snapshot = browser.snapshot();
             Browser.PageSnapshot page = new Browser.PageSnapshot(site.scrub(snapshot.url()), site.scrub(snapshot.title()),
@@ -106,26 +117,30 @@ final class StepAsker {
                     throw new InvalidStepException("A fill's value is written exactly as the person wrote it: never translate it.");
                 }
                 NextStep next = FittingAction.typing(
-                        ListedElement.named(parsed, page.elements(), draft.goal(), browser, site::scrub),
+                        ListedElement.named(parsed, page.elements(), page.ariaTree(), draft.goal(), browser, site::scrub),
                         StepParser.valueIn(answer), draft.goal(), browser);
                 if (next instanceof NextStep.Proposed(BrowserStep typed)) next = new NextStep.Proposed(NamedField.inTheirCapitals(typed, wording.words(), draft.goal(), page.elements()));
                 NextStep checked = checked(next, expecting, absentAllowed, browser, page.ariaTree(), done,
                         draft.plan().firstStepNumber(), map, firstPage, page.url(), draft.goal());
-                if (!askedAgain && !expecting && checked instanceof NextStep.Proposed(BrowserStep step)) {
-                    String why = SecondLook.at(step, wording.words(), draft.goal(), page, firstPage);
+                if (lookedAtAgain == null && !expecting && checked instanceof NextStep.Proposed(BrowserStep step)) {
+                    String why = SecondLook.at(step, wording.words(), draft.goal(), draft.isGoalBegun(), page, firstPage, browser, site::scrub);
                     if (!why.isEmpty()) {
-                        askedAgain = true;
+                        lookedAtAgain = new Asked(checked, page.elements());
                         throw new InvalidStepException(why);
                     }
                 }
                 return new Asked(checked, page.elements());
             } catch (InvalidStepException invalid) {
                 refusal = withThePages(invalid.getMessage(), answer, map);
+                // an element that is not there, or not alone: what the page has of the request's words is told
+                if (!expecting && invalid instanceof NotAlone notAlone && !notAlone.step.action().isCheck()) {
+                    refusal += SecondLook.told(wording.words(), notAlone.step, page.elements(), browser, site::scrub);
+                }
                 String reason = refusal;
                 LOG.info(() -> "answer refused: " + reason);
             }
         }
-        return new Asked(new NextStep.Refused(refusal), "");
+        return lookedAtAgain != null ? lookedAtAgain : new Asked(new NextStep.Refused(refusal), "");
     }
 
     /**
@@ -182,7 +197,7 @@ final class StepAsker {
      * The role and name the page's elements give the element of a CSS selector — {@code textbox "Search"} —; empty when
      * none. Quotes are compared alike: the model writes {@code input[name='q']} for the list's {@code input[name="q"]}.
      */
-    private static String nameOf(String selector, String elements) {
+    static String nameOf(String selector, String elements) {
         String css = "css=" + selector.replace('\'', '"');
         for (String line : elements.split("\n")) {
             if (!line.replace('\'', '"').contains(css)) continue;
@@ -286,8 +301,7 @@ final class StepAsker {
                 return shown == null ? next : new NextStep.Proposed(shown);
             }
             if (found != 1) {
-                throw new InvalidStepException("The target " + step.target().describe() + " finds " + found
-                        + " elements on the page; name exactly one element the snapshot shows.");
+                throw new NotAlone(step, found);
             }
             FittingAction.check(step.action(), step.target(), browser, ChatReader.opensWithACheck(goal));
             return new NextStep.Proposed(browser.pressed(asTheFieldTakesIt(step, browser, goal)));

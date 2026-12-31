@@ -330,6 +330,9 @@ public final class StepWords {
         return wordsEach(text).stream().flatMap(List::stream).toList();
     }
 
+    /** A text's own words that can name something, each once, written without accents. */
+    public static List<String> each(String text) { return wordsEach(text).stream().map(List::getFirst).distinct().toList(); }
+
     /** How many of a text's own words, each counted once, are in a name; those {@code leftOut} aside. */
     public static long shared(String text, List<String> leftOut, String name) {
         List<String> named = words(name);
