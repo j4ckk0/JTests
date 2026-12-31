@@ -29,7 +29,8 @@ It works in three modes, from one page, **Build**:
   so the steps after it are still built; a run of the test stops there, the steps after it *not run*, until the site
   passes it. If the check itself is wrong, say *undo*, or change the step. This holds for a check asked in a line of
   its own (*check…*, *verify…*, *make sure…*, *vérifie…*) and for a step's own check asked for (*step 4 should check:
-  …*); a check the model adds by itself and that fails is asked again, never kept. When Build plays the steps again,
+  …*); a check the model adds by itself and that fails is asked again, never kept. A text the page writes in two pieces side
+  by side, or with a tag inside, is found as you read it. When Build plays the steps again,
   any check that fails is stepped over and marked. A demo stops at a check that fails, as a run does. Change
   the steps in the chat, in English or French, a *please* or a *s’il te plaît* welcome — *could you remove step 5?* too —, the step numbers in figures or in words up to twenty
   (*remove the last two steps*), or with a step's buttons:
@@ -54,6 +55,13 @@ It works in three modes, from one page, **Build**:
   **In French, with a small model**, a short request is put in English first, by that model, before it looks for the
   step. The chat keeps your words, and a value to type is typed as you wrote it: put it between quotes when it could be
   read as a word.
+
+  **Which element a step takes.** Name the field, the button or the list as the page does, and what goes in it: *set lea
+  as the username*. JTests asks the model again, once, when its step fills another field than the one you name, leads to
+  the page already open, or, being the first step of your request, has none of your words. It then tells the model what
+  the page has of them, a list's options included: *make it a DNS check* finds the list that offers *DNS*. The model
+  may answer the same step again; it is then taken, and the chat says when it has none of your words. A value you type in
+  a field you name keeps the capitals you wrote.
 
   **What a step types.** A date or a time is written the way its field takes it: 14/03/2021 becomes 2021-03-14 in a date
   field. One that can be read two ways, 03/04/2021 in an English sentence, is asked again. *Replace 14/04/2027 with
@@ -97,7 +105,8 @@ It works in three modes, from one page, **Build**:
   put a step on the other side of the one your sentence names: *Your sentence says after step 7 (Type the guest's
   name), and I read before it*. The words tests use most are matched in French and in English alike: *supprime
   l'étape du paiement* finds the step *Pay*. A sentence that may be a change of the steps or steps to add — *look for
-  Foundation instead of Dune*, *mets la recherche à la fin* — is asked about first: say *change* or *add*. The model
+  Foundation instead of Dune*, *mets la recherche à la fin* — is asked about first: say *change* or *add*. Not one that names something new on the site
+  (*call the new page “Shop”*) or says what it should show: that is a step to add. The model
   may read several checks or changes in it, one per step — *add a check after every step* —: said back together —
   checks that all ask the same once: *steps 2 to 7 should each check: what the step did* —, done one after another,
   undone as one; checks alone are all found in one play of the test, as a check never changes the page. When it
