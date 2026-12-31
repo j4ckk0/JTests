@@ -11,6 +11,9 @@ section as the notes.
 - After a step that types, chooses or ticks and brings nothing else to the page, JTests writes the check itself — the
   field holds what was put in it — rather than have the model read the whole page again, which takes minutes on a laptop.
 - A browser closed or too slow to answer is said as such, no longer as a selector the model wrote wrong.
+- **A choice in a list is the option it names**: "DNS monitor" chooses "DNS", and so does a model that answers to type it
+  there. An option the list does not have is refused at once, the model told those it has; until now the browser waited
+  for it 15 seconds, and the request stopped.
 
 ## 1.8.0
 

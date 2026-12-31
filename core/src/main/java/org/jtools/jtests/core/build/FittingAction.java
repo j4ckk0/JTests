@@ -99,7 +99,7 @@ final class FittingAction {
                 && takesText(browser.kindOf(step.target()));
     }
 
-    private static boolean isList(ElementKind kind) { return kind.tag().equals("select"); }
+    static boolean isList(ElementKind kind) { return kind.tag().equals("select"); }
 
     private static boolean takesText(ElementKind kind) {
         return kind.editable() || kind.tag().equals("textarea") || kind.tag().equals("input") && !NO_TEXT.contains(kind.type());

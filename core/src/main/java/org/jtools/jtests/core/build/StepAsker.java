@@ -133,6 +133,7 @@ final class StepAsker {
                 NextStep next = FittingAction.typing(
                         ListedElement.named(parsed, page.elements(), page.ariaTree(), draft.goal(), browser, site::scrub),
                         StepParser.valueIn(answer), draft.goal(), browser);
+                if (next instanceof NextStep.Proposed(BrowserStep chosen)) next = new NextStep.Proposed(ListChoice.of(chosen, browser, site::scrub));
                 if (next instanceof NextStep.Proposed(BrowserStep typed)) next = new NextStep.Proposed(NamedField.inTheirCapitals(typed, wording.words(), draft.goal(), page.elements()));
                 NextStep checked = checked(next, expecting, absentAllowed, browser, page.ariaTree(), done,
                         draft.plan().firstStepNumber(), map, firstPage, page.url(), draft.goal());
