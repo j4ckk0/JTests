@@ -258,7 +258,8 @@ final class StepAsker {
         // only a map that reached every page says an address is none: one stopped short, or made without the login, knows some;
         // the test's first page is always one, and so is a page a link leads to that the analysis did not read under that address
         // nor does a map list the pages whose address holds the username: it leaves them out
-        if (step.action() == StepAction.NAVIGATE && map.complete() && !step.value().contains(BrowserStep.USERNAME)) {
+        // nor is an address the person wrote refused: they know a page of their site that nothing links to
+        if (step.action() == StepAction.NAVIGATE && map.complete() && !step.value().contains(BrowserStep.USERNAME) && !writtenIn(goal, step.value())) {
             URI root = URI.create(map.origin());
             String key = PageKey.of(root, step.value());
             if (key == null || !map.knows(key) && !map.unread().containsKey(key) && !key.equals(firstPage.isEmpty() ? null : PageKey.of(root, firstPage))) {
@@ -378,6 +379,23 @@ final class StepAsker {
             if (word.length() >= 4 && !NO_PAGE.contains(word) && path.contains(word)) return true;
         }
         return false;
+    }
+
+    /** Whether the request gives that address, whole or by its path alone: "/admin/jobs". The site's front page, "/", is no path given. */
+    static boolean writtenIn(String request, String address) {
+        String path;
+        String site;
+        try {
+            path = URI.create(address).getRawPath();
+            site = String.valueOf(URI.create(address).getRawAuthority());
+        } catch (IllegalArgumentException none) {
+            return false;
+        }
+        if (path == null || path.length() < 2) return false;
+        String given = path.endsWith("/") ? path.substring(0, path.length() - 1) : path;
+        // the slash that ends an address is no part of it, nor the full stop that ends a sentence
+        String asked = request.replaceAll("/(?=[\\s?#\"”».,]|$)", "");
+        return Pattern.compile("(?U)(?:^|[\\s\"“«(]|" + Pattern.quote(site) + ")" + Pattern.quote(given) + "(?![\\p{L}\\p{N}_~%/-])").matcher(asked).find();
     }
 
     /** Whether an address is the page the browser is on: the same, but for a last slash — a fragment may be a route, #/hours. */

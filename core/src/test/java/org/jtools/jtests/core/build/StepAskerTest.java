@@ -165,4 +165,14 @@ class StepAskerTest {
         assertFalse(SecondLook.leadsHere(new BrowserStep(StepAction.CLICK, Target.role("button", "Settings menu"), null, "Open"), tree, here), "a button acts");
         assertFalse(SecondLook.leadsHere(new BrowserStep(StepAction.EXPECT_VISIBLE, Target.role("link", "Settings"), null, "Check"), tree, here), "a check");
     }
+
+    @Test
+    void seesAnAddressThePersonWrote() {
+        assertTrue(StepAsker.writtenIn("Go to https://app.example/admin/jobs", "https://app.example/admin/jobs"));
+        assertTrue(StepAsker.writtenIn("open /admin/jobs/ please", "https://app.example/admin/jobs"), "its path alone");
+        assertTrue(StepAsker.writtenIn("Va sur /admin/jobs.", "https://app.example/admin/jobs/"));
+        assertFalse(StepAsker.writtenIn("open /admin/jobs/12", "https://app.example/admin/jobs"), "another page");
+        assertFalse(StepAsker.writtenIn("open the jobs", "https://app.example/jobs"), "a word, no address");
+        assertFalse(StepAsker.writtenIn("open / now", "https://app.example/"), "the front page is known already");
+    }
 }

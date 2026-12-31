@@ -153,6 +153,7 @@ section as the notes.
 - **Build looks again, once, at a step that has none of your words**: JTests tells the model which elements of the page
   have some, and which list has the option you name ("make it a DNS check"). A value you give is typed where the model
   only clicked the field, and a field without a name is found by the text it shows while empty.
+- **Build goes to an address you write**, though the analysis of the site did not find that page.
 
 ## 1.7.0
 
