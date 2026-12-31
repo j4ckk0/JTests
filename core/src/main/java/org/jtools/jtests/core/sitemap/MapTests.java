@@ -191,6 +191,9 @@ public final class MapTests {
     /** How a value made up for a text field begins: the page shows it nowhere else. */
     static final String OWN_VALUE = "Test-";
 
+    /** The day a test types: the same at each run. */
+    private static final String DAY = "2030-01-15";
+
     private record Field(String role, String name, String type, boolean required) {
         boolean sameName(Field other) { return role.equals(other.role) && name.equals(other.name); }
     }
@@ -424,13 +427,13 @@ public final class MapTests {
                 : name.matches(".*(phone|mobile|t[ée]l[ée]phone).*") ? "tel"
                 : name.matches(".*(zip|postal|quantity|quantit[ée]|amount|montant|number of).*") || field.role().equals("spinbutton") ? "number" : "";
         return switch (type) {
-            case "email" -> creates ? "test-" + BrowserStep.RUN + "@example.com" : "test@example.com";
-            case "tel" -> "0600000000";
-            case "number" -> name.matches(".*(zip|postal).*") ? "75001" : "1";
-            case "url" -> "https://example.com";
-            case "date" -> "2030-01-15";
-            case "time" -> "12:00";
-            case "datetime-local" -> "2030-01-15T12:00";
+            case "email" -> creates ? "test-" + BrowserStep.RUN + "@example.com" : FormValues.EMAIL;
+            case "tel" -> FormValues.TELEPHONE;
+            case "number" -> name.matches(".*(zip|postal).*") ? "75001" : FormValues.NUMBER;
+            case "url" -> FormValues.ADDRESS;
+            case "date" -> DAY;
+            case "time" -> FormValues.TIME;
+            case "datetime-local" -> DAY + "T" + FormValues.TIME;
             case "month" -> "2030-01";
             case "week" -> "2030-W03";
             // a value of its own, which the page shows nowhere else, without a space: a name of a project may take none
