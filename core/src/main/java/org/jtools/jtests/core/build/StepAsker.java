@@ -86,6 +86,7 @@ final class StepAsker {
         String refusal = draft.feedback();
         String firstPage = firstPage(draft.plan());
         Wording wording = wording(draft, model);
+        boolean toldTheField = false;
         for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
             Browser.PageSnapshot snapshot = browser.snapshot();
             Browser.PageSnapshot page = new Browser.PageSnapshot(site.scrub(snapshot.url()), site.scrub(snapshot.title()),
@@ -107,8 +108,19 @@ final class StepAsker {
                 NextStep next = FittingAction.typing(
                         ListedElement.named(parsed, page.elements(), draft.goal(), browser, site::scrub),
                         StepParser.valueIn(answer), draft.goal(), browser);
-                return new Asked(checked(next, expecting, absentAllowed, browser, page.ariaTree(), done,
-                        draft.plan().firstStepNumber(), map, firstPage, page.url(), draft.goal()), page.elements());
+                if (next instanceof NextStep.Proposed(BrowserStep typed)) next = new NextStep.Proposed(NamedField.inTheirCapitals(typed, wording.words(), draft.goal(), page.elements()));
+                NextStep checked = checked(next, expecting, absentAllowed, browser, page.ariaTree(), done,
+                        draft.plan().firstStepNumber(), map, firstPage, page.url(), draft.goal());
+                // told once: a model that answers the same field again has read the page, where this counts words
+                if (!toldTheField && checked instanceof NextStep.Proposed(BrowserStep step)) {
+                    String named = NamedField.insteadOf(step, wording.words(), page.elements());
+                    if (!named.isEmpty()) {
+                        toldTheField = true;
+                        throw new InvalidStepException("The request names the field " + named + ", not " + step.target().describe()
+                                + ": fill that one, with the value the request gives, written exactly as in it.");
+                    }
+                }
+                return new Asked(checked, page.elements());
             } catch (InvalidStepException invalid) {
                 refusal = withThePages(invalid.getMessage(), answer, map);
                 String reason = refusal;

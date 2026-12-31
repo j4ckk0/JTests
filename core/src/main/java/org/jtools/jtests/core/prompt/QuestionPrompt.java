@@ -105,7 +105,7 @@ public final class QuestionPrompt {
     /** Words only French says: "le", "comment", "y a-t-il", "l'"; or a letter English has not. */
     private static final Pattern FRENCH = Pattern.compile("(?iU)(?<!\\p{L})(?:le|la|les|des|du|une|est|sont|"
             + "quel(?:le)?s?|comment|pourquoi|combien|o[uù]|qu['’]|que|dans|sur|avec|pour|mes|mon|ma|je|il|y\\s+a-t-il|est-ce)(?!\\p{L})"
-            + "|(?<!\\p{L})[ln]['’]\\p{L}|[éèêàùçœ]");
+            + "|(?<!\\p{L})(?:[ln]['’]\\p{L}|(?-i:d['’]\\p{Ll}))|[éèêàùçœ]");
 
     /** Whether a sentence is in French, by its words; one with none of them is taken for English. */
     public static boolean isFrench(String sentence) { return FRENCH.matcher(sentence).find(); }

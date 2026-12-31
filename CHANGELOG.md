@@ -145,6 +145,9 @@ section as the notes.
 - A request in French finds the page a site names in English — "la page de statut de la boulangerie", the page *Bakery
   status* — with a larger model on your computer too: what matches the request is looked for by its English as well. The
   model still reads your French. Claude and other servers are not asked for it.
+- **Build fills the field you name**: when the model fills another one, whose name has none of your words, JTests tells it
+  which field you named, once, and asks again. "Nom d'utilisateur" is the field *Username*, never the field *Name*. A value
+  is typed in the capitals you wrote it in.
 
 ## 1.7.0
 

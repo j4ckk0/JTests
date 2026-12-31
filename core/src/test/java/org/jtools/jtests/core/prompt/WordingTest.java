@@ -31,6 +31,8 @@ class WordingTest {
     void putsAShortFrenchRequestInEnglishOnly() {
         assertTrue(Wording.isToTranslate("Va dans les réglages"));
         assertTrue(Wording.isToTranslate("Garde l'historique pendant 90 jours"));
+        assertTrue(Wording.isToTranslate("Mets lea comme nom d'utilisateur"));
+        assertFalse(Wording.isToTranslate("Open D'Angelo's orders"), "a name");
         assertFalse(Wording.isToTranslate("Go to the settings"));
         assertFalse(Wording.isToTranslate("1. Ouvre les commandes\n2. Ouvre la première"), "a list is told as it is");
         assertFalse(Wording.isToTranslate("Ouvre les commandes, ".repeat(20)));

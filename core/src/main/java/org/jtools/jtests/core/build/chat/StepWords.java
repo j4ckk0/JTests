@@ -67,6 +67,8 @@ public final class StepWords {
     /** Logging in and out, each one word: "logs in" never names the step "Log out". */
     private static final Pattern LOG_IN = Pattern.compile("(?<!\\p{L})(?:log(?:s|ged|ging)?|sign(?:s|ed|ing)?)\\s+(?:in|on)(?!\\p{L})");
     private static final Pattern LOG_OUT = Pattern.compile("(?<!\\p{L})(?:log(?:s|ged|ging)?|sign(?:s|ed|ing)?)\\s+(?:out|off)(?!\\p{L})");
+    /** One word in English, and no name: "nom d'utilisateur" is the field "Username", never the field "Name". */
+    private static final Pattern USERNAME = Pattern.compile("(?<!\\p{L})(?:nom\\s+d['’]\\s*utilisateur|user\\s+name)(?!\\p{L})");
     /** A step named by its place, which the model reads from the list, not from the step's words. */
     static final Pattern BY_PLACE = Pattern.compile("(?U)(?<!\\p{L})(?:first|second|third|fourth|fifth|last|next|previous"
             + "|premi[eè]re?s?|deuxi[eè]mes?|seconde?s?|troisi[eè]mes?|quatri[eè]mes?|cinqui[eè]mes?|derni[eè]re?s?|suivante?s?|pr[ée]c[ée]dente?s?)"
@@ -328,10 +330,17 @@ public final class StepWords {
         return wordsEach(text).stream().flatMap(List::stream).toList();
     }
 
+    /** How many of a text's own words, each counted once, are in a name; those {@code leftOut} aside. */
+    public static long shared(String text, List<String> leftOut, String name) {
+        List<String> named = words(name);
+        return wordsEach(text).stream().distinct().filter(one -> !leftOut.contains(one.getFirst()) && shares(one, named)).count();
+    }
+
     /** Each word of a text that may name a step, with the words that stand for it: what is counted is the user's own. */
     static List<List<String>> wordsEach(String text) {
         String plain = Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT);
         plain = LOG_OUT.matcher(LOG_IN.matcher(plain).replaceAll("login")).replaceAll("logout");
+        plain = USERNAME.matcher(plain).replaceAll("username");
         List<List<String>> each = new ArrayList<>();
         Matcher word = WORD.matcher(plain);
         while (word.find()) {
