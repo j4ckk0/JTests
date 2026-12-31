@@ -36,6 +36,7 @@ import org.jtools.jtests.core.port.Browser.BrowserException;
 import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.port.LanguageModel.ModelException;
 import org.jtools.jtests.core.port.LanguageModel;
+import org.jtools.jtests.core.port.ModelRequest;
 import org.jtools.jtests.core.prompt.PageChanges;
 import org.jtools.jtests.core.prompt.SiteMapPrompt;
 import org.jtools.jtests.core.prompt.StepPrompt;
@@ -53,7 +54,7 @@ import org.jtools.jtests.core.step.Target;
  * Asks the model for the test's next step — or, while one is awaited, the last step's expected result — from the page
  * as it is now, and checks its answer: a step of the closed set, a check when an expected result is asked for, on one
  * element of the page that takes the action ({@link FittingAction}), on the site's origin. An answer refused is asked
- * again with why, {@value #ATTEMPTS} times in all. Under {@link BuildSession}'s lock.
+ * again with why, {@value #ATTEMPTS} times in all, fewer when the model repeats itself. Under {@link BuildSession}'s lock.
  */
 final class StepAsker {
 
@@ -80,8 +81,11 @@ final class StepAsker {
     static final Set<String> ACTING = Set.of("type", "enter", "fill", "click", "press", "tap", "write",
             "saisis", "saisir", "tape", "taper", "ecris", "ecrire", "clique", "cliquer", "remplis", "remplir", "appuie", "appuyer");
 
-    /** The model's answer, checked, and the page's elements it was asked on: what a doubt of the step reads its names in. */
-    record Asked(NextStep next, String elements) {}
+    /**
+     * The model's answer, checked, the page's elements it was asked on — what a doubt of the step reads its names in —,
+     * and how many times it was asked.
+     */
+    record Asked(NextStep next, String elements, int tries) {}
 
     /**
      * The model's answer, checked: a step to offer, the request fulfilled, or nothing usable — with the last refusal.
@@ -98,17 +102,27 @@ final class StepAsker {
         Wording wording = wording(draft, model);
         // the step the model was asked to look at again: it can be shown, and is taken when nothing better comes
         Asked lookedAtAgain = null;
+        Browser.PageSnapshot page = null;
+        ModelRequest askedBefore = null;
+        int tries = 0;
         for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
             Browser.PageSnapshot snapshot = browser.snapshot();
-            Browser.PageSnapshot page = new Browser.PageSnapshot(site.scrub(snapshot.url()), site.scrub(snapshot.title()),
+            Browser.PageSnapshot now = new Browser.PageSnapshot(site.scrub(snapshot.url()), site.scrub(snapshot.title()),
                     site.scrub(snapshot.ariaTree()), site.scrub(snapshot.elements()));
+            // a server reads again only what follows the first word that differs: a clock near the start costs the whole page
+            if (page == null || !differOnlyInFigures(page, now)) page = now;
             List<BrowserStep> done = PlanStep.statements(draft.steps());
             String changes = draft.pageBefore() == null ? "" : PageChanges.between(draft.pageBefore(), page.ariaTree());
-            String answer = model.answer(expecting
+            ModelRequest question = expecting
                     ? StepPrompt.expectedOf(wording, done, draft.last().action(), changes, page, refusal, model.maxTreeAndElementsChars())
                     : StepPrompt.next(wording, !site.testHasNoLogin(), site.scrub(firstPage), done, changes,
                             SiteMapPrompt.section(map, wording.words(), page.url(), model.isSmall()),
-                            page, refusal, model.maxTreeAndElementsChars(), draft.awaitsItsCheck()));
+                            page, refusal, model.maxTreeAndElementsChars(), draft.awaitsItsCheck());
+            // refused twice for the same reason: the same question gets the same answer, and only makes the user wait
+            if (question.equals(askedBefore)) break;
+            askedBefore = question;
+            tries = attempt;
+            String answer = model.answer(question);
             try {
                 NextStep parsed = StepParser.parse(answer, site.origin());
                 if (fillsATranslation(parsed, draft.goal(), wording)) {
@@ -125,11 +139,11 @@ final class StepAsker {
                 if (lookedAtAgain == null && !expecting && checked instanceof NextStep.Proposed(BrowserStep step)) {
                     String why = SecondLook.at(step, wording.words(), draft.goal(), draft.isGoalBegun(), page, firstPage, browser, site::scrub);
                     if (!why.isEmpty()) {
-                        lookedAtAgain = new Asked(checked, page.elements());
+                        lookedAtAgain = new Asked(checked, page.elements(), tries);
                         throw new InvalidStepException(why);
                     }
                 }
-                return new Asked(checked, page.elements());
+                return new Asked(checked, page.elements(), tries);
             } catch (InvalidStepException invalid) {
                 refusal = withThePages(invalid.getMessage(), answer, map);
                 // an element that is not there, or not alone: what the page has of the request's words is told
@@ -140,8 +154,17 @@ final class StepAsker {
                 LOG.info(() -> "answer refused: " + reason);
             }
         }
-        return lookedAtAgain != null ? lookedAtAgain : new Asked(new NextStep.Refused(refusal), "");
+        return lookedAtAgain != null ? lookedAtAgain : new Asked(new NextStep.Refused(refusal), "", tries);
     }
+
+    /** Whether two readings of the page are the same but for its figures: a clock, a count of checks made every minute. */
+    static boolean differOnlyInFigures(Browser.PageSnapshot one, Browser.PageSnapshot other) {
+        return one.url().equals(other.url()) && withoutFigures(one.title()).equals(withoutFigures(other.title()))
+                && withoutFigures(one.elements()).equals(withoutFigures(other.elements()))
+                && withoutFigures(one.ariaTree()).equals(withoutFigures(other.ariaTree()));
+    }
+
+    private static String withoutFigures(String text) { return text.replaceAll("\\d+(?:[.,]\\d+)*", "0"); }
 
     /**
      * How the model is told the request: in its English for a small model, asked once for a request in French; a larger

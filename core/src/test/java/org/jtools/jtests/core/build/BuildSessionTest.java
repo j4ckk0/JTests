@@ -488,6 +488,33 @@ class BuildSessionTest {
     }
 
     @Test
+    void asksNoQuestionTwiceAndTellsThePageAsItWasWhenOnlyItsFiguresMoved() {
+        List<String> asked = new java.util.ArrayList<>();
+        LanguageModel stubborn = new LanguageModel() {
+            @Override
+            public String answer(ModelRequest request) {
+                asked.add(request.question());
+                return "{\"action\":\"click\",\"target\":{\"by\":\"text\",\"text\":\"Gone\"},\"caption\":\"Open\"}";
+            }
+
+            @Override
+            public String describe() { return "stubborn"; }
+        };
+        AtomicInteger clock = new AtomicInteger();
+        FakeBrowser ticking = new FakeBrowser() {
+            @Override
+            public PageSnapshot snapshot() { return new PageSnapshot("https://app.example/home", "Home", "- link \"Orders\"\n- text: " + clock.incrementAndGet() + " checks"); }
+        };
+        ticking.missing = "Gone";
+        BuildSession session = new BuildSession(visible -> ticking, () -> stubborn);
+        session.newTest("shop", HOME, "Open", "Open the orders", Credentials.none());
+        String refused = assertThrows(JTestsException.class, session::proposeNext).getMessage();
+        assertEquals(2, asked.size(), "the third would be the second again");
+        assertTrue(refused.contains("after 2 tries"), refused);
+        assertTrue(asked.get(1).startsWith(asked.get(0)), "the page is told as it was, the refusal after it");
+    }
+
+    @Test
     void checksAFieldItselfWhenTheModelFindsNoCheck() {
         String fill = "{\"action\":\"fill\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"value\":\"Tea\",\"caption\":\"Name it\"}";
         String wrong = "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"value\":\"absent\",\"caption\":\"Saved?\"}";

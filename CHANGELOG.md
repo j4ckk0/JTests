@@ -3,6 +3,12 @@
 What each version brought, newest first: `scripts/linux/release.sh` publishes a version with its "## <version>"
 section as the notes.
 
+## Next
+
+- **Build answers sooner on a page with figures that move** — a clock, a count of checks made every minute: when the model
+  is asked again, it is told the page as it was, and its server reads only what is new. A model refused twice for the same
+  reason is no longer asked the same question a third time.
+
 ## 1.8.0
 
 - **Tests proposed from the site** (*Sites* ▸ a site ▸ *Proposed tests*): once the site is analysed, JTests lists the

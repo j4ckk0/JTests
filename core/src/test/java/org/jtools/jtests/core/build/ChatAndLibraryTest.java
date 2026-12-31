@@ -1888,7 +1888,7 @@ class ChatAndLibraryTest {
         String save = "{\"action\":\"click\",\"target\":{\"by\":\"role\",\"role\":\"button\",\"name\":\"Save\"},\"caption\":\"Save it\"}";
         String orders = "{\"action\":\"click\",\"target\":{\"by\":\"role\",\"role\":\"link\",\"name\":\"Orders\"},\"caption\":\"Open them\"}";
         assertEquals("Open them", stepsAfter(folder.resolve("better"), save, orders).getFirst(), "looked at again, for the one meant");
-        assertEquals("Save it", stepsAfter(folder.resolve("last"), "no step", "no step", save).getFirst(), "the last answer the model is asked for");
+        assertEquals("Save it", stepsAfter(folder.resolve("last"), "no step", "{\"action\":\"fly\"}", save).getFirst(), "the last answer the model is asked for");
         assertEquals("Save it", stepsAfter(folder.resolve("worse"), save, "no step", "no step").getFirst(), "nothing usable after it");
     }
 }

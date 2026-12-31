@@ -832,7 +832,7 @@ public final class BuildSession {
                     }
                     case NextStep.Refused(String lastRefusal) -> {
                         if (!draft.isExpecting()) {
-                            throw new JTestsException(Said.of("session.noStep", StepAsker.ATTEMPTS, lastRefusal));
+                            throw new JTestsException(Said.of("session.noStep", asked.tries(), lastRefusal));
                         }
                         // an expected result never holds the test up: the step goes on with JTests' own check, or without one
                         int number = proposalNumber();

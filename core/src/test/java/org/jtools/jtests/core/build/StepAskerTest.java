@@ -29,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import java.util.List;
 
 import org.jtools.jtests.core.port.Browser.BrowserException;
+import org.jtools.jtests.core.port.Browser.PageSnapshot;
 import org.jtools.jtests.core.sitemap.SiteMap;
 import org.jtools.jtests.core.step.NextStep;
 import org.jtools.jtests.core.step.BrowserStep;
@@ -103,6 +104,15 @@ class StepAskerTest {
         assertNull(StepAsker.byItsLabel(ownName, cart(false)), "the cart says another state: the check stays, and fails as it should");
         BrowserStep text = new BrowserStep(StepAction.EXPECT_TEXT, Target.role("button", "Cart, 1 items"), "1", "One item");
         assertNull(StepAsker.byItsLabel(text, cart(false)), "a text the element shows is checked as it is");
+    }
+
+    @Test
+    void readsAPageAsTheSameWhenOnlyItsFiguresMove() {
+        PageSnapshot page = new PageSnapshot("https://app.example/add", "Add (3)", "- img \"9 checks\"\n- button \"Save\"", "- button \"Save\"");
+        assertTrue(StepAsker.differOnlyInFigures(page, new PageSnapshot("https://app.example/add", "Add (4)", "- img \"10 checks\"\n- button \"Save\"", "- button \"Save\"")));
+        assertTrue(StepAsker.differOnlyInFigures(page, new PageSnapshot("https://app.example/add", "Add (3)", "- img \"87.5 checks\"\n- button \"Save\"", "- button \"Save\"")));
+        assertFalse(StepAsker.differOnlyInFigures(page, new PageSnapshot("https://app.example/add", "Add (3)", "- img \"9 checks\"\n- button \"Saved\"", "- button \"Save\"")));
+        assertFalse(StepAsker.differOnlyInFigures(page, new PageSnapshot("https://app.example/add/2", "Add (3)", page.ariaTree(), page.elements())), "another page");
     }
 
     @Test
