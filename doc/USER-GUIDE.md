@@ -16,7 +16,8 @@ It works in three modes, from one page, **Build**:
   meanwhile then wait for your answer, so that none is built on a step you take back: *yes* goes on with them, *undo*
   takes the step back first, any other message is taken first as your answer. The model is asked again when it goes
   to the page already shown (*go to the lamp page* where there is none), captions a step as another one that does
-  something else, or ticks what is no checkbox. The chat also warns of a step that goes to an address showing a page
+  something else, ticks what is no checkbox, or does what the element does not take: a text typed in a button, a click
+  on a list of choices. The chat also warns of a step that goes to an address showing a page
   not found, a blank page, or the same page as another address the test went to — *Step 5 goes to /contact-us, which
   shows the same page as /home*. **A check you ask for is what the site should do**: *check
   that the cart shows 1*, *after step 4: verify that the total is 12 €* is written as you say it — a check of what an
@@ -49,6 +50,20 @@ It works in three modes, from one page, **Build**:
   In French, say them to *tu*, to *vous* or in the infinitive: *supprime*, *supprimez*, *supprimer l'étape 3*. A step
   named by its place — *the second step*, *la troisième étape* — is the list's, step 2 or 3, said back for a *yes*
   first, as you may count your own steps only.
+
+  **In French, with a small model**, a short request is put in English first, by that model, before it looks for the
+  step. The chat keeps your words, and a value to type is typed as you wrote it: put it between quotes when it could be
+  read as a word.
+
+  **What a step types.** A date or a time is written the way its field takes it: 14/03/2021 becomes 2021-03-14 in a date
+  field. One that can be read two ways, 03/04/2021 in an English sentence, is asked again. *Replace 14/04/2027 with
+  21/04/2027* finds the date however its field writes it. A step that types, chooses or ticks and has no better check is
+  given one: the field holds the value, the option is chosen, the box is ticked — never for the login or a password.
+
+  **Logging in.** A dialog over the login form, a welcome or a choice of cookies, is closed first, as a step the test
+  repeats; JTests accepts nothing for you, so a dialog that can only be accepted stays open. A site that makes its fields'
+  ids up at each load is logged in to all the same. A test saved by an earlier JTests that no longer logs in there keeps
+  its old steps: build it again.
 
   **Ask a question**, above the message box beside **Build the test**, asks about the site or about JTests and
   changes nothing: *what is on the basket page?*, *is there a promo code field?*, *how do I export my tests?*,
@@ -153,7 +168,9 @@ whatever the button is called. A form a page sends by itself is stopped too, and
 with the button that showed it, what a button sent that it stopped (*button "Preview" → POST /reports/preview*) —,
 where its links lead, those to a page it had no time to read included; then the language model says what each page is for and what people call it (*products*,
 *catalogue*…). What a menu or a button shows only after asking the site for it with POST or on a live connection is
-missing from the map. A link to another application on the same computer, on another port, is not followed.
+missing from the map. A link to another application on the same computer, on another port, is not followed, and a
+language's name (*Français*, *Deutsch*) is not clicked, since a site may keep the language for the account. When the site limits logins, the
+analysis waits (*A site that limits logins*, below).
 
 **Your tests add to the map**: a page a step reaches in Build that the analysis could not — behind a button or a form,
 a checkout's — is added with the button that leads there, and the next analysis keeps it. A session where you logged
@@ -163,9 +180,11 @@ At each step the model gets the part of the map that matters — the pages that 
 there from the page it is on; for a small model, those known only by the links to them too; for a larger one, what most pages
 show and where the page open leads —, with your **notes** on the site, and the test's first page,
 where it starts after the login: "go back to the home page" goes there from a page without the site's menu. Against
-a map that reached every page its links lead to, an address it does not know is refused, but that first page.
+a map that reached every page its links lead to, an address it does not know is refused, but that first page, one a link names, and one you write yourself: *go to
+/admin/jobs*.
 The map says when it is partial, and why: a page that did not open or lies too deep, menus or links that could not be
-tried, nothing found beyond the page after the login. Against a partial map no address is refused.
+tried, nothing found beyond the page after the login. Against a partial map no address is refused. A site mapped by an
+earlier JTests is to be analysed again: its map may lack pages, and not say so.
 
 ![Build: the site and its map, the test, the chat that built it, and its actions](images/build.png)
 
@@ -221,8 +240,6 @@ an OpenAI-compatible server, or Claude ([MODELS.md](MODELS.md) says which suits 
 three steps). A small model on the processor, such as Qwen3-1.7B, guides simple flows; a larger one, or Claude,
 guides better. A 1.2.0 `-with-model` distribution keeps working, and its `llm/`, copied beside a later JTests' jar,
 is listed in *Language model* too.
-A short request in French is put in English for a small model, by that model, before it looks for the step; the chat keeps
-your words, and a value to type is typed as you wrote it. Put a value between quotes when it could be read as a word.
 
 ### Requirements
 
@@ -285,7 +302,7 @@ the rows checked that the filter shows, never to one it hides.
 
 | View | What you do there |
 |---|---|
-| **Build** | 1. The site: its login for the session, *Open the site* in a new tab, its map (*Analyse the site*). 2. The test: chosen, or created. 3. The chat: what the test should do, a step per line, or a change of its steps; JTests says what it does, and *Stop* stops it; *Let me show you* beside *Send*; *Build the test* or *Ask a question* above the message box. 4. The actions: select one to edit, move, change or delete it; *Demo*, *Movie* and *Test*. |
+| **Build** | 1. The site: its login for the session, *Open the site* in a new tab, its map (*Analyse the site*). 2. The test: chosen, or created. 3. The chat: what the test should do, a step per line, or a change of its steps; JTests says what it does, and *Stop* stops it; *Let me show you* beside *Send*; *Build the test* or *Ask a question* above the message box. 4. The actions: select one to edit, move, change or delete it; *Demo* and *Test*. |
 | **Tests** | The site's tests, each with its last result; *+ New test* (built in Build). Check some to *Run* them, *Make a suite of them*, *Export…* or *Delete* them; *Import tests…* (as *File ▸ Import tests…*). The test chosen beside the list: *Run*, *Open in Build*, *Export…*, *Delete*; the suites that run it; its plan to edit (reorder, explain, delete a step, drop an expected result); its Java source, with Copy and Download. |
 | **Suites** | The suites; *+ New suite* (a name, which the server checks as it is typed — a Java class —, a title, tests picked and ordered); a document's tests come from *Documents* (below). Check some to *Export…* or *Delete* them. The suite chosen beside the list: *Run*, *Export…* (its tests with it), *Delete*; its title and tests, *Save*; its JUnit class. |
 | **Documents** | The documents read for the site; *+ Add a document* (*Choose a document…*: the document is shown once read). Check some to *Forget the proposals*. The document chosen beside the list: *1. Tick the tests you want* (*Edit*, *Starts after*), *2. Build them* (*Build the N chosen tests*); *Open the suite*, *Forget the proposals* (below). |
@@ -370,10 +387,13 @@ models to download…*.
 
 | Model | What it needs | Where what it reads goes |
 |---|---|---|
-| **An integrated one** (downloaded or imported) | llama.cpp and a GGUF model: *Download a model…*, or both downloaded and imported ([MODELS.md](MODELS.md)) | stays on your computer |
+| **An integrated one** (downloaded or imported) | llama.cpp and a GGUF model: *Download a model…*, or both downloaded and imported ([MODELS.md](MODELS.md)). It leaves the memory after 10 minutes without a question, and the next question takes some 15 seconds more | stays on your computer |
 | **Ollama** | Ollama running, and a model pulled (`ollama pull qwen3:1.7b`); on a computer without a graphics card, qwen3:1.7b answers in a minute or two, a larger model in several: JTests waits 3 minutes, up to 7 when the page is long, and shortens the longest pages. A model JTests had loaded leaves the memory when you choose another and when JTests closes | your computer |
 | **An OpenAI-compatible server** (vLLM, llama.cpp, LM Studio…) | its address, a model, a key if it asks one | that server: your network, or the internet if its address is there |
 | **Claude** | an API key (typed, or `ANTHROPIC_API_KEY`) | Anthropic |
+
+Ollama and the integrated model are asked for their likeliest answer: the same request on the same page nearly always gets
+the same one. It is steadier, not better: **read each step before you keep it**, all the more with a small model.
 
 **Downloading a model**: *File ▸ Download a model…* (or *Download a model…* in *Language model*) says what it will
 fetch — llama.cpp b10896 from its GitHub release, when it is not there yet, and Qwen3-1.7B from Qwen's Hugging Face

@@ -147,14 +147,16 @@ section as the notes.
   model still reads your French. Claude and other servers are not asked for it.
 - **Build fills the field you name**: when the model fills another one, whose name has none of your words, JTests tells it
   which field you named, once, and asks again. "Nom d'utilisateur" is the field *Username*, never the field *Name*. A value
-  is typed in the capitals you wrote it in.
+  you give for a field you name is typed in the capitals you wrote it in.
 - **Build no longer adds a step that leads to the page already open** when you mean something else on it, a tab for
   instance: JTests says so to the model, once, and asks again.
 - **Build looks again, once, at a step that has none of your words**: JTests tells the model which elements of the page
   have some, and which list has the option you name ("make it a DNS check"). A value you give is typed where the model
-  only clicked the field, and a field without a name is found by the text it shows while empty.
+  only clicked the field, and a field without a name is found by the text it shows while empty. The
+  first step is kept when the model answers nothing better.
 - **Build goes to an address you write**, though the analysis of the site did not find that page.
-- **An Ollama model JTests loaded leaves the memory** when you choose another model and when JTests closes. One that was
+- **An Ollama model JTests loaded leaves the memory** when you choose another model, when the
+  certificates JTests trusts change, and when JTests closes. One that was
   in memory before JTests asked it is left there, and so is a model on another computer.
 - **The tests proposed from a site's map** let a page send what it sends on its own as it is opened by its address, as the
   analysis does: a site that asks for its data that way is no longer empty then. What a click sends is still stopped.
