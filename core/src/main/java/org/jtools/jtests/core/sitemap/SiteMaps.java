@@ -219,7 +219,7 @@ public final class SiteMaps {
             String to = map.keyKnown(key(root, link.address(), login));
             if (name.isEmpty() || to == null || to.equals(key) || RiskyNames.risky(name, link.href())) continue;
             SiteMap.Link kept = new SiteMap.Link(name, to);
-            if (!links.contains(kept) && links.size() < SiteMapper.MAX_LINKS) links.add(kept);
+            if (!links.contains(kept) && links.size() < LinkExplorer.MAX_LINKS) links.add(kept);
         }
         return links;
     }

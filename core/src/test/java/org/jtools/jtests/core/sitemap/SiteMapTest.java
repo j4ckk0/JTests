@@ -488,12 +488,12 @@ class SiteMapTest {
     @Test
     void isNotCompleteWhenItLeftLinksOrMenusUntried() throws Exception {
         List<OutlineLink> scripted = new ArrayList<>(List.of(new OutlineLink(0, "Orders", "/orders", "https://shop.example/orders", true)));
-        for (int i = 1; i <= SiteMapper.MAX_CLICKS + 1; i++) scripted.add(new OutlineLink(i, "Tile " + i, "#", "https://shop.example/home#", true));
+        for (int i = 1; i <= LinkExplorer.MAX_CLICKS + 1; i++) scripted.add(new OutlineLink(i, "Tile " + i, "#", "https://shop.example/home#", true));
         assertFalse(mapped(shopWhose("/home", scripted, List.of())).map().complete(), "more links a script follows than are clicked");
 
         List<OutlineLink> links = List.of(new OutlineLink(0, "Orders", "/orders", "https://shop.example/orders", true));
         List<OutlineOpener> menus = new ArrayList<>();
-        for (int i = 0; i < SiteMapper.MAX_OPENERS; i++) menus.add(new OutlineOpener(i, "Menu " + i));
+        for (int i = 0; i < LinkExplorer.MAX_OPENERS; i++) menus.add(new OutlineOpener(i, "Menu " + i));
         assertTrue(mapped(shopWhose("/home", links, menus)).map().complete(), "each menu opened");
         menus.add(new OutlineOpener(menus.size(), "One more"));
         assertFalse(mapped(shopWhose("/home", links, menus)).map().complete(), "a menu left closed");
@@ -968,7 +968,7 @@ class SiteMapTest {
     @Test
     void namesWhatAPageAloneLeadsToAndReadsCopiesLast() throws Exception {
         List<OutlineLink> menu = new ArrayList<>(List.of(new OutlineLink(0, "Orders", "/orders", "https://shop.example/orders", true)));
-        for (int i = 1; i < SiteMapper.MAX_LINKS; i++) menu.add(new OutlineLink(i, "Topic " + (char) ('A' + i), "/t" + (char) ('a' + i), "https://shop.example/t" + (char) ('a' + i), true));
+        for (int i = 1; i < LinkExplorer.MAX_LINKS; i++) menu.add(new OutlineLink(i, "Topic " + (char) ('A' + i), "/t" + (char) ('a' + i), "https://shop.example/t" + (char) ('a' + i), true));
         List<OutlineLink> orders = new ArrayList<>(menu);
         for (String own : List.of("/late", "/late?x=1", "/teams")) {
             orders.add(new OutlineLink(orders.size(), "Own " + own.replaceAll("\\W+", " ").strip(), own, "https://shop.example" + own, true));
