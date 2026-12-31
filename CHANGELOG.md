@@ -3,7 +3,7 @@
 What each version brought, newest first: `scripts/linux/release.sh` publishes a version with its "## <version>"
 section as the notes.
 
-## Unreleased
+## 1.8.0
 
 - **Tests proposed from the site** (*Sites* ▸ a site ▸ *Proposed tests*): once the site is analysed, JTests lists the
   tests its map suggests — each form filled and sent, each required field left empty, each page opened. Tick those you
