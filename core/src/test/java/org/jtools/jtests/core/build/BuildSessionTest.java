@@ -515,6 +515,42 @@ class BuildSessionTest {
     }
 
     @Test
+    void checksAFieldItselfWithoutAskingWhenNothingElseChanged() {
+        String fill = "{\"action\":\"fill\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"value\":\"Tea\",\"caption\":\"Name it\"}";
+        AtomicInteger asked = new AtomicInteger();
+        FakeBrowser browser = new FakeBrowser() {
+            @Override
+            public PageSnapshot snapshot() {
+                boolean filled = performed.stream().anyMatch(step -> step.action() == StepAction.FILL);
+                return new PageSnapshot("https://app.example/home", "Home", filled ? "- textbox \"Orders\": Tea" : "- textbox \"Orders\"");
+            }
+        };
+        BuildSession session = new BuildSession(visible -> browser, () -> answering(() -> {
+            asked.incrementAndGet();
+            return fill;
+        }));
+        session.newTest("shop", HOME, "NameIt", "Name it Tea", Credentials.none());
+        session.proposeNext();
+        session.performProposal();
+        assertEquals(StepAction.EXPECT_VALUE, assertInstanceOf(StepOutcome.CheckedItself.class, session.proposeNext()).check().action());
+        assertEquals("Tea", session.testToSave().test().steps().getLast().expected().value());
+        assertEquals(1, asked.get(), "the model was asked for the step alone");
+    }
+
+    @Test
+    void tellsAFieldThatAloneIsNew() {
+        String page = "- checkbox \"All pages\"\n- img \"9 checks\"\n- button \"Save\"";
+        assertTrue(FieldCheck.isAllThatCame(page, page.replace("pages\"", "pages\" [checked]").replace("9", "10")), "a figure moves by itself");
+        assertFalse(FieldCheck.isAllThatCame(page, page.replace("pages\"", "pages\" [checked]") + "\n- text: Shown everywhere"), "a text came with it");
+        assertTrue(FieldCheck.isAllThatCame(page + "\n- textbox \"Which pages\"", page.replace("pages\"", "pages\" [checked]")), "a field it hides leaves nothing to see");
+        assertFalse(FieldCheck.isAllThatCame(page, page), "nothing says the field took it");
+        assertFalse(FieldCheck.isAllThatCame(page, page.replace("9", "10")));
+        assertTrue(FieldCheck.isAllThatCame("- textbox \"Every\": \"60\"", "- textbox \"Every\": \"120\""));
+        assertFalse(FieldCheck.isAllThatCame("- textbox \"A\"\n- textbox \"B\"", "- textbox \"A\": x\n- textbox \"B\": x"), "another field follows it");
+        assertFalse(FieldCheck.isAllThatCame(null, page));
+    }
+
+    @Test
     void checksAFieldItselfWhenTheModelFindsNoCheck() {
         String fill = "{\"action\":\"fill\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"value\":\"Tea\",\"caption\":\"Name it\"}";
         String wrong = "{\"action\":\"expect_text\",\"target\":{\"by\":\"text\",\"text\":\"Orders\"},\"value\":\"absent\",\"caption\":\"Saved?\"}";

@@ -39,8 +39,8 @@ public final class PageChanges {
 
     /** The lines that went ("- …") and came ("+ …") between the two trees; empty when nothing changed. */
     public static String between(String before, String after) {
-        List<String> gone = missing(lines(before), lines(after));
-        List<String> came = missing(lines(after), lines(before));
+        List<String> gone = gone(before, after);
+        List<String> came = gone(after, before);
         StringBuilder changes = new StringBuilder();
         gone.stream().limit(MAX_LINES).forEach(line -> changes.append("- ").append(line).append('\n'));
         if (gone.size() > MAX_LINES) changes.append("- … and ").append(gone.size() - MAX_LINES).append(" more lines\n");
@@ -48,6 +48,9 @@ public final class PageChanges {
         if (came.size() > MAX_LINES) changes.append("+ … and ").append(came.size() - MAX_LINES).append(" more lines\n");
         return changes.toString();
     }
+
+    /** The lines of the first tree that the second has no longer, in order; the two the other way round, those that came. */
+    public static List<String> gone(String before, String after) { return missing(lines(before), lines(after)); }
 
     private static List<String> lines(String tree) {
         List<String> lines = new ArrayList<>();

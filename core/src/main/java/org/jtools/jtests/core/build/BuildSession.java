@@ -819,6 +819,11 @@ public final class BuildSession {
             site.clearHighlightQuietly();
             StepOutcome.Offer offer;
             try {
+                StepOutcome.CheckedItself itself = checkItsFieldAlone(browser);
+                if (itself != null) {
+                    publish();
+                    return itself;
+                }
                 StepAsker.Asked asked = StepAsker.ask(site, draft, model, learner.maps().forPrompt(draft.siteId()));
                 offer = switch (asked.next()) {
                     case NextStep.Finished(String summary) -> new StepOutcome.Finished(draft.finish(summary));
@@ -973,6 +978,17 @@ public final class BuildSession {
             publish();
             return new StepOutcome.Checked(check, number, Said.NOTHING);
         }
+    }
+
+    /**
+     * The last step's check written without the model, when the step brought nothing new but its field: a model reads the
+     * whole page to find no better. Null when there is more to check, or that check does not hold.
+     */
+    private StepOutcome.CheckedItself checkItsFieldAlone(Browser browser) throws BrowserException {
+        if (!draft.isExpecting() || draft.isCheckAsked() || !FieldCheck.isAllThatCame(draft.pageBefore(), site.scrub(browser.snapshot().ariaTree()))) return null;
+        int number = proposalNumber();
+        BrowserStep own = keepFieldCheck(browser);
+        return own == null ? null : new StepOutcome.CheckedItself(own, number);
     }
 
     /**

@@ -8,6 +8,8 @@ section as the notes.
 - **Build answers sooner on a page with figures that move** — a clock, a count of checks made every minute: when the model
   is asked again, it is told the page as it was, and its server reads only what is new. A model refused twice for the same
   reason is no longer asked the same question a third time.
+- After a step that types, chooses or ticks and brings nothing else to the page, JTests writes the check itself — the
+  field holds what was put in it — rather than have the model read the whole page again, which takes minutes on a laptop.
 
 ## 1.8.0
 

@@ -132,7 +132,7 @@ class ChatToRunTest {
                 jtests.chat("Name the product Tea");
                 BuildState named = awaitBuilt(jtests);
                 assertEquals(2, named.steps().size());
-                assertTrue(said(named).contains("The model found no check for step 4, so JTests wrote one: Check the field holds “Tea”."), said(named));
+                assertTrue(said(named).contains("JTests wrote the check of step 4 itself: Check the field holds “Tea”."), said(named));
 
                 // the save's expected result: one that does not hold goes back to the model, which proposes another
                 model.answers.add("{\"action\":\"click\",\"target\":{\"by\":\"role\",\"role\":\"button\",\"name\":\"Save\"},\"caption\":\"Save it\"}");
