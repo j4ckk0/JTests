@@ -999,4 +999,10 @@ class SiteMapTest {
             public boolean leaveAlone(int seconds) { return false; }
         };
     }
+
+    @Test
+    void knowsAPageThatTellsOfAnError() {
+        for (String error : List.of("404", "Page not  found", "Page introuvable", "Service unavailable", "Erreur interne", "403 Forbidden")) assertTrue(ErrorPage.isSaidBy(error), error);
+        for (String page : List.of("Orders", "Terrors of the deep", "Room 4040")) assertFalse(ErrorPage.isSaidBy(page), page);
+    }
 }

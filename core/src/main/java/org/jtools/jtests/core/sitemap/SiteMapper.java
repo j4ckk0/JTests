@@ -27,7 +27,6 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Queue;
-import java.util.regex.Pattern;
 
 import org.jtools.jtests.core.Credentials;
 import org.jtools.jtests.core.LoginLimit;
@@ -40,17 +39,15 @@ import org.jtools.jtests.core.port.Browser.TooManyRequests;
 
 /**
  * A site's pages found as a person browsing it would find them, out of sight: its links, menus and buttons followed, its
- * forms filled for what they show, {@value SiteSurvey#MAX_DEPTH} deep, {@value SiteSurvey#MAX_PAGES} pages at most. It changes nothing on
- * the site beyond what opening its pages does: once logged in, whatever is clicked, only reads leave
- * ({@link Browser#onlyReadOnceOpened}). As a read may act too, a way out or a deletion ({@link RiskyNames#risky}) is never
- * followed, nor a form's sending button pressed ({@link RiskyNames#pressable}). The map is scrubbed of the login.
+ * forms filled for what they show, {@value SiteSurvey#MAX_DEPTH} deep, {@value SiteSurvey#MAX_PAGES} pages at most. It
+ * changes nothing on the site beyond what opening its pages does: once logged in, whatever is clicked, only reads leave
+ * ({@link Browser#onlyReadOnceOpened}). As a read may act too, a way out or a deletion ({@link RiskyNames#risky}) is
+ * never followed, nor a form's sending button pressed ({@link RiskyNames#pressable}). The map is scrubbed of the login.
  */
 public final class SiteMapper {
 
     /** How many pages in a row may fail to open before the site is taken as gone. */
     static final int MOST_FAILURES = 3;
-    /** What a page that is not there says of itself. */
-    private static final Pattern NOT_FOUND = Pattern.compile("(?iu)(^|\\W)(404|not\\s+found|introuvable|error|erreur|forbidden|unavailable)(\\W|$)");
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     /** How the note of an analysis that stopped at the login page begins, when no login was given. */
     static final String LOGIN_NOT_GIVEN = "The site asks for a login";
@@ -268,7 +265,7 @@ public final class SiteMapper {
     private static boolean notThere(PageOutline outline) {
         if (outline.status() < 400) return false;
         if (outline.links().isEmpty() && outline.controls().isEmpty()) return true;
-        return NOT_FOUND.matcher(outline.title() + " " + String.join(" ", outline.headings())).find();
+        return ErrorPage.isSaidBy(outline.title() + " " + String.join(" ", outline.headings()));
     }
 
     /**

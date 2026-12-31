@@ -175,8 +175,6 @@ public final class MapTests {
 
     private static final Pattern FIELD = Pattern.compile("^(\\w+) \"(.*)\"(?: \\(([a-z, -]+)\\))?$");
     private static final Pattern CONTROL = Pattern.compile("^(\\w+) \"(.*)\"(?: ×\\d+| \\([a-z, -]+\\))?$");
-    /** A page that tells of an error: nothing a user goes to. */
-    private static final Pattern ERROR = Pattern.compile("(?iu)(^|\\W)(404|error|erreur|not found|introuvable|forbidden)(\\W|$)");
 
     /** What only a person can answer: such a form is never sent. */
     private static final Pattern CAPTCHA = Pattern.compile("(?iu)captcha");
@@ -464,7 +462,7 @@ public final class MapTests {
     }
 
     private static boolean tellsAnError(String link, SiteMap.Page to) {
-        return ERROR.matcher(link).find() || ERROR.matcher(to.title()).find() || to.headings().stream().limit(1).anyMatch(one -> ERROR.matcher(one).find());
+        return ErrorPage.isSaidBy(link) || ErrorPage.isSaidBy(to.title()) || to.headings().stream().limit(1).anyMatch(one -> ErrorPage.isSaidBy(one));
     }
 
     /** A name a request can quote: with letters, and without the marks a request is cut at. */
