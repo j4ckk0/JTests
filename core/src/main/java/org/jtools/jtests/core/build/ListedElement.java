@@ -45,9 +45,6 @@ import org.jtools.jtests.core.step.Target;
  */
 final class ListedElement {
 
-    /** A line of the list: its role, its name, and the item it belongs to when several share its name. */
-    private static final Pattern LINE = Pattern.compile("(?:- )?(\\S+) \"(.*?)\"(?: css=.*?)?(?: \\(of \"(.*)\"\\))?");
-
     /**
      * A line of the list copied as the target's text: {@code button 'Add to Basket' (of 'Banana Juice')}, its role and
      * its item there or not.
@@ -70,13 +67,13 @@ final class ListedElement {
         int number = copied(step.target(), elements);
         if (number == 0) {
             Target target = labelled(step.target());
-            if (target.kind() == Target.Kind.CSS || target.kind() == Target.Kind.TEST_ID || StepAsker.counted(step.target(), browser) == 1) return next;
+            if (target.kind() == Target.Kind.CSS || target.kind() == Target.Kind.TEST_ID || AnswerCheck.counted(step.target(), browser) == 1) return next;
             number = numberOf(target, elements, request);
             if (number == 0 && step.action() == StepAction.CLICK && target.kind() == Target.Kind.ROLE && PRESSED.contains(target.role())) {
                 number = numberOf(Target.role(target.role().equals("link") ? "button" : "link", target.text()), elements, request);
             }
         }
-        if (number == 0 && step.action() == StepAction.FILL && StepAsker.counted(step.target(), browser) == 0) number = namelessField(step.target(), elements, tree);
+        if (number == 0 && step.action() == StepAction.FILL && AnswerCheck.counted(step.target(), browser) == 0) number = namelessField(step.target(), elements, tree);
         Target listed = number == 0 ? null : browser.listed(number);
         if (listed == null) return next;
         return new NextStep.Proposed(new BrowserStep(step.action(), new Target(listed.kind(), listed.role(), scrub.apply(listed.text())),
@@ -88,13 +85,11 @@ final class ListedElement {
      * "Any thoughts…", which a page may write in the field itself, where a browser finds no name; 0 otherwise.
      */
     static int namelessField(Target target, String elements, String tree) {
-        String[] lines = elements.split("\n");
         int number = 0;
-        for (int i = 0; i < lines.length; i++) {
-            Matcher line = LINE.matcher(lines[i].strip());
-            if (!line.matches() || !line.group(1).equals("textbox") || !line.group(2).isBlank()) continue;
+        for (PageElement element : PageElement.read(elements)) {
+            if (!element.role().equals("textbox") || !element.name().isBlank()) continue;
             if (number != 0) return 0;
-            number = i + 1;
+            number = element.number();
         }
         if (number == 0 || plain(target.text()).isEmpty()) return 0;
         int field = -1;
@@ -121,29 +116,25 @@ final class ListedElement {
         String role = copy.group(1), name = copy.group(2) == null ? copy.group(4) : copy.group(2);
         String item = copy.group(2) == null ? copy.group(5) : copy.group(3);
         if (role == null && item == null) return 0;
-        String[] lines = elements.split("\n");
         int number = 0;
-        for (int i = 0; i < lines.length; i++) {
-            Matcher line = LINE.matcher(lines[i].strip());
-            if (!line.matches() || !plain(line.group(2)).equals(plain(name)) || role != null && !role.equals(line.group(1))) continue;
-            if (item != null && (line.group(3) == null || !plain(line.group(3)).equals(plain(item)))) continue;
+        for (PageElement element : PageElement.read(elements)) {
+            if (!plain(element.name()).equals(plain(name)) || role != null && !role.equals(element.role())) continue;
+            if (item != null && (element.item() == null || !plain(element.item()).equals(plain(item)))) continue;
             if (number != 0) return 0;
-            number = i + 1;
+            number = element.number();
         }
         return number;
     }
 
     /** The number, from 1, of the line of the element meant; 0 when none is, or several are as likely. */
     static int numberOf(Target target, String elements, String request) {
-        String[] lines = elements.split("\n");
         List<Integer> alike = new ArrayList<>();
         List<String> items = new ArrayList<>();
-        for (int i = 0; i < lines.length; i++) {
-            Matcher line = LINE.matcher(lines[i].strip());
-            if (!line.matches() || !plain(line.group(2)).equals(plain(target.text()))) continue;
-            if (target.kind() == Target.Kind.ROLE && !target.role().equals(line.group(1))) continue;
-            alike.add(i + 1);
-            items.add(line.group(3) == null ? "" : line.group(3));
+        for (PageElement element : PageElement.read(elements)) {
+            if (!plain(element.name()).equals(plain(target.text()))) continue;
+            if (target.kind() == Target.Kind.ROLE && !target.role().equals(element.role())) continue;
+            alike.add(element.number());
+            items.add(element.item() == null ? "" : element.item());
         }
         if (plain(target.text()).isEmpty()) return 0;
         if (alike.size() == 1) return alike.getFirst();

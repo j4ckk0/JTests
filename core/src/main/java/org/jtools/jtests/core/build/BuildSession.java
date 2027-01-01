@@ -833,7 +833,7 @@ public final class BuildSession {
                         draft.propose(step);
                         LOG.info(() -> "step " + number + " proposed by " + model.describe() + ": " + step.action().jsonName());
                         yield draft.isExpecting() ? new StepOutcome.Check(step, number)
-                                : new StepOutcome.Action(step, number, StepAsker.unnamed(step, draft.goal(), asked.elements()));
+                                : new StepOutcome.Action(step, number, WordsOnThePage.unnamed(step, draft.goal(), asked.elements()));
                     }
                     case NextStep.Refused(String lastRefusal) -> {
                         if (!draft.isExpecting()) {

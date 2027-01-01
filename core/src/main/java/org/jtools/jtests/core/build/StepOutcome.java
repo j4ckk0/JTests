@@ -43,7 +43,7 @@ public sealed interface StepOutcome {
 
     /**
      * An action framed on the page, to become step {@code number} once done; {@code unnamed} its element when it has
-     * none of the words asked ({@code StepAsker.unnamed}), empty otherwise.
+     * none of the words asked ({@code WordsOnThePage.unnamed}), empty otherwise.
      */
     record Action(BrowserStep step, int number, String unnamed) implements Offer {}
 

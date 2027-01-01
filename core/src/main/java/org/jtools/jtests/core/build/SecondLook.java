@@ -52,7 +52,7 @@ final class SecondLook {
      * @param firstPage the test's first page: going back there is a step, even from there
      */
     static String at(BrowserStep step, String words, String goal, boolean begun, boolean small, PageSnapshot page, String firstPage, Browser browser, UnaryOperator<String> scrub) throws BrowserException {
-        if (leadsHere(step, page.ariaTree(), page.url()) && !StepAsker.samePage(page.url(), firstPage) && !StepAsker.RELOAD.matcher(goal).find()) {
+        if (leadsHere(step, page.ariaTree(), page.url()) && !PageAddresses.samePage(page.url(), firstPage) && !PageAddresses.RELOAD.matcher(goal).find()) {
             return "The browser is on that page already: this step changes nothing. When the request means something else, answer the step that "
                     + "leads there: a tab, a button or a link of this page, whose name may be in another language than the request, or another "
                     + "page. When it is this page that the request asks for, answer the same step again." + told(words, step, page.elements(), browser, scrub);
@@ -82,8 +82,8 @@ final class SecondLook {
     /** Whether what a step acts on, goes to or checks has none of the request's words. */
     private static boolean hasNone(BrowserStep step, String words, String elements) {
         return switch (step.action()) {
-            case CLICK, FILL -> !StepAsker.unnamed(step, words, elements).isEmpty();
-            case NAVIGATE -> !StepAsker.namesThePage(words, step.value());
+            case CLICK, FILL -> !WordsOnThePage.unnamed(step, words, elements).isEmpty();
+            case NAVIGATE -> !PageAddresses.namesThePage(words, step.value());
             case EXPECT_VISIBLE, EXPECT_TEXT -> step.target() != null && step.target().kind() != Target.Kind.CSS && step.target().kind() != Target.Kind.TEST_ID
                     && !StepWords.words(words).isEmpty()
                     && !StepWords.shares(StepWords.words(words), StepWords.words(step.target().text() + " " + (step.value() == null ? "" : step.value())));
@@ -105,7 +105,7 @@ final class SecondLook {
 
     /** Whether a step leads to the page the browser is on: a navigate to its address, a click on a link to it, as the snapshot tells it. */
     static boolean leadsHere(BrowserStep step, String tree, String currentUrl) {
-        if (step.action() == StepAction.NAVIGATE) return StepAsker.samePage(step.value(), currentUrl);
+        if (step.action() == StepAction.NAVIGATE) return PageAddresses.samePage(step.value(), currentUrl);
         if (step.action() != StepAction.CLICK || step.target() == null || step.target().text() == null) return false;
         Target target = step.target();
         if (target.kind() != Target.Kind.TEXT && !(target.kind() == Target.Kind.ROLE && "link".equals(target.role()))) return false;
@@ -114,7 +114,7 @@ final class SecondLook {
         for (int i = 0; i + 1 < lines.length; i++) {
             if (!lines[i].strip().startsWith("- link \"" + target.text() + "\"")) continue;
             String address = lines[i + 1].strip();
-            if (!address.startsWith("- /url: ") || !StepAsker.samePage(address.substring("- /url: ".length()), currentUrl)) return false;
+            if (!address.startsWith("- /url: ") || !PageAddresses.samePage(address.substring("- /url: ".length()), currentUrl)) return false;
             found = true;
         }
         return found;

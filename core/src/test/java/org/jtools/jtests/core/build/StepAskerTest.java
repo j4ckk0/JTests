@@ -51,32 +51,32 @@ class StepAskerTest {
     @Test
     void namesTheElementThatHasNoneOfTheWordsAsked() {
         assertEquals("css \"#product\" (textbox \"Product\")",
-                StepAsker.unnamed(new BrowserStep(StepAction.CLICK, Target.of(Target.Kind.CSS, "#product"), null, "Log out"), "log out", ELEMENTS));
+                WordsOnThePage.unnamed(new BrowserStep(StepAction.CLICK, Target.of(Target.Kind.CSS, "#product"), null, "Log out"), "log out", ELEMENTS));
         assertEquals("button \"Save\"",
-                StepAsker.unnamed(new BrowserStep(StepAction.CLICK, Target.role("button", "Save"), null, "Open"), "open my profile", ELEMENTS));
+                WordsOnThePage.unnamed(new BrowserStep(StepAction.CLICK, Target.role("button", "Save"), null, "Open"), "open my profile", ELEMENTS));
     }
 
     @Test
     void saysNothingOfAnElementThatHasSomeOfThem() {
-        assertEquals("", StepAsker.unnamed(new BrowserStep(StepAction.CLICK, Target.role("button", "Save"), null, "Save"),
+        assertEquals("", WordsOnThePage.unnamed(new BrowserStep(StepAction.CLICK, Target.role("button", "Save"), null, "Save"),
                 "enregistre la commande", ELEMENTS), "the words tests use most, in French too");
-        assertEquals("", StepAsker.unnamed(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.CSS, "input[name=\"q\"]"), "tea", "Search"),
+        assertEquals("", WordsOnThePage.unnamed(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.CSS, "input[name=\"q\"]"), "tea", "Search"),
                 "search for tea", ELEMENTS), "a CSS selector read by the name the page gives its element");
-        assertEquals("", StepAsker.unnamed(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#product"), "Tea", "Type"),
+        assertEquals("", WordsOnThePage.unnamed(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#product"), "Tea", "Type"),
                 "type Tea as the product", ELEMENTS));
-        assertEquals("", StepAsker.unnamed(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.CSS, "input[name='q']"), "tea", "Search"),
+        assertEquals("", WordsOnThePage.unnamed(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.CSS, "input[name='q']"), "tea", "Search"),
                 "search for tea", ELEMENTS), "a selector found in the list whatever its quotes");
-        assertEquals("", StepAsker.unnamed(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#email"), "bob@example.com", "Type"),
+        assertEquals("", WordsOnThePage.unnamed(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.CSS, "#email"), "bob@example.com", "Type"),
                 "saisis bob@example.com comme e-mail", ELEMENTS), "e-mail is the Email");
-        assertEquals("", StepAsker.unnamed(new BrowserStep(StepAction.CLICK, Target.role("link", "Reports"), null, "Open"),
+        assertEquals("", WordsOnThePage.unnamed(new BrowserStep(StepAction.CLICK, Target.role("link", "Reports"), null, "Open"),
                 "ouvre les rapports", ELEMENTS), "rapports are the Reports");
     }
 
     @Test
     void saysNothingWhenThereIsNothingToCompare() {
-        assertEquals("", StepAsker.unnamed(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Name"), "Alice", "Type"),
+        assertEquals("", WordsOnThePage.unnamed(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.LABEL, "Name"), "Alice", "Type"),
                 "type Alice", ELEMENTS), "the words asked are the value");
-        assertEquals("", StepAsker.unnamed(new BrowserStep(StepAction.NAVIGATE, null, "https://app.example/home", "Home"), "go home", ELEMENTS),
+        assertEquals("", WordsOnThePage.unnamed(new BrowserStep(StepAction.NAVIGATE, null, "https://app.example/home", "Home"), "go home", ELEMENTS),
                 "a navigation names no element");
     }
 
@@ -96,14 +96,14 @@ class StepAskerTest {
     @Test
     void checksAnElementsOwnNameAsItsLabelTheOnlyWayItHoldsWhileTheCartSaysSo() throws Exception {
         BrowserStep ownName = new BrowserStep(StepAction.EXPECT_TEXT, Target.role("button", "Cart, empty"), "cart,  EMPTY", "The cart is empty");
-        BrowserStep labelled = StepAsker.byItsLabel(ownName, cart(true));
+        BrowserStep labelled = AnswerCheck.byItsLabel(ownName, cart(true));
         assertEquals(new BrowserStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.CSS, "[aria-label=\"Cart, empty\"]"), null, "The cart is empty"),
                 labelled, "its text is none: its label says the state");
         BrowserStep shown = new BrowserStep(StepAction.EXPECT_VISIBLE, Target.role("button", "Cart, empty"), null, "The cart is empty");
-        assertEquals(labelled, StepAsker.byItsLabel(shown, cart(true)), "hidden by its role while empty: found by its label");
-        assertNull(StepAsker.byItsLabel(ownName, cart(false)), "the cart says another state: the check stays, and fails as it should");
+        assertEquals(labelled, AnswerCheck.byItsLabel(shown, cart(true)), "hidden by its role while empty: found by its label");
+        assertNull(AnswerCheck.byItsLabel(ownName, cart(false)), "the cart says another state: the check stays, and fails as it should");
         BrowserStep text = new BrowserStep(StepAction.EXPECT_TEXT, Target.role("button", "Cart, 1 items"), "1", "One item");
-        assertNull(StepAsker.byItsLabel(text, cart(false)), "a text the element shows is checked as it is");
+        assertNull(AnswerCheck.byItsLabel(text, cart(false)), "a text the element shows is checked as it is");
     }
 
     @Test
@@ -117,16 +117,16 @@ class StepAskerTest {
 
     @Test
     void tellsAnAddressThatLeavesTheBrowserWhereItIs() {
-        assertTrue(StepAsker.samePage("https://shop.example/inventory.html", "https://shop.example/inventory.html/"));
-        assertFalse(StepAsker.samePage("https://shop.example/help#/hours", "https://shop.example/help"), "a fragment may be a route of the page");
-        assertTrue(StepAsker.samePage("/inventory.html", "https://shop.example/inventory.html"), "a path, on the page's origin");
-        assertFalse(StepAsker.samePage("/cart.html", "https://shop.example/inventory.html"));
-        assertTrue(StepAsker.samePage("https://git.example/{{username}}/box", "https://git.example/{{username}}/box/"), "as both are told, scrubbed");
-        assertTrue(StepAsker.namesThePage("open the garden planner", "https://git.example/{{username}}/garden-planner"));
-        assertTrue(StepAsker.namesThePage("go back to the inventory page", "https://shop.example/inventory.html"));
-        assertFalse(StepAsker.namesThePage("go to the lamp page", "https://shop.example/inventory.html"), "nothing of the lamp in it");
-        assertFalse(StepAsker.namesThePage("add the Sauce Labs Backpack", "https://www.saucedemo.com/inventory.html"), "the host is not read");
-        assertFalse(StepAsker.namesThePage("open the page again", "https://shop.example/pages/open.html"), "words that name no page");
+        assertTrue(PageAddresses.samePage("https://shop.example/inventory.html", "https://shop.example/inventory.html/"));
+        assertFalse(PageAddresses.samePage("https://shop.example/help#/hours", "https://shop.example/help"), "a fragment may be a route of the page");
+        assertTrue(PageAddresses.samePage("/inventory.html", "https://shop.example/inventory.html"), "a path, on the page's origin");
+        assertFalse(PageAddresses.samePage("/cart.html", "https://shop.example/inventory.html"));
+        assertTrue(PageAddresses.samePage("https://git.example/{{username}}/box", "https://git.example/{{username}}/box/"), "as both are told, scrubbed");
+        assertTrue(PageAddresses.namesThePage("open the garden planner", "https://git.example/{{username}}/garden-planner"));
+        assertTrue(PageAddresses.namesThePage("go back to the inventory page", "https://shop.example/inventory.html"));
+        assertFalse(PageAddresses.namesThePage("go to the lamp page", "https://shop.example/inventory.html"), "nothing of the lamp in it");
+        assertFalse(PageAddresses.namesThePage("add the Sauce Labs Backpack", "https://www.saucedemo.com/inventory.html"), "the host is not read");
+        assertFalse(PageAddresses.namesThePage("open the page again", "https://shop.example/pages/open.html"), "words that name no page");
     }
 
     @Test
@@ -139,24 +139,27 @@ class StepAskerTest {
             }
         };
         BrowserStep step = new BrowserStep(StepAction.EXPECT_VISIBLE, Target.of(Target.Kind.CSS, "Cart, 1 items"), null, "The cart counts 1");
-        InvalidStepException refused = assertThrows(InvalidStepException.class, () -> StepAsker.counted(step.target(), unreadable));
+        InvalidStepException refused = assertThrows(InvalidStepException.class, () -> AnswerCheck.counted(step.target(), unreadable));
         assertTrue(refused.getMessage().contains("is no CSS selector the browser can read"), refused.getMessage());
         BuildSessionTest.FakeBrowser closed = new BuildSessionTest.FakeBrowser() {
             @Override
             public int count(Target target) throws BrowserException { throw new BrowserException("The browser is closed: connect again."); }
         };
-        assertThrows(BrowserException.class, () -> StepAsker.counted(step.target(), closed), "no fault of the model's");
+        assertThrows(BrowserException.class, () -> AnswerCheck.counted(step.target(), closed), "no fault of the model's");
+    }
+
+    private static NextStep onTheBasket(NextStep step, String request) throws Exception {
+        return new AnswerCheck(null, false, false, 1, SiteMap.NONE, "https://shop.example/", request)
+                .checked(step, "", List.of(), "https://shop.example/basket");
     }
 
     @Test
     void refusesANavigateToThePageTheBrowserIsOnUnlessTheRequestAsksItReloaded() throws Exception {
         NextStep stay = new NextStep.Proposed(new BrowserStep(StepAction.NAVIGATE, null, "https://shop.example/basket", "Open the basket"));
-        assertThrows(InvalidStepException.class, () -> StepAsker.checked(stay, false, false, null, "", List.of(), 1, SiteMap.NONE,
-                "https://shop.example/", "https://shop.example/basket", "Add the tea and check the badge"));
+        assertThrows(InvalidStepException.class, () -> onTheBasket(stay, "Add the tea and check the badge"));
         for (String asked : List.of("Reload the page and check the basket still holds the tea", "Rechargez la page et vérifiez le panier",
                 "actualiser la page", "Refresh it")) {
-            assertEquals(stay, StepAsker.checked(stay, false, false, null, "", List.of(), 1, SiteMap.NONE,
-                    "https://shop.example/", "https://shop.example/basket", asked), asked);
+            assertEquals(stay, onTheBasket(stay, asked), asked);
         }
     }
 
@@ -183,11 +186,11 @@ class StepAskerTest {
 
     @Test
     void seesAnAddressThePersonWrote() {
-        assertTrue(StepAsker.writtenIn("Go to https://app.example/admin/jobs", "https://app.example/admin/jobs"));
-        assertTrue(StepAsker.writtenIn("open /admin/jobs/ please", "https://app.example/admin/jobs"), "its path alone");
-        assertTrue(StepAsker.writtenIn("Va sur /admin/jobs.", "https://app.example/admin/jobs/"));
-        assertFalse(StepAsker.writtenIn("open /admin/jobs/12", "https://app.example/admin/jobs"), "another page");
-        assertFalse(StepAsker.writtenIn("open the jobs", "https://app.example/jobs"), "a word, no address");
-        assertFalse(StepAsker.writtenIn("open / now", "https://app.example/"), "the front page is known already");
+        assertTrue(PageAddresses.writtenIn("Go to https://app.example/admin/jobs", "https://app.example/admin/jobs"));
+        assertTrue(PageAddresses.writtenIn("open /admin/jobs/ please", "https://app.example/admin/jobs"), "its path alone");
+        assertTrue(PageAddresses.writtenIn("Va sur /admin/jobs.", "https://app.example/admin/jobs/"));
+        assertFalse(PageAddresses.writtenIn("open /admin/jobs/12", "https://app.example/admin/jobs"), "another page");
+        assertFalse(PageAddresses.writtenIn("open the jobs", "https://app.example/jobs"), "a word, no address");
+        assertFalse(PageAddresses.writtenIn("open / now", "https://app.example/"), "the front page is known already");
     }
 }

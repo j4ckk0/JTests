@@ -109,7 +109,7 @@ final class FittingAction {
 
     private static boolean isBox(ElementKind kind) {
         return kind.tag().equals("input") && (kind.type().equals("checkbox") || kind.type().equals("radio"))
-                || StepAsker.TICKABLE.contains(kind.role());
+                || AnswerCheck.TICKABLE.contains(kind.role());
     }
 
     /** The element as the model is told it. */

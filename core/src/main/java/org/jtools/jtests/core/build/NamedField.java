@@ -20,6 +20,7 @@ package org.jtools.jtests.core.build;
  * #L%
  */
 import java.util.List;
+import java.util.Set;
 import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -35,8 +36,8 @@ import org.jtools.jtests.core.step.Target;
  */
 final class NamedField {
 
-    /** A line of the page's elements that is a field a text goes in, and its name. */
-    private static final Pattern FIELD = Pattern.compile("- (?:textbox|searchbox|spinbutton|combobox) \"(.*?)\"(?: css=.*| \\(of .*)?");
+    /** The roles of the fields a text goes in. */
+    private static final Set<String> FIELDS = Set.of("textbox", "searchbox", "spinbutton", "combobox");
 
     private NamedField() {}
 
@@ -46,16 +47,15 @@ final class NamedField {
      * as many: which one is meant is then the model's to say.
      */
     static String insteadOf(BrowserStep filled, String request, String elements) {
-        if (filled.action() != StepAction.FILL || StepAsker.unnamed(filled, request, elements).isEmpty()) return "";
+        if (filled.action() != StepAction.FILL || WordsOnThePage.unnamed(filled, request, elements).isEmpty()) return "";
         // a value's own words name no field; {{username}} is no word of the person's
         List<String> value = filled.value() == null || BrowserStep.holdsAPlaceholder(filled.value()) ? List.of() : StepWords.words(filled.value());
         String named = "";
         long most = 0;
-        for (String line : elements.split("\n")) {
-            Matcher field = FIELD.matcher(line.strip());
-            if (!field.matches()) continue;
-            long shared = StepWords.shared(request, value, field.group(1));
-            if (shared > most) named = line.strip().substring(2, line.strip().indexOf('"')) + "\"" + field.group(1) + "\"";
+        for (PageElement field : PageElement.read(elements)) {
+            if (!FIELDS.contains(field.role())) continue;
+            long shared = StepWords.shared(request, value, field.name());
+            if (shared > most) named = field.called();
             else if (shared == most) named = "";
             most = Math.max(most, shared);
         }
@@ -68,7 +68,7 @@ final class NamedField {
      */
     static BrowserStep inTheirCapitals(BrowserStep step, String words, String goal, String elements) {
         if (step.action() != StepAction.FILL || step.value() == null || step.target() == null || step.target().text() == null) return step;
-        String field = step.target().kind() == Target.Kind.CSS ? StepAsker.nameOf(step.target().text(), elements) : step.target().text();
+        String field = step.target().kind() == Target.Kind.CSS ? PageElement.called(step.target().text(), elements) : step.target().text();
         if (StepWords.shared(words, StepWords.words(step.value()), field) == 0) return step;
         String value = asWritten(step.value(), goal);
         return value.equals(step.value()) ? step : new BrowserStep(step.action(), step.target(), value, step.caption());
@@ -114,7 +114,7 @@ final class NamedField {
         if (kind == null) return step;
         List<String> given = kind.matcher(goal).results().map(MatchResult::group).distinct().toList();
         if (given.size() != 1 || given.getFirst().equalsIgnoreCase(value) || kind == FIGURE && isAnotherUnit(value, given.getFirst())) return step;
-        String field = step.target().kind() == Target.Kind.CSS ? StepAsker.nameOf(step.target().text(), elements) : step.target().text();
+        String field = step.target().kind() == Target.Kind.CSS ? PageElement.called(step.target().text(), elements) : step.target().text();
         if (StepWords.shared(words, List.of(), field) == 0) return step;
         return new BrowserStep(step.action(), step.target(), given.getFirst(), step.caption());
     }

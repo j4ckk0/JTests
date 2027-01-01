@@ -106,8 +106,8 @@ class FittingActionTest {
             @Override
             public ElementKind kindOf(Target target) { return LINK; }
         };
-        InvalidStepException refused = assertThrows(InvalidStepException.class, () -> StepAsker.checked(byText, false, false, twoTexts,
-                "- link \"4 Open\"", List.of(), 1, SiteMap.NONE, "", "https://app.example/home", "Filter"));
+        InvalidStepException refused = assertThrows(InvalidStepException.class, () -> new AnswerCheck(twoTexts, false, false, 1, SiteMap.NONE, "", "Filter")
+                .checked(byText, "- link \"4 Open\"", List.of(), "https://app.example/home"));
         assertTrue(refused.getMessage().contains("link \"4 Open\", which is a link"), refused.getMessage());
     }
 }

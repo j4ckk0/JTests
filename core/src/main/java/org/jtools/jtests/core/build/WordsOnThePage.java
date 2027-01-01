@@ -27,14 +27,13 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 import java.util.regex.MatchResult;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.jtools.jtests.core.build.chat.StepWords;
 import org.jtools.jtests.core.port.Browser;
 import org.jtools.jtests.core.port.Browser.BrowserException;
 import org.jtools.jtests.core.step.BrowserStep;
-import org.jtools.jtests.core.step.StepParser;
+import org.jtools.jtests.core.step.StepAction;
 import org.jtools.jtests.core.step.Target;
 
 /**
@@ -52,23 +51,28 @@ final class WordsOnThePage {
     /** The most elements that may have a word for it to tell them. */
     private static final int COMMON = 5;
 
-    private static final Pattern ELEMENT = Pattern.compile("- (\\S+) \"(.*?)\"(?: css=(.*?))?(?: \\(of \".*\"\\))?");
     private static final Pattern WORD = Pattern.compile("[\\p{L}\\p{N}]{3,}");
     /** Words of a request that name nothing on a page, and that a button may have: "only", "show me". */
     private static final Set<String> NOT_TOLD = Set.of("only", "just", "show", "see", "want", "take", "open", "page", "use", "new",
             "montre", "voir", "veux", "ouvre", "seulement", "utilise", "nouveau", "nouvelle", "not", "pas");
+
+    /**
+     * The verbs of acting on an element, which name none — written without accents, as {@link StepWords} reads words.
+     * Not those that are buttons' names too: search, save, send, log out.
+     */
+    static final Set<String> ACTING = Set.of("type", "enter", "fill", "click", "press", "tap", "write",
+            "saisis", "saisir", "tape", "taper", "ecris", "ecrire", "clique", "cliquer", "remplis", "remplir", "appuie", "appuyer");
 
     private WordsOnThePage() {}
 
     /** The elements that have the request's rarest words, as the page's elements list them, the best first; none when nothing has any. */
     static List<String> elements(String request, List<String> value, String elements) {
         List<String> asked = StepWords.each(request).stream().filter(word -> !NOT_TOLD.contains(word) && !value.contains(word)
-                && !StepAsker.ACTING.contains(word)).toList();
+                && !ACTING.contains(word)).toList();
         record Line(String text, List<String> words, int order) {}
         List<Line> lines = new ArrayList<>();
-        for (String text : elements.split("\n")) {
-            Matcher element = ELEMENT.matcher(text.strip());
-            if (element.matches() && !element.group(2).isBlank()) lines.add(new Line(text.strip().substring(2), StepWords.words(element.group(2)), lines.size()));
+        for (PageElement element : PageElement.read(elements)) {
+            if (!element.name().isBlank()) lines.add(new Line(element.line(), StepWords.words(element.name()), lines.size()));
         }
         double[] scores = new double[lines.size()];
         for (String word : asked) {
@@ -90,16 +94,15 @@ final class WordsOnThePage {
         List<String> asked = named(request);
         List<String> found = new ArrayList<>();
         int lists = 0;
-        for (String text : elements.split("\n")) {
-            Matcher list = ELEMENT.matcher(text.strip());
-            if (!list.matches() || !list.group(1).equals("combobox") || ++lists > LISTS) continue;
-            Target target = list.group(3) != null ? Target.of(Target.Kind.CSS, list.group(3))
-                    : list.group(2).isBlank() || !StepParser.isAriaRole(list.group(1)) ? null : Target.role(list.group(1), list.group(2));
+        for (PageElement list : PageElement.read(elements)) {
+            if (!list.role().equals("combobox") || ++lists > LISTS) continue;
+            Target target = list.css() != null ? Target.of(Target.Kind.CSS, list.css())
+                    : list.name().isBlank() ? null : Target.role(list.role(), list.name());
             if (target == null) continue;
             try {
                 for (String read : browser.limits(target).options()) {
                     String option = scrub.apply(read);
-                    if (found.size() < TOLD && named(option).stream().anyMatch(asked::contains)) found.add(text.strip().substring(2) + " has the option \"" + option.strip() + "\"");
+                    if (found.size() < TOLD && named(option).stream().anyMatch(asked::contains)) found.add(list.line() + " has the option \"" + option.strip() + "\"");
                 }
             } catch (BrowserException unreadable) {
                 // a list that is gone, or a browser that cannot read one: nothing to tell of it
@@ -114,7 +117,7 @@ final class WordsOnThePage {
      */
     static boolean hasAsWritten(BrowserStep step, String request, String elements) {
         if (step.target() == null || step.target().text() == null) return false;
-        String name = step.target().kind() == Target.Kind.CSS ? StepAsker.nameOf(step.target().text(), elements) : step.target().text();
+        String name = step.target().kind() == Target.Kind.CSS ? PageElement.called(step.target().text(), elements) : step.target().text();
         List<String> asked = written(request);
         return written(name).stream().anyMatch(asked::contains);
     }
@@ -128,5 +131,27 @@ final class WordsOnThePage {
         return WORD.matcher(text).results().map(word -> word.group().toLowerCase(Locale.ROOT))
                 .filter(word -> !NOT_TOLD.contains(word) && word.chars().anyMatch(Character::isLetter) && (word.chars().anyMatch(Character::isDigit) || !StepWords.words(word).isEmpty()))
                 .toList();
+    }
+
+    /**
+     * The element a click or a fill acts on, as the chat says it, when it has none of the words asked (a fill's value
+     * and {@link #ACTING} aside): "textbox "Product"" for "log out". A small model at times acts on whatever the page
+     * offers; the chat says so beside the step, which is kept, since a word in another language would refuse a right
+     * step. Empty when it has some of the words, or the request has none to compare.
+     */
+    static String unnamed(BrowserStep step, String asked, String elements) {
+        if (step.action() != StepAction.CLICK && step.action() != StepAction.FILL || step.target() == null) return "";
+        List<String> value = step.value() == null ? List.of() : StepWords.words(step.value());
+        List<String> words = StepWords.words(asked).stream().filter(word -> !value.contains(word) && !ACTING.contains(word)).toList();
+        if (words.isEmpty()) return "";
+        Target target = step.target();
+        String name = target.text() == null ? "" : target.text();
+        String shown = target.describe();
+        if (target.kind() == Target.Kind.CSS) {
+            String named = PageElement.called(name, elements);
+            if (!named.isEmpty()) shown += " (" + named + ")";
+            name = name.replaceAll("[^\\p{L}]+", " ") + " " + named;
+        }
+        return StepWords.shares(words, StepWords.words(name)) ? "" : shown;
     }
 }

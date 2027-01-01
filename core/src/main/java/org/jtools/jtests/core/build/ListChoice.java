@@ -50,7 +50,7 @@ final class ListChoice {
     static BrowserStep of(BrowserStep step, Browser browser, UnaryOperator<String> scrub) throws InvalidStepException, BrowserException {
         if (step.action() != StepAction.SELECT && step.action() != StepAction.FILL || step.target() == null || step.value() == null
                 || step.value().isBlank() || BrowserStep.holdsAPlaceholder(step.value())) return step;
-        if (StepAsker.counted(step.target(), browser) != 1 || !FittingAction.isList(browser.kindOf(step.target()))) return step;
+        if (AnswerCheck.counted(step.target(), browser) != 1 || !FittingAction.isList(browser.kindOf(step.target()))) return step;
         List<String> options;
         try {
             options = browser.limits(step.target()).options().stream().map(scrub).map(String::strip).filter(option -> !option.isEmpty()).distinct().toList();

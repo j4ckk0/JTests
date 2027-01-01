@@ -46,7 +46,7 @@ showing the test what to do: facts, its targets checked unique in the page, a pa
 | `app` | `org.jtools.jtests.app` | the program: `Launcher`, a `WebApp` serving the API; `PreferencesModelSettingsStore`; `ProgramFiles` (the parts a ready-to-run suite carries: beside a distribution's jar, or where a source build puts them) |
 
 **The model's words are data, never code.** A model answers one step as JSON; `StepParser` accepts only the closed
-set, `StepAsker` only an element the page has once and a URL of the site's origin (and, against a complete site map,
+set, `AnswerCheck` only an element the page has once and a URL of the site's origin (and, against a complete site map,
 a page it knows); the test is written by
 `JUnitTestWriter`, every text quoted as a Java literal. The page under guide is untrusted too: its text may hold
 words meant to steer the model, which the prompts mark as data. **A saved test's `.java` is the test**: what is shown,
