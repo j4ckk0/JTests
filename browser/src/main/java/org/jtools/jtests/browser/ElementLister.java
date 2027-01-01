@@ -71,9 +71,11 @@ final class ElementLister {
                   || e.getAttribute('placeholder') || e.getAttribute('title') || e.getAttribute('alt') || '');
               };
               const alone = (css) => { try { return document.querySelectorAll(css).length === 1; } catch (bad) { return false; } };
-              const cssOf = (e) => {
+              // an id with a figure or of a library that draws them by chance is often another at the next visit
+              const madeUp = (id) => /[0-9:«]/.test(id) || /^(mantine|radix|headlessui|base-ui|react-aria|mui)-/.test(id);
+              const cssOf = (e, lasting) => {
                 const tag = e.tagName.toLowerCase();
-                if (e.id && alone('#' + CSS.escape(e.id))) return '#' + CSS.escape(e.id);
+                if (e.id && !(lasting && madeUp(e.id)) && alone('#' + CSS.escape(e.id))) return '#' + CSS.escape(e.id);
                 for (const attribute of ['data-test', 'data-testid', 'data-test-id', 'data-qa', 'name']) {
                   const value = e.getAttribute(attribute);
                   if (!value) continue;
@@ -112,15 +114,15 @@ final class ElementLister {
               const placeOf = (e) => {
                 const path = [];
                 for (let at = e; at && at !== document.body; at = at.parentElement) {
-                  if (at.id && alone('#' + CSS.escape(at.id))) { path.unshift('#' + CSS.escape(at.id)); return path.join(' > '); }
+                  if (at.id && !madeUp(at.id) && alone('#' + CSS.escape(at.id))) { path.unshift('#' + CSS.escape(at.id)); return path.join(' > '); }
                   const alike = at.parentElement ? [...at.parentElement.children].filter((other) => other.tagName === at.tagName) : [at];
                   path.unshift(at.tagName.toLowerCase() + (alike.length > 1 ? ':nth-of-type(' + (alike.indexOf(at) + 1) + ')' : ''));
                 }
                 return ['body', ...path].join(' > ');
               };
-              // the ways to find an element, the closest to what a person sees first: [kind, text, role]
+              // the ways to find an element, the closest to what a person sees first, an id made up after any other: [kind, text, role]
               const waysTo = (e, i) => {
-                const ways = [], name = named[i], tag = e.tagName.toLowerCase(), css = cssOf(e);
+                const ways = [], name = named[i], tag = e.tagName.toLowerCase(), css = cssOf(e, true);
                 const field = ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.tagName);
                 const written = field ? '' : tidy(e.textContent);
                 for (const one of new Set([name, written])) if (one) ways.push(['role', one, roleOf(e)]);
@@ -140,6 +142,7 @@ final class ElementLister {
                   }
                 }
                 ways.push(['css', placeOf(e), '']);
+                if (e.id) ways.push(['css', '#' + CSS.escape(e.id), '']);
                 return ways;
               };
               const lines = elements.map((e, i) => {

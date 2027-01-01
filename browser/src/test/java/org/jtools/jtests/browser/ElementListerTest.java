@@ -21,6 +21,7 @@ package org.jtools.jtests.browser;
  */
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -71,6 +72,23 @@ class ElementListerTest {
             assertNull(browser.listed(8), "gone from the page");
             browser.onPage(page -> page.navigate(application.url("/showing").toString()));
             assertNull(browser.listed(1), "the page listed was left");
+        }
+    }
+
+    @Test
+    void findsAnElementByAnIdMadeUpOnlyWhenNothingElseDoes() throws Exception {
+        try (FixtureApplication application = new FixtureApplication();
+             PlaywrightBrowser browser = (PlaywrightBrowser) PlaywrightBrowser.launcher(PlaywrightInstallation.find(), true).launch(false)) {
+            browser.open(application.url("/showing"), Credentials.none());
+            browser.onPage(page -> page.setContent("""
+                    <div id="mantine-abcdefghi-item"><button id="mantine-0xpxssq8h-control-ai" aria-expanded="false">Set up AI<span hidden> with its help</span></button></div>
+                    <button id="save-all" aria-label="Save"></button><button aria-label="Save"></button>"""));
+            List<Target> menu = browser.called("", "Set up AI");
+            assertEquals(1, menu.size());
+            assertFalse(menu.getFirst().text().contains("mantine"), menu.getFirst().describe());
+            assertEquals(1, browser.count(menu.getFirst()));
+            browser.snapshot();
+            assertEquals("#save-all", browser.listed(2).text(), "an id someone wrote lasts");
         }
     }
 }
