@@ -136,10 +136,12 @@ final class StepAsker {
                 if (next instanceof NextStep.Proposed(BrowserStep chosen)) next = new NextStep.Proposed(ListChoice.of(chosen, browser, site::scrub));
                 if (next instanceof NextStep.Proposed(BrowserStep typed)) next = new NextStep.Proposed(
                         NamedField.inTheirCapitals(NamedField.inTheirWords(typed, draft.goal()), wording.words(), draft.goal(), page.elements()));
+                if (next instanceof NextStep.Proposed(BrowserStep typed)) next = new NextStep.Proposed(
+                        NamedField.withTheValueGiven(typed, wording.words(), draft.goal(), page.elements()));
                 NextStep checked = checked(next, expecting, absentAllowed, browser, page.ariaTree(), done,
                         draft.plan().firstStepNumber(), map, firstPage, page.url(), draft.goal());
                 if (lookedAtAgain == null && !expecting && checked instanceof NextStep.Proposed(BrowserStep step)) {
-                    String why = SecondLook.at(step, wording.words(), draft.goal(), draft.isGoalBegun(), page, firstPage, browser, site::scrub);
+                    String why = SecondLook.at(step, wording.words(), draft.goal(), draft.isGoalBegun(), model.isSmall(), page, firstPage, browser, site::scrub);
                     if (!why.isEmpty()) {
                         lookedAtAgain = new Asked(checked, page.elements(), tries);
                         throw new InvalidStepException(why);

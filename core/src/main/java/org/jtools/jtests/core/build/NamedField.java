@@ -20,6 +20,7 @@ package org.jtools.jtests.core.build;
  * #L%
  */
 import java.util.List;
+import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -95,6 +96,33 @@ final class NamedField {
             }
         }
         return step;
+    }
+
+    private static final Pattern FIGURE = Pattern.compile("(?U)(?<![\\p{L}\\p{N}.,:/-])\\d+(?:[.,]\\d+)?(?![\\p{L}\\p{N}:/-]|[.,]\\d)");
+    private static final Pattern EMAIL = Pattern.compile("(?U)[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+");
+    /** A figure that is another this many times over, or more, is likely the same in another unit: 2 minutes, 120 seconds. */
+    private static final int OTHER_UNIT = 7;
+
+    /**
+     * The step, a fill's figure or e-mail address made the only one the request gives when the model typed one of its
+     * own in the field the request names: "keep the history for 90 days", 180 typed.
+     */
+    static BrowserStep withTheValueGiven(BrowserStep step, String words, String goal, String elements) {
+        if (step.action() != StepAction.FILL || step.value() == null || step.target() == null || step.target().text() == null) return step;
+        String value = step.value().strip();
+        Pattern kind = EMAIL.matcher(value).matches() ? EMAIL : FIGURE.matcher(value).matches() ? FIGURE : null;
+        if (kind == null) return step;
+        List<String> given = kind.matcher(goal).results().map(MatchResult::group).distinct().toList();
+        if (given.size() != 1 || given.getFirst().equalsIgnoreCase(value) || kind == FIGURE && isAnotherUnit(value, given.getFirst())) return step;
+        String field = step.target().kind() == Target.Kind.CSS ? StepAsker.nameOf(step.target().text(), elements) : step.target().text();
+        if (StepWords.shared(words, List.of(), field) == 0) return step;
+        return new BrowserStep(step.action(), step.target(), given.getFirst(), step.caption());
+    }
+
+    private static boolean isAnotherUnit(String one, String other) {
+        double a = Double.parseDouble(one.replace(',', '.')), b = Double.parseDouble(other.replace(',', '.'));
+        double least = Math.min(a, b), most = Math.max(a, b);
+        return least == 0 ? most == 0 : most / least >= OTHER_UNIT && most % least == 0 || a == b;
     }
 
     /** The value in the capitals the person wrote it in: a model writes "Lea" for "lea", which a login refuses. */

@@ -49,7 +49,7 @@ final class FittingAction {
     private static final Pattern CLICK_ASKED = Pattern.compile("(?iu)(?<!\\p{L})(clic|cliqu|tap(?!e)|press|appu)");
 
     /** A value to type, in a request: "every 120 seconds", "at 08:30", "write “Dentist”". */
-    private static final Pattern VALUE_GIVEN = Pattern.compile("(?U)(?<![\\p{L}\\p{N}])\\d|\"[^\"]+\"|“[^”]+”|«[^»]+»");
+    static final Pattern VALUE_GIVEN = Pattern.compile("(?U)(?<![\\p{L}\\p{N}])\\d|\"[^\"]+\"|“[^”]+”|«[^»]+»");
 
     private FittingAction() {}
 

@@ -68,7 +68,7 @@ class SecondLookTest {
     };
 
     private static String at(StepAction action, Target target, String value, String request) throws BrowserException {
-        return SecondLook.at(new BrowserStep(action, target, value, "Do it"), request, request, false, new PageSnapshot(HERE, "Add", TREE, ELEMENTS), "https://app.example/", BROWSER, text -> text);
+        return SecondLook.at(new BrowserStep(action, target, value, "Do it"), request, request, false, false, new PageSnapshot(HERE, "Add", TREE, ELEMENTS), "https://app.example/", BROWSER, text -> text);
     }
 
     private static Target css(String selector) { return Target.of(Target.Kind.CSS, selector); }
@@ -89,8 +89,8 @@ class SecondLookTest {
         String request = "Order the seedlings";
         BrowserStep save = new BrowserStep(StepAction.CLICK, Target.role("button", "Save"), null, "Save");
         PageSnapshot page = new PageSnapshot(HERE, "Add", TREE, ELEMENTS);
-        assertEquals("", SecondLook.at(save, request, request, true, page, "https://app.example/", BROWSER, text -> text), "a later step of it");
-        assertFalse(SecondLook.at(save, request, request, false, page, "https://app.example/", BROWSER, text -> text).isEmpty(), "its first one");
+        assertEquals("", SecondLook.at(save, request, request, true, false, page, "https://app.example/", BROWSER, text -> text), "a later step of it");
+        assertFalse(SecondLook.at(save, request, request, false, false, page, "https://app.example/", BROWSER, text -> text).isEmpty(), "its first one");
         assertEquals("", at(StepAction.FILL, css("#url"), "Seedlings", "Order the seedlings"), "it types what is asked");
     }
 
@@ -103,6 +103,17 @@ class SecondLookTest {
         assertTrue(here.contains("on that page already") && here.contains("has the option \"IPv6\"") && !here.contains("DNS"), here);
         assertEquals("", at(StepAction.NAVIGATE, null, "https://app.example/seedlings", "Show me the seedlings"), "the address names it");
         assertEquals("", at(StepAction.NAVIGATE, null, "https://app.example/x/12", "Show me the seedlings"), "a page gone to is no element of this one");
+    }
+
+    @Test
+    void tellsASmallModelThatLeavesThePageTheFieldAValueIsFor() throws Exception {
+        String request = "Set the interval to 120 seconds";
+        BrowserStep left = new BrowserStep(StepAction.NAVIGATE, null, "https://app.example/60", "Go there");
+        PageSnapshot page = new PageSnapshot(HERE, "Add", TREE, ELEMENTS);
+        assertTrue(SecondLook.at(left, request, request, false, true, page, "https://app.example/", BROWSER, text -> text).contains("textbox \"Interval\""));
+        assertEquals("", SecondLook.at(left, request, request, false, false, page, "https://app.example/", BROWSER, text -> text), "a larger one is believed");
+        String none = "Show me the interval";
+        assertEquals("", SecondLook.at(left, none, none, false, true, page, "https://app.example/", BROWSER, text -> text), "no value is given");
     }
 
     @Test

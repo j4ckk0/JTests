@@ -47,10 +47,11 @@ final class SecondLook {
      *
      * @param words     the request's words, in its English too when the model gave it
      * @param begun     whether a step was added for the request already: only its first one is judged by its words
+     * @param small     whether the model is a small one, which leaves the page where the request gives a value to put in it
      * @param scrub     takes the site's login out of what is read of the page here: it is told to the model
      * @param firstPage the test's first page: going back there is a step, even from there
      */
-    static String at(BrowserStep step, String words, String goal, boolean begun, PageSnapshot page, String firstPage, Browser browser, UnaryOperator<String> scrub) throws BrowserException {
+    static String at(BrowserStep step, String words, String goal, boolean begun, boolean small, PageSnapshot page, String firstPage, Browser browser, UnaryOperator<String> scrub) throws BrowserException {
         if (leadsHere(step, page.ariaTree(), page.url()) && !StepAsker.samePage(page.url(), firstPage) && !StepAsker.RELOAD.matcher(goal).find()) {
             return "The browser is on that page already: this step changes nothing. When the request means something else, answer the step that "
                     + "leads there: a tab, a button or a link of this page, whose name may be in another language than the request, or another "
@@ -67,7 +68,8 @@ final class SecondLook {
         // "order some tea": the field its value goes in, then "Save", have none of the words, and are right
         if (begun || typesWhatIsAsked(step, goal) || !hasNone(step, words, page.elements()) || WordsOnThePage.hasAsWritten(step, words, page.elements())) return "";
         // a page gone to is judged by its address, and a check by what it says: only what a list offers tells of another step
-        String told = step.action() == StepAction.NAVIGATE ? toldOf(WordsOnThePage.options(words, page.elements(), browser, scrub)) : told(words, step, page.elements(), browser, scrub);
+        boolean leaves = step.action() == StepAction.NAVIGATE && !(small && FittingAction.VALUE_GIVEN.matcher(goal).find());
+        String told = leaves ? toldOf(WordsOnThePage.options(words, page.elements(), browser, scrub)) : told(words, step, page.elements(), browser, scrub);
         return told.isEmpty() ? "" : "This step (" + step.describe() + ") has none of the request's words." + told
                 + " When none of them does what the request asks, answer the same step again.";
     }

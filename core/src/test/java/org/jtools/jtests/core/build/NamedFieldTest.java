@@ -88,4 +88,21 @@ class NamedFieldTest {
         assertEquals("Till", searched("Till", "Search the monitors for photo"), "nothing of theirs in it");
         assertEquals("the archive", searched("the archive", "Search the monitors for photo"), "\"the\" is nothing to look for");
     }
+
+    private static String typed(String value, String goal) {
+        String elements = "- spinbutton \"Keep the history for (days)\" css=#days\n- textbox \"Email\" css=#email\n- textbox \"Zip code\" css=#zip";
+        String field = value.contains("@") ? "#email" : goal.startsWith("Order") ? "#zip" : "#days";
+        return NamedField.withTheValueGiven(new BrowserStep(StepAction.FILL, Target.of(Target.Kind.CSS, field), value, "Type it"), goal, goal, elements).value();
+    }
+
+    @Test
+    void typesTheOnlyValueTheRequestGivesRatherThanOneMadeUp() {
+        assertEquals("90", typed("180", "Keep the history for 90 days"));
+        assertEquals("growers@example.com", typed("email@test.com", "The team's email is growers@example.com"));
+        assertEquals("120", typed("120", "Keep the history for 2 minutes"), "the same in seconds");
+        assertEquals("180", typed("180", "Keep the history for 90 days, or 60"), "two are given");
+        assertEquals("75001", typed("75001", "Order 3 apples"), "the request does not name the field");
+        assertEquals("180", typed("180", "Keep the history until 21/04/2027"), "a date's figures are no value");
+        assertEquals("180", typed("180", "Keep the history longer"), "none is given");
+    }
 }

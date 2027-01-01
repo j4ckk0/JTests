@@ -18,6 +18,11 @@ section as the notes.
   read on the page ("Photo archive").
 - **A count is checked in its table's column**: "check that the team Gardeners has one member" checks the figure in the
   row *Gardeners*, column *Members*; until now it looked for the words "1 member", which such a page writes nowhere.
+- **A value you give is the one typed**: "keep the history for 90 days" types 90 in the field it names, when a small model
+  made up another figure; an e-mail address too. A small model that leaves the page while your request gives a value is
+  first told the fields of the page that have your words.
+- A test proposed from the site no longer finds an element by an id the site draws anew at each visit, as Metabase's menus
+  have, unless nothing else finds it: such a test passed when it was built and failed when it next ran.
 
 ## 1.8.0
 
