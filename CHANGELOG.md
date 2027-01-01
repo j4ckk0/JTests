@@ -3,7 +3,7 @@
 What each version brought, newest first: `scripts/linux/release.sh` publishes a version with its "## <version>"
 section as the notes.
 
-## Next
+## 1.8.1
 
 - **Build answers sooner on a page with figures that move** — a clock, a count of checks made every minute: when the model
   is asked again, it is told the page as it was, and its server reads only what is new. A model refused twice for the same
