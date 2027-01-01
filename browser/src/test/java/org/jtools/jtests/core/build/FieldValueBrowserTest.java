@@ -4,7 +4,7 @@ package org.jtools.jtests.core.build;
  * #%L
  * JTests browser
  * %%
- * Copyright (C) 2026 jtools.org
+ * Copyright (C) 2026 - 2027 jtools.org
  * %%
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -62,8 +62,8 @@ class FieldValueBrowserTest {
                 for (String value : type.equals("text") ? List.of("14/03/2021") : VALUES) {
                     BrowserStep step;
                     try {
-                        NextStep next = StepAsker.checked(new NextStep.Proposed(new BrowserStep(StepAction.FILL, target, value, "Try")), false, false,
-                                browser, "", List.of(), 1, SiteMap.NONE, "", file.toUri().toString(), "Mets la valeur");
+                        NextStep next = new AnswerCheck(browser, false, false, 1, SiteMap.NONE, "", "Mets la valeur").checked(
+                                new NextStep.Proposed(new BrowserStep(StepAction.FILL, target, value, "Try")), "", List.of(), file.toUri().toString());
                         step = ((NextStep.Proposed) next).step();
                     } catch (InvalidStepException refused) {
                         assertFalse(type.equals("text"), "a text field takes any text: " + value);
